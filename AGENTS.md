@@ -339,3 +339,7 @@ The human edits this file when behavior needs recalibration.
 You may suggest amendments when you notice persistent friction,
 but the human makes the change.
 
+## Future Enhancements
+
+Consider how we should rearchitect the agent (AGENTS.md, etc...) to expand beyond the Opportunity-managing skillset to include other kinds of management help.  For example, we may want to analyze the projects and discover opportunities for combining them in new, valuable ways.  Also, deeply analyzing projects and their development trajectory individually.  Consider any other processes/skills that we should define.  Let's keep everything in AGENTS.md.
+
