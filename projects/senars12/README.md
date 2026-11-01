@@ -4,7 +4,6 @@ Semantic Non-Axiomatic Reasoning System (SeNARS) — bounded, event-sourced cogn
 
 ## Agent Notes
 
-- 2026-11-01: Cloned repo (`repos/senars12`). Node/TypeScript with strict TypeScript; `pnpm` toolchain. Open-source under MIT; extensive use of generic types, discriminated unions, and compiled to `dist/bin/bot.js`.
-- 2026-11-01: TypeScript strict on new/rewritten modules; uses `@senars/nar` library. Architecture: System 1 (LLM proposers) + System 2 (NAL + MeTTa symbolic) + Kernel Gates (governance). Event-sourced for auditability; supports human inspection; self-improving via LLM rules.
-- Key insight: epistemological firewall between beliefs (symbolic truth) and goals (desire), with both governed by the same Perception/Action/Reward/Budget gates.
-- Good for foundation grant: cognitive architecture for autonomous agents, symbolic-A grounding of LLM, privacy-first architecture.
+- 2026-11-01: Cloned repo (`repos/senars12`). Node/TypeScript with strict TypeScript; `pnpm` toolchain. Open-source under MIT; extensive use of generic types, discriminated unions, compiled to `dist/bin/bot.js`.
+- 2026-11-01: TypeScript strict on new/rewritten modules; uses `@senars/nar` library. Architecture: System 1 (LLM proposers, Judgment Manifold, Reflexes) + System 2 (NAL inference, MeTTa exact computation) + Kernel Gates (Perception/Action/Reward/Budget governance).
+- Key technical assets: epistemic firewall (type-level separation of Beliefs vs Goals), event-sourced provenance (append-only JSONL/SQLite, DerivationRecorder, standalone `verifyRecord`), AIKR budget gate (4 dimensions: cycles/depth/LLM calls/memoryOps with TerminationReason enums), source quality grounding (PRIMARY 0.9 → LLM_PRIOR 0.5 with reputation clamping), autonomy mode state machine (5 levels with NAL veto registry), MeTTa integration (e-graphs, rewriting, dependent types).

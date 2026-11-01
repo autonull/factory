@@ -1,0 +1,67 @@
+{
+  "id": "ngi-zero-pet",
+  "name": "NGI Zero PET",
+  "funder": "NLnet / EU NGI",
+  "deadline": "2027-01-01",
+  "status": "discovered",
+  "amount": 50000,
+  "currency": "EUR",
+  "projects": ["notention9", "gevcv"],
+  "links": {
+    "notention9": {
+      "strength": 0.9,
+      "justification": "NGI Zero PET seeks 'privacy-enhancing technologies for the Next Generation Internet' with emphasis on internet architecture contributions. Notention's Nostr integration is a direct internet architecture contribution: Nostr is a decentralized relay-based protocol for censorship-resistant communication. Notention extends Nostr with semantic matching (request↔offer), encrypted chat (NIP-44), and capability-scoped agents — turning a social protocol into a privacy-preserving coordination layer. EU alignment: GDPR-compliant by design (local-first, user holds keys, no central processor), data portability (content-addressed notes, Nostr export), right to deletion (local delete + Nostr tombstone). NGI values standards-track work — Notention's protocol spec (README2.md) defines canonical CBOR encoding, content-addressed identity, sealed envelopes, transition/payment/trust notes.",
+      "conditions": [
+        "Must articulate contribution to internet standards (Nostr NIPs, CBOR encoding, semantic matching protocol)",
+        "EU entity or EU-based collaborator preferred for NGI Zero (check eligibility)",
+        "GDPR compliance documentation required"
+      ],
+      "evidence": [
+        "Nostr transport in @notention/core: publish, subscribe, discovery, profiles, encrypted DMs",
+        "Protocol spec (README2.md): canonical CBOR, content-addressed identity, sealed envelopes, transition notes",
+        "Network gate: privacy-by-default, explicit confirmation for private note transmission",
+        "Meshtastic transport: LoRa mesh extends decentralized comms to off-grid",
+        "Simulator: multi-agent coordination scenarios over Nostr"
+      ],
+      "gaps": [
+        "NGI Zero typically requires EU establishment — may need EU partner",
+        "Standards-track contributions need NIP proposals or IETF draft alignment",
+        "CRDT sync, libp2p bindings not yet implemented (specified but not built)"
+      ],
+      "workPackages": [
+        { "name": "Nostr protocol contributions", "focus": "NIP proposals for semantic matching, encrypted group chat, capability negotiation", "durationMonths": 6 },
+        { "name": "GDPR compliance package", "focus": "Data portability export, deletion workflows, DPIA template, EU representative", "durationMonths": 3 },
+        { "name": "Transport standardization", "focus": "libp2p binding, HTTP fallback spec, Meshtastic CBOR profile", "durationMonths": 4 },
+        { "name": "Reference deployment", "focus": "EU-hosted Nostr relays, community onboarding, interop testing", "durationMonths": 3 }
+      ]
+    },
+    "gevcv": {
+      "strength": 0.55,
+      "justification": "Gevcv contributes to NGI's 'data sovereignty' and 'local-first software' themes. The app runs entirely in-browser with localhost server — no cloud backend, user data never leaves the machine unless user adds API keys. All geospatial data sources are public (OpenSky, AISStream, CelesTrak, NASA FIRMS, USGS, OSM). However, it's a consumer application, not internet infrastructure. NGI Zero PET prioritizes protocol/library contributions over end-user apps. Could frame as 'reference implementation of local-first geospatial data integration' demonstrating how public data streams can be fused without central collection.",
+      "conditions": [
+        "Reframe as infrastructure/demo of local-first data fusion architecture",
+        "Extract reusable data-source integration library (separate package)",
+        "Demonstrate federated deployment: multiple instances sharing annotations via Nostr/ActivityPub"
+      ],
+      "evidence": [
+        "DATA_SOURCES.md: 15+ public data sources, all keyless or free-tier",
+        "Local-only server, Docker 127.0.0.1 binding, Pinokio sandboxed install",
+        "Power Up panel: user-controlled key management, quota visibility",
+        "Share links serialize camera/layers/target — portable state without server"
+      ],
+      "gaps": [
+        "Not a protocol or library — NGI prefers reusable components",
+        "No federated/multi-user sync (share links are static snapshots)",
+        "Cesium ion dependency for 3D tiles (commercial, not open)"
+      ],
+      "workPackages": [
+        { "name": "Data fusion library", "focus": "Extract @gevcv/sources as reusable package: fetch, normalize, cache public geospatial streams", "durationMonths": 4 },
+        { "name": "Federated annotations", "focus": "Nostr/ActivityPub sync for shared markers, tracks, scenes across instances", "durationMonths": 4 },
+        { "name": "Offline tile stack", "focus": "MBTiles generation, service worker, full offline globe with cached public data", "durationMonths": 3 }
+      ]
+    }
+  },
+  "url": "https://nlnet.nl/PET/",
+  "created": "2026-11-01",
+  "updated": "2026-11-01"
+}

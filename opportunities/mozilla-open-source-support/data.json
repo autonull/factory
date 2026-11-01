@@ -1,0 +1,105 @@
+{
+  "id": "mozilla-open-source-support",
+  "name": "Mozilla Open Source Support (MOSS)",
+  "funder": "Mozilla Foundation",
+  "deadline": "2027-01-15",
+  "status": "discovered",
+  "amount": 250000,
+  "currency": "USD",
+  "projects": ["opencode-spacegraph", "spacegraphjs7", "notention9"],
+  "links": {
+    "opencode-spacegraph": {
+      "strength": 0.85,
+      "justification": "MOSS 'Foundational Technology' track funds open-source infrastructure. OpenCode is an MIT-licensed AI coding agent with terminal UI and desktop app. The SpaceGraphJS integration (this fork's contribution) adds a revolutionary graph-based session visualization that makes AI agent behavior auditable and navigable — directly addressing Mozilla's AI safety and transparency concerns. Key differentiators: (1) `pnpm core:no-lm` guard statically prevents LLM imports in the deterministic core — enforceable at CI, not just policy. (2) Event-sourced audit trail with derivation recording — every agent action traceable. (3) SpaceGraphJS hybrid UX: transcript + graph together, semantic zoom (overview→execution→detail), deterministic layout preserves spatial memory. (4) Five investigative selectors answer 'why did agent change this file?', 'which tools caused failure?', 'what did subagent contribute?', 'what changed after failing test?', 'where did agent retry?'. (5) Published as 6 SpaceGraphJS packages (CONTRACT_VERSION=3) — reusable beyond OpenCode.",
+      "conditions": [
+        "Must demonstrate community adoption metrics (GitHub stars, contributors, downstream users)",
+        "Sustainability plan: governance, release cadence, bus factor",
+        "Accessibility compliance (SpaceGraphJS has a11y module with roving tabindex, ARIA)",
+        "Security audit of agent tool execution sandbox"
+      ],
+      "evidence": [
+        "SPACEGRAPH.md: full design argument, architecture, verification results (123 model tests, 491 renderer tests, 100 host tests, 26 e2e)",
+        "packages/session-ui/src/graph: pure model with 5-question selectors proven against canonical fixture",
+        "packages/session-graph: host UI with GraphView, toolbar, inspector, breadcrumbs, search, minimap, a11y",
+        "spacegraphjs packages: 6 published packages, contract-negotiated adapters, 3 renderers (SpaceGraph, Cytoscape, SVG)",
+        "pnpm core:no-lm guard in opencode repo (verified in CI)",
+        "Event-sourced session model with turn diffs, tool provenance, subagent delegation"
+      ],
+      "gaps": [
+        "Upstream OpenCode maintainer acceptance not guaranteed (fork contribution ladder documented)",
+        "Evidence task T2.2 (n≥5 user study) not yet executed — product claim depends on it",
+        "Mobile graph mode desktop-gated for v1",
+        "Renderer selector not in app toolbar (prototype setting only)"
+      ],
+      "workPackages": [
+        { "name": "User study (T2.2)", "focus": "n≥5 counterbalanced study on 5 investigative tasks vs transcript baseline", "durationMonths": 3 },
+        { "name": "Upstream contribution", "focus": "Four-rung ladder: pure model → host package → app wiring → hybrid affordance", "durationMonths": 4 },
+        { "name": "Accessibility hardening", "focus": "Complete a11y audit, screen-reader testing, keyboard-only navigation", "durationMonths": 2 },
+        { "name": "Security audit", "focus": "Agent sandbox, tool execution policy, supply chain (bun.lock, deps)", "durationMonths": 3 },
+        { "name": "Community growth", "focus": "Documentation, contributor onboarding, plugin ecosystem, showcase gallery", "durationMonths": 6 }
+      ]
+    },
+    "spacegraphjs7": {
+      "strength": 0.8,
+      "justification": "SpaceGraphJS is a reusable zoomable UI engine (6 published packages) with a framework-agnostic renderer contract. MOSS values developer tooling and open web infrastructure. SpaceGraphJS enables: (1) Visual quality automation — vision analyzers measure legibility, overlap, hierarchy, ergonomics; `sg fix` applies patches. (2) Spatial interfaces for docs, design systems, knowledge graphs — replacing scroll with navigation. (3) Accessibility built-in: hidden DOM mirror, roving tabindex, live announcements, RTL. (4) Three renderers (SpaceGraph 2D+3D, Cytoscape 2D, SVG static) behind one contract — host chooses capability level. (5) Second host (framework-free TS) proves reusability. (6) OpenCode integration is a worked example of the host-contract pattern.",
+      "conditions": [
+        "Demonstrate adoption beyond OpenCode (second host, other integrations)",
+        "API stability commitment (currently alpha, pre-1.0)",
+        "Vision ONNX model weights finalized and licensed for redistribution",
+        "Documentation site with interactive examples"
+      ],
+      "evidence": [
+        "spacegraphjs/README.md: 9 pillars, package map, host contract pattern",
+        "@spacegraphjs/renderer: dependency-free contract, capability negotiation, CONTRACT_VERSION=3",
+        "@spacegraphjs/adapter: model→RenderModel pipeline, conformance suite",
+        "spacegraphjs/vision: heuristic analyzers + ONNX path, `sg fix` CLI",
+        "spacegraphjs/a11y: DOM mirror, roving tabindex, keyboard traversal, announcements",
+        "demo/second-host/: framework-free host exercising every generic capability",
+        "OpenCode integration: largest real-world host, 31-frame capture matrix"
+      ],
+      "gaps": [
+        "Pre-1.0 alpha — APIs may move",
+        "ONNX vision models not finalized (heuristic-only currently)",
+        "vue-spacegraph deprecated (maintainer bandwidth)",
+        "Mobile/gesture support limited"
+      ],
+      "workPackages": [
+        { "name": "1.0 stabilization", "focus": "API freeze, semantic versioning, migration guides, deprecation policy", "durationMonths": 4 },
+        { "name": "Vision models", "focus": "Finalize ONNX weights, license verification, WASM bundle size optimization", "durationMonths": 3 },
+        { "name": "Documentation site", "focus": "Interactive API explorer, pattern gallery, host integration guide", "durationMonths": 3 },
+        { "name": "Ecosystem adoption", "focus": "React/Solid bindings maintenance, new framework adapters, showcase hosts", "durationMonths": 6 }
+      ]
+    },
+    "notention9": {
+      "strength": 0.7,
+      "justification": "Notention aligns with Mozilla's privacy, local-first, and decentralized web values. It's a semantic knowledge network with: (1) Local-first PWA — works fully offline, no account required. (2) Nostr transport — decentralized, user-owned identity (keys), no platform lock-in. (3) Encrypted chat (NIP-44) — private communication. (4) Capability-scoped agents — browser/API/file access gated by explicit flags. (5) Privacy-by-default network gate — private notes blocked from transmission without confirmation. (6) Meshtastic/LoRa — off-grid mesh communication. Mozilla MOSS has funded Nostr-adjacent projects (e.g., nostr-tools). Notention extends Nostr from social to semantic coordination (request↔offer matching).",
+      "conditions": [
+        "Emphasize Mozilla mission alignment: privacy, user sovereignty, open protocols",
+        "Demonstrate Nostr ecosystem contribution (NIP proposals, interop)",
+        "Show community health: contributors, issue response, release cadence"
+      ],
+      "evidence": [
+        "@notention/core: privacy gates, Nostr transport, encrypted DMs, capability flags",
+        "@notention/ui: local-first PWA, map/timeline/network views, encrypted chat",
+        "@notention/agent: MCP tools, capability-checked browser actions, skill approvals",
+        "README2.md: protocol spec with canonical CBOR, content-addressed identity, sealed envelopes",
+        "Simulator: multi-agent coordination over Nostr, emergent behavior observation"
+      ],
+      "gaps": [
+        "Smaller community than OpenCode/SpaceGraphJS",
+        "CRDT sync, libp2p bindings not implemented",
+        "Browser extension for web clipping not built",
+        "Mobile PWA install flow needs polish"
+      ],
+      "workPackages": [
+        { "name": "Privacy UX hardening", "focus": "Key rotation, audit log, privacy-level tag exposure, local encryption option", "durationMonths": 3 },
+        { "name": "Nostr ecosystem contribution", "focus": "NIP proposals for semantic matching, group encryption, capability negotiation", "durationMonths": 4 },
+        { "name": "Cross-device sync", "focus": "CRDT implementation, sealed envelope spec, content-addressed identity", "durationMonths": 5 },
+        { "name": "Mozilla integration demo", "focus": "Firefox extension for note capture, Pocket sync, MDN semantic search", "durationMonths": 3 }
+      ]
+    }
+  },
+  "url": "https://foundation.mozilla.org/en/what-we-fund/moss/",
+  "created": "2026-11-01",
+  "updated": "2026-11-01"
+}

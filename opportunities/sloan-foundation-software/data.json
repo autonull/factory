@@ -1,0 +1,106 @@
+{
+  "id": "sloan-foundation-software",
+  "name": "Sloan Foundation Scientific Software",
+  "funder": "Alfred P. Sloan Foundation",
+  "deadline": "rolling",
+  "status": "discovered",
+  "amount": 500000,
+  "currency": "USD",
+  "projects": ["computronium", "spacegraphjs7", "senars12"],
+  "links": {
+    "computronium": {
+      "strength": 0.9,
+      "justification": "Sloan's Scientific Software program funds 'open-source software for research'. Computronium is explicitly a 'composable laboratory for learning mechanisms' — research infrastructure, not just an algorithm. It provides: (1) A 6-axis ontology (Substrate×Geometry×StateDyn×Plasticity×Credit×Update) that creates a common language for constructing/comparing learning systems across ML, neuroscience, physics, hardware. (2) An experiment kernel with reproducible, resumable runs (11 stages, 8 policies, 48 objectives, DuckDB evidence store, Pareto promotion). (3) A verification taxonomy (L1 analytical → L5 empirical) enforced by CI — every claim carries its evidence level. (4) Modern tooling: Python 3.14+, PEP 695 generics, uv, Hypothesis property testing, Triton acceleration. (5) MIT licensed, modular extras (core/search/vision/gpu/dashboard). This *is* the kind of sustainable, reusable research infrastructure Sloan funds.",
+      "conditions": [
+        "Sustainability plan: governance model, bus factor, long-term maintenance commitment",
+        "Community adoption metrics: downstream users, citations, contributor growth",
+        "Interoperability: demonstrate integration with PyTorch, JAX, other ML ecosystems",
+        "Documentation: API reference, tutorials, architecture decision records"
+      ],
+      "evidence": [
+        "PURPOSE.md: 8 potential outcomes from discovery to negative-result utility",
+        "computronium/experiment: policy-interchangeable runs, fail-closed schema versioning, statistical promotion",
+        "computronium/verification: 5-level taxonomy, banned phrases, machine-checked claims",
+        "pyproject.toml: modular extras, lazy imports, torchvision/dashboard optional",
+        "docs/: self-contained site (About/Documentation/Cheatsheet), zoomable architecture map",
+        "tests/acceptance/test_demo_script.py: demo commands locked against recording"
+      ],
+      "gaps": [
+        "Single-maintainer risk (autonull org) — needs governance expansion",
+        "Downstream adoption metrics not yet tracked systematically",
+        "Python 3.14+ requirement limits immediate adoption (free-threaded CPython prep)",
+        "Hardware validation (memristive/photonic/quantum) is computational models only"
+      ],
+      "workPackages": [
+        { "name": "Governance & community", "focus": "Steering committee, contributor pathway, CODEOWNERS, release calendar", "durationMonths": 3 },
+        { "name": "Ecosystem integration", "focus": "PyTorch/JAX bridges, HuggingFace Hub export, ONNX export for substrate models", "durationMonths": 6 },
+        { "name": "Documentation & onboarding", "focus": "Interactive tutorials, architecture decision records, contributor guide", "durationMonths": 4 },
+        { "name": "Hardware validation partnerships", "focus": "Collaborate with neuromorphic/photonic labs for physical substrate validation", "durationMonths": 12 }
+      ]
+    },
+    "spacegraphjs7": {
+      "strength": 0.75,
+      "justification": "SpaceGraphJS is a reusable spatial interface engine for scientific software — exactly the kind of cross-cutting infrastructure Sloan supports. It provides: (1) A framework-agnostic renderer contract (@spacegraphjs/renderer) with capability negotiation — hosts use React, Solid, Vue, or vanilla TS. (2) Three renderer adapters (SpaceGraph 2D+3D, Cytoscape 2D, SVG static) behind one contract. (3) Vision system for visual quality automation — legibility, overlap, hierarchy analyzers with auto-fix (`sg fix`). (4) Layout plugins: force, hierarchical, tree, radial, circular, grid, spectral, cluster, timeline, geo, lane. (5) Accessibility: DOM mirror, roving tabindex, keyboard traversal, live announcements. (6) Second host (framework-free TS) proves reusability. Scientific use cases: molecular graphs, neural network architectures, knowledge graphs, phylogenetic trees, climate model coupling diagrams.",
+      "conditions": [
+        "API stability commitment (1.0 release with semver)",
+        "Demonstrate adoption in at least 2 scientific domains beyond OpenCode",
+        "Documentation with scientific use-case tutorials",
+        "Vision model licensing clarified for redistribution"
+      ],
+      "evidence": [
+        "@spacegraphjs/renderer: dependency-free contract, CONTRACT_VERSION=3, capability negotiation",
+        "@spacegraphjs/adapter: model→RenderModel pipeline, conformance suite shared across 3 renderers",
+        "spacegraphjs/vision: heuristic + ONNX analyzers, `sg fix` CLI applies patches",
+        "spacegraphjs/layout: 11 layout strategies including geo, timeline, hierarchical",
+        "demo/second-host: plain TS host exercising every generic capability",
+        "react-spacegraph, solid-spacegraph: framework bindings over contract"
+      ],
+      "gaps": [
+        "Pre-1.0 alpha — breaking changes possible",
+        "ONNX vision model weights not finalized/licensed",
+        "vue-spacegraph deprecated",
+        "Limited scientific-domain demonstrations"
+      ],
+      "workPackages": [
+        { "name": "1.0 release", "focus": "API freeze, semver, migration guide, deprecation policy, LTS plan", "durationMonths": 4 },
+        { "name": "Scientific demos", "focus": "Molecular graph, neural architecture, knowledge graph, phylogeny — with real data", "durationMonths": 4 },
+        { "name": "Vision licensing", "focus": "Finalize ONNX weights, verify redistribution rights, optimize WASM bundle", "durationMonths": 3 },
+        { "name": "Accessibility audit", "focus": "Screen-reader testing, WCAG 2.1 AA compliance, keyboard-only workflows", "durationMonths": 2 }
+      ]
+    },
+    "senars12": {
+      "strength": 0.65,
+      "justification": "SeNARS is a 'bounded, event-sourced cognitive runtime' — cognitive infrastructure for AI-assisted research. Sloan funds tools that improve research reproducibility and rigor. SeNARS contributes: (1) Event-sourced provenance — every cognitive mutation is an append-only event, enabling deterministic replay, standalone verification, complete derivation tracing. (2) Epistemic firewall — strict separation between Beliefs (symbolic truth via NAL/MeTTa) and Goals (desire), preventing reward hacking. (3) Governance gates (Perception/Action/Reward/Budget) mediate all state mutations — auditable AI assistance. (4) Derivation recorder + standalone verifier (`verifyRecord`) — zero-engine-dependency proof checker. (5) Source quality grounding — confidence ceilings by source type (PRIMARY 0.9 → LLM_PRIOR 0.5) with reputation clamping. (6) AIKR (bounded cognition) — priority bags, cooperative yielding, anytime algorithms. This addresses the reproducibility crisis in AI-assisted science.",
+      "conditions": [
+        "Demonstrate use in a real research workflow (not just demos)",
+        "Show integration with existing scientific tools (Jupyter, LabStream, etc.)",
+        "Publish derivation verification as reusable library",
+        "Community: contributors, issue response, governance"
+      ],
+      "evidence": [
+        "README.md: System 1 (LLM/Manifold/Reflexes) + System 2 (NAL/MeTTa) + Kernel Gates architecture",
+        "Event log: append-only JSONL/SQLite, typed CognitiveEvents, pure reducers for replay",
+        "DerivationRecorder: bounded (200 steps/record, 200 records), evidenceLineage, independence flags",
+        "@senars/core/verify-derivation: standalone checker, transcribed truth table, CI drift test",
+        "BudgetGate: 4 dimensions (cycles, depth, LLM calls, memoryOps), single arithmetic, TerminationReason enums",
+        "Source quality table: PRIMARY/SECONDARY/GENERAL/TERTIARY/LLM_PRIOR with reputation multipliers",
+        "pnpm bot: CLI-first agent, IRC/WS/HTTP/MCP transports, arcade games for System 1 eval"
+      ],
+      "gaps": [
+        "Early-stage — no published scientific workflow integration",
+        "MeTTa integration via subprocess (not native), performance unclear",
+        "Single maintainer (senars org), small community",
+        "UI is CLI/TUI — no graphical research workspace yet"
+      ],
+      "workPackages": [
+        { "name": "Research workflow integration", "focus": "Jupyter kernel, VS Code extension, LabStream connector, experiment logging", "durationMonths": 6 },
+        { "name": "MeTTa native integration", "focus": "Replace subprocess with native Rust/WASM or direct TS port for performance", "durationMonths": 6 },
+        { "name": "Verification library", "focus": "Publish @senars/verify-derivation as standalone npm package with API docs", "durationMonths": 3 },
+        { "name": "Governance & community", "focus": "Steering model, contributor guide, release process, scientific advisory board", "durationMonths": 3 }
+      ]
+    }
+  },
+  "url": "https://sloan.org/programs/digital-technology/software",
+  "created": "2026-11-01",
+  "updated": "2026-11-01"
+}

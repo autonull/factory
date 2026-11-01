@@ -1,0 +1,105 @@
+{
+  "id": "nsf-cyberinfrastructure",
+  "name": "NSF Cyberinfrastructure for Sustained Scientific Innovation (CSSI)",
+  "funder": "National Science Foundation",
+  "deadline": "2027-02-15",
+  "status": "discovered",
+  "amount": 2000000,
+  "currency": "USD",
+  "projects": ["computronium", "spacegraphjs7", "senars12"],
+  "links": {
+    "computronium": {
+      "strength": 0.85,
+      "justification": "NSF CSSI seeks 'cyberinfrastructure for sustained scientific innovation'. Computronium is a composable ML/physics/hardware experimental platform that *is* cyberinfrastructure for energy-aware computing research. Strong alignment: (1) Scientific program with verification taxonomy (L1-L5) — rigorous, reproducible computational science. (2) Experiment kernel: policy-interchangeable runs, 11 stages, 8 proposal policies, 48 objectives, statistical power analysis, DuckDB evidence store with fail-closed schema versioning. (3) 6-axis ontology enables systematic exploration of algorithm-substrate co-design — directly relevant to DOE/NSF energy-efficient computing priorities. (4) EnergyMinimizationDynamics, Lyapunov stability, passivity checks, spectral radius analysis — physics-constrained ML for sustainable computing. (5) Modern CI: uv, Python 3.14+, PEP 695 generics, Hypothesis property testing, Triton kernels. CSSI Framework track fits the integrated stack; Elements track fits individual components (experiment kernel, verification library, ontology).",
+      "conditions": [
+        "Multi-institution collaboration preferred — need academic partners (neuroscience, physics, EE)",
+        "Broader impacts: education, workforce development, diversity in computing",
+        "Sustainability plan beyond grant: governance, community, maintenance",
+        "Data management plan: evidence store schema, reproducibility artifacts"
+      ],
+      "evidence": [
+        "computronium/experiment: RunSpec, stages, policies, objectives, Pareto, DuckDB, schema versioning",
+        "computronium/verification: 5-level taxonomy, banned overclaim phrases, CI enforcement",
+        "computronium/ontology: 6 axes, compatibility matrix, compose_joint_system API",
+        "Substrate models: digital, memristive, neuromorphic, photonic, quantum, noisy/sparse/ternary",
+        "Dynamics: EnergyMinimization, SpectralRadius, Lyapunov, SettlingTime, BasinStability, FreeEnergy",
+        "docs/: self-contained site, zoomable architecture map, cheatsheet"
+      ],
+      "gaps": [
+        "No formal academic partners yet — need Co-PIs from universities",
+        "Physical hardware validation not done (computational models only)",
+        "Broader impacts plan needs development (education modules, workforce)",
+        "Single-maintainer risk for long-term sustainability"
+      ],
+      "workPackages": [
+        { "name": "Partnership development", "focus": "Recruit Co-PIs: neuromorphic engineering, photonic computing, neuroscience labs", "durationMonths": 6 },
+        { "name": "Framework proposal", "focus": "Integrated cyberinfrastructure: ontology + experiment kernel + verification + dashboard", "durationMonths": 3 },
+        { "name": "Broader impacts", "focus": "Educational modules (composable ML), summer school, undergraduate research, diversity outreach", "durationMonths": 4 },
+        { "name": "Sustainability", "focus": "Governance model, community building, long-term maintenance fund, foundation setup", "durationMonths": 3 }
+      ]
+    },
+    "spacegraphjs7": {
+      "strength": 0.8,
+      "justification": "SpaceGraphJS is a spatial interface engine for scientific cyberinfrastructure. CSSI explicitly calls for 'visualization and analysis tools for scientific data'. SpaceGraphJS provides: (1) WebGL rendering of graphs in 2D/3D with semantic zoom (overview→detail). (2) 11 layout strategies including geo, timeline, hierarchical — applicable to genomic networks, climate model coupling, neural connectomes, phylogenetic trees, power grid topologies. (3) Vision system: automated visual quality analysis (legibility, overlap, hierarchy, ergonomics) with auto-fix — makes visual regressions testable in CI. (4) Renderer contract with capability negotiation — hosts embed in React, Solid, Vue, vanilla TS, Jupyter. (5) Accessibility built-in (DOM mirror, roving tabindex, announcements). (6) Static SVG export for publications. This is reusable cyberinfrastructure for scientific visualization.",
+      "conditions": [
+        "Demonstrate integration with scientific data formats (HDF5, NetCDF, Zarr, NWB)",
+        "Show deployment in at least 2 scientific domains with real users",
+        "API stability (1.0) for sustained use",
+        "Accessibility compliance (Section 508 / WCAG 2.1 AA)"
+      ],
+      "evidence": [
+        "spacegraphjs/layout: force, hierarchical, tree, radial, circular, grid, spectral, cluster, timeline, geo, lane",
+        "spacegraphjs/vision: heuristic + ONNX analyzers, auto-fix patches, `sg fix` CLI",
+        "@spacegraphjs/renderer: contract, capability negotiation, 3 adapters (SpaceGraph, Cytoscape, SVG)",
+        "spacegraphjs/a11y: DOM mirror, roving tabindex, keyboard traversal, live announcements, RTL",
+        "demo/second-host: framework-free host proving reusability across capabilities",
+        "OpenCode integration: largest real-world host, semantic zoom, 31-frame capture matrix"
+      ],
+      "gaps": [
+        "Pre-1.0 alpha — API stability not guaranteed",
+        "No scientific data format adapters (HDF5, NetCDF, Zarr, NWB)",
+        "Geo layout needs real projections (Web Mercator, WGS84)",
+        "ONNX vision models not finalized/licensed"
+      ],
+      "workPackages": [
+        { "name": "Scientific data adapters", "focus": "HDF5/NetCDF/Zarr/NWB → RenderModel pipelines, chunked loading for large datasets", "durationMonths": 6 },
+        { "name": "Domain deployments", "focus": "Partner with 2+ labs: connectomics, climate modeling, genomics, power systems", "durationMonths": 8 },
+        { "name": "1.0 stabilization", "focus": "API freeze, semver, LTS, migration guides, deprecation policy", "durationMonths": 4 },
+        { "name": "Accessibility compliance", "focus": "Section 508 / WCAG 2.1 AA audit, screen-reader testing, remediation", "durationMonths": 3 }
+      ]
+    },
+    "senars12": {
+      "strength": 0.7,
+      "justification": "SeNARS provides cognitive cyberinfrastructure for AI-assisted research — addressing NSF's interest in 'AI for science' with guardrails. Key contributions: (1) Event-sourced provenance for every AI-assisted step — full audit trail for reproducibility. (2) Epistemic firewall: Beliefs (NAL/MeTTa symbolic truth) separated from Goals (desire), governed by gates — prevents reward hacking in automated research. (3) Derivation recorder + standalone verifier — zero-trust verification of AI reasoning. (4) BudgetGate enforces AIKR (bounded cognition) — explicit resource limits (cycles, depth, LLM calls, memoryOps) with TerminationReason enums. (4) Source quality grounding with reputation clamping — confidence ceilings by source type. (5) Kernel gates (Perception/Action/Reward/Budget) mediate all mutations — policy-enforced AI assistance. This is infrastructure for trustworthy AI in science.",
+      "conditions": [
+        "Demonstrate in a real NSF-funded science project (collaboration essential)",
+        "Show integration with scientific workflow tools (Jupyter, Globus, Parsl, CWL)",
+        "Publish verification library as reusable component",
+        "Governance model for multi-institution use"
+      ],
+      "evidence": [
+        "Event log: append-only JSONL/SQLite, typed CognitiveEvents, pure reducers replay",
+        "DerivationRecorder: bounded, evidenceLineage, independence, standalone verifyRecord",
+        "BudgetGate: 4 dimensions, single arithmetic, TerminationReason enums, scopeId budgets",
+        "Source quality: PRIMARY 0.9 → LLM_PRIOR 0.5, reputation multipliers persisted append-only",
+        "Kernel gates: Perception/Action/Reward/Budget mediate all mutations, NAL veto registry",
+        "Epistemic firewall: Beliefs (NAL/MeTTa) vs Goals (desire) type-level separation"
+      ],
+      "gaps": [
+        "No deployment in active scientific project yet",
+        "MeTTa via subprocess — performance, reliability concerns",
+        "CLI/TUI only — no graphical research workspace",
+        "Small community, single maintainer"
+      ],
+      "workPackages": [
+        { "name": "Science project pilot", "focus": "Deploy in 1-2 NSF projects: materials discovery, climate modeling, neuroscience", "durationMonths": 8 },
+        { "name": "Workflow integrations", "focus": "Jupyter kernel, Globus/Parsl/CWL connectors, VS Code extension", "durationMonths": 6 },
+        { "name": "MeTTa native", "focus": "Replace subprocess with native integration (Rust/WASM/TS port)", "durationMonths": 6 },
+        { "name": "Verification library", "focus": "Publish @senars/verify-derivation standalone, API docs, CI integration examples", "durationMonths": 3 }
+      ]
+    }
+  },
+  "url": "https://www.nsf.gov/cise/ccf/cssi.jsp",
+  "created": "2026-11-01",
+  "updated": "2026-11-01"
+}

@@ -1,0 +1,68 @@
+{
+  "id": "nlnet-pet-2027",
+  "name": "NLnet PET (Privacy Enhancing Technologies)",
+  "funder": "NLnet Foundation",
+  "deadline": "2027-03-15",
+  "status": "discovered",
+  "amount": 50000,
+  "currency": "EUR",
+  "projects": ["notention9", "gevcv"],
+  "links": {
+    "notention9": {
+      "strength": 0.95,
+      "justification": "Notention is a local-first semantic knowledge network with privacy-by-default architecture. Core alignment with NLnet PET pillars: (1) Nostr transport provides decentralized, censorship-resistant communication — no central server owns user data. (2) Encrypted Nostr DMs (NIP-44) for private chat. (3) Capability-scoped agents: browser/file/API access controlled by explicit flags checked at runtime. (4) Network gate enforces privacy-by-default: private notes require explicit confirmation before transmission, publication can expose semantic tags at configurable privacy levels. (5) Meshtastic/LoRa transport enables off-grid mesh networking. (6) MIT licensed, open governance. (7) Local-first PWA works fully offline.",
+      "conditions": [
+        "Nostr relay infrastructure must be sustainable (community relays or self-hosted)",
+        "Meshtastic hardware availability for LoRa mesh demo",
+        "Demonstrate interoperability with existing Nostr clients"
+      ],
+      "evidence": [
+        "@notention/core package: note model with privacy gates, Nostr transport, encrypted chat",
+        "@notention/agent: MCP tools with capability flags, browser execution checks flag at runtime",
+        "@notention/ui: local-first PWA, encrypted Nostr DMs working",
+        "Simulator: multi-agent scenarios demonstrating decentralized coordination",
+        "README2.md: protocol specification with canonical CBOR, content-addressed identity, sealed envelopes"
+      ],
+      "gaps": [
+        "CRDT sync for multi-device not yet complete (specified in README2.md)",
+        "libp2p/HTTP bindings for transport diversity not implemented",
+        "Payment/trust note types specified but not built"
+      ],
+      "workPackages": [
+        { "name": "Core hardening", "focus": "Complete CRDT sync, seal note envelopes, content-addressed identity", "durationMonths": 6 },
+        { "name": "Transport diversity", "focus": "libp2p binding, HTTP fallback, Meshtastic stability", "durationMonths": 4 },
+        { "name": "Privacy UX", "focus": "Privacy-level tag exposure controls, audit log, key rotation UI", "durationMonths": 3 },
+        { "name": "Ecosystem integration", "focus": "Nostr client interop, relay directory, community docs", "durationMonths": 3 }
+      ]
+    },
+    "gevcv": {
+      "strength": 0.6,
+      "justification": "Gevcv is an open-source intelligence platform that runs entirely locally (localhost-only server). User controls data exposure via 'Power Up' panel — API keys for premium layers (Cesium ion, Google Maps) are opt-in and stored locally. No telemetry, no cloud dependency for core layers (OSM fallback). Aligns with data sovereignty and local-first principles. However, it's primarily a visualization/consumption tool, not a privacy-enhancing protocol or communication system. The privacy angle is 'local execution + user-controlled keys' rather than cryptographic privacy primitives.",
+      "conditions": [
+        "Frame as 'local-first geospatial intelligence' not 'privacy protocol'",
+        "Emphasize user data sovereignty: all processing in browser, no server round-trips for core data",
+        "Demonstrate offline-capable operation with cached map tiles"
+      ],
+      "evidence": [
+        "Localhost-only dev server, Docker compose publishes to 127.0.0.1 only",
+        "Power Up panel: user adds/removes API keys, sees quota usage",
+        "Keyless operation: Esri satellite, OSM, flights, ships, satellites, earthquakes, CCTV without keys",
+        "SECURITY.md: threat model, key handling, trusted peers config",
+        "Pinokio one-click install isolates instance"
+      ],
+      "gaps": [
+        "Not a privacy protocol — no encryption, no decentralized identity",
+        "Map tile caching for full offline not yet implemented",
+        "Cesium ion token required for photorealistic 3D (commercial terms)"
+      ],
+      "workPackages": [
+        { "name": "Offline-first maps", "focus": "MBTiles/Vector tile caching, service worker for full offline globe", "durationMonths": 4 },
+        { "name": "Data sovereignty docs", "focus": "Threat model, data flow diagrams, local-only guarantee verification", "durationMonths": 2 },
+        { "name": "Community deployment", "focus": "Self-hosted relay for multi-user, shared annotations without central server", "durationMonths": 3 }
+      ]
+    }
+  },
+  "url": "https://nlnet.nl/PET/",
+  "created": "2026-11-01",
+  "updated": "2026-11-01"
+}

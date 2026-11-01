@@ -1,0 +1,104 @@
+{
+  "id": "long-term-future-fund",
+  "name": "Long-Term Future Fund",
+  "funder": "Effective Altruism Funds",
+  "deadline": "rolling",
+  "status": "discovered",
+  "amount": 1000000,
+  "currency": "USD",
+  "projects": ["senars12", "notention9", "computronium"],
+  "links": {
+    "senars12": {
+      "strength": 0.9,
+      "justification": "LTFF funds existential risk reduction, especially AI alignment. SeNARS is a bounded cognitive runtime addressing core alignment problems with a systems approach: (1) Interpretability: NAL/MeTTa symbolic reasoning is inherently inspectable — every derivation carries a trace, standalone verifier (`verifyRecord`) checks it independently. (2) Corrigibility: Kernel gates mediate all state mutations; Autonomy mode state machine (5 levels) with NAL veto registry ensures human oversight. (3) Robustness: Symbolic reasoning doesn't hallucinate; truth-value algebra provides calibrated uncertainty. (4) Edge deployment: AIKR (bounded cognition) with explicit resource budgets (cycles, depth, LLM calls, memoryOps) enables safe operation on constrained devices. (5) Event-sourced provenance — full audit trail for any deployment. (6) Epistemic firewall prevents reward hacking. This is a *bounded, auditable, corrigible* cognitive architecture — directly targeting LTFF's alignment priorities.",
+      "conditions": [
+        "Concrete risk model: which failure modes does this prevent, which not?",
+        "Measurable milestones: verification coverage, red-team results, scaling laws",
+        "Team competence: publish architecture, engage alignment community",
+        "Open-source, no commercial conflict (MIT licensed)"
+      ],
+      "evidence": [
+        "System 2: NAL inference (deduction/induction/abduction) + MeTTa exact computation (e-graphs, rewriting, dependent types)",
+        "Kernel gates: Perception/Action/Reward/Budget — RewardGate rejects Truth mutation (epistemic firewall)",
+        "Event log: append-only, DerivationRecorder, evidenceLineage, independence flags",
+        "verifyRecord: standalone, zero-engine-deps, transcribed truth table, CI drift test",
+        "BudgetGate: 4 dimensions, TerminationReason enums (cycle-budget, depth-budget, llm-budget, deadline, backpressure)",
+        "Source quality: PRIMARY 0.9 → LLM_PRIOR 0.5, reputation clamping (floor 0.5)",
+        "Autonomy modes: observe-only → propose-only → sandbox-execute → low-risk-auto-merge → human-approved-production"
+      ],
+      "gaps": [
+        "MeTTa subprocess gap — verification path not native",
+        "No peer-reviewed publication on alignment properties",
+        "Scaling untested — current demos small",
+        "Red-team evaluation pending"
+      ],
+      "workPackages": [
+        { "name": "Alignment paper", "focus": "Publish epistemic firewall, System 1/2/gates, AIKR at alignment venue", "durationMonths": 6 },
+        { "name": "MeTTa native", "focus": "Native integration for verified derivation path", "durationMonths": 6 },
+        { "name": "Scaling & red-team", "focus": "Larger contexts, injection/veto testing, formal gate verification", "durationMonths": 8 },
+        { "name": "Benchmark suite", "focus": "Alignment eval: corrigibility, interpretability, robustness, edge deployment", "durationMonths": 6 }
+      ]
+    },
+    "notention9": {
+      "strength": 0.75,
+      "justification": "Notention builds decentralized coordination infrastructure for aligned AI systems — addressing multi-agent safety and governance. Key contributions: (1) Nostr transport = censorship-resistant agent communication, no central coordinator to compromise. (2) Capability-scoped agents = principle of least privilege at architecture level — browser/file/API access gated by explicit flags. (3) Semantic matching (request↔offer) enables intent alignment verification — agents declare capabilities/needs as structured notes, matching evaluates fit. (4) Privacy-by-default = no surveillance substrate. (5) Encrypted chat (NIP-44) = secure coordination channel. (6) Meshtastic/LoRa = off-grid failsafe. LTFF values infrastructure that enables safe multi-agent deployment. Notention provides the communication and coordination layer.",
+      "conditions": [
+        "Demonstrate multi-agent safety scenario: aligned agents coordinating via Notention",
+        "Integrate with alignment architectures (SeNARS, others) for defense in depth",
+        "Publish protocol spec as NIPs or similar for ecosystem adoption"
+      ],
+      "evidence": [
+        "Nostr transport: publish, subscribe, discovery, profiles, encrypted DMs (NIP-44)",
+        "Semantic matching: request constraints vs offer facts, scores, explanations, forward/reverse",
+        "Capability flags: browser/file/API, runtime checks, skill approvals",
+        "Network gate: privacy-by-default, explicit confirmation for private notes",
+        "Meshtastic: LoRa mesh for off-grid, CBOR notes, WebSerial/agent proxy",
+        "Simulator: multi-agent scenarios, emergent coordination observation"
+      ],
+      "gaps": [
+        "CRDT sync for multi-device not complete",
+        "libp2p/HTTP bindings not implemented",
+        "No formal intent alignment verification protocol",
+        "Small ecosystem, limited Nostr app interop"
+      ],
+      "workPackages": [
+        { "name": "Multi-agent safety demo", "focus": "SeNARS agents coordinating via Notention Nostr, intent alignment verification", "durationMonths": 6 },
+        { "name": "Protocol standardization", "focus": "NIP proposals for semantic matching, capability negotiation, group encryption", "durationMonths": 4 },
+        { "name": "Cross-device sync", "focus": "CRDT, sealed envelopes, content-addressed identity", "durationMonths": 5 },
+        { "name": "Ecosystem growth", "focus": "Nostr client interop, relay directory, developer SDK, showcase apps", "durationMonths": 6 }
+      ]
+    },
+    "computronium": {
+      "strength": 0.7,
+      "justification": "Computronium's verification taxonomy (L1-L5) and systematic search for efficient learning mechanisms provide scientific foundation for AI safety. Contributions: (1) Verification discipline — every claim labeled by evidence level (analytical → empirical), banned overclaim phrases enforced by CI. This counters 'benchmark gaming' and unreproducible claims in AI. (2) Energy-aware ML search — finding algorithms that work under physical constraints (asynchronous, local, noisy, energy-limited) reduces compute concentration risk. (3) Composable ontology — understanding *when* learning mechanisms work enables safer AI development (knowing boundaries). (4) Experiment kernel — reproducible, policy-interchangeable campaigns with statistical power analysis. LTFF's interest in 'AI governance via technical infrastructure' fits: Computronium provides the evaluation framework for assessing AI system claims rigorously.",
+      "conditions": [
+        "Connect to concrete AI safety questions: e.g., 'does this architecture generalize?', 'what are its failure modes?'",
+        "Partner with alignment researchers for safety-relevant experiment campaigns",
+        "Open-source release of verification tooling as standalone library"
+      ],
+      "evidence": [
+        "Verification taxonomy: L1 analytical, L2 machine-checked, L3 certified numerical, L4 sampled numerical, L5 empirical",
+        "Experiment kernel: 11 stages, 8 policies, 48 objectives, Pareto, statistical power (63 seeds/group for d=0.5)",
+        "6-axis ontology: Substrate×Geometry×StateDyn×Plasticity×Credit×Update — systematic search space",
+        "Substrate models: digital, memristive, neuromorphic, photonic, quantum, noisy/sparse/ternary",
+        "Dynamics: EnergyMinimization, Lyapunov, SpectralRadius, SettlingTime, BasinStability, FreeEnergy",
+        "CI enforcement: banned overclaim phrases, claim-level verification tracking"
+      ],
+      "gaps": [
+        "General ML infrastructure — not AI-safety-specific",
+        "No alignment-relevant experiment campaigns run yet",
+        "Physical hardware validation future work",
+        "Verification library not packaged separately"
+      ],
+      "workPackages": [
+        { "name": "Verification library", "focus": "Extract computronium.verification as standalone Python package with CLI", "durationMonths": 3 },
+        { "name": "Safety-relevant campaigns", "focus": "Run experiments on: generalization bounds, failure mode discovery, robustness to distribution shift", "durationMonths": 8 },
+        { "name": "Alignment collaboration", "focus": "Partner with alignment researchers for joint experiment design", "durationMonths": 6 },
+        { "name": "Governance tooling", "focus": "Audit trail export, claim verification API, policy-compliance reporting", "durationMonths": 4 }
+      ]
+    }
+  },
+  "url": "https://funds.effectivealtruism.org/funds/far-future",
+  "created": "2026-11-01",
+  "updated": "2026-11-01"
+}

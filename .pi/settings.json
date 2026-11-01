@@ -1,0 +1,11 @@
+{
+  "packages": [
+    "../../.pi/agent/install/releases/1.4.0/node_modules/@earendil-works/pi-coding-agent/examples/extensions/project-trust.ts",
+    "../../.pi/agent/install/releases/1.4.0/node_modules/@earendil-works/pi-coding-agent/examples/extensions/subagent/index.ts",
+    "../../.pi/agent/install/releases/1.4.0/node_modules/@earendil-works/pi-coding-agent/examples/extensions/permission-gate.ts",
+    "../../.pi/agent/install/releases/1.4.0/node_modules/@earendil-works/pi-coding-agent/examples/extensions/protected-paths.ts",
+    "../../.pi/agent/install/releases/1.4.0/node_modules/@earendil-works/pi-coding-agent/examples/extensions/with-deps/index.ts",
+    "../../.pi/agent/install/releases/1.4.0/node_modules/@earendil-works/pi-coding-agent/examples/extensions/plan-mode",
+    "../../.pi/agent/install/releases/1.4.0/node_modules/@earendil-works/pi-coding-agent/examples/extensions/todo.ts"
+  ]
+}

@@ -142,22 +142,49 @@ function buildGraph() {
     });
   }
 
-  // Build graph links with strength and reason
+  // Build graph links with strength and reason (supports both legacy and rich formats)
   const links = [];
   for (const o of opportunities) {
     if (!Array.isArray(o.projects)) continue;
-    const strengths = o.linkStrengths || {};
-    const reasons = o.linkReasons || {};
+    // New rich format: o.links = { projectSlug: { strength, justification, conditions, evidence, gaps, workPackages } }
+    // Legacy format: o.linkStrengths = { projectSlug: 0.9 }, o.linkReasons = { projectSlug: 'reason' }
+    const richLinks = o.links || {};
+    const legacyStrengths = o.linkStrengths || {};
+    const legacyReasons = o.linkReasons || {};
     for (const slug of o.projects) {
       if (!projectIds.has(slug)) continue;
-      const strength = typeof strengths[slug] === 'number'
-        ? Math.max(0, Math.min(1, strengths[slug]))
-        : DEFAULT_LINK_STRENGTH;
+      let strength = DEFAULT_LINK_STRENGTH;
+      let reason = null;
+      let justification = null;
+      let conditions = null;
+      let evidence = null;
+      let gaps = null;
+      let workPackages = null;
+      if (richLinks[slug] && typeof richLinks[slug] === 'object') {
+        const rl = richLinks[slug];
+        strength = typeof rl.strength === 'number' ? Math.max(0, Math.min(1, rl.strength)) : DEFAULT_LINK_STRENGTH;
+        justification = rl.justification || null;
+        conditions = rl.conditions || null;
+        evidence = rl.evidence || null;
+        gaps = rl.gaps || null;
+        workPackages = rl.workPackages || null;
+        reason = rl.justification ? rl.justification.substring(0, 300) : (legacyReasons[slug] || null);
+      } else {
+        strength = typeof legacyStrengths[slug] === 'number'
+          ? Math.max(0, Math.min(1, legacyStrengths[slug]))
+          : DEFAULT_LINK_STRENGTH;
+        reason = legacyReasons[slug] || null;
+      }
       links.push({
         source: o.id,
         target: slug,
         strength,
-        reason: reasons[slug] || null,
+        reason,
+        justification,
+        conditions,
+        evidence,
+        gaps,
+        workPackages,
       });
     }
   }
@@ -194,11 +221,11 @@ function serve() {
     }
   });
 
-  const tryBind = (host, port) => {
+  const tryBind = (host, port, fallbackAttempted) => {
     server.once('error', (err) => {
-      if (err.code === 'EADDRINUSE') {
-        warn(`Port ${port} in use, trying 127.0.0.1`);
-        tryBind('127.0.0.1', port);
+      if (err.code === 'EADDRINUSE' && !fallbackAttempted) {
+        warn(`Port ${port} in use on ${host}, trying 127.0.0.1`);
+        tryBind('127.0.0.1', port, true);
       } else {
         warn(`Server error: ${err.message}`);
       }
@@ -210,7 +237,7 @@ function serve() {
     server.listen(port, host);
   };
 
-  tryBind('0.0.0.0', 8080);
+  tryBind('0.0.0.0', 8080, false);
 }
 
 serve();
