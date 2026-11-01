@@ -1,0 +1,15 @@
+{
+  "id": "doe-sbir-2026-fall",
+  "name": "Energy Department Announces Fall 2026 SBIR/STTR Phase I Topics",
+  "funder": "DOE Office of Technology Commercialization / ConnectWerx",
+  "deadline": "2026-12-16",
+  "status": "drafting",
+  "amount": 200000000,
+  "currency": "USD",
+  "projects": ["computronium"],
+  "url": "https://www.energy.gov/technologycommercialization/articles/energy-department-announces-fall-2026-sbirsttr-phase-i-topics",
+  "linkStrengths": { "computronium": 0.9 },
+  "linkReasons": { "computronium": "primary match — ML/hardware aligns with energy innovation" },
+  "created": "2026-11-01",
+  "updated": "2026-11-01"
+}

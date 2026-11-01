@@ -1,0 +1,15 @@
+{
+  "id": "nsf-americas-seed-fund",
+  "name": "NSF America's Seed Fund (SBIR/STTR)",
+  "funder": "National Science Foundation",
+  "deadline": "rolling",
+  "status": "drafting",
+  "amount": 250000,
+  "currency": "USD",
+  "projects": ["notention9", "computronium", "spacegraphjs7"],
+  "linkStrengths": { "notention9": 0.9, "computronium": 0.5, "spacegraphjs7": 0.4 },
+  "linkReasons": { "notention9": "strong match — semantic network aligns with NSF mission", "computronium": "moderate match — ML/hardware could support energy applications", "spacegraphjs7": "moderate match — visualization of energy systems" },
+  "url": "https://seedfund.nsf.gov/apply/get-started/",
+  "created": "2026-11-01",
+  "updated": "2026-11-01"
+}

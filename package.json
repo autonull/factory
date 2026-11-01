@@ -1,0 +1,20 @@
+{
+  "name": "grant-workspace",
+  "private": true,
+  "description": "Grant Workspace — project tracking, funding opportunities, and a SpaceGraphJS dashboard (dogfooding).",
+  "version": "0.1.0",
+  "scripts": {
+    "start": "cd dashboard && npx vite --host",
+    "dashboard:build": "cd dashboard && npm run build",
+    "dashboard:dev": "cd dashboard && npm run dev"
+  },
+  "dependencies": {
+    "spacegraphjs": "file:../repos/spacegraphjs7"
+  },
+  "devDependencies": {
+    "@types/three": "^0.177.0",
+    "three": "^0.177.0",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.5"
+  }
+}

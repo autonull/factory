@@ -1,0 +1,10 @@
+{
+  "id": "senars12",
+  "name": "SeNARS",
+  "description": "Semantic Non-Axiomatic Reasoning System — bounded, event-sourced cognitive runtime with NAL/MeTTa symbolic reasoning and LLM-enabled System 1",
+  "repo": "/home/claw/agent/repos/senars12",
+  "maturity": "active",
+  "tags": ["ai", "cognitive-systems", "nlp", "symbolic-reasoning", "typescript"],
+  "created": "2026-11-01",
+  "updated": "2026-11-01"
+}

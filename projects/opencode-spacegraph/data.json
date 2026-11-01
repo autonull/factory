@@ -1,0 +1,10 @@
+{
+  "id": "opencode-spacegraph",
+  "name": "OpenCode",
+  "description": "Open-source AI coding agent with terminal UI and desktop app. Built on Bun/TypeScript with agent architecture (build/plan/general agents). MIT licensed.",
+  "repo": "/home/claw/agent/repos/opencode_spacegraph",
+  "maturity": "active",
+  "tags": ["ai-agent", "coding-assistant", "typescript", "bun", "developer-tools"],
+  "created": "2026-11-01",
+  "updated": "2026-11-01"
+}

@@ -1,0 +1,10 @@
+{
+  "id": "computronium",
+  "name": "Computronium",
+  "description": "Composable laboratory for learning mechanisms, bridging ML and physical computation with 6-axis learning systems",
+  "repo": "/home/claw/agent/repos/computronium",
+  "maturity": "active",
+  "tags": ["machine-learning", "neuroscience", "physics", "hardware"],
+  "created": "2026-10-29",
+  "updated": "2026-11-01"
+}

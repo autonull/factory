@@ -1,0 +1,10 @@
+{
+  "id": "notention9",
+  "name": "Notention",
+  "description": "Semantic matching network for free-form notes with structured intent, combining memory, queries, and automation",
+  "repo": "/home/claw/agent/repos/notention9",
+  "maturity": "active",
+  "tags": ["semantic-web", "knowledge-management", "nlp", "automation"],
+  "created": "2026-10-31",
+  "updated": "2026-11-01"
+}
