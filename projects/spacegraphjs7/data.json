@@ -1,10 +1,10 @@
 {
   "id": "spacegraphjs7",
   "name": "SpaceGraphJS",
-  "description": "Zoomable user interface engine for spatial software, rendering graphs in 2D or 3D with WebGL",
+  "description": "Zoomable user interface engine for spatial software where every graph node verifies its own visual quality — interfaces that self-diagnose contrast, overlap, hierarchy, and ergonomics issues, making visual regressions testable and self-correcting",
   "repo": "/home/claw/agent/repos/spacegraphjs7",
   "maturity": "prototype",
-  "tags": ["webgl", "spatial-interface", "graph-visualization"],
+  "tags": ["webgl", "spatial-interface", "graph-visualization", "vision", "accessibility", "self-correcting-ui"],
   "created": "2026-10-31",
   "updated": "2026-11-02"
 }

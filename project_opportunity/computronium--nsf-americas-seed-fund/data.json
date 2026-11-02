@@ -1,0 +1,37 @@
+{
+  "id": "computronium--nsf-americas-seed-fund",
+  "project": "computronium",
+  "opportunity": "nsf-americas-seed-fund",
+  "strength": 0.5,
+  "justification": "Moderate fit. Computronium's energy-aware ML research could support energy applications (grid, materials, optimization) but lacks formal academic partnerships and broader impacts development needed for NSF seed funding.",
+  "conditions": [
+    "Define concrete energy-sector product (not just framework)",
+    "Identify energy-sector pilot customer (utility, grid operator, energy storage co)",
+    "Demonstrate technical feasibility on real energy data"
+  ],
+  "evidence": [
+    "Substrate models include energy-aware variants",
+    "EnergyMinimizationDynamics, Lyapunov stability for constrained optimization",
+    "Experiment kernel for controlled benchmarking"
+  ],
+  "gaps": [
+    "No energy-domain product or pilot",
+    "No energy-sector partners or advisors",
+    "Framework vs. product tension for SBIR commercial focus"
+  ],
+  "workPackages": [
+    {
+      "name": "Energy product definition",
+      "focus": "Define Computronium Grid / Computronium Materials \u2014 specific product, not framework",
+      "durationMonths": 2
+    },
+    {
+      "name": "Pilot data",
+      "focus": "Obtain real grid/materials data, demonstrate feasibility",
+      "durationMonths": 4
+    }
+  ],
+  "progress": "discovered",
+  "created": "2026-11-01",
+  "updated": "2026-11-01"
+}

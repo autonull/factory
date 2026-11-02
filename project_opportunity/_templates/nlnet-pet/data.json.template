@@ -1,0 +1,39 @@
+{
+  "id": "<project>--nlnet-pet-2027",
+  "project": "<project>",
+  "opportunity": "nlnet-pet-2027",
+  "strength": 0.8,
+  "justification": "<Strong alignment with NLnet PET pillars: privacy-enhancing tech, open standards, decentralized infrastructure. Emphasize Nostr/LoRa/mesh, local-first, encryption, user data sovereignty.>",
+  "conditions": [
+    "EU entity or EU-based collaborator required",
+    "Must contribute to internet standards (NIP proposals, IETF drafts)",
+    "GDPR compliance documentation required",
+    "Budget must itemize personnel costs",
+    "Sustainability plan for post-grant maintenance"
+  ],
+  "evidence": [
+    "Local-first architecture (works offline, no central server)",
+    "Nostr transport: decentralized, censorship-resistant communication",
+    "Encrypted DMs via NIP-44",
+    "Capability-scoped agents with runtime flag checks",
+    "Privacy-by-default network gate",
+    "Meshtastic/LoRa off-grid mesh transport",
+    "MIT licensed, open governance"
+  ],
+  "gaps": [
+    "CRDT sync for multi-device not complete",
+    "libp2p/HTTP transport bindings not implemented",
+    "EU entity not established — need partner",
+    "Standards-track contributions need NIP proposals"
+  ],
+  "workPackages": [
+    { "name": "Core protocol hardening", "focus": "Complete CRDT sync, seal note envelopes, content-addressed identity", "durationMonths": 6 },
+    { "name": "Standards contributions", "focus": "NIP proposals for semantic matching, encrypted groups, capability negotiation", "durationMonths": 6 },
+    { "name": "Transport diversity", "focus": "libp2p binding, HTTP fallback, Meshtastic CBOR profile stabilization", "durationMonths": 4 },
+    { "name": "GDPR compliance package", "focus": "Data portability export, deletion workflows, DPIA template, EU representative", "durationMonths": 3 },
+    { "name": "Reference deployment", "focus": "EU-hosted Nostr relays, community onboarding, interop testing", "durationMonths": 3 }
+  ],
+  "progress": "discovered",
+  "created": "<YYYY-MM-DD>",
+  "updated": "<YYYY-MM-DD>"
+}

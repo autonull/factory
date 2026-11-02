@@ -5,15 +5,37 @@ const path = require('path');
 const ROOT = __dirname;
 const PROJECTS_DIR = path.join(ROOT, '..', 'projects');
 const OPPORTUNITIES_DIR = path.join(ROOT, '..', 'opportunities');
-const INDEX_HTML = path.join(ROOT, 'index.html');
+const EDGES_DIR = path.join(ROOT, '..', 'project_opportunity');
+const DIST_DIR = path.join(ROOT, 'dist');
 
 const VALID_MATURITY = new Set(['active', 'prototype', 'archived']);
 const VALID_STATUS = new Set(['discovered', 'drafting', 'submitted', 'awaiting', 'awarded', 'rejected']);
+const VALID_PROGRESS = new Set(['discovered', 'drafting', 'submitted', 'awaiting', 'awarded', 'rejected', 'active', 'completed']);
 
 const REQUIRED_PROJECT_FIELDS = ['id', 'name', 'description', 'maturity', 'tags', 'created', 'updated'];
-const REQUIRED_OPPORTUNITY_FIELDS = ['id', 'name', 'funder', 'deadline', 'status', 'amount', 'currency', 'projects', 'url', 'created', 'updated'];
+const REQUIRED_OPPORTUNITY_FIELDS = ['id', 'name', 'funder', 'deadline', 'status', 'amount', 'currency', 'url', 'created', 'updated'];
+const REQUIRED_EDGE_FIELDS = ['id', 'project', 'opportunity', 'strength', 'created', 'updated'];
 
 const DEFAULT_LINK_STRENGTH = 1.0;
+
+const MIME_TYPES = {
+  '.html': 'text/html',
+  '.js': 'application/javascript',
+  '.mjs': 'application/javascript',
+  '.wasm': 'application/wasm',
+  '.json': 'application/json',
+  '.css': 'text/css',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.eot': 'application/vnd.ms-fontobject',
+};
 
 function warn(message) {
   console.warn(`[warn] ${message}`);
@@ -68,8 +90,34 @@ function validateOpportunity(opp, dirName) {
   if (!VALID_STATUS.has(opp.status)) {
     warn(`Opportunity ${dirName} has invalid status: "${opp.status}"`);
   }
-  if (!Array.isArray(opp.projects)) {
-    warn(`Opportunity ${dirName} has invalid projects: expected array`);
+  return true;
+}
+
+function validateEdge(edge, dirName) {
+  if (!edge || typeof edge !== 'object') {
+    warn(`Edge entry in ${dirName} is not an object`);
+    return false;
+  }
+  for (const field of REQUIRED_EDGE_FIELDS) {
+    if (!(field in edge)) {
+      warn(`Edge ${dirName} missing required field: ${field}`);
+      return false;
+    }
+  }
+  if (edge.id !== dirName) {
+    warn(`Edge ${dirName} has mismatched id: "${edge.id}"`);
+  }
+  const parts = dirName.split('--');
+  if (parts.length !== 2) {
+    warn(`Edge ${dirName} has invalid slug format (expected project--opportunity)`);
+  } else if (parts[0] !== edge.project || parts[1] !== edge.opportunity) {
+    warn(`Edge ${dirName} slug doesn't match project/opportunity fields`);
+  }
+  if (typeof edge.strength !== 'number' || edge.strength < 0 || edge.strength > 1) {
+    warn(`Edge ${dirName} has invalid strength: ${edge.strength} (must be 0-1)`);
+  }
+  if (edge.progress && !VALID_PROGRESS.has(edge.progress)) {
+    warn(`Edge ${dirName} has invalid progress: "${edge.progress}"`);
   }
   return true;
 }
@@ -101,20 +149,20 @@ function scanDirectory(dirPath, validator) {
 function buildGraph() {
   const projects = scanDirectory(PROJECTS_DIR, validateProject);
   const opportunities = scanDirectory(OPPORTUNITIES_DIR, validateOpportunity);
+  const edges = scanDirectory(EDGES_DIR, validateEdge);
 
   const projectIds = new Set(projects.map(p => p.id));
+  const opportunityIds = new Set(opportunities.map(o => o.id));
 
-  // Validate opportunity -> project references
-  for (const opp of opportunities) {
-    if (!Array.isArray(opp.projects)) continue;
-    for (const slug of opp.projects) {
-      if (!projectIds.has(slug)) {
-        warn(`Opportunity ${opp.id} references unknown project: ${slug}`);
-      }
+  for (const edge of edges) {
+    if (!projectIds.has(edge.project)) {
+      warn(`Edge ${edge.id} references unknown project: ${edge.project}`);
+    }
+    if (!opportunityIds.has(edge.opportunity)) {
+      warn(`Edge ${edge.id} references unknown opportunity: ${edge.opportunity}`);
     }
   }
 
-  // Build graph nodes
   const nodes = [];
   for (const p of projects) {
     nodes.push({
@@ -137,60 +185,82 @@ function buildGraph() {
       deadline: o.deadline,
       amount: o.amount,
       currency: o.currency,
-      projects: o.projects || [],
       url: o.url,
     });
   }
 
-  // Build graph links with strength and reason (supports both legacy and rich formats)
   const links = [];
-  for (const o of opportunities) {
-    if (!Array.isArray(o.projects)) continue;
-    // New rich format: o.links = { projectSlug: { strength, justification, conditions, evidence, gaps, workPackages } }
-    // Legacy format: o.linkStrengths = { projectSlug: 0.9 }, o.linkReasons = { projectSlug: 'reason' }
-    const richLinks = o.links || {};
-    const legacyStrengths = o.linkStrengths || {};
-    const legacyReasons = o.linkReasons || {};
-    for (const slug of o.projects) {
-      if (!projectIds.has(slug)) continue;
-      let strength = DEFAULT_LINK_STRENGTH;
-      let reason = null;
-      let justification = null;
-      let conditions = null;
-      let evidence = null;
-      let gaps = null;
-      let workPackages = null;
-      if (richLinks[slug] && typeof richLinks[slug] === 'object') {
-        const rl = richLinks[slug];
-        strength = typeof rl.strength === 'number' ? Math.max(0, Math.min(1, rl.strength)) : DEFAULT_LINK_STRENGTH;
-        justification = rl.justification || null;
-        conditions = rl.conditions || null;
-        evidence = rl.evidence || null;
-        gaps = rl.gaps || null;
-        workPackages = rl.workPackages || null;
-        reason = rl.justification ? rl.justification.substring(0, 300) : (legacyReasons[slug] || null);
-      } else {
-        strength = typeof legacyStrengths[slug] === 'number'
-          ? Math.max(0, Math.min(1, legacyStrengths[slug]))
-          : DEFAULT_LINK_STRENGTH;
-        reason = legacyReasons[slug] || null;
-      }
-      links.push({
-        source: o.id,
-        target: slug,
-        strength,
-        reason,
-        justification,
-        conditions,
-        evidence,
-        gaps,
-        workPackages,
-      });
+  for (const edge of edges) {
+    if (!projectIds.has(edge.project) || !opportunityIds.has(edge.opportunity)) {
+      continue;
     }
+    links.push({
+      id: edge.id,
+      source: edge.opportunity,
+      target: edge.project,
+      strength: typeof edge.strength === 'number' ? Math.max(0, Math.min(1, edge.strength)) : DEFAULT_LINK_STRENGTH,
+      justification: edge.justification || null,
+      conditions: edge.conditions || null,
+      evidence: edge.evidence || null,
+      gaps: edge.gaps || null,
+      workPackages: edge.workPackages || null,
+      progress: edge.progress || 'discovered',
+    });
   }
 
-  // Always return valid nodes and links arrays
   return { nodes: nodes || [], links: links || [] };
+}
+
+function serveStaticFile(req, res) {
+  // Normalize path: / -> /index.html, /assets/... -> /assets/...
+  let filePath = req.url;
+  if (filePath === '/') filePath = '/index.html';
+  // Remove query string
+  filePath = filePath.split('?')[0];
+  // Prevent directory traversal
+  if (filePath.includes('..')) {
+    res.writeHead(403);
+    res.end('Forbidden');
+    return;
+  }
+  const fullPath = path.join(DIST_DIR, filePath);
+  // Security: ensure path is within DIST_DIR
+  if (!fullPath.startsWith(DIST_DIR)) {
+    res.writeHead(403);
+    res.end('Forbidden');
+    return;
+  }
+  
+  fs.readFile(fullPath, (err, data) => {
+    if (err) {
+      if (err.code === 'ENOENT') {
+        // Try index.html for SPA routing
+        if (filePath !== '/index.html') {
+          fs.readFile(path.join(DIST_DIR, 'index.html'), (err2, data2) => {
+            if (err2) {
+              res.writeHead(404);
+              res.end('Not found');
+            } else {
+              res.writeHead(200, { 'Content-Type': 'text/html' });
+              res.end(data2);
+            }
+          });
+        } else {
+          res.writeHead(404);
+          res.end('Not found');
+        }
+      } else {
+        res.writeHead(500);
+        res.end('Internal server error');
+      }
+      return;
+    }
+    
+    const ext = path.extname(fullPath).toLowerCase();
+    const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+    res.writeHead(200, { 'Content-Type': contentType });
+    res.end(data);
+  });
 }
 
 function serve() {
@@ -205,19 +275,8 @@ function serve() {
       }
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(graph));
-    } else if (req.url === '/' || req.url === '/index.html') {
-      fs.readFile(INDEX_HTML, (err, data) => {
-        if (err) {
-          res.writeHead(404);
-          res.end('Not found');
-          return;
-        }
-        res.writeHead(200, { 'Content-Type': 'text/html' });
-        res.end(data);
-      });
     } else {
-      res.writeHead(404);
-      res.end('Not found');
+      serveStaticFile(req, res);
     }
   });
 

@@ -1,0 +1,47 @@
+{
+  "id": "trikeshed--nlnet-pet-2027",
+  "project": "trikeshed",
+  "opportunity": "nlnet-pet-2027",
+  "strength": 0.75,
+  "justification": "TrikeShed's content-addressed storage and Rete rule engine provide general-purpose causal analytical text ingest with privacy-preserving local processing. Aligns with NLnet PET data sovereignty and local-first principles, offering a platform where any organization can perform traceable analysis of document corpora beyond legal domains.",
+  "conditions": [
+    "Frame as local-first content-addressed text analysis platform",
+    "Emphasize user sovereignty: all processing local, no cloud backend",
+    "Demonstrate traceable conclusions linked to source sentences",
+    "Show privacy-preserving analysis with --airgap mode"
+  ],
+  "evidence": [
+    "Kotlin Multiplatform targeting JDK 25 and GraalVM",
+    "Rete production-rule engine with agenda, salience, refraction",
+    "Content-addressed store with WAL and copy-on-write B+tree",
+    "Agent isolation harness: revocable guest processes, model council seats",
+    "Test suite rebuilt from ~20 @Test cases (Feb 2026) to ~4,400 (Oct 2026)",
+    "Ouroboros daemon with content-addressed peer-replicable history"
+  ],
+  "gaps": [
+    "CRDT sync for multi-device not yet complete",
+    "No formal NLnet PET privacy protocol integration",
+    "Mobile support not yet available",
+    "Documentation needs expansion for non-legal use cases"
+  ],
+  "workPackages": [
+    {
+      "name": "Content-addressed storage hardening",
+      "focus": "WAL recovery, B+tree optimization, content-addressed integrity",
+      "durationMonths": 4
+    },
+    {
+      "name": "Agent isolation governance",
+      "focus": "Council seats with identity preservation, refusal tracking, deadline-limited calls",
+      "durationMonths": 3
+    },
+    {
+      "name": "General-domain demonstration",
+      "focus": "Scientific paper corpus analysis, financial document reasoning",
+      "durationMonths": 4
+    }
+  ],
+  "progress": "discovered",
+  "created": "2026-11-02",
+  "updated": "2026-11-02"
+}

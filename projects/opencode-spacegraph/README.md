@@ -1,10 +1,11 @@
-# OpenCode
+# OpenCode (SpaceGraph Fork)
 
-Open-source AI coding agent with terminal UI and desktop app. Built on Bun/TypeScript with agent architecture (build/plan/general agents). MIT licensed.
+Open-source AI coding agent with terminal UI and desktop app. Built on Bun/TypeScript with agent architecture (build/plan/general agents). MIT licensed. SpaceGraph-integrated fork.
 
-## Agent Notes
+## Agent Notes (updated)
 
 - 2026-11-01: Cloned repo (`repos/opencode_spacegraph`). Bun 1.4.2 toolchain. Node.js 24+ required.
 - 2026-11-01: Active maturity. Two built-in agents: `build` (default, full-access) and `plan` (read-only). Additional `general` subagent for complex searches.
-- Architecture: agent layer + SDK + CLI + Terminal UI (TUI). All extensions use Bun + TypeScript strict mode.
-- Key technical assets: `pnpm core:no-lm` guard (CI-enforced, blocks LM imports in deterministic core), event-sourced session model with turn diffs/tool provenance/subagent delegation, SpaceGraphJS integration (semantic zoom, 5 investigative selectors, hybrid transcript+graph UX), 6 published SpaceGraphJS packages (CONTRACT_VERSION=3).
+- 2026-11-02: **Ultimate potential**: The open agent architecture that makes AI coding auditable and extensible. With SpaceGraph integration, every coding session becomes a navigable graph where relationships (tool calls → file changes → test results → subtasks) are directly visible. The semantic zoom (5 investigative selectors) lets you collapse/expand across levels: overview of session goal → execution details → full output. The hybrid transcript+graph UX means you stay in the familiar log while the graph answers your question. This becomes the standard by which AI coding agents are judged: not just "did it work?" but "why did it change this file? what else was affected? what was the provenance?" The SpaceGraph contract (CONTRACT_VERSION=3) means any adapter (2D, 3D, Cytoscape, SVG) can render the session graph, and the framework-agnostic bindings mean it works in any host. The ultimate potential is an ecosystem where every agentic coding session is auditable, explorable, and reusable — the transcript is the record, the graph is the map.
+- 2026-11-01: Architecture: agent layer + SDK + CLI + Terminal UI (TUI). All extensions use Bun + TypeScript strict mode.
+- 2026-11-01: Key technical assets: `pnpm core:no-lm` guard (CI-enforced, blocks LM imports in deterministic core), event-sourced session model with turn diffs/tool provenance/subagent delegation, SpaceGraphJS integration (semantic zoom, 5 investigative selectors, hybrid transcript+graph UX), 6 published SpaceGraphJS packages (CONTRACT_VERSION=3).

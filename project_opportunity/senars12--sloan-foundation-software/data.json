@@ -1,0 +1,53 @@
+{
+  "id": "senars12--sloan-foundation-software",
+  "project": "senars12",
+  "opportunity": "sloan-foundation-software",
+  "strength": 0.65,
+  "justification": "SeNARS is a 'bounded, event-sourced cognitive runtime' \u2014 cognitive infrastructure for AI-assisted research. Sloan funds AI safety and alignment work, making SeNARS' auditable reasoning architecture highly relevant for scientific software development with governance requirements.",
+  "conditions": [
+    "Demonstrate use in a real research workflow (not just demos)",
+    "Show integration with existing scientific tools (Jupyter, LabStream, etc.)",
+    "Publish derivation verification as reusable library",
+    "Community: contributors, issue response, governance"
+  ],
+  "evidence": [
+    "README.md: System 1 (LLM/Manifold/Reflexes) + System 2 (NAL/MeTTa) + Kernel Gates architecture",
+    "Event log: append-only JSONL/SQLite, typed CognitiveEvents, pure reducers for replay",
+    "DerivationRecorder: bounded (200 steps/record, 200 records), evidenceLineage, independence flags",
+    "@senars/core/verify-derivation: standalone checker, transcribed truth table, CI drift test",
+    "BudgetGate: 4 dimensions (cycles, depth, LLM calls, memoryOps), single arithmetic, TerminationReason enums",
+    "Source quality table: PRIMARY/SECONDARY/GENERAL/TERTIARY/LLM_PRIOR with reputation multipliers",
+    "pnpm bot: CLI-first agent, IRC/WS/HTTP/MCP transports, arcade games for System 1 eval"
+  ],
+  "gaps": [
+    "Early-stage \u2014 no published scientific workflow integration",
+    "MeTTa integration via subprocess (not native), performance unclear",
+    "Single maintainer (senars org), small community",
+    "UI is CLI/TUI \u2014 no graphical research workspace yet"
+  ],
+  "workPackages": [
+    {
+      "name": "Research workflow integration",
+      "focus": "Jupyter kernel, VS Code extension, LabStream connector, experiment logging",
+      "durationMonths": 6
+    },
+    {
+      "name": "MeTTa native integration",
+      "focus": "Replace subprocess with native Rust/WASM or direct TS port for performance",
+      "durationMonths": 6
+    },
+    {
+      "name": "Verification library",
+      "focus": "Publish @senars/verify-derivation as standalone npm package with API docs",
+      "durationMonths": 3
+    },
+    {
+      "name": "Governance & community",
+      "focus": "Steering model, contributor guide, release process, scientific advisory board",
+      "durationMonths": 3
+    }
+  ],
+  "progress": "discovered",
+  "created": "2026-11-01",
+  "updated": "2026-11-01"
+}

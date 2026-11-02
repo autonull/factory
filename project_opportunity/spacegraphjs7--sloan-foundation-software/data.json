@@ -1,0 +1,52 @@
+{
+  "id": "spacegraphjs7--sloan-foundation-software",
+  "project": "spacegraphjs7",
+  "opportunity": "sloan-foundation-software",
+  "strength": 0.75,
+  "justification": "SpaceGraphJS is a reusable spatial interface engine for scientific software \u2014 exactly the kind of cross-cutting infrastructure Sloan supports. It provides a framework-agnostic renderer contract with 11 layout strategies, vision system for self-diagnosis, and accessibility features for scientific UI development.",
+  "conditions": [
+    "API stability commitment (1.0 release with semver)",
+    "Demonstrate adoption in at least 2 scientific domains beyond OpenCode",
+    "Documentation with scientific use-case tutorials",
+    "Vision model licensing clarified for redistribution"
+  ],
+  "evidence": [
+    "@spacegraphjs/renderer: dependency-free contract, CONTRACT_VERSION=3, capability negotiation",
+    "@spacegraphjs/adapter: model\u2192RenderModel pipeline, conformance suite shared across 3 renderers",
+    "spacegraphjs/vision: heuristic + ONNX analyzers, `sg fix` CLI applies patches",
+    "spacegraphjs/layout: 11 layout strategies including geo, timeline, hierarchical",
+    "demo/second-host: plain TS host exercising every generic capability",
+    "react-spacegraph, solid-spacegraph: framework bindings over contract"
+  ],
+  "gaps": [
+    "Pre-1.0 alpha \u2014 breaking changes possible",
+    "ONNX vision model weights not finalized/licensed",
+    "vue-spacegraph deprecated",
+    "Limited scientific-domain demonstrations"
+  ],
+  "workPackages": [
+    {
+      "name": "1.0 release",
+      "focus": "API freeze, semver, migration guide, deprecation policy, LTS plan",
+      "durationMonths": 4
+    },
+    {
+      "name": "Scientific demos",
+      "focus": "Molecular graph, neural architecture, knowledge graph, phylogeny \u2014 with real data",
+      "durationMonths": 4
+    },
+    {
+      "name": "Vision licensing",
+      "focus": "Finalize ONNX weights, verify redistribution rights, optimize WASM bundle",
+      "durationMonths": 3
+    },
+    {
+      "name": "Accessibility audit",
+      "focus": "Screen-reader testing, WCAG 2.1 AA compliance, keyboard-only workflows",
+      "durationMonths": 2
+    }
+  ],
+  "progress": "discovered",
+  "created": "2026-11-01",
+  "updated": "2026-11-01"
+}

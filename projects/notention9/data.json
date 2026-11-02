@@ -1,10 +1,10 @@
 {
   "id": "notention9",
   "name": "Notention",
-  "description": "Semantic matching network for free-form notes with structured intent, combining memory, queries, and automation",
+  "description": "Decentralized semantic matching network for free-form notes with structured intent — replaces platform-controlled knowledge with local-first, Nostr-mesh transport, where everything is a note (memory, query, automation) and matching evaluates constraints against facts with scores and reasons",
   "repo": "/home/claw/agent/repos/notention9",
   "maturity": "active",
-  "tags": ["semantic-web", "knowledge-management", "nlp", "automation"],
+  "tags": ["semantic-web", "knowledge-management", "nlp", "automation", "decentralized", "nostr", "mesh"],
   "created": "2026-10-31",
-  "updated": "2026-11-01"
+  "updated": "2026-11-02"
 }

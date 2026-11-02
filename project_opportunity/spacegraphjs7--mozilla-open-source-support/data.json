@@ -1,0 +1,53 @@
+{
+  "id": "spacegraphjs7--mozilla-open-source-support",
+  "project": "spacegraphjs7",
+  "opportunity": "mozilla-open-source-support",
+  "strength": 0.8,
+  "justification": "SpaceGraphJS is a reusable zoomable UI engine (6 published packages) with a framework-agnostic renderer contract. MOSS 'Foundational Technology' track funds open-source infrastructure that enables framework-agnostic scientific visualization \u2014 critical for Mozilla's privacy-first, open-source values.",
+  "conditions": [
+    "Demonstrate adoption beyond OpenCode (second host, other integrations)",
+    "API stability commitment (currently alpha, pre-1.0)",
+    "Vision ONNX model weights finalized and licensed for redistribution",
+    "Documentation site with interactive examples"
+  ],
+  "evidence": [
+    "spacegraphjs/README.md: 9 pillars, package map, host contract pattern",
+    "@spacegraphjs/renderer: dependency-free contract, capability negotiation, CONTRACT_VERSION=3",
+    "@spacegraphjs/adapter: model\u2192RenderModel pipeline, conformance suite",
+    "spacegraphjs/vision: heuristic analyzers + ONNX path, `sg fix` CLI",
+    "spacegraphjs/a11y: DOM mirror, roving tabindex, keyboard traversal, announcements",
+    "demo/second-host/: framework-free host exercising every generic capability",
+    "OpenCode integration: largest real-world host, 31-frame capture matrix"
+  ],
+  "gaps": [
+    "Pre-1.0 alpha \u2014 APIs may move",
+    "ONNX vision models not finalized (heuristic-only currently)",
+    "vue-spacegraph deprecated (maintainer bandwidth)",
+    "Mobile/gesture support limited"
+  ],
+  "workPackages": [
+    {
+      "name": "1.0 stabilization",
+      "focus": "API freeze, semantic versioning, migration guides, deprecation policy",
+      "durationMonths": 4
+    },
+    {
+      "name": "Vision models",
+      "focus": "Finalize ONNX weights, license verification, WASM bundle size optimization",
+      "durationMonths": 3
+    },
+    {
+      "name": "Documentation site",
+      "focus": "Interactive API explorer, pattern gallery, host integration guide",
+      "durationMonths": 3
+    },
+    {
+      "name": "Ecosystem adoption",
+      "focus": "React/Solid bindings maintenance, new framework adapters, showcase hosts",
+      "durationMonths": 6
+    }
+  ],
+  "progress": "discovered",
+  "created": "2026-11-01",
+  "updated": "2026-11-01"
+}

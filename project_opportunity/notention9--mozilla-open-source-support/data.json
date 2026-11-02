@@ -1,0 +1,50 @@
+{
+  "id": "notention9--mozilla-open-source-support",
+  "project": "notention9",
+  "opportunity": "mozilla-open-source-support",
+  "strength": 0.7,
+  "justification": "Notention aligns with Mozilla's privacy, local-first, and decentralized web values. It's a semantic knowledge network with local-first PWA architecture, Nostr transport, and encrypted chat. Privacy-by-default network gate and capability-scoped agents ensure secure decentralized coordination.",
+  "conditions": [
+    "Emphasize Mozilla mission alignment: privacy, user sovereignty, open protocols",
+    "Demonstrate Nostr ecosystem contribution (NIP proposals, interop)",
+    "Show community health: contributors, issue response, release cadence"
+  ],
+  "evidence": [
+    "@notention/core: privacy gates, Nostr transport, encrypted DMs, capability flags",
+    "@notention/ui: local-first PWA, map/timeline/network views, encrypted chat",
+    "@notention/agent: MCP tools, capability-checked browser actions, skill approvals",
+    "README2.md: protocol spec with canonical CBOR, content-addressed identity, sealed envelopes",
+    "Simulator: multi-agent coordination over Nostr, emergent behavior observation"
+  ],
+  "gaps": [
+    "Smaller community than OpenCode/SpaceGraphJS",
+    "CRDT sync, libp2p bindings not implemented",
+    "Browser extension for web clipping not built",
+    "Mobile PWA install flow needs polish"
+  ],
+  "workPackages": [
+    {
+      "name": "Privacy UX hardening",
+      "focus": "Key rotation, audit log, privacy-level tag exposure, local encryption option",
+      "durationMonths": 3
+    },
+    {
+      "name": "Nostr ecosystem contribution",
+      "focus": "NIP proposals for semantic matching, group encryption, capability negotiation",
+      "durationMonths": 4
+    },
+    {
+      "name": "Cross-device sync",
+      "focus": "CRDT implementation, sealed envelope spec, content-addressed identity",
+      "durationMonths": 5
+    },
+    {
+      "name": "Mozilla integration demo",
+      "focus": "Firefox extension for note capture, Pocket sync, MDN semantic search",
+      "durationMonths": 3
+    }
+  ],
+  "progress": "discovered",
+  "created": "2026-11-01",
+  "updated": "2026-11-01"
+}

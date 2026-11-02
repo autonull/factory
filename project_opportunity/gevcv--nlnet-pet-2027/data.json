@@ -1,0 +1,44 @@
+{
+  "id": "gevcv--nlnet-pet-2027",
+  "project": "gevcv",
+  "opportunity": "nlnet-pet-2027",
+  "strength": 0.5,
+  "justification": "ClimateViewer3D is an open-source intelligence platform running entirely locally with user-controlled data exposure via 'Power Up' panel. No telemetry or cloud dependency for core layers, aligning with data sovereignty and local-first principles. While primarily a visualization tool rather than privacy protocol, it demonstrates local execution with user-controlled keys and offline-capable operation through cached map tiles.",
+  "conditions": [
+    "Frame as 'local-first geospatial intelligence' not 'privacy protocol'",
+    "Emphasize user data sovereignty: all processing in browser, no server round-trips for core data",
+    "Demonstrate offline-capable operation with cached map tiles"
+  ],
+  "evidence": [
+    "Localhost-only dev server, Docker compose publishes to 127.0.0.1 only",
+    "Power Up panel: user adds/removes API keys, sees quota usage",
+    "Keyless operation: Esri satellite, OSM, flights, ships, satellites, earthquakes, CCTV without keys",
+    "SECURITY.md: threat model, key handling, trusted peers config",
+    "Pinokio one-click install isolates instance"
+  ],
+  "gaps": [
+    "Not a privacy protocol \u2014 no encryption, no decentralized identity",
+    "Map tile caching for full offline not yet implemented",
+    "Cesium ion token required for photorealistic 3D (commercial terms)"
+  ],
+  "workPackages": [
+    {
+      "name": "Offline-first maps",
+      "focus": "MBTiles/Vector tile caching, service worker for full offline globe",
+      "durationMonths": 4
+    },
+    {
+      "name": "Data sovereignty docs",
+      "focus": "Threat model, data flow diagrams, local-only guarantee verification",
+      "durationMonths": 2
+    },
+    {
+      "name": "Community deployment",
+      "focus": "Self-hosted relay for multi-user, shared annotations without central server",
+      "durationMonths": 3
+    }
+  ],
+  "progress": "discovered",
+  "created": "2026-11-01",
+  "updated": "2026-11-01"
+}

@@ -1,10 +1,10 @@
 {
   "id": "senars12",
   "name": "SeNARS",
-  "description": "Semantic Non-Axiomatic Reasoning System — bounded, event-sourced cognitive runtime with NAL/MeTTa symbolic reasoning and LLM-enabled System 1",
+  "description": "Auditable cognitive runtime uniting System 1 (LLM-enabled statistical proposers, Judgment Manifold) with System 2 (NAL exact symbolic reasoning via MeTTa) under strict governance — bounded cognition with event-sourced provenance, epistemic firewall between Beliefs and Goals, and AIKR budget gate ensuring graceful degradation under resource pressure",
   "repo": "/home/claw/agent/repos/senars12",
   "maturity": "active",
-  "tags": ["ai", "cognitive-systems", "nlp", "symbolic-reasoning", "typescript"],
+  "tags": ["ai", "cognitive-systems", "nlp", "symbolic-reasoning", "typescript", "event-sourced", "bounded-cognition"],
   "created": "2026-11-01",
-  "updated": "2026-11-01"
+  "updated": "2026-11-02"
 }

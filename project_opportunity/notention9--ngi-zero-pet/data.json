@@ -1,0 +1,49 @@
+{
+  "id": "notention9--ngi-zero-pet",
+  "project": "notention9",
+  "opportunity": "ngi-zero-pet",
+  "strength": 0.9,
+  "justification": "NGI Zero PET seeks 'privacy-enhancing technologies for the Next Generation Internet' with emphasis on internet architecture. Notention provides a semantic matching network with local-first architecture, Nostr transport, and capability-scoped agents. Privacy-by-default design and encrypted communication channels address core NGI priorities for decentralized, privacy-preserving coordination.",
+  "conditions": [
+    "Must articulate contribution to internet standards (Nostr NIPs, CBOR encoding, semantic matching protocol)",
+    "EU entity or EU-based collaborator preferred for NGI Zero (check eligibility)",
+    "GDPR compliance documentation required"
+  ],
+  "evidence": [
+    "Nostr transport in @notention/core: publish, subscribe, discovery, profiles, encrypted DMs",
+    "Protocol spec (README2.md): canonical CBOR, content-addressed identity, sealed envelopes, transition notes",
+    "Network gate: privacy-by-default, explicit confirmation for private note transmission",
+    "Meshtastic transport: LoRa mesh extends decentralized comms to off-grid",
+    "Simulator: multi-agent coordination scenarios over Nostr"
+  ],
+  "gaps": [
+    "NGI Zero typically requires EU establishment \u2014 may need EU partner",
+    "Standards-track contributions need NIP proposals or IETF draft alignment",
+    "CRDT sync, libp2p bindings not yet implemented (specified but not built)"
+  ],
+  "workPackages": [
+    {
+      "name": "Nostr protocol contributions",
+      "focus": "NIP proposals for semantic matching, encrypted group chat, capability negotiation",
+      "durationMonths": 6
+    },
+    {
+      "name": "GDPR compliance package",
+      "focus": "Data portability export, deletion workflows, DPIA template, EU representative",
+      "durationMonths": 3
+    },
+    {
+      "name": "Transport standardization",
+      "focus": "libp2p binding, HTTP fallback spec, Meshtastic CBOR profile",
+      "durationMonths": 4
+    },
+    {
+      "name": "Reference deployment",
+      "focus": "EU-hosted Nostr relays, community onboarding, interop testing",
+      "durationMonths": 3
+    }
+  ],
+  "progress": "discovered",
+  "created": "2026-11-01",
+  "updated": "2026-11-01"
+}

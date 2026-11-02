@@ -1,0 +1,52 @@
+{
+  "id": "computronium--nsf-cyberinfrastructure",
+  "project": "computronium",
+  "opportunity": "nsf-cyberinfrastructure",
+  "strength": 0.85,
+  "justification": "NSF CSSI seeks 'cyberinfrastructure for sustained scientific innovation'. Computronium is a composable ML/physics/hardware experimental platform that *is* cyberinfrastructure for energy-aware computing research. Strong alignment with scientific program, verification taxonomy, and systematic exploration capabilities.",
+  "conditions": [
+    "Multi-institution collaboration preferred \u2014 need academic partners (neuroscience, physics, EE)",
+    "Broader impacts: education, workforce development, diversity in computing",
+    "Sustainability plan beyond grant: governance, community, maintenance",
+    "Data management plan: evidence store schema, reproducibility artifacts"
+  ],
+  "evidence": [
+    "computronium/experiment: RunSpec, stages, policies, objectives, Pareto, DuckDB, schema versioning",
+    "computronium/verification: 5-level taxonomy, banned overclaim phrases, CI enforcement",
+    "computronium/ontology: 6 axes, compatibility matrix, compose_joint_system API",
+    "Substrate models: digital, memristive, neuromorphic, photonic, quantum, noisy/sparse/ternary",
+    "Dynamics: EnergyMinimization, SpectralRadius, Lyapunov, SettlingTime, BasinStability, FreeEnergy",
+    "docs/: self-contained site, zoomable architecture map, cheatsheet"
+  ],
+  "gaps": [
+    "No formal academic partners yet \u2014 need Co-PIs from universities",
+    "Physical hardware validation not done (computational models only)",
+    "Broader impacts plan needs development (education modules, workforce)",
+    "Single-maintainer risk for long-term sustainability"
+  ],
+  "workPackages": [
+    {
+      "name": "Partnership development",
+      "focus": "Recruit Co-PIs: neuromorphic engineering, photonic computing, neuroscience labs",
+      "durationMonths": 6
+    },
+    {
+      "name": "Framework proposal",
+      "focus": "Integrated cyberinfrastructure: ontology + experiment kernel + verification + dashboard",
+      "durationMonths": 3
+    },
+    {
+      "name": "Broader impacts",
+      "focus": "Educational modules (composable ML), summer school, undergraduate research, diversity outreach",
+      "durationMonths": 4
+    },
+    {
+      "name": "Sustainability",
+      "focus": "Governance model, community building, long-term maintenance fund, foundation setup",
+      "durationMonths": 3
+    }
+  ],
+  "progress": "discovered",
+  "created": "2026-11-01",
+  "updated": "2026-11-01"
+}

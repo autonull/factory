@@ -1,0 +1,52 @@
+{
+  "id": "computronium--doe-sbir-2026-fall",
+  "project": "computronium",
+  "opportunity": "doe-sbir-2026-fall",
+  "strength": 0.9,
+  "justification": "DOE SBIR/STTR Fall 2026 topics span grid innovation, nuclear detection, cybersecurity, and energy innovation. Computronium's energy-aware ML research provides composable learning mechanisms for grid optimization, nuclear detection, and materials science applications. The 6-axis ontology enables systematic exploration of learning mechanisms under physical constraints.",
+  "conditions": [
+    "Must submit via DOE SBIR/STTR Application Hub (ConnectWerx) by Dec 16, 2026",
+    "Phase I: ~$250K for 6-12 months, feasibility focus",
+    "Commercialization plan required \u2014 identify transition partners (labs, industry)",
+    "Budget must itemize: personnel, equipment, travel, other direct, indirect (up to 30%)"
+  ],
+  "evidence": [
+    "computronium/experiment: RunSpec, 11 stages, 8 policies, 48 objectives, DuckDB evidence store",
+    "computronium/verification: 5-level taxonomy, CI enforcement, banned overclaim phrases",
+    "computronium/ontology: 6-axis composition, compatibility matrix, substrate models",
+    "Substrate models: digital, memristive, neuromorphic, photonic, quantum, noisy/sparse/ternary",
+    "Dynamics: EnergyMinimization, Lyapunov, SpectralRadius, SettlingTime, BasinStability, FreeEnergy",
+    "Modern tooling: Python 3.14+, uv, PEP 695 generics, Hypothesis, Triton"
+  ],
+  "gaps": [
+    "No DOE/energy-domain track record or partners yet",
+    "Physical hardware validation not done (computational models only)",
+    "Commercialization pathway needs concrete partners (national labs, utilities, hardware cos)",
+    "Single-maintainer risk for SBIR (requires small business entity)"
+  ],
+  "workPackages": [
+    {
+      "name": "Phase I proposal",
+      "focus": "Feasibility: energy-constrained ML search on grid optimization / materials discovery",
+      "durationMonths": 1
+    },
+    {
+      "name": "Partner recruitment",
+      "focus": "National lab Co-PI, utility advisor, hardware partner for commercialization plan",
+      "durationMonths": 2
+    },
+    {
+      "name": "Entity formation",
+      "focus": "Small business entity (LLC/C-corp) for SBIR eligibility",
+      "durationMonths": 1
+    },
+    {
+      "name": "Budget itemization",
+      "focus": "Personnel (PI, dev), compute (GPU), travel (DOE meetings), indirect (30%)",
+      "durationMonths": 1
+    }
+  ],
+  "progress": "discovered",
+  "created": "2026-11-01",
+  "updated": "2026-11-01"
+}

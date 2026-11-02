@@ -1,0 +1,53 @@
+{
+  "id": "senars12--long-term-future-fund",
+  "project": "senars12",
+  "opportunity": "long-term-future-fund",
+  "strength": 0.9,
+  "justification": "LTFF funds existential risk reduction, especially AI alignment. SeNARS is a bounded cognitive runtime addressing core alignment problems: (1) Epistemic firewall \u2014 structural and type-level separation between Beliefs (epistemic truth via NAL/MeTTa) and Goals (teleological desire). Reward signals *cannot* mutate Truth.frequency/confidence (RewardGate). The AIKR budget gate ensures graceful degradation under resource pressure.",
+  "conditions": [
+    "Concrete risk model: which failure modes does this prevent, which not?",
+    "Measurable milestones: verification coverage, red-team results, scaling laws",
+    "Team competence: publish architecture, engage alignment community",
+    "Open-source, no commercial conflict (MIT licensed)"
+  ],
+  "evidence": [
+    "System 2: NAL inference (deduction/induction/abduction) + MeTTa exact computation (e-graphs, rewriting, dependent types)",
+    "Kernel gates: Perception/Action/Reward/Budget \u2014 RewardGate rejects Truth mutation (epistemic firewall)",
+    "Event log: append-only, DerivationRecorder, evidenceLineage, independence flags",
+    "verifyRecord: standalone, zero-engine-deps, transcribed truth table, CI drift test",
+    "BudgetGate: 4 dimensions, TerminationReason enums (cycle-budget, depth-budget, llm-budget, deadline, backpressure)",
+    "Source quality: PRIMARY 0.9 \u2192 LLM_PRIOR 0.5, reputation clamping (floor 0.5)",
+    "Autonomy modes: observe-only \u2192 propose-only \u2192 sandbox-execute \u2192 low-risk-auto-merge \u2192 human-approved-production"
+  ],
+  "gaps": [
+    "MeTTa subprocess gap \u2014 verification path not native",
+    "No peer-reviewed publication on alignment properties",
+    "Scaling untested \u2014 current demos small",
+    "Red-team evaluation pending"
+  ],
+  "workPackages": [
+    {
+      "name": "Alignment paper",
+      "focus": "Publish epistemic firewall, System 1/2/gates, AIKR at alignment venue",
+      "durationMonths": 6
+    },
+    {
+      "name": "MeTTa native",
+      "focus": "Native integration for verified derivation path",
+      "durationMonths": 6
+    },
+    {
+      "name": "Scaling & red-team",
+      "focus": "Larger contexts, injection/veto testing, formal gate verification",
+      "durationMonths": 8
+    },
+    {
+      "name": "Benchmark suite",
+      "focus": "Alignment eval: corrigibility, interpretability, robustness, edge deployment",
+      "durationMonths": 6
+    }
+  ],
+  "progress": "discovered",
+  "created": "2026-11-01",
+  "updated": "2026-11-01"
+}

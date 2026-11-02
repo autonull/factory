@@ -1,0 +1,50 @@
+{
+  "id": "computronium--climate-change-ai-grants",
+  "project": "computronium",
+  "opportunity": "climate-change-ai-grants",
+  "strength": 0.85,
+  "justification": "CCAI Innovation Grants focus on 'ML for climate change mitigation/adaptation' and 'efficient ML'. Computronium directly addresses both through energy-aware ML research with 6-axis composable ontology (Substrate\u00d7Geometry\u00d7StateDyn\u00d7Plasticity\u00d7Credit\u00d7Update). The experimental protocol systematically discovers which combinations of dynamics, substrate, and learning rules offer measurable benefits under physical constraints, publishing verifiable power analysis and limitation tags.",
+  "conditions": [
+    "Must define concrete climate use case for evaluation (e.g., grid forecasting, materials discovery, climate modeling)",
+    "Partner with domain experts (climate scientists, energy systems researchers)",
+    "Open-source release of discovered efficient algorithms + evaluation framework"
+  ],
+  "evidence": [
+    "computronium/experiment: RunSpec, 11 stages, 8 proposal policies, Pareto promotion, DuckDB evidence store",
+    "computronium/verification: 5-level taxonomy (analytical \u2192 empirical), banned overclaim phrases, CI enforcement",
+    "computronium/ontology: 6-axis composition (Substrate\u00d7Geometry\u00d7StateDyn\u00d7Plasticity\u00d7Credit\u00d7Update)",
+    "Substrate models: digital, memristive, neuromorphic, photonic, quantum, noisy/sparse/ternary",
+    "Dynamics: EnergyMinimization, SpectralRadius, Lyapunov, SettlingTime, BasinStability, FreeEnergy",
+    "Credit: ThermodynamicContrast, EquilibriumProp, FeedbackAlignment, ForwardForward, TargetProp, PredictiveCoding, HebbianSTDP"
+  ],
+  "gaps": [
+    "No published climate-domain results yet \u2014 framework is general",
+    "Physical hardware validation is future work (computational models only)",
+    "Requires climate-domain collaborator for credible application"
+  ],
+  "workPackages": [
+    {
+      "name": "Climate benchmark suite",
+      "focus": "Define tasks: grid stability prediction, renewable forecasting, battery optimization, carbon capture materials",
+      "durationMonths": 4
+    },
+    {
+      "name": "Efficient ML search",
+      "focus": "Run campaigns varying Substrate\u00d7Credit\u00d7Update for compute/energy Pareto frontiers",
+      "durationMonths": 8
+    },
+    {
+      "name": "Physics-constrained baselines",
+      "focus": "EnergyMinimization + Lyapunov-stable dynamics vs backprop on climate tasks",
+      "durationMonths": 6
+    },
+    {
+      "name": "Open release & reproducibility",
+      "focus": "Publish discovered algorithms, experiment configs, evidence store, verification artifacts",
+      "durationMonths": 2
+    }
+  ],
+  "progress": "discovered",
+  "created": "2026-11-01",
+  "updated": "2026-11-01"
+}

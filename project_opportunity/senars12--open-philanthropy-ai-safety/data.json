@@ -1,0 +1,58 @@
+{
+  "id": "senars12--open-philanthropy-ai-safety",
+  "project": "senars12",
+  "opportunity": "open-philanthropy-ai-safety",
+  "strength": 0.95,
+  "justification": "SeNARS implements a complete AI safety architecture addressing core alignment problems: (1) Epistemic firewall \u2014 structural and type-level separation between Beliefs (epistemic truth via NAL/MeTTa) and Goals (teleological desire). Reward signals *cannot* mutate Truth.frequency/confidence. (2) AIKR budget gate (4 dimensions: cycles/depth/LLM calls/memoryOps) ensures graceful degradation under resource pressure. (3) MeTTa integration via subprocess with verification gap. (4) Source quality grounding with reputation clamping. (5) Autonomy mode state machine with NAL veto registry.",
+  "conditions": [
+    "Theory of change must be explicit: how does this reduce existential risk?",
+    "Publish core architecture (epistemic firewall, System 1/2, gates) as peer-reviewed paper",
+    "Demonstrate scaling: does the architecture hold under increased capability?",
+    "Red-team evaluation: injection veto, NAL veto registry, autonomy mode transitions"
+  ],
+  "evidence": [
+    "README.md: System 1/2/Gates architecture diagram, epistemic firewall, AIKR budget",
+    "Kernel gates: Perception/Action/Reward/Budget \u2014 all mutations pass through, RewardGate rejects Truth mutation",
+    "Event log: append-only JSONL/SQLite, DerivationRecorder (200 steps/record), evidenceLineage, independence",
+    "@senars/core/verify-derivation: standalone checker, transcribed truth table, CI drift test",
+    "Source quality table: PRIMARY 0.9 \u2192 LLM_PRIOR 0.5, reputation multipliers (floor 0.5)",
+    "BudgetGate: 4 dimensions, single arithmetic, TerminationReason enums, scopeId budgets",
+    "Autonomy modes: 5 levels, NAL veto registry, operation allow-list"
+  ],
+  "gaps": [
+    "MeTTa integration via subprocess \u2014 not native, verification gap",
+    "No published peer-reviewed architecture paper yet",
+    "Scaling demonstration needed (current demos are small-scale)",
+    "Red-team evaluation not conducted"
+  ],
+  "workPackages": [
+    {
+      "name": "Architecture publication",
+      "focus": "Submit to AI safety venue (NeurIPS Safety, ICML, Alignment Forum): epistemic firewall, System 1/2, gates",
+      "durationMonths": 6
+    },
+    {
+      "name": "MeTTa native integration",
+      "focus": "Replace subprocess with native Rust/WASM/TS for verified derivation path",
+      "durationMonths": 6
+    },
+    {
+      "name": "Scaling experiments",
+      "focus": "Larger context, longer horizons, more complex tasks \u2014 measure architecture stability",
+      "durationMonths": 8
+    },
+    {
+      "name": "Red-team evaluation",
+      "focus": "Injection attempts, reward hacking attempts, autonomy mode escapes, formal verification of gates",
+      "durationMonths": 6
+    },
+    {
+      "name": "Community building",
+      "focus": "Open-source governance, alignment researcher adoption, safety benchmark suite",
+      "durationMonths": 12
+    }
+  ],
+  "progress": "discovered",
+  "created": "2026-11-01",
+  "updated": "2026-11-01"
+}

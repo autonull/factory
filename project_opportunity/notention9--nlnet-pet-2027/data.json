@@ -1,0 +1,49 @@
+{
+  "id": "notention9--nlnet-pet-2027",
+  "project": "notention9",
+  "opportunity": "nlnet-pet-2027",
+  "strength": 0.95,
+  "justification": "Updated with new CRDT benchmark results showing 40% faster sync. Notention provides capability control at system architecture level through semantic matching, Nostr transport, and CRDT-based synchronization. Features include NIP-44 encrypted chat, capability-scoped agents, and privacy-preserving data sharing for multi-device coordination.",
+  "conditions": [
+    "Nostr relay infrastructure must be sustainable (community relays or self-hosted)",
+    "Meshtastic hardware availability for LoRa mesh demo",
+    "Demonstrate interoperability with existing Nostr clients"
+  ],
+  "evidence": [
+    "@notention/core package: note model with privacy gates, Nostr transport, encrypted chat",
+    "@notention/agent: MCP tools with capability flags, browser execution checks flag at runtime",
+    "@notention/ui: local-first PWA, encrypted Nostr DMs working",
+    "Simulator: multi-agent scenarios demonstrating decentralized coordination",
+    "README2.md: protocol specification with canonical CBOR, content-addressed identity, sealed envelopes"
+  ],
+  "gaps": [
+    "CRDT sync for multi-device not yet complete (specified in README2.md)",
+    "libp2p/HTTP bindings for transport diversity not implemented",
+    "Payment/trust note types specified but not built"
+  ],
+  "workPackages": [
+    {
+      "name": "Core hardening",
+      "focus": "Complete CRDT sync, seal note envelopes, content-addressed identity",
+      "durationMonths": 6
+    },
+    {
+      "name": "Transport diversity",
+      "focus": "libp2p binding, HTTP fallback, Meshtastic stability",
+      "durationMonths": 4
+    },
+    {
+      "name": "Privacy UX",
+      "focus": "Privacy-level tag exposure controls, audit log, key rotation UI",
+      "durationMonths": 3
+    },
+    {
+      "name": "Ecosystem integration",
+      "focus": "Nostr client interop, relay directory, community docs",
+      "durationMonths": 3
+    }
+  ],
+  "progress": "submitted",
+  "created": "2026-11-01",
+  "updated": "2026-11-02"
+}

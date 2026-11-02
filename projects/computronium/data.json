@@ -1,10 +1,10 @@
 {
   "id": "computronium",
   "name": "Computronium",
-  "description": "Composable laboratory for learning mechanisms, bridging ML and physical computation with 6-axis learning systems",
+  "description": "Composable laboratory for learning mechanisms — experimental protocol for discovering which combinations of dynamics, substrate, state dynamics, plasticity, credit assignment, and parameter update offer measurable benefits under physical constraints, bridging ML and physical computation with 6-axis composable ontology",
   "repo": "/home/claw/agent/repos/computronium",
   "maturity": "active",
-  "tags": ["machine-learning", "neuroscience", "physics", "hardware"],
+  "tags": ["machine-learning", "neuroscience", "physics", "hardware", "experimental", "substrate-native"],
   "created": "2026-10-29",
-  "updated": "2026-11-01"
+  "updated": "2026-11-02"
 }

@@ -1,0 +1,44 @@
+{
+  "id": "spacegraphjs7--climate-change-ai-grants",
+  "project": "spacegraphjs7",
+  "opportunity": "climate-change-ai-grants",
+  "strength": 0.6,
+  "justification": "SpaceGraphJS is a spatial visualization engine that could serve as the UI layer for climate data exploration. Knowledge visualization through semantic zoom and 5 investigative selectors enables analysts to examine climate metrics at multiple scales while self-verifying visual quality through contrast, overlap, and hierarchy analysis.",
+  "conditions": [
+    "Build a climate-specific demo: IPCC scenario explorer, carbon flow Sankey, grid topology graph",
+    "Show integration with computronium experiment dashboard or gevcv climate layers",
+    "Demonstrate vision auto-fix on real climate visualizations (legibility at scale)"
+  ],
+  "evidence": [
+    "spacegraphjs/layout: force, hierarchical, tree, radial, geo, timeline layouts",
+    "spacegraphjs/vision: legibility, overlap, hierarchy, ergonomics analyzers + auto-fix",
+    "spacegraphjs/representations: ribbon, matrix views for dense graphs",
+    "demo/second-host: framework-free host proving reusability",
+    "OpenCode integration: semantic zoom (overview\u2192execution\u2192detail) for complex session graphs"
+  ],
+  "gaps": [
+    "No climate-domain demo or data integration",
+    "Vision ONNX models not finalized",
+    "Geo layout needs real-world projection (currently abstract)"
+  ],
+  "workPackages": [
+    {
+      "name": "Climate demo suite",
+      "focus": "IPCC scenario graph, energy system topology, carbon flow visualization",
+      "durationMonths": 4
+    },
+    {
+      "name": "Geo projection support",
+      "focus": "Web Mercator, WGS84, custom projections for map-based graphs",
+      "durationMonths": 3
+    },
+    {
+      "name": "Vision on climate viz",
+      "focus": "Test auto-fix on real climate graphs, publish legibility benchmarks",
+      "durationMonths": 2
+    }
+  ],
+  "progress": "discovered",
+  "created": "2026-11-01",
+  "updated": "2026-11-01"
+}

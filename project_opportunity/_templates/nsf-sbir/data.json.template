@@ -1,0 +1,38 @@
+{
+  "id": "<project>--nsf-americas-seed-fund",
+  "project": "<project>",
+  "opportunity": "nsf-americas-seed-fund",
+  "strength": 0.7,
+  "justification": "<NSF SBIR seeks high-risk/high-reward tech innovation + commercial potential + broader impacts. Emphasize: technical novelty (no existing product combines these), market (enterprise knowledge mgmt, dev productivity, decentralized coordination), broader impacts (privacy, decentralization, open-source sustainability). Phase I ~$250K for 6-12 months.>",
+  "conditions": [
+    "Submit Project Suitability Assessment ASAP (1-2 month turnaround)",
+    "Commercialization plan: target market, IP strategy, go-to-market",
+    "Broader impacts: articulate privacy, decentralization, open-source benefits",
+    "Budget itemization: personnel, equipment, travel, other direct, indirect (≤30%)",
+    "PI/Co-PI biosketches (NSF format)",
+    "Data management plan",
+    "Letters of support (commercial, academic)"
+  ],
+  "evidence": [
+    "Semantic kernel: facts/constraints/attestations/transitions, matching, ontology, Nostr",
+    "MCP tools with capability flags, browser/API actions, skill approvals",
+    "Local-first PWA: map/timeline/network views, encrypted chat",
+    "Protocol spec: CBOR, content-addressed identity, sealed envelopes, transitions",
+    "Multi-agent simulator: emergent coordination scenarios"
+  ],
+  "gaps": [
+    "Early-stage commercial traction — need pilot customers",
+    "IP strategy: MIT licensed — how to capture value? (services, hosting, enterprise features)",
+    "Team: primarily technical — may need business co-founder for SBIR",
+    "CRDT sync, libp2p bindings not complete (affects multi-device enterprise)"
+  ],
+  "workPackages": [
+    { "name": "Project Suitability Assessment", "focus": "Prepare 5-page technical + commercial abstract for NSF review", "durationMonths": 1 },
+    { "name": "Commercial pilot", "focus": "2-3 enterprise design partners for privacy-compliant knowledge management", "durationMonths": 4 },
+    { "name": "IP & business model", "focus": "Dual licensing (MIT + commercial), hosted offering, enterprise features", "durationMonths": 2 },
+    { "name": "Phase I proposal", "focus": "Full technical + commercial + broader impacts narrative", "durationMonths": 1 }
+  ],
+  "progress": "discovered",
+  "created": "<YYYY-MM-DD>",
+  "updated": "<YYYY-MM-DD>"
+}

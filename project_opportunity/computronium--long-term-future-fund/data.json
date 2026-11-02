@@ -1,0 +1,51 @@
+{
+  "id": "computronium--long-term-future-fund",
+  "project": "computronium",
+  "opportunity": "long-term-future-fund",
+  "strength": 0.7,
+  "justification": "Computronium's verification taxonomy (L1-L5) and systematic search for efficient learning mechanisms provide scientific program alignment with energy-aware computing research. Strong potential for discovery of effective learning combinations under physical constraints, with verifiable power analysis and limitation reporting.",
+  "conditions": [
+    "Connect to concrete AI safety questions: e.g., 'does this architecture generalize?', 'what are its failure modes?'",
+    "Partner with alignment researchers for safety-relevant experiment campaigns",
+    "Open-source release of verification tooling as standalone library"
+  ],
+  "evidence": [
+    "Verification taxonomy: L1 analytical, L2 machine-checked, L3 certified numerical, L4 sampled numerical, L5 empirical",
+    "Experiment kernel: 11 stages, 8 policies, 48 objectives, Pareto, statistical power (63 seeds/group for d=0.5)",
+    "6-axis ontology: Substrate\u00d7Geometry\u00d7StateDyn\u00d7Plasticity\u00d7Credit\u00d7Update \u2014 systematic search space",
+    "Substrate models: digital, memristive, neuromorphic, photonic, quantum, noisy/sparse/ternary",
+    "Dynamics: EnergyMinimization, Lyapunov, SpectralRadius, SettlingTime, BasinStability, FreeEnergy",
+    "CI enforcement: banned overclaim phrases, claim-level verification tracking"
+  ],
+  "gaps": [
+    "General ML infrastructure \u2014 not AI-safety-specific",
+    "No alignment-relevant experiment campaigns run yet",
+    "Physical hardware validation future work",
+    "Verification library not packaged separately"
+  ],
+  "workPackages": [
+    {
+      "name": "Verification library",
+      "focus": "Extract computronium.verification as standalone Python package with CLI",
+      "durationMonths": 3
+    },
+    {
+      "name": "Safety-relevant campaigns",
+      "focus": "Run experiments on: generalization bounds, failure mode discovery, robustness to distribution shift",
+      "durationMonths": 8
+    },
+    {
+      "name": "Alignment collaboration",
+      "focus": "Partner with alignment researchers for joint experiment design",
+      "durationMonths": 6
+    },
+    {
+      "name": "Governance tooling",
+      "focus": "Audit trail export, claim verification API, policy-compliance reporting",
+      "durationMonths": 4
+    }
+  ],
+  "progress": "discovered",
+  "created": "2026-11-01",
+  "updated": "2026-11-01"
+}

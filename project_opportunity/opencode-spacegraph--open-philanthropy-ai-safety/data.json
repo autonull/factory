@@ -1,0 +1,52 @@
+{
+  "id": "opencode-spacegraph--open-philanthropy-ai-safety",
+  "project": "opencode-spacegraph",
+  "opportunity": "open-philanthropy-ai-safety",
+  "strength": 0.85,
+  "justification": "OpenCode + SpaceGraphJS integration provides auditable AI agent infrastructure as a critical AI safety building block. The SpaceGraph integration enables visualization of agent reasoning paths, tool call provenance, and file change relationships, making AI safety analysis traceable and verifiable.",
+  "conditions": [
+    "Execute evidence task T2.2 (n\u22655 user study) \u2014 product claim depends on measured superiority over transcript",
+    "Upstream contribution to OpenCode maintainers (four-rung ladder documented)",
+    "Security audit of agent sandbox and tool execution policy",
+    "Demonstrate generalization: SpaceGraphJS transparency layer on other agents (Hermes, etc.)"
+  ],
+  "evidence": [
+    "SPACEGRAPH.md: full design, 123 model tests, 491 renderer tests, 100 host tests, 26 e2e",
+    "packages/session-ui/src/graph: pure model, 5 selectors proven against canonical fixture",
+    "pnpm core:no-lm guard in opencode repo (CI-enforced)",
+    "Event-sourced session: turn boundaries, tool calls, file reads/writes, subagent delegation",
+    "SpaceGraphJS: 6 published packages, 3 renderers, contract-negotiated, capability flags",
+    "Hybrid UX: turn-map overlay (mod+alt+t), split view, inline SVG, side panel, permalinks"
+  ],
+  "gaps": [
+    "Evidence task T2.2 not executed \u2014 stop rule: if graph doesn't beat transcript, publish negative result",
+    "Upstream acceptance not guaranteed (fork, not official OpenCode)",
+    "Mobile graph mode desktop-gated for v1",
+    "Renderer selector not in app toolbar"
+  ],
+  "workPackages": [
+    {
+      "name": "User study (T2.2)",
+      "focus": "n\u22655 counterbalanced, 5 investigative tasks vs transcript, measure success/time/wrong-turns/preference",
+      "durationMonths": 3
+    },
+    {
+      "name": "Upstream contribution",
+      "focus": "Four-rung ladder: pure model \u2192 host package \u2192 app wiring \u2192 hybrid affordance",
+      "durationMonths": 4
+    },
+    {
+      "name": "Security audit",
+      "focus": "Agent sandbox, tool policy, supply chain (bun.lock), derivation recording integrity",
+      "durationMonths": 3
+    },
+    {
+      "name": "Generalization demo",
+      "focus": "SpaceGraphJS adapter for 2+ other agents (Hermes, Claude Code, etc.)",
+      "durationMonths": 4
+    }
+  ],
+  "progress": "discovered",
+  "created": "2026-11-01",
+  "updated": "2026-11-01"
+}

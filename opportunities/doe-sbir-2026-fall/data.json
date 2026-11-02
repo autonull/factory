@@ -6,40 +6,7 @@
   "status": "drafting",
   "amount": 200000000,
   "currency": "USD",
-  "projects": ["computronium"],
-  "links": {
-    "computronium": {
-      "strength": 0.9,
-      "justification": "DOE SBIR/STTR Fall 2026 topics span grid innovation, nuclear detection, cybersecurity, and energy innovation. Computronium's composable laboratory for learning mechanisms directly addresses 'energy innovation' through: (1) Physics-constrained ML — EnergyMinimizationDynamics, Lyapunov stability, passivity checks, spectral radius analysis model physical constraints natively. (2) Substrate-aware search — 6-axis ontology includes Substrate (digital, memristive, neuromorphic, photonic, quantum, noisy/sparse/ternary) enabling algorithm-hardware co-design for energy-efficient computing. (3) Experiment kernel — reproducible campaigns with statistical rigor (power analysis, Pareto promotion, 48 objectives) for demonstrating technical feasibility. (4) Verification taxonomy (L1-L5) — DOE requires credible technical claims. Phase I focuses on feasibility; Computronium's experiment kernel is *designed* for feasible, controlled exploration. Commercial potential: discovered efficient algorithms + substrate pairings → licensing, hardware partnerships.",
-      "conditions": [
-        "Must submit via DOE SBIR/STTR Application Hub (ConnectWerx) by Dec 16, 2026",
-        "Phase I: ~$250K for 6-12 months, feasibility focus",
-        "Commercialization plan required — identify transition partners (labs, industry)",
-        "Budget must itemize: personnel, equipment, travel, other direct, indirect (up to 30%)"
-      ],
-      "evidence": [
-        "computronium/experiment: RunSpec, 11 stages, 8 policies, 48 objectives, DuckDB evidence store",
-        "computronium/verification: 5-level taxonomy, CI enforcement, banned overclaim phrases",
-        "computronium/ontology: 6-axis composition, compatibility matrix, substrate models",
-        "Substrate models: digital, memristive, neuromorphic, photonic, quantum, noisy/sparse/ternary",
-        "Dynamics: EnergyMinimization, Lyapunov, SpectralRadius, SettlingTime, BasinStability, FreeEnergy",
-        "Modern tooling: Python 3.14+, uv, PEP 695 generics, Hypothesis, Triton"
-      ],
-      "gaps": [
-        "No DOE/energy-domain track record or partners yet",
-        "Physical hardware validation not done (computational models only)",
-        "Commercialization pathway needs concrete partners (national labs, utilities, hardware cos)",
-        "Single-maintainer risk for SBIR (requires small business entity)"
-      ],
-      "workPackages": [
-        { "name": "Phase I proposal", "focus": "Feasibility: energy-constrained ML search on grid optimization / materials discovery", "durationMonths": 1 },
-        { "name": "Partner recruitment", "focus": "National lab Co-PI, utility advisor, hardware partner for commercialization plan", "durationMonths": 2 },
-        { "name": "Entity formation", "focus": "Small business entity (LLC/C-corp) for SBIR eligibility", "durationMonths": 1 },
-        { "name": "Budget itemization", "focus": "Personnel (PI, dev), compute (GPU), travel (DOE meetings), indirect (30%)", "durationMonths": 1 }
-      ]
-    }
-  },
   "url": "https://www.energy.gov/technologycommercialization/articles/energy-department-announces-fall-2026-sbirsttr-phase-i-topics",
   "created": "2026-11-01",
-  "updated": "2026-11-01"
+  "updated": "2026-11-02"
 }

@@ -1,0 +1,51 @@
+{
+  "id": "notention9--long-term-future-fund",
+  "project": "notention9",
+  "opportunity": "long-term-future-fund",
+  "strength": 0.75,
+  "justification": "Notention provides decentralized semantic coordination infrastructure for aligned AI systems. Features local-first PWA architecture, Nostr transport with user-owned identity, encrypted chat (NIP-44), and capability-scoped agents. Enables distributed knowledge sharing without platform gatekeepers, addressing multi-agent safety through decentralized semantic matching.",
+  "conditions": [
+    "Demonstrate multi-agent safety scenario: aligned agents coordinating via Notention",
+    "Integrate with alignment architectures (SeNARS, others) for defense in depth",
+    "Publish protocol spec as NIPs or similar for ecosystem adoption"
+  ],
+  "evidence": [
+    "Nostr transport: publish, subscribe, discovery, profiles, encrypted DMs (NIP-44)",
+    "Semantic matching: request constraints vs offer facts, scores, explanations, forward/reverse",
+    "Capability flags: browser/file/API, runtime checks, skill approvals",
+    "Network gate: privacy-by-default, explicit confirmation for private notes",
+    "Meshtastic: LoRa mesh for off-grid, CBOR notes, WebSerial/agent proxy",
+    "Simulator: multi-agent scenarios, emergent coordination observation"
+  ],
+  "gaps": [
+    "CRDT sync for multi-device not complete",
+    "libp2p/HTTP bindings not implemented",
+    "No formal intent alignment verification protocol",
+    "Small ecosystem, limited Nostr app interop"
+  ],
+  "workPackages": [
+    {
+      "name": "Multi-agent safety demo",
+      "focus": "SeNARS agents coordinating via Notention Nostr, intent alignment verification",
+      "durationMonths": 6
+    },
+    {
+      "name": "Protocol standardization",
+      "focus": "NIP proposals for semantic matching, capability negotiation, group encryption",
+      "durationMonths": 4
+    },
+    {
+      "name": "Cross-device sync",
+      "focus": "CRDT, sealed envelopes, content-addressed identity",
+      "durationMonths": 5
+    },
+    {
+      "name": "Ecosystem growth",
+      "focus": "Nostr client interop, relay directory, developer SDK, showcase apps",
+      "durationMonths": 6
+    }
+  ],
+  "progress": "discovered",
+  "created": "2026-11-01",
+  "updated": "2026-11-01"
+}

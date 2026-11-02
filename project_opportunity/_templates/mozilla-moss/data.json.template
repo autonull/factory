@@ -1,0 +1,40 @@
+{
+  "id": "<project>--mozilla-open-source-support",
+  "project": "<project>",
+  "opportunity": "mozilla-open-source-support",
+  "strength": 0.8,
+  "justification": "<Alignment with Mozilla mission: local-first, privacy-by-default, open protocols, community health. Emphasize user sovereignty, offline capability, encrypted communication, open governance.>",
+  "conditions": [
+    "MPL 2.0 license preferred (MIT/BSD/Apache acceptable)",
+    "Code of Conduct required (Contributor Covenant or similar)",
+    "Diversity & inclusion statement required",
+    "Community health metrics: contributors, issue response, governance",
+    "Budget: personnel, contractor, travel, equipment",
+    "Sustainability plan for post-grant maintenance"
+  ],
+  "evidence": [
+    "Local-first PWA: works fully offline, no account required",
+    "User holds keys: Nostr identity (keys), no platform lock-in",
+    "Encrypted communication: NIP-44 DMs",
+    "Capability-scoped agents: browser/file/API access gated by flags",
+    "Privacy-by-default: network gate blocks private note transmission",
+    "Open governance: open issues, RFC process, community decisions",
+    "Accessibility: keyboard navigation, screen reader support"
+  ],
+  "gaps": [
+    "Community smaller than major Mozilla projects",
+    "CRDT sync for multi-device not complete",
+    "Mobile PWA install flow needs polish",
+    "Firefox extension for web clipping not built"
+  ],
+  "workPackages": [
+    { "name": "Privacy UX hardening", "focus": "Key rotation, audit log, privacy-level tag exposure, local encryption option", "durationMonths": 3 },
+    { "name": "Nostr ecosystem contribution", "focus": "NIP proposals for semantic matching, group encryption, capability negotiation", "durationMonths": 4 },
+    { "name": "Cross-device sync", "focus": "CRDT implementation, sealed envelope spec, content-addressed identity", "durationMonths": 5 },
+    { "name": "Mozilla integration demo", "focus": "Firefox extension for note capture, Pocket sync, MDN semantic search", "durationMonths": 3 },
+    { "name": "Accessibility audit", "focus": "WCAG 2.1 AA compliance, screen-reader testing, keyboard-only workflows", "durationMonths": 2 }
+  ],
+  "progress": "discovered",
+  "created": "<YYYY-MM-DD>",
+  "updated": "<YYYY-MM-DD>"
+}

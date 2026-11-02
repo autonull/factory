@@ -1,0 +1,32 @@
+{
+  "id": "spacegraphjs7--nsf-americas-seed-fund",
+  "project": "spacegraphjs7",
+  "opportunity": "nsf-americas-seed-fund",
+  "strength": 0.4,
+  "justification": "Weak fit for SBIR. SpaceGraphJS is a visualization engine \u2014 could be 'broader impacts' tool for energy systems visualization or scientific data exploration, but current fit is limited to UI layer rather than core cyberinfrastructure.",
+  "conditions": [
+    "Only include as supporting infrastructure in multi-project portfolio",
+    "Define energy-visualization product (grid topology, carbon flow, climate model coupling)",
+    "Demonstrate paying customers in energy sector"
+  ],
+  "evidence": [
+    "Layout strategies: geo, timeline, hierarchical for energy system graphs",
+    "Vision auto-fix for visual quality in energy dashboards",
+    "Renderer contract for embedding in energy-sector tools"
+  ],
+  "gaps": [
+    "No energy-sector product or customers",
+    "Primary market is developer tools, not energy",
+    "Pre-1.0 alpha \u2014 commercial risk"
+  ],
+  "workPackages": [
+    {
+      "name": "Energy viz demo",
+      "focus": "Grid topology explorer, carbon flow Sankey, climate model coupling graph",
+      "durationMonths": 3
+    }
+  ],
+  "progress": "discovered",
+  "created": "2026-11-01",
+  "updated": "2026-11-01"
+}

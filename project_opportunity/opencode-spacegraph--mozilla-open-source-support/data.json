@@ -1,0 +1,57 @@
+{
+  "id": "opencode-spacegraph--mozilla-open-source-support",
+  "project": "opencode-spacegraph",
+  "opportunity": "mozilla-open-source-support",
+  "strength": 0.85,
+  "justification": "OpenCode + SpaceGraphJS integration provides auditable AI agent infrastructure. The SpaceGraphJS fork adds revolutionary graph-based session visualization that makes AI agent behavior auditable through semantic zoom, 5 investigative selectors, and hybrid transcript+graph UX. The framework-agnostic renderer contract enables any host to adopt the engine, making session behavior transparent and traceable.",
+  "conditions": [
+    "Must demonstrate community adoption metrics (GitHub stars, contributors, downstream users)",
+    "Sustainability plan: governance, release cadence, bus factor",
+    "Accessibility compliance (SpaceGraphJS has a11y module with roving tabindex, ARIA)",
+    "Security audit of agent tool execution sandbox"
+  ],
+  "evidence": [
+    "SPACEGRAPH.md: full design argument, architecture, verification results (123 model tests, 491 renderer tests, 100 host tests, 26 e2e)",
+    "packages/session-ui/src/graph: pure model with 5-question selectors proven against canonical fixture",
+    "packages/session-graph: host UI with GraphView, toolbar, inspector, breadcrumbs, search, minimap, a11y",
+    "spacegraphjs packages: 6 published packages, contract-negotiated adapters, 3 renderers (SpaceGraph, Cytoscape, SVG)",
+    "pnpm core:no-lm guard in opencode repo (verified in CI)",
+    "Event-sourced session model with turn diffs, tool provenance, subagent delegation"
+  ],
+  "gaps": [
+    "Upstream OpenCode maintainer acceptance not guaranteed (fork contribution ladder documented)",
+    "Evidence task T2.2 (n\u22655 user study) not yet executed \u2014 product claim depends on it",
+    "Mobile graph mode desktop-gated for v1",
+    "Renderer selector not in app toolbar (prototype setting only)"
+  ],
+  "workPackages": [
+    {
+      "name": "User study (T2.2)",
+      "focus": "n\u22655 counterbalanced study on 5 investigative tasks vs transcript baseline",
+      "durationMonths": 3
+    },
+    {
+      "name": "Upstream contribution",
+      "focus": "Four-rung ladder: pure model \u2192 host package \u2192 app wiring \u2192 hybrid affordance",
+      "durationMonths": 4
+    },
+    {
+      "name": "Accessibility hardening",
+      "focus": "Complete a11y audit, screen-reader testing, keyboard-only navigation",
+      "durationMonths": 2
+    },
+    {
+      "name": "Security audit",
+      "focus": "Agent sandbox, tool execution policy, supply chain (bun.lock, deps)",
+      "durationMonths": 3
+    },
+    {
+      "name": "Community growth",
+      "focus": "Documentation, contributor onboarding, plugin ecosystem, showcase gallery",
+      "durationMonths": 6
+    }
+  ],
+  "progress": "discovered",
+  "created": "2026-11-01",
+  "updated": "2026-11-01"
+}

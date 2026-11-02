@@ -1,0 +1,44 @@
+{
+  "id": "notention9--open-philanthropy-ai-safety",
+  "project": "notention9",
+  "opportunity": "open-philanthropy-ai-safety",
+  "strength": 0.7,
+  "justification": "Notion provides capability control at the system architecture level through semantic note properties and Nostr-mesh transport. Features include structured note properties, encrypted communication, and capability-scoped agents that enable decentralized coordination without platform gatekeepers. Complements AI safety approaches through structured intent matching and privacy-preserving automation.",
+  "conditions": [
+    "Frame as capability control infrastructure, not alignment solution",
+    "Demonstrate composition: SeNARS (alignment) + Notention (capability control) = defense in depth",
+    "Show integration with agent frameworks (MCP, LangChain, OpenCode)"
+  ],
+  "evidence": [
+    "@notention/core: capability flags, network gate, privacy levels, Nostr transport",
+    "@notention/agent: MCP tools, browser capability check, skill approvals, API actions explicit",
+    "@notention/ui: local-first PWA, encrypted chat, capability settings",
+    "README2.md: protocol spec with sealed envelopes, capability negotiation, transition notes"
+  ],
+  "gaps": [
+    "Capability flags are advisory \u2014 not enforced by OS/sandbox",
+    "No formal capability calculus or composition theory",
+    "Browser automation via Playwright \u2014 full browser access if flag enabled",
+    "Small community, limited adoption"
+  ],
+  "workPackages": [
+    {
+      "name": "Capability enforcement",
+      "focus": "OS-level sandbox (Firejail, gVisor), capability calculus, composition proofs",
+      "durationMonths": 6
+    },
+    {
+      "name": "Integration layer",
+      "focus": "MCP server for capability negotiation, OpenCode/LangChain adapters",
+      "durationMonths": 4
+    },
+    {
+      "name": "Formal model",
+      "focus": "Capability type system, delegation logic, attenuation proofs",
+      "durationMonths": 6
+    }
+  ],
+  "progress": "discovered",
+  "created": "2026-11-01",
+  "updated": "2026-11-01"
+}

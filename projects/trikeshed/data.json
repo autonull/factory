@@ -1,10 +1,10 @@
 {
   "id": "trikeshed",
   "name": "TrikeShed",
-  "description": "Causal analytical text ingest with Rete rule engines, content-addressed storage, and LCNC visual editor",
+  "description": "Causal analytical text ingest with Rete rule engines, content-addressed storage, LCNC visual editor, and durable agent-isolation harness — a general-purpose platform for traceable reasoning over any document corpus, not limited to any single domain",
   "repo": "repos/trikeshed",
   "maturity": "prototype",
-  "tags": ["kotlin", "text-analysis", "rte", "content-addressed"],
+  "tags": ["kotlin", "text-analysis", "rte", "content-addressed", "causal-reasoning", "agent-isolation"],
   "created": "2022-10-02",
   "updated": "2026-11-02"
 }

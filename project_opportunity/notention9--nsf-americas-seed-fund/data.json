@@ -1,0 +1,51 @@
+{
+  "id": "notention9--nsf-americas-seed-fund",
+  "project": "notention9",
+  "opportunity": "nsf-americas-seed-fund",
+  "strength": 0.9,
+  "justification": "NSF SBIR/STTR seeks 'high-risk, high-reward technology' with 'technological innovation + commercial potential + broader impacts'. Notention provides decentralized semantic coordination infrastructure with local-first architecture, Nostr transport, and encrypted communication channels. The platform enables capability control at the system architecture level through structured note properties and Nostr-mesh transport.",
+  "conditions": [
+    "Submit Project Suitability Assessment ASAP \u2014 1-2 month turnaround",
+    "Commercialization plan: target market, IP strategy, go-to-market",
+    "Broader impacts: articulate privacy, decentralization, open-source benefits",
+    "Budget itemization: personnel, equipment, travel, other direct, indirect (up to 30%)"
+  ],
+  "evidence": [
+    "@notention/core: semantic kernel (facts/constraints/attestations/transitions), matching, ontology, Nostr",
+    "@notention/agent: MCP tools, capability flags, browser/API actions, skill approvals",
+    "@notention/ui: local-first PWA, map/timeline/network views, encrypted chat",
+    "README2.md: protocol spec (CBOR, content-addressed identity, sealed envelopes, transitions)",
+    "Simulator: multi-agent scenarios, emergent coordination"
+  ],
+  "gaps": [
+    "Early-stage commercial traction \u2014 need pilot customers",
+    "IP strategy: MIT licensed \u2014 how to capture value? (services, hosting, enterprise features)",
+    "Team: primarily technical \u2014 may need business co-founder for SBIR",
+    "CRDT sync, libp2p bindings not complete (affects multi-device enterprise)"
+  ],
+  "workPackages": [
+    {
+      "name": "Project Suitability Assessment",
+      "focus": "Prepare 5-page technical + commercial abstract for NSF review",
+      "durationMonths": 1
+    },
+    {
+      "name": "Commercial pilot",
+      "focus": "2-3 enterprise design partners for privacy-compliant knowledge management",
+      "durationMonths": 4
+    },
+    {
+      "name": "IP & business model",
+      "focus": "Dual licensing (MIT + commercial), hosted offering, enterprise features",
+      "durationMonths": 2
+    },
+    {
+      "name": "Phase I proposal",
+      "focus": "Full technical + commercial + broader impacts narrative",
+      "durationMonths": 1
+    }
+  ],
+  "progress": "discovered",
+  "created": "2026-11-01",
+  "updated": "2026-11-01"
+}

@@ -1,0 +1,52 @@
+{
+  "id": "computronium--sloan-foundation-software",
+  "project": "computronium",
+  "opportunity": "sloan-foundation-software",
+  "strength": 0.9,
+  "justification": "Sloan's Scientific Software program funds 'open-source software for research'. Computronium is explicitly a composable research platform with scientific program, verification taxonomy, and systematic exploration of learning mechanisms under physical constraints. Strong alignment with research infrastructure needs.",
+  "conditions": [
+    "Sustainability plan: governance model, bus factor, long-term maintenance commitment",
+    "Community adoption metrics: downstream users, citations, contributor growth",
+    "Interoperability: demonstrate integration with PyTorch, JAX, other ML ecosystems",
+    "Documentation: API reference, tutorials, architecture decision records"
+  ],
+  "evidence": [
+    "PURPOSE.md: 8 potential outcomes from discovery to negative-result utility",
+    "computronium/experiment: policy-interchangeable runs, fail-closed schema versioning, statistical promotion",
+    "computronium/verification: 5-level taxonomy, banned phrases, machine-checked claims",
+    "pyproject.toml: modular extras, lazy imports, torchvision/dashboard optional",
+    "docs/: self-contained site (About/Documentation/Cheatsheet), zoomable architecture map",
+    "tests/acceptance/test_demo_script.py: demo commands locked against recording"
+  ],
+  "gaps": [
+    "Single-maintainer risk (autonull org) \u2014 needs governance expansion",
+    "Downstream adoption metrics not yet tracked systematically",
+    "Python 3.14+ requirement limits immediate adoption (free-threaded CPython prep)",
+    "Hardware validation (memristive/photonic/quantum) is computational models only"
+  ],
+  "workPackages": [
+    {
+      "name": "Governance & community",
+      "focus": "Steering committee, contributor pathway, CODEOWNERS, release calendar",
+      "durationMonths": 3
+    },
+    {
+      "name": "Ecosystem integration",
+      "focus": "PyTorch/JAX bridges, HuggingFace Hub export, ONNX export for substrate models",
+      "durationMonths": 6
+    },
+    {
+      "name": "Documentation & onboarding",
+      "focus": "Interactive tutorials, architecture decision records, contributor guide",
+      "durationMonths": 4
+    },
+    {
+      "name": "Hardware validation partnerships",
+      "focus": "Collaborate with neuromorphic/photonic labs for physical substrate validation",
+      "durationMonths": 12
+    }
+  ],
+  "progress": "discovered",
+  "created": "2026-11-01",
+  "updated": "2026-11-01"
+}

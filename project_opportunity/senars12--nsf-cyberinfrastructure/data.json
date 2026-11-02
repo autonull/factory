@@ -1,0 +1,52 @@
+{
+  "id": "senars12--nsf-cyberinfrastructure",
+  "project": "senars12",
+  "opportunity": "nsf-cyberinfrastructure",
+  "strength": 0.7,
+  "justification": "SeNARS provides cognitive cyberinfrastructure for AI-assisted research \u2014 addressing NSF's interest in 'AI for science' with bounded cognition, event-sourced provenance, and epistemic firewall separating Beliefs from Goals.",
+  "conditions": [
+    "Demonstrate in a real NSF-funded science project (collaboration essential)",
+    "Show integration with scientific workflow tools (Jupyter, Globus, Parsl, CWL)",
+    "Publish verification library as reusable component",
+    "Governance model for multi-institution use"
+  ],
+  "evidence": [
+    "Event log: append-only JSONL/SQLite, typed CognitiveEvents, pure reducers replay",
+    "DerivationRecorder: bounded, evidenceLineage, independence, standalone verifyRecord",
+    "BudgetGate: 4 dimensions, single arithmetic, TerminationReason enums, scopeId budgets",
+    "Source quality: PRIMARY 0.9 \u2192 LLM_PRIOR 0.5, reputation multipliers persisted append-only",
+    "Kernel gates: Perception/Action/Reward/Budget mediate all mutations, NAL veto registry",
+    "Epistemic firewall: Beliefs (NAL/MeTTa) vs Goals (desire) type-level separation"
+  ],
+  "gaps": [
+    "No deployment in active scientific project yet",
+    "MeTTa via subprocess \u2014 performance, reliability concerns",
+    "CLI/TUI only \u2014 no graphical research workspace",
+    "Small community, single maintainer"
+  ],
+  "workPackages": [
+    {
+      "name": "Science project pilot",
+      "focus": "Deploy in 1-2 NSF projects: materials discovery, climate modeling, neuroscience",
+      "durationMonths": 8
+    },
+    {
+      "name": "Workflow integrations",
+      "focus": "Jupyter kernel, Globus/Parsl/CWL connectors, VS Code extension",
+      "durationMonths": 6
+    },
+    {
+      "name": "MeTTa native",
+      "focus": "Replace subprocess with native integration (Rust/WASM/TS port)",
+      "durationMonths": 6
+    },
+    {
+      "name": "Verification library",
+      "focus": "Publish @senars/verify-derivation standalone, API docs, CI integration examples",
+      "durationMonths": 3
+    }
+  ],
+  "progress": "discovered",
+  "created": "2026-11-01",
+  "updated": "2026-11-01"
+}

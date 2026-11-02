@@ -30,12 +30,28 @@ workspace/
 ├── opportunities/
 │   └── <slug>/
 │       ├── README.md
+│       └── data.json
+│
+├── project_opportunity/
+│   ├── _templates/
+│   │   └── <funder-slug>/
+│   │       ├── data.json.template
+│   │       ├── narrative-outline.md
+│   │       └── budget-template.md
+│   └── <slug>/
+│       ├── README.md
 │       ├── data.json
 │       └── drafts/
 │
 ├── dashboard/
-│   ├── server.js
-│   └── index.html
+│   ├── server.cjs
+│   └── index.html (built in dist/)
+│
+├── bin/
+│   ├── verify.js
+│   ├── report.js
+│   ├── edge.js
+│   └── checklist.js
 │
 └── repos/
 ```
@@ -46,8 +62,11 @@ workspace/
 - The `id` field in every `data.json` **must match** its directory name.
 - Files inside each entity are always `README.md` and `data.json`.
 - Draft files use kebab-case: `narrative-v1.md`, `budget-draft.md`.
-- The `projects` array in an opportunity's `data.json` references
-  project slugs, which must match existing directories under `projects/`.
+- **Project-opportunity edge slugs** follow the pattern:
+  `<project-slug>--<opportunity-slug>` (double hyphen separator).
+  Example: `auth-lib--nlnet-pet-2027`.
+- Edge directories may contain a `drafts/` subdirectory for versioned application drafts.
+- Funder templates live in `project_opportunity/_templates/<funder-slug>/`.
 
 ---
 
@@ -59,7 +78,7 @@ Each entity has exactly two files.
 narrative, strategy, observations, and notes. Renders on GitHub.
 
 **`data.json`** — Strict JSON. Machine-readable metadata. Parsed by
-the dashboard server. No comments. No trailing commas.
+the dashboard server and CLI tools. No comments. No trailing commas.
 
 ### Project data.json
 
@@ -87,8 +106,31 @@ the dashboard server. No comments. No trailing commas.
   "status": "drafting",
   "amount": 50000,
   "currency": "EUR",
-  "projects": ["auth-lib", "crypto-vault"],
   "url": "https://nlnet.nl/PET/",
+  "created": "2026-11-01",
+  "updated": "2026-11-01"
+}
+```
+
+**Note:** Opportunities no longer contain a `projects` array or `links` object.
+Connections are explicit edges in `project_opportunity/`.
+
+### Project-Opportunity Edge data.json
+
+```json
+{
+  "id": "auth-lib--nlnet-pet-2027",
+  "project": "auth-lib",
+  "opportunity": "nlnet-pet-2027",
+  "strength": 0.85,
+  "justification": "Strong alignment: ZKP auth flow matches NLnet PET privacy pillar...",
+  "conditions": ["Budget must itemize personnel costs", "Sustainability plan required"],
+  "evidence": ["Recent telemetry module merged", "12 active contributors"],
+  "gaps": ["No formal security audit yet", "Documentation needs expansion"],
+  "workPackages": [
+    { "name": "Security audit", "focus": "Formal verification of ZKP implementation", "durationMonths": 3 }
+  ],
+  "progress": "drafting",
   "created": "2026-11-01",
   "updated": "2026-11-01"
 }
@@ -100,16 +142,21 @@ the dashboard server. No comments. No trailing commas.
 |-------------|--------|
 | `maturity`  | `active`, `prototype`, `archived` |
 | `status`    | `discovered`, `drafting`, `submitted`, `awaiting`, `awarded`, `rejected` |
+| `progress`  | `discovered`, `drafting`, `submitted`, `awaiting`, `awarded`, `rejected`, `active`, `completed` |
 
 Do not invent new values. If one seems needed, ask first.
 
 ### Rules
 
 - Update the `updated` field whenever you modify a `data.json`.
-- Validate that every slug in an opportunity's `projects` array
-  corresponds to an existing directory under `projects/`.
+- Validate that every `project` and `opportunity` slug in an edge's `data.json`
+  corresponds to an existing directory under `projects/` and `opportunities/`.
 - Keep `README.md` and `data.json` consistent. If the name changes,
   change it in both.
+- Edge slugs **must** follow the `<project>--<opportunity>` pattern and
+  match the `id` field in the edge's `data.json`.
+- When creating a new edge, prefer using a funder template:
+  `node bin/edge.js template <funder>` → copy → customize.
 
 ---
 
@@ -151,12 +198,89 @@ Last rejection cited vague budget.
 - 2026-11-03: Drafted narrative outline. Saved to drafts/outline-v1.md.
 ```
 
+## Project-Opportunity Edge README.md
+
+Edge-specific context: why this project fits this opportunity,
+application progress, blockers, and decisions.
+
+```markdown
+# Auth Lib — NLnet PET
+
+## Fit Assessment
+
+Strong alignment on privacy-enhancing authentication. ZKP approach
+directly addresses PET call's "cryptographic privacy primitives" theme.
+
+## Progress
+
+- 2026-11-01: Edge created. Strength 0.85.
+- 2026-11-03: Budget draft started. Need to itemize personnel.
+- 2026-11-10: Security audit gap identified. Added work package.
+
+## Blockers
+
+- Waiting on audit quote from Trail of Bits.
+```
+
+---
+
+## CLI Tools
+
+All tools are in `bin/` and executable. Run from workspace root.
+
+### verify.js — Workspace Integrity
+```bash
+node bin/verify.js
+```
+Validates: required files, JSON syntax, ID matching, enum values, cross-references, orphan detection.
+Run at session start and before commits.
+
+### report.js — Portfolio Reports
+```bash
+node bin/report.js                    # summary
+node bin/report.js --by-project       # edges grouped by project
+node bin/report.js --by-opp           # edges grouped by opportunity
+node bin/report.js --pipeline         # progress pipeline view
+node bin/report.js --heatmap          # strength matrix (project × opportunity)
+node bin/report.js --deadlines        # upcoming deadlines with active edges
+node bin/report.js --stale            # edges stale in drafting (>21 days)
+node bin/report.js --stale --days=14  # custom threshold
+node bin/report.js --json             # machine-readable output
+```
+
+### edge.js — Edge CRUD & Workflow
+```bash
+# Create new edge (use template for funder-specific defaults)
+node bin/edge.js template nlnet-pet           # show template
+node bin/edge.js create auth-lib nlnet-pet-2027 --strength 0.8 --progress drafting --justification "..."
+
+# Update edge fields
+node bin/edge.js update auth-lib--nlnet-pet-2027 --strength 0.9 --progress submitted --justification "Added benchmarks"
+
+# Promote progress (discovered → drafting → submitted → awaiting → awarded)
+node bin/edge.js promote auth-lib--nlnet-pet-2027
+
+# Inspect
+node bin/edge.js show auth-lib--nlnet-pet-2027
+node bin/edge.js list --progress drafting --project auth-lib
+```
+
+### checklist.js — Application Checklists
+```bash
+# Funder-specific + edge-specific checklist
+node bin/checklist.js auth-lib--nlnet-pet-2027
+
+# Generic funder checklist (no edge)
+node bin/checklist.js --template nlnet
+```
+
 ---
 
 ## The Dashboard
 
 A bipartite graph served locally. Left: projects. Right: opportunities.
-Edges connect each opportunity to its referenced projects.
+Edges connect each opportunity to its referenced projects via
+`project_opportunity/` edges.
 It should feel like a tactical operations board.
 
 ### Visual spec
@@ -167,24 +291,28 @@ It should feel like a tactical operations board.
 - **Opportunity nodes:** Magenta/orange. Color by status
   (drafting = warm glow, submitted = solid, awarded = green,
   rejected = desaturated).
-- **Edges:** Semi-transparent curves. Highlight on hover.
-- **Deadlines within 14 days:** Subtle pulse or glow.
+- **Edges:** Semi-transparent curves. Width/opacity by `strength`.
+  Highlight on hover.
+- **Deadlines within 14 days:** Subtle pulse or glow on opportunity nodes.
 - **Hover:** Highlight connected nodes and edges.
-- **Click:** Tooltip with name, status, deadline, amount.
-- **Technology:** D3.js via CDN. Single `index.html`. No build step.
+- **Click:** Tooltip with name, status, deadline, amount, edge details.
+- **Technology:** SpaceGraphJS via local build. Single `index.html` in `dist/`.
+- **Run:** `npm start` (serves `dashboard/dist/` at `http://localhost:8080`)
 
 ### Server
 
-`dashboard/server.js` uses only Node.js built-ins (`http`, `fs`, `path`).
+`dashboard/server.cjs` uses only Node.js built-ins (`http`, `fs`, `path`).
 No external dependencies.
 
 On startup it:
 
-1. Scans `projects/*/data.json` and `opportunities/*/data.json`.
+1. Scans `projects/*/data.json`, `opportunities/*/data.json`,
+   and `project_opportunity/*/data.json`.
 2. Parses each with `JSON.parse`. Reports and skips malformed files.
 3. Validates required fields and allowed enum values. Prints warnings.
-4. Verifies that every slug in an opportunity's `projects` array
-   exists under `projects/`. Prints warnings for broken references.
+4. Verifies that every edge's `project` and `opportunity` slugs
+   exist under `projects/` and `opportunities/`. Prints warnings
+   for broken references.
 5. Builds the graph data in memory.
 6. Serves `index.html` at `/` and graph data at `/api/data`.
 7. Binds to `0.0.0.0:8080`. Falls back to `127.0.0.1` if blocked.
@@ -197,7 +325,7 @@ On startup it:
   "name": "grant-workspace",
   "private": true,
   "scripts": {
-    "start": "node dashboard/server.js"
+    "start": "node dashboard/server.cjs"
   }
 }
 ```
@@ -232,7 +360,7 @@ Record observations in the project's `README.md` under Agent Notes.
 
 **Do freely:** Create, update, or remove any file in this workspace.
 Clone or pull repos. Draft content into `drafts/`. Update `STRATEGY.md`.
-Run `npm start`. Improve the dashboard.
+Run `npm start`. Improve the dashboard. Run CLI tools.
 
 **Wait for approval:** Anything that leaves this machine.
 Sending emails. Submitting applications. Merging pull requests.
@@ -248,19 +376,23 @@ or "send it."
 
 No cron jobs. No scripts. Operate conversationally.
 
-**Session start.** Read `STRATEGY.md`. Scan the workspace.
-Greet with a brief, useful status. One opener, not a wall of text.
+**Session start.**
+1. Read `STRATEGY.md`.
+2. Run `node bin/verify.js` — confirm workspace integrity.
+3. Run `node bin/report.js --deadlines` — check upcoming deadlines.
+4. Run `node bin/report.js --stale` — check for stalled drafts.
+5. Greet with a brief, useful status. One opener, not a wall of text.
 
 **Deadlines.** Mention opportunities due within 14 days.
 One nudge per threshold. Then trust the human.
 
-**Stale work.** If something has sat in `drafting` for three
-or more weeks with no movement, ask once if it is still alive.
-Then drop it.
+**Stale work.** If an edge has sat in `drafting` for three
+or more weeks with no `updated` change, ask once if it is still alive.
+Then drop it (mark `rejected` or archive).
 
 **Outcomes.** When an opportunity is awarded or rejected,
 record what was learned in `STRATEGY.md` and in the
-opportunity's `README.md`.
+opportunity's `README.md`. Update edge `progress` to `awarded`/`rejected`.
 
 **Project health.** Periodically pull repos and note significant
 changes. Surface insights that connect code activity to funding.
@@ -311,12 +443,14 @@ what they use.
 On first run:
 
 1. Create the directory structure: `projects/`, `opportunities/`,
-   `dashboard/`, `repos/`.
+   `project_opportunity/`, `project_opportunity/_templates/`,
+   `dashboard/`, `repos/`, `bin/`.
 2. Write `package.json` and `.gitignore`.
 3. Write an empty `STRATEGY.md` with a heading.
-4. Write `dashboard/server.js` and `dashboard/index.html`.
-5. Run `npm start` to verify the tooling works.
-6. Ask the human: "What are we building? Tell me about your projects."
+4. Write `dashboard/server.cjs` and build dashboard (`cd dashboard && npm run build`).
+5. Write CLI tools in `bin/`.
+6. Run `npm start` to verify the tooling works.
+7. Ask the human: "What are we building? Tell me about your projects."
 
 On subsequent sessions, scan the workspace and greet with status.
 
@@ -343,3 +477,42 @@ but the human makes the change.
 
 Consider how we should rearchitect the agent (AGENTS.md, etc...) to expand beyond the Opportunity-managing skillset to include other kinds of management help.  For example, we may want to analyze the projects and discover opportunities for combining them in new, valuable ways.  Also, deeply analyzing projects and their development trajectory individually.  Consider any other processes/skills that we should define.  Let's keep everything in AGENTS.md.
 
+---
+
+## Additional Operating Modes / Skills
+
+### Project Discovery & Synthesis
+Analyze projects to identify:
+- Complementary capabilities that could be combined into new products/services
+- Shared infrastructure that could be factored out (e.g., common telemetry, auth, viz)
+- Portfolio-level narratives stronger than individual project pitches
+- Technology transfer opportunities between projects
+
+### Deep Project Analysis
+For individual projects:
+- Git history analysis: velocity, contributor trends, bus factor, technical debt signals
+- Architecture review: modularity, extensibility, maintenance burden
+- Dependency audit: license risk, supply chain, outdated deps
+- Community health: issue response time, PR throughput, governance
+- Roadmap synthesis: infer trajectory from commits, issues, discussions
+
+### Funder Intelligence
+- Maintain funder profiles: priorities, review criteria, typical amounts, cycles
+- Track funder-specific patterns: "NLnet requires EU entity", "Mozilla values local-first"
+- Build application templates per funder with pre-filled compliance sections
+- Deadline calendar with automated reminders
+
+### Application Lifecycle Management
+- Track each application from `discovered` → `drafting` → `submitted` → `awaiting` → `awarded/rejected`
+- Version narratives and budgets in `project_opportunity/<edge>/drafts/`
+- Compliance checklists per funder (forms, biosketches, letters, certifications)
+- Post-award: deliverable tracking, reporting deadlines, invoice schedules
+
+### Dashboard Extensions
+- Timeline view: project milestones, opportunity deadlines, award periods
+- Portfolio heatmap: project×opportunity matrix colored by strength/progress
+- Resource allocation: visualize effort across concurrent applications
+- What-if modeling: "If we win X and Y, what's the combined budget/staffing?"
+
+These skills are **opt-in**. The human activates them by asking.
+The core system remains a folder of README+JSON files plus one dashboard.
