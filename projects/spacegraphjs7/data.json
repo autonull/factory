@@ -3,8 +3,8 @@
   "name": "SpaceGraphJS",
   "description": "Zoomable user interface engine for spatial software, rendering graphs in 2D or 3D with WebGL",
   "repo": "/home/claw/agent/repos/spacegraphjs7",
-  "maturity": "active",
+  "maturity": "prototype",
   "tags": ["webgl", "spatial-interface", "graph-visualization"],
   "created": "2026-10-31",
-  "updated": "2026-11-01"
+  "updated": "2026-11-02"
 }

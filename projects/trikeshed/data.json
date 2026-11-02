@@ -1,0 +1,10 @@
+{
+  "id": "trikeshed",
+  "name": "TrikeShed",
+  "description": "Causal analytical text ingest with Rete rule engines, content-addressed storage, and LCNC visual editor",
+  "repo": "repos/trikeshed",
+  "maturity": "prototype",
+  "tags": ["kotlin", "text-analysis", "rte", "content-addressed"],
+  "created": "2022-10-02",
+  "updated": "2026-11-02"
+}
