@@ -4,3 +4,6 @@ repos/
 Thumbs.db
 *.env
 .env.*
+*.swp
+*.swo
+*.swpx
