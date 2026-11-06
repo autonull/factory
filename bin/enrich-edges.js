@@ -1,10 +1,23 @@
 #!/usr/bin/env node
-// Enrich all project_opportunity edges with schema v2 fields
+/**
+ * enrich-edges.js — Continuous enrichment of project_opportunity edges with schema v2 fields
+ * 
+ * Runs on every edge update. Recomputes:
+ * - fitDimensions from strength + justification keywords
+ * - milestones from workPackages
+ * - submissionHistory from progress changes (appends if changed)
+ * - workPackages with status/dependencies/order
+ * 
+ * Usage:
+ *   node bin/enrich-edges.js           # enrich all edges
+ *   node bin/enrich-edges.js <edge-id> # enrich single edge
+ */
 
 const fs = require('fs');
 const path = require('path');
 
-const EDGES_DIR = '/home/claw/agent/project_opportunity';
+const EDGES_DIR = path.join(__dirname, '..', 'project_opportunity');
+const FIT_DIMENSIONS = ['technicalAlignment', 'missionAlignment', 'communityFit', 'timelineFeasibility', 'resourceMatch', 'differentiation'];
 
 function readJSON(filepath) {
   return JSON.parse(fs.readFileSync(filepath, 'utf-8'));
@@ -14,41 +27,44 @@ function writeJSON(filepath, obj) {
   fs.writeFileSync(filepath, JSON.stringify(obj, null, 2) + '\n');
 }
 
-function getEdgeDirs() {
-  return fs.readdirSync(EDGES_DIR, { withFileTypes: true })
+function getEdgeDirs(filter = null) {
+  const dirs = fs.readdirSync(EDGES_DIR, { withFileTypes: true })
     .filter(d => d.isDirectory() && d.name !== '_templates')
     .map(d => d.name);
+  if (filter) return dirs.filter(d => d === filter);
+  return dirs;
 }
 
 function enrichEdge(edgeDir) {
   const filepath = path.join(EDGES_DIR, edgeDir, 'data.json');
   const edge = readJSON(filepath);
   
-  // Skip if already has fitDimensions (already enriched)
-  if (edge.fitDimensions) {
-    console.log(`  ${edgeDir}: already enriched, skipping`);
-    return;
-  }
-  
   console.log(`  Enriching ${edgeDir}...`);
   
-  // Parse project and opportunity from edge ID
   const [project, opportunity] = edgeDir.split('--');
-  
-  // Build fitDimensions based on strength and justification
   const strength = edge.strength;
   const justification = edge.justification || '';
+  const oldProgress = edge._lastEnrichedProgress;
   
-  // Heuristic fitDimensions based on strength and keywords
+  // Compute fitDimensions from current strength + justification
   const fitDimensions = computeFitDimensions(strength, justification, project, opportunity);
   
-  // Build milestones based on workPackages
+  // Build milestones from workPackages
   const milestones = buildMilestones(edge.workPackages);
   
-  // Initialize submissionHistory
-  const submissionHistory = buildSubmissionHistory(edge.progress, edge.updated);
+  // Update submissionHistory if progress changed
+  let submissionHistory = edge.submissionHistory || [];
+  const currentProgress = edge.progress || 'discovered';
+  if (currentProgress !== oldProgress) {
+    submissionHistory.push({
+      date: new Date().toISOString().split('T')[0],
+      from: oldProgress || 'discovered',
+      to: currentProgress,
+      note: `Progress updated to ${currentProgress}`
+    });
+  }
   
-  // Add status and dependencies to workPackages
+  // Enrich workPackages with status/dependencies/order
   const workPackages = enrichWorkPackages(edge.workPackages);
   
   // Update edge
@@ -56,6 +72,7 @@ function enrichEdge(edgeDir) {
   edge.milestones = milestones;
   edge.submissionHistory = submissionHistory;
   edge.workPackages = workPackages;
+  edge._lastEnrichedProgress = currentProgress;
   edge.updated = new Date().toISOString().split('T')[0];
   
   writeJSON(filepath, edge);
@@ -118,7 +135,7 @@ function buildMilestones(workPackages) {
       name: wp.name,
       description: wp.focus,
       targetDate: addMonths(new Date(), cumulativeMonths).toISOString().split('T')[0],
-      status: 'pending',
+      status: wp.status || 'pending',
       dependencies: wp.dependencies || [],
       workPackageIndex: i
     });
@@ -133,31 +150,23 @@ function addMonths(date, months) {
   return result;
 }
 
-function buildSubmissionHistory(progress, updated) {
-  return [
-    {
-      date: updated || new Date().toISOString().split('T')[0],
-      from: 'discovered',
-      to: progress,
-      note: `Progress updated to ${progress}`
-    }
-  ];
-}
-
 function enrichWorkPackages(workPackages) {
   if (!workPackages) return [];
   
   return workPackages.map((wp, i) => ({
     ...wp,
-    status: 'pending',
+    status: wp.status || 'pending',
     dependencies: wp.dependencies || [],
     order: i
   }));
 }
 
 // Main
-const edgeDirs = getEdgeDirs();
-console.log(`Found ${edgeDirs.length} edges to process`);
+const args = process.argv.slice(2);
+const filter = args[0] || null;
+
+const edgeDirs = getEdgeDirs(filter);
+console.log(`Found ${edgeDirs.length} edge(s) to enrich`);
 
 edgeDirs.forEach(enrichEdge);
 console.log('Done!');

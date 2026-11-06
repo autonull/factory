@@ -173,6 +173,14 @@ function buildGraph() {
       tags: p.tags || [],
       description: p.description,
       repo: p.repo || null,
+      // v2 fields
+      schemaVersion: p.schemaVersion || 1,
+      techStack: p.techStack || null,
+      differentiators: p.differentiators || null,
+      scientificProgram: p.scientificProgram || null,
+      dependsOn: p.dependsOn || null,
+      dependedBy: p.dependedBy || null,
+      compatibleWith: p.compatibleWith || null,
     });
   }
   for (const o of opportunities) {
@@ -186,6 +194,11 @@ function buildGraph() {
       amount: o.amount,
       currency: o.currency,
       url: o.url,
+      // v2 fields
+      schemaVersion: o.schemaVersion || 1,
+      funderProfile: o.funderProfile || null,
+      strategicFitTags: o.strategicFitTags || null,
+      applicationTemplate: o.applicationTemplate || null,
     });
   }
 
@@ -205,6 +218,12 @@ function buildGraph() {
       gaps: edge.gaps || null,
       workPackages: edge.workPackages || null,
       progress: edge.progress || 'discovered',
+      // v2 fields
+      schemaVersion: edge.schemaVersion || 1,
+      fitDimensions: edge.fitDimensions || null,
+      riskAssessment: edge.riskAssessment || null,
+      milestones: edge.milestones || null,
+      submissionHistory: edge.submissionHistory || null,
     });
   }
 

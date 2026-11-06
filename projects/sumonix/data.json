@@ -4,16 +4,48 @@
   "description": "Semantic OS: NixOS configurations, nixpkgs derivations, CI pipelines, and runtime telemetry contribute facts to a SUMO-native knowledge base. Forward-chaining engine derives transitive closures (dependencies, vulnerabilities, capabilities). Policies are Horn rules; violations halt the build with an independently re-checkable proof. 26 application bootstraps (B1–B26) covering supply chain security, compliance, infrastructure, and AI governance. V3 shipping: policy gate with proof-of-violation + relaxation menu. Pure Nix, LGPL-2.1.",
   "repo": "/home/claw/agent/repos/sumonix",
   "maturity": "active",
-  "tags": ["nix", "nixos", "knowledge-graph", "reasoning", "datalog", "sumo", "policy-engine", "security", "supply-chain", "compliance", "ai-governance", "reproducible-builds"],
+  "tags": [
+    "nix",
+    "nixos",
+    "knowledge-graph",
+    "reasoning",
+    "datalog",
+    "sumo",
+    "policy-engine",
+    "security",
+    "supply-chain",
+    "compliance",
+    "ai-governance",
+    "reproducible-builds"
+  ],
   "created": "2026-11-06",
   "updated": "2026-11-06",
   "schemaVersion": 2,
   "techStack": {
-    "languages": ["Nix", "KIF", "Shell"],
-    "frameworks": ["NixOS", "nixpkgs", "SUMO ontology"],
-    "runtime": { "nix": "2.35.4", "mlnix": "latest" },
-    "deployment": ["local", "nixos", "ci"],
-    "build": ["nix", "mlnix", "shellcheck"]
+    "languages": [
+      "Nix",
+      "KIF",
+      "Shell"
+    ],
+    "frameworks": [
+      "NixOS",
+      "nixpkgs",
+      "SUMO ontology"
+    ],
+    "runtime": {
+      "nix": "2.35.4",
+      "mlnix": "latest"
+    },
+    "deployment": [
+      "local",
+      "nixos",
+      "ci"
+    ],
+    "build": [
+      "nix",
+      "mlnix",
+      "shellcheck"
+    ]
   },
   "differentiators": [
     {
@@ -73,5 +105,10 @@
   ],
   "dependsOn": [],
   "dependedBy": [],
-  "compatibleWith": ["computronium", "notention9", "senars12", "trikeshed"]
+  "compatibleWith": [
+    "computronium",
+    "notention9",
+    "senars12",
+    "trikeshed"
+  ]
 }

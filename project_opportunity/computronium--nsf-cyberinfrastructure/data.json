@@ -25,25 +25,93 @@
     {
       "name": "Partnership development",
       "focus": "Recruit Co-PIs: neuromorphic engineering, photonic computing, neuroscience labs",
-      "durationMonths": 6
+      "durationMonths": 6,
+      "status": "pending",
+      "dependencies": [],
+      "order": 0
     },
     {
       "name": "Framework proposal",
       "focus": "Integrated cyberinfrastructure: ontology + experiment kernel + verification + dashboard",
-      "durationMonths": 3
+      "durationMonths": 3,
+      "status": "pending",
+      "dependencies": [],
+      "order": 1
     },
     {
       "name": "Broader impacts",
       "focus": "Educational modules (composable ML), summer school, undergraduate research, diversity outreach",
-      "durationMonths": 4
+      "durationMonths": 4,
+      "status": "pending",
+      "dependencies": [],
+      "order": 2
     },
     {
       "name": "Sustainability",
       "focus": "Governance model, community building, long-term maintenance fund, foundation setup",
-      "durationMonths": 3
+      "durationMonths": 3,
+      "status": "pending",
+      "dependencies": [],
+      "order": 3
     }
   ],
   "progress": "drafting",
   "created": "2026-11-01",
-  "updated": "2026-11-06"
+  "updated": "2026-11-06",
+  "schemaVersion": 2,
+  "fitDimensions": {
+    "technicalAlignment": 0.95,
+    "missionAlignment": 0.85,
+    "communityFit": 0.68,
+    "timelineFeasibility": 0.77,
+    "resourceMatch": 0.72,
+    "differentiation": 0.95
+  },
+  "milestones": [
+    {
+      "id": "M1",
+      "name": "Partnership development",
+      "description": "Recruit Co-PIs: neuromorphic engineering, photonic computing, neuroscience labs",
+      "targetDate": "2027-05-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 0
+    },
+    {
+      "id": "M2",
+      "name": "Framework proposal",
+      "description": "Integrated cyberinfrastructure: ontology + experiment kernel + verification + dashboard",
+      "targetDate": "2027-08-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 1
+    },
+    {
+      "id": "M3",
+      "name": "Broader impacts",
+      "description": "Educational modules (composable ML), summer school, undergraduate research, diversity outreach",
+      "targetDate": "2027-12-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 2
+    },
+    {
+      "id": "M4",
+      "name": "Sustainability",
+      "description": "Governance model, community building, long-term maintenance fund, foundation setup",
+      "targetDate": "2028-03-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 3
+    }
+  ],
+  "submissionHistory": [
+    {
+      "date": "2026-11-06",
+      "from": "discovered",
+      "to": "drafting",
+      "note": "Progress updated to drafting"
+    }
+  ],
+  "_lastEnrichedProgress": "drafting"
 }

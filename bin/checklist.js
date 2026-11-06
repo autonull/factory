@@ -5,6 +5,8 @@
  * Usage:
  *   node bin/checklist.js <edge-id>
  *   node bin/checklist.js --template nlnet-pet
+ * 
+ * v2: Reads from opportunity.funderProfile.applicationTemplate if available
  */
 
 const fs = require('fs');
@@ -12,6 +14,7 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
 const EDGES_DIR = path.join(ROOT, 'project_opportunity');
+const OPPORTUNITIES_DIR = path.join(ROOT, 'opportunities');
 const TEMPLATES_DIR = path.join(ROOT, 'project_opportunity', '_templates');
 
 function readJson(filePath) {
@@ -20,6 +23,10 @@ function readJson(filePath) {
 
 function loadEdge(edgeId) {
   return readJson(path.join(EDGES_DIR, edgeId, 'data.json'));
+}
+
+function loadOpportunity(opportunityId) {
+  return readJson(path.join(OPPORTUNITIES_DIR, opportunityId, 'data.json'));
 }
 
 function loadTemplate(funder) {
@@ -167,8 +174,7 @@ const FUNDER_CHECKLISTS = {
 };
 
 function detectFunder(edge) {
-  const oppDir = path.join(ROOT, 'opportunities', edge.opportunity);
-  const oppData = readJson(path.join(oppDir, 'data.json'));
+  const oppData = loadOpportunity(edge.opportunity);
   if (!oppData) return null;
   
   const funder = (oppData.funder || '').toLowerCase();
@@ -182,6 +188,50 @@ function detectFunder(edge) {
   return null;
 }
 
+function getChecklistFromOpportunity(oppData) {
+  // v2: Read from applicationTemplate
+  const at = oppData?.applicationTemplate;
+  if (!at) return null;
+  
+  const required = [];
+  const niceToHave = [];
+  
+  if (at.sections) {
+    for (const section of at.sections) {
+      const item = `${section.name}${section.maxWords ? ` (max ${section.maxWords} words)` : ''}${section.format ? ` [format: ${section.format}]` : ''}`;
+      if (section.required) required.push(item);
+      else niceToHave.push(item);
+    }
+  }
+  if (at.attachments) {
+    for (const attachment of at.attachments) {
+      required.push(`Attachment: ${attachment}`);
+    }
+  }
+  
+  // Add funderProfile items if available
+  const fp = oppData?.funderProfile;
+  if (fp) {
+    if (fp.eligibility) {
+      if (fp.eligibility.entityRequired) required.push('Legal entity registration (required by funder)');
+      if (fp.eligibility.euEntityPreferred) required.push('EU entity or EU-based collaborator');
+      if (fp.eligibility.licenseRequirement) required.push(`License requirement: ${fp.eligibility.licenseRequirement}`);
+    }
+    if (fp.budgetCategories) {
+      for (const cat of fp.budgetCategories) {
+        required.push(`Budget: ${cat.category}${cat.required ? ' (required)' : ''}${cat.maxPercent ? ` ≤${cat.maxPercent}%` : ''}`);
+      }
+    }
+    if (fp.deliverables) {
+      for (const del of fp.deliverables) {
+        required.push(`Deliverable: ${del.type}${del.required ? ' (required)' : ''}${del.description ? ` — ${del.description}` : ''}`);
+      }
+    }
+  }
+  
+  return { required, niceToHave };
+}
+
 function generateChecklist(edgeId) {
   const edge = loadEdge(edgeId);
   if (!edge) {
@@ -189,12 +239,22 @@ function generateChecklist(edgeId) {
     process.exit(1);
   }
 
-  const oppDir = path.join(ROOT, 'opportunities', edge.opportunity);
-  const oppData = readJson(path.join(oppDir, 'data.json'));
+  const oppData = loadOpportunity(edge.opportunity);
   const projData = readJson(path.join(ROOT, 'projects', edge.project, 'data.json'));
 
-  const funderKey = detectFunder(edge);
-  const checklist = funderKey ? FUNDER_CHECKLISTS[funderKey] : null;
+  // Try v2 checklist first
+  let checklist = getChecklistFromOpportunity(oppData);
+  let checklistSource = 'v2 (opportunity.applicationTemplate)';
+  
+  // Fallback to hardcoded
+  if (!checklist || (checklist.required.length === 0 && checklist.niceToHave.length === 0)) {
+    const funderKey = detectFunder(edge);
+    const funderChecklist = funderKey ? FUNDER_CHECKLISTS[funderKey] : null;
+    if (funderChecklist) {
+      checklist = { required: funderChecklist.required, niceToHave: funderChecklist.niceToHave };
+      checklistSource = funderChecklist.name;
+    }
+  }
 
   console.log(`════════════════════════════════════════════════════`);
   console.log(`APPLICATION CHECKLIST`);
@@ -205,16 +265,18 @@ function generateChecklist(edgeId) {
   console.log(`Funder:      ${oppData?.funder || 'Unknown'}`);
   console.log(`Deadline:    ${oppData?.deadline || 'rolling'}`);
   console.log(`Strength:    ${(edge.strength * 100).toFixed(0)}%`);
-  console.log(`Progress:    ${edge.progress || 'discovered'}\n`);
+  console.log(`Progress:    ${edge.progress || 'discovered'}`);
+  console.log(`Checklist:   ${checklistSource}\n`);
 
   if (checklist) {
-    console.log(`── ${checklist.name} Requirements ────────────────────`);
-    console.log('\nREQUIRED:');
+    console.log(`── Required ────────────────────────────────────────`);
     for (const item of checklist.required) console.log(`  [ ] ${item}`);
-    console.log('\nNICE TO HAVE:');
-    for (const item of checklist.niceToHave) console.log(`  [ ] ${item}`);
+    if (checklist.niceToHave?.length) {
+      console.log(`\n── Nice to Have ───────────────────────────────────`);
+      for (const item of checklist.niceToHave) console.log(`  [ ] ${item}`);
+    }
   } else {
-    console.log('⚠ No funder-specific checklist available. Generic items:');
+    console.log('⚠ No checklist available. Generic items:');
     console.log('  [ ] Narrative / project description');
     console.log('  [ ] Work plan with milestones');
     console.log('  [ ] Budget breakdown');
@@ -235,7 +297,21 @@ function generateChecklist(edgeId) {
   if (edge.workPackages?.length) {
     console.log('\n── Proposed Work Packages ──────────────────────');
     for (const wp of edge.workPackages) {
-      console.log(`  [ ] ${wp.name} (${wp.durationMonths} mo): ${wp.focus}`);
+      const status = wp.status ? ` [${wp.status}]` : '';
+      console.log(`  [ ] ${wp.name} (${wp.durationMonths} mo)${status}: ${wp.focus}`);
+    }
+  }
+  if (edge.riskAssessment?.length) {
+    console.log('\n── Risks (from edge.riskAssessment) ────────────');
+    for (const r of edge.riskAssessment) {
+      console.log(`  [ ] ${r.risk} (likelihood: ${r.likelihood}, impact: ${r.impact}) — ${r.mitigation}`);
+    }
+  }
+  if (edge.milestones?.length) {
+    console.log('\n── Milestones ───────────────────────────────────');
+    for (const m of edge.milestones) {
+      const deps = m.dependencies?.length ? ` (deps: ${m.dependencies.join(', ')})` : '';
+      console.log(`  [ ] ${m.id}: ${m.name} — due ${m.targetDate} [${m.status}]${deps}`);
     }
   }
 

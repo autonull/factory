@@ -29,25 +29,93 @@
     {
       "name": "Research workflow integration",
       "focus": "Jupyter kernel, VS Code extension, LabStream connector, experiment logging",
-      "durationMonths": 6
+      "durationMonths": 6,
+      "status": "pending",
+      "dependencies": [],
+      "order": 0
     },
     {
       "name": "MeTTa native integration",
       "focus": "Replace subprocess with native Rust/WASM or direct TS port for performance",
-      "durationMonths": 6
+      "durationMonths": 6,
+      "status": "pending",
+      "dependencies": [],
+      "order": 1
     },
     {
       "name": "Verification library",
       "focus": "Publish @senars/verify-derivation as standalone npm package with API docs",
-      "durationMonths": 3
+      "durationMonths": 3,
+      "status": "pending",
+      "dependencies": [],
+      "order": 2
     },
     {
       "name": "Governance & community",
       "focus": "Steering model, contributor guide, release process, scientific advisory board",
-      "durationMonths": 3
+      "durationMonths": 3,
+      "status": "pending",
+      "dependencies": [],
+      "order": 3
     }
   ],
   "progress": "drafting",
   "created": "2026-11-01",
-  "updated": "2026-11-06"
+  "updated": "2026-11-06",
+  "schemaVersion": 2,
+  "fitDimensions": {
+    "technicalAlignment": 0.75,
+    "missionAlignment": 0.65,
+    "communityFit": 0.52,
+    "timelineFeasibility": 0.59,
+    "resourceMatch": 0.55,
+    "differentiation": 0.75
+  },
+  "milestones": [
+    {
+      "id": "M1",
+      "name": "Research workflow integration",
+      "description": "Jupyter kernel, VS Code extension, LabStream connector, experiment logging",
+      "targetDate": "2027-05-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 0
+    },
+    {
+      "id": "M2",
+      "name": "MeTTa native integration",
+      "description": "Replace subprocess with native Rust/WASM or direct TS port for performance",
+      "targetDate": "2027-11-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 1
+    },
+    {
+      "id": "M3",
+      "name": "Verification library",
+      "description": "Publish @senars/verify-derivation as standalone npm package with API docs",
+      "targetDate": "2028-02-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 2
+    },
+    {
+      "id": "M4",
+      "name": "Governance & community",
+      "description": "Steering model, contributor guide, release process, scientific advisory board",
+      "targetDate": "2028-05-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 3
+    }
+  ],
+  "submissionHistory": [
+    {
+      "date": "2026-11-06",
+      "from": "discovered",
+      "to": "drafting",
+      "note": "Progress updated to drafting"
+    }
+  ],
+  "_lastEnrichedProgress": "drafting"
 }

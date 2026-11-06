@@ -28,25 +28,93 @@
     {
       "name": "Phase I proposal",
       "focus": "Feasibility: energy-constrained ML search on grid optimization / materials discovery",
-      "durationMonths": 1
+      "durationMonths": 1,
+      "status": "pending",
+      "dependencies": [],
+      "order": 0
     },
     {
       "name": "Partner recruitment",
       "focus": "National lab Co-PI, utility advisor, hardware partner for commercialization plan",
-      "durationMonths": 2
+      "durationMonths": 2,
+      "status": "pending",
+      "dependencies": [],
+      "order": 1
     },
     {
       "name": "Entity formation",
       "focus": "Small business entity (LLC/C-corp) for SBIR eligibility",
-      "durationMonths": 1
+      "durationMonths": 1,
+      "status": "pending",
+      "dependencies": [],
+      "order": 2
     },
     {
       "name": "Budget itemization",
       "focus": "Personnel (PI, dev), compute (GPU), travel (DOE meetings), indirect (30%)",
-      "durationMonths": 1
+      "durationMonths": 1,
+      "status": "pending",
+      "dependencies": [],
+      "order": 3
     }
   ],
   "progress": "drafting",
   "created": "2026-11-01",
-  "updated": "2026-11-06"
+  "updated": "2026-11-06",
+  "schemaVersion": 2,
+  "fitDimensions": {
+    "technicalAlignment": 0.9,
+    "missionAlignment": 0.9,
+    "communityFit": 0.72,
+    "timelineFeasibility": 0.81,
+    "resourceMatch": 0.77,
+    "differentiation": 0.9
+  },
+  "milestones": [
+    {
+      "id": "M1",
+      "name": "Phase I proposal",
+      "description": "Feasibility: energy-constrained ML search on grid optimization / materials discovery",
+      "targetDate": "2026-12-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 0
+    },
+    {
+      "id": "M2",
+      "name": "Partner recruitment",
+      "description": "National lab Co-PI, utility advisor, hardware partner for commercialization plan",
+      "targetDate": "2027-02-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 1
+    },
+    {
+      "id": "M3",
+      "name": "Entity formation",
+      "description": "Small business entity (LLC/C-corp) for SBIR eligibility",
+      "targetDate": "2027-03-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 2
+    },
+    {
+      "id": "M4",
+      "name": "Budget itemization",
+      "description": "Personnel (PI, dev), compute (GPU), travel (DOE meetings), indirect (30%)",
+      "targetDate": "2027-04-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 3
+    }
+  ],
+  "submissionHistory": [
+    {
+      "date": "2026-11-06",
+      "from": "discovered",
+      "to": "drafting",
+      "note": "Progress updated to drafting"
+    }
+  ],
+  "_lastEnrichedProgress": "drafting"
 }

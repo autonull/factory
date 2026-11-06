@@ -24,25 +24,93 @@
     {
       "name": "Project Suitability Assessment",
       "focus": "Prepare 5-page technical + commercial abstract for NSF review",
-      "durationMonths": 1
+      "durationMonths": 1,
+      "status": "pending",
+      "dependencies": [],
+      "order": 0
     },
     {
       "name": "Commercial pilot",
       "focus": "2-3 enterprise design partners for privacy-compliant knowledge management",
-      "durationMonths": 4
+      "durationMonths": 4,
+      "status": "pending",
+      "dependencies": [],
+      "order": 1
     },
     {
       "name": "IP & business model",
       "focus": "Dual licensing (MIT + commercial), hosted offering, enterprise features",
-      "durationMonths": 2
+      "durationMonths": 2,
+      "status": "pending",
+      "dependencies": [],
+      "order": 2
     },
     {
       "name": "Phase I proposal",
       "focus": "Full technical + commercial + broader impacts narrative",
-      "durationMonths": 1
+      "durationMonths": 1,
+      "status": "pending",
+      "dependencies": [],
+      "order": 3
     }
   ],
   "progress": "drafting",
   "created": "2026-11-01",
-  "updated": "2026-11-06"
+  "updated": "2026-11-06",
+  "schemaVersion": 2,
+  "fitDimensions": {
+    "technicalAlignment": 0.85,
+    "missionAlignment": 0.95,
+    "communityFit": 0.68,
+    "timelineFeasibility": 0.77,
+    "resourceMatch": 0.72,
+    "differentiation": 0.85
+  },
+  "milestones": [
+    {
+      "id": "M1",
+      "name": "Project Suitability Assessment",
+      "description": "Prepare 5-page technical + commercial abstract for NSF review",
+      "targetDate": "2026-12-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 0
+    },
+    {
+      "id": "M2",
+      "name": "Commercial pilot",
+      "description": "2-3 enterprise design partners for privacy-compliant knowledge management",
+      "targetDate": "2027-04-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 1
+    },
+    {
+      "id": "M3",
+      "name": "IP & business model",
+      "description": "Dual licensing (MIT + commercial), hosted offering, enterprise features",
+      "targetDate": "2027-06-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 2
+    },
+    {
+      "id": "M4",
+      "name": "Phase I proposal",
+      "description": "Full technical + commercial + broader impacts narrative",
+      "targetDate": "2027-07-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 3
+    }
+  ],
+  "submissionHistory": [
+    {
+      "date": "2026-11-06",
+      "from": "discovered",
+      "to": "drafting",
+      "note": "Progress updated to drafting"
+    }
+  ],
+  "_lastEnrichedProgress": "drafting"
 }

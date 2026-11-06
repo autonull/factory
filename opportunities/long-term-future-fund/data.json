@@ -13,28 +13,67 @@
   "funderProfile": {
     "id": "ltff",
     "name": "Long-Term Future Fund",
-    "priorities": ["ai-safety", "ai-governance", "biorisk", "nuclear-risk", "global-priorities-research", "meta-research"],
+    "priorities": [
+      "ai-safety",
+      "ai-governance",
+      "biorisk",
+      "nuclear-risk",
+      "global-priorities-research",
+      "meta-research"
+    ],
     "reviewCriteria": [
-      { "criterion": "Expected impact on long-term future", "weight": 0.4 },
-      { "criterion": "Technical merit / research quality", "weight": 0.25 },
-      { "criterion": "Team capability", "weight": 0.2 },
-      { "criterion": "Tractability", "weight": 0.15 }
+      {
+        "criterion": "Expected impact on long-term future",
+        "weight": 0.4
+      },
+      {
+        "criterion": "Technical merit / research quality",
+        "weight": 0.25
+      },
+      {
+        "criterion": "Team capability",
+        "weight": 0.2
+      },
+      {
+        "criterion": "Tractability",
+        "weight": 0.15
+      }
     ],
     "eligibility": {
       "entityRequired": false,
       "individualsAllowed": true,
-      "countries": ["global"],
+      "countries": [
+        "global"
+      ],
       "licenseRequirement": "No requirement"
     },
     "budgetCategories": [
-      { "category": "Personnel", "maxPercent": 90 },
-      { "category": "Compute", "maxPercent": 50 },
-      { "category": "Travel", "maxPercent": 10 },
-      { "category": "Contractor", "maxPercent": 50 }
+      {
+        "category": "Personnel",
+        "maxPercent": 90
+      },
+      {
+        "category": "Compute",
+        "maxPercent": 50
+      },
+      {
+        "category": "Travel",
+        "maxPercent": 10
+      },
+      {
+        "category": "Contractor",
+        "maxPercent": 50
+      }
     ],
     "deliverables": [
-      { "type": "Research output", "required": true },
-      { "type": "Final report", "required": true }
+      {
+        "type": "Research output",
+        "required": true
+      },
+      {
+        "type": "Final report",
+        "required": true
+      }
     ],
     "timeline": {
       "reviewPeriodDays": 60,
@@ -53,12 +92,32 @@
   ],
   "applicationTemplate": {
     "sections": [
-      { "name": "Impact Statement", "maxWords": 500, "required": true },
-      { "name": "Technical Approach", "maxWords": 3000, "required": true },
-      { "name": "Team", "required": true },
-      { "name": "Budget", "required": true },
-      { "name": "Theory of Change", "maxWords": 1000, "required": true }
+      {
+        "name": "Impact Statement",
+        "maxWords": 500,
+        "required": true
+      },
+      {
+        "name": "Technical Approach",
+        "maxWords": 3000,
+        "required": true
+      },
+      {
+        "name": "Team",
+        "required": true
+      },
+      {
+        "name": "Budget",
+        "required": true
+      },
+      {
+        "name": "Theory of Change",
+        "maxWords": 1000,
+        "required": true
+      }
     ],
-    "attachments": ["cla"]
+    "attachments": [
+      "cla"
+    ]
   }
 }

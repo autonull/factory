@@ -24,25 +24,93 @@
     {
       "name": "Climate benchmark suite",
       "focus": "Define tasks: grid stability prediction, renewable forecasting, battery optimization, carbon capture materials",
-      "durationMonths": 4
+      "durationMonths": 4,
+      "status": "pending",
+      "dependencies": [],
+      "order": 0
     },
     {
       "name": "Efficient ML search",
       "focus": "Run campaigns varying Substrate×Credit×Update for compute/energy Pareto frontiers",
-      "durationMonths": 8
+      "durationMonths": 8,
+      "status": "pending",
+      "dependencies": [],
+      "order": 1
     },
     {
       "name": "Physics-constrained baselines",
       "focus": "EnergyMinimization + Lyapunov-stable dynamics vs backprop on climate tasks",
-      "durationMonths": 6
+      "durationMonths": 6,
+      "status": "pending",
+      "dependencies": [],
+      "order": 2
     },
     {
       "name": "Open release & reproducibility",
       "focus": "Publish discovered algorithms, experiment configs, evidence store, verification artifacts",
-      "durationMonths": 2
+      "durationMonths": 2,
+      "status": "pending",
+      "dependencies": [],
+      "order": 3
     }
   ],
   "progress": "drafting",
   "created": "2026-11-01",
-  "updated": "2026-11-06"
+  "updated": "2026-11-06",
+  "schemaVersion": 2,
+  "fitDimensions": {
+    "technicalAlignment": 0.85,
+    "missionAlignment": 0.85,
+    "communityFit": 0.68,
+    "timelineFeasibility": 0.77,
+    "resourceMatch": 0.72,
+    "differentiation": 0.85
+  },
+  "milestones": [
+    {
+      "id": "M1",
+      "name": "Climate benchmark suite",
+      "description": "Define tasks: grid stability prediction, renewable forecasting, battery optimization, carbon capture materials",
+      "targetDate": "2027-03-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 0
+    },
+    {
+      "id": "M2",
+      "name": "Efficient ML search",
+      "description": "Run campaigns varying Substrate×Credit×Update for compute/energy Pareto frontiers",
+      "targetDate": "2027-11-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 1
+    },
+    {
+      "id": "M3",
+      "name": "Physics-constrained baselines",
+      "description": "EnergyMinimization + Lyapunov-stable dynamics vs backprop on climate tasks",
+      "targetDate": "2028-05-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 2
+    },
+    {
+      "id": "M4",
+      "name": "Open release & reproducibility",
+      "description": "Publish discovered algorithms, experiment configs, evidence store, verification artifacts",
+      "targetDate": "2028-07-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 3
+    }
+  ],
+  "submissionHistory": [
+    {
+      "date": "2026-11-06",
+      "from": "discovered",
+      "to": "drafting",
+      "note": "Progress updated to drafting"
+    }
+  ],
+  "_lastEnrichedProgress": "drafting"
 }

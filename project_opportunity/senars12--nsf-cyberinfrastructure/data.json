@@ -25,25 +25,93 @@
     {
       "name": "Science project pilot",
       "focus": "Deploy in 1-2 NSF projects: materials discovery, climate modeling, neuroscience",
-      "durationMonths": 8
+      "durationMonths": 8,
+      "status": "pending",
+      "dependencies": [],
+      "order": 0
     },
     {
       "name": "Workflow integrations",
       "focus": "Jupyter kernel, Globus/Parsl/CWL connectors, VS Code extension",
-      "durationMonths": 6
+      "durationMonths": 6,
+      "status": "pending",
+      "dependencies": [],
+      "order": 1
     },
     {
       "name": "MeTTa native",
       "focus": "Replace subprocess with native integration (Rust/WASM/TS port)",
-      "durationMonths": 6
+      "durationMonths": 6,
+      "status": "pending",
+      "dependencies": [],
+      "order": 2
     },
     {
       "name": "Verification library",
       "focus": "Publish @senars/verify-derivation standalone, API docs, CI integration examples",
-      "durationMonths": 3
+      "durationMonths": 3,
+      "status": "pending",
+      "dependencies": [],
+      "order": 3
     }
   ],
   "progress": "drafting",
   "created": "2026-11-01",
-  "updated": "2026-11-06"
+  "updated": "2026-11-06",
+  "schemaVersion": 2,
+  "fitDimensions": {
+    "technicalAlignment": 0.8,
+    "missionAlignment": 0.7,
+    "communityFit": 0.56,
+    "timelineFeasibility": 0.63,
+    "resourceMatch": 0.59,
+    "differentiation": 0.8
+  },
+  "milestones": [
+    {
+      "id": "M1",
+      "name": "Science project pilot",
+      "description": "Deploy in 1-2 NSF projects: materials discovery, climate modeling, neuroscience",
+      "targetDate": "2027-07-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 0
+    },
+    {
+      "id": "M2",
+      "name": "Workflow integrations",
+      "description": "Jupyter kernel, Globus/Parsl/CWL connectors, VS Code extension",
+      "targetDate": "2028-01-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 1
+    },
+    {
+      "id": "M3",
+      "name": "MeTTa native",
+      "description": "Replace subprocess with native integration (Rust/WASM/TS port)",
+      "targetDate": "2028-07-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 2
+    },
+    {
+      "id": "M4",
+      "name": "Verification library",
+      "description": "Publish @senars/verify-derivation standalone, API docs, CI integration examples",
+      "targetDate": "2028-10-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 3
+    }
+  ],
+  "submissionHistory": [
+    {
+      "date": "2026-11-06",
+      "from": "discovered",
+      "to": "drafting",
+      "note": "Progress updated to drafting"
+    }
+  ],
+  "_lastEnrichedProgress": "drafting"
 }

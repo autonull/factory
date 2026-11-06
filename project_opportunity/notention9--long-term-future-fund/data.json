@@ -27,25 +27,93 @@
     {
       "name": "Multi-agent safety demo",
       "focus": "SeNARS agents coordinating via Notention Nostr, intent alignment verification",
-      "durationMonths": 6
+      "durationMonths": 6,
+      "status": "pending",
+      "dependencies": [],
+      "order": 0
     },
     {
       "name": "Protocol standardization",
       "focus": "NIP proposals for semantic matching, capability negotiation, group encryption",
-      "durationMonths": 4
+      "durationMonths": 4,
+      "status": "pending",
+      "dependencies": [],
+      "order": 1
     },
     {
       "name": "Cross-device sync",
       "focus": "CRDT, sealed envelopes, content-addressed identity",
-      "durationMonths": 5
+      "durationMonths": 5,
+      "status": "pending",
+      "dependencies": [],
+      "order": 2
     },
     {
       "name": "Ecosystem growth",
       "focus": "Nostr client interop, relay directory, developer SDK, showcase apps",
-      "durationMonths": 6
+      "durationMonths": 6,
+      "status": "pending",
+      "dependencies": [],
+      "order": 3
     }
   ],
   "progress": "drafting",
   "created": "2026-11-01",
-  "updated": "2026-11-06"
+  "updated": "2026-11-06",
+  "schemaVersion": 2,
+  "fitDimensions": {
+    "technicalAlignment": 0.75,
+    "missionAlignment": 0.85,
+    "communityFit": 0.6,
+    "timelineFeasibility": 0.68,
+    "resourceMatch": 0.64,
+    "differentiation": 0.75
+  },
+  "milestones": [
+    {
+      "id": "M1",
+      "name": "Multi-agent safety demo",
+      "description": "SeNARS agents coordinating via Notention Nostr, intent alignment verification",
+      "targetDate": "2027-05-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 0
+    },
+    {
+      "id": "M2",
+      "name": "Protocol standardization",
+      "description": "NIP proposals for semantic matching, capability negotiation, group encryption",
+      "targetDate": "2027-09-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 1
+    },
+    {
+      "id": "M3",
+      "name": "Cross-device sync",
+      "description": "CRDT, sealed envelopes, content-addressed identity",
+      "targetDate": "2028-02-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 2
+    },
+    {
+      "id": "M4",
+      "name": "Ecosystem growth",
+      "description": "Nostr client interop, relay directory, developer SDK, showcase apps",
+      "targetDate": "2028-08-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 3
+    }
+  ],
+  "submissionHistory": [
+    {
+      "date": "2026-11-06",
+      "from": "discovered",
+      "to": "drafting",
+      "note": "Progress updated to drafting"
+    }
+  ],
+  "_lastEnrichedProgress": "drafting"
 }

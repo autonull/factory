@@ -13,33 +13,84 @@
   "funderProfile": {
     "id": "sloan",
     "name": "Alfred P. Sloan Foundation",
-    "priorities": ["scientific-software", "open-science", "reproducibility", "software-sustainability", "community-infrastructure", "workforce-development", "data-science"],
+    "priorities": [
+      "scientific-software",
+      "open-science",
+      "reproducibility",
+      "software-sustainability",
+      "community-infrastructure",
+      "workforce-development",
+      "data-science"
+    ],
     "reviewCriteria": [
-      { "criterion": "Impact on scientific research", "weight": 0.35 },
-      { "criterion": "Software quality & sustainability", "weight": 0.25 },
-      { "criterion": "Community engagement", "weight": 0.2 },
-      { "criterion": "Open science practices", "weight": 0.1 },
-      { "criterion": "Team capability", "weight": 0.1 }
+      {
+        "criterion": "Impact on scientific research",
+        "weight": 0.35
+      },
+      {
+        "criterion": "Software quality & sustainability",
+        "weight": 0.25
+      },
+      {
+        "criterion": "Community engagement",
+        "weight": 0.2
+      },
+      {
+        "criterion": "Open science practices",
+        "weight": 0.1
+      },
+      {
+        "criterion": "Team capability",
+        "weight": 0.1
+      }
     ],
     "eligibility": {
       "entityRequired": true,
       "usEntityRequired": false,
       "smallBusiness": false,
       "individualsAllowed": false,
-      "countries": ["global"],
+      "countries": [
+        "global"
+      ],
       "licenseRequirement": "OSI-approved"
     },
     "budgetCategories": [
-      { "category": "Personnel", "maxPercent": 70, "required": true },
-      { "category": "Equipment", "maxPercent": 20 },
-      { "category": "Travel", "maxPercent": 10 },
-      { "category": "Subcontracting", "maxPercent": 30 }
+      {
+        "category": "Personnel",
+        "maxPercent": 70,
+        "required": true
+      },
+      {
+        "category": "Equipment",
+        "maxPercent": 20
+      },
+      {
+        "category": "Travel",
+        "maxPercent": 10
+      },
+      {
+        "category": "Subcontracting",
+        "maxPercent": 30
+      }
     ],
     "deliverables": [
-      { "type": "Software", "required": true, "description": "Open source, sustained" },
-      { "type": "Documentation", "required": true },
-      { "type": "Community plan", "required": true },
-      { "type": "Final report", "required": true }
+      {
+        "type": "Software",
+        "required": true,
+        "description": "Open source, sustained"
+      },
+      {
+        "type": "Documentation",
+        "required": true
+      },
+      {
+        "type": "Community plan",
+        "required": true
+      },
+      {
+        "type": "Final report",
+        "required": true
+      }
     ],
     "timeline": {
       "reviewPeriodDays": 120,
@@ -60,14 +111,44 @@
   ],
   "applicationTemplate": {
     "sections": [
-      { "name": "Project Summary", "maxWords": 500, "required": true },
-      { "name": "Scientific Impact", "maxWords": 2000, "required": true },
-      { "name": "Software Architecture", "maxWords": 3000, "required": true },
-      { "name": "Sustainability & Community Plan", "maxWords": 2000, "required": true },
-      { "name": "Open Science Practices", "maxWords": 1000, "required": true },
-      { "name": "Budget", "required": true },
-      { "name": "Team Biosketches", "required": true }
+      {
+        "name": "Project Summary",
+        "maxWords": 500,
+        "required": true
+      },
+      {
+        "name": "Scientific Impact",
+        "maxWords": 2000,
+        "required": true
+      },
+      {
+        "name": "Software Architecture",
+        "maxWords": 3000,
+        "required": true
+      },
+      {
+        "name": "Sustainability & Community Plan",
+        "maxWords": 2000,
+        "required": true
+      },
+      {
+        "name": "Open Science Practices",
+        "maxWords": 1000,
+        "required": true
+      },
+      {
+        "name": "Budget",
+        "required": true
+      },
+      {
+        "name": "Team Biosketches",
+        "required": true
+      }
     ],
-    "attachments": ["letters-of-support", "cla", "data-management-plan"]
+    "attachments": [
+      "letters-of-support",
+      "cla",
+      "data-management-plan"
+    ]
   }
 }

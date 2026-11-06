@@ -23,15 +23,59 @@
     {
       "name": "Energy product definition",
       "focus": "Define Computronium Grid / Computronium Materials — specific product, not framework",
-      "durationMonths": 2
+      "durationMonths": 2,
+      "status": "pending",
+      "dependencies": [],
+      "order": 0
     },
     {
       "name": "Pilot data",
       "focus": "Obtain real grid/materials data, demonstrate feasibility",
-      "durationMonths": 4
+      "durationMonths": 4,
+      "status": "pending",
+      "dependencies": [],
+      "order": 1
     }
   ],
   "progress": "drafting",
   "created": "2026-11-01",
-  "updated": "2026-11-06"
+  "updated": "2026-11-06",
+  "schemaVersion": 2,
+  "fitDimensions": {
+    "technicalAlignment": 0.5,
+    "missionAlignment": 0.5,
+    "communityFit": 0.4,
+    "timelineFeasibility": 0.45,
+    "resourceMatch": 0.42,
+    "differentiation": 0.5
+  },
+  "milestones": [
+    {
+      "id": "M1",
+      "name": "Energy product definition",
+      "description": "Define Computronium Grid / Computronium Materials — specific product, not framework",
+      "targetDate": "2027-01-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 0
+    },
+    {
+      "id": "M2",
+      "name": "Pilot data",
+      "description": "Obtain real grid/materials data, demonstrate feasibility",
+      "targetDate": "2027-05-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 1
+    }
+  ],
+  "submissionHistory": [
+    {
+      "date": "2026-11-06",
+      "from": "discovered",
+      "to": "drafting",
+      "note": "Progress updated to drafting"
+    }
+  ],
+  "_lastEnrichedProgress": "drafting"
 }

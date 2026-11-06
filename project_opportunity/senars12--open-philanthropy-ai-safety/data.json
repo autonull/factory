@@ -26,30 +26,110 @@
     {
       "name": "Architecture publication",
       "focus": "Submit to AI safety venue (NeurIPS Safety, ICML, Alignment Forum): epistemic firewall, System 1/2, gates",
-      "durationMonths": 6
+      "durationMonths": 6,
+      "status": "pending",
+      "dependencies": [],
+      "order": 0
     },
     {
       "name": "MeTTa native integration",
       "focus": "Replace subprocess with native Rust/WASM/TS for verified derivation path",
-      "durationMonths": 6
+      "durationMonths": 6,
+      "status": "pending",
+      "dependencies": [],
+      "order": 1
     },
     {
       "name": "Scaling experiments",
       "focus": "Larger context, longer horizons, more complex tasks — measure architecture stability",
-      "durationMonths": 8
+      "durationMonths": 8,
+      "status": "pending",
+      "dependencies": [],
+      "order": 2
     },
     {
       "name": "Red-team evaluation",
       "focus": "Injection attempts, reward hacking attempts, autonomy mode escapes, formal verification of gates",
-      "durationMonths": 6
+      "durationMonths": 6,
+      "status": "pending",
+      "dependencies": [],
+      "order": 3
     },
     {
       "name": "Community building",
       "focus": "Open-source governance, alignment researcher adoption, safety benchmark suite",
-      "durationMonths": 12
+      "durationMonths": 12,
+      "status": "pending",
+      "dependencies": [],
+      "order": 4
     }
   ],
   "progress": "drafting",
   "created": "2026-11-01",
-  "updated": "2026-11-06"
+  "updated": "2026-11-06",
+  "schemaVersion": 2,
+  "fitDimensions": {
+    "technicalAlignment": 1,
+    "missionAlignment": 0.95,
+    "communityFit": 0.76,
+    "timelineFeasibility": 0.85,
+    "resourceMatch": 0.81,
+    "differentiation": 1
+  },
+  "milestones": [
+    {
+      "id": "M1",
+      "name": "Architecture publication",
+      "description": "Submit to AI safety venue (NeurIPS Safety, ICML, Alignment Forum): epistemic firewall, System 1/2, gates",
+      "targetDate": "2027-05-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 0
+    },
+    {
+      "id": "M2",
+      "name": "MeTTa native integration",
+      "description": "Replace subprocess with native Rust/WASM/TS for verified derivation path",
+      "targetDate": "2027-11-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 1
+    },
+    {
+      "id": "M3",
+      "name": "Scaling experiments",
+      "description": "Larger context, longer horizons, more complex tasks — measure architecture stability",
+      "targetDate": "2028-07-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 2
+    },
+    {
+      "id": "M4",
+      "name": "Red-team evaluation",
+      "description": "Injection attempts, reward hacking attempts, autonomy mode escapes, formal verification of gates",
+      "targetDate": "2029-01-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 3
+    },
+    {
+      "id": "M5",
+      "name": "Community building",
+      "description": "Open-source governance, alignment researcher adoption, safety benchmark suite",
+      "targetDate": "2030-01-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 4
+    }
+  ],
+  "submissionHistory": [
+    {
+      "date": "2026-11-06",
+      "from": "discovered",
+      "to": "drafting",
+      "note": "Progress updated to drafting"
+    }
+  ],
+  "_lastEnrichedProgress": "drafting"
 }

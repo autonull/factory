@@ -6,7 +6,13 @@
   "scripts": {
     "start": "cd dashboard && node server.cjs",
     "dashboard:build": "cd dashboard && npm run build",
-    "dashboard:dev": "cd dashboard && npm run dev"
+    "dashboard:dev": "cd dashboard && npm run dev",
+    "verify": "node bin/verify.js",
+    "report": "node bin/report.js",
+    "report:summary": "node bin/report.js --summary",
+    "report:pipeline": "node bin/report.js --pipeline",
+    "report:deadlines": "node bin/report.js --deadlines",
+    "report:stale": "node bin/report.js --stale"
   },
   "dependencies": {
     "spacegraphjs": "file:../repos/spacegraphjs7"

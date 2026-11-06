@@ -13,32 +13,82 @@
   "funderProfile": {
     "id": "nlnet",
     "name": "NLnet Foundation",
-    "priorities": ["privacy", "open-standards", "decentralized-infrastructure", "internet-architecture"],
+    "priorities": [
+      "privacy",
+      "open-standards",
+      "decentralized-infrastructure",
+      "internet-architecture"
+    ],
     "reviewCriteria": [
-      { "criterion": "Technical merit", "weight": 0.3 },
-      { "criterion": "Standards contribution", "weight": 0.25 },
-      { "criterion": "Community impact", "weight": 0.2 },
-      { "criterion": "Sustainability", "weight": 0.15 },
-      { "criterion": "Team capability", "weight": 0.1 }
+      {
+        "criterion": "Technical merit",
+        "weight": 0.3
+      },
+      {
+        "criterion": "Standards contribution",
+        "weight": 0.25
+      },
+      {
+        "criterion": "Community impact",
+        "weight": 0.2
+      },
+      {
+        "criterion": "Sustainability",
+        "weight": 0.15
+      },
+      {
+        "criterion": "Team capability",
+        "weight": 0.1
+      }
     ],
     "eligibility": {
       "entityRequired": true,
       "euEntityPreferred": true,
       "individualsAllowed": false,
-      "countries": ["EU", "global"],
+      "countries": [
+        "EU",
+        "global"
+      ],
       "licenseRequirement": "OSI-approved"
     },
     "budgetCategories": [
-      { "category": "Personnel", "maxPercent": 70, "required": true },
-      { "category": "Travel", "maxPercent": 10 },
-      { "category": "Equipment", "maxPercent": 15 },
-      { "category": "Subcontracting", "maxPercent": 30 }
+      {
+        "category": "Personnel",
+        "maxPercent": 70,
+        "required": true
+      },
+      {
+        "category": "Travel",
+        "maxPercent": 10
+      },
+      {
+        "category": "Equipment",
+        "maxPercent": 15
+      },
+      {
+        "category": "Subcontracting",
+        "maxPercent": 30
+      }
     ],
     "deliverables": [
-      { "type": "Code", "required": true, "description": "Open source, MIT/BSD/Apache" },
-      { "type": "Documentation", "required": true },
-      { "type": "Standards proposal", "required": false, "description": "NIP, IETF draft" },
-      { "type": "Final report", "required": true }
+      {
+        "type": "Code",
+        "required": true,
+        "description": "Open source, MIT/BSD/Apache"
+      },
+      {
+        "type": "Documentation",
+        "required": true
+      },
+      {
+        "type": "Standards proposal",
+        "required": false,
+        "description": "NIP, IETF draft"
+      },
+      {
+        "type": "Final report",
+        "required": true
+      }
     ],
     "timeline": {
       "reviewPeriodDays": 90,
@@ -61,15 +111,49 @@
   ],
   "applicationTemplate": {
     "sections": [
-      { "name": "Executive Summary", "maxWords": 300, "required": true },
-      { "name": "Technical Description", "maxWords": 2000, "required": true },
-      { "name": "Standards Contribution", "maxWords": 1000, "required": true },
-      { "name": "Work Plan", "maxWords": 1500, "required": true },
-      { "name": "Budget", "format": "itemized-personnel", "required": true },
-      { "name": "Sustainability Plan", "maxWords": 1000, "required": true },
-      { "name": "Team CVs", "required": true },
-      { "name": "GDPR Compliance", "required": true }
+      {
+        "name": "Executive Summary",
+        "maxWords": 300,
+        "required": true
+      },
+      {
+        "name": "Technical Description",
+        "maxWords": 2000,
+        "required": true
+      },
+      {
+        "name": "Standards Contribution",
+        "maxWords": 1000,
+        "required": true
+      },
+      {
+        "name": "Work Plan",
+        "maxWords": 1500,
+        "required": true
+      },
+      {
+        "name": "Budget",
+        "format": "itemized-personnel",
+        "required": true
+      },
+      {
+        "name": "Sustainability Plan",
+        "maxWords": 1000,
+        "required": true
+      },
+      {
+        "name": "Team CVs",
+        "required": true
+      },
+      {
+        "name": "GDPR Compliance",
+        "required": true
+      }
     ],
-    "attachments": ["letters-of-support", "entity-registration", "cla"]
+    "attachments": [
+      "letters-of-support",
+      "entity-registration",
+      "cla"
+    ]
   }
 }

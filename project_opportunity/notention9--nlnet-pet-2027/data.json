@@ -25,25 +25,93 @@
     {
       "name": "Core hardening",
       "focus": "Complete CRDT sync, seal note envelopes, content-addressed identity",
-      "durationMonths": 6
+      "durationMonths": 6,
+      "status": "pending",
+      "dependencies": [],
+      "order": 0
     },
     {
       "name": "Transport diversity",
       "focus": "libp2p binding, HTTP fallback, Meshtastic stability",
-      "durationMonths": 4
+      "durationMonths": 4,
+      "status": "pending",
+      "dependencies": [],
+      "order": 1
     },
     {
       "name": "Privacy UX",
       "focus": "Privacy-level tag exposure controls, audit log, key rotation UI",
-      "durationMonths": 3
+      "durationMonths": 3,
+      "status": "pending",
+      "dependencies": [],
+      "order": 2
     },
     {
       "name": "Ecosystem integration",
       "focus": "Nostr client interop, relay directory, community docs",
-      "durationMonths": 3
+      "durationMonths": 3,
+      "status": "pending",
+      "dependencies": [],
+      "order": 3
     }
   ],
   "progress": "drafting",
   "created": "2026-11-01",
-  "updated": "2026-11-06"
+  "updated": "2026-11-06",
+  "schemaVersion": 2,
+  "fitDimensions": {
+    "technicalAlignment": 0.95,
+    "missionAlignment": 1,
+    "communityFit": 0.76,
+    "timelineFeasibility": 0.85,
+    "resourceMatch": 0.81,
+    "differentiation": 0.95
+  },
+  "milestones": [
+    {
+      "id": "M1",
+      "name": "Core hardening",
+      "description": "Complete CRDT sync, seal note envelopes, content-addressed identity",
+      "targetDate": "2027-05-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 0
+    },
+    {
+      "id": "M2",
+      "name": "Transport diversity",
+      "description": "libp2p binding, HTTP fallback, Meshtastic stability",
+      "targetDate": "2027-09-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 1
+    },
+    {
+      "id": "M3",
+      "name": "Privacy UX",
+      "description": "Privacy-level tag exposure controls, audit log, key rotation UI",
+      "targetDate": "2027-12-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 2
+    },
+    {
+      "id": "M4",
+      "name": "Ecosystem integration",
+      "description": "Nostr client interop, relay directory, community docs",
+      "targetDate": "2028-03-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 3
+    }
+  ],
+  "submissionHistory": [
+    {
+      "date": "2026-11-06",
+      "from": "discovered",
+      "to": "drafting",
+      "note": "Progress updated to drafting"
+    }
+  ],
+  "_lastEnrichedProgress": "drafting"
 }

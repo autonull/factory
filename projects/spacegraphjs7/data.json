@@ -4,16 +4,41 @@
   "description": "Zoomable user interface engine for spatial software where every graph node verifies its own visual quality — interfaces that self-diagnose contrast, overlap, hierarchy, and ergonomics issues, making visual regressions testable and self-correcting",
   "repo": "/home/claw/agent/repos/spacegraphjs7",
   "maturity": "prototype",
-  "tags": ["webgl", "spatial-interface", "graph-visualization", "vision", "accessibility", "self-correcting-ui"],
+  "tags": [
+    "webgl",
+    "spatial-interface",
+    "graph-visualization",
+    "vision",
+    "accessibility",
+    "self-correcting-ui"
+  ],
   "created": "2026-10-31",
   "updated": "2026-11-06",
   "schemaVersion": 2,
   "techStack": {
-    "languages": ["TypeScript"],
-    "frameworks": ["WebGL", "Vite", "pnpm"],
-    "runtime": { "node": "22", "bun": "1.1" },
-    "deployment": ["local", "npm", "cdn"],
-    "build": ["pnpm", "vitest", "eslint", "tsc"]
+    "languages": [
+      "TypeScript"
+    ],
+    "frameworks": [
+      "WebGL",
+      "Vite",
+      "pnpm"
+    ],
+    "runtime": {
+      "node": "22",
+      "bun": "1.1"
+    },
+    "deployment": [
+      "local",
+      "npm",
+      "cdn"
+    ],
+    "build": [
+      "pnpm",
+      "vitest",
+      "eslint",
+      "tsc"
+    ]
   },
   "differentiators": [
     {
@@ -60,6 +85,13 @@
     }
   ],
   "dependsOn": [],
-  "dependedBy": ["computronium", "opencode-spacegraph"],
-  "compatibleWith": ["notention9", "senars12", "trikeshed"]
+  "dependedBy": [
+    "computronium",
+    "opencode-spacegraph"
+  ],
+  "compatibleWith": [
+    "notention9",
+    "senars12",
+    "trikeshed"
+  ]
 }

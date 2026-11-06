@@ -27,25 +27,93 @@
     {
       "name": "Verification library",
       "focus": "Extract computronium.verification as standalone Python package with CLI",
-      "durationMonths": 3
+      "durationMonths": 3,
+      "status": "pending",
+      "dependencies": [],
+      "order": 0
     },
     {
       "name": "Safety-relevant campaigns",
       "focus": "Run experiments on: generalization bounds, failure mode discovery, robustness to distribution shift",
-      "durationMonths": 8
+      "durationMonths": 8,
+      "status": "pending",
+      "dependencies": [],
+      "order": 1
     },
     {
       "name": "Alignment collaboration",
       "focus": "Partner with alignment researchers for joint experiment design",
-      "durationMonths": 6
+      "durationMonths": 6,
+      "status": "pending",
+      "dependencies": [],
+      "order": 2
     },
     {
       "name": "Governance tooling",
       "focus": "Audit trail export, claim verification API, policy-compliance reporting",
-      "durationMonths": 4
+      "durationMonths": 4,
+      "status": "pending",
+      "dependencies": [],
+      "order": 3
     }
   ],
   "progress": "drafting",
   "created": "2026-11-01",
-  "updated": "2026-11-06"
+  "updated": "2026-11-06",
+  "schemaVersion": 2,
+  "fitDimensions": {
+    "technicalAlignment": 0.8,
+    "missionAlignment": 0.7,
+    "communityFit": 0.56,
+    "timelineFeasibility": 0.63,
+    "resourceMatch": 0.59,
+    "differentiation": 0.8
+  },
+  "milestones": [
+    {
+      "id": "M1",
+      "name": "Verification library",
+      "description": "Extract computronium.verification as standalone Python package with CLI",
+      "targetDate": "2027-02-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 0
+    },
+    {
+      "id": "M2",
+      "name": "Safety-relevant campaigns",
+      "description": "Run experiments on: generalization bounds, failure mode discovery, robustness to distribution shift",
+      "targetDate": "2027-10-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 1
+    },
+    {
+      "id": "M3",
+      "name": "Alignment collaboration",
+      "description": "Partner with alignment researchers for joint experiment design",
+      "targetDate": "2028-04-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 2
+    },
+    {
+      "id": "M4",
+      "name": "Governance tooling",
+      "description": "Audit trail export, claim verification API, policy-compliance reporting",
+      "targetDate": "2028-08-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 3
+    }
+  ],
+  "submissionHistory": [
+    {
+      "date": "2026-11-06",
+      "from": "discovered",
+      "to": "drafting",
+      "note": "Progress updated to drafting"
+    }
+  ],
+  "_lastEnrichedProgress": "drafting"
 }

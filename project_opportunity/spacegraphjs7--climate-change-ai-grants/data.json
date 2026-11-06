@@ -23,20 +23,76 @@
     {
       "name": "Climate demo suite",
       "focus": "IPCC scenario graph, energy system topology, carbon flow visualization",
-      "durationMonths": 4
+      "durationMonths": 4,
+      "status": "pending",
+      "dependencies": [],
+      "order": 0
     },
     {
       "name": "Geo projection support",
       "focus": "Web Mercator, WGS84, custom projections for map-based graphs",
-      "durationMonths": 3
+      "durationMonths": 3,
+      "status": "pending",
+      "dependencies": [],
+      "order": 1
     },
     {
       "name": "Vision on climate viz",
       "focus": "Test auto-fix on real climate graphs, publish legibility benchmarks",
-      "durationMonths": 2
+      "durationMonths": 2,
+      "status": "pending",
+      "dependencies": [],
+      "order": 2
     }
   ],
   "progress": "drafting",
   "created": "2026-11-01",
-  "updated": "2026-11-06"
+  "updated": "2026-11-06",
+  "schemaVersion": 2,
+  "fitDimensions": {
+    "technicalAlignment": 0.65,
+    "missionAlignment": 0.65,
+    "communityFit": 0.52,
+    "timelineFeasibility": 0.59,
+    "resourceMatch": 0.55,
+    "differentiation": 0.65
+  },
+  "milestones": [
+    {
+      "id": "M1",
+      "name": "Climate demo suite",
+      "description": "IPCC scenario graph, energy system topology, carbon flow visualization",
+      "targetDate": "2027-03-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 0
+    },
+    {
+      "id": "M2",
+      "name": "Geo projection support",
+      "description": "Web Mercator, WGS84, custom projections for map-based graphs",
+      "targetDate": "2027-06-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 1
+    },
+    {
+      "id": "M3",
+      "name": "Vision on climate viz",
+      "description": "Test auto-fix on real climate graphs, publish legibility benchmarks",
+      "targetDate": "2027-08-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 2
+    }
+  ],
+  "submissionHistory": [
+    {
+      "date": "2026-11-06",
+      "from": "discovered",
+      "to": "drafting",
+      "note": "Progress updated to drafting"
+    }
+  ],
+  "_lastEnrichedProgress": "drafting"
 }

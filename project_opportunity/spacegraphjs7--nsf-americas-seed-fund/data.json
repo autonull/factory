@@ -23,10 +23,42 @@
     {
       "name": "Energy viz demo",
       "focus": "Grid topology explorer, carbon flow Sankey, climate model coupling graph",
-      "durationMonths": 3
+      "durationMonths": 3,
+      "status": "pending",
+      "dependencies": [],
+      "order": 0
     }
   ],
   "progress": "drafting",
   "created": "2026-11-01",
-  "updated": "2026-11-06"
+  "updated": "2026-11-06",
+  "schemaVersion": 2,
+  "fitDimensions": {
+    "technicalAlignment": 0.4,
+    "missionAlignment": 0.4,
+    "communityFit": 0.32,
+    "timelineFeasibility": 0.4,
+    "resourceMatch": 0.34,
+    "differentiation": 0.4
+  },
+  "milestones": [
+    {
+      "id": "M1",
+      "name": "Energy viz demo",
+      "description": "Grid topology explorer, carbon flow Sankey, climate model coupling graph",
+      "targetDate": "2027-02-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 0
+    }
+  ],
+  "submissionHistory": [
+    {
+      "date": "2026-11-06",
+      "from": "discovered",
+      "to": "drafting",
+      "note": "Progress updated to drafting"
+    }
+  ],
+  "_lastEnrichedProgress": "drafting"
 }

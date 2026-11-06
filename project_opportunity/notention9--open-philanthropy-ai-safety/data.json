@@ -25,20 +25,76 @@
     {
       "name": "Capability enforcement",
       "focus": "OS-level sandbox (Firejail, gVisor), capability calculus, composition proofs",
-      "durationMonths": 6
+      "durationMonths": 6,
+      "status": "pending",
+      "dependencies": [],
+      "order": 0
     },
     {
       "name": "Integration layer",
       "focus": "MCP server for capability negotiation, OpenCode/LangChain adapters",
-      "durationMonths": 4
+      "durationMonths": 4,
+      "status": "pending",
+      "dependencies": [],
+      "order": 1
     },
     {
       "name": "Formal model",
       "focus": "Capability type system, delegation logic, attenuation proofs",
-      "durationMonths": 6
+      "durationMonths": 6,
+      "status": "pending",
+      "dependencies": [],
+      "order": 2
     }
   ],
   "progress": "drafting",
   "created": "2026-11-01",
-  "updated": "2026-11-06"
+  "updated": "2026-11-06",
+  "schemaVersion": 2,
+  "fitDimensions": {
+    "technicalAlignment": 0.7,
+    "missionAlignment": 0.8,
+    "communityFit": 0.56,
+    "timelineFeasibility": 0.63,
+    "resourceMatch": 0.59,
+    "differentiation": 0.7
+  },
+  "milestones": [
+    {
+      "id": "M1",
+      "name": "Capability enforcement",
+      "description": "OS-level sandbox (Firejail, gVisor), capability calculus, composition proofs",
+      "targetDate": "2027-05-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 0
+    },
+    {
+      "id": "M2",
+      "name": "Integration layer",
+      "description": "MCP server for capability negotiation, OpenCode/LangChain adapters",
+      "targetDate": "2027-09-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 1
+    },
+    {
+      "id": "M3",
+      "name": "Formal model",
+      "description": "Capability type system, delegation logic, attenuation proofs",
+      "targetDate": "2028-03-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 2
+    }
+  ],
+  "submissionHistory": [
+    {
+      "date": "2026-11-06",
+      "from": "discovered",
+      "to": "drafting",
+      "note": "Progress updated to drafting"
+    }
+  ],
+  "_lastEnrichedProgress": "drafting"
 }

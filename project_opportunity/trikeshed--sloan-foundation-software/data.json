@@ -7,8 +7,27 @@
   "conditions": null,
   "evidence": null,
   "gaps": null,
-  "workPackages": null,
+  "workPackages": [],
   "progress": "drafting",
   "created": "2026-11-06",
-  "updated": "2026-11-06"
+  "updated": "2026-11-06",
+  "schemaVersion": 2,
+  "fitDimensions": {
+    "technicalAlignment": 0.7,
+    "missionAlignment": 0.7,
+    "communityFit": 0.66,
+    "timelineFeasibility": 0.63,
+    "resourceMatch": 0.59,
+    "differentiation": 0.7
+  },
+  "milestones": [],
+  "submissionHistory": [
+    {
+      "date": "2026-11-06",
+      "from": "discovered",
+      "to": "drafting",
+      "note": "Progress updated to drafting"
+    }
+  ],
+  "_lastEnrichedProgress": "drafting"
 }

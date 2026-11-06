@@ -13,31 +13,79 @@
   "funderProfile": {
     "id": "ccai",
     "name": "Climate Change AI",
-    "priorities": ["ml-for-climate", "efficient-ml", "climate-adaptation", "climate-mitigation", "open-science"],
+    "priorities": [
+      "ml-for-climate",
+      "efficient-ml",
+      "climate-adaptation",
+      "climate-mitigation",
+      "open-science"
+    ],
     "reviewCriteria": [
-      { "criterion": "Climate impact", "weight": 0.35 },
-      { "criterion": "ML technical merit", "weight": 0.25 },
-      { "criterion": "Open science & reproducibility", "weight": 0.2 },
-      { "criterion": "Team & partnerships", "weight": 0.1 },
-      { "criterion": "Feasibility", "weight": 0.1 }
+      {
+        "criterion": "Climate impact",
+        "weight": 0.35
+      },
+      {
+        "criterion": "ML technical merit",
+        "weight": 0.25
+      },
+      {
+        "criterion": "Open science & reproducibility",
+        "weight": 0.2
+      },
+      {
+        "criterion": "Team & partnerships",
+        "weight": 0.1
+      },
+      {
+        "criterion": "Feasibility",
+        "weight": 0.1
+      }
     ],
     "eligibility": {
       "entityRequired": true,
       "individualsAllowed": false,
-      "countries": ["global"],
+      "countries": [
+        "global"
+      ],
       "licenseRequirement": "Open source preferred"
     },
     "budgetCategories": [
-      { "category": "Personnel", "maxPercent": 80, "required": true },
-      { "category": "Compute", "maxPercent": 30 },
-      { "category": "Travel", "maxPercent": 10 },
-      { "category": "Subcontracting", "maxPercent": 30 }
+      {
+        "category": "Personnel",
+        "maxPercent": 80,
+        "required": true
+      },
+      {
+        "category": "Compute",
+        "maxPercent": 30
+      },
+      {
+        "category": "Travel",
+        "maxPercent": 10
+      },
+      {
+        "category": "Subcontracting",
+        "maxPercent": 30
+      }
     ],
     "deliverables": [
-      { "type": "Code", "required": true },
-      { "type": "Paper/Report", "required": true },
-      { "type": "Data", "required": false },
-      { "type": "Final report", "required": true }
+      {
+        "type": "Code",
+        "required": true
+      },
+      {
+        "type": "Paper/Report",
+        "required": true
+      },
+      {
+        "type": "Data",
+        "required": false
+      },
+      {
+        "type": "Final report",
+        "required": true
+      }
     ],
     "timeline": {
       "reviewPeriodDays": 120,
@@ -55,12 +103,34 @@
   ],
   "applicationTemplate": {
     "sections": [
-      { "name": "Climate Impact Statement", "maxWords": 500, "required": true },
-      { "name": "Technical Approach", "maxWords": 3000, "required": true },
-      { "name": "Open Science Plan", "maxWords": 1000, "required": true },
-      { "name": "Budget", "required": true },
-      { "name": "Team & Partnerships", "required": true }
+      {
+        "name": "Climate Impact Statement",
+        "maxWords": 500,
+        "required": true
+      },
+      {
+        "name": "Technical Approach",
+        "maxWords": 3000,
+        "required": true
+      },
+      {
+        "name": "Open Science Plan",
+        "maxWords": 1000,
+        "required": true
+      },
+      {
+        "name": "Budget",
+        "required": true
+      },
+      {
+        "name": "Team & Partnerships",
+        "required": true
+      }
     ],
-    "attachments": ["letters-of-support", "cla", "data-management-plan"]
+    "attachments": [
+      "letters-of-support",
+      "cla",
+      "data-management-plan"
+    ]
   }
 }

@@ -4,16 +4,45 @@
   "description": "Decentralized semantic matching network for free-form notes with structured intent — replaces platform-controlled knowledge with local-first, Nostr-mesh transport, where everything is a note (memory, query, automation) and matching evaluates constraints against facts with scores and reasons. Scientific program: measured coordination for human-scale cooperation (ontology drift, capture friction, match calibration, consent-gated revision, mesh degradation).",
   "repo": "/home/claw/agent/repos/notention9",
   "maturity": "active",
-  "tags": ["semantic-web", "knowledge-management", "nlp", "automation", "decentralized", "nostr", "mesh", "scientific-program", "measured-coordination"],
+  "tags": [
+    "semantic-web",
+    "knowledge-management",
+    "nlp",
+    "automation",
+    "decentralized",
+    "nostr",
+    "mesh",
+    "scientific-program",
+    "measured-coordination"
+  ],
   "created": "2026-10-31",
   "updated": "2026-11-06",
   "schemaVersion": 2,
   "techStack": {
-    "languages": ["TypeScript"],
-    "frameworks": ["React", "PWA", "pnpm", "Vite"],
-    "runtime": { "node": "22", "bun": "1.1" },
-    "deployment": ["local", "pwa", "browser-extension"],
-    "build": ["pnpm", "vitest", "eslint", "tsc"]
+    "languages": [
+      "TypeScript"
+    ],
+    "frameworks": [
+      "React",
+      "PWA",
+      "pnpm",
+      "Vite"
+    ],
+    "runtime": {
+      "node": "22",
+      "bun": "1.1"
+    },
+    "deployment": [
+      "local",
+      "pwa",
+      "browser-extension"
+    ],
+    "build": [
+      "pnpm",
+      "vitest",
+      "eslint",
+      "tsc"
+    ]
   },
   "differentiators": [
     {
@@ -61,40 +90,227 @@
   ],
   "scientificProgram": {
     "researchQuestions": [
-      { "id": "RQ1", "hypothesis": "Ontology drift is measurable and steerable", "status": "designed", "experiments": ["E7"] },
-      { "id": "RQ2", "hypothesis": "Semantic capture can be nearly free (30% faster)", "status": "ready", "experiments": ["E2"] },
-      { "id": "RQ3", "hypothesis": "Small models of intent suffice locally (ECE ≤ 0.1)", "status": "designed", "experiments": ["E4"] },
-      { "id": "RQ4", "hypothesis": "Human consent scales trust, not friction", "status": "designed", "experiments": ["E10"] },
-      { "id": "RQ5", "hypothesis": "Coordination loops complete (commitment lifecycle)", "status": "running", "experiments": ["E5", "E6"] },
-      { "id": "RQ6", "hypothesis": "Mesh degrades gracefully (20% loss / 500ms RTT)", "status": "designed", "experiments": ["E9"] },
-      { "id": "RQ7", "hypothesis": "Friction evidence beats engineer intuition", "status": "running", "experiments": ["E3"] },
-      { "id": "RQ8", "hypothesis": "Synthetic proposals + human selection + measured delivery > unmeasured", "status": "designed", "experiments": ["E6"] },
-      { "id": "RQ9", "hypothesis": "Extraction prompts are measurable, revisable artifacts", "status": "designed", "experiments": ["E13"] },
-      { "id": "RQ10", "hypothesis": "Ontology patches generalize out-of-sample", "status": "designed", "experiments": ["E14"] },
-      { "id": "RQ11", "hypothesis": "The Gardener (LLM ontology evolution) earns its keep", "status": "designed", "experiments": ["E15"] }
+      {
+        "id": "RQ1",
+        "hypothesis": "Ontology drift is measurable and steerable",
+        "status": "designed",
+        "experiments": [
+          "E7"
+        ]
+      },
+      {
+        "id": "RQ2",
+        "hypothesis": "Semantic capture can be nearly free (30% faster)",
+        "status": "ready",
+        "experiments": [
+          "E2"
+        ]
+      },
+      {
+        "id": "RQ3",
+        "hypothesis": "Small models of intent suffice locally (ECE ≤ 0.1)",
+        "status": "designed",
+        "experiments": [
+          "E4"
+        ]
+      },
+      {
+        "id": "RQ4",
+        "hypothesis": "Human consent scales trust, not friction",
+        "status": "designed",
+        "experiments": [
+          "E10"
+        ]
+      },
+      {
+        "id": "RQ5",
+        "hypothesis": "Coordination loops complete (commitment lifecycle)",
+        "status": "running",
+        "experiments": [
+          "E5",
+          "E6"
+        ]
+      },
+      {
+        "id": "RQ6",
+        "hypothesis": "Mesh degrades gracefully (20% loss / 500ms RTT)",
+        "status": "designed",
+        "experiments": [
+          "E9"
+        ]
+      },
+      {
+        "id": "RQ7",
+        "hypothesis": "Friction evidence beats engineer intuition",
+        "status": "running",
+        "experiments": [
+          "E3"
+        ]
+      },
+      {
+        "id": "RQ8",
+        "hypothesis": "Synthetic proposals + human selection + measured delivery > unmeasured",
+        "status": "designed",
+        "experiments": [
+          "E6"
+        ]
+      },
+      {
+        "id": "RQ9",
+        "hypothesis": "Extraction prompts are measurable, revisable artifacts",
+        "status": "designed",
+        "experiments": [
+          "E13"
+        ]
+      },
+      {
+        "id": "RQ10",
+        "hypothesis": "Ontology patches generalize out-of-sample",
+        "status": "designed",
+        "experiments": [
+          "E14"
+        ]
+      },
+      {
+        "id": "RQ11",
+        "hypothesis": "The Gardener (LLM ontology evolution) earns its keep",
+        "status": "designed",
+        "experiments": [
+          "E15"
+        ]
+      }
     ],
     "experiments": [
-      { "id": "E1", "focus": "Simulator relevance calibration (AUROC, threshold)", "evidenceClass": "measured", "timeline": "2 days", "status": "pending" },
-      { "id": "E2", "focus": "Capture-flow A/B (autoFocus, placeholder, initialOp)", "evidenceClass": "measured", "timeline": "1 week", "status": "ready" },
-      { "id": "E3", "focus": "Friction→fix→remeasure field loop", "evidenceClass": "observed", "timeline": "4 weeks", "status": "running" },
-      { "id": "E4", "focus": "LLM-judge calibration & selective deferral (ECE per family)", "evidenceClass": "measured", "timeline": "2 days", "status": "pending" },
-      { "id": "E5", "focus": "Time-to-first-match distribution", "evidenceClass": "hypothesized", "timeline": "3 days", "status": "pending" },
-      { "id": "E6", "focus": "Correction-flow closure (complete evidence chain)", "evidenceClass": "measured", "timeline": "1 week", "status": "pending" },
-      { "id": "E7", "focus": "Ontology drift & co-occurrence audit", "evidenceClass": "observed", "timeline": "3 days", "status": "designed" },
-      { "id": "E8", "focus": "Optimizer sample-efficiency: halving vs grid", "evidenceClass": "measured", "timeline": "2 days", "status": "pending" },
-      { "id": "E9", "focus": "Mesh degradation bench (toxiproxy)", "evidenceClass": "measured", "timeline": "3 days", "status": "pending" },
-      { "id": "E10", "focus": "Consent comprehension (think-aloud, 8-12 users) — MANDATORY GATE", "evidenceClass": "observed", "timeline": "1 week", "status": "pending" },
-      { "id": "E11", "focus": "Benchmark fairness audit (non-market coverage)", "evidenceClass": "measured", "timeline": "2 days", "status": "pending" },
-      { "id": "E12", "focus": "Reproducibility drill (byte-identical on clean clones)", "evidenceClass": "measured", "timeline": "1 day", "status": "pending" }
+      {
+        "id": "E1",
+        "focus": "Simulator relevance calibration (AUROC, threshold)",
+        "evidenceClass": "measured",
+        "timeline": "2 days",
+        "status": "pending"
+      },
+      {
+        "id": "E2",
+        "focus": "Capture-flow A/B (autoFocus, placeholder, initialOp)",
+        "evidenceClass": "measured",
+        "timeline": "1 week",
+        "status": "ready"
+      },
+      {
+        "id": "E3",
+        "focus": "Friction→fix→remeasure field loop",
+        "evidenceClass": "observed",
+        "timeline": "4 weeks",
+        "status": "running"
+      },
+      {
+        "id": "E4",
+        "focus": "LLM-judge calibration & selective deferral (ECE per family)",
+        "evidenceClass": "measured",
+        "timeline": "2 days",
+        "status": "pending"
+      },
+      {
+        "id": "E5",
+        "focus": "Time-to-first-match distribution",
+        "evidenceClass": "hypothesized",
+        "timeline": "3 days",
+        "status": "pending"
+      },
+      {
+        "id": "E6",
+        "focus": "Correction-flow closure (complete evidence chain)",
+        "evidenceClass": "measured",
+        "timeline": "1 week",
+        "status": "pending"
+      },
+      {
+        "id": "E7",
+        "focus": "Ontology drift & co-occurrence audit",
+        "evidenceClass": "observed",
+        "timeline": "3 days",
+        "status": "designed"
+      },
+      {
+        "id": "E8",
+        "focus": "Optimizer sample-efficiency: halving vs grid",
+        "evidenceClass": "measured",
+        "timeline": "2 days",
+        "status": "pending"
+      },
+      {
+        "id": "E9",
+        "focus": "Mesh degradation bench (toxiproxy)",
+        "evidenceClass": "measured",
+        "timeline": "3 days",
+        "status": "pending"
+      },
+      {
+        "id": "E10",
+        "focus": "Consent comprehension (think-aloud, 8-12 users) — MANDATORY GATE",
+        "evidenceClass": "observed",
+        "timeline": "1 week",
+        "status": "pending"
+      },
+      {
+        "id": "E11",
+        "focus": "Benchmark fairness audit (non-market coverage)",
+        "evidenceClass": "measured",
+        "timeline": "2 days",
+        "status": "pending"
+      },
+      {
+        "id": "E12",
+        "focus": "Reproducibility drill (byte-identical on clean clones)",
+        "evidenceClass": "measured",
+        "timeline": "1 day",
+        "status": "pending"
+      }
     ],
     "optimizationSurfaces": [
-      { "id": "S-UI", "params": ["autoFocus", "placeholder", "initialOp"], "delivery": "ParamPatch", "evalHarness": "browser", "blastRadius": "Render layer only; rollback = status flip" },
-      { "id": "S-ONT", "params": ["keys", "operators", "defaults", "enums", "hierarchies"], "delivery": "Ontology revision via Suggestions queue → consent", "evalHarness": "Quality cases + holdout + simulator", "blastRadius": "Global semantic interpretation of all notes" },
-      { "id": "S-PROMPT", "params": ["property-extraction@vN", "Gardener"], "delivery": "Prompt revision (id@version) → agent registry", "evalHarness": "Quality cases + E4 calibration + golden gate", "blastRadius": "Extraction fidelity everywhere agent runs" }
+      {
+        "id": "S-UI",
+        "params": [
+          "autoFocus",
+          "placeholder",
+          "initialOp"
+        ],
+        "delivery": "ParamPatch",
+        "evalHarness": "browser",
+        "blastRadius": "Render layer only; rollback = status flip"
+      },
+      {
+        "id": "S-ONT",
+        "params": [
+          "keys",
+          "operators",
+          "defaults",
+          "enums",
+          "hierarchies"
+        ],
+        "delivery": "Ontology revision via Suggestions queue → consent",
+        "evalHarness": "Quality cases + holdout + simulator",
+        "blastRadius": "Global semantic interpretation of all notes"
+      },
+      {
+        "id": "S-PROMPT",
+        "params": [
+          "property-extraction@vN",
+          "Gardener"
+        ],
+        "delivery": "Prompt revision (id@version) → agent registry",
+        "evalHarness": "Quality cases + E4 calibration + golden gate",
+        "blastRadius": "Extraction fidelity everywhere agent runs"
+      }
     ],
     "evidencePolicy": "measured > observed > hypothesized > asserted"
   },
   "dependsOn": [],
   "dependedBy": [],
-  "compatibleWith": ["computronium", "spacegraphjs7", "senars12", "sumonix", "trikeshed"]
+  "compatibleWith": [
+    "computronium",
+    "spacegraphjs7",
+    "senars12",
+    "sumonix",
+    "trikeshed"
+  ]
 }

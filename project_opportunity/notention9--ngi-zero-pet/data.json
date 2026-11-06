@@ -25,25 +25,93 @@
     {
       "name": "Nostr protocol contributions",
       "focus": "NIP proposals for semantic matching, encrypted group chat, capability negotiation",
-      "durationMonths": 6
+      "durationMonths": 6,
+      "status": "pending",
+      "dependencies": [],
+      "order": 0
     },
     {
       "name": "GDPR compliance package",
       "focus": "Data portability export, deletion workflows, DPIA template, EU representative",
-      "durationMonths": 3
+      "durationMonths": 3,
+      "status": "pending",
+      "dependencies": [],
+      "order": 1
     },
     {
       "name": "Transport standardization",
       "focus": "libp2p binding, HTTP fallback spec, Meshtastic CBOR profile",
-      "durationMonths": 4
+      "durationMonths": 4,
+      "status": "pending",
+      "dependencies": [],
+      "order": 2
     },
     {
       "name": "Reference deployment",
       "focus": "EU-hosted Nostr relays, community onboarding, interop testing",
-      "durationMonths": 3
+      "durationMonths": 3,
+      "status": "pending",
+      "dependencies": [],
+      "order": 3
     }
   ],
   "progress": "drafting",
   "created": "2026-11-01",
-  "updated": "2026-11-06"
+  "updated": "2026-11-06",
+  "schemaVersion": 2,
+  "fitDimensions": {
+    "technicalAlignment": 0.9,
+    "missionAlignment": 1,
+    "communityFit": 0.72,
+    "timelineFeasibility": 0.81,
+    "resourceMatch": 0.77,
+    "differentiation": 0.9
+  },
+  "milestones": [
+    {
+      "id": "M1",
+      "name": "Nostr protocol contributions",
+      "description": "NIP proposals for semantic matching, encrypted group chat, capability negotiation",
+      "targetDate": "2027-05-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 0
+    },
+    {
+      "id": "M2",
+      "name": "GDPR compliance package",
+      "description": "Data portability export, deletion workflows, DPIA template, EU representative",
+      "targetDate": "2027-08-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 1
+    },
+    {
+      "id": "M3",
+      "name": "Transport standardization",
+      "description": "libp2p binding, HTTP fallback spec, Meshtastic CBOR profile",
+      "targetDate": "2027-12-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 2
+    },
+    {
+      "id": "M4",
+      "name": "Reference deployment",
+      "description": "EU-hosted Nostr relays, community onboarding, interop testing",
+      "targetDate": "2028-03-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 3
+    }
+  ],
+  "submissionHistory": [
+    {
+      "date": "2026-11-06",
+      "from": "discovered",
+      "to": "drafting",
+      "note": "Progress updated to drafting"
+    }
+  ],
+  "_lastEnrichedProgress": "drafting"
 }

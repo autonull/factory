@@ -25,20 +25,76 @@
     {
       "name": "Content-addressed storage hardening",
       "focus": "WAL recovery, B+tree optimization, content-addressed integrity",
-      "durationMonths": 4
+      "durationMonths": 4,
+      "status": "pending",
+      "dependencies": [],
+      "order": 0
     },
     {
       "name": "Agent isolation governance",
       "focus": "Council seats with identity preservation, refusal tracking, deadline-limited calls",
-      "durationMonths": 3
+      "durationMonths": 3,
+      "status": "pending",
+      "dependencies": [],
+      "order": 1
     },
     {
       "name": "General-domain demonstration",
       "focus": "Scientific paper corpus analysis, financial document reasoning",
-      "durationMonths": 4
+      "durationMonths": 4,
+      "status": "pending",
+      "dependencies": [],
+      "order": 2
     }
   ],
   "progress": "drafting",
   "created": "2026-11-02",
-  "updated": "2026-11-06"
+  "updated": "2026-11-06",
+  "schemaVersion": 2,
+  "fitDimensions": {
+    "technicalAlignment": 0.85,
+    "missionAlignment": 0.95,
+    "communityFit": 0.68,
+    "timelineFeasibility": 0.77,
+    "resourceMatch": 0.72,
+    "differentiation": 0.85
+  },
+  "milestones": [
+    {
+      "id": "M1",
+      "name": "Content-addressed storage hardening",
+      "description": "WAL recovery, B+tree optimization, content-addressed integrity",
+      "targetDate": "2027-03-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 0
+    },
+    {
+      "id": "M2",
+      "name": "Agent isolation governance",
+      "description": "Council seats with identity preservation, refusal tracking, deadline-limited calls",
+      "targetDate": "2027-06-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 1
+    },
+    {
+      "id": "M3",
+      "name": "General-domain demonstration",
+      "description": "Scientific paper corpus analysis, financial document reasoning",
+      "targetDate": "2027-10-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 2
+    }
+  ],
+  "submissionHistory": [
+    {
+      "date": "2026-11-06",
+      "from": "discovered",
+      "to": "drafting",
+      "note": "Progress updated to drafting"
+    }
+  ],
+  "_lastEnrichedProgress": "drafting"
 }

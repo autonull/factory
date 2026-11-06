@@ -4,16 +4,40 @@
   "description": "Composable laboratory for learning mechanisms — experimental protocol for discovering which combinations of dynamics, substrate, state dynamics, plasticity, credit assignment, and parameter update offer measurable benefits under physical constraints, bridging ML and physical computation with 6-axis composable ontology",
   "repo": "/home/claw/agent/repos/computronium",
   "maturity": "active",
-  "tags": ["machine-learning", "neuroscience", "physics", "hardware", "experimental", "substrate-native"],
+  "tags": [
+    "machine-learning",
+    "neuroscience",
+    "physics",
+    "hardware",
+    "experimental",
+    "substrate-native"
+  ],
   "created": "2026-10-29",
   "updated": "2026-11-06",
   "schemaVersion": 2,
   "techStack": {
-    "languages": ["Python"],
-    "frameworks": ["PyTorch", "JAX", "uv"],
-    "runtime": { "python": "3.14" },
-    "deployment": ["local", "docker", "hpc"],
-    "build": ["uv", "pytest", "ruff", "mypy"]
+    "languages": [
+      "Python"
+    ],
+    "frameworks": [
+      "PyTorch",
+      "JAX",
+      "uv"
+    ],
+    "runtime": {
+      "python": "3.14"
+    },
+    "deployment": [
+      "local",
+      "docker",
+      "hpc"
+    ],
+    "build": [
+      "uv",
+      "pytest",
+      "ruff",
+      "mypy"
+    ]
   },
   "differentiators": [
     {
@@ -55,16 +79,67 @@
   ],
   "scientificProgram": {
     "researchQuestions": [
-      { "id": "RQ1", "hypothesis": "Substrate-aware learning mechanisms outperform substrate-agnostic baselines under energy constraints", "status": "designed", "experiments": ["E1", "E2"] },
-      { "id": "RQ2", "hypothesis": "Pareto frontier of (accuracy, energy, latency) reveals distinct optimal mechanisms per substrate", "status": "designed", "experiments": ["E3"] }
+      {
+        "id": "RQ1",
+        "hypothesis": "Substrate-aware learning mechanisms outperform substrate-agnostic baselines under energy constraints",
+        "status": "designed",
+        "experiments": [
+          "E1",
+          "E2"
+        ]
+      },
+      {
+        "id": "RQ2",
+        "hypothesis": "Pareto frontier of (accuracy, energy, latency) reveals distinct optimal mechanisms per substrate",
+        "status": "designed",
+        "experiments": [
+          "E3"
+        ]
+      }
     ],
     "experiments": [
-      { "id": "E1", "focus": "Grid stability control: digital vs neuromorphic substrates", "evidenceClass": "measured", "timeline": "8 weeks", "status": "pending", "blockers": ["climate collaborator", "grid dataset access"] },
-      { "id": "E2", "focus": "Renewable forecasting: photonic vs digital substrates", "evidenceClass": "measured", "timeline": "10 weeks", "status": "pending", "blockers": ["photonic simulator access"] },
-      { "id": "E3", "focus": "Full Pareto sweep across 6 substrates × 5 plasticity rules × 4 credit assignments", "evidenceClass": "measured", "timeline": "12 weeks", "status": "pending", "blockers": ["HPC allocation"] }
+      {
+        "id": "E1",
+        "focus": "Grid stability control: digital vs neuromorphic substrates",
+        "evidenceClass": "measured",
+        "timeline": "8 weeks",
+        "status": "pending",
+        "blockers": [
+          "climate collaborator",
+          "grid dataset access"
+        ]
+      },
+      {
+        "id": "E2",
+        "focus": "Renewable forecasting: photonic vs digital substrates",
+        "evidenceClass": "measured",
+        "timeline": "10 weeks",
+        "status": "pending",
+        "blockers": [
+          "photonic simulator access"
+        ]
+      },
+      {
+        "id": "E3",
+        "focus": "Full Pareto sweep across 6 substrates × 5 plasticity rules × 4 credit assignments",
+        "evidenceClass": "measured",
+        "timeline": "12 weeks",
+        "status": "pending",
+        "blockers": [
+          "HPC allocation"
+        ]
+      }
     ]
   },
-  "dependsOn": ["spacegraphjs7"],
-  "dependedBy": ["opencode-spacegraph"],
-  "compatibleWith": ["notention9", "senars12", "sumonix"]
+  "dependsOn": [
+    "spacegraphjs7"
+  ],
+  "dependedBy": [
+    "opencode-spacegraph"
+  ],
+  "compatibleWith": [
+    "notention9",
+    "senars12",
+    "sumonix"
+  ]
 }

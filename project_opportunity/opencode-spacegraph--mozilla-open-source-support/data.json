@@ -25,30 +25,110 @@
     {
       "name": "User study (T2.2)",
       "focus": "n≥5 counterbalanced study on 5 investigative tasks vs transcript baseline",
-      "durationMonths": 3
+      "durationMonths": 3,
+      "status": "pending",
+      "dependencies": [],
+      "order": 0
     },
     {
       "name": "Upstream contribution",
       "focus": "Four-rung ladder: pure model → host package → app wiring → hybrid affordance",
-      "durationMonths": 4
+      "durationMonths": 4,
+      "status": "pending",
+      "dependencies": [],
+      "order": 1
     },
     {
       "name": "Accessibility hardening",
       "focus": "Complete a11y audit, screen-reader testing, keyboard-only navigation",
-      "durationMonths": 2
+      "durationMonths": 2,
+      "status": "pending",
+      "dependencies": [],
+      "order": 2
     },
     {
       "name": "Security audit",
       "focus": "Agent sandbox, tool execution policy, supply chain (bun.lock, deps)",
-      "durationMonths": 3
+      "durationMonths": 3,
+      "status": "pending",
+      "dependencies": [],
+      "order": 3
     },
     {
       "name": "Community growth",
       "focus": "Documentation, contributor onboarding, plugin ecosystem, showcase gallery",
-      "durationMonths": 6
+      "durationMonths": 6,
+      "status": "pending",
+      "dependencies": [],
+      "order": 4
     }
   ],
   "progress": "drafting",
   "created": "2026-11-01",
-  "updated": "2026-11-06"
+  "updated": "2026-11-06",
+  "schemaVersion": 2,
+  "fitDimensions": {
+    "technicalAlignment": 0.85,
+    "missionAlignment": 0.85,
+    "communityFit": 0.68,
+    "timelineFeasibility": 0.77,
+    "resourceMatch": 0.72,
+    "differentiation": 0.85
+  },
+  "milestones": [
+    {
+      "id": "M1",
+      "name": "User study (T2.2)",
+      "description": "n≥5 counterbalanced study on 5 investigative tasks vs transcript baseline",
+      "targetDate": "2027-02-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 0
+    },
+    {
+      "id": "M2",
+      "name": "Upstream contribution",
+      "description": "Four-rung ladder: pure model → host package → app wiring → hybrid affordance",
+      "targetDate": "2027-06-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 1
+    },
+    {
+      "id": "M3",
+      "name": "Accessibility hardening",
+      "description": "Complete a11y audit, screen-reader testing, keyboard-only navigation",
+      "targetDate": "2027-08-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 2
+    },
+    {
+      "id": "M4",
+      "name": "Security audit",
+      "description": "Agent sandbox, tool execution policy, supply chain (bun.lock, deps)",
+      "targetDate": "2027-11-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 3
+    },
+    {
+      "id": "M5",
+      "name": "Community growth",
+      "description": "Documentation, contributor onboarding, plugin ecosystem, showcase gallery",
+      "targetDate": "2028-05-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 4
+    }
+  ],
+  "submissionHistory": [
+    {
+      "date": "2026-11-06",
+      "from": "discovered",
+      "to": "drafting",
+      "note": "Progress updated to drafting"
+    }
+  ],
+  "_lastEnrichedProgress": "drafting"
 }

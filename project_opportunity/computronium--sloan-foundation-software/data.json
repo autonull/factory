@@ -28,25 +28,93 @@
     {
       "name": "Governance & community",
       "focus": "Steering committee, contributor pathway, CODEOWNERS, release calendar",
-      "durationMonths": 3
+      "durationMonths": 3,
+      "status": "pending",
+      "dependencies": [],
+      "order": 0
     },
     {
       "name": "Ecosystem integration",
       "focus": "PyTorch/JAX bridges, HuggingFace Hub export, ONNX export for substrate models",
-      "durationMonths": 6
+      "durationMonths": 6,
+      "status": "pending",
+      "dependencies": [],
+      "order": 1
     },
     {
       "name": "Documentation & onboarding",
       "focus": "Interactive tutorials, architecture decision records, contributor guide",
-      "durationMonths": 4
+      "durationMonths": 4,
+      "status": "pending",
+      "dependencies": [],
+      "order": 2
     },
     {
       "name": "Hardware validation partnerships",
       "focus": "Collaborate with neuromorphic/photonic labs for physical substrate validation",
-      "durationMonths": 12
+      "durationMonths": 12,
+      "status": "pending",
+      "dependencies": [],
+      "order": 3
     }
   ],
   "progress": "drafting",
   "created": "2026-11-01",
-  "updated": "2026-11-06"
+  "updated": "2026-11-06",
+  "schemaVersion": 2,
+  "fitDimensions": {
+    "technicalAlignment": 1,
+    "missionAlignment": 0.9,
+    "communityFit": 0.82,
+    "timelineFeasibility": 0.81,
+    "resourceMatch": 0.77,
+    "differentiation": 1
+  },
+  "milestones": [
+    {
+      "id": "M1",
+      "name": "Governance & community",
+      "description": "Steering committee, contributor pathway, CODEOWNERS, release calendar",
+      "targetDate": "2027-02-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 0
+    },
+    {
+      "id": "M2",
+      "name": "Ecosystem integration",
+      "description": "PyTorch/JAX bridges, HuggingFace Hub export, ONNX export for substrate models",
+      "targetDate": "2027-08-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 1
+    },
+    {
+      "id": "M3",
+      "name": "Documentation & onboarding",
+      "description": "Interactive tutorials, architecture decision records, contributor guide",
+      "targetDate": "2027-12-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 2
+    },
+    {
+      "id": "M4",
+      "name": "Hardware validation partnerships",
+      "description": "Collaborate with neuromorphic/photonic labs for physical substrate validation",
+      "targetDate": "2028-12-06",
+      "status": "pending",
+      "dependencies": [],
+      "workPackageIndex": 3
+    }
+  ],
+  "submissionHistory": [
+    {
+      "date": "2026-11-06",
+      "from": "discovered",
+      "to": "drafting",
+      "note": "Progress updated to drafting"
+    }
+  ],
+  "_lastEnrichedProgress": "drafting"
 }
