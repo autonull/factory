@@ -8,5 +8,63 @@
   "currency": "USD",
   "url": "https://www.energy.gov/technologycommercialization/articles/energy-department-announces-fall-2026-sbirsttr-phase-i-topics",
   "created": "2026-11-01",
-  "updated": "2026-11-02"
+  "updated": "2026-11-06",
+  "schemaVersion": 2,
+  "funderProfile": {
+    "id": "doe-sbir",
+    "name": "DOE SBIR/STTR",
+    "priorities": ["physics-constrained-ml", "energy-systems", "grid-resilience", "nuclear-safety", "cybersecurity", "commercialization"],
+    "reviewCriteria": [
+      { "criterion": "Technical merit", "weight": 0.35 },
+      { "criterion": "Commercial potential", "weight": 0.25 },
+      { "criterion": "DOE mission relevance", "weight": 0.2 },
+      { "criterion": "Team capability", "weight": 0.1 },
+      { "criterion": "Budget justification", "weight": 0.1 }
+    ],
+    "eligibility": {
+      "entityRequired": true,
+      "usEntityRequired": true,
+      "smallBusiness": true,
+      "individualsAllowed": false,
+      "countries": ["US"],
+      "licenseRequirement": "Open source preferred"
+    },
+    "budgetCategories": [
+      { "category": "Personnel", "maxPercent": 70, "required": true },
+      { "category": "Equipment", "maxPercent": 20 },
+      { "category": "Travel", "maxPercent": 5 },
+      { "category": "Subcontracting", "maxPercent": 33 }
+    ],
+    "deliverables": [
+      { "type": "Technical report", "required": true },
+      { "type": "Commercialization plan", "required": true },
+      { "type": "Code/Software", "required": false },
+      { "type": "Phase II proposal", "required": false }
+    ],
+    "timeline": {
+      "reviewPeriodDays": 90,
+      "contractToStartDays": 60,
+      "reportingCadence": "quarterly",
+      "maxDurationMonths": 9
+    }
+  },
+  "strategicFitTags": [
+    "physics-constrained-ml",
+    "energy-aware-computing",
+    "substrate-native-learning",
+    "grid-resilience",
+    "hpc",
+    "commercialization-path"
+  ],
+  "applicationTemplate": {
+    "sections": [
+      { "name": "Technical Volume", "maxWords": 5000, "required": true },
+      { "name": "Commercialization Plan", "maxWords": 3000, "required": true },
+      { "name": "Budget Justification", "format": "itemized-doe", "required": true },
+      { "name": "Facilities & Equipment", "required": true },
+      { "name": "Team Biosketches", "required": true },
+      { "name": "Small Business Certification", "required": true }
+    ],
+    "attachments": ["entity-registration", "cla", "export-control-review"]
+  }
 }

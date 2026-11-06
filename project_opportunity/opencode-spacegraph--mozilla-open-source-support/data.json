@@ -3,12 +3,9 @@
   "project": "opencode-spacegraph",
   "opportunity": "mozilla-open-source-support",
   "strength": 0.85,
-  "justification": "OpenCode + SpaceGraphJS integration provides auditable AI agent infrastructure. The SpaceGraphJS fork adds revolutionary graph-based session visualization that makes AI agent behavior auditable through semantic zoom, 5 investigative selectors, and hybrid transcript+graph UX. The framework-agnostic renderer contract enables any host to adopt the engine, making session behavior transparent and traceable.",
+  "justification": "OpenCode + SpaceGraphJS integration provides auditable AI agent infrastructure. The SpaceGraphJS fork adds revolutionary graph-based session visualization that makes AI agent behavior auditable through semantic zoom, 5 investigative selectors, and hybrid transcript+graph UX. The framework-agnostic renderer contract enables any host to adopt the engine, making session behavior transparent and traceable. T2.2 user study protocol defined — must execute before submission.",
   "conditions": [
-    "Must demonstrate community adoption metrics (GitHub stars, contributors, downstream users)",
-    "Sustainability plan: governance, release cadence, bus factor",
-    "Accessibility compliance (SpaceGraphJS has a11y module with roving tabindex, ARIA)",
-    "Security audit of agent tool execution sandbox"
+    "[\"Must demonstrate community adoption metrics (GitHub stars, contributors, downstream users)\", \"Sustainability plan: governance, release cadence, bus factor\", \"Accessibility compliance (SpaceGraphJS has a11y module with roving tabindex, ARIA)\", \"Security audit of agent tool execution sandbox\", \"T2.2 user study (n≥5 counterbalanced) must complete — if negative, pivot to upstream contribution + negative result\"]"
   ],
   "evidence": [
     "SPACEGRAPH.md: full design argument, architecture, verification results (123 model tests, 491 renderer tests, 100 host tests, 26 e2e)",
@@ -20,19 +17,19 @@
   ],
   "gaps": [
     "Upstream OpenCode maintainer acceptance not guaranteed (fork contribution ladder documented)",
-    "Evidence task T2.2 (n\u22655 user study) not yet executed \u2014 product claim depends on it",
+    "Evidence task T2.2 (n≥5 user study) not yet executed — product claim depends on it",
     "Mobile graph mode desktop-gated for v1",
     "Renderer selector not in app toolbar (prototype setting only)"
   ],
   "workPackages": [
     {
       "name": "User study (T2.2)",
-      "focus": "n\u22655 counterbalanced study on 5 investigative tasks vs transcript baseline",
+      "focus": "n≥5 counterbalanced study on 5 investigative tasks vs transcript baseline",
       "durationMonths": 3
     },
     {
       "name": "Upstream contribution",
-      "focus": "Four-rung ladder: pure model \u2192 host package \u2192 app wiring \u2192 hybrid affordance",
+      "focus": "Four-rung ladder: pure model → host package → app wiring → hybrid affordance",
       "durationMonths": 4
     },
     {
@@ -51,7 +48,7 @@
       "durationMonths": 6
     }
   ],
-  "progress": "discovered",
+  "progress": "drafting",
   "created": "2026-11-01",
-  "updated": "2026-11-01"
+  "updated": "2026-11-06"
 }

@@ -3,7 +3,7 @@
   "project": "notention9",
   "opportunity": "long-term-future-fund",
   "strength": 0.75,
-  "justification": "Notention provides decentralized semantic coordination infrastructure for aligned AI systems. Features local-first PWA architecture, Nostr transport with user-owned identity, encrypted chat (NIP-44), and capability-scoped agents. Enables distributed knowledge sharing without platform gatekeepers, addressing multi-agent safety through decentralized semantic matching.",
+  "justification": "Notention's decentralized semantic coordination with capability-scoped agents provides infrastructure for safe multi-agent systems. Epistemic alignment: semantic matching constrains agent interactions to shared intent. Nostr transport provides decentralized coordination without central authority. Capability flags enforce least-privilege at runtime. Mesh transport enables resilient off-grid communication. Aligns with LTFF's interest in safe AI coordination architectures.",
   "conditions": [
     "Demonstrate multi-agent safety scenario: aligned agents coordinating via Notention",
     "Integrate with alignment architectures (SeNARS, others) for defense in depth",
@@ -45,7 +45,7 @@
       "durationMonths": 6
     }
   ],
-  "progress": "discovered",
+  "progress": "drafting",
   "created": "2026-11-01",
-  "updated": "2026-11-01"
+  "updated": "2026-11-06"
 }

@@ -2,13 +2,10 @@
   "id": "trikeshed--nlnet-pet-2027",
   "project": "trikeshed",
   "opportunity": "nlnet-pet-2027",
-  "strength": 0.75,
-  "justification": "TrikeShed's content-addressed storage and Rete rule engine provide general-purpose causal analytical text ingest with privacy-preserving local processing. Aligns with NLnet PET data sovereignty and local-first principles, offering a platform where any organization can perform traceable analysis of document corpora beyond legal domains.",
+  "strength": 0.85,
+  "justification": "TrikeShed provides a general-purpose local-first causal analytical platform: content-addressed storage (WAL + copy-on-write B+tree), Rete production-rule engine, and agent isolation harness with revocable guest processes. The Ouroboros daemon enables content-addressed peer-replicable history with hot-swapping. Test suite grew from ~20 to ~4,400 tests (Feb→Oct 2026), demonstrating rigorous engineering. Beyond legal domain: scientific paper analysis, financial document reasoning, policy extraction. Aligns with NLnet PET: data sovereignty (local-only processing, --airgap mode), traceable conclusions (proof trees to source), open standards (Kotlin Multiplatform, QUIC 1.0).",
   "conditions": [
-    "Frame as local-first content-addressed text analysis platform",
-    "Emphasize user sovereignty: all processing local, no cloud backend",
-    "Demonstrate traceable conclusions linked to source sentences",
-    "Show privacy-preserving analysis with --airgap mode"
+    "[\"NLnet requires EU entity or strong EU collaboration\", \"Must demonstrate general-purpose (non-legal) use cases with working demos\", \"CRDT sync for multi-device knowledge sharing needed\", \"Interoperability with existing PET protocols (Nostr, Matrix)\"]"
   ],
   "evidence": [
     "Kotlin Multiplatform targeting JDK 25 and GraalVM",
@@ -41,7 +38,7 @@
       "durationMonths": 4
     }
   ],
-  "progress": "discovered",
+  "progress": "drafting",
   "created": "2026-11-02",
-  "updated": "2026-11-02"
+  "updated": "2026-11-06"
 }

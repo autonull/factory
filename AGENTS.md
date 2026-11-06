@@ -514,5 +514,86 @@ For individual projects:
 - Resource allocation: visualize effort across concurrent applications
 - What-if modeling: "If we win X and Y, what's the combined budget/staffing?"
 
+### Strategic Portfolio Report Generation
+Generate comprehensive strategic reports analyzing the full portfolio:
+
+**Trigger:** On request or at key decision points (quarterly, before major deadlines, after significant portfolio changes).
+
+**Process:**
+1. Run `node bin/verify.js` — confirm workspace integrity
+2. Run `node bin/report.js --by-project`, `--by-opp`, `--pipeline`, `--heatmap`, `--deadlines`, `--stale` — gather all views
+3. Run `node bin/report.js --json` — get machine-readable full data for systematic analysis
+4. Read all project README.md and data.json files for honest progress assessments
+5. Read all opportunity README.md and data.json for funder context
+6. Read all edge data.json for strength, justification, conditions, evidence, gaps, workPackages, progress
+7. Synthesize into structured report with:
+   - **Executive Summary** (portfolio stats, urgent deadlines, key themes, critical risks)
+   - **Project-by-Project Analysis** (for each project:
+     - Honest Progress: architecture, key assets, critical risks, gaps
+     - Aspirational Opportunities: table with deadline, strength, why it fits, action required
+     - Decomposition/Reassembly Potential: extractable components, cross-project combinations)
+   - **Cross-Project Synthesis: Decomposition & Re-Assembly Opportunities**
+     - High-Value Recombinations table (composite name, components, target opportunity, rationale)
+     - Shared Infrastructure to Extract & Standardize (numbered list with source projects → target library)
+   - **Opportunity Pipeline & Urgency**
+     - Immediate (≤30 days): table with deadline, opportunity, best edges, action required
+     - Near-Term (30-90 days): same format
+     - Rolling / No Hard Deadline: same format
+   - **Strategic Recommendations** (numbered, prioritized with blockers, timeline, rationale)
+   - **Risk Register** (table: risk, likelihood, impact, mitigation)
+   - **Resource Allocation Guidance** (ranked engineering priorities, what not to invest in)
+   - **Next Actions (This Week)** (numbered concrete tasks)
+
+**Output:** `strategic-report-YYYY-MM-DD.md` with date in filename.
+
+**Key Principles:**
+- **Honest progress** over marketing spin — flag single-maintainer risks, prototype gaps, missing evidence
+- **Evidence-graded claims** — use schema v2 `evidenceClass` (measured/observed/hypothesized/asserted) when available
+- **Funder-first framing** — match project differentiators to funder review criteria weights
+- **Decomposition focus** — identify extractable shared infrastructure (@portfolio/verify, @portfolio/eventlog, etc.)
+- **Re-assembly opportunities** — combine projects into category-defining platforms
+- **Actionable next steps** — concrete tasks with owners and timelines
+- **Correct project understanding** — read full README.md + data.json before categorizing; avoid lazy labels
+
+**Schema v2 Integration:** When projects/opportunities/edges have schema v2 fields (techStack, differentiators, scientificProgram, funderProfile, fitDimensions, riskAssessment, milestones, submissionHistory), leverage them systematically:
+- `fitDimensions` → structured fit breakdown per edge (technicalAlignment, missionAlignment, communityFit, timelineFeasibility, resourceMatch, differentiation)
+- `scientificProgram` → research questions, experiments, optimization surfaces as concrete deliverables
+- `riskAssessment` → structured risk register
+- `funderProfile.reviewCriteria` (with weights) → prioritize work packages
+- `milestones` + `submissionHistory` → timeline-aware progress tracking
+
+### Schema v2 Data Migration & Enrichment
+Migrate projects, opportunities, and edges to the enhanced schema v2 with evidence-graded claims, funder profiles, and fit dimensions.
+
+**Schema v2 Design Principles (from SCHEMA_PROPOSAL.md):**
+1. **Minimal required fields** — Current required fields stay required; all new fields optional
+2. **Evidence-graded claims** — Every architectural differentiator tagged with evidence class (`measured|observed|hypothesized|asserted`)
+3. **Funder-first opportunity modeling** — Opportunities carry structured funder profiles with review criteria weights, eligibility, budget categories, deliverables, timeline
+4. **Edge as fit analysis** — Edges decompose fit into dimensions (technicalAlignment, missionAlignment, communityFit, timelineFeasibility, resourceMatch, differentiation) with risk assessment
+5. **Iterative completion** — Schema is a superset; projects fill what they can, when they can
+6. **Machine-readable + human-writable** — JSON with clear conventions, no comments needed
+
+**Migration Phases:**
+1. **Phase 1: Schema Definition** — Define full schema in `SCHEMA.md` (done: `SCHEMA_PROPOSAL.md`)
+2. **Phase 2: Tooling Updates** — Update `verify.js`, `edge.js`, `report.js`, `checklist.js` to validate/generate new fields
+3. **Phase 3: Iterative Population** — Start with flagship projects (Computronium, Notention, SeNARS, Sumonix)
+   - Add `techStack`, `differentiators` first (highest ROI for matching)
+   - Add `scientificProgram` for Notention, Computronium
+   - Add `funderProfile` for top 5 opportunities (DOE, NLnet, Mozilla, NSF, Open Phil)
+   - Add `fitDimensions` + `riskAssessment` for active edges
+4. **Phase 4: Advanced Views** — Dashboard: differentiators with evidence class badges, edge fit radar charts, automated matching
+
+**Key Schema v2 Fields:**
+
+*Projects:* `techStack`, `differentiators[]` (claim, evidenceClass, evidenceRef, since), `scientificProgram` (researchQuestions, experiments, optimizationSurfaces, evidencePolicy), `dependsOn`/`dependedBy`/`compatibleWith`
+
+*Opportunities:* `funderProfile` (priorities, reviewCriteria[], eligibility, budgetCategories[], deliverables[], timeline), `strategicFitTags[]`, `applicationTemplate` (sections[], attachments[])
+
+*Edges:* `fitDimensions` (6 dimensions scored 0-1), `riskAssessment[]` (risk, likelihood, impact, mitigation), `workPackages[]` (status, dependencies, order, deliverables, evidenceClass), `milestones[]` (id, name, targetDate, status, dependencies), `submissionHistory[]` (date, from, to, note, version)
+
+**Enrichment Script:** `bin/enrich-edges.js` — heuristic fitDimensions from strength + justification keywords, milestone generation from workPackages, submissionHistory from progress.
+
+**Backward Compatibility:** All current required fields remain required; all new fields optional; `verify.js` validates structure if present; no breaking changes; add `"schemaVersion": 2` to all data.json files.
+
 These skills are **opt-in**. The human activates them by asking.
 The core system remains a folder of README+JSON files plus one dashboard.

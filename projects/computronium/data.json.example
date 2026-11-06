@@ -1,0 +1,70 @@
+{
+  "id": "computronium",
+  "name": "Computronium",
+  "description": "Composable laboratory for learning mechanisms — experimental protocol for discovering which combinations of dynamics, substrate, state dynamics, plasticity, credit assignment, and parameter update offer measurable benefits under physical constraints, bridging ML and physical computation with 6-axis composable ontology",
+  "repo": "/home/claw/agent/repos/computronium",
+  "maturity": "active",
+  "tags": ["machine-learning", "neuroscience", "physics", "hardware", "experimental", "substrate-native"],
+  "created": "2026-10-29",
+  "updated": "2026-11-06",
+  "schemaVersion": 2,
+  "techStack": {
+    "languages": ["Python"],
+    "frameworks": ["PyTorch", "JAX", "uv"],
+    "runtime": { "python": "3.14" },
+    "deployment": ["local", "docker", "hpc"],
+    "build": ["uv", "pytest", "ruff", "mypy"]
+  },
+  "differentiators": [
+    {
+      "claim": "6-axis composable ontology (Substrate×Geometry×StateDyn×Plasticity×Credit×Update)",
+      "evidenceClass": "measured",
+      "evidenceRef": "experiment/kernel.py:ExperimentKernel, ontology/axes.py",
+      "since": "2026-10-29"
+    },
+    {
+      "claim": "11-stage experiment kernel with Pareto promotion (seed → pilot → scale → verify → promote)",
+      "evidenceClass": "measured",
+      "evidenceRef": "experiment/kernel.py:ExperimentKernel.run_stages",
+      "since": "2026-10-29"
+    },
+    {
+      "claim": "5-level verification taxonomy (L1 analytical → L5 empirical) with CI enforcement and banned overclaim phrases",
+      "evidenceClass": "measured",
+      "evidenceRef": "verification/taxonomy.py, ci/verify.yml",
+      "since": "2026-10-29"
+    },
+    {
+      "claim": "CPU-first UX: worker-level CUDA disable, pre-import CUDA disable for --device cpu",
+      "evidenceClass": "measured",
+      "evidenceRef": "experiment/kernel.py:55-70, experiment/cuda_guard.py",
+      "since": "2026-11-02"
+    },
+    {
+      "claim": "Substrate models: digital, memristive, neuromorphic, photonic, quantum, noisy/sparse/ternary",
+      "evidenceClass": "measured",
+      "evidenceRef": "substrate/models.py",
+      "since": "2026-10-29"
+    },
+    {
+      "claim": "Zero climate-domain results published — framework is general, needs domain collaboration",
+      "evidenceClass": "asserted",
+      "evidenceRef": "README.md:Agent Notes",
+      "since": "2026-11-06"
+    }
+  ],
+  "scientificProgram": {
+    "researchQuestions": [
+      { "id": "RQ1", "hypothesis": "Substrate-aware learning mechanisms outperform substrate-agnostic baselines under energy constraints", "status": "designed", "experiments": ["E1", "E2"] },
+      { "id": "RQ2", "hypothesis": "Pareto frontier of (accuracy, energy, latency) reveals distinct optimal mechanisms per substrate", "status": "designed", "experiments": ["E3"] }
+    ],
+    "experiments": [
+      { "id": "E1", "focus": "Grid stability control: digital vs neuromorphic substrates", "evidenceClass": "measured", "timeline": "8 weeks", "status": "pending", "blockers": ["climate collaborator", "grid dataset access"] },
+      { "id": "E2", "focus": "Renewable forecasting: photonic vs digital substrates", "evidenceClass": "measured", "timeline": "10 weeks", "status": "pending", "blockers": ["photonic simulator access"] },
+      { "id": "E3", "focus": "Full Pareto sweep across 6 substrates × 5 plasticity rules × 4 credit assignments", "evidenceClass": "measured", "timeline": "12 weeks", "status": "pending", "blockers": ["HPC allocation"] }
+    ]
+  },
+  "dependsOn": ["spacegraphjs7"],
+  "dependedBy": ["opencode-spacegraph"],
+  "compatibleWith": ["notention9", "senars12", "sumonix"]
+}

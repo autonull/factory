@@ -1,0 +1,16 @@
+{
+  "id": "sumonix--ngi-zero-pet",
+  "project": "sumonix",
+  "opportunity": "ngi-zero-pet",
+  "strength": 0.85,
+  "justification": "Sumonix provides local-first semantic OS with decentralized data fusion via SUMO ontology as open standard. Pure Nix implementation with zero cloud dependency — user data sovereignty by architecture. 26 application bootstraps (supply chain, compliance, AI governance) demonstrate practical local-first infrastructure. Proof-of-violation certificates enable verifiable privacy/policy enforcement without telemetry.",
+  "conditions": [
+    "[\"NGI Zero requires EU legal entity\", \"Must demonstrate interoperability with EU digital identity frameworks (eIDAS, EU Wallet)\", \"Open governance model required\"]"
+  ],
+  "evidence": null,
+  "gaps": null,
+  "workPackages": null,
+  "progress": "drafting",
+  "created": "2026-11-06",
+  "updated": "2026-11-06"
+}

@@ -1,0 +1,60 @@
+{
+  "id": "senars12--open-philanthropy-ai-safety",
+  "project": "senars12",
+  "opportunity": "open-philanthropy-ai-safety",
+  "strength": 0.95,
+  "justification": "SeNARS implements a complete AI safety architecture addressing core alignment problems: (1) Epistemic firewall — structural and type-level separation between Beliefs (epistemic truth via NAL/MeTTa) and Goals (teleological desire). Reward signals CANNOT mutate Truth.frequency/confidence. (2) AIKR budget gate (4 dimensions) ensures graceful degradation. (3) Event-sourced provenance with standalone verification. (4) Autonomy mode state machine with NAL veto registry. Theory of change must be explicit.",
+  "conditions": [
+    "Theory of change must be explicit: how does this reduce existential risk?",
+    "Publish core architecture (epistemic firewall, System 1/2, gates) as peer-reviewed paper",
+    "Demonstrate scaling: does the architecture hold under increased capability?",
+    "Red-team evaluation: injection veto, NAL veto registry, autonomy mode transitions"
+  ],
+  "evidence": [
+    "README.md: System 1/2/Gates architecture diagram, epistemic firewall, AIKR budget",
+    "Kernel gates: Perception/Action/Reward/Budget — all mutations pass through, RewardGate rejects Truth mutation",
+    "Event log: append-only JSONL/SQLite, DerivationRecorder (200 steps/record), evidenceLineage, independence",
+    "@senars/core/verify-derivation: standalone checker, transcribed truth table, CI drift test",
+    "Source quality table: PRIMARY 0.9 → LLM_PRIOR 0.5, reputation multipliers (floor 0.5)",
+    "BudgetGate: 4 dimensions, single arithmetic, TerminationReason enums, scopeId budgets",
+    "Autonomy modes: 5 levels, NAL veto registry, operation allow-list"
+  ],
+  "gaps": [
+    "MeTTa integration via subprocess — not native, verification gap",
+    "No published peer-reviewed architecture paper yet",
+    "Scaling demonstration needed (current demos are small-scale)",
+    "Red-team evaluation not conducted"
+  ],
+  "workPackages": [
+    { "name": "Architecture publication", "focus": "Submit to AI safety venue (NeurIPS Safety, ICML, Alignment Forum): epistemic firewall, System 1/2, gates", "durationMonths": 6, "status": "pending" },
+    { "name": "MeTTa native integration", "focus": "Replace subprocess with native Rust/WASM/TS for verified derivation path", "durationMonths": 6, "status": "pending" },
+    { "name": "Scaling experiments", "focus": "Larger context, longer horizons, more complex tasks — measure architecture stability", "durationMonths": 8, "status": "pending" },
+    { "name": "Red-team evaluation", "focus": "Injection attempts, reward hacking attempts, autonomy mode escapes, formal verification of gates", "durationMonths": 6, "status": "pending" },
+    { "name": "Community building", "focus": "Open-source governance, alignment researcher adoption, safety benchmark suite", "durationMonths": 12, "status": "pending" }
+  ],
+  "progress": "discovered",
+  "created": "2026-11-01",
+  "updated": "2026-11-01",
+  "schemaVersion": 2,
+  "fitDimensions": {
+    "technical": { "score": 0.95, "notes": "Epistemic firewall + System 1/2 + AIKR gate = core alignment architecture" },
+    "strategic": { "score": 0.90, "notes": "Addresses reward hacking, goal misgeneralization, scalable oversight directly" },
+    "team": { "score": 0.65, "notes": "Solo maintainer; needs alignment community adoption" },
+    "timeline": { "score": 0.85, "notes": "Rolling deadline; architecture complete, validation work is the gap" },
+    "budget": { "score": 0.80, "notes": "Personnel + compute; no entity constraints" },
+    "compliance": { "score": 0.90, "notes": "MIT license, open governance, no export controls" }
+  },
+  "riskAssessment": [
+    { "risk": "MeTTa subprocess gap undermines verification story", "likelihood": "high", "impact": "high", "mitigation": "Prioritize native MeTTa integration (6-month work package)" },
+    { "risk": "No peer-reviewed paper reduces credibility with Open Phil reviewers", "likelihood": "high", "impact": "high", "mitigation": "Draft architecture paper this quarter; target NeurIPS Safety 2027" },
+    { "risk": "Solo maintainer — bus factor 1", "likelihood": "high", "impact": "medium", "mitigation": "Document architecture thoroughly; recruit co-maintainers from alignment community" },
+    { "risk": "Scaling unproven — architecture may not hold", "likelihood": "medium", "impact": "high", "mitigation": "Design scaling experiments now; run incrementally" }
+  ],
+  "milestones": [
+    { "name": "Architecture paper draft", "due": "2027-01-31", "status": "pending" },
+    { "name": "Native MeTTa integration started", "due": "2027-02-28", "status": "pending" },
+    { "name": "First scaling experiment results", "due": "2027-06-30", "status": "pending" },
+    { "name": "Red-team evaluation complete", "due": "2027-12-31", "status": "pending" },
+    { "name": "Open Phil LOI / full application", "due": "2028-01-31", "status": "pending" }
+  ]
+}

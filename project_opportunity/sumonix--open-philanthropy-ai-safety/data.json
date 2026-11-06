@@ -1,0 +1,16 @@
+{
+  "id": "sumonix--open-philanthropy-ai-safety",
+  "project": "sumonix",
+  "opportunity": "open-philanthropy-ai-safety",
+  "strength": 0.8,
+  "justification": "Sumonix provides architectural AI safety via provable policy enforcement: Horn-rule policies with machine-checkable proof-of-violation certificates and independent zero-shared-code re-checker. Forward-chaining engine derives capabilities/vulnerabilities from SUMO-native knowledge base. Relaxation menu enables transparent, auditable exception handling. Pure Nix implementation with LGPL-2.1 license. Directly addresses AI governance through policy-as-code with formal verification.",
+  "conditions": [
+    "[\"OpenPhil requires theory of change for AI safety impact\", \"Peer-reviewed publication of proof system architecture\", \"Red-team evaluation of policy enforcement\", \"Scaling demonstration beyond current benchmark sizes\"]"
+  ],
+  "evidence": null,
+  "gaps": null,
+  "workPackages": null,
+  "progress": "drafting",
+  "created": "2026-11-06",
+  "updated": "2026-11-06"
+}

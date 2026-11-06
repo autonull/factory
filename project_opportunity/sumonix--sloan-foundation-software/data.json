@@ -1,0 +1,16 @@
+{
+  "id": "sumonix--sloan-foundation-software",
+  "project": "sumonix",
+  "opportunity": "sloan-foundation-software",
+  "strength": 0.85,
+  "justification": "Sumonix provides sustainable, interoperable research infrastructure: 26 application bootstraps spanning supply chain security, compliance, AI governance, and reproducible builds. Pure Nix implementation with byte-identical reproducible evaluation across evaluators. SUMO ontology as open standard enables semantic interoperability. Proof artifacts and relaxation menu support audit-ready, transparent research workflows. LGPL-2.1 license aligns with open science.",
+  "conditions": [
+    "[\"Sloan requires demonstrated community and governance model\", \"Multi-institution collaboration evidence\", \"Long-term maintenance sustainability plan\"]"
+  ],
+  "evidence": null,
+  "gaps": null,
+  "workPackages": null,
+  "progress": "drafting",
+  "created": "2026-11-06",
+  "updated": "2026-11-06"
+}

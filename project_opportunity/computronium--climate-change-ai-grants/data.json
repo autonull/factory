@@ -3,22 +3,20 @@
   "project": "computronium",
   "opportunity": "climate-change-ai-grants",
   "strength": 0.85,
-  "justification": "CCAI Innovation Grants focus on 'ML for climate change mitigation/adaptation' and 'efficient ML'. Computronium directly addresses both through energy-aware ML research with 6-axis composable ontology (Substrate\u00d7Geometry\u00d7StateDyn\u00d7Plasticity\u00d7Credit\u00d7Update). The experimental protocol systematically discovers which combinations of dynamics, substrate, and learning rules offer measurable benefits under physical constraints, publishing verifiable power analysis and limitation tags.",
+  "justification": "Computronium's energy-constrained ML research directly addresses CCAI's focus on ML for climate: EnergyMinimizationDynamics, Lyapunov stability, passivity checks, and spectral radius analysis model physical constraints natively. Substrate-aware search (6-axis ontology: digital, memristive, neuromorphic, photonic, quantum, noisy/sparse/ternary) enables algorithm-hardware co-design for energy-efficient computing. Experiment kernel provides reproducible campaigns with statistical rigor (48 objectives, Pareto promotion) for demonstrating feasibility of climate-relevant optimizations.",
   "conditions": [
-    "Must define concrete climate use case for evaluation (e.g., grid forecasting, materials discovery, climate modeling)",
-    "Partner with domain experts (climate scientists, energy systems researchers)",
-    "Open-source release of discovered efficient algorithms + evaluation framework"
+    "[\"CCAI requires climate-specific demonstration (currently absent)\", \"Must show ML application to climate problem (grid, materials, carbon capture, etc.)\", \"US entity or international collaboration eligible\"]"
   ],
   "evidence": [
     "computronium/experiment: RunSpec, 11 stages, 8 proposal policies, Pareto promotion, DuckDB evidence store",
-    "computronium/verification: 5-level taxonomy (analytical \u2192 empirical), banned overclaim phrases, CI enforcement",
-    "computronium/ontology: 6-axis composition (Substrate\u00d7Geometry\u00d7StateDyn\u00d7Plasticity\u00d7Credit\u00d7Update)",
+    "computronium/verification: 5-level taxonomy (analytical → empirical), banned overclaim phrases, CI enforcement",
+    "computronium/ontology: 6-axis composition (Substrate×Geometry×StateDyn×Plasticity×Credit×Update)",
     "Substrate models: digital, memristive, neuromorphic, photonic, quantum, noisy/sparse/ternary",
     "Dynamics: EnergyMinimization, SpectralRadius, Lyapunov, SettlingTime, BasinStability, FreeEnergy",
     "Credit: ThermodynamicContrast, EquilibriumProp, FeedbackAlignment, ForwardForward, TargetProp, PredictiveCoding, HebbianSTDP"
   ],
   "gaps": [
-    "No published climate-domain results yet \u2014 framework is general",
+    "No published climate-domain results yet — framework is general",
     "Physical hardware validation is future work (computational models only)",
     "Requires climate-domain collaborator for credible application"
   ],
@@ -30,7 +28,7 @@
     },
     {
       "name": "Efficient ML search",
-      "focus": "Run campaigns varying Substrate\u00d7Credit\u00d7Update for compute/energy Pareto frontiers",
+      "focus": "Run campaigns varying Substrate×Credit×Update for compute/energy Pareto frontiers",
       "durationMonths": 8
     },
     {
@@ -44,7 +42,7 @@
       "durationMonths": 2
     }
   ],
-  "progress": "discovered",
+  "progress": "drafting",
   "created": "2026-11-01",
-  "updated": "2026-11-01"
+  "updated": "2026-11-06"
 }

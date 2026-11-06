@@ -4,7 +4,7 @@
   "description": "Grant Workspace — project tracking, funding opportunities, and a SpaceGraphJS dashboard (dogfooding).",
   "version": "0.1.0",
   "scripts": {
-    "start": "cd dashboard && npx vite --host",
+    "start": "cd dashboard && node server.cjs",
     "dashboard:build": "cd dashboard && npm run build",
     "dashboard:dev": "cd dashboard && npm run dev"
   },

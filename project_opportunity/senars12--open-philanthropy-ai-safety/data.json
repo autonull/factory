@@ -3,24 +3,21 @@
   "project": "senars12",
   "opportunity": "open-philanthropy-ai-safety",
   "strength": 0.95,
-  "justification": "SeNARS implements a complete AI safety architecture addressing core alignment problems: (1) Epistemic firewall \u2014 structural and type-level separation between Beliefs (epistemic truth via NAL/MeTTa) and Goals (teleological desire). Reward signals *cannot* mutate Truth.frequency/confidence. (2) AIKR budget gate (4 dimensions: cycles/depth/LLM calls/memoryOps) ensures graceful degradation under resource pressure. (3) MeTTa integration via subprocess with verification gap. (4) Source quality grounding with reputation clamping. (5) Autonomy mode state machine with NAL veto registry.",
+  "justification": "SeNARS implements a complete AI safety architecture addressing core alignment problems: (1) Epistemic firewall — structural and type-level separation between Beliefs (epistemic truth via NAL/MeTTa) and Goals (teleological desire). Reward signals *cannot* mutate Truth.frequency/confidence (RewardGate enforces). This directly solves reward hacking / specification gaming. (2) System 1/System 2 architecture: System 1 (LLM proposers, Judgment Manifold, reflexes) proposes; System 2 (NAL inference, MeTTa exact computation) derives; Kernel Gates (Perception/Action/Reward/Budget) admit and record. (3) Event-sourced provenance — every cognitive mutation is an append-only event with derivation traces. Standalone verifier () re-computes NAL truth algebra independently. (4) AIKR (bounded cognition) — priority bags, cooperative yielding, anytime algorithms, explicit BudgetGate with 4 dimensions (cycles, depth, LLM calls, memoryOps) and TerminationReason enums. (5) Source quality grounding with reputation clamping — confidence ceilings by source type, track-record multipliers (floor 0.5). (6) Autonomy mode state machine (5 levels) with NAL veto registry. This is a publishable alignment architecture.",
   "conditions": [
-    "Theory of change must be explicit: how does this reduce existential risk?",
-    "Publish core architecture (epistemic firewall, System 1/2, gates) as peer-reviewed paper",
-    "Demonstrate scaling: does the architecture hold under increased capability?",
-    "Red-team evaluation: injection veto, NAL veto registry, autonomy mode transitions"
+    "[\"Theory of change must be explicit: how does this reduce existential risk?\", \"Publish core architecture as peer-reviewed paper\", \"Demonstrate scaling: does architecture hold under increased capability?\", \"Red-team evaluation: injection veto, NAL veto registry, autonomy mode transitions\"]"
   ],
   "evidence": [
     "README.md: System 1/2/Gates architecture diagram, epistemic firewall, AIKR budget",
-    "Kernel gates: Perception/Action/Reward/Budget \u2014 all mutations pass through, RewardGate rejects Truth mutation",
+    "Kernel gates: Perception/Action/Reward/Budget — all mutations pass through, RewardGate rejects Truth mutation",
     "Event log: append-only JSONL/SQLite, DerivationRecorder (200 steps/record), evidenceLineage, independence",
     "@senars/core/verify-derivation: standalone checker, transcribed truth table, CI drift test",
-    "Source quality table: PRIMARY 0.9 \u2192 LLM_PRIOR 0.5, reputation multipliers (floor 0.5)",
+    "Source quality table: PRIMARY 0.9 → LLM_PRIOR 0.5, reputation multipliers (floor 0.5)",
     "BudgetGate: 4 dimensions, single arithmetic, TerminationReason enums, scopeId budgets",
     "Autonomy modes: 5 levels, NAL veto registry, operation allow-list"
   ],
   "gaps": [
-    "MeTTa integration via subprocess \u2014 not native, verification gap",
+    "MeTTa integration via subprocess — not native, verification gap",
     "No published peer-reviewed architecture paper yet",
     "Scaling demonstration needed (current demos are small-scale)",
     "Red-team evaluation not conducted"
@@ -38,7 +35,7 @@
     },
     {
       "name": "Scaling experiments",
-      "focus": "Larger context, longer horizons, more complex tasks \u2014 measure architecture stability",
+      "focus": "Larger context, longer horizons, more complex tasks — measure architecture stability",
       "durationMonths": 8
     },
     {
@@ -52,7 +49,7 @@
       "durationMonths": 12
     }
   ],
-  "progress": "discovered",
+  "progress": "drafting",
   "created": "2026-11-01",
-  "updated": "2026-11-01"
+  "updated": "2026-11-06"
 }

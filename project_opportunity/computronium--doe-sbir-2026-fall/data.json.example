@@ -1,0 +1,63 @@
+{
+  "id": "computronium--doe-sbir-2026-fall",
+  "project": "computronium",
+  "opportunity": "doe-sbir-2026-fall",
+  "strength": 0.90,
+  "justification": "Physics-constrained ML for grid/nuclear/cyber topics; energy-aware substrate search directly addresses DOE priorities; 6-axis ontology + verification taxonomy is unique technical core; CPU-first UX enables broad HPC access",
+  "conditions": [
+    "Small business entity required (US)",
+    "National lab partner strongly preferred",
+    "Budget must itemize personnel, equipment, travel, subcontracts per DOE format",
+    "Commercialization plan required (Phase I → Phase II path)",
+    "Export control review for substrate models"
+  ],
+  "evidence": [
+    "6-axis composable ontology (Substrate×Geometry×StateDyn×Plasticity×Credit×Update)",
+    "11-stage experiment kernel with Pareto promotion",
+    "5-level verification taxonomy (L1→L5) with CI enforcement",
+    "Substrate models: digital, memristive, neuromorphic, photonic, quantum, noisy/sparse/ternary",
+    "CPU-first UX: worker-level CUDA disable, pre-import CUDA disable",
+    "MIT license, modern tooling (uv/Python 3.14/PEP 695)"
+  ],
+  "gaps": [
+    "No US small business entity yet",
+    "No national lab partner secured",
+    "No climate-domain results published",
+    "Budget not itemized (last rejection cause)",
+    "No HPC allocation for scaling demos"
+  ],
+  "workPackages": [
+    { "name": "DOE SBIR Technical Volume", "focus": "Physics-constrained ML for grid/nuclear/cyber; substrate search as method", "durationMonths": 1, "status": "pending" },
+    { "name": "Entity Formation + Lab Partner", "focus": "Identify/create US small business; secure national lab collaborator", "durationMonths": 1, "status": "pending" },
+    { "name": "Budget Itemization", "focus": "Personnel (PI, ML eng, domain scientist), equipment (HPC), travel, subcontracts (lab)", "durationMonths": 1, "status": "pending" },
+    { "name": "Commercialization Plan", "focus": "Phase II path: grid operator pilots, HPC vendor partnerships, license model", "durationMonths": 1, "status": "pending" }
+  ],
+  "progress": "drafting",
+  "created": "2026-11-01",
+  "updated": "2026-11-06",
+  "schemaVersion": 2,
+  "fitDimensions": {
+    "technical": { "score": 0.95, "notes": "Physics-constrained ML directly matches DOE topics; substrate search = core method" },
+    "strategic": { "score": 0.85, "notes": "Energy-aware substrate search = DOE priority; verification taxonomy = rigor signal" },
+    "team": { "score": 0.60, "notes": "No national lab partner yet; need small business entity; solo PI currently" },
+    "timeline": { "score": 0.70, "notes": "40 days to deadline; framework ready but partnerships need time" },
+    "budget": { "score": 0.50, "notes": "Last rejection cited vague budget; must itemize per DOE format" },
+    "compliance": { "score": 0.80, "notes": "MIT license OK; US entity needed; export control review for quantum/photonic substrates" }
+  },
+  "riskAssessment": [
+    { "risk": "Requires US small business entity", "likelihood": "high", "impact": "blocking", "mitigation": "Identify/create entity now; partner with national lab" },
+    { "risk": "Vague budget caused last rejection", "likelihood": "high", "impact": "high", "mitigation": "Itemize personnel, equipment, travel, subcontracts per DOE format" },
+    { "risk": "No climate-domain results published", "likelihood": "medium", "impact": "medium", "mitigation": "Recruit climate collaborator; run grid/renewables benchmark" },
+    { "risk": "No national lab partner", "likelihood": "high", "impact": "high", "mitigation": "Outreach to NREL, PNNL, ORNL this week; leverage Computronium framework as collaboration hook" }
+  ],
+  "milestones": [
+    { "name": "Entity formed / partner secured", "due": "2026-11-15", "status": "pending" },
+    { "name": "Technical volume draft", "due": "2026-11-30", "status": "in-progress" },
+    { "name": "Budget finalized", "due": "2026-12-05", "status": "pending" },
+    { "name": "Internal review", "due": "2026-12-10", "status": "pending" },
+    { "name": "Submit via ConnectWerx", "due": "2026-12-16", "status": "pending" }
+  ],
+  "submissionHistory": [
+    { "date": "2026-06-15", "outcome": "rejected", "feedback": "Budget not itemized; no national lab partner; commercialization plan weak", "version": "v1" }
+  ]
+}

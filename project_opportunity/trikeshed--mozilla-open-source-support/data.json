@@ -1,0 +1,14 @@
+{
+  "id": "trikeshed--mozilla-open-source-support",
+  "project": "trikeshed",
+  "opportunity": "mozilla-open-source-support",
+  "strength": 0.8,
+  "justification": "TrikeShed provides local-first, privacy-by-default causal analysis platform with agent isolation harness (revocable guest processes, model council seats with identity preservation/refusal tracking). Pure Kotlin Multiplatform (JDK 25, GraalVM) with content-addressed storage and Ouroboros daemon for peer-replicable history. Directly aligns with Mozilla MOSS: auditable AI (agent isolation), local-first (no cloud), privacy-by-default (--airgap mode), community health (4,400+ tests demonstrate engineering rigor).",
+  "conditions": null,
+  "evidence": null,
+  "gaps": null,
+  "workPackages": null,
+  "progress": "drafting",
+  "created": "2026-11-06",
+  "updated": "2026-11-06"
+}

@@ -1,0 +1,65 @@
+{
+  "id": "sumonix--nlnet-pet-2027",
+  "project": "sumonix",
+  "opportunity": "nlnet-pet-2027",
+  "strength": 0.90,
+  "justification": "Policy engine with proof-of-violation = privacy-enforcing technology. Horn rules + independent checker + relaxation menu = transparent, user-sovereign policy enforcement. 26 bootstraps cover supply chain, compliance, sovereignty. NixOS/local-first = data sovereignty. SUMO ontology as open standard.",
+  "conditions": [
+    "EU entity or EU-based collaborator required",
+    "Must contribute to internet standards (Nix/NixOS ecosystem, SUMO ontology)",
+    "GDPR compliance documentation required",
+    "Budget must itemize personnel costs",
+    "Sustainability plan for post-grant maintenance"
+  ],
+  "evidence": [
+    "10-layer architecture: each layer independently verifiable",
+    "Policy gate with proof-of-violation: build fails with machine-checkable proof",
+    "Independent re-checker (proof-check.nix) shares ZERO code with engine",
+    "Relaxation menu: single flips, size-2 flips, minimal supports",
+    "SUMO synthesis: reads declarations → writes 166 Horn rules (no hand-curation)",
+    "Stratifier: predicate dependency graph, rejects negative cycles",
+    "26 bootstraps designed: B1 Nixpkgs ontology, B2 Epistemic Flakes, B6 Lockfile+OSV, B10 Git+CODEOWNERS, B22 Crypto Epistemology, B25 Policy-as-Flakes",
+    "Reproducible: byte-identical on mlnix and Nix 2.35.4",
+    "LGPL-2.1, pure Nix, offline-capable"
+  ],
+  "gaps": [
+    "Bootstraps B1–B26 designed not executed (only core engine runs)",
+    "EU entity not established",
+    "LGPL-2.1 may concern some NLnet reviewers",
+    "Community adoption early — no external users yet",
+    "Standards contributions need NixOS RFCs / NIP equivalents"
+  ],
+  "workPackages": [
+    { "name": "Bootstrap execution (B1–B5)", "focus": "Nixpkgs ontology, Epistemic Flakes, json2kif/yaml2kif, Terraform, K8s", "durationMonths": 4, "status": "pending" },
+    { "name": "Bootstrap execution (B6–B15)", "focus": "Lockfile+OSV, License Oracle, Terraform, K8s, OpenAPI, RBAC, CI optimizer, Env validator, Git hygiene", "durationMonths": 6, "status": "pending" },
+    { "name": "Bootstrap execution (B16–B26)", "focus": "Change impact, Compliance receipt, Proof badges, Crypto epistemology, API evolution, Config contradiction, Policy-as-Flakes", "durationMonths": 8, "status": "pending" },
+    { "name": "EU entity / partner", "focus": "Secure EU collaborator for NLnet eligibility", "durationMonths": 1, "status": "pending" },
+    { "name": "NixOS RFC contributions", "focus": "Standards-track: policy flakes, epistemic flakes, proof badges", "durationMonths": 6, "status": "pending" },
+    { "name": "GDPR compliance", "focus": "Data portability, deletion, DPIA for telemetry ingestion", "durationMonths": 2, "status": "pending" }
+  ],
+  "progress": "drafting",
+  "created": "2026-11-06",
+  "updated": "2026-11-06",
+  "schemaVersion": 2,
+  "fitDimensions": {
+    "technical": { "score": 0.95, "notes": "Policy engine + independent checker + Horn rules = unique privacy-enforcing tech" },
+    "strategic": { "score": 0.85, "notes": "NixOS/local-first + SUMO ontology = internet architecture + open standards" },
+    "team": { "score": 0.65, "notes": "Solo maintainer; Nix community adjacency helps" },
+    "timeline": { "score": 0.75, "notes": "129 days; core engine works, bootstraps are the execution gap" },
+    "budget": { "score": 0.70, "notes": "Personnel-heavy; LGPL-2.1 may require legal review" },
+    "compliance": { "score": 0.60, "notes": "LGPL-2.1 needs review; EU entity required; GDPR for telemetry" }
+  },
+  "riskAssessment": [
+    { "risk": "LGPL-2.1 license may deter NLnet (prefer MIT/BSD/Apache)", "likelihood": "medium", "impact": "medium", "mitigation": "Document LGPL compatibility; consider MIT-license core engine if feasible" },
+    { "risk": "Bootstraps not executed — core deliverables unproven", "likelihood": "high", "impact": "high", "mitigation": "Prioritize B1–B5 execution this month; demonstrate working policy enforcement" },
+    { "risk": "EU entity required", "likelihood": "high", "impact": "blocking", "mitigation": "Partner with EU Nix org (NixOS Foundation, Tweag, university) this month" },
+    { "risk": "No external community adoption yet", "likelihood": "medium", "impact": "low", "mitigation": "NixCon demo; recruit early adopters from NixOS discourse" }
+  ],
+  "milestones": [
+    { "name": "EU partner secured", "due": "2026-11-30", "status": "pending" },
+    { "name": "B1–B5 bootstraps executing", "due": "2026-12-31", "status": "pending" },
+    { "name": "NixCon / community demo", "due": "2027-01-31", "status": "pending" },
+    { "name": "Full application assembled", "due": "2027-03-01", "status": "pending" },
+    { "name": "Submit to NLnet", "due": "2027-03-15", "status": "pending" }
+  ]
+}

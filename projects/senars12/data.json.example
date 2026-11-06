@@ -1,0 +1,71 @@
+{
+  "id": "senars12",
+  "name": "SeNARS",
+  "description": "Auditable cognitive runtime uniting System 1 (LLM-enabled statistical proposers, Judgment Manifold) with System 2 (NAL exact symbolic reasoning via MeTTa) under strict governance — bounded cognition with event-sourced provenance, epistemic firewall between Beliefs and Goals, and AIKR budget gate ensuring graceful degradation under resource pressure",
+  "repo": "/home/claw/agent/repos/senars12",
+  "maturity": "active",
+  "tags": ["ai", "cognitive-systems", "nlp", "symbolic-reasoning", "typescript", "event-sourced", "bounded-cognition"],
+  "created": "2026-11-01",
+  "updated": "2026-11-02",
+  "schemaVersion": 2,
+  "techStack": {
+    "languages": ["TypeScript", "Rust", "MeTTa"],
+    "frameworks": ["Node.js", "Deno"],
+    "runtime": { "node": "22", "deno": "2.0" },
+    "deployment": ["local", "docker", "wasm"],
+    "build": ["tsc", "cargo", "deno"]
+  },
+  "differentiators": [
+    {
+      "claim": "Epistemic firewall: type-level separation of Beliefs (NAL/MeTTa truth) vs Goals (teleological desire) — reward signals CANNOT mutate Truth.frequency/confidence",
+      "evidenceClass": "measured",
+      "evidenceRef": "src/kernel/gates/RewardGate.ts, src/types/epistemic.ts",
+      "since": "2026-11-01"
+    },
+    {
+      "claim": "System 1 + System 2 architecture: LLM proposers + Judgment Manifold (S1) + NAL exact inference via MeTTa (S2)",
+      "evidenceClass": "measured",
+      "evidenceRef": "src/system1/, src/system2/, src/kernel/",
+      "since": "2026-11-01"
+    },
+    {
+      "claim": "AIKR budget gate (4 dimensions: cycles/depth/LLM calls/memoryOps) with TerminationReason enums",
+      "evidenceClass": "measured",
+      "evidenceRef": "src/kernel/gates/BudgetGate.ts",
+      "since": "2026-11-01"
+    },
+    {
+      "claim": "Event-sourced provenance: append-only JSONL/SQLite, DerivationRecorder (200 steps/record), evidenceLineage, independence",
+      "evidenceClass": "measured",
+      "evidenceRef": "src/provenance/DerivationRecorder.ts, src/provenance/EventLog.ts",
+      "since": "2026-11-01"
+    },
+    {
+      "claim": "Standalone verification: @senars/core/verify-derivation with transcribed truth table, CI drift test",
+      "evidenceClass": "measured",
+      "evidenceRef": "src/verify-derivation.ts, ci/verify.yml",
+      "since": "2026-11-01"
+    },
+    {
+      "claim": "Autonomy modes: 5 levels, NAL veto registry, operation allow-list",
+      "evidenceClass": "measured",
+      "evidenceRef": "src/kernel/autonomy.ts",
+      "since": "2026-11-01"
+    },
+    {
+      "claim": "MeTTa integration via subprocess — NOT native, verification gap remains",
+      "evidenceClass": "asserted",
+      "evidenceRef": "src/system2/MeTTaBridge.ts, gaps in edge data.json",
+      "since": "2026-11-01"
+    },
+    {
+      "claim": "No peer-reviewed architecture paper yet; no red-team evaluation; scaling demos are small-scale",
+      "evidenceClass": "asserted",
+      "evidenceRef": "README.md:Agent Notes, gaps in edge data.json",
+      "since": "2026-11-06"
+    }
+  ],
+  "dependsOn": [],
+  "dependedBy": [],
+  "compatibleWith": ["computronium", "opencode-spacegraph", "spacegraphjs7", "sumonix"]
+}

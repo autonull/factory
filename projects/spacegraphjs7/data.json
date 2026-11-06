@@ -6,5 +6,60 @@
   "maturity": "prototype",
   "tags": ["webgl", "spatial-interface", "graph-visualization", "vision", "accessibility", "self-correcting-ui"],
   "created": "2026-10-31",
-  "updated": "2026-11-02"
+  "updated": "2026-11-06",
+  "schemaVersion": 2,
+  "techStack": {
+    "languages": ["TypeScript"],
+    "frameworks": ["WebGL", "Vite", "pnpm"],
+    "runtime": { "node": "22", "bun": "1.1" },
+    "deployment": ["local", "npm", "cdn"],
+    "build": ["pnpm", "vitest", "eslint", "tsc"]
+  },
+  "differentiators": [
+    {
+      "claim": "Framework-agnostic renderer contract (CONTRACT_VERSION=3) with 6 published packages — proven reusability (dashboard, OpenCode fork, second host)",
+      "evidenceClass": "measured",
+      "evidenceRef": "packages/contract/, packages/core/, CONTRACT_VERSION=3",
+      "since": "2026-11-02"
+    },
+    {
+      "claim": "11 layout strategies: force, hierarchical, tree, radial, circular, grid, spectral, cluster, timeline, geo, lane",
+      "evidenceClass": "measured",
+      "evidenceRef": "packages/core/src/layouts/",
+      "since": "2026-11-02"
+    },
+    {
+      "claim": "Vision system: heuristic + ONNX analyzers, `sg fix` auto-fix for contrast/overlap/hierarchy/ergonomics",
+      "evidenceClass": "measured",
+      "evidenceRef": "packages/vision/, sg fix command",
+      "since": "2026-11-02"
+    },
+    {
+      "claim": "Accessibility: DOM mirror, roving tabindex, keyboard traversal, live announcements, RTL support",
+      "evidenceClass": "measured",
+      "evidenceRef": "packages/core/src/a11y.ts",
+      "since": "2026-11-02"
+    },
+    {
+      "claim": "3 renderer backends: SpaceGraph 2D/3D, Cytoscape, SVG",
+      "evidenceClass": "measured",
+      "evidenceRef": "packages/renderer-2d/, packages/renderer-3d/, packages/renderer-cytoscape/, packages/renderer-svg/",
+      "since": "2026-11-02"
+    },
+    {
+      "claim": "Performance: 160ms full pipeline on 5,001 messages / 20,005 nodes; lazy chunks <400KB gzip",
+      "evidenceClass": "measured",
+      "evidenceRef": "benchmarks/perf.ts",
+      "since": "2026-11-02"
+    },
+    {
+      "claim": "Mouse interaction contract defined (pan, zoom, frame, orbit, select, drag, box-select)",
+      "evidenceClass": "measured",
+      "evidenceRef": "packages/core/src/interaction.ts",
+      "since": "2026-11-06"
+    }
+  ],
+  "dependsOn": [],
+  "dependedBy": ["computronium", "opencode-spacegraph"],
+  "compatibleWith": ["notention9", "senars12", "trikeshed"]
 }

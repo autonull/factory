@@ -1,0 +1,16 @@
+{
+  "id": "sumonix--nlnet-pet-2027",
+  "project": "sumonix",
+  "opportunity": "nlnet-pet-2027",
+  "strength": 0.9,
+  "justification": "Sumonix provides a privacy-enhancing policy engine with provable compliance: SUMO-native knowledge base, forward-chaining engine, Horn-rule policies with proof-of-violation certificates and independent re-checker. Local-first Nix implementation, zero cloud dependency, user data sovereignty. 26 application bootstraps cover Nixpkgs ontology, lockfile+OSV vulnerability scanning, Terraform/K8s/OpenAPI/RBAC/CI policy enforcement — all with provable violation proofs and relaxation menus. Directly aligns with NLnet PET pillars: local-first, data sovereignty, policy-as-code, open standards.",
+  "conditions": [
+    "[\"NLnet requires EU entity or strong EU collaboration\", \"Must demonstrate interoperability with existing policy frameworks (OPA, Rego)\", \"Sustainability plan for Nix ecosystem maintenance required\"]"
+  ],
+  "evidence": null,
+  "gaps": null,
+  "workPackages": null,
+  "progress": "drafting",
+  "created": "2026-11-06",
+  "updated": "2026-11-06"
+}

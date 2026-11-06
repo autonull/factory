@@ -3,8 +3,8 @@
   "name": "ClimateViewer3D",
   "description": "Fork of God's Eye View integrating ClimateViewer 3D functionality — photorealistic 3D globe intelligence console with live aircraft, ships, satellites, earthquakes, traffic, CCTV, weather, and ALPR feeds, plus hands-free voice control via AI agent",
   "repo": "/home/claw/agent/repos/gevcv",
-  "maturity": "active",
+  "maturity": "archived",
   "tags": ["webgl", "satellite", "data-visualization", "geospatial", "ai-agent", "climate"],
   "created": "2026-11-01",
-  "updated": "2026-11-02"
+  "updated": "2026-11-06"
 }

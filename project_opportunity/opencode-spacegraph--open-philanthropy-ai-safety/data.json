@@ -3,9 +3,9 @@
   "project": "opencode-spacegraph",
   "opportunity": "open-philanthropy-ai-safety",
   "strength": 0.85,
-  "justification": "OpenCode + SpaceGraphJS integration provides auditable AI agent infrastructure as a critical AI safety building block. The SpaceGraph integration enables visualization of agent reasoning paths, tool call provenance, and file change relationships, making AI safety analysis traceable and verifiable.",
+  "justification": "OpenCode + SpaceGraphJS integration provides auditable AI agent infrastructure as a critical AI safety building block. Key safety features: (1) pnpm core:no-lm guard — statically prevents LLM imports in deterministic core, enforced at CI. (2) Event-sourced session model with turn diffs, tool provenance, subagent delegation — complete audit trail. (3) SpaceGraphJS visualization: semantic zoom (overview→execution→detail), 5 investigative selectors answer 'why this file change?', 'which tools caused failure?', 'what did subagent contribute?', 'what changed after failing test?', 'where did agent retry?'. (4) Hybrid UX: transcript + graph together. (5) Deterministic layout preserves spatial memory. (6) Published SpaceGraphJS packages (CONTRACT_VERSION=3) — reusable transparency layer for any agent. T2.2 user study protocol defined — must execute before submission.",
   "conditions": [
-    "Execute evidence task T2.2 (n\u22655 user study) \u2014 product claim depends on measured superiority over transcript",
+    "Execute evidence task T2.2 (n≥5 user study) — product claim depends on measured superiority over transcript",
     "Upstream contribution to OpenCode maintainers (four-rung ladder documented)",
     "Security audit of agent sandbox and tool execution policy",
     "Demonstrate generalization: SpaceGraphJS transparency layer on other agents (Hermes, etc.)"
@@ -19,7 +19,7 @@
     "Hybrid UX: turn-map overlay (mod+alt+t), split view, inline SVG, side panel, permalinks"
   ],
   "gaps": [
-    "Evidence task T2.2 not executed \u2014 stop rule: if graph doesn't beat transcript, publish negative result",
+    "Evidence task T2.2 not executed — stop rule: if graph doesn't beat transcript, publish negative result",
     "Upstream acceptance not guaranteed (fork, not official OpenCode)",
     "Mobile graph mode desktop-gated for v1",
     "Renderer selector not in app toolbar"
@@ -27,12 +27,12 @@
   "workPackages": [
     {
       "name": "User study (T2.2)",
-      "focus": "n\u22655 counterbalanced, 5 investigative tasks vs transcript, measure success/time/wrong-turns/preference",
+      "focus": "n≥5 counterbalanced, 5 investigative tasks vs transcript, measure success/time/wrong-turns/preference",
       "durationMonths": 3
     },
     {
       "name": "Upstream contribution",
-      "focus": "Four-rung ladder: pure model \u2192 host package \u2192 app wiring \u2192 hybrid affordance",
+      "focus": "Four-rung ladder: pure model → host package → app wiring → hybrid affordance",
       "durationMonths": 4
     },
     {
@@ -46,7 +46,7 @@
       "durationMonths": 4
     }
   ],
-  "progress": "discovered",
+  "progress": "drafting",
   "created": "2026-11-01",
-  "updated": "2026-11-01"
+  "updated": "2026-11-06"
 }

@@ -3,7 +3,7 @@
   "project": "spacegraphjs7",
   "opportunity": "sloan-foundation-software",
   "strength": 0.75,
-  "justification": "SpaceGraphJS is a reusable spatial interface engine for scientific software \u2014 exactly the kind of cross-cutting infrastructure Sloan supports. It provides a framework-agnostic renderer contract with 11 layout strategies, vision system for self-diagnosis, and accessibility features for scientific UI development.",
+  "justification": "SpaceGraphJS is a reusable spatial interface engine for scientific software — exactly the kind of cross-cutting infrastructure Sloan supports. Framework-agnostic renderer contract (CONTRACT_VERSION=3) with capability negotiation. 11 layout strategies (geo, timeline, hierarchical, force, radial, tree, circular, grid, spectral, cluster, lane). Vision system: heuristic + ONNX analyzers with auto-fix (sg fix). Accessibility built-in: DOM mirror, roving tabindex, keyboard traversal, live announcements, RTL. Second host (framework-free TS) proves reusability. OpenCode integration: largest real-world host, 31-frame capture matrix. Scientific use cases: molecular graphs, neural architectures, knowledge graphs, phylogenies, climate model coupling.",
   "conditions": [
     "API stability commitment (1.0 release with semver)",
     "Demonstrate adoption in at least 2 scientific domains beyond OpenCode",
@@ -12,14 +12,14 @@
   ],
   "evidence": [
     "@spacegraphjs/renderer: dependency-free contract, CONTRACT_VERSION=3, capability negotiation",
-    "@spacegraphjs/adapter: model\u2192RenderModel pipeline, conformance suite shared across 3 renderers",
+    "@spacegraphjs/adapter: model→RenderModel pipeline, conformance suite shared across 3 renderers",
     "spacegraphjs/vision: heuristic + ONNX analyzers, `sg fix` CLI applies patches",
     "spacegraphjs/layout: 11 layout strategies including geo, timeline, hierarchical",
     "demo/second-host: plain TS host exercising every generic capability",
     "react-spacegraph, solid-spacegraph: framework bindings over contract"
   ],
   "gaps": [
-    "Pre-1.0 alpha \u2014 breaking changes possible",
+    "Pre-1.0 alpha — breaking changes possible",
     "ONNX vision model weights not finalized/licensed",
     "vue-spacegraph deprecated",
     "Limited scientific-domain demonstrations"
@@ -32,7 +32,7 @@
     },
     {
       "name": "Scientific demos",
-      "focus": "Molecular graph, neural architecture, knowledge graph, phylogeny \u2014 with real data",
+      "focus": "Molecular graph, neural architecture, knowledge graph, phylogeny — with real data",
       "durationMonths": 4
     },
     {
@@ -46,7 +46,7 @@
       "durationMonths": 2
     }
   ],
-  "progress": "discovered",
+  "progress": "drafting",
   "created": "2026-11-01",
-  "updated": "2026-11-01"
+  "updated": "2026-11-06"
 }

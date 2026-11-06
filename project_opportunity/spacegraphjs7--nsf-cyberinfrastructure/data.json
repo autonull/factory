@@ -3,12 +3,9 @@
   "project": "spacegraphjs7",
   "opportunity": "nsf-cyberinfrastructure",
   "strength": 0.8,
-  "justification": "SpaceGraphJS is a spatial interface engine for scientific cyberinfrastructure. CSSI explicitly calls for 'visualization' in cyberinfrastructure \u2014 SpaceGraphJS provides the spatial interface layer with framework-agnostic bindings for React, Solid, Vue, or vanilla TS.",
+  "justification": "SpaceGraphJS provides scientific visualization cyberinfrastructure: framework-agnostic renderer contract (CONTRACT_VERSION=3), 11 layout strategies, vision system (heuristic + ONNX), accessibility built-in. Addresses NSF CSSI's explicit call for visualization infrastructure. Second host proves reusability. OpenCode integration demonstrates real-world adoption at scale (31-frame capture matrix).",
   "conditions": [
-    "Demonstrate integration with scientific data formats (HDF5, NetCDF, Zarr, NWB)",
-    "Show deployment in at least 2 scientific domains with real users",
-    "API stability (1.0) for sustained use",
-    "Accessibility compliance (Section 508 / WCAG 2.1 AA)"
+    "[\"NSF CSSI requires multi-institution collaboration\", \"Science project deployment required\", \"Scientific data format adapters needed (HDF5, NetCDF, Zarr, NWB)\", \"API stability (1.0) required for adoption\"]"
   ],
   "evidence": [
     "spacegraphjs/layout: force, hierarchical, tree, radial, circular, grid, spectral, cluster, timeline, geo, lane",
@@ -19,7 +16,7 @@
     "OpenCode integration: largest real-world host, semantic zoom, 31-frame capture matrix"
   ],
   "gaps": [
-    "Pre-1.0 alpha \u2014 API stability not guaranteed",
+    "Pre-1.0 alpha — API stability not guaranteed",
     "No scientific data format adapters (HDF5, NetCDF, Zarr, NWB)",
     "Geo layout needs real projections (Web Mercator, WGS84)",
     "ONNX vision models not finalized/licensed"
@@ -27,7 +24,7 @@
   "workPackages": [
     {
       "name": "Scientific data adapters",
-      "focus": "HDF5/NetCDF/Zarr/NWB \u2192 RenderModel pipelines, chunked loading for large datasets",
+      "focus": "HDF5/NetCDF/Zarr/NWB → RenderModel pipelines, chunked loading for large datasets",
       "durationMonths": 6
     },
     {
@@ -46,7 +43,7 @@
       "durationMonths": 3
     }
   ],
-  "progress": "discovered",
+  "progress": "drafting",
   "created": "2026-11-01",
-  "updated": "2026-11-01"
+  "updated": "2026-11-06"
 }

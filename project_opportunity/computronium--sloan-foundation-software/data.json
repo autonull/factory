@@ -3,7 +3,7 @@
   "project": "computronium",
   "opportunity": "sloan-foundation-software",
   "strength": 0.9,
-  "justification": "Sloan's Scientific Software program funds 'open-source software for research'. Computronium is explicitly a composable research platform with scientific program, verification taxonomy, and systematic exploration of learning mechanisms under physical constraints. Strong alignment with research infrastructure needs.",
+  "justification": "Sloan's Scientific Software program funds 'open-source software for research'. Computronium is explicitly a composable research platform: 6-axis ontology (Substrate×Geometry×StateDyn×Plasticity×Credit×Update) creates common language for learning systems across ML, neuroscience, physics, hardware. Experiment kernel: reproducible runs (11 stages, 8 policies, 48 objectives, DuckDB evidence store, Pareto promotion). Verification taxonomy (L1-L5) enforced by CI — every claim carries evidence level. Modern tooling: Python 3.14+, PEP 695 generics, uv, Hypothesis, Triton. MIT licensed, modular extras. Addresses Sloan's core criteria: sustainability, interoperability, community.",
   "conditions": [
     "Sustainability plan: governance model, bus factor, long-term maintenance commitment",
     "Community adoption metrics: downstream users, citations, contributor growth",
@@ -19,7 +19,7 @@
     "tests/acceptance/test_demo_script.py: demo commands locked against recording"
   ],
   "gaps": [
-    "Single-maintainer risk (autonull org) \u2014 needs governance expansion",
+    "Single-maintainer risk (autonull org) — needs governance expansion",
     "Downstream adoption metrics not yet tracked systematically",
     "Python 3.14+ requirement limits immediate adoption (free-threaded CPython prep)",
     "Hardware validation (memristive/photonic/quantum) is computational models only"
@@ -46,7 +46,7 @@
       "durationMonths": 12
     }
   ],
-  "progress": "discovered",
+  "progress": "drafting",
   "created": "2026-11-01",
-  "updated": "2026-11-01"
+  "updated": "2026-11-06"
 }

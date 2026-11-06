@@ -2,19 +2,17 @@
   "id": "spacegraphjs7--climate-change-ai-grants",
   "project": "spacegraphjs7",
   "opportunity": "climate-change-ai-grants",
-  "strength": 0.6,
-  "justification": "SpaceGraphJS is a spatial visualization engine that could serve as the UI layer for climate data exploration. Knowledge visualization through semantic zoom and 5 investigative selectors enables analysts to examine climate metrics at multiple scales while self-verifying visual quality through contrast, overlap, and hierarchy analysis.",
+  "strength": 0.65,
+  "justification": "SpaceGraphJS provides scientific visualization infrastructure for climate data: 11 layout strategies (geo, timeline, force, hierarchical) suitable for IPCC scenarios, carbon flow networks, grid topology. Vision system (heuristic + ONNX) automates visual quality. Accessibility built-in. Second host proves reusability. Could serve as visualization backbone for CCAI-funded climate tools.",
   "conditions": [
-    "Build a climate-specific demo: IPCC scenario explorer, carbon flow Sankey, grid topology graph",
-    "Show integration with computronium experiment dashboard or gevcv climate layers",
-    "Demonstrate vision auto-fix on real climate visualizations (legibility at scale)"
+    "[\"CCAI requires climate-specific demo (currently absent)\", \"Must integrate with climate data formats (NetCDF, Zarr, HDF5, GRIB)\", \"Scientific collaborator needed for domain validation\"]"
   ],
   "evidence": [
     "spacegraphjs/layout: force, hierarchical, tree, radial, geo, timeline layouts",
     "spacegraphjs/vision: legibility, overlap, hierarchy, ergonomics analyzers + auto-fix",
     "spacegraphjs/representations: ribbon, matrix views for dense graphs",
     "demo/second-host: framework-free host proving reusability",
-    "OpenCode integration: semantic zoom (overview\u2192execution\u2192detail) for complex session graphs"
+    "OpenCode integration: semantic zoom (overview→execution→detail) for complex session graphs"
   ],
   "gaps": [
     "No climate-domain demo or data integration",
@@ -38,7 +36,7 @@
       "durationMonths": 2
     }
   ],
-  "progress": "discovered",
+  "progress": "drafting",
   "created": "2026-11-01",
-  "updated": "2026-11-01"
+  "updated": "2026-11-06"
 }

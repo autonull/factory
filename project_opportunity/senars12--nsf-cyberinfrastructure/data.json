@@ -3,25 +3,22 @@
   "project": "senars12",
   "opportunity": "nsf-cyberinfrastructure",
   "strength": 0.7,
-  "justification": "SeNARS provides cognitive cyberinfrastructure for AI-assisted research \u2014 addressing NSF's interest in 'AI for science' with bounded cognition, event-sourced provenance, and epistemic firewall separating Beliefs from Goals.",
+  "justification": "SeNARS provides bounded cognitive runtime with epistemic firewall and AIKR budget gate — novel cyberinfrastructure for auditable AI in scientific workflows. System 1 (LLM/Manifold/Reflexes) + System 2 (NAL inference + MeTTa exact) + Kernel Gates (Perception/Action/Reward/Budget). Event log with DerivationRecorder (bounded 200 steps), evidenceLineage, independence flags, standalone verifyRecord (zero-engine-deps). Autonomy mode state machine (5 levels) with NAL veto. Aligns with NSF CSSI's focus on trustworthy AI infrastructure for science.",
   "conditions": [
-    "Demonstrate in a real NSF-funded science project (collaboration essential)",
-    "Show integration with scientific workflow tools (Jupyter, Globus, Parsl, CWL)",
-    "Publish verification library as reusable component",
-    "Governance model for multi-institution use"
+    "[\"NSF CSSI requires multi-institution collaboration\", \"Science project deployment required\", \"Sustainability plan with governance\"]"
   ],
   "evidence": [
     "Event log: append-only JSONL/SQLite, typed CognitiveEvents, pure reducers replay",
     "DerivationRecorder: bounded, evidenceLineage, independence, standalone verifyRecord",
     "BudgetGate: 4 dimensions, single arithmetic, TerminationReason enums, scopeId budgets",
-    "Source quality: PRIMARY 0.9 \u2192 LLM_PRIOR 0.5, reputation multipliers persisted append-only",
+    "Source quality: PRIMARY 0.9 → LLM_PRIOR 0.5, reputation multipliers persisted append-only",
     "Kernel gates: Perception/Action/Reward/Budget mediate all mutations, NAL veto registry",
     "Epistemic firewall: Beliefs (NAL/MeTTa) vs Goals (desire) type-level separation"
   ],
   "gaps": [
     "No deployment in active scientific project yet",
-    "MeTTa via subprocess \u2014 performance, reliability concerns",
-    "CLI/TUI only \u2014 no graphical research workspace",
+    "MeTTa via subprocess — performance, reliability concerns",
+    "CLI/TUI only — no graphical research workspace",
     "Small community, single maintainer"
   ],
   "workPackages": [
@@ -46,7 +43,7 @@
       "durationMonths": 3
     }
   ],
-  "progress": "discovered",
+  "progress": "drafting",
   "created": "2026-11-01",
-  "updated": "2026-11-01"
+  "updated": "2026-11-06"
 }

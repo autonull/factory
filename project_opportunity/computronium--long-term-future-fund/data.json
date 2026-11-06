@@ -3,7 +3,7 @@
   "project": "computronium",
   "opportunity": "long-term-future-fund",
   "strength": 0.7,
-  "justification": "Computronium's verification taxonomy (L1-L5) and systematic search for efficient learning mechanisms provide scientific program alignment with energy-aware computing research. Strong potential for discovery of effective learning combinations under physical constraints, with verifiable power analysis and limitation reporting.",
+  "justification": "Computronium's verification taxonomy (L1-L5) and systematic search for efficient learning mechanisms provide scientific foundation for AI safety. Contributions: (1) Verification discipline — every claim labeled by evidence level (analytical → empirical), banned overclaim phrases enforced by CI. This counters 'benchmark gaming' and unreproducible claims in AI. (2) Energy-aware ML search — finding algorithms that work under physical constraints (asynchronous, local, noisy, energy-limited) reduces compute concentration risk. (3) Composable ontology — understanding *when* learning mechanisms work enables safer AI development (knowing boundaries). (4) Experiment kernel — reproducible, policy-interchangeable campaigns with statistical power analysis. LTFF's interest in 'AI governance via technical infrastructure' fits: Computronium provides the evaluation framework for assessing AI system claims rigorously.",
   "conditions": [
     "Connect to concrete AI safety questions: e.g., 'does this architecture generalize?', 'what are its failure modes?'",
     "Partner with alignment researchers for safety-relevant experiment campaigns",
@@ -12,13 +12,13 @@
   "evidence": [
     "Verification taxonomy: L1 analytical, L2 machine-checked, L3 certified numerical, L4 sampled numerical, L5 empirical",
     "Experiment kernel: 11 stages, 8 policies, 48 objectives, Pareto, statistical power (63 seeds/group for d=0.5)",
-    "6-axis ontology: Substrate\u00d7Geometry\u00d7StateDyn\u00d7Plasticity\u00d7Credit\u00d7Update \u2014 systematic search space",
+    "6-axis ontology: Substrate×Geometry×StateDyn×Plasticity×Credit×Update — systematic search space",
     "Substrate models: digital, memristive, neuromorphic, photonic, quantum, noisy/sparse/ternary",
     "Dynamics: EnergyMinimization, Lyapunov, SpectralRadius, SettlingTime, BasinStability, FreeEnergy",
     "CI enforcement: banned overclaim phrases, claim-level verification tracking"
   ],
   "gaps": [
-    "General ML infrastructure \u2014 not AI-safety-specific",
+    "General ML infrastructure — not AI-safety-specific",
     "No alignment-relevant experiment campaigns run yet",
     "Physical hardware validation future work",
     "Verification library not packaged separately"
@@ -45,7 +45,7 @@
       "durationMonths": 4
     }
   ],
-  "progress": "discovered",
+  "progress": "drafting",
   "created": "2026-11-01",
-  "updated": "2026-11-01"
+  "updated": "2026-11-06"
 }

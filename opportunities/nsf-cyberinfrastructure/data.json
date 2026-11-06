@@ -8,5 +8,64 @@
   "currency": "USD",
   "url": "https://www.nsf.gov/cise/ccf/cssi.jsp",
   "created": "2026-11-01",
-  "updated": "2026-11-02"
+  "updated": "2026-11-06",
+  "schemaVersion": 2,
+  "funderProfile": {
+    "id": "nsf-cssi",
+    "name": "NSF CSSI",
+    "priorities": ["cyberinfrastructure", "scientific-software", "data-intensive-science", "hpc", "reproducibility", "community-infrastructure", "workforce-development"],
+    "reviewCriteria": [
+      { "criterion": "Intellectual merit", "weight": 0.35 },
+      { "criterion": "Broader impacts", "weight": 0.3 },
+      { "criterion": "Community need & sustainability", "weight": 0.2 },
+      { "criterion": "Team capability", "weight": 0.15 }
+    ],
+    "eligibility": {
+      "entityRequired": true,
+      "usEntityRequired": true,
+      "smallBusiness": false,
+      "individualsAllowed": false,
+      "countries": ["US"],
+      "licenseRequirement": "Open source required"
+    },
+    "budgetCategories": [
+      { "category": "Personnel", "maxPercent": 65, "required": true },
+      { "category": "Equipment", "maxPercent": 25 },
+      { "category": "Travel", "maxPercent": 10 },
+      { "category": "Subcontracting", "maxPercent": 33 }
+    ],
+    "deliverables": [
+      { "type": "Software", "required": true, "description": "Open source, sustained maintenance" },
+      { "type": "Documentation", "required": true },
+      { "type": "Community plan", "required": true },
+      { "type": "Final report", "required": true }
+    ],
+    "timeline": {
+      "reviewPeriodDays": 120,
+      "contractToStartDays": 60,
+      "reportingCadence": "annual",
+      "maxDurationMonths": 36
+    }
+  },
+  "strategicFitTags": [
+    "scientific-software",
+    "cyberinfrastructure",
+    "hpc",
+    "reproducibility",
+    "community-infrastructure",
+    "workforce-development",
+    "open-source-sustainability"
+  ],
+  "applicationTemplate": {
+    "sections": [
+      { "name": "Project Summary", "maxWords": 500, "required": true },
+      { "name": "Cyberinfrastructure Need", "maxWords": 2000, "required": true },
+      { "name": "Technical Approach", "maxWords": 5000, "required": true },
+      { "name": "Community & Sustainability Plan", "maxWords": 2000, "required": true },
+      { "name": "Workforce Development Plan", "maxWords": 1500, "required": true },
+      { "name": "Budget", "format": "itemized-nsf", "required": true },
+      { "name": "Team Biosketches", "required": true }
+    ],
+    "attachments": ["letters-of-support", "cla", "data-management-plan"]
+  }
 }

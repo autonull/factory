@@ -3,11 +3,9 @@
   "project": "notention9",
   "opportunity": "mozilla-open-source-support",
   "strength": 0.7,
-  "justification": "Notention aligns with Mozilla's privacy, local-first, and decentralized web values. It's a semantic knowledge network with local-first PWA architecture, Nostr transport, and encrypted chat. Privacy-by-default network gate and capability-scoped agents ensure secure decentralized coordination.",
+  "justification": "Notention provides local-first semantic knowledge network with privacy-by-default architecture: Nostr transport (decentralized, censorship-resistant), encrypted DMs (NIP-44), capability-scoped agents (browser/file/API access controlled at runtime), network gate (privacy-by-default with configurable exposure). Meshtastic/LoRa for off-grid mesh. Local-first PWA works fully offline. MIT licensed, open governance. Aligns with Mozilla's privacy, local-first, and community health values.",
   "conditions": [
-    "Emphasize Mozilla mission alignment: privacy, user sovereignty, open protocols",
-    "Demonstrate Nostr ecosystem contribution (NIP proposals, interop)",
-    "Show community health: contributors, issue response, release cadence"
+    "[\"Mozilla MOSS requires demonstrated community health metrics\", \"Accessibility compliance for UI\", \"EU entity/partner for NGI Zero overlap\"]"
   ],
   "evidence": [
     "@notention/core: privacy gates, Nostr transport, encrypted DMs, capability flags",
@@ -44,7 +42,7 @@
       "durationMonths": 3
     }
   ],
-  "progress": "discovered",
+  "progress": "drafting",
   "created": "2026-11-01",
-  "updated": "2026-11-01"
+  "updated": "2026-11-06"
 }

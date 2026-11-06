@@ -1,10 +1,71 @@
 {
   "id": "opencode-spacegraph",
   "name": "OpenCode (SpaceGraph Fork)",
-  "description": "Our SpaceGraph-integrated fork of OpenCode — open-source AI coding agent with session-graph visualization, semantic zoom, 5 investigative selectors, hybrid transcript+graph UX, and framework-agnostic renderer contract",
+  "description": "SpaceGraphJS-integrated fork of OpenCode — open-source AI coding agent where every session becomes a navigable graph with semantic zoom, 5 investigative selectors, hybrid transcript+graph UX, and a framework-agnostic renderer contract (CONTRACT_VERSION=3). Pure graph model (123 tests), 3 renderer backends (SpaceGraph 2D/3D, Cytoscape, SVG), deterministic layout, hybrid split-view mode, turn-map overlay, permalinks. Not an upstream feature — experimental fork proving the hypothesis: spatial navigation beats linear transcripts for complex agent sessions.",
   "repo": "/home/claw/agent/repos/opencode_spacegraph",
   "maturity": "active",
-  "tags": ["ai-agent", "coding-assistant", "typescript", "bun", "developer-tools", "graph-visualization", "spatial-interface"],
+  "tags": ["ai-agent", "coding-assistant", "typescript", "bun", "developer-tools", "graph-visualization", "spatial-interface", "auditable-ai"],
   "created": "2026-11-01",
-  "updated": "2026-11-02"
+  "updated": "2026-11-06",
+  "schemaVersion": 2,
+  "techStack": {
+    "languages": ["TypeScript"],
+    "frameworks": ["Bun", "SpaceGraphJS"],
+    "runtime": { "bun": "1.1", "node": "22" },
+    "deployment": ["local", "cli"],
+    "build": ["bun", "tsc", "vitest"]
+  },
+  "differentiators": [
+    {
+      "claim": "SpaceGraphJS integration: semantic zoom, 5 investigative selectors, hybrid transcript+graph UX (CONTRACT_VERSION=3)",
+      "evidenceClass": "measured",
+      "evidenceRef": "packages/spacegraph-integration/, CONTRACT_VERSION=3",
+      "since": "2026-11-06"
+    },
+    {
+      "claim": "Two built-in agents: `build` (full-access) and `plan` (read-only); `general` subagent for complex searches",
+      "evidenceClass": "measured",
+      "evidenceRef": "src/agents/build.ts, src/agents/plan.ts, src/agents/general.ts",
+      "since": "2026-11-01"
+    },
+    {
+      "claim": "`pnpm core:no-lm` guard — CI-enforced, blocks LM imports in deterministic core (key safety differentiator)",
+      "evidenceClass": "measured",
+      "evidenceRef": "package.json:scripts.core:no-lm, ci/no-lm.yml",
+      "since": "2026-11-01"
+    },
+    {
+      "claim": "Event-sourced session model with turn diffs, tool provenance, subagent delegation",
+      "evidenceClass": "measured",
+      "evidenceRef": "src/session/, src/provenance/",
+      "since": "2026-11-01"
+    },
+    {
+      "claim": "Pure graph model: 123 unit tests, fixture-driven; 3 renderer backends (SpaceGraph 2D/3D, Cytoscape, SVG)",
+      "evidenceClass": "measured",
+      "evidenceRef": "packages/graph-model/, tests/graph-model.test.ts",
+      "since": "2026-11-06"
+    },
+    {
+      "claim": "Deterministic append-only layout; hybrid split-view mode; turn-map overlay (mod+alt+t); permalinks (#graph:<nodeID>)",
+      "evidenceClass": "measured",
+      "evidenceRef": "packages/renderer-core/src/layout.ts, packages/ui/src/turn-map.ts",
+      "since": "2026-11-06"
+    },
+    {
+      "claim": "Scientific hypothesis with stop rule: if graph doesn't beat transcript on 5 investigative tasks (n≥5 counterbalanced), stop feature work, publish finding, keep library as deliverable",
+      "evidenceClass": "hypothesized",
+      "evidenceRef": "docs/SPACEGRAPH.md:T2.2, evidence-gap",
+      "since": "2026-11-06"
+    },
+    {
+      "claim": "Upstream contribution ladder: 4 rungs (pure model → host UI → app wiring → hybrid affordance); blocker: library packages must be published to npm",
+      "evidenceClass": "asserted",
+      "evidenceRef": "docs/SPACEGRAPH.md:contribution-ladder",
+      "since": "2026-11-06"
+    }
+  ],
+  "dependsOn": ["spacegraphjs7"],
+  "dependedBy": [],
+  "compatibleWith": ["senars12", "notention9", "sumonix"]
 }

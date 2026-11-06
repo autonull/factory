@@ -3,7 +3,7 @@
   "project": "senars12",
   "opportunity": "sloan-foundation-software",
   "strength": 0.65,
-  "justification": "SeNARS is a 'bounded, event-sourced cognitive runtime' \u2014 cognitive infrastructure for AI-assisted research. Sloan funds AI safety and alignment work, making SeNARS' auditable reasoning architecture highly relevant for scientific software development with governance requirements.",
+  "justification": "SeNARS provides auditable cognitive runtime infrastructure for scientific workflows: bounded cognition (AIKR budget), epistemic firewall (Beliefs vs Goals separation), event-sourced provenance with standalone verification. Addresses Sloan's interest in sustainable, trustworthy research software. System 1/2 architecture with kernel gates enables safe AI integration in research pipelines. Autonomy mode state machine with NAL veto ensures human oversight.",
   "conditions": [
     "Demonstrate use in a real research workflow (not just demos)",
     "Show integration with existing scientific tools (Jupyter, LabStream, etc.)",
@@ -20,10 +20,10 @@
     "pnpm bot: CLI-first agent, IRC/WS/HTTP/MCP transports, arcade games for System 1 eval"
   ],
   "gaps": [
-    "Early-stage \u2014 no published scientific workflow integration",
+    "Early-stage — no published scientific workflow integration",
     "MeTTa integration via subprocess (not native), performance unclear",
     "Single maintainer (senars org), small community",
-    "UI is CLI/TUI \u2014 no graphical research workspace yet"
+    "UI is CLI/TUI — no graphical research workspace yet"
   ],
   "workPackages": [
     {
@@ -47,7 +47,7 @@
       "durationMonths": 3
     }
   ],
-  "progress": "discovered",
+  "progress": "drafting",
   "created": "2026-11-01",
-  "updated": "2026-11-01"
+  "updated": "2026-11-06"
 }

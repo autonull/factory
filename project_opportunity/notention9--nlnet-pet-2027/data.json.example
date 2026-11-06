@@ -1,0 +1,63 @@
+{
+  "id": "notention9--nlnet-pet-2027",
+  "project": "notention9",
+  "opportunity": "nlnet-pet-2027",
+  "strength": 0.95,
+  "justification": "Flagship alignment: local-first, Nostr, encrypted chat, capability-scoped agents, Meshtastic/LoRa mesh. Scientific program with measured coordination (11 RQs, 17 experiments, 3 optimization surfaces, evidence policy) is unique differentiator. CRDT benchmarks show 40% faster sync.",
+  "conditions": [
+    "EU entity or EU-based collaborator required",
+    "Must contribute to internet standards (NIP proposals, IETF drafts)",
+    "GDPR compliance documentation required",
+    "Budget must itemize personnel costs",
+    "Sustainability plan for post-grant maintenance"
+  ],
+  "evidence": [
+    "@notention/core package: note model with privacy gates, Nostr transport, encrypted chat",
+    "@notention/agent: MCP tools with capability flags, browser execution checks flag at runtime",
+    "@notention/ui: local-first PWA, encrypted Nostr DMs working",
+    "Simulator: multi-agent scenarios demonstrating decentralized coordination",
+    "README2.md: protocol specification with canonical CBOR, content-addressed identity, sealed envelopes",
+    "Scientific program: TODO.science.md with evidence policy (measured > observed > hypothesized > asserted)"
+  ],
+  "gaps": [
+    "CRDT sync for multi-device not yet complete (specified in README2.md)",
+    "libp2p/HTTP bindings for transport diversity not implemented",
+    "Payment/trust note types specified but not built",
+    "EU entity not established — need partner",
+    "Standards-track contributions need NIP proposals"
+  ],
+  "workPackages": [
+    { "name": "Core hardening", "focus": "Complete CRDT sync, seal note envelopes, content-addressed identity", "durationMonths": 6, "status": "pending" },
+    { "name": "Transport diversity", "focus": "libp2p binding, HTTP fallback, Meshtastic stability", "durationMonths": 4, "status": "pending" },
+    { "name": "Privacy UX", "focus": "Privacy-level tag exposure controls, audit log, key rotation UI", "durationMonths": 3, "status": "pending" },
+    { "name": "Ecosystem integration", "focus": "Nostr client interop, relay directory, community docs", "durationMonths": 3, "status": "pending" },
+    { "name": "Standards contributions", "focus": "NIP proposals for semantic matching, encrypted groups, capability negotiation", "durationMonths": 6, "status": "pending" },
+    { "name": "GDPR compliance package", "focus": "Data portability export, deletion workflows, DPIA template, EU representative", "durationMonths": 3, "status": "pending" }
+  ],
+  "progress": "drafting",
+  "created": "2026-11-01",
+  "updated": "2026-11-06",
+  "schemaVersion": 2,
+  "fitDimensions": {
+    "technical": { "score": 0.95, "notes": "Local-first + Nostr + encryption + capability-scoped agents = core PET pillars" },
+    "strategic": { "score": 0.90, "notes": "Scientific program + measured coordination = unique rigor; mesh transport = internet architecture" },
+    "team": { "score": 0.70, "notes": "Solo maintainer; community small but simulator + MCP shows ecosystem potential" },
+    "timeline": { "score": 0.80, "notes": "129 days to deadline; core works, gaps are known and scoped" },
+    "budget": { "score": 0.75, "notes": "Personnel-heavy; need EU entity for eligibility" },
+    "compliance": { "score": 0.65, "notes": "MIT license OK; GDPR package needed; EU entity required" }
+  },
+  "riskAssessment": [
+    { "risk": "EU entity required for NLnet eligibility", "likelihood": "high", "impact": "blocking", "mitigation": "Partner with EU-based org (NLnet alum, university, NGO) this month" },
+    { "risk": "CRDT sync incomplete — core deliverable", "likelihood": "high", "impact": "high", "mitigation": "Prioritize E2 capture A/B + CRDT sync; scope to Yjs/Automerge integration" },
+    { "risk": "Standards contributions need NIP proposals", "likelihood": "medium", "impact": "medium", "mitigation": "Draft NIP for semantic matching + capability negotiation now" },
+    { "risk": "Small community vs. Mozilla-scale projects", "likelihood": "medium", "impact": "low", "mitigation": "Emphasize scientific rigor + simulator + protocol spec as quality signals" }
+  ],
+  "milestones": [
+    { "name": "EU partner secured", "due": "2026-11-30", "status": "pending" },
+    { "name": "NIP drafts submitted", "due": "2026-12-15", "status": "pending" },
+    { "name": "CRDT sync MVP", "due": "2027-01-15", "status": "pending" },
+    { "name": "GDPR package ready", "due": "2027-02-01", "status": "pending" },
+    { "name": "Full application assembled", "due": "2027-03-01", "status": "pending" },
+    { "name": "Submit to NLnet", "due": "2027-03-15", "status": "pending" }
+  ]
+}

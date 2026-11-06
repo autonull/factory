@@ -3,7 +3,7 @@
   "project": "notention9",
   "opportunity": "open-philanthropy-ai-safety",
   "strength": 0.7,
-  "justification": "Notion provides capability control at the system architecture level through semantic note properties and Nostr-mesh transport. Features include structured note properties, encrypted communication, and capability-scoped agents that enable decentralized coordination without platform gatekeepers. Complements AI safety approaches through structured intent matching and privacy-preserving automation.",
+  "justification": "Notention provides capability control at system architecture level for safe multi-agent coordination. Semantic matching constrains interactions to shared intent. Nostr transport enables decentralized coordination. Capability flags enforce least-privilege at runtime. Network gate enforces privacy-by-default. Aligns with OpenPhil's interest in AI governance and coordination safety.",
   "conditions": [
     "Frame as capability control infrastructure, not alignment solution",
     "Demonstrate composition: SeNARS (alignment) + Notention (capability control) = defense in depth",
@@ -16,9 +16,9 @@
     "README2.md: protocol spec with sealed envelopes, capability negotiation, transition notes"
   ],
   "gaps": [
-    "Capability flags are advisory \u2014 not enforced by OS/sandbox",
+    "Capability flags are advisory — not enforced by OS/sandbox",
     "No formal capability calculus or composition theory",
-    "Browser automation via Playwright \u2014 full browser access if flag enabled",
+    "Browser automation via Playwright — full browser access if flag enabled",
     "Small community, limited adoption"
   ],
   "workPackages": [
@@ -38,7 +38,7 @@
       "durationMonths": 6
     }
   ],
-  "progress": "discovered",
+  "progress": "drafting",
   "created": "2026-11-01",
-  "updated": "2026-11-01"
+  "updated": "2026-11-06"
 }

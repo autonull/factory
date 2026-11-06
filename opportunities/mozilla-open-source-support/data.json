@@ -8,5 +8,67 @@
   "currency": "USD",
   "url": "https://foundation.mozilla.org/en/what-we-fund/moss/",
   "created": "2026-11-01",
-  "updated": "2026-11-02"
+  "updated": "2026-11-06",
+  "schemaVersion": 2,
+  "funderProfile": {
+    "id": "mozilla",
+    "name": "Mozilla Foundation",
+    "priorities": ["local-first", "privacy-by-default", "open-protocols", "community-health", "developer-tools", "ai-transparency", "web-standards"],
+    "reviewCriteria": [
+      { "criterion": "Mission alignment", "weight": 0.3 },
+      { "criterion": "Technical merit", "weight": 0.25 },
+      { "criterion": "Community health", "weight": 0.2 },
+      { "criterion": "Sustainability", "weight": 0.15 },
+      { "criterion": "Diversity & inclusion", "weight": 0.1 }
+    ],
+    "eligibility": {
+      "entityRequired": false,
+      "individualsAllowed": true,
+      "countries": ["global"],
+      "licenseRequirement": "MPL-2.0 preferred, MIT/BSD/Apache acceptable"
+    },
+    "budgetCategories": [
+      { "category": "Personnel", "maxPercent": 80 },
+      { "category": "Contractor", "maxPercent": 40 },
+      { "category": "Travel", "maxPercent": 10 },
+      { "category": "Equipment", "maxPercent": 15 }
+    ],
+    "deliverables": [
+      { "type": "Code", "required": true },
+      { "type": "Documentation", "required": true },
+      { "type": "Community health metrics", "required": true },
+      { "type": "Final report", "required": true }
+    ],
+    "timeline": {
+      "reviewPeriodDays": 60,
+      "contractToStartDays": 30,
+      "reportingCadence": "quarterly",
+      "maxDurationMonths": 12
+    }
+  },
+  "strategicFitTags": [
+    "local-first",
+    "privacy-by-default",
+    "open-protocols",
+    "developer-tools",
+    "ai-transparency",
+    "auditable-ai",
+    "spatial-interface",
+    "community-health",
+    "offline-capable"
+  ],
+  "applicationTemplate": {
+    "sections": [
+      { "name": "Project Summary", "maxWords": 300, "required": true },
+      { "name": "Mission Alignment", "maxWords": 1000, "required": true },
+      { "name": "Technical Description", "maxWords": 2000, "required": true },
+      { "name": "Community Health", "maxWords": 1000, "required": true },
+      { "name": "Work Plan", "maxWords": 1500, "required": true },
+      { "name": "Budget", "required": true },
+      { "name": "Sustainability Plan", "maxWords": 1000, "required": true },
+      { "name": "Diversity & Inclusion Statement", "required": true },
+      { "name": "Code of Conduct", "required": true }
+    ],
+    "attachments": ["cla", "governance-doc", "community-metrics"]
+  }
 }

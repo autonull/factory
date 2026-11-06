@@ -1,0 +1,77 @@
+{
+  "id": "sumonix",
+  "name": "Sumonix",
+  "description": "Semantic OS: NixOS configurations, nixpkgs derivations, CI pipelines, and runtime telemetry contribute facts to a SUMO-native knowledge base. Forward-chaining engine derives transitive closures (dependencies, vulnerabilities, capabilities). Policies are Horn rules; violations halt the build with an independently re-checkable proof. 26 application bootstraps (B1–B26) covering supply chain security, compliance, infrastructure, and AI governance. V3 shipping: policy gate with proof-of-violation + relaxation menu. Pure Nix, LGPL-2.1.",
+  "repo": "/home/claw/agent/repos/sumonix",
+  "maturity": "active",
+  "tags": ["nix", "nixos", "knowledge-graph", "reasoning", "datalog", "sumo", "policy-engine", "security", "supply-chain", "compliance", "ai-governance", "reproducible-builds"],
+  "created": "2026-11-06",
+  "updated": "2026-11-06",
+  "schemaVersion": 2,
+  "techStack": {
+    "languages": ["Nix", "KIF", "Shell"],
+    "frameworks": ["NixOS", "nixpkgs", "SUMO ontology"],
+    "runtime": { "nix": "2.35.4", "mlnix": "latest" },
+    "deployment": ["local", "nixos", "ci"],
+    "build": ["nix", "mlnix", "shellcheck"]
+  },
+  "differentiators": [
+    {
+      "claim": "10-layer architecture: each layer independently verifiable, zero shared code between engine and proof checker",
+      "evidenceClass": "measured",
+      "evidenceRef": "org/check.nix, proof.nix, proof-check.nix",
+      "since": "2026-11-06"
+    },
+    {
+      "claim": "Policy gate with proof-of-violation: build fails with machine-checkable proof tree; independent re-checker (proof-check.nix) shares ZERO code",
+      "evidenceClass": "measured",
+      "evidenceRef": "build-gate.nix, proof-check.nix",
+      "since": "2026-11-06"
+    },
+    {
+      "claim": "Relaxation menu: single flips, size-2 flips, minimal supports for passing goals — transparent exception handling",
+      "evidenceClass": "measured",
+      "evidenceRef": "relax.nix",
+      "since": "2026-11-06"
+    },
+    {
+      "claim": "26 application bootstraps (B1–B26): supply chain, compliance, AI governance, research infrastructure",
+      "evidenceClass": "hypothesized",
+      "evidenceRef": "docs/pick-your-ai-os.md, applications/",
+      "since": "2026-11-06"
+    },
+    {
+      "claim": "NixOS equivalence table: every NixOS property mapped to Sumonix equivalent (configuration.nix→taxonomy, flake.lock→PINS, etc.)",
+      "evidenceClass": "measured",
+      "evidenceRef": "docs/pick-your-ai-os.md",
+      "since": "2026-11-06"
+    },
+    {
+      "claim": "SUMO synthesis: reads SUMO declarations → WRITES Horn rules (166 rules, no hand-curation)",
+      "evidenceClass": "measured",
+      "evidenceRef": "synthesize.nix",
+      "since": "2026-11-06"
+    },
+    {
+      "claim": "Stratifier: predicate dependency graph, rejects negative cycles with reasons, assigns strata",
+      "evidenceClass": "measured",
+      "evidenceRef": "stratify.nix",
+      "since": "2026-11-06"
+    },
+    {
+      "claim": "Byte-identical output on mlnix and Nix 2.35.4 — reproducible evaluation",
+      "evidenceClass": "measured",
+      "evidenceRef": "tests/org.nix",
+      "since": "2026-11-06"
+    },
+    {
+      "claim": "LGPL-2.1 license may limit some commercial/SBIR paths",
+      "evidenceClass": "observed",
+      "evidenceRef": "flake.nix, COPYING",
+      "since": "2026-11-06"
+    }
+  ],
+  "dependsOn": [],
+  "dependedBy": [],
+  "compatibleWith": ["computronium", "notention9", "senars12", "trikeshed"]
+}

@@ -2,13 +2,10 @@
   "id": "notention9--nsf-americas-seed-fund",
   "project": "notention9",
   "opportunity": "nsf-americas-seed-fund",
-  "strength": 0.9,
-  "justification": "NSF SBIR/STTR seeks 'high-risk, high-reward technology' with 'technological innovation + commercial potential + broader impacts'. Notention provides decentralized semantic coordination infrastructure with local-first architecture, Nostr transport, and encrypted communication channels. The platform enables capability control at the system architecture level through structured note properties and Nostr-mesh transport.",
+  "strength": 0.85,
+  "justification": "Notention's decentralized semantic coordination network addresses NSF SBIR's focus on innovative technology with commercial potential. Protocol spec (README2.md) with canonical CBOR, content-addressed identity, sealed envelopes provides IP foundation. Nostr transport + Meshtastic enables off-grid markets. Capability-scoped agents create enterprise SaaS moat (hosted offering, compliance features). Simulator demonstrates multi-agent coordination at scale.",
   "conditions": [
-    "Submit Project Suitability Assessment ASAP \u2014 1-2 month turnaround",
-    "Commercialization plan: target market, IP strategy, go-to-market",
-    "Broader impacts: articulate privacy, decentralization, open-source benefits",
-    "Budget itemization: personnel, equipment, travel, other direct, indirect (up to 30%)"
+    "[\"NSF SBIR requires Project Suitability Assessment\", \"US small business entity required\", \"Commercialization plan with IP strategy (MIT licensed → value capture via hosted/compliance/dual-license)\", \"Phase I feasibility: demonstrate core protocol + 1 vertical\"]"
   ],
   "evidence": [
     "@notention/core: semantic kernel (facts/constraints/attestations/transitions), matching, ontology, Nostr",
@@ -18,9 +15,9 @@
     "Simulator: multi-agent scenarios, emergent coordination"
   ],
   "gaps": [
-    "Early-stage commercial traction \u2014 need pilot customers",
-    "IP strategy: MIT licensed \u2014 how to capture value? (services, hosting, enterprise features)",
-    "Team: primarily technical \u2014 may need business co-founder for SBIR",
+    "Early-stage commercial traction — need pilot customers",
+    "IP strategy: MIT licensed — how to capture value? (services, hosting, enterprise features)",
+    "Team: primarily technical — may need business co-founder for SBIR",
     "CRDT sync, libp2p bindings not complete (affects multi-device enterprise)"
   ],
   "workPackages": [
@@ -45,7 +42,7 @@
       "durationMonths": 1
     }
   ],
-  "progress": "discovered",
+  "progress": "drafting",
   "created": "2026-11-01",
-  "updated": "2026-11-01"
+  "updated": "2026-11-06"
 }

@@ -6,5 +6,54 @@
   "maturity": "prototype",
   "tags": ["kotlin", "text-analysis", "rte", "content-addressed", "causal-reasoning", "agent-isolation"],
   "created": "2022-10-02",
-  "updated": "2026-11-02"
+  "updated": "2026-11-06",
+  "schemaVersion": 2,
+  "techStack": {
+    "languages": ["Kotlin"],
+    "frameworks": ["Kotlin Multiplatform", "Gradle", "GraalVM"],
+    "runtime": { "jdk": "25", "graalvm": "23" },
+    "deployment": ["local", "native", "jvm"],
+    "build": ["gradle", "kotlinc", "ktlint"]
+  },
+  "differentiators": [
+    {
+      "claim": "Kotlin Multiplatform (JDK 25, GraalVM), Rete production-rule engine, content-addressed storage (WAL + copy-on-write B+tree)",
+      "evidenceClass": "measured",
+      "evidenceRef": "build.gradle.kts, src/main/kotlin/storage/, src/main/kotlin/rete/",
+      "since": "2026-02-15"
+    },
+    {
+      "claim": "Agent isolation harness: revocable guest processes, model council seats with identity preservation/refusal tracking",
+      "evidenceClass": "measured",
+      "evidenceRef": "src/main/kotlin/agent/harness.kt, src/main/kotlin/agent/council.kt",
+      "since": "2026-06-10"
+    },
+    {
+      "claim": "Ouroboros daemon: content-addressed peer-replicable history, hot-swapping code while running",
+      "evidenceClass": "measured",
+      "evidenceRef": "src/main/kotlin/daemon/Ouroboros.kt",
+      "since": "2026-08-20"
+    },
+    {
+      "claim": "Test suite rebuilt: ~20 tests (Feb 2026) → ~4,400 tests (Oct 2026) — impressive rigor",
+      "evidenceClass": "measured",
+      "evidenceRef": "build.gradle.kts:test, src/test/",
+      "since": "2026-10-15"
+    },
+    {
+      "claim": "Userspace Btrfs operations, MLIR integration, QUIC 1.0 loss recovery (RFC 9002)",
+      "evidenceClass": "measured",
+      "evidenceRef": "src/main/kotlin/fs/btrfs.kt, src/main/kotlin/mlir/, src/main/kotlin/net/quic.kt",
+      "since": "2026-09-01"
+    },
+    {
+      "claim": "One edge: NLnet PET (0.75, discovered) — framed as local-first causal text analysis platform",
+      "evidenceClass": "observed",
+      "evidenceRef": "project_opportunity/trikeshed--nlnet-pet-2027/data.json",
+      "since": "2026-11-06"
+    }
+  ],
+  "dependsOn": [],
+  "dependedBy": [],
+  "compatibleWith": ["notention9", "sumonix", "spacegraphjs7"]
 }

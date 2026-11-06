@@ -1,0 +1,16 @@
+{
+  "id": "sumonix--mozilla-open-source-support",
+  "project": "sumonix",
+  "opportunity": "mozilla-open-source-support",
+  "strength": 0.8,
+  "justification": "Sumonix provides local-first, privacy-respecting tooling directly applicable to Mozilla's workflows: Git hygiene (B15), CI pipeline optimizer (B13), env validator (B14), lockfile+OSV vulnerability scanning (B6), license compliance (B7), Git+CODEOWNERS ownership policy (B10). All 26 bootstraps produce independently verifiable proof artifacts — no telemetry required. Pure Nix implementation aligns with Mozilla's local-first values.",
+  "conditions": [
+    "[\"Mozilla MOSS requires demonstrated community health metrics\", \"Accessibility compliance for any UI components\", \"Security audit for supply chain tooling\"]"
+  ],
+  "evidence": null,
+  "gaps": null,
+  "workPackages": null,
+  "progress": "drafting",
+  "created": "2026-11-06",
+  "updated": "2026-11-06"
+}

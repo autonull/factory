@@ -3,7 +3,7 @@
   "project": "computronium",
   "opportunity": "nsf-americas-seed-fund",
   "strength": 0.5,
-  "justification": "Moderate fit. Computronium's energy-aware ML research could support energy applications (grid, materials, optimization) but lacks formal academic partnerships and broader impacts development needed for NSF seed funding.",
+  "justification": "Computronium's energy-constrained ML research and physics-constrained experiment platform could address NSF SBIR's focus on innovative technology with commercial potential. 6-axis ontology and substrate models provide IP foundation. However, no US entity established, commercialization pathway unclear, and Project Suitability Assessment not started. This edge is speculative and needs significant groundwork.",
   "conditions": [
     "Define concrete energy-sector product (not just framework)",
     "Identify energy-sector pilot customer (utility, grid operator, energy storage co)",
@@ -22,7 +22,7 @@
   "workPackages": [
     {
       "name": "Energy product definition",
-      "focus": "Define Computronium Grid / Computronium Materials \u2014 specific product, not framework",
+      "focus": "Define Computronium Grid / Computronium Materials — specific product, not framework",
       "durationMonths": 2
     },
     {
@@ -31,7 +31,7 @@
       "durationMonths": 4
     }
   ],
-  "progress": "discovered",
+  "progress": "drafting",
   "created": "2026-11-01",
-  "updated": "2026-11-01"
+  "updated": "2026-11-06"
 }

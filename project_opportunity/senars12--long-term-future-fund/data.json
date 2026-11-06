@@ -3,7 +3,7 @@
   "project": "senars12",
   "opportunity": "long-term-future-fund",
   "strength": 0.9,
-  "justification": "LTFF funds existential risk reduction, especially AI alignment. SeNARS is a bounded cognitive runtime addressing core alignment problems: (1) Epistemic firewall \u2014 structural and type-level separation between Beliefs (epistemic truth via NAL/MeTTa) and Goals (teleological desire). Reward signals *cannot* mutate Truth.frequency/confidence (RewardGate). The AIKR budget gate ensures graceful degradation under resource pressure.",
+  "justification": "LTFF funds existential risk reduction, especially AI alignment. SeNARS is a bounded cognitive runtime addressing core alignment problems with a systems approach: (1) Interpretability: NAL/MeTTa symbolic reasoning is inherently inspectable — every derivation carries a trace, standalone verifier () checks it independently. (2) Corrigibility: Kernel gates mediate all state mutations; Autonomy mode state machine (5 levels) with NAL veto registry ensures human oversight. (3) Robustness: Symbolic reasoning doesn't hallucinate; truth-value algebra provides calibrated uncertainty. (4) Edge deployment: AIKR (bounded cognition) with explicit resource budgets (cycles, depth, LLM calls, memoryOps) enables safe operation on constrained devices. (5) Event-sourced provenance — full audit trail for any deployment. (6) Epistemic firewall prevents reward hacking. This is a bounded, auditable, corrigible cognitive architecture — directly targeting LTFF's alignment priorities.",
   "conditions": [
     "Concrete risk model: which failure modes does this prevent, which not?",
     "Measurable milestones: verification coverage, red-team results, scaling laws",
@@ -12,17 +12,17 @@
   ],
   "evidence": [
     "System 2: NAL inference (deduction/induction/abduction) + MeTTa exact computation (e-graphs, rewriting, dependent types)",
-    "Kernel gates: Perception/Action/Reward/Budget \u2014 RewardGate rejects Truth mutation (epistemic firewall)",
+    "Kernel gates: Perception/Action/Reward/Budget — RewardGate rejects Truth mutation (epistemic firewall)",
     "Event log: append-only, DerivationRecorder, evidenceLineage, independence flags",
     "verifyRecord: standalone, zero-engine-deps, transcribed truth table, CI drift test",
     "BudgetGate: 4 dimensions, TerminationReason enums (cycle-budget, depth-budget, llm-budget, deadline, backpressure)",
-    "Source quality: PRIMARY 0.9 \u2192 LLM_PRIOR 0.5, reputation clamping (floor 0.5)",
-    "Autonomy modes: observe-only \u2192 propose-only \u2192 sandbox-execute \u2192 low-risk-auto-merge \u2192 human-approved-production"
+    "Source quality: PRIMARY 0.9 → LLM_PRIOR 0.5, reputation clamping (floor 0.5)",
+    "Autonomy modes: observe-only → propose-only → sandbox-execute → low-risk-auto-merge → human-approved-production"
   ],
   "gaps": [
-    "MeTTa subprocess gap \u2014 verification path not native",
+    "MeTTa subprocess gap — verification path not native",
     "No peer-reviewed publication on alignment properties",
-    "Scaling untested \u2014 current demos small",
+    "Scaling untested — current demos small",
     "Red-team evaluation pending"
   ],
   "workPackages": [
@@ -47,7 +47,7 @@
       "durationMonths": 6
     }
   ],
-  "progress": "discovered",
+  "progress": "drafting",
   "created": "2026-11-01",
-  "updated": "2026-11-01"
+  "updated": "2026-11-06"
 }

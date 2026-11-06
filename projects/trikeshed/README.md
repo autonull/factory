@@ -14,3 +14,4 @@ Causal analytical text ingest with Rete rule engines, content-addressed storage,
 - 2026-11-02: Test suite rebuilt from ~20 @Test cases in Feb 2026 to ~4,400 in Oct 2026.
 - 2026-11-02: Council seat model deliberation with identity preservation and refusal tracking.
 - 2026-11-02: Oroboros daemon history absorption and hot-swapping while running.
+- 2026-11-06: Recent work: MinGW support added, CRC32C CPU instruction integration (SSE4.2 x86_64 / CRC extension arm64), MLIR-native executable (`mlirMain`) for mlnix dialects on macOS, native LZ4/LZO targets, QUIC 1.0 loss recovery (RFC 9002) in SCTP. Kotlin/Native and MLIR integration advancing.

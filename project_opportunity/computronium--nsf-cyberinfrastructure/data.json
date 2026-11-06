@@ -3,12 +3,9 @@
   "project": "computronium",
   "opportunity": "nsf-cyberinfrastructure",
   "strength": 0.85,
-  "justification": "NSF CSSI seeks 'cyberinfrastructure for sustained scientific innovation'. Computronium is a composable ML/physics/hardware experimental platform that *is* cyberinfrastructure for energy-aware computing research. Strong alignment with scientific program, verification taxonomy, and systematic exploration capabilities.",
+  "justification": "Computronium provides cyberinfrastructure for physics-constrained ML research: composable experiment kernel (RunSpec, 11 stages, 8 policies, 48 objectives), verification taxonomy (L1-L5, CI enforcement), 6-axis ontology (substrate, dynamics, architecture, data, task, optimization), and substrate models (digital, memristive, neuromorphic, photonic, quantum). Addresses NSF CSSI's focus on reusable scientific software infrastructure with sustainability plan.",
   "conditions": [
-    "Multi-institution collaboration preferred \u2014 need academic partners (neuroscience, physics, EE)",
-    "Broader impacts: education, workforce development, diversity in computing",
-    "Sustainability plan beyond grant: governance, community, maintenance",
-    "Data management plan: evidence store schema, reproducibility artifacts"
+    "[\"NSF CSSI requires multi-institution collaboration\", \"Science project deployment required (not just infrastructure)\", \"Sustainability plan: governance, maintenance, community\"]"
   ],
   "evidence": [
     "computronium/experiment: RunSpec, stages, policies, objectives, Pareto, DuckDB, schema versioning",
@@ -19,7 +16,7 @@
     "docs/: self-contained site, zoomable architecture map, cheatsheet"
   ],
   "gaps": [
-    "No formal academic partners yet \u2014 need Co-PIs from universities",
+    "No formal academic partners yet — need Co-PIs from universities",
     "Physical hardware validation not done (computational models only)",
     "Broader impacts plan needs development (education modules, workforce)",
     "Single-maintainer risk for long-term sustainability"
@@ -46,7 +43,7 @@
       "durationMonths": 3
     }
   ],
-  "progress": "discovered",
+  "progress": "drafting",
   "created": "2026-11-01",
-  "updated": "2026-11-01"
+  "updated": "2026-11-06"
 }

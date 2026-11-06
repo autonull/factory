@@ -3,7 +3,7 @@
   "project": "notention9",
   "opportunity": "ngi-zero-pet",
   "strength": 0.9,
-  "justification": "NGI Zero PET seeks 'privacy-enhancing technologies for the Next Generation Internet' with emphasis on internet architecture. Notention provides a semantic matching network with local-first architecture, Nostr transport, and capability-scoped agents. Privacy-by-default design and encrypted communication channels address core NGI priorities for decentralized, privacy-preserving coordination.",
+  "justification": "Notention provides local-first semantic knowledge network with privacy-by-default architecture: Nostr transport (decentralized, censorship-resistant), encrypted DMs (NIP-44), capability-scoped agents (browser/file/API access controlled at runtime), network gate (privacy-by-default with configurable exposure). Meshtastic/LoRa for off-grid mesh. Local-first PWA works fully offline. MIT licensed, open governance. NGI Zero requires EU entity — Notention org can establish EU presence. Protocol spec (README2.md) ready for NIP proposals as open standard contributions.",
   "conditions": [
     "Must articulate contribution to internet standards (Nostr NIPs, CBOR encoding, semantic matching protocol)",
     "EU entity or EU-based collaborator preferred for NGI Zero (check eligibility)",
@@ -17,7 +17,7 @@
     "Simulator: multi-agent coordination scenarios over Nostr"
   ],
   "gaps": [
-    "NGI Zero typically requires EU establishment \u2014 may need EU partner",
+    "NGI Zero typically requires EU establishment — may need EU partner",
     "Standards-track contributions need NIP proposals or IETF draft alignment",
     "CRDT sync, libp2p bindings not yet implemented (specified but not built)"
   ],
@@ -43,7 +43,7 @@
       "durationMonths": 3
     }
   ],
-  "progress": "discovered",
+  "progress": "drafting",
   "created": "2026-11-01",
-  "updated": "2026-11-01"
+  "updated": "2026-11-06"
 }

@@ -8,5 +8,70 @@
   "currency": "EUR",
   "url": "https://nlnet.nl/PET/",
   "created": "2026-11-01",
-  "updated": "2026-11-02"
+  "updated": "2026-11-06",
+  "schemaVersion": 2,
+  "funderProfile": {
+    "id": "ngi-zero",
+    "name": "NGI Zero PET",
+    "priorities": ["privacy", "internet-architecture", "decentralized-infrastructure", "open-standards", "user-sovereignty", "ngi-community"],
+    "reviewCriteria": [
+      { "criterion": "Technical merit", "weight": 0.3 },
+      { "criterion": "NGI relevance / internet architecture", "weight": 0.25 },
+      { "criterion": "Standards contribution", "weight": 0.2 },
+      { "criterion": "Community impact", "weight": 0.15 },
+      { "criterion": "Sustainability", "weight": 0.1 }
+    ],
+    "eligibility": {
+      "entityRequired": true,
+      "euEntityRequired": true,
+      "individualsAllowed": false,
+      "countries": ["EU"],
+      "licenseRequirement": "OSI-approved"
+    },
+    "budgetCategories": [
+      { "category": "Personnel", "maxPercent": 70, "required": true },
+      { "category": "Travel", "maxPercent": 10 },
+      { "category": "Equipment", "maxPercent": 15 },
+      { "category": "Subcontracting", "maxPercent": 30 }
+    ],
+    "deliverables": [
+      { "type": "Code", "required": true, "description": "Open source, MIT/BSD/Apache" },
+      { "type": "Documentation", "required": true },
+      { "type": "Standards proposal", "required": true, "description": "IETF draft, NIP, or equivalent" },
+      { "type": "Final report", "required": true }
+    ],
+    "timeline": {
+      "reviewPeriodDays": 90,
+      "contractToStartDays": 30,
+      "reportingCadence": "quarterly",
+      "maxDurationMonths": 18
+    }
+  },
+  "strategicFitTags": [
+    "local-first",
+    "decentralized",
+    "encrypted-communication",
+    "user-sovereignty",
+    "open-protocols",
+    "mesh-networking",
+    "privacy-by-default",
+    "standards-track",
+    "nostr",
+    "crdt",
+    "internet-architecture"
+  ],
+  "applicationTemplate": {
+    "sections": [
+      { "name": "Executive Summary", "maxWords": 300, "required": true },
+      { "name": "Technical Description", "maxWords": 2000, "required": true },
+      { "name": "NGI Relevance / Internet Architecture", "maxWords": 1000, "required": true },
+      { "name": "Standards Contribution", "maxWords": 1000, "required": true },
+      { "name": "Work Plan", "maxWords": 1500, "required": true },
+      { "name": "Budget", "format": "itemized-personnel", "required": true },
+      { "name": "Sustainability Plan", "maxWords": 1000, "required": true },
+      { "name": "Team CVs", "required": true },
+      { "name": "GDPR Compliance", "required": true }
+    ],
+    "attachments": ["letters-of-support", "entity-registration", "cla"]
+  }
 }

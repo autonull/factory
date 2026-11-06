@@ -1,0 +1,14 @@
+{
+  "id": "trikeshed--sloan-foundation-software",
+  "project": "trikeshed",
+  "opportunity": "sloan-foundation-software",
+  "strength": 0.7,
+  "justification": "TrikeShed provides causal reasoning over scientific corpora with traceable conclusions and content-addressed peer-replicable history. Rete engine + content-addressed store enable reproducible, auditable analysis of scientific documents. 4,400+ tests demonstrate engineering rigor. Kotlin Multiplatform (JDK 25, GraalVM) with QUIC 1.0. Aligns with Sloan's focus on sustainable, interoperable research software.",
+  "conditions": null,
+  "evidence": null,
+  "gaps": null,
+  "workPackages": null,
+  "progress": "drafting",
+  "created": "2026-11-06",
+  "updated": "2026-11-06"
+}

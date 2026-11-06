@@ -8,5 +8,62 @@
   "currency": "USD",
   "url": "https://www.openphilanthropy.org/focus/global-catastrophic-risks/ai-safety/",
   "created": "2026-11-01",
-  "updated": "2026-11-02"
+  "updated": "2026-11-06",
+  "schemaVersion": 2,
+  "funderProfile": {
+    "id": "openphil",
+    "name": "Open Philanthropy",
+    "priorities": ["ai-alignment", "interpretability", "governance", "evals", "scalable-oversight", "foundational-theory", "ai-control", "risk-assessment"],
+    "reviewCriteria": [
+      { "criterion": "Expected impact on AI risk reduction", "weight": 0.4 },
+      { "criterion": "Technical merit & research quality", "weight": 0.25 },
+      { "criterion": "Team capability & track record", "weight": 0.2 },
+      { "criterion": "Tractability & feedback loops", "weight": 0.15 }
+    ],
+    "eligibility": {
+      "entityRequired": false,
+      "individualsAllowed": true,
+      "countries": ["global"],
+      "licenseRequirement": "No requirement"
+    },
+    "budgetCategories": [
+      { "category": "Personnel", "maxPercent": 90 },
+      { "category": "Compute", "maxPercent": 60 },
+      { "category": "Travel", "maxPercent": 10 },
+      { "category": "Contractor", "maxPercent": 50 }
+    ],
+    "deliverables": [
+      { "type": "Research output", "required": true },
+      { "type": "Final report", "required": true }
+    ],
+    "timeline": {
+      "reviewPeriodDays": 90,
+      "contractToStartDays": 60,
+      "reportingCadence": "quarterly",
+      "maxDurationMonths": 36
+    }
+  },
+  "strategicFitTags": [
+    "ai-alignment",
+    "interpretability",
+    "governance",
+    "evals",
+    "scalable-oversight",
+    "foundational-theory",
+    "ai-control",
+    "risk-assessment",
+    "cognitive-architecture",
+    "bounded-cognition",
+    "epistemic-security"
+  ],
+  "applicationTemplate": {
+    "sections": [
+      { "name": "Impact Statement", "maxWords": 500, "required": true },
+      { "name": "Technical Approach", "maxWords": 5000, "required": true },
+      { "name": "Team", "required": true },
+      { "name": "Budget", "required": true },
+      { "name": "Theory of Change", "maxWords": 1500, "required": true }
+    ],
+    "attachments": ["cla"]
+  }
 }
