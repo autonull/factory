@@ -2,7 +2,6 @@
   "id": "trikeshed--mozilla-open-source-support",
   "project": "trikeshed",
   "opportunity": "mozilla-open-source-support",
-  "strength": 0.8,
   "justification": "TrikeShed provides local-first, privacy-by-default causal analysis platform with agent isolation harness (revocable guest processes, model council seats with identity preservation/refusal tracking). Pure Kotlin Multiplatform (JDK 25, GraalVM) with content-addressed storage and Ouroboros daemon for peer-replicable history. Directly aligns with Mozilla MOSS: auditable AI (agent isolation), local-first (no cloud), privacy-by-default (--airgap mode), community health (4,400+ tests demonstrate engineering rigor).",
   "conditions": null,
   "evidence": null,
@@ -12,14 +11,6 @@
   "created": "2026-11-06",
   "updated": "2026-11-06",
   "schemaVersion": 2,
-  "fitDimensions": {
-    "technicalAlignment": 0.8,
-    "missionAlignment": 0.9,
-    "communityFit": 0.74,
-    "timelineFeasibility": 0.72,
-    "resourceMatch": 0.68,
-    "differentiation": 0.8
-  },
   "milestones": [],
   "submissionHistory": [
     {
@@ -29,5 +20,108 @@
       "note": "Progress updated to drafting"
     }
   ],
-  "_lastEnrichedProgress": "drafting"
+  "_lastEnrichedProgress": "drafting",
+  "fitAnalysis": {
+    "technicalAlignment": {
+      "assessment": "TrikeShed provides local-first causal analysis platform with content-addressed peer-replicable history (Ouroboros daemon), decentralized causal analysis, and agent isolation harness. Alignment with Mozilla's local-first, privacy-by-default, developer tools priorities claimed. Technical evidence partially provided (Kotlin Multiplatform, Rete engine, content-addressed store, agent isolation).",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "Kotlin Multiplatform targeting JDK 25 and GraalVM",
+        "Rete production-rule engine with agenda, salience, refraction",
+        "Content-addressed store with WAL and copy-on-write B+tree",
+        "Agent isolation harness: revocable guest processes, model council seats",
+        "Test suite: ~20 → ~4,400 tests (Feb→Oct 2026)",
+        "Ouroboros daemon: content-addressed peer-replicable history"
+      ],
+      "criteriaMet": [
+        "local-first (Kotlin Multiplatform)",
+        "content-addressed store",
+        "agent isolation",
+        "test suite growth",
+        "peer-replicable history"
+      ],
+      "gaps": [
+        "No accessibility info",
+        "No community health metrics",
+        "No security audit",
+        "Mobile support not available"
+      ]
+    },
+    "missionAlignment": {
+      "assessment": "Mission alignment with Mozilla's local-first, privacy-by-default, developer tools claimed. Agent isolation harness and content-addressed history support privacy and user sovereignty.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "Agent isolation: revocable guests, model council seats",
+        "Content-addressed peer-replicable history",
+        "Local-first Kotlin Multiplatform"
+      ],
+      "criteriaMet": [
+        "local-first",
+        "agent isolation",
+        "peer-replicable history"
+      ],
+      "gaps": [
+        "Privacy-by-default not explicitly demonstrated",
+        "Open protocols not shown"
+      ]
+    },
+    "communityFit": {
+      "assessment": "Community fit unknown — test suite growth (20→4,400) suggests active development but no community metrics provided.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "Test suite: ~20 @Test cases (Feb 2026) → ~4,400 (Oct 2026)"
+      ],
+      "criteriaMet": [
+        "active development (test growth)"
+      ],
+      "gaps": [
+        "No contributor metrics",
+        "No issue response data",
+        "No governance info",
+        "No downstream users"
+      ]
+    },
+    "timelineFeasibility": {
+      "assessment": "No work packages or milestones in edge for this opportunity. Timeline feasibility unknown.",
+      "evidenceClass": "asserted",
+      "evidenceRefs": [],
+      "criteriaMet": [],
+      "gaps": [
+        "No work packages",
+        "No milestones"
+      ]
+    },
+    "resourceMatch": {
+      "assessment": "Resource match unknown — no budget or team info.",
+      "evidenceClass": "asserted",
+      "evidenceRefs": [],
+      "criteriaMet": [],
+      "gaps": [
+        "No team info",
+        "No budget"
+      ]
+    },
+    "differentiation": {
+      "assessment": "Differentiation: Kotlin Multiplatform (JDK 25/GraalVM) + Rete production-rule engine + content-addressed store (WAL, copy-on-write B+tree) + agent isolation harness (revocable guests, council seats) + Ouroboros daemon (peer-replicable history). Unique combination for causal analysis platform.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "Kotlin Multiplatform JDK 25/GraalVM",
+        "Rete engine with agenda/salience/refraction",
+        "Content-addressed store: WAL, copy-on-write B+tree",
+        "Agent isolation: revocable guests, council seats",
+        "Ouroboros daemon: peer-replicable history"
+      ],
+      "criteriaMet": [
+        "Kotlin Multiplatform unique",
+        "Rete engine unique",
+        "Content-addressed store unique",
+        "Agent isolation unique",
+        "Ouroboros daemon unique"
+      ],
+      "gaps": [
+        "Mobile support missing",
+        "Documentation needs expansion"
+      ]
+    }
+  }
 }

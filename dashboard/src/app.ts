@@ -26,8 +26,6 @@ const progressSlider = document.getElementById('progress-slider') as HTMLInputEl
 
 // What-if panel
 const whatifPanel = document.getElementById('whatif-panel')!;
-const whatifStrength = document.getElementById('whatif-strength') as HTMLInputElement;
-const whatifStrengthVal = document.getElementById('whatif-strength-val')!;
 const whatifDeadline = document.getElementById('whatif-deadline') as HTMLInputElement;
 const whatifDeadlineVal = document.getElementById('whatif-deadline-val')!;
 const whatifProgress = document.getElementById('whatif-progress') as HTMLSelectElement;
@@ -45,7 +43,6 @@ let statusFilter = 'all';
 let progressFilterValue = 7;
 
 let whatifFilters = {
-  minStrength: 0,
   maxDeadline: 180,
   progressStages: ['discovered', 'drafting', 'submitted', 'awaiting', 'awarded', 'rejected', 'active', 'completed'] as string[],
   tags: [] as string[],
@@ -73,23 +70,7 @@ const EVIDENCE_COLORS = {
   asserted: '#d6604d',
 };
 
-const FIT_DIMENSIONS = [
-  'technicalAlignment',
-  'missionAlignment',
-  'communityFit',
-  'timelineFeasibility',
-  'resourceMatch',
-  'differentiation',
-];
-
-const FIT_DIM_LABELS: Record<string, string> = {
-  technicalAlignment: 'Technical',
-  missionAlignment: 'Mission',
-  communityFit: 'Community',
-  timelineFeasibility: 'Timeline',
-  resourceMatch: 'Resource',
-  differentiation: 'Diff.',
-};
+const PROGRESS_ORDER = ['discovered', 'drafting', 'submitted', 'awaiting', 'awarded', 'rejected', 'active', 'completed'];
 
 function getNodeColor(node: any): string {
   if (node.type === 'project') {
@@ -137,55 +118,31 @@ function daysUntil(dateStr: string): number {
   }
 }
 
-function countEvidenceClasses(differentiators: any[]): Record<string, number> {
-  const counts = { measured: 0, observed: 0, hypothesized: 0, asserted: 0 };
+function getEvidenceClasses(differentiators: any[]): Set<string> {
+  const classes = new Set<string>();
   if (differentiators?.length) {
     for (const d of differentiators) {
-      const ec = d.evidenceClass;
-      if (ec && ec in counts) counts[ec as keyof typeof counts]++;
+      if (d.evidenceClass) classes.add(d.evidenceClass);
     }
   }
-  return counts;
+  return classes;
 }
 
 function getEvidenceHtml(node: any): string {
-  const counts = countEvidenceClasses(node.differentiators || []);
-  const total = Object.values(counts).reduce((a, b) => a + b, 0);
-  if (total === 0) return '';
+  const classes = getEvidenceClasses(node.differentiators || []);
+  if (classes.size === 0) return '';
   
   let html = '<div class="evidence-row">';
-  for (const [ec, count] of Object.entries(counts)) {
-    if (count > 0) {
-      html += `<span class="evidence-badge ${ec}" title="${count} ${ec} claim${count > 1 ? 's' : ''}">${ec[0].toUpperCase()}:${count}</span>`;
+  for (const ec of ['measured', 'observed', 'hypothesized', 'asserted']) {
+    if (classes.has(ec)) {
+      html += `<span class="evidence-badge ${ec}" title="${ec} evidence present">${ec[0].toUpperCase()}</span>`;
     }
   }
   html += '</div>';
   return html;
 }
 
-function getFitBarsHtml(fitDimensions: Record<string, number | null> | null | undefined): string {
-  if (!fitDimensions) return '';
-  const dims = FIT_DIMENSIONS.filter(d => fitDimensions[d] !== null);
-  if (dims.length === 0) return '';
-  
-  let html = '<div class="fit-bars">';
-  for (const dim of dims) {
-    const val = fitDimensions[dim] || 0;
-    const pct = Math.round(val * 100);
-    const label = FIT_DIM_LABELS[dim] || dim;
-    const color = val >= 0.7 ? '#4cbb5b' : val >= 0.5 ? '#e6b800' : '#d6604d';
-    html += `
-      <div class="fit-bar" title="${label}: ${pct}%">
-        <span class="fit-bar-label">${label}</span>
-        <div class="fit-bar-track"><div class="fit-bar-fill" style="width:${pct}%;background:${color}"></div></div>
-        <span class="fit-bar-value">${pct}%</span>
-      </div>`;
-  }
-  html += '</div>';
-  return html;
-}
-
-function buildNodeHtml(node: any, edgeData: any): string {
+function buildNodeHtml(node: any): string {
   const color = getNodeColor(node);
   const isProject = node.type === 'project';
   const isUrgent = !isProject && node.deadline && daysUntil(node.deadline) >= 0 && daysUntil(node.deadline) <= 14;
@@ -197,6 +154,17 @@ function buildNodeHtml(node: any, edgeData: any): string {
     const t = typeof l.target === 'string' ? l.target : l.target?.id;
     return s === node.id || t === node.id;
   }).length;
+
+  // Eligibility check (simple heuristic)
+  let eligibilityBadge = '';
+  if (!isProject && node.funderProfile?.eligibility) {
+    const elig = node.funderProfile.eligibility;
+    const blockers = [];
+    if (elig.entityRequired && (node.funder?.toLowerCase().includes('nsf') || node.funder?.toLowerCase().includes('doe') || node.funder?.toLowerCase().includes('sbir'))) blockers.push('US entity');
+    if (elig.euEntityPreferred && node.funder?.toLowerCase().includes('ngi')) blockers.push('EU entity');
+    if (blockers.length) eligibilityBadge = `<span class="eligibility-badge blocker" title="${blockers.join(', ')}">🔴 ${blockers.join('/')}</span>`;
+    else eligibilityBadge = `<span class="eligibility-badge ok">🟢 Eligible</span>`;
+  }
 
   // Build main content
   let html = `
@@ -237,16 +205,7 @@ function buildNodeHtml(node: any, edgeData: any): string {
         : `<span class="deadline">${formatDate(node.deadline)}</span>`;
     html += `<div class="node-deadline">${deadlineHtml}</div>`;
     html += `<div class="node-amount">${node.amount?.toLocaleString() ?? 0} ${node.currency ?? ''}</div>`;
-    
-    // Show fit bars for first connected edge (representative)
-    const firstEdge = graphData.links.find((l: any) => {
-      const s = typeof l.source === 'string' ? l.source : l.source?.id;
-      const t = typeof l.target === 'string' ? l.target : l.target?.id;
-      return (s === node.id || t === node.id) && l.fitDimensions;
-    });
-    if (firstEdge?.fitDimensions) {
-      html += getFitBarsHtml(firstEdge.fitDimensions);
-    }
+    if (eligibilityBadge) html += `<div class="node-eligibility">${eligibilityBadge}</div>`;
     
     html += `
       <div class="node-meta">
@@ -293,8 +252,6 @@ async function buildGraphSpec(): Promise<GraphSpec> {
     deadlineCountEl.style.display = 'none';
   }
 
-  const progressOrder = ['discovered', 'drafting', 'submitted', 'awaiting', 'awarded', 'rejected', 'active', 'completed'];
-
   for (const node of graphData.nodes) {
     if (node.type === 'project' && !showProjects) continue;
     if (node.type === 'opportunity' && !showOpportunities) continue;
@@ -306,17 +263,8 @@ async function buildGraphSpec(): Promise<GraphSpec> {
 
     if (node.type === 'opportunity') {
       const nodeProgress = node.status || 'discovered';
-      const progressIdx = progressOrder.indexOf(nodeProgress);
+      const progressIdx = PROGRESS_ORDER.indexOf(nodeProgress);
       if (progressIdx > progressFilterValue) continue;
-    }
-
-    if (whatifFilters.minStrength > 0) {
-      const connectedEdges = graphData.links.filter((l: any) => {
-        const s = typeof l.source === 'string' ? l.source : l.source?.id;
-        const t = typeof l.target === 'string' ? l.target : l.target?.id;
-        return (s === node.id || t === node.id) && (l.strength || 0) >= whatifFilters.minStrength / 100;
-      });
-      if (connectedEdges.length === 0 && node.type === 'project') continue;
     }
 
     if (whatifFilters.maxDeadline < 180 && node.type === 'opportunity') {
@@ -344,14 +292,7 @@ async function buildGraphSpec(): Promise<GraphSpec> {
     const size = getNodeSize(node);
     const isUrgent = node.type === 'opportunity' && node.deadline && daysUntil(node.deadline) >= 0 && daysUntil(node.deadline) <= 14;
 
-    // Find representative edge for fit dimensions
-    const firstEdge = graphData.links.find((l: any) => {
-      const s = typeof l.source === 'string' ? l.source : l.source?.id;
-      const t = typeof l.target === 'string' ? l.target : l.target?.id;
-      return (s === node.id || t === node.id) && l.fitDimensions;
-    });
-
-    const html = buildNodeHtml(node, firstEdge);
+    const html = buildNodeHtml(node);
 
     nodes.push({
       id: node.id,
@@ -380,11 +321,15 @@ async function buildGraphSpec(): Promise<GraphSpec> {
     const s = typeof link.source === 'string' ? link.source : (link.source as any)?.id;
     const t = typeof link.target === 'string' ? link.target : (link.target as any)?.id;
     if (s && t && visibleNodeIds.has(s) && visibleNodeIds.has(t)) {
-      if (whatifFilters.minStrength > 0 && (link.strength || 0) < whatifFilters.minStrength / 100) continue;
 
       const sourceNode = graphData.nodes.find((n: any) => n.id === s);
       const targetNode = graphData.nodes.find((n: any) => n.id === t);
       const isProjectToOpp = sourceNode?.type === 'project' && targetNode?.type === 'opportunity';
+      
+      // Edge thickness/opacity by progress stage
+      const progIdx = PROGRESS_ORDER.indexOf(link.progress || 'discovered');
+      const thickness = 1 + (progIdx / (PROGRESS_ORDER.length - 1)) * 3;
+      const opacity = 0.3 + (progIdx / (PROGRESS_ORDER.length - 1)) * 0.5;
       
       edges.push({
         id: `${s}-${t}`,
@@ -393,13 +338,12 @@ async function buildGraphSpec(): Promise<GraphSpec> {
         type: 'Edge',
         data: {
           color: 0x666666,
-          thickness: 1 + (link.strength || 0.5) * 2.5,
-          opacity: 0.3 + (link.strength || 0.5) * 0.4,
-          label: `${Math.round((link.strength || 0.5) * 100)}%`,
+          thickness,
+          opacity,
+          label: link.progress?.toUpperCase() || 'DISCOVERED',
           labelColor: '#888',
           fontSize: 10,
-          dashed: (link.strength || 1) < 0.6,
-          // Arrow from project to opportunity
+          dashed: (link.progress || 'discovered') === 'discovered',
           directed: isProjectToOpp,
           arrowSize: isProjectToOpp ? 8 : 0,
         },
@@ -448,9 +392,6 @@ async function init() {
 
   // What-if panel
   btnWhatif.addEventListener('click', () => whatifPanel.classList.toggle('open'));
-  whatifStrength.addEventListener('input', () => {
-    whatifStrengthVal.textContent = `${whatifStrength.value}%`;
-  });
   whatifDeadline.addEventListener('input', () => {
     whatifDeadlineVal.textContent = `${whatifDeadline.value}d`;
   });
@@ -462,20 +403,16 @@ async function init() {
     whatifFilters.tags = whatifTags.value.split(',').map(t => t.trim()).filter(Boolean);
   });
   whatifApply.addEventListener('click', () => {
-    whatifFilters.minStrength = parseInt(whatifStrength.value);
     whatifFilters.maxDeadline = parseInt(whatifDeadline.value);
     rebuildGraph();
   });
   whatifClear.addEventListener('click', () => {
-    whatifStrength.value = '0';
-    whatifStrengthVal.textContent = '0%';
     whatifDeadline.value = '180';
     whatifDeadlineVal.textContent = '180d';
     Array.from(whatifProgress.options).forEach(o => o.selected = true);
     whatifFilters.progressStages = ['discovered', 'drafting', 'submitted', 'awaiting', 'awarded', 'rejected', 'active', 'completed'];
     whatifTags.value = '';
     whatifFilters.tags = [];
-    whatifFilters.minStrength = 0;
     whatifFilters.maxDeadline = 180;
     rebuildGraph();
   });
@@ -621,16 +558,13 @@ function openSidebar(node: any) {
 
 function growNode(nodeId: string) {
   sg?.focusNode(nodeId, 100, 0.8);
-  // Could also highlight neighbors here
 }
 
 function pinNode(nodeId: string, btn: HTMLElement) {
   const isPinned = btn.classList.toggle('pinned');
   btn.textContent = isPinned ? '📌 Pinned' : '📌 Pin';
-  // SpaceGraphJS doesn't have built-in pin, but we could fix position
   const node = sg?.getNode(nodeId);
   if (node) {
-    // Fix position by setting velocity to zero
     node.fx = node.x;
     node.fy = node.y;
     node.fz = node.z;
@@ -676,6 +610,18 @@ function buildSidebarContent(node: any): string {
     if (node.url) {
       html += `<div class="sidebar-detail-row"><span class="sidebar-detail-label">URL</span><span class="sidebar-detail-value"><a href="${node.url}" target="_blank" style="color:#4db5d6">Open →</a></span></div>`;
     }
+    // Eligibility
+    if (node.funderProfile?.eligibility) {
+      const elig = node.funderProfile.eligibility;
+      const blockers = [];
+      if (elig.entityRequired && (node.funder?.toLowerCase().includes('nsf') || node.funder?.toLowerCase().includes('doe') || node.funder?.toLowerCase().includes('sbir'))) blockers.push('US entity');
+      if (elig.euEntityPreferred && node.funder?.toLowerCase().includes('ngi')) blockers.push('EU entity');
+      if (blockers.length) {
+        html += `<div class="sidebar-detail-row"><span class="sidebar-detail-label">Eligibility</span><span class="sidebar-detail-value"><span class="eligibility-badge blocker">🔴 ${blockers.join('/')}</span></span></div>`;
+      } else {
+        html += `<div class="sidebar-detail-row"><span class="sidebar-detail-label">Eligibility</span><span class="sidebar-detail-value"><span class="eligibility-badge ok">🟢 No blockers</span></span></div>`;
+      }
+    }
   }
 
   html += `</div>`;
@@ -691,26 +637,36 @@ function buildSidebarContent(node: any): string {
     html += `</div>`;
   }
 
-  // Fit dimensions for connected edges
-  if (!isProject) {
-    const connectedEdges = graphData.links.filter((l: any) => {
-      const s = typeof l.source === 'string' ? l.source : l.source?.id;
-      const t = typeof l.target === 'string' ? l.target : l.target?.id;
-      return (s === node.id || t === node.id) && l.fitDimensions;
-    });
-    for (const edge of connectedEdges) {
-      const otherId = typeof edge.source === 'string' 
-        ? (edge.source === node.id ? edge.target : edge.source)
-        : (edge.source?.id === node.id ? edge.target?.id : edge.source?.id);
-      const otherNode = graphData.nodes.find((n: any) => n.id === otherId);
-      if (otherNode && edge.fitDimensions) {
-        html += `
-          <div class="sidebar-section">
-            <div class="sidebar-section-title">Fit: ${otherNode.name}</div>
-            ${getFitBarsHtml(edge.fitDimensions)}
-          </div>
-        `;
+  // Connected edges with gaps/conditions
+  const connectedEdges = graphData.links.filter((l: any) => {
+    const s = typeof l.source === 'string' ? l.source : l.source?.id;
+    const t = typeof l.target === 'string' ? l.target : l.target?.id;
+    return s === node.id || t === node.id;
+  });
+  
+  for (const edge of connectedEdges) {
+    const otherId = typeof edge.source === 'string' 
+      ? (edge.source === node.id ? edge.target : edge.source)
+      : (edge.source?.id === node.id ? edge.target?.id : edge.source?.id);
+    const otherNode = graphData.nodes.find((n: any) => n.id === otherId);
+    if (otherNode) {
+      html += `
+        <div class="sidebar-section">
+          <div class="sidebar-section-title">Edge: ${otherNode.name} [${edge.progress?.toUpperCase() || 'DISCOVERED'}]</div>
+      `;
+      if (edge.gaps?.length) {
+        html += `<div class="sidebar-detail-row"><span class="sidebar-detail-label">Gaps</span><span class="sidebar-detail-value"><ul style="margin:0;padding-left:1.2rem;color:#c8c8d8">${edge.gaps.map((g: string) => `<li>${g}</li>`).join('')}</ul></span></div>`;
       }
+      if (edge.conditions?.length) {
+        html += `<div class="sidebar-detail-row"><span class="sidebar-detail-label">Conditions</span><span class="sidebar-detail-value"><ul style="margin:0;padding-left:1.2rem;color:#c8c8d8">${edge.conditions.map((c: string) => `<li>${c}</li>`).join('')}</ul></span></div>`;
+      }
+      if (edge.riskAssessment?.length) {
+        const blocking = edge.riskAssessment.filter((r: any) => r.impact === 'blocking');
+        if (blocking.length) {
+          html += `<div class="sidebar-detail-row"><span class="sidebar-detail-label">Blocking Risks</span><span class="sidebar-detail-value"><ul style="margin:0;padding-left:1.2rem;color:#d6604d">${blocking.map((r: any) => `<li>${r.risk}: ${r.mitigation}</li>`).join('')}</ul></span></div>`;
+        }
+      }
+      html += `</div>`;
     }
   }
 

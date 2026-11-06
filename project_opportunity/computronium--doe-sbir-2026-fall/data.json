@@ -2,7 +2,6 @@
   "id": "computronium--doe-sbir-2026-fall",
   "project": "computronium",
   "opportunity": "doe-sbir-2026-fall",
-  "strength": 0.9,
   "justification": "DOE SBIR/STTR Fall 2026 topics span grid innovation, nuclear detection, cybersecurity, and energy innovation. Computronium's energy-aware ML research provides composable learning mechanisms for grid optimization, nuclear detection, and materials science applications. The 6-axis ontology enables systematic exploration of learning mechanisms under physical constraints.",
   "conditions": [
     "Must submit via DOE SBIR/STTR Application Hub (ConnectWerx) by Dec 16, 2026",
@@ -62,14 +61,6 @@
   "created": "2026-11-01",
   "updated": "2026-11-06",
   "schemaVersion": 2,
-  "fitDimensions": {
-    "technicalAlignment": 0.9,
-    "missionAlignment": 0.9,
-    "communityFit": 0.72,
-    "timelineFeasibility": 0.81,
-    "resourceMatch": 0.77,
-    "differentiation": 0.9
-  },
   "milestones": [
     {
       "id": "M1",
@@ -114,7 +105,123 @@
       "from": "discovered",
       "to": "drafting",
       "note": "Progress updated to drafting"
+    },
+    {
+      "date": "2026-11-06",
+      "from": "drafting",
+      "to": "submitted",
+      "note": "Progress promoted to submitted"
     }
   ],
-  "_lastEnrichedProgress": "drafting"
+  "_lastEnrichedProgress": "drafting",
+  "fitAnalysis": {
+    "technicalAlignment": {
+      "assessment": "Strong alignment: Computronium's energy-minimization dynamics, Lyapunov stability, spectral radius analysis, and substrate models (digital, memristive, neuromorphic, photonic, quantum) directly address DOE's physics-constrained ML, grid resilience, and energy innovation topics. Experiment kernel enables feasibility demonstration with statistical rigor.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "computronium/dynamics/energy_minimization.py",
+        "computronium/substrate/models.py",
+        "DOE SBIR Fall 2026 topics: grid innovation, nuclear detection, energy innovation"
+      ],
+      "criteriaMet": [
+        "physics-constrained ML",
+        "substrate-native learning",
+        "energy-aware computing",
+        "grid resilience",
+        "reproducible feasibility demo"
+      ],
+      "gaps": [
+        "No DOE/energy-domain track record",
+        "Physical hardware validation not done"
+      ]
+    },
+    "missionAlignment": {
+      "assessment": "DOE mission relevance is high: Fall 2026 topics explicitly include grid innovation, nuclear detection, cybersecurity, and energy innovation. Computronium's substrate-aware search for energy-efficient learning mechanisms maps directly.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "DOE SBIR Fall 2026 announcement",
+        "computronium/ontology/axes.py (Substrate axis includes neuromorphic, photonic, quantum)",
+        "computronium/dynamics/"
+      ],
+      "criteriaMet": [
+        "grid innovation",
+        "energy innovation",
+        "nuclear detection potential",
+        "cybersecurity via verification"
+      ],
+      "gaps": [
+        "No national lab or utility partners yet"
+      ]
+    },
+    "communityFit": {
+      "assessment": "Single maintainer; SBIR requires small business entity. DOE values partnerships with national labs and industry. Community fit limited until entity formed and partners recruited.",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": [
+        "SBIR eligibility: US small business required",
+        "computronium: single maintainer",
+        "DOE review criteria: team capability 10%"
+      ],
+      "criteriaMet": [
+        "framework technically ready"
+      ],
+      "gaps": [
+        "Entity formation needed",
+        "National lab Co-PI needed",
+        "Utility advisor needed",
+        "Hardware partner needed"
+      ]
+    },
+    "timelineFeasibility": {
+      "assessment": "Phase I (9 months) feasible for experiment kernel demonstration on grid/materials problems. Entity formation (1 mo) and partner recruitment (2 mo) are critical path. Budget itemization straightforward.",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": [
+        "SBIR Phase I: 9 months max",
+        "Work packages: 1-2 months each",
+        "Kernel operational"
+      ],
+      "criteriaMet": [
+        "kernel ready",
+        "work packages defined"
+      ],
+      "gaps": [
+        "Entity formation on critical path",
+        "Partner recruitment on critical path",
+        "HPC access for Pareto sweeps"
+      ]
+    },
+    "resourceMatch": {
+      "assessment": "Phase I ~$250K covers personnel (PI, dev), GPU compute, travel. Single maintainer must form entity and recruit partners. Indirect costs (30%) within DOE limits.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "SBIR Phase I budget: ~$250K",
+        "DOE budget categories: personnel ≤70%, equipment ≤20%",
+        "computronium: single maintainer"
+      ],
+      "criteriaMet": [
+        "budget scope matches",
+        "compute needs within equipment budget"
+      ],
+      "gaps": [
+        "Single-maintainer risk for SBIR",
+        "No commercialization partners identified",
+        "Entity not yet formed"
+      ]
+    },
+    "differentiation": {
+      "assessment": "Unique: composable 6-axis ontology for algorithm-hardware co-design + experiment kernel with statistical rigor (power analysis, Pareto promotion) + 5-level verification taxonomy (CI-enforced banned overclaim phrases). No existing SBIR proposal combines these.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "computronium/ontology/axes.py (6-axis composition for co-design)",
+        "computronium/experiment/kernel.py (statistical promotion, 48 objectives)",
+        "computronium/verification/taxonomy.py (L1-L5, CI enforcement)"
+      ],
+      "criteriaMet": [
+        "novel ontology",
+        "verification taxonomy",
+        "reproducible search",
+        "substrate diversity"
+      ],
+      "gaps": []
+    }
+  }
 }

@@ -2,7 +2,6 @@
   "id": "computronium--nsf-americas-seed-fund",
   "project": "computronium",
   "opportunity": "nsf-americas-seed-fund",
-  "strength": 0.5,
   "justification": "Computronium's energy-constrained ML research and physics-constrained experiment platform could address NSF SBIR's focus on innovative technology with commercial potential. 6-axis ontology and substrate models provide IP foundation. However, no US entity established, commercialization pathway unclear, and Project Suitability Assessment not started. This edge is speculative and needs significant groundwork.",
   "conditions": [
     "Define concrete energy-sector product (not just framework)",
@@ -41,14 +40,6 @@
   "created": "2026-11-01",
   "updated": "2026-11-06",
   "schemaVersion": 2,
-  "fitDimensions": {
-    "technicalAlignment": 0.5,
-    "missionAlignment": 0.5,
-    "communityFit": 0.4,
-    "timelineFeasibility": 0.45,
-    "resourceMatch": 0.42,
-    "differentiation": 0.5
-  },
   "milestones": [
     {
       "id": "M1",
@@ -77,5 +68,105 @@
       "note": "Progress updated to drafting"
     }
   ],
-  "_lastEnrichedProgress": "drafting"
+  "_lastEnrichedProgress": "drafting",
+  "fitAnalysis": {
+    "technicalAlignment": {
+      "assessment": "Weak alignment: Computronium is a research framework, not a commercial product. NSF SBIR requires product-market fit, commercialization plan, and IP strategy. Substrate models and energy dynamics are technically relevant but not packaged as energy-sector product.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "computronium: research framework",
+        "NSF SBIR: commercialization required",
+        "computronium/substrate/models.py"
+      ],
+      "criteriaMet": [
+        "energy-aware substrate models",
+        "physics-constrained optimization"
+      ],
+      "gaps": [
+        "No energy-domain product",
+        "No pilot customers",
+        "Framework vs. product tension",
+        "No IP strategy for commercialization"
+      ]
+    },
+    "missionAlignment": {
+      "assessment": "NSF SBIR seeks high-risk/high-reward deep tech with societal impact. Computronium's energy-efficient computing has societal relevance but lacks commercial pathway. Broader impacts (privacy, decentralization) not central to Computronium.",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": [
+        "NSF SBIR: commercial potential 30%, broader impacts 20%",
+        "computronium: no commercialization plan"
+      ],
+      "criteriaMet": [
+        "deep tech",
+        "societal impact potential"
+      ],
+      "gaps": [
+        "No commercialization plan",
+        "No market definition",
+        "No customer discovery"
+      ]
+    },
+    "communityFit": {
+      "assessment": "Single maintainer, no business co-founder. NSF SBIR requires US small business entity and commercial team. Community fit very low without entity formation and business partnership.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "NSF SBIR: US small business required",
+        "computronium: single maintainer, no business co-founder"
+      ],
+      "criteriaMet": [],
+      "gaps": [
+        "Entity formation needed",
+        "Business co-founder needed",
+        "Commercial team absent"
+      ]
+    },
+    "timelineFeasibility": {
+      "assessment": "Project Suitability Assessment (1 mo) feasible. Energy product definition (WP1) and pilot data (WP2) require sector partners and real data — timeline uncertain without them.",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": [
+        "WP1: Energy product definition",
+        "WP2: Pilot data needs real grid/materials data"
+      ],
+      "criteriaMet": [
+        "PSA can be prepared"
+      ],
+      "gaps": [
+        "Energy product undefined",
+        "No sector partners",
+        "No real data access"
+      ]
+    },
+    "resourceMatch": {
+      "assessment": "Phase I ~$250K feasible for product definition + pilot. But single maintainer lacks commercial expertise; needs business co-founder and sector advisors for credible SBIR.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "NSF SBIR Phase I: ~$250K",
+        "computronium: single technical maintainer"
+      ],
+      "criteriaMet": [
+        "budget sufficient for technical work"
+      ],
+      "gaps": [
+        "No commercial personnel",
+        "No sector advisors",
+        "No pilot budget"
+      ]
+    },
+    "differentiation": {
+      "assessment": "Technical differentiation exists (6-axis ontology, substrate-aware search) but commercial differentiation unclear. Without product definition and IP strategy, cannot articulate competitive advantage in energy market.",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": [
+        "computronium/ontology/axes.py",
+        "computronium/substrate/models.py"
+      ],
+      "criteriaMet": [
+        "novel technical approach"
+      ],
+      "gaps": [
+        "No product",
+        "No IP strategy",
+        "No market positioning"
+      ]
+    }
+  }
 }

@@ -7,7 +7,7 @@
  *   node bin/report.js --by-project # group edges by project
  *   node bin/report.js --by-opp     # group edges by opportunity
  *   node bin/report.js --pipeline   # show progress pipeline
- *   node bin/report.js --heatmap    # strength matrix
+ *   node bin/report.js --heatmap    # progress matrix (project × opportunity)
  *   node bin/report.js --deadlines  # upcoming deadlines
  *   node bin/report.js --stale      # edges stale in drafting
  *   node bin/report.js --json       # machine-readable output
@@ -66,11 +66,6 @@ function daysUntil(deadline) {
   return Math.ceil(diff / (1000 * 60 * 60 * 24));
 }
 
-function strengthBar(strength, width = 10) {
-  const filled = Math.round(strength * width);
-  return '█'.repeat(filled) + '░'.repeat(width - filled) + ` ${(strength * 100).toFixed(0)}%`;
-}
-
 function progressIcon(p) {
   const icons = {
     discovered: '○',
@@ -84,6 +79,19 @@ function progressIcon(p) {
   };
   return icons[p] || '?';
 }
+
+
+function computeFitStrength(fitAnalysis) {
+  if (!fitAnalysis || typeof fitAnalysis !== 'object') return '—';
+  const dims = ['technicalAlignment', 'missionAlignment', 'communityFit', 'timelineFeasibility', 'resourceMatch', 'differentiation'];
+  const classWeight = { measured: 4, observed: 3, hypothesized: 2, asserted: 1 };
+  const weights = dims.map(d => classWeight[fitAnalysis[d]?.evidenceClass] || 0).filter(w => w > 0);
+  if (weights.length === 0) return '—';
+  const avg = weights.reduce((a, b) => a + b, 0) / weights.length;
+  return Math.round((avg / 4) * 100) + '%';
+}
+
+const PROGRESS_ORDER = ['discovered', 'drafting', 'submitted', 'awaiting', 'awarded', 'rejected', 'active', 'completed'];
 
 const args = process.argv.slice(2);
 const mode = args.find(a => a.startsWith('--'))?.slice(2) || 'summary';
@@ -108,21 +116,22 @@ switch (mode) {
     const byProgress = {};
     for (const e of edges) byProgress[e.progress || 'discovered'] = (byProgress[e.progress || 'discovered'] || 0) + 1;
     console.log('Progress distribution:');
-    for (const [p, c] of Object.entries(byProgress).sort()) {
+    for (const [p, c] of Object.entries(byProgress).sort((a, b) => PROGRESS_ORDER.indexOf(a[0]) - PROGRESS_ORDER.indexOf(b[0]))) {
       console.log(`  ${progressIcon(p)} ${p.padEnd(12)} ${c}`);
     }
 
-    const byStrength = { '0.9-1.0': 0, '0.7-0.9': 0, '0.5-0.7': 0, '0.0-0.5': 0 };
-    for (const e of edges) {
-      if (e.strength >= 0.9) byStrength['0.9-1.0']++;
-      else if (e.strength >= 0.7) byStrength['0.7-0.9']++;
-      else if (e.strength >= 0.5) byStrength['0.5-0.7']++;
-      else byStrength['0.0-0.5']++;
-    }
-    console.log('\nStrength distribution:');
-    for (const [r, c] of Object.entries(byStrength)) {
-      console.log(`  ${r.padStart(8)} ${c}`);
-    }
+    // Blocking risks
+    const blocked = edges.filter(e => e.riskAssessment?.some(r => r.impact === 'blocking')).length;
+    const eligible = edges.filter(e => {
+      const opp = opportunities[e.opportunity];
+      if (!opp?.funderProfile?.eligibility) return true;
+      const elig = opp.funderProfile.eligibility;
+      if (elig.entityRequired && (opp.funder?.toLowerCase().includes('nsf') || opp.funder?.toLowerCase().includes('doe') || opp.funder?.toLowerCase().includes('sbir'))) return false;
+      if (elig.euEntityPreferred && opp.funder?.toLowerCase().includes('ngi')) return false;
+      return true;
+    }).length;
+    console.log(`\nEligibility: ${eligible}/${edges.length} no hard blockers`);
+    console.log(`Blocking risks: ${blocked} edges`);
     break;
   }
 
@@ -137,15 +146,22 @@ switch (mode) {
     for (const [projId, projEdges] of Object.entries(byProject).sort()) {
       const proj = projects[projId];
       console.log(`\n${proj?.name || projId} (${proj?.maturity || '?'})`);
-      for (const e of projEdges.sort((a, b) => b.strength - a.strength)) {
+      for (const e of projEdges.sort((a, b) => {
+        const oppA = opportunities[a.opportunity];
+        const oppB = opportunities[b.opportunity];
+        const daysA = daysUntil(oppA?.deadline);
+        const daysB = daysUntil(oppB?.deadline);
+        if (daysA !== null && daysB !== null) return daysA - daysB;
+        return PROGRESS_ORDER.indexOf(b.progress || 'discovered') - PROGRESS_ORDER.indexOf(a.progress || 'discovered');
+      })) {
         const opp = opportunities[e.opportunity];
         const days = daysUntil(opp?.deadline);
         const deadlineStr = days !== null ? ` (${days > 0 ? days + 'd' : days === 0 ? 'TODAY' : 'OVERDUE'})` : '';
-        console.log(`  ${progressIcon(e.progress)} ${strengthBar(e.strength, 8)}  ${opp?.name || e.opportunity}${deadlineStr}`);
+        const blocked = e.riskAssessment?.some(r => r.impact === 'blocking') ? ' 🔴' : '';
+        console.log(`  ${progressIcon(e.progress)} ${opp?.name || e.opportunity}${deadlineStr}${blocked}`);
         if (e.justification) console.log(`    "${e.justification.substring(0, 100)}..."`);
       }
     }
-    // Orphans
     const orphans = Object.keys(projects).filter(p => !byProject[p]);
     if (orphans.length) {
       console.log('\n⚠ Orphaned projects (no edges):');
@@ -155,9 +171,9 @@ switch (mode) {
   }
 
   case 'by-opp': {
-    console.log('═══════════════════════════════════════════');
+    console.log('══════════════════════════════════════════');
     console.log('         EDGES BY OPPORTUNITY');
-    console.log('═══════════════════════════════════════════\n');
+    console.log('══════════════════════════════════════════\n');
     const byOpp = {};
     for (const e of edges) {
       (byOpp[e.opportunity] ||= []).push(e);
@@ -168,9 +184,10 @@ switch (mode) {
       const deadlineStr = days !== null ? ` — ${days > 0 ? days + ' days' : days === 0 ? 'TODAY' : Math.abs(days) + ' days OVERDUE'}` : '';
       console.log(`\n${opp?.name || oppId} [${opp?.status || '?'}]${deadlineStr}`);
       console.log(`  Funder: ${opp?.funder || '?'}  Amount: ${opp?.currency || ''}${opp?.amount?.toLocaleString() || '?'}`);
-      for (const e of oppEdges.sort((a, b) => b.strength - a.strength)) {
+      for (const e of oppEdges.sort((a, b) => PROGRESS_ORDER.indexOf(b.progress || 'discovered') - PROGRESS_ORDER.indexOf(a.progress || 'discovered'))) {
         const proj = projects[e.project];
-        console.log(`  ${progressIcon(e.progress)} ${strengthBar(e.strength, 8)}  ${proj?.name || e.project}`);
+        const blocked = e.riskAssessment?.some(r => r.impact === 'blocking') ? ' 🔴' : '';
+        console.log(`  ${progressIcon(e.progress)} ${proj?.name || e.project}${blocked}`);
         if (e.justification) console.log(`    "${e.justification.substring(0, 100)}..."`);
       }
     }
@@ -183,20 +200,27 @@ switch (mode) {
   }
 
   case 'pipeline': {
-    console.log('═══════════════════════════════════════════');
+    console.log('══════════════════════════════════════════');
     console.log('           APPLICATION PIPELINE');
-    console.log('═══════════════════════════════════════════\n');
-    const stages = ['discovered', 'drafting', 'submitted', 'awaiting', 'awarded', 'rejected', 'active', 'completed'];
-    for (const stage of stages) {
+    console.log('══════════════════════════════════════════\n');
+    for (const stage of PROGRESS_ORDER) {
       const stageEdges = edges.filter(e => (e.progress || 'discovered') === stage);
       if (stageEdges.length === 0) continue;
       console.log(`${progressIcon(stage)} ${stage.toUpperCase()} (${stageEdges.length})`);
-      for (const e of stageEdges.sort((a, b) => b.strength - a.strength)) {
+      for (const e of stageEdges.sort((a, b) => {
+        const oppA = opportunities[a.opportunity];
+        const oppB = opportunities[b.opportunity];
+        const daysA = daysUntil(oppA?.deadline);
+        const daysB = daysUntil(oppB?.deadline);
+        if (daysA !== null && daysB !== null) return daysA - daysB;
+        return 0;
+      })) {
         const proj = projects[e.project];
         const opp = opportunities[e.opportunity];
         const days = daysUntil(opp?.deadline);
         const deadlineStr = days !== null && days <= 14 ? ` ⚠ ${days}d` : '';
-        console.log(`  ${proj?.name || e.project} → ${opp?.name || e.opportunity}  ${strengthBar(e.strength, 6)}${deadlineStr}`);
+        const blocked = e.riskAssessment?.some(r => r.impact === 'blocking') ? ' 🔴' : '';
+        console.log(`  ${proj?.name || e.project} → ${opp?.name || e.opportunity}${deadlineStr}${blocked}`);
       }
       console.log('');
     }
@@ -204,9 +228,9 @@ switch (mode) {
   }
 
   case 'heatmap': {
-    console.log('═══════════════════════════════════════════');
-    console.log('           STRENGTH HEATMAP');
-    console.log('═══════════════════════════════════════════\n');
+    console.log('══════════════════════════════════════════');
+    console.log('         PROGRESS HEATMAP (project × opportunity)');
+    console.log('══════════════════════════════════════════\n');
     const projIds = Object.keys(projects).sort();
     const oppIds = Object.keys(opportunities).sort();
     
@@ -220,9 +244,10 @@ switch (mode) {
       const row = oppIds.map(oid => {
         const edge = edges.find(e => e.project === pid && e.opportunity === oid);
         if (!edge) return '   ·   '.padEnd(14);
-        const s = edge.strength;
-        const icon = s >= 0.9 ? '██' : s >= 0.7 ? '█▓' : s >= 0.5 ? '▓░' : '░░';
-        return `${icon} ${(s*100).toFixed(0).padStart(3)}%`.padEnd(14);
+        const prog = edge.progress || 'discovered';
+        const idx = PROGRESS_ORDER.indexOf(prog);
+        const icons = ['○', '✎', '⬆', '⏳', '★', '✗', '●', '✓'];
+        return `${icons[idx] || '?'} ${prog.padEnd(11)}`.padEnd(14);
       }).join(' ');
       console.log(name + row);
     }
@@ -230,9 +255,9 @@ switch (mode) {
   }
 
   case 'deadlines': {
-    console.log('═══════════════════════════════════════════');
+    console.log('══════════════════════════════════════════');
     console.log('         UPCOMING DEADLINES');
-    console.log('═══════════════════════════════════════════\n');
+    console.log('══════════════════════════════════════════\n');
     const withDeadlines = Object.entries(opportunities)
       .filter(([_, o]) => o.deadline && o.deadline !== 'rolling')
       .map(([id, o]) => ({ id, ...o, days: daysUntil(o.deadline) }))
@@ -247,7 +272,9 @@ switch (mode) {
       console.log(`  Active edges: ${activeEdges.length}`);
       for (const e of activeEdges) {
         const proj = projects[e.project];
-        console.log(`    ${progressIcon(e.progress)} ${strengthBar(e.strength, 6)}  ${proj?.name || e.project}`);
+        const blocked = e.riskAssessment?.some(r => r.impact === 'blocking') ? ' 🔴' : '';
+        const fit = computeFitStrength(e.fitAnalysis);
+        console.log(`    ${progressIcon(e.progress)} ${proj?.name || e.project} (${fit})${blocked}`);
       }
       console.log('');
     }
@@ -256,7 +283,11 @@ switch (mode) {
       console.log('Rolling / No deadline:');
       for (const [id, o] of rolling) {
         const activeEdges = edges.filter(e => e.opportunity === id && !['awarded', 'rejected'].includes(e.progress || 'discovered'));
-        console.log(`  ${o.name} [${o.status}] — ${activeEdges.length} active edge(s)`);
+        for (const e of activeEdges) {
+          const proj = projects[e.project];
+          const fit = computeFitStrength(e.fitAnalysis);
+          console.log(`    ${progressIcon(e.progress)} ${proj?.name || e.project} (${fit})`);
+        }
       }
     }
     break;
@@ -267,9 +298,9 @@ switch (mode) {
     const now = Date.now();
     const cutoff = now - thresholdDays * 86400000;
     
-    console.log('═══════════════════════════════════════════');
+    console.log('══════════════════════════════════════════');
     console.log(`      STALE EDGES (>${thresholdDays} days in drafting)`);
-    console.log('═══════════════════════════════════════════\n');
+    console.log('══════════════════════════════════════════\n');
     
     const stale = edges.filter(e => {
       if ((e.progress || 'discovered') !== 'drafting') return false;
@@ -287,7 +318,7 @@ switch (mode) {
       const opp = opportunities[e.opportunity];
       const daysStale = Math.floor((now - new Date(e.updated + 'T00:00:00').getTime()) / 86400000);
       console.log(`${proj?.name || e.project} → ${opp?.name || e.opportunity}`);
-      console.log(`  Strength: ${(e.strength*100).toFixed(0)}%  |  Last updated: ${formatDate(e.updated)} (${daysStale} days ago)`);
+      console.log(`  Progress: ${e.progress}  |  Last updated: ${formatDate(e.updated)} (${daysStale} days ago)`);
       if (e.justification) console.log(`  ${e.justification.substring(0, 120)}...`);
       console.log('');
     }

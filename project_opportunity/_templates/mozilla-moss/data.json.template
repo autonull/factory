@@ -2,7 +2,14 @@
   "id": "<project>--mozilla-open-source-support",
   "project": "<project>",
   "opportunity": "mozilla-open-source-support",
-  "strength": 0.8,
+  "fitDimensions": {
+    "technicalAlignment": 0.8,
+    "missionAlignment": 0.9,
+    "communityFit": 0.6,
+    "timelineFeasibility": 0.7,
+    "resourceMatch": 0.6,
+    "differentiation": 0.8
+  },
   "justification": "<Alignment with Mozilla mission: local-first, privacy-by-default, open protocols, community health. Emphasize user sovereignty, offline capability, encrypted communication, open governance.>",
   "conditions": [
     "MPL 2.0 license preferred (MIT/BSD/Apache acceptable)",

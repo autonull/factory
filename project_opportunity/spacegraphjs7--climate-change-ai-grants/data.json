@@ -2,7 +2,6 @@
   "id": "spacegraphjs7--climate-change-ai-grants",
   "project": "spacegraphjs7",
   "opportunity": "climate-change-ai-grants",
-  "strength": 0.65,
   "justification": "SpaceGraphJS provides scientific visualization infrastructure for climate data: 11 layout strategies (geo, timeline, force, hierarchical) suitable for IPCC scenarios, carbon flow networks, grid topology. Vision system (heuristic + ONNX) automates visual quality. Accessibility built-in. Second host proves reusability. Could serve as visualization backbone for CCAI-funded climate tools.",
   "conditions": [
     "[\"CCAI requires climate-specific demo (currently absent)\", \"Must integrate with climate data formats (NetCDF, Zarr, HDF5, GRIB)\", \"Scientific collaborator needed for domain validation\"]"
@@ -49,14 +48,6 @@
   "created": "2026-11-01",
   "updated": "2026-11-06",
   "schemaVersion": 2,
-  "fitDimensions": {
-    "technicalAlignment": 0.65,
-    "missionAlignment": 0.65,
-    "communityFit": 0.52,
-    "timelineFeasibility": 0.59,
-    "resourceMatch": 0.55,
-    "differentiation": 0.65
-  },
   "milestones": [
     {
       "id": "M1",
@@ -94,5 +85,120 @@
       "note": "Progress updated to drafting"
     }
   ],
-  "_lastEnrichedProgress": "drafting"
+  "_lastEnrichedProgress": "drafting",
+  "fitAnalysis": {
+    "technicalAlignment": {
+      "assessment": "Moderate alignment: SpaceGraphJS provides 11 layout strategies (force, hierarchical, tree, radial, geo, timeline), vision system (heuristic + ONNX analyzers, `sg fix` auto-fix for contrast/overlap/hierarchy/ergonomics), and ribbon/matrix views for dense graphs. Could serve climate visualization (IPCC scenarios, energy topology, carbon flow) but no climate-domain demo or data integration exists. Geo layout needs real-world projections (Web Mercator, WGS84).",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "spacegraphjs/layout: force, hierarchical, tree, radial, geo, timeline",
+        "spacegraphjs/vision: legibility, overlap, hierarchy, ergonomics analyzers + auto-fix",
+        "spacegraphjs/representations: ribbon, matrix views",
+        "CCAI: climate-specific demo required, NetCDF/Zarr/HDF5/GRIB integration"
+      ],
+      "criteriaMet": [
+        "11 layout strategies",
+        "vision auto-fix",
+        "geo/timeline layouts",
+        "ribbon/matrix for dense graphs"
+      ],
+      "gaps": [
+        "No climate demo",
+        "No climate data format adapters",
+        "Geo projection abstract",
+        "ONNX models not finalized"
+      ]
+    },
+    "missionAlignment": {
+      "assessment": "CCAI funds ML for climate impact. SpaceGraphJS is visualization infrastructure, not ML. Mission alignment indirect — enables climate data exploration and communication. Needs scientific collaborator for domain validation.",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": [
+        "CCAI: ML for climate",
+        "SpaceGraphJS: visualization infrastructure"
+      ],
+      "criteriaMet": [
+        "enables climate data exploration",
+        "scientific communication"
+      ],
+      "gaps": [
+        "Not ML for climate",
+        "No climate collaborator",
+        "No domain validation"
+      ]
+    },
+    "communityFit": {
+      "assessment": "SpaceGraphJS has 6 published packages, 2+ hosts (OpenCode fork, second host), but pre-1.0 alpha. CCAI requires scientific collaborator. Community fit moderate — infrastructure ready, domain partnership missing.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "SpaceGraphJS: 6 packages, 2+ hosts",
+        "CCAI: scientific collaborator needed"
+      ],
+      "criteriaMet": [
+        "published packages",
+        "external adopters",
+        "demo/second-host"
+      ],
+      "gaps": [
+        "Pre-1.0 alpha",
+        "No climate community",
+        "No scientific collaborator"
+      ]
+    },
+    "timelineFeasibility": {
+      "assessment": "Climate demo suite (WP1: 3 months) — IPCC scenario graph, energy topology, carbon flow. Geo projection support (WP2: 3 months) — Web Mercator, WGS84, custom projections. Vision on climate viz (WP3: 2 months) — test auto-fix on real climate graphs. Feasible with scientific collaborator.",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": [
+        "WP1: Climate demo suite",
+        "WP2: Geo projection support",
+        "WP3: Vision on climate viz"
+      ],
+      "criteriaMet": [
+        "layouts implemented",
+        "vision system operational",
+        "second host proves reusability"
+      ],
+      "gaps": [
+        "Scientific collaborator critical path",
+        "Climate data access",
+        "ONNX models not finalized"
+      ]
+    },
+    "resourceMatch": {
+      "assessment": "CCAI $150K. Personnel + travel + equipment. SpaceGraphJS maintainer solo; needs climate collaborator (subcontracting) and potentially geo projection developer. Budget tight for collaborator + development.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "CCAI: $150K",
+        "SpaceGraphJS: solo maintainer"
+      ],
+      "criteriaMet": [
+        "budget fits solo dev"
+      ],
+      "gaps": [
+        "Collaborator budget needed",
+        "Geo projection dev needed"
+      ]
+    },
+    "differentiation": {
+      "assessment": "Unique: 11 layout strategies (including geo, timeline) + vision system with auto-fix (`sg fix`) + ribbon/matrix representations + 3 renderer backends (SpaceGraph 2D/3D, Cytoscape, SVG) + framework-agnostic contract (CONTRACT_VERSION=3) + accessibility (DOM mirror, roving tabindex). No other viz library combines auto-fix, geo/timeline layouts, and contract-negotiated renderers.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "spacegraphjs/layout: 11 strategies including geo, timeline",
+        "spacegraphjs/vision: heuristic + ONNX, `sg fix` CLI",
+        "spacegraphjs/representations: ribbon, matrix",
+        "spacegraphjs: 3 renderers, CONTRACT_VERSION=3",
+        "spacegraphjs/a11y: DOM mirror, roving tabindex, keyboard traversal"
+      ],
+      "criteriaMet": [
+        "11 layouts unique",
+        "vision auto-fix unique",
+        "ribbon/matrix unique",
+        "3 renderers + contract unique",
+        "a11y unique"
+      ],
+      "gaps": [
+        "ONNX models not finalized",
+        "Geo projection abstract"
+      ]
+    }
+  }
 }

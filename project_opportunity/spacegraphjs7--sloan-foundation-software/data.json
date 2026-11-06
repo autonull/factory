@@ -2,7 +2,6 @@
   "id": "spacegraphjs7--sloan-foundation-software",
   "project": "spacegraphjs7",
   "opportunity": "sloan-foundation-software",
-  "strength": 0.75,
   "justification": "SpaceGraphJS is a reusable spatial interface engine for scientific software — exactly the kind of cross-cutting infrastructure Sloan supports. Framework-agnostic renderer contract (CONTRACT_VERSION=3) with capability negotiation. 11 layout strategies (geo, timeline, hierarchical, force, radial, tree, circular, grid, spectral, cluster, lane). Vision system: heuristic + ONNX analyzers with auto-fix (sg fix). Accessibility built-in: DOM mirror, roving tabindex, keyboard traversal, live announcements, RTL. Second host (framework-free TS) proves reusability. OpenCode integration: largest real-world host, 31-frame capture matrix. Scientific use cases: molecular graphs, neural architectures, knowledge graphs, phylogenies, climate model coupling.",
   "conditions": [
     "API stability commitment (1.0 release with semver)",
@@ -62,14 +61,6 @@
   "created": "2026-11-01",
   "updated": "2026-11-06",
   "schemaVersion": 2,
-  "fitDimensions": {
-    "technicalAlignment": 0.75,
-    "missionAlignment": 0.75,
-    "communityFit": 0.6,
-    "timelineFeasibility": 0.68,
-    "resourceMatch": 0.64,
-    "differentiation": 0.75
-  },
   "milestones": [
     {
       "id": "M1",
@@ -116,5 +107,135 @@
       "note": "Progress updated to drafting"
     }
   ],
-  "_lastEnrichedProgress": "drafting"
+  "_lastEnrichedProgress": "drafting",
+  "fitAnalysis": {
+    "technicalAlignment": {
+      "assessment": "Good alignment: SpaceGraphJS is reusable spatial interface engine for scientific software — framework-agnostic renderer contract (CONTRACT_VERSION=3, capability negotiation), model→RenderModel pipeline with conformance suite (shared across 3 renderers), vision system (heuristic + ONNX, `sg fix` CLI), 11 layout strategies, demo/second-host proving reusability, and React/Solid bindings. Addresses Sloan's scientific software, open science, reproducibility, and software sustainability priorities.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "@spacegraphjs/renderer: dependency-free contract, CONTRACT_VERSION=3, capability negotiation",
+        "@spacegraphjs/adapter: model→RenderModel pipeline, conformance suite across 3 renderers",
+        "spacegraphjs/vision: heuristic + ONNX, `sg fix` CLI",
+        "spacegraphjs/layout: 11 strategies including geo, timeline, hierarchical",
+        "demo/second-host: plain TS host exercising every generic capability",
+        "react-spacegraph, solid-spacegraph: framework bindings over contract"
+      ],
+      "criteriaMet": [
+        "reusable spatial engine",
+        "framework-agnostic contract",
+        "conformance suite",
+        "vision auto-fix",
+        "11 layouts",
+        "proven reusability",
+        "framework bindings"
+      ],
+      "gaps": [
+        "Pre-1.0 alpha (breaking changes possible)",
+        "ONNX vision weights not finalized/licensed",
+        "vue-spacegraph deprecated",
+        "Limited scientific-domain demonstrations"
+      ]
+    },
+    "missionAlignment": {
+      "assessment": "Sloan: scientific software sustainability, open science, reproducibility, community infrastructure. SpaceGraphJS provides reusable viz infrastructure with contract-based reproducibility. Needs 1.0 stability commitment, scientific demos with real data, and community/governance model.",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": [
+        "Sloan: sustainability, reproducibility, community",
+        "SpaceGraphJS: contract reproducibility, but pre-1.0, no governance"
+      ],
+      "criteriaMet": [
+        "reproducibility via contract",
+        "open source",
+        "framework bindings"
+      ],
+      "gaps": [
+        "No 1.0 stability commitment",
+        "No scientific demos with real data",
+        "No governance model",
+        "No community plan"
+      ]
+    },
+    "communityFit": {
+      "assessment": "Solo maintainer, pre-1.0. Sloan emphasizes governance model, bus factor, long-term maintenance, community. Community fit moderate — needs 1.0 release with semver/LTS, steering committee, contributor guide, release calendar.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "Sloan: governance, bus factor, community",
+        "SpaceGraphJS: solo maintainer, pre-1.0"
+      ],
+      "criteriaMet": [
+        "published packages",
+        "external adopters",
+        "framework bindings maintained"
+      ],
+      "gaps": [
+        "Bus factor = 1",
+        "Pre-1.0 breaking changes",
+        "No governance model",
+        "No contributor guide",
+        "No release calendar"
+      ]
+    },
+    "timelineFeasibility": {
+      "assessment": "1.0 release (WP1: 3 months) — API freeze, semver, migration guide, LTS plan. Scientific demos (WP2: 4 months) — molecular graph, neural architecture, knowledge graph, phylogeny with real data. Vision licensing (WP3: 3 months) — ONNX weights, redistribution rights, WASM optimization. Accessibility audit (WP4: 2 months) — screen-reader testing, WCAG 2.1 AA. Feasible with 1.0 commitment.",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": [
+        "WP1: 1.0 release",
+        "WP2: Scientific demos",
+        "WP3: Vision licensing",
+        "WP4: Accessibility audit"
+      ],
+      "criteriaMet": [
+        "contract stable (v3)",
+        "conformance suite",
+        "framework bindings",
+        "a11y module"
+      ],
+      "gaps": [
+        "1.0 commitment needed",
+        "Real scientific data access",
+        "ONNX licensing uncertain",
+        "WASM optimization"
+      ]
+    },
+    "resourceMatch": {
+      "assessment": "Sloan up to $500K over 24 months. Personnel (70%), equipment (20%), travel (10%), subcontracting (30%). Solo maintainer fits; needs scientific collaborator for demos (subcontracting), ONNX licensing legal, WASM optimization. Budget fits core + collaborators.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "Sloan: $500K, personnel ≤70%",
+        "SpaceGraphJS: solo maintainer"
+      ],
+      "criteriaMet": [
+        "budget fits solo + collaborators"
+      ],
+      "gaps": [
+        "Scientific collaborator budget",
+        "ONNX licensing legal",
+        "WASM optimization budget"
+      ]
+    },
+    "differentiation": {
+      "assessment": "Unique: framework-agnostic renderer contract (CONTRACT_VERSION=3, capability negotiation) + model→RenderModel pipeline with shared conformance suite (3 renderers) + vision auto-fix (`sg fix`) + 11 layouts (geo, timeline, hierarchical) + proven reusability (plain TS host, OpenCode, React/Solid bindings). No other scientific viz library combines contract-negotiated renderers, shared conformance, and auto-fix.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "@spacegraphjs/renderer: CONTRACT_VERSION=3, capability negotiation",
+        "@spacegraphjs/adapter: conformance suite across 3 renderers",
+        "spacegraphjs/vision: heuristic + ONNX, `sg fix`",
+        "spacegraphjs/layout: 11 strategies",
+        "demo/second-host: plain TS host",
+        "react-spacegraph, solid-spacegraph: bindings over contract"
+      ],
+      "criteriaMet": [
+        "contract-negotiated renderers unique",
+        "shared conformance unique",
+        "vision auto-fix unique",
+        "11 layouts unique",
+        "proven reusability unique"
+      ],
+      "gaps": [
+        "ONNX not finalized",
+        "vue-spacegraph deprecated",
+        "Limited scientific demos"
+      ]
+    }
+  }
 }

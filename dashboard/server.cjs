@@ -14,9 +14,20 @@ const VALID_PROGRESS = new Set(['discovered', 'drafting', 'submitted', 'awaiting
 
 const REQUIRED_PROJECT_FIELDS = ['id', 'name', 'description', 'maturity', 'tags', 'created', 'updated'];
 const REQUIRED_OPPORTUNITY_FIELDS = ['id', 'name', 'funder', 'deadline', 'status', 'amount', 'currency', 'url', 'created', 'updated'];
-const REQUIRED_EDGE_FIELDS = ['id', 'project', 'opportunity', 'strength', 'created', 'updated'];
+const REQUIRED_EDGE_FIELDS = ['id', 'project', 'opportunity', 'created', 'updated'];
 
 const DEFAULT_LINK_STRENGTH = 1.0;
+
+
+function computeFitStrength(fitAnalysis) {
+  if (!fitAnalysis || typeof fitAnalysis !== 'object') return DEFAULT_LINK_STRENGTH;
+  const dims = ['technicalAlignment', 'missionAlignment', 'communityFit', 'timelineFeasibility', 'resourceMatch', 'differentiation'];
+  const classWeight = { measured: 4, observed: 3, hypothesized: 2, asserted: 1 };
+  const weights = dims.map(d => classWeight[fitAnalysis[d]?.evidenceClass] || 0).filter(w => w > 0);
+  if (weights.length === 0) return DEFAULT_LINK_STRENGTH;
+  const avg = weights.reduce((a, b) => a + b, 0) / weights.length;
+  return Math.max(0, Math.min(1, avg / 4));
+}
 
 const MIME_TYPES = {
   '.html': 'text/html',
@@ -113,9 +124,6 @@ function validateEdge(edge, dirName) {
   } else if (parts[0] !== edge.project || parts[1] !== edge.opportunity) {
     warn(`Edge ${dirName} slug doesn't match project/opportunity fields`);
   }
-  if (typeof edge.strength !== 'number' || edge.strength < 0 || edge.strength > 1) {
-    warn(`Edge ${dirName} has invalid strength: ${edge.strength} (must be 0-1)`);
-  }
   if (edge.progress && !VALID_PROGRESS.has(edge.progress)) {
     warn(`Edge ${dirName} has invalid progress: "${edge.progress}"`);
   }
@@ -211,16 +219,13 @@ function buildGraph() {
       id: edge.id,
       source: edge.opportunity,
       target: edge.project,
-      strength: typeof edge.strength === 'number' ? Math.max(0, Math.min(1, edge.strength)) : DEFAULT_LINK_STRENGTH,
-      justification: edge.justification || null,
-      conditions: edge.conditions || null,
-      evidence: edge.evidence || null,
-      gaps: edge.gaps || null,
-      workPackages: edge.workPackages || null,
       progress: edge.progress || 'discovered',
+      strength: computeFitStrength(edge.fitAnalysis),
       // v2 fields
       schemaVersion: edge.schemaVersion || 1,
       fitDimensions: edge.fitDimensions || null,
+      fitAnalysis: edge.fitAnalysis || null,
+      fitAnalysis: edge.fitAnalysis || null,
       riskAssessment: edge.riskAssessment || null,
       milestones: edge.milestones || null,
       submissionHistory: edge.submissionHistory || null,

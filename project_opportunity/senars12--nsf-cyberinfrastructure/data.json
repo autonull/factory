@@ -2,7 +2,6 @@
   "id": "senars12--nsf-cyberinfrastructure",
   "project": "senars12",
   "opportunity": "nsf-cyberinfrastructure",
-  "strength": 0.7,
   "justification": "SeNARS provides bounded cognitive runtime with epistemic firewall and AIKR budget gate — novel cyberinfrastructure for auditable AI in scientific workflows. System 1 (LLM/Manifold/Reflexes) + System 2 (NAL inference + MeTTa exact) + Kernel Gates (Perception/Action/Reward/Budget). Event log with DerivationRecorder (bounded 200 steps), evidenceLineage, independence flags, standalone verifyRecord (zero-engine-deps). Autonomy mode state machine (5 levels) with NAL veto. Aligns with NSF CSSI's focus on trustworthy AI infrastructure for science.",
   "conditions": [
     "[\"NSF CSSI requires multi-institution collaboration\", \"Science project deployment required\", \"Sustainability plan with governance\"]"
@@ -59,14 +58,6 @@
   "created": "2026-11-01",
   "updated": "2026-11-06",
   "schemaVersion": 2,
-  "fitDimensions": {
-    "technicalAlignment": 0.8,
-    "missionAlignment": 0.7,
-    "communityFit": 0.56,
-    "timelineFeasibility": 0.63,
-    "resourceMatch": 0.59,
-    "differentiation": 0.8
-  },
   "milestones": [
     {
       "id": "M1",
@@ -113,5 +104,127 @@
       "note": "Progress updated to drafting"
     }
   ],
-  "_lastEnrichedProgress": "drafting"
+  "_lastEnrichedProgress": "drafting",
+  "fitAnalysis": {
+    "technicalAlignment": {
+      "assessment": "Good alignment: SeNARS provides cyberinfrastructure for scientific workflows — event-sourced cognitive event log (append-only JSONL/SQLite, typed events, pure reducers for replay), DerivationRecorder (bounded, evidenceLineage, independence), BudgetGate (4 dimensions, TerminationReason enums, scopeId budgets), source quality grounding (reputation multipliers), and kernel gates (Perception/Action/Reward/Budget mediate all mutations). Addresses NSF CSSI's reproducibility, community infrastructure, and scientific software priorities.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "Event log: append-only JSONL/SQLite, typed CognitiveEvents, pure reducers replay",
+        "DerivationRecorder: bounded, evidenceLineage, independence, standalone verifyRecord",
+        "BudgetGate: 4 dimensions, single arithmetic, TerminationReason enums, scopeId budgets",
+        "Source quality: PRIMARY 0.9 → LLM_PRIOR 0.5, reputation multipliers persisted",
+        "Kernel gates: Perception/Action/Reward/Budget, NAL veto registry",
+        "Epistemic firewall: Beliefs (NAL/MeTTa) vs Goals type-level separation"
+      ],
+      "criteriaMet": [
+        "reproducible event log",
+        "derivation recording",
+        "bounded cognition budgets",
+        "source quality tracking",
+        "kernel mediation",
+        "epistemic separation"
+      ],
+      "gaps": [
+        "No science project deployment yet",
+        "MeTTa subprocess performance",
+        "CLI/TUI only, no graphical workspace",
+        "Small community, single maintainer"
+      ]
+    },
+    "missionAlignment": {
+      "assessment": "NSF CSSI: sustained scientific innovation via cyberinfrastructure. SeNARS provides auditable cognitive runtime for scientific workflows. Needs science project deployment (not just infrastructure) and multi-institution collaboration.",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": [
+        "NSF CSSI: science project deployment required, multi-institution",
+        "SeNARS: infrastructure ready, needs science partners"
+      ],
+      "criteriaMet": [
+        "cyberinfrastructure for cognitive workflows",
+        "reproducibility built-in",
+        "auditable derivation"
+      ],
+      "gaps": [
+        "No science project partners",
+        "No deployed science use case",
+        "Multi-institution not established"
+      ]
+    },
+    "communityFit": {
+      "assessment": "Single maintainer, small community. NSF CSSI requires multi-institution collaboration and sustainability plan. Community fit low until Co-PIs recruited and governance established.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "NSF CSSI: multi-institution required",
+        "SeNARS: single maintainer"
+      ],
+      "criteriaMet": [
+        "open source",
+        "verification library standalone"
+      ],
+      "gaps": [
+        "No Co-PIs",
+        "No multi-institution structure",
+        "Governance not established",
+        "Single maintainer"
+      ]
+    },
+    "timelineFeasibility": {
+      "assessment": "Science project pilot (WP1: 6 months) needs NSF project partners. Workflow integrations (WP2: 6 months) — Jupyter, Globus, Parsl, CWL, VS Code. MeTTa native (WP3: 6 months) — Rust/WASM/TS port. Verification library (WP4: 3 months) — publish @senars/verify-derivation. Feasible with partners.",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": [
+        "WP1: Science project pilot",
+        "WP2: Workflow integrations",
+        "WP3: MeTTa native",
+        "WP4: Verification library"
+      ],
+      "criteriaMet": [
+        "event log operational",
+        "verification tooling exists",
+        "Jupyter/VS Code integration feasible"
+      ],
+      "gaps": [
+        "Science partners critical path",
+        "MeTTa port effort",
+        "Integration scope large"
+      ]
+    },
+    "resourceMatch": {
+      "assessment": "NSF CSSI up to $2M over 36 months. Personnel (65%), equipment (25%), travel (10%), subcontracting (33%). Single maintainer limits personnel; needs Co-PIs for budget. MeTTa port may need subcontracting.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "NSF CSSI: $2M, personnel ≤65%",
+        "SeNARS: single maintainer"
+      ],
+      "criteriaMet": [
+        "budget categories match"
+      ],
+      "gaps": [
+        "Need Co-PIs for personnel budget",
+        "MeTTa port may need subcontracting"
+      ]
+    },
+    "differentiation": {
+      "assessment": "Unique: event-sourced cognitive event log + DerivationRecorder (evidenceLineage, independence) + BudgetGate (4-dim, TerminationReason) + source quality grounding (reputation clamping) + kernel gates (4 gates, NAL veto) + epistemic firewall (Beliefs vs Goals type separation). No other scientific cyberinfrastructure provides auditable cognitive runtime with bounded cognition.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "Event log: typed CognitiveEvents, pure reducers",
+        "DerivationRecorder: evidenceLineage, independence, standalone verifyRecord",
+        "BudgetGate: 4 dimensions, TerminationReason enums, scopeId budgets",
+        "Source quality: reputation multipliers, floor 0.5",
+        "Kernel gates: 4 gates, NAL veto registry",
+        "Epistemic firewall: Beliefs (NAL/MeTTa) vs Goals type separation"
+      ],
+      "criteriaMet": [
+        "cognitive event log unique",
+        "derivation recording unique",
+        "bounded cognition budgets unique",
+        "source quality tracking unique",
+        "kernel gates unique",
+        "epistemic firewall unique"
+      ],
+      "gaps": [
+        "MeTTa subprocess not native"
+      ]
+    }
+  }
 }

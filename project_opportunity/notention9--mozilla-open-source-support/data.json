@@ -2,7 +2,6 @@
   "id": "notention9--mozilla-open-source-support",
   "project": "notention9",
   "opportunity": "mozilla-open-source-support",
-  "strength": 0.7,
   "justification": "Notention provides local-first semantic knowledge network with privacy-by-default architecture: Nostr transport (decentralized, censorship-resistant), encrypted DMs (NIP-44), capability-scoped agents (browser/file/API access controlled at runtime), network gate (privacy-by-default with configurable exposure). Meshtastic/LoRa for off-grid mesh. Local-first PWA works fully offline. MIT licensed, open governance. Aligns with Mozilla's privacy, local-first, and community health values.",
   "conditions": [
     "[\"Mozilla MOSS requires demonstrated community health metrics\", \"Accessibility compliance for UI\", \"EU entity/partner for NGI Zero overlap\"]"
@@ -58,14 +57,6 @@
   "created": "2026-11-01",
   "updated": "2026-11-06",
   "schemaVersion": 2,
-  "fitDimensions": {
-    "technicalAlignment": 0.7,
-    "missionAlignment": 0.8,
-    "communityFit": 0.66,
-    "timelineFeasibility": 0.63,
-    "resourceMatch": 0.59,
-    "differentiation": 0.7
-  },
   "milestones": [
     {
       "id": "M1",
@@ -112,5 +103,121 @@
       "note": "Progress updated to drafting"
     }
   ],
-  "_lastEnrichedProgress": "drafting"
+  "_lastEnrichedProgress": "drafting",
+  "fitAnalysis": {
+    "technicalAlignment": {
+      "assessment": "Good alignment: Notention's local-first PWA (works offline, no account), Nostr transport (user holds keys, no platform lock-in), encrypted DMs (NIP-44), capability-scoped agents (browser/file/API access gated), and privacy-by-default network gate directly embody Mozilla's local-first, privacy-by-default, open-protocols priorities.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "@notention/ui: local-first PWA, map/timeline/network views, encrypted chat",
+        "@notention/core: Nostr transport, encrypted DMs, privacy gates",
+        "@notention/agent: MCP tools, capability-checked browser actions, skill approvals",
+        "Mozilla priorities: local-first, privacy-by-default, open protocols, community health"
+      ],
+      "criteriaMet": [
+        "local-first PWA",
+        "privacy-by-default",
+        "open protocols (Nostr)",
+        "user sovereignty (keys)",
+        "encrypted communication"
+      ],
+      "gaps": [
+        "Smaller community than major Mozilla projects",
+        "CRDT sync incomplete",
+        "Browser extension not built",
+        "Mobile PWA install flow needs polish"
+      ]
+    },
+    "missionAlignment": {
+      "assessment": "Strong mission alignment: user sovereignty, offline capability, encrypted communication, open governance (open issues, RFC process) directly match Mozilla's mission. Community health metrics need demonstration.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "Mozilla mission: user sovereignty, privacy, open web",
+        "Notention: user holds keys, offline-first, Nostr, open governance"
+      ],
+      "criteriaMet": [
+        "user sovereignty",
+        "privacy-by-default",
+        "open protocols",
+        "open governance"
+      ],
+      "gaps": [
+        "Community health metrics not demonstrated",
+        "Accessibility compliance not verified"
+      ]
+    },
+    "communityFit": {
+      "assessment": "Smaller community than OpenCode/SpaceGraphJS. Mozilla requires demonstrated community health (contributors, issue response, governance). Notention has open governance but metrics not tracked. Needs contributor growth and accessibility audit.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "Mozilla MOSS: community health metrics required",
+        "Notention: small community, open issues/RFCs"
+      ],
+      "criteriaMet": [
+        "open governance",
+        "open issues/RFC process"
+      ],
+      "gaps": [
+        "No contributor metrics",
+        "No issue response tracking",
+        "Accessibility not audited",
+        "Small user base"
+      ]
+    },
+    "timelineFeasibility": {
+      "assessment": "Privacy UX hardening (WP1: 3 months) and Nostr ecosystem contribution (WP2: 4 months) feasible. Cross-device sync (WP3: 5 months) needs CRDT. Mozilla integration demo (WP4: 3 months) and accessibility audit (WP5: 2 months) feasible but depend on CRDT.",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": [
+        "WP1: Privacy UX hardening",
+        "WP2: Nostr ecosystem contribution",
+        "WP3: Cross-device sync",
+        "WP4: Mozilla integration demo",
+        "WP5: Accessibility audit"
+      ],
+      "criteriaMet": [
+        "core features operational",
+        "protocol spec exists"
+      ],
+      "gaps": [
+        "CRDT sync blocks WP3",
+        "Browser extension not started",
+        "Accessibility audit not started"
+      ]
+    },
+    "resourceMatch": {
+      "assessment": "MOSS up to $250K. Personnel (80%), contractor (40%), travel (10%), equipment (15%). Small team fits; needs accessibility contractor and potentially browser extension developer.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "MOSS: $250K, personnel ≤80%",
+        "Notention: small team"
+      ],
+      "criteriaMet": [
+        "budget fits core team"
+      ],
+      "gaps": [
+        "Accessibility contractor needed",
+        "Browser extension dev needed"
+      ]
+    },
+    "differentiation": {
+      "assessment": "Unique: local-first PWA + Nostr (decentralized, user keys) + capability-scoped agents (runtime flag checks) + semantic matching (constraints vs facts) + encrypted chat + multi-agent simulator. Combines privacy, decentralization, and agent capability control in one privacy-by-default stack.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "@notention/ui: local-first PWA, encrypted chat",
+        "@notention/core: Nostr transport, capability flags, privacy gates",
+        "@notention/agent: MCP tools, browser actions, skill approvals",
+        "@notention/simulator: multi-agent coordination"
+      ],
+      "criteriaMet": [
+        "local-first + decentralized + capability control",
+        "semantic matching with explanations",
+        "encrypted communication",
+        "simulator for coordination"
+      ],
+      "gaps": [
+        "CRDT sync incomplete",
+        "libp2p/HTTP missing"
+      ]
+    }
+  }
 }

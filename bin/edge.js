@@ -3,8 +3,8 @@
  * edge.js — Manage project-opportunity edges
  * 
  * Usage:
- *   node bin/edge.js create <project> <opportunity> [--strength 0.8] [--progress drafting]
- *   node bin/edge.js update <edge-id> [--strength 0.9] [--progress submitted] [--justification "..."]
+ *   node bin/edge.js create <project> <opportunity> [--progress drafting] [--from-template <funder>]
+ *   node bin/edge.js update <edge-id> [--progress submitted] [--justification "..."]
  *   node bin/edge.js show <edge-id>
  *   node bin/edge.js list [--project <id>] [--opportunity <id>] [--progress drafting]
  *   node bin/edge.js promote <edge-id>          # progress: discovered→drafting→submitted→awaiting→awarded
@@ -33,6 +33,7 @@ const VALID_WORKPACKAGE_STATUS = ['pending', 'in-progress', 'review', 'done', 'b
 const VALID_RISK_LIKELIHOOD = ['low', 'medium', 'high'];
 const VALID_RISK_IMPACT = ['low', 'medium', 'high', 'blocking'];
 const FIT_DIMENSIONS = ['technicalAlignment', 'missionAlignment', 'communityFit', 'timelineFeasibility', 'resourceMatch', 'differentiation'];
+const FIT_ANALYSIS_DIMS = ['technicalAlignment', 'missionAlignment', 'communityFit', 'timelineFeasibility', 'resourceMatch', 'differentiation'];
 
 function readJson(filePath) {
   try { return JSON.parse(fs.readFileSync(filePath, 'utf8')); } catch { return null; }
@@ -66,7 +67,6 @@ function today() {
 }
 
 function getArg(args, name) {
-  // Support both --name=value and --name value formats
   const eqIdx = args.findIndex(a => a === `--${name}=` || a.startsWith(`--${name}=`));
   if (eqIdx !== -1) {
     const val = args[eqIdx].startsWith(`--${name}=`) ? args[eqIdx].split('=')[1] : args[eqIdx + 1];
@@ -83,7 +83,6 @@ function getArg(args, name) {
 }
 
 function getArgMulti(args, name) {
-  // Get all occurrences of --name
   const vals = [];
   let idx = args.indexOf(`--${name}`);
   while (idx !== -1) {
@@ -116,7 +115,7 @@ function cmdCreate(args) {
   const filtered = args.filter(a => !a.startsWith('--'));
   const [project, opportunity] = filtered;
   if (!project || !opportunity) {
-    console.error('Usage: edge create <project> <opportunity> [--strength 0.8] [--progress drafting] [--from-template <funder>] [--fit-dimensions "..."]');
+    console.error('Usage: edge create <project> <opportunity> [--progress drafting] [--from-template <funder>] [--fit-dimensions "..."]');
     process.exit(1);
   }
 
@@ -136,7 +135,6 @@ function cmdCreate(args) {
     process.exit(1);
   }
 
-  // Check for --from-template
   const templateFunder = getArg(args, 'from-template');
   let templateData = {};
   if (templateFunder) {
@@ -151,7 +149,6 @@ function cmdCreate(args) {
     }
   }
 
-  const strength = parseFloat(getArg(args, 'strength') || templateData.strength || '1.0');
   const progress = getArg(args, 'progress') || templateData.progress || 'discovered';
   const justification = getArg(args, 'justification') || templateData.justification || '';
 
@@ -163,22 +160,18 @@ function cmdCreate(args) {
   fs.mkdirSync(edgeDir, { recursive: true });
   fs.mkdirSync(path.join(edgeDir, 'drafts'), { recursive: true });
 
-  // Parse v2 fields
-  const fitDimensionsStr = getArg(args, 'fit-dimensions');
-  const fitDimensions = fitDimensionsStr ? parseKeyValuePairs(fitDimensionsStr) : (templateData.fitDimensions || null);
-  if (fitDimensions) {
-    for (const key of Object.keys(fitDimensions)) {
-      const val = parseFloat(fitDimensions[key]);
-      if (isNaN(val) || val < 0 || val > 1) {
-        console.error(`fitDimensions.${key} must be 0-1`);
-        process.exit(1);
-      }
-      fitDimensions[key] = val;
+  // Parse v2 fields (fitAnalysis)
+  const fitAnalysisStr = getArg(args, 'fit-analysis');
+  let fitAnalysis = null;
+  if (fitAnalysisStr) {
+    try {
+      fitAnalysis = JSON.parse(fitAnalysisStr);
+    } catch (e) {
+      console.error('fit-analysis must be valid JSON');
+      process.exit(1);
     }
-    // Ensure all 6 dimensions present
-    for (const dim of FIT_DIMENSIONS) {
-      if (!(dim in fitDimensions)) fitDimensions[dim] = null;
-    }
+  } else if (templateData.fitAnalysis) {
+    fitAnalysis = templateData.fitAnalysis;
   }
 
   // Parse risks
@@ -213,21 +206,19 @@ function cmdCreate(args) {
     return parsed;
   }) : (templateData.milestones || null);
 
-  // Parse workPackages from template or args
   const workPackages = templateData.workPackages || null;
 
   const edgeData = {
     id: slug,
     project,
     opportunity,
-    strength,
     justification: justification || null,
     conditions: templateData.conditions || null,
     evidence: templateData.evidence || null,
     gaps: templateData.gaps || null,
     workPackages,
     progress,
-    fitDimensions,
+    fitAnalysis,
     riskAssessment,
     milestones,
     submissionHistory: [],
@@ -245,7 +236,7 @@ ${justification || 'No justification recorded.'}
 
 ## Progress
 
-- ${today()}: Edge created. Strength ${strength}.
+- ${today()}: Edge created. Progress ${progress}.
 
 ## Blockers
 
@@ -255,8 +246,8 @@ ${justification || 'No justification recorded.'}
   fs.writeFileSync(path.join(edgeDir, 'README.md'), readme);
 
   console.log(`✓ Created edge: ${slug}`);
-  console.log(`  Strength: ${strength}  Progress: ${progress}`);
-  if (fitDimensions) console.log(`  fitDimensions: ${JSON.stringify(fitDimensions)}`);
+  console.log(`  Progress: ${progress}`);
+  if (fitAnalysis) console.log(`  fitAnalysis: ${Object.keys(fitAnalysis).join(', ')}`);
   if (riskAssessment) console.log(`  riskAssessment: ${riskAssessment.length} risks`);
   if (milestones) console.log(`  milestones: ${milestones.length}`);
   if (templateFunder) console.log(`  Template: ${templateFunder}`);
@@ -265,7 +256,7 @@ ${justification || 'No justification recorded.'}
 function cmdUpdate(args) {
   const edgeId = args[0];
   if (!edgeId) {
-    console.error('Usage: edge update <edge-id> [--strength 0.9] [--progress submitted] [--justification "..."] [--fit-dimensions "..."] [--risk "..."] [--milestone "..."]');
+    console.error('Usage: edge update <edge-id> [--progress submitted] [--justification "..."] [--fit-dimensions "..."] [--risk "..."] [--milestone "..."]');
     process.exit(1);
   }
 
@@ -284,17 +275,6 @@ function cmdUpdate(args) {
 
   const data = readJson(dataPath);
   let changed = false;
-
-  const strength = getArg(args, 'strength');
-  if (strength !== undefined) {
-    const val = parseFloat(strength);
-    if (isNaN(val) || val < 0 || val > 1) {
-      console.error('Strength must be 0-1');
-      process.exit(1);
-    }
-    data.strength = val;
-    changed = true;
-  }
 
   const progress = getArg(args, 'progress');
   if (progress !== undefined) {
@@ -318,30 +298,22 @@ function cmdUpdate(args) {
     changed = true;
   }
 
-  // v2: fitDimensions
-  const fitDimensionsStr = getArg(args, 'fit-dimensions');
-  if (fitDimensionsStr !== undefined) {
-    if (fitDimensionsStr === '') {
-      data.fitDimensions = null;
+  const fitAnalysisStr = getArg(args, 'fit-analysis');
+  if (fitAnalysisStr !== undefined) {
+    if (fitAnalysisStr === '') {
+      data.fitAnalysis = null;
     } else {
-      const parsed = parseKeyValuePairs(fitDimensionsStr);
-      for (const key of Object.keys(parsed)) {
-        const val = parseFloat(parsed[key]);
-        if (isNaN(val) || val < 0 || val > 1) {
-          console.error(`fitDimensions.${key} must be 0-1`);
-          process.exit(1);
-        }
-        parsed[key] = val;
+      try {
+        const parsed = JSON.parse(fitAnalysisStr);
+        data.fitAnalysis = parsed;
+      } catch (e) {
+        console.error('fit-analysis must be valid JSON');
+        process.exit(1);
       }
-      for (const dim of FIT_DIMENSIONS) {
-        if (!(dim in parsed)) parsed[dim] = null;
-      }
-      data.fitDimensions = parsed;
     }
     changed = true;
   }
 
-  // v2: risk (replace all)
   const riskStrs = getArgMulti(args, 'risk');
   if (riskStrs.length > 0) {
     const riskAssessment = riskStrs.map(r => {
@@ -364,7 +336,6 @@ function cmdUpdate(args) {
     changed = true;
   }
 
-  // v2: milestone (replace all)
   const milestoneStrs = getArgMulti(args, 'milestone');
   if (milestoneStrs.length > 0) {
     const milestones = milestoneStrs.map(m => {
@@ -385,7 +356,6 @@ function cmdUpdate(args) {
     data.updated = today();
     writeJson(dataPath, data);
     console.log(`✓ Updated edge: ${edgeId}`);
-    if (strength !== undefined) console.log(`  Strength: ${data.strength}`);
     if (progress !== undefined) console.log(`  Progress: ${data.progress}`);
     if (justification !== undefined) console.log(`  Justification updated`);
     if (fitDimensionsStr !== undefined) console.log(`  fitDimensions updated`);
@@ -415,21 +385,30 @@ function cmdShow(args) {
 
   console.log(`═══════════════════════════════════════════`);
   console.log(`EDGE: ${data.id}`);
-  console.log(`═══════════════════════════════════════════\n`);
+  console.log(`═══════════════════════════════════════════
+`);
 
   console.log(`Project:     ${data.project}`);
   console.log(`Opportunity: ${data.opportunity}`);
-  console.log(`Strength:    ${(data.strength * 100).toFixed(0)}%`);
   console.log(`Progress:    ${data.progress}`);
   console.log(`Created:     ${data.created}`);
   console.log(`Updated:     ${data.updated}`);
 
-  if (data.justification) console.log(`\nJustification:\n  ${data.justification}`);
-  if (data.conditions?.length) console.log(`\nConditions:\n  - ${data.conditions.join('\n  - ')}`);
-  if (data.evidence?.length) console.log(`\nEvidence:\n  - ${data.evidence.join('\n  - ')}`);
-  if (data.gaps?.length) console.log(`\nGaps:\n  - ${data.gaps.join('\n  - ')}`);
+  if (data.justification) console.log(`
+Justification:
+  ${data.justification}`);
+  if (data.conditions?.length) console.log(`
+Conditions:
+  - ${data.conditions.join('\n  - ')}`);
+  if (data.evidence?.length) console.log(`
+Evidence:
+  - ${data.evidence.join('\n  - ')}`);
+  if (data.gaps?.length) console.log(`
+Gaps:
+  - ${data.gaps.join('\n  - ')}`);
   if (data.workPackages?.length) {
-    console.log(`\nWork Packages:`);
+    console.log(`
+Work Packages:`);
     for (const wp of data.workPackages) {
       const status = wp.status ? ` [${wp.status}]` : '';
       const evidence = wp.evidenceClass ? ` (${wp.evidenceClass})` : '';
@@ -437,22 +416,31 @@ function cmdShow(args) {
       if (wp.dependencies?.length) console.log(`      depends: ${wp.dependencies.join(', ')}`);
     }
   }
-  if (data.fitDimensions) {
-    console.log(`\nFit Dimensions:`);
-    for (const dim of FIT_DIMENSIONS) {
-      const val = data.fitDimensions[dim];
-      console.log(`  ${dim}: ${val !== null ? (val * 100).toFixed(0) + '%' : 'unset'}`);
+  if (data.fitAnalysis) {
+    console.log(`
+Fit Analysis:`);
+    for (const dim of FIT_ANALYSIS_DIMS) {
+      const d = data.fitAnalysis[dim];
+      if (d) {
+        console.log(`  ${dim}: [${d.evidenceClass}] ${d.assessment.substring(0, 100)}...`);
+        if (d.criteriaMet?.length) console.log(`    criteriaMet: ${d.criteriaMet.join(', ')}`);
+        if (d.gaps?.length) console.log(`    gaps: ${d.gaps.join(', ')}`);
+      } else {
+        console.log(`  ${dim}: (missing)`);
+      }
     }
   }
   if (data.riskAssessment?.length) {
-    console.log(`\nRisk Assessment:`);
+    console.log(`
+Risk Assessment:`);
     for (const r of data.riskAssessment) {
       console.log(`  - ${r.risk} (likelihood: ${r.likelihood}, impact: ${r.impact})`);
       console.log(`    mitigation: ${r.mitigation}`);
     }
   }
   if (data.milestones?.length) {
-    console.log(`\nMilestones:`);
+    console.log(`
+Milestones:`);
     for (const m of data.milestones) {
       const deps = m.dependencies?.length ? ` depends: ${m.dependencies.join(', ')}` : '';
       const due = m.targetDate || m.due || 'TBD';
@@ -460,16 +448,20 @@ function cmdShow(args) {
     }
   }
   if (data.submissionHistory?.length) {
-    console.log(`\nSubmission History:`);
+    console.log(`
+Submission History:`);
     for (const s of data.submissionHistory) {
       console.log(`  ${s.date}: ${s.from} → ${s.to} — ${s.note}`);
     }
   }
 
   if (readme) {
-    console.log(`\n--- README ---\n${readme}`);
+    console.log(`
+--- README ---
+${readme}`);
   }
 }
+
 
 function cmdList(args) {
   const filterProject = args.find(a => a.startsWith('--project='))?.split('=')[1];
@@ -496,10 +488,22 @@ function cmdList(args) {
     return;
   }
 
-  console.log(`${'EDGE'.padEnd(45)} ${'STR'.padStart(5)}  ${'PROGRESS'.padEnd(12)} ${'UPDATED'}`);
-  console.log('─'.repeat(80));
-  for (const e of filtered.sort((a, b) => b.strength - a.strength)) {
-    console.log(`${e.id.padEnd(45)} ${(e.strength*100).toFixed(0).padStart(4)}%  ${(e.progress || 'discovered').padEnd(12)} ${e.updated}`);
+  // Sort: eligible first (no blocking risks), then progress, then deadline
+  const progressOrder = ['discovered', 'drafting', 'submitted', 'awaiting', 'awarded', 'rejected', 'active', 'completed'];
+  filtered.sort((a, b) => {
+    const aBlocked = a.riskAssessment?.some(r => r.impact === 'blocking') || false;
+    const bBlocked = b.riskAssessment?.some(r => r.impact === 'blocking') || false;
+    if (aBlocked !== bBlocked) return aBlocked ? 1 : -1;
+    const aIdx = progressOrder.indexOf(a.progress || 'discovered');
+    const bIdx = progressOrder.indexOf(b.progress || 'discovered');
+    return aIdx - bIdx;
+  });
+
+  console.log(`${'EDGE'.padEnd(45)}  ${'PROGRESS'.padEnd(12)} ${'UPDATED'}`);
+  console.log('─'.repeat(70));
+  for (const e of filtered) {
+    const blocked = e.riskAssessment?.some(r => r.impact === 'blocking') ? ' 🔴' : '';
+    console.log(`${e.id.padEnd(45)}  ${(e.progress || 'discovered').padEnd(12)} ${e.updated}${blocked}`);
   }
   console.log(`\nTotal: ${filtered.length}`);
 }
@@ -529,7 +533,6 @@ function cmdPromote(args) {
   data.progress = next;
   data.updated = today();
 
-  // Add to submissionHistory
   if (!data.submissionHistory) data.submissionHistory = [];
   data.submissionHistory.push({
     date: today(),
@@ -582,13 +585,13 @@ switch (command) {
   case 'update': cmdUpdate(args); break;
   case 'show': cmdShow(args); break;
   case 'list': cmdList(args); break;
-  case 'promote': cmdPromote(args); break;
+  case 'promote': cmdPromote(args); break
   case 'template': cmdTemplate(args); break;
   default:
     console.error(`Usage: edge <command> [args]`);
     console.error(`Commands:`);
-    console.error(`  create <project> <opportunity> [--strength 0.8] [--progress drafting] [--from-template <funder>] [--fit-dimensions "..."] [--risk "..."] [--milestone "..."]`);
-    console.error(`  update <edge-id> [--strength 0.9] [--progress submitted] [--justification "..."] [--fit-dimensions "..."] [--risk "..."] [--milestone "..."]`);
+    console.error(`  create <project> <opportunity> [--progress drafting] [--from-template <funder>] [--fit-dimensions "..."] [--risk "..."] [--milestone "..."]`);
+    console.error(`  update <edge-id> [--progress submitted] [--justification "..."] [--fit-dimensions "..."] [--risk "..."] [--milestone "..."]`);
     console.error(`  show <edge-id>`);
     console.error(`  list [--project <id>] [--opportunity <id>] [--progress drafting]`);
     console.error(`  promote <edge-id>`);

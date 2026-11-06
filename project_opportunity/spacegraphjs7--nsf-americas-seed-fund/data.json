@@ -2,7 +2,6 @@
   "id": "spacegraphjs7--nsf-americas-seed-fund",
   "project": "spacegraphjs7",
   "opportunity": "nsf-americas-seed-fund",
-  "strength": 0.4,
   "justification": "SpaceGraphJS as standalone visualization infrastructure could support NSF SBIR commercialization, but this is weak fit alone. SpaceGraphJS is pre-1.0 alpha, no scientific data adapters, and adoption metrics nascent. Only viable as supporting infrastructure in multi-project portfolio. This edge should be deprioritized unless a clear commercialization path emerges.",
   "conditions": [
     "Only include as supporting infrastructure in multi-project portfolio",
@@ -33,14 +32,6 @@
   "created": "2026-11-01",
   "updated": "2026-11-06",
   "schemaVersion": 2,
-  "fitDimensions": {
-    "technicalAlignment": 0.4,
-    "missionAlignment": 0.4,
-    "communityFit": 0.32,
-    "timelineFeasibility": 0.4,
-    "resourceMatch": 0.34,
-    "differentiation": 0.4
-  },
   "milestones": [
     {
       "id": "M1",
@@ -60,5 +51,103 @@
       "note": "Progress updated to drafting"
     }
   ],
-  "_lastEnrichedProgress": "drafting"
+  "_lastEnrichedProgress": "drafting",
+  "fitAnalysis": {
+    "technicalAlignment": {
+      "assessment": "Weak alignment: SpaceGraphJS is developer tooling / visualization infrastructure, not an energy-sector product. NSF SBIR requires commercial product with market. Layout strategies (geo, timeline, hierarchical) could support energy dashboards but no energy-sector product, customers, or market definition exists. Pre-1.0 alpha adds commercial risk.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "SpaceGraphJS: developer tools, pre-1.0",
+        "NSF SBIR: commercial product required",
+        "Layout: geo, timeline, hierarchical for energy graphs"
+      ],
+      "criteriaMet": [
+        "geo/timeline/hierarchical layouts",
+        "vision auto-fix for dashboards"
+      ],
+      "gaps": [
+        "No energy-sector product",
+        "No energy customers",
+        "Pre-1.0 commercial risk",
+        "Primary market is dev tools"
+      ]
+    },
+    "missionAlignment": {
+      "assessment": "NSF SBIR: deep tech + commercialization + broader impacts. SpaceGraphJS has technical novelty but no commercial pathway for energy sector. Broader impacts (privacy, decentralization) not applicable. Only viable as supporting infrastructure in multi-project portfolio.",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": [
+        "NSF SBIR: commercial potential 30%",
+        "SpaceGraphJS: no energy product"
+      ],
+      "criteriaMet": [
+        "technical novelty"
+      ],
+      "gaps": [
+        "No commercialization plan",
+        "No energy market",
+        "No broader impacts for energy"
+      ]
+    },
+    "communityFit": {
+      "assessment": "NSF SBIR requires US small business entity. SpaceGraphJS solo maintainer, no business entity. Community fit very low for SBIR.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "NSF SBIR: US small business required",
+        "SpaceGraphJS: solo maintainer"
+      ],
+      "criteriaMet": [],
+      "gaps": [
+        "No US entity",
+        "No business co-founder",
+        "No commercial team"
+      ]
+    },
+    "timelineFeasibility": {
+      "assessment": "Energy viz demo (WP1: 1 month) feasible but without product definition and customers, SBIR not viable. Only include as supporting infrastructure in multi-project portfolio.",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": [
+        "WP1: Energy viz demo"
+      ],
+      "criteriaMet": [
+        "demo feasible"
+      ],
+      "gaps": [
+        "Product undefined",
+        "Customers absent",
+        "Entity not formed"
+      ]
+    },
+    "resourceMatch": {
+      "assessment": "Phase I ~$250K. Solo maintainer fits personnel budget but no commercial team. Equipment budget for viz dev. Not viable as standalone SBIR.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "NSF SBIR Phase I: ~$250K",
+        "SpaceGraphJS: solo maintainer"
+      ],
+      "criteriaMet": [
+        "budget fits solo dev"
+      ],
+      "gaps": [
+        "No commercial personnel",
+        "No market budget"
+      ]
+    },
+    "differentiation": {
+      "assessment": "Technical differentiation: 11 layouts (geo, timeline) + vision auto-fix + 3 renderers + contract-negotiated. But commercial differentiation absent — no energy product, no customers, no market. Only viable as infrastructure component.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "spacegraphjs/layout: geo, timeline, hierarchical",
+        "spacegraphjs/vision: auto-fix",
+        "spacegraphjs: 3 renderers, CONTRACT_VERSION=3"
+      ],
+      "criteriaMet": [
+        "technical differentiation"
+      ],
+      "gaps": [
+        "No commercial differentiation",
+        "No energy product",
+        "No market position"
+      ]
+    }
+  }
 }

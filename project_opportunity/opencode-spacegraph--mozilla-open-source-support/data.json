@@ -2,7 +2,6 @@
   "id": "opencode-spacegraph--mozilla-open-source-support",
   "project": "opencode-spacegraph",
   "opportunity": "mozilla-open-source-support",
-  "strength": 0.85,
   "justification": "OpenCode + SpaceGraphJS integration provides auditable AI agent infrastructure. The SpaceGraphJS fork adds revolutionary graph-based session visualization that makes AI agent behavior auditable through semantic zoom, 5 investigative selectors, and hybrid transcript+graph UX. The framework-agnostic renderer contract enables any host to adopt the engine, making session behavior transparent and traceable. T2.2 user study protocol defined — must execute before submission.",
   "conditions": [
     "[\"Must demonstrate community adoption metrics (GitHub stars, contributors, downstream users)\", \"Sustainability plan: governance, release cadence, bus factor\", \"Accessibility compliance (SpaceGraphJS has a11y module with roving tabindex, ARIA)\", \"Security audit of agent tool execution sandbox\", \"T2.2 user study (n≥5 counterbalanced) must complete — if negative, pivot to upstream contribution + negative result\"]"
@@ -67,14 +66,6 @@
   "created": "2026-11-01",
   "updated": "2026-11-06",
   "schemaVersion": 2,
-  "fitDimensions": {
-    "technicalAlignment": 0.85,
-    "missionAlignment": 0.85,
-    "communityFit": 0.68,
-    "timelineFeasibility": 0.77,
-    "resourceMatch": 0.72,
-    "differentiation": 0.85
-  },
   "milestones": [
     {
       "id": "M1",
@@ -130,5 +121,126 @@
       "note": "Progress updated to drafting"
     }
   ],
-  "_lastEnrichedProgress": "drafting"
+  "_lastEnrichedProgress": "drafting",
+  "fitAnalysis": {
+    "technicalAlignment": {
+      "assessment": "Strong alignment: OpenCode+SpaceGraphJS provides auditable AI agent infrastructure — event-sourced session model (turn diffs, tool provenance, subagent delegation), pure model with 5-question selectors (proven against canonical fixture), SpaceGraphJS 6 published packages with contract-negotiated adapters (3 renderers), accessibility module (roving tabindex, ARIA), and security-auditable tool execution sandbox. Directly addresses Mozilla's AI transparency, developer tools, and community health priorities.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "SPACEGRAPH.md: full design, 123 model tests, 491 renderer tests, 100 host tests, 26 e2e",
+        "packages/session-ui/src/graph: pure model, 5 selectors proven against canonical fixture",
+        "spacegraphjs packages: 6 published, contract-negotiated adapters, 3 renderers",
+        "packages/session-graph: GraphView, toolbar, inspector, breadcrumbs, search, minimap, a11y",
+        "pnpm core:no-lm guard in opencode repo (CI-enforced)"
+      ],
+      "criteriaMet": [
+        "auditable agent infrastructure",
+        "event-sourced provenance",
+        "SpaceGraphJS reusable viz",
+        "accessibility compliance",
+        "security-auditable sandbox",
+        "open governance (fork contribution ladder)"
+      ],
+      "gaps": [
+        "Upstream OpenCode acceptance not guaranteed",
+        "T2.2 user study not executed",
+        "Mobile graph mode desktop-gated",
+        "Renderer selector not in toolbar"
+      ]
+    },
+    "missionAlignment": {
+      "assessment": "Mozilla mission: AI transparency, developer tools, open protocols, community health. OpenCode+SpaceGraphJS provides transparent agent execution (event-sourced), developer tooling (OpenCode fork), and reusable visualization (SpaceGraphJS). Community health needs metrics demonstration.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "Mozilla: AI transparency, developer tools, community health",
+        "OpenCode+SpaceGraph: event-sourced transparency, OpenCode fork, SpaceGraphJS packages"
+      ],
+      "criteriaMet": [
+        "AI transparency (event-sourced)",
+        "developer tools (OpenCode fork)",
+        "open protocols (SpaceGraphJS contract)"
+      ],
+      "gaps": [
+        "Community health metrics not demonstrated",
+        "Accessibility audit not complete"
+      ]
+    },
+    "communityFit": {
+      "assessment": "OpenCode has growing community; SpaceGraphJS has 6 published packages with external adopters (OpenCode fork, second host). Fork contribution ladder documented. Needs community adoption metrics (stars, contributors, downstream users) for MOSS.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "OpenCode: growing community",
+        "SpaceGraphJS: 6 packages, 2+ hosts",
+        "Fork contribution ladder documented"
+      ],
+      "criteriaMet": [
+        "OpenCode community",
+        "SpaceGraphJS adopters",
+        "contribution ladder"
+      ],
+      "gaps": [
+        "Metrics not quantified",
+        "Downstream users not tracked",
+        "Governance not formalized"
+      ]
+    },
+    "timelineFeasibility": {
+      "assessment": "T2.2 user study (WP1: 3 months) critical — product claim depends on measured superiority over transcript. Upstream contribution (WP2: 4 months) via 4-rung ladder. Accessibility hardening (WP3: 2 months). Security audit (WP4: 3 months). Community growth (WP5: 6 months). Feasible if T2.2 completes.",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": [
+        "WP1: User study (T2.2)",
+        "WP2: Upstream contribution",
+        "WP3: Accessibility hardening",
+        "WP4: Security audit",
+        "WP5: Community growth"
+      ],
+      "criteriaMet": [
+        "SpaceGraphJS a11y module exists",
+        "contribution ladder documented",
+        "CI-enforced no-lm guard"
+      ],
+      "gaps": [
+        "T2.2 not executed — stop rule if negative",
+        "Upstream acceptance uncertain",
+        "Security audit not started"
+      ]
+    },
+    "resourceMatch": {
+      "assessment": "MOSS up to $250K. Personnel (80%), contractor (40%), travel (10%), equipment (15%). OpenCode team + SpaceGraphJS maintainer fit. Needs accessibility contractor, security audit budget, user study participant compensation.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "MOSS: $250K",
+        "OpenCode team + SpaceGraphJS maintainer"
+      ],
+      "criteriaMet": [
+        "core team in place",
+        "budget fits"
+      ],
+      "gaps": [
+        "Accessibility contractor needed",
+        "Security audit budget",
+        "User study compensation"
+      ]
+    },
+    "differentiation": {
+      "assessment": "Unique: event-sourced session model (turn boundaries, tool calls, file reads/writes, subagent delegation) + pure graph model with 5-question selectors (proven against fixture) + SpaceGraphJS contract-negotiated renderers (3 backends) + hybrid UX (turn-map overlay, split view, inline SVG) + pnpm core:no-lm guard. No other agent infrastructure combines auditable provenance with spatial visualization.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "SPACEGRAPH.md: event-sourced model, 5 selectors, hybrid UX",
+        "packages/session-ui/src/graph: pure model, proven selectors",
+        "spacegraphjs: 6 packages, CONTRACT_VERSION=3, 3 renderers",
+        "pnpm core:no-lm guard: CI-enforced"
+      ],
+      "criteriaMet": [
+        "event-sourced provenance unique",
+        "pure graph model unique",
+        "contract-negotiated renderers unique",
+        "hybrid UX unique",
+        "no-lm guard unique"
+      ],
+      "gaps": [
+        "Upstream acceptance uncertain"
+      ]
+    }
+  }
 }

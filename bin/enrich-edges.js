@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 /**
- * enrich-edges.js — Continuous enrichment of project_opportunity edges with schema v2 fields
+ * enrich-edges.js — Grounded enrichment of project_opportunity edges
  * 
- * Runs on every edge update. Recomputes:
- * - fitDimensions from strength + justification keywords
- * - milestones from workPackages
- * - submissionHistory from progress changes (appends if changed)
- * - workPackages with status/dependencies/order
+ * Only enriches with verifiable, grounded data:
+ * - milestones from workPackages (cumulative durations)
+ * - submissionHistory from progress changes (audit trail)
+ * - workPackages with status/dependencies/order (normalization)
+ * 
+ * Does NOT compute fitDimensions (heuristic, not grounded)
  * 
  * Usage:
  *   node bin/enrich-edges.js           # enrich all edges
@@ -17,7 +18,6 @@ const fs = require('fs');
 const path = require('path');
 
 const EDGES_DIR = path.join(__dirname, '..', 'project_opportunity');
-const FIT_DIMENSIONS = ['technicalAlignment', 'missionAlignment', 'communityFit', 'timelineFeasibility', 'resourceMatch', 'differentiation'];
 
 function readJSON(filepath) {
   return JSON.parse(fs.readFileSync(filepath, 'utf-8'));
@@ -41,18 +41,12 @@ function enrichEdge(edgeDir) {
   
   console.log(`  Enriching ${edgeDir}...`);
   
-  const [project, opportunity] = edgeDir.split('--');
-  const strength = edge.strength;
-  const justification = edge.justification || '';
   const oldProgress = edge._lastEnrichedProgress;
   
-  // Compute fitDimensions from current strength + justification
-  const fitDimensions = computeFitDimensions(strength, justification, project, opportunity);
-  
-  // Build milestones from workPackages
+  // Build milestones from workPackages (grounded in workPackage durations)
   const milestones = buildMilestones(edge.workPackages);
   
-  // Update submissionHistory if progress changed
+  // Update submissionHistory if progress changed (audit trail)
   let submissionHistory = edge.submissionHistory || [];
   const currentProgress = edge.progress || 'discovered';
   if (currentProgress !== oldProgress) {
@@ -64,62 +58,20 @@ function enrichEdge(edgeDir) {
     });
   }
   
-  // Enrich workPackages with status/dependencies/order
+  // Enrich workPackages with status/dependencies/order (normalization)
   const workPackages = enrichWorkPackages(edge.workPackages);
   
-  // Update edge
-  edge.fitDimensions = fitDimensions;
+  // Update edge - only grounded fields
   edge.milestones = milestones;
   edge.submissionHistory = submissionHistory;
   edge.workPackages = workPackages;
   edge._lastEnrichedProgress = currentProgress;
   edge.updated = new Date().toISOString().split('T')[0];
   
+  // Note: fitDimensions is NOT computed here — it's a human judgment field
+  // If absent, it stays absent. If present, it's preserved.
+  
   writeJSON(filepath, edge);
-}
-
-function computeFitDimensions(strength, justification, project, opportunity) {
-  // Base scores from strength
-  const base = strength;
-  
-  // Adjust based on keywords in justification
-  let technicalAlignment = base;
-  let missionAlignment = base;
-  let communityFit = base * 0.8;
-  let timelineFeasibility = base * 0.9;
-  let resourceMatch = base * 0.85;
-  let differentiation = base;
-  
-  const lower = justification.toLowerCase();
-  
-  if (lower.includes('epistemic firewall') || lower.includes('verification') || lower.includes('provable')) {
-    technicalAlignment = Math.min(1.0, technicalAlignment + 0.1);
-    differentiation = Math.min(1.0, differentiation + 0.1);
-  }
-  if (lower.includes('local-first') || lower.includes('privacy') || lower.includes('decentralized')) {
-    missionAlignment = Math.min(1.0, missionAlignment + 0.1);
-  }
-  if (lower.includes('community') || lower.includes('ecosystem') || lower.includes('interop')) {
-    communityFit = Math.min(1.0, communityFit + 0.1);
-  }
-  if (lower.includes('single-maintainer') || lower.includes('bus factor')) {
-    resourceMatch = Math.max(0.3, resourceMatch - 0.15);
-  }
-  if (lower.includes('prototype') || lower.includes('alpha') || lower.includes('not yet')) {
-    timelineFeasibility = Math.max(0.4, timelineFeasibility - 0.15);
-  }
-  if (lower.includes('measured') || lower.includes('published') || lower.includes('demonstrated')) {
-    technicalAlignment = Math.min(1.0, technicalAlignment + 0.05);
-  }
-  
-  return {
-    technicalAlignment: Number(technicalAlignment.toFixed(2)),
-    missionAlignment: Number(missionAlignment.toFixed(2)),
-    communityFit: Number(communityFit.toFixed(2)),
-    timelineFeasibility: Number(timelineFeasibility.toFixed(2)),
-    resourceMatch: Number(resourceMatch.toFixed(2)),
-    differentiation: Number(differentiation.toFixed(2))
-  };
 }
 
 function buildMilestones(workPackages) {
@@ -166,7 +118,7 @@ const args = process.argv.slice(2);
 const filter = args[0] || null;
 
 const edgeDirs = getEdgeDirs(filter);
-console.log(`Found ${edgeDirs.length} edge(s) to enrich`);
+console.log(`Found ${edgeDirs.length} edge(s) to enrich (grounded fields only)`);
 
 edgeDirs.forEach(enrichEdge);
 console.log('Done!');

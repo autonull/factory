@@ -2,7 +2,14 @@
   "id": "<project>--nlnet-pet-2027",
   "project": "<project>",
   "opportunity": "nlnet-pet-2027",
-  "strength": 0.8,
+  "fitDimensions": {
+    "technicalAlignment": 0.8,
+    "missionAlignment": 0.9,
+    "communityFit": 0.7,
+    "timelineFeasibility": 0.7,
+    "resourceMatch": 0.6,
+    "differentiation": 0.8
+  },
   "justification": "<Strong alignment with NLnet PET pillars: privacy-enhancing tech, open standards, decentralized infrastructure. Emphasize Nostr/LoRa/mesh, local-first, encryption, user data sovereignty.>",
   "conditions": [
     "EU entity or EU-based collaborator required",

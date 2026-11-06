@@ -24,10 +24,11 @@ const VALID_STATUS = new Set(['discovered', 'drafting', 'submitted', 'awaiting',
 const VALID_PROGRESS = new Set(['discovered', 'drafting', 'submitted', 'awaiting', 'awarded', 'rejected', 'active', 'completed']);
 const VALID_EVIDENCE_CLASS = new Set(['measured', 'observed', 'hypothesized', 'asserted']);
 const VALID_WORKPACKAGE_STATUS = new Set(['pending', 'in-progress', 'review', 'done', 'blocked']);
+const FIT_ANALYSIS_DIMS = ['technicalAlignment', 'missionAlignment', 'communityFit', 'timelineFeasibility', 'resourceMatch', 'differentiation'];
 
 const PROJECT_FIELDS = ['id', 'name', 'description', 'maturity', 'tags', 'created', 'updated'];
 const OPPORTUNITY_FIELDS = ['id', 'name', 'funder', 'deadline', 'status', 'amount', 'currency', 'url', 'created', 'updated'];
-const EDGE_FIELDS = ['id', 'project', 'opportunity', 'strength', 'created', 'updated'];
+const EDGE_FIELDS = ['id', 'project', 'opportunity', 'created', 'updated'];
 
 let errors = 0;
 let warnings = 0;
@@ -232,9 +233,7 @@ function validateEdge(dirName) {
     error(`Edge ${dirName}: slug parts don't match project/opportunity fields`);
   }
 
-  if (typeof data.strength !== 'number' || data.strength < 0 || data.strength > 1) {
-    error(`Edge ${dirName}: strength must be 0-1`);
-  }
+
   if (data.progress && !VALID_PROGRESS.has(data.progress)) {
     error(`Edge ${dirName}: invalid progress "${data.progress}"`);
   }
@@ -243,7 +242,7 @@ function validateEdge(dirName) {
   if (data.schemaVersion !== undefined && data.schemaVersion !== 2) {
     warn(`Edge ${dirName}: schemaVersion should be 2 if present`);
   }
-  if (data.fitDimensions) validateFitDimensions(data.fitDimensions, dirName);
+  if (data.fitAnalysis) validateFitAnalysis(data.fitAnalysis, dirName);
   if (data.riskAssessment) validateRiskAssessment(data.riskAssessment, dirName);
   if (data.workPackages) validateWorkPackages(data.workPackages, dirName);
   if (data.milestones) validateMilestones(data.milestones, dirName);
@@ -252,16 +251,21 @@ function validateEdge(dirName) {
   return true;
 }
 
-function validateFitDimensions(fd, dirName) {
-  const expected = ['technicalAlignment', 'missionAlignment', 'communityFit', 'timelineFeasibility', 'resourceMatch', 'differentiation'];
-  if (typeof fd !== 'object') { warn(`Edge ${dirName}: fitDimensions must be object`); return; }
-  for (const key of Object.keys(fd)) {
-    if (!expected.includes(key)) warn(`Edge ${dirName}: fitDimensions has unknown key "${key}"`);
-    const val = fd[key];
-    if (typeof val !== 'number' || val < 0 || val > 1) warn(`Edge ${dirName}: fitDimensions.${key} must be 0-1`);
+function validateFitAnalysis(fa, dirName) {
+  if (typeof fa !== 'object') { warn(`Edge ${dirName}: fitAnalysis must be object`); return; }
+  for (const dim of FIT_ANALYSIS_DIMS) {
+    if (!(dim in fa)) { warn(`Edge ${dirName}: fitAnalysis missing dimension "${dim}"`); continue; }
+    const d = fa[dim];
+    if (typeof d !== 'object') { warn(`Edge ${dirName}: fitAnalysis.${dim} must be object`); continue; }
+    if (!d.assessment || typeof d.assessment !== 'string') warn(`Edge ${dirName}: fitAnalysis.${dim} missing assessment string`);
+    if (!d.evidenceClass || !VALID_EVIDENCE_CLASS.has(d.evidenceClass)) warn(`Edge ${dirName}: fitAnalysis.${dim} invalid evidenceClass "${d.evidenceClass}"`);
+    if (!Array.isArray(d.evidenceRefs)) warn(`Edge ${dirName}: fitAnalysis.${dim} evidenceRefs must be array`);
+    if (!Array.isArray(d.criteriaMet)) warn(`Edge ${dirName}: fitAnalysis.${dim} criteriaMet must be array`);
+    if (!Array.isArray(d.gaps)) warn(`Edge ${dirName}: fitAnalysis.${dim} gaps must be array`);
   }
-  for (const key of expected) {
-    if (!(key in fd)) warn(`Edge ${dirName}: fitDimensions missing "${key}"`);
+  // Warn on extra dimensions
+  for (const key of Object.keys(fa)) {
+    if (!FIT_ANALYSIS_DIMS.includes(key)) warn(`Edge ${dirName}: fitAnalysis has unknown dimension "${key}"`);
   }
 }
 

@@ -2,7 +2,6 @@
   "id": "senars12--long-term-future-fund",
   "project": "senars12",
   "opportunity": "long-term-future-fund",
-  "strength": 0.9,
   "justification": "LTFF funds existential risk reduction, especially AI alignment. SeNARS is a bounded cognitive runtime addressing core alignment problems with a systems approach: (1) Interpretability: NAL/MeTTa symbolic reasoning is inherently inspectable — every derivation carries a trace, standalone verifier () checks it independently. (2) Corrigibility: Kernel gates mediate all state mutations; Autonomy mode state machine (5 levels) with NAL veto registry ensures human oversight. (3) Robustness: Symbolic reasoning doesn't hallucinate; truth-value algebra provides calibrated uncertainty. (4) Edge deployment: AIKR (bounded cognition) with explicit resource budgets (cycles, depth, LLM calls, memoryOps) enables safe operation on constrained devices. (5) Event-sourced provenance — full audit trail for any deployment. (6) Epistemic firewall prevents reward hacking. This is a bounded, auditable, corrigible cognitive architecture — directly targeting LTFF's alignment priorities.",
   "conditions": [
     "Concrete risk model: which failure modes does this prevent, which not?",
@@ -63,14 +62,6 @@
   "created": "2026-11-01",
   "updated": "2026-11-06",
   "schemaVersion": 2,
-  "fitDimensions": {
-    "technicalAlignment": 1,
-    "missionAlignment": 0.9,
-    "communityFit": 0.72,
-    "timelineFeasibility": 0.81,
-    "resourceMatch": 0.77,
-    "differentiation": 1
-  },
   "milestones": [
     {
       "id": "M1",
@@ -117,5 +108,135 @@
       "note": "Progress updated to drafting"
     }
   ],
-  "_lastEnrichedProgress": "drafting"
+  "_lastEnrichedProgress": "drafting",
+  "fitAnalysis": {
+    "technicalAlignment": {
+      "assessment": "Perfect alignment: SeNARS implements a complete AI safety architecture — epistemic firewall (type-level separation of Beliefs vs Goals, RewardGate rejects Truth mutation), System 1/System 2 (LLM proposers + NAL/MeTTa exact derivation), Kernel Gates (Perception/Action/Reward/Budget mediate all mutations), event-sourced provenance (append-only, DerivationRecorder, evidenceLineage), AIKR bounded cognition (4-dimension BudgetGate, TerminationReason enums), source quality grounding (reputation clamping), and autonomy mode state machine (5 levels, NAL veto registry). Directly addresses LTFF's AI alignment, governance, and existential risk priorities.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "README.md: System 1/2/Gates architecture, epistemic firewall, AIKR budget",
+        "Kernel gates: Perception/Action/Reward/Budget — RewardGate rejects Truth mutation",
+        "Event log: append-only JSONL/SQLite, DerivationRecorder, evidenceLineage, independence",
+        "@senars/core/verify-derivation: standalone checker, transcribed truth table, CI drift test",
+        "Source quality: PRIMARY 0.9 → LLM_PRIOR 0.5, reputation multipliers (floor 0.5)",
+        "BudgetGate: 4 dimensions, TerminationReason enums, scopeId budgets",
+        "Autonomy modes: 5 levels, NAL veto registry, operation allow-list"
+      ],
+      "criteriaMet": [
+        "epistemic firewall",
+        "System 1/2 architecture",
+        "kernel gates",
+        "event-sourced provenance",
+        "bounded cognition (AIKR)",
+        "source quality grounding",
+        "autonomy modes with veto"
+      ],
+      "gaps": [
+        "MeTTa subprocess gap",
+        "No peer-reviewed publication",
+        "Scaling untested",
+        "Red-team evaluation pending"
+      ]
+    },
+    "missionAlignment": {
+      "assessment": "LTFF funds existential risk reduction via AI alignment. SeNARS's epistemic firewall (reward cannot mutate truth), bounded cognition (explicit budgets), and verifiable derivation directly target specification gaming, reward hacking, and unbounded optimization — core alignment problems. Strong mission match.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "LTFF: AI alignment, governance, existential risk",
+        "SeNARS: epistemic firewall, AIKR, verifiable derivation, autonomy modes"
+      ],
+      "criteriaMet": [
+        "reward hacking prevention",
+        "specification gaming prevention",
+        "bounded optimization",
+        "verifiable derivation",
+        "corrigibility via veto"
+      ],
+      "gaps": [
+        "No published safety results",
+        "No risk model published"
+      ]
+    },
+    "communityFit": {
+      "assessment": "Single maintainer (senars org), small community. LTFF values track record in AI safety. SeNARS has no peer-reviewed safety publications yet. Needs alignment community engagement, architecture publication, and governance model.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "LTFF: AI safety track record",
+        "SeNARS: single maintainer, no safety publications"
+      ],
+      "criteriaMet": [
+        "open source (MIT)",
+        "architecture documented",
+        "verification tooling standalone"
+      ],
+      "gaps": [
+        "No safety publications",
+        "Small community",
+        "Single maintainer",
+        "No alignment community presence"
+      ]
+    },
+    "timelineFeasibility": {
+      "assessment": "Alignment paper (WP1: 6 months) feasible — architecture complete. MeTTa native (WP2: 6 months) needs Rust/WASM/TS port. Scaling & red-team (WP3: 8 months) needs compute. Benchmark suite (WP4: 6 months) long-term. Feasible with team expansion.",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": [
+        "WP1: Alignment paper",
+        "WP2: MeTTa native",
+        "WP3: Scaling & red-team",
+        "WP4: Benchmark suite"
+      ],
+      "criteriaMet": [
+        "architecture complete",
+        "verification tooling exists",
+        "derivation recorder operational"
+      ],
+      "gaps": [
+        "MeTTa port effort uncertain",
+        "Scaling compute needs",
+        "Red-team expertise needed"
+      ]
+    },
+    "resourceMatch": {
+      "assessment": "LTFF $100K-$500K. Personnel + compute fit. Single maintainer limits parallel work; MeTTa native and scaling need additional engineers. OpenPhil-scale would be better fit for full program.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "LTFF typical grant",
+        "SeNARS: single maintainer"
+      ],
+      "criteriaMet": [
+        "budget feasible for core work"
+      ],
+      "gaps": [
+        "Need additional engineers for MeTTa port",
+        "Scaling needs compute budget"
+      ]
+    },
+    "differentiation": {
+      "assessment": "Unique: epistemic firewall (type-level Beliefs/Goals separation, RewardGate) + System 1 (LLM/Manifold/Reflexes) + System 2 (NAL/MeTTa exact) + Kernel Gates (4 gates) + event-sourced provenance (evidenceLineage, independence) + AIKR bounded cognition (4-dim BudgetGate) + source quality grounding (reputation clamping) + autonomy modes (5 levels, NAL veto). No other architecture combines all these with standalone verifier.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "Kernel gates: RewardGate rejects Truth mutation (epistemic firewall)",
+        "System 1: LLM proposers + Judgment Manifold + reflexes",
+        "System 2: NAL inference + MeTTa exact computation",
+        "Event log: DerivationRecorder, evidenceLineage, independence flags",
+        "@senars/core/verify-derivation: standalone, transcribed truth table, CI drift test",
+        "BudgetGate: 4 dimensions, single arithmetic, TerminationReason enums",
+        "Source quality: reputation clamping (floor 0.5)",
+        "Autonomy modes: 5 levels, NAL veto registry"
+      ],
+      "criteriaMet": [
+        "epistemic firewall unique",
+        "System 1/2 unique",
+        "4 gates unique",
+        "event-sourced provenance unique",
+        "AIKR unique",
+        "source quality unique",
+        "autonomy modes unique",
+        "standalone verifier unique"
+      ],
+      "gaps": [
+        "MeTTa subprocess not native"
+      ]
+    }
+  }
 }

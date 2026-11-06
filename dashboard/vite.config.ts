@@ -3,6 +3,26 @@ import fs from 'fs';
 import path from 'path';
 
 const DEFAULT_LINK_STRENGTH = 1.0;
+
+
+function computeFitStrength(fitAnalysis) {
+  if (!fitAnalysis || typeof fitAnalysis !== 'object') return DEFAULT_LINK_STRENGTH;
+  const dims = ['technicalAlignment', 'missionAlignment', 'communityFit', 'timelineFeasibility', 'resourceMatch', 'differentiation'];
+  const classWeight = { measured: 4, observed: 3, hypothesized: 2, asserted: 1 };
+  const weights = dims.map(d => classWeight[fitAnalysis[d]?.evidenceClass] || 0).filter(w => w > 0);
+  if (weights.length === 0) return DEFAULT_LINK_STRENGTH;
+  const avg = weights.reduce((a, b) => a + b, 0) / weights.length;
+  return Math.max(0, Math.min(1, avg / 4));
+}
+
+  if (!fitDimensions || typeof fitDimensions !== 'object') return DEFAULT_LINK_STRENGTH;
+  const dims = ['technicalAlignment', 'missionAlignment', 'communityFit', 'timelineFeasibility', 'resourceMatch', 'differentiation'];
+  const vals = dims.map(d => fitDimensions[d]).filter(v => typeof v === 'number');
+  if (vals.length === 0) return DEFAULT_LINK_STRENGTH;
+  const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+  return Math.max(0, Math.min(1, avg));
+}
+
 const VALID_PROGRESS = new Set(['discovered', 'drafting', 'submitted', 'awaiting', 'awarded', 'rejected', 'active', 'completed']);
 
 function buildGraph() {
@@ -41,8 +61,9 @@ function buildGraph() {
           id: edge.id,
           source: edge.opportunity,
           target: edge.project,
-          strength: typeof edge.strength === 'number' ? Math.max(0, Math.min(1, edge.strength)) : DEFAULT_LINK_STRENGTH,
+          strength: computeFitStrength(edge.fitAnalysis),
           justification: edge.justification || null,
+          fitAnalysis: edge.fitAnalysis || null,
           conditions: edge.conditions || null,
           evidence: edge.evidence || null,
           gaps: edge.gaps || null,

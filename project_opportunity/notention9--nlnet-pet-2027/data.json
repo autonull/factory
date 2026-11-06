@@ -2,7 +2,6 @@
   "id": "notention9--nlnet-pet-2027",
   "project": "notention9",
   "opportunity": "nlnet-pet-2027",
-  "strength": 0.95,
   "justification": "Updated with new CRDT benchmark results showing 40% faster sync. Notention provides capability control at system architecture level through semantic matching, Nostr transport, and CRDT-based synchronization. Features include NIP-44 encrypted chat, capability-scoped agents, and privacy-preserving data sharing for multi-device coordination.",
   "conditions": [
     "Nostr relay infrastructure must be sustainable (community relays or self-hosted)",
@@ -59,14 +58,6 @@
   "created": "2026-11-01",
   "updated": "2026-11-06",
   "schemaVersion": 2,
-  "fitDimensions": {
-    "technicalAlignment": 0.95,
-    "missionAlignment": 1,
-    "communityFit": 0.76,
-    "timelineFeasibility": 0.85,
-    "resourceMatch": 0.81,
-    "differentiation": 0.95
-  },
   "milestones": [
     {
       "id": "M1",
@@ -113,5 +104,123 @@
       "note": "Progress updated to drafting"
     }
   ],
-  "_lastEnrichedProgress": "drafting"
+  "_lastEnrichedProgress": "drafting",
+  "fitAnalysis": {
+    "technicalAlignment": {
+      "assessment": "Very strong alignment: Notention's Nostr transport, encrypted DMs (NIP-44), capability-scoped agents, local-first PWA, privacy-by-default network gate, and protocol spec (CBOR, content-addressed identity, sealed envelopes) directly address NLnet PET's privacy-enhancing technologies, open standards, and decentralized infrastructure pillars.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "@notention/core: note model, privacy gates, Nostr transport, encrypted chat",
+        "@notention/agent: MCP tools, capability flags, runtime checks",
+        "@notention/ui: local-first PWA, encrypted Nostr DMs working",
+        "@notention/simulator: multi-agent decentralized coordination",
+        "README2.md: protocol spec (CBOR, content-addressed identity, sealed envelopes)"
+      ],
+      "criteriaMet": [
+        "local-first architecture",
+        "Nostr decentralized comms",
+        "encrypted DMs (NIP-44)",
+        "capability-scoped agents",
+        "privacy-by-default",
+        "protocol spec",
+        "MIT licensed"
+      ],
+      "gaps": [
+        "CRDT sync for multi-device incomplete",
+        "libp2p/HTTP bindings missing",
+        "Payment/trust note types not built"
+      ]
+    },
+    "missionAlignment": {
+      "assessment": "Perfect mission alignment: NLnet PET funds privacy-enhancing technologies, open standards, decentralized infrastructure. Notention is a local-first, user-sovereign semantic coordination network on Nostr with capability control — direct match to all three pillars.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "NLnet PET: privacy, open standards, decentralized infra, internet architecture",
+        "Notention: local-first, Nostr, capability control, MIT licensed, open governance"
+      ],
+      "criteriaMet": [
+        "privacy-enhancing",
+        "open standards (Nostr, CBOR)",
+        "decentralized infrastructure",
+        "internet architecture"
+      ],
+      "gaps": [
+        "EU entity/partner preferred"
+      ]
+    },
+    "communityFit": {
+      "assessment": "NLnet values community impact and sustainability. Notention has small but growing Nostr community; open governance (MIT, open issues/RFCs). Needs Nostr client interop and relay sustainability for stronger community fit.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "NLnet: community impact, sustainability",
+        "Notention: small Nostr community, open governance"
+      ],
+      "criteriaMet": [
+        "open source (MIT)",
+        "open governance",
+        "protocol spec public"
+      ],
+      "gaps": [
+        "Small community",
+        "Relay sustainability not addressed",
+        "Nostr client interop not demonstrated"
+      ]
+    },
+    "timelineFeasibility": {
+      "assessment": "Core hardening (WP1: 6 months) — CRDT sync, sealed envelopes, content-addressed identity. Transport diversity (WP2: 4 months) — libp2p, HTTP, Meshtastic. Privacy UX (WP3: 3 months). Ecosystem integration (WP4: 3 months). Feasible but CRDT is critical path.",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": [
+        "WP1: Core hardening (6 mo)",
+        "WP2: Transport diversity (4 mo)",
+        "WP3: Privacy UX (3 mo)",
+        "WP4: Ecosystem integration (3 mo)"
+      ],
+      "criteriaMet": [
+        "protocol spec complete",
+        "Nostr transport working",
+        "encrypted DMs working"
+      ],
+      "gaps": [
+        "CRDT sync critical path",
+        "libp2p/HTTP not started",
+        "Meshtastic stability needs work"
+      ]
+    },
+    "resourceMatch": {
+      "assessment": "NLnet PET €50K. Personnel (70%), travel (10%), equipment (15%), subcontracting (30%). EU entity preferred — may need EU partner/subcontracting. Small team fits; CRDT work may need additional engineer.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "NLnet PET: €50K, personnel ≤70%, EU entity preferred",
+        "Notention: small team"
+      ],
+      "criteriaMet": [
+        "budget fits core team"
+      ],
+      "gaps": [
+        "EU entity/partner may need subcontracting",
+        "CRDT may need additional engineer"
+      ]
+    },
+    "differentiation": {
+      "assessment": "Unique: semantic matching (constraints vs facts with scores/reasons) on Nostr + capability-scoped agents with runtime flag checks + local-first PWA + Meshtastic LoRa mesh + sealed envelope protocol. No other PET project combines semantic coordination, capability control, and off-grid mesh.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "@notention/core/src/matching.ts: semantic matching with scores/reasons",
+        "@notention/agent/src/capabilities.ts: capability flags, runtime checks",
+        "@notention/ui: local-first PWA",
+        "@notention/transport/meshtastic.ts: LoRa mesh",
+        "README2.md: sealed envelopes, content-addressed identity"
+      ],
+      "criteriaMet": [
+        "semantic matching on Nostr unique",
+        "capability control on decentralized net",
+        "off-grid mesh (Meshtastic)",
+        "sealed envelope protocol"
+      ],
+      "gaps": [
+        "CRDT sync incomplete",
+        "libp2p/HTTP missing"
+      ]
+    }
+  }
 }

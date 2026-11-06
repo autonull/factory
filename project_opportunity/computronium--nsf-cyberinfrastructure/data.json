@@ -2,7 +2,6 @@
   "id": "computronium--nsf-cyberinfrastructure",
   "project": "computronium",
   "opportunity": "nsf-cyberinfrastructure",
-  "strength": 0.85,
   "justification": "Computronium provides cyberinfrastructure for physics-constrained ML research: composable experiment kernel (RunSpec, 11 stages, 8 policies, 48 objectives), verification taxonomy (L1-L5, CI enforcement), 6-axis ontology (substrate, dynamics, architecture, data, task, optimization), and substrate models (digital, memristive, neuromorphic, photonic, quantum). Addresses NSF CSSI's focus on reusable scientific software infrastructure with sustainability plan.",
   "conditions": [
     "[\"NSF CSSI requires multi-institution collaboration\", \"Science project deployment required (not just infrastructure)\", \"Sustainability plan: governance, maintenance, community\"]"
@@ -59,14 +58,6 @@
   "created": "2026-11-01",
   "updated": "2026-11-06",
   "schemaVersion": 2,
-  "fitDimensions": {
-    "technicalAlignment": 0.95,
-    "missionAlignment": 0.85,
-    "communityFit": 0.68,
-    "timelineFeasibility": 0.77,
-    "resourceMatch": 0.72,
-    "differentiation": 0.95
-  },
   "milestones": [
     {
       "id": "M1",
@@ -113,5 +104,113 @@
       "note": "Progress updated to drafting"
     }
   ],
-  "_lastEnrichedProgress": "drafting"
+  "_lastEnrichedProgress": "drafting",
+  "fitAnalysis": {
+    "technicalAlignment": {
+      "assessment": "Very strong alignment: Computronium provides cyberinfrastructure for physics-constrained ML research — composable experiment kernel (RunSpec, 11 stages, 48 objectives, DuckDB evidence store), 5-level verification taxonomy (CI-enforced), 6-axis ontology with compatibility matrix, and substrate models. Exactly the kind of reusable, composable infrastructure NSF CSSI seeks.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "computronium/experiment/kernel.py (RunSpec, stages, policies, objectives, DuckDB)",
+        "computronium/verification/taxonomy.py (L1-L5, CI enforcement)",
+        "computronium/ontology/axes.py (6 axes, compose_joint_system)",
+        "NSF CSSI: cyberinfrastructure for scientific software, reproducibility, community infrastructure"
+      ],
+      "criteriaMet": [
+        "reproducible experiment infrastructure",
+        "verification/reproducibility",
+        "composable ontology",
+        "community infrastructure",
+        "scientific software sustainability"
+      ],
+      "gaps": [
+        "No formal academic partners yet",
+        "Physical hardware validation not done",
+        "Broader impacts plan needs development",
+        "Single-maintainer sustainability risk"
+      ]
+    },
+    "missionAlignment": {
+      "assessment": "NSF CSSI mission: sustained scientific innovation via cyberinfrastructure. Computronium's experiment kernel + verification + ontology is purpose-built for this. Science project deployment (not just infrastructure) is required — needs domain collaborators.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "NSF CSSI: science project deployment required",
+        "computronium: infrastructure ready, needs science partners"
+      ],
+      "criteriaMet": [
+        "cyberinfrastructure for ML/physics",
+        "reproducibility built-in",
+        "sustained innovation via systematic search"
+      ],
+      "gaps": [
+        "No science project partners yet",
+        "No deployed science use case"
+      ]
+    },
+    "communityFit": {
+      "assessment": "Single maintainer (autonull org). NSF CSSI requires multi-institution collaboration and sustainability plan. Community fit low until Co-PIs recruited and governance established.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "NSF CSSI: multi-institution collaboration required",
+        "computronium: single maintainer"
+      ],
+      "criteriaMet": [
+        "open source",
+        "documentation site exists"
+      ],
+      "gaps": [
+        "No Co-PIs",
+        "No multi-institution structure",
+        "Governance not established",
+        "Single-maintainer bus factor"
+      ]
+    },
+    "timelineFeasibility": {
+      "assessment": "Framework proposal (WP2) feasible in 3-4 months with partners. Partnership development (WP1: recruit Co-PIs from neuromorphic, photonic, neuroscience labs) is critical path. Broader impacts (WP3) and sustainability (WP4) need 6-12 months.",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": [
+        "WP1: Partnership development (Co-PIs)",
+        "WP2: Framework proposal",
+        "NSF CSSI: 36 months max"
+      ],
+      "criteriaMet": [
+        "infrastructure components ready"
+      ],
+      "gaps": [
+        "Co-PI recruitment critical path",
+        "Science project deployment timeline uncertain"
+      ]
+    },
+    "resourceMatch": {
+      "assessment": "NSF CSSI up to $2M over 36 months. Personnel (65%), equipment (25%), travel (10%). Computronium needs Co-PIs for personnel budget; compute/HPC fits equipment. Single maintainer limits personnel capacity.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "NSF CSSI: $2M, personnel ≤65%",
+        "computronium: single maintainer"
+      ],
+      "criteriaMet": [
+        "budget categories match needs"
+      ],
+      "gaps": [
+        "Need Co-PIs for personnel budget",
+        "HPC access for equipment budget"
+      ]
+    },
+    "differentiation": {
+      "assessment": "Unique: composable 6-axis ontology for ML substrate search + 11-stage experiment kernel with statistical promotion + 5-level verification taxonomy (CI-enforced) + self-contained documentation with architecture map. No existing cyberinfrastructure combines these for physics-constrained ML.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "computronium/ontology/axes.py (compose_joint_system API)",
+        "computronium/experiment/kernel.py (Pareto promotion, schema versioning)",
+        "computronium/verification/taxonomy.py (banned overclaim phrases, CI)",
+        "docs/: zoomable architecture map, cheatsheet"
+      ],
+      "criteriaMet": [
+        "novel ontology",
+        "verification taxonomy",
+        "reproducible search",
+        "documentation excellence"
+      ],
+      "gaps": []
+    }
+  }
 }

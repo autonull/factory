@@ -2,7 +2,6 @@
   "id": "trikeshed--sloan-foundation-software",
   "project": "trikeshed",
   "opportunity": "sloan-foundation-software",
-  "strength": 0.7,
   "justification": "TrikeShed provides causal reasoning over scientific corpora with traceable conclusions and content-addressed peer-replicable history. Rete engine + content-addressed store enable reproducible, auditable analysis of scientific documents. 4,400+ tests demonstrate engineering rigor. Kotlin Multiplatform (JDK 25, GraalVM) with QUIC 1.0. Aligns with Sloan's focus on sustainable, interoperable research software.",
   "conditions": null,
   "evidence": null,
@@ -12,14 +11,6 @@
   "created": "2026-11-06",
   "updated": "2026-11-06",
   "schemaVersion": 2,
-  "fitDimensions": {
-    "technicalAlignment": 0.7,
-    "missionAlignment": 0.7,
-    "communityFit": 0.66,
-    "timelineFeasibility": 0.63,
-    "resourceMatch": 0.59,
-    "differentiation": 0.7
-  },
   "milestones": [],
   "submissionHistory": [
     {
@@ -29,5 +20,86 @@
       "note": "Progress updated to drafting"
     }
   ],
-  "_lastEnrichedProgress": "drafting"
+  "_lastEnrichedProgress": "drafting",
+  "fitAnalysis": {
+    "technicalAlignment": {
+      "assessment": "TrikeShed provides causal reasoning over scientific corpora with traceable conclusions and content-addressed storage. Technical evidence partially provided (Kotlin Multiplatform, Rete engine, content-addressed store, Ouroboros daemon). Alignment with Sloan's scientific software, reproducibility, sustainability priorities claimed.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "Kotlin Multiplatform JDK 25/GraalVM",
+        "Rete production-rule engine",
+        "Content-addressed store with WAL and copy-on-write B+tree",
+        "Ouroboros daemon: peer-replicable history",
+        "Test suite: 20→4,400"
+      ],
+      "criteriaMet": [
+        "content-addressed storage",
+        "Rete engine",
+        "peer-replicable history",
+        "test suite growth"
+      ],
+      "gaps": [
+        "No scientific workflow integration shown",
+        "No reproducibility demonstration",
+        "No sustainability plan",
+        "No governance model",
+        "No community evidence",
+        "Documentation needs expansion"
+      ]
+    },
+    "missionAlignment": {
+      "assessment": "Mission alignment claimed but not evidenced.",
+      "evidenceClass": "asserted",
+      "evidenceRefs": [],
+      "criteriaMet": [],
+      "gaps": [
+        "No mission alignment evidence"
+      ]
+    },
+    "communityFit": {
+      "assessment": "Community fit unknown.",
+      "evidenceClass": "asserted",
+      "evidenceRefs": [],
+      "criteriaMet": [],
+      "gaps": [
+        "No community evidence"
+      ]
+    },
+    "timelineFeasibility": {
+      "assessment": "Timeline feasibility unknown — no work packages.",
+      "evidenceClass": "asserted",
+      "evidenceRefs": [],
+      "criteriaMet": [],
+      "gaps": [
+        "No work packages",
+        "No milestones"
+      ]
+    },
+    "resourceMatch": {
+      "assessment": "Resource match unknown.",
+      "evidenceClass": "asserted",
+      "evidenceRefs": [],
+      "criteriaMet": [],
+      "gaps": [
+        "No resource evidence"
+      ]
+    },
+    "differentiation": {
+      "assessment": "Differentiation: Kotlin Multiplatform + Rete engine + content-addressed peer-replicable history. Unique for causal reasoning platform.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "Kotlin Multiplatform",
+        "Rete engine",
+        "Ouroboros daemon"
+      ],
+      "criteriaMet": [
+        "Kotlin + Rete + Ouroboros unique"
+      ],
+      "gaps": [
+        "No scientific differentiation shown",
+        "CRDT incomplete",
+        "Mobile missing"
+      ]
+    }
+  }
 }

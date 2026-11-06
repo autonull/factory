@@ -2,7 +2,6 @@
   "id": "computronium--sloan-foundation-software",
   "project": "computronium",
   "opportunity": "sloan-foundation-software",
-  "strength": 0.9,
   "justification": "Sloan's Scientific Software program funds 'open-source software for research'. Computronium is explicitly a composable research platform: 6-axis ontology (Substrate×Geometry×StateDyn×Plasticity×Credit×Update) creates common language for learning systems across ML, neuroscience, physics, hardware. Experiment kernel: reproducible runs (11 stages, 8 policies, 48 objectives, DuckDB evidence store, Pareto promotion). Verification taxonomy (L1-L5) enforced by CI — every claim carries evidence level. Modern tooling: Python 3.14+, PEP 695 generics, uv, Hypothesis, Triton. MIT licensed, modular extras. Addresses Sloan's core criteria: sustainability, interoperability, community.",
   "conditions": [
     "Sustainability plan: governance model, bus factor, long-term maintenance commitment",
@@ -62,14 +61,6 @@
   "created": "2026-11-01",
   "updated": "2026-11-06",
   "schemaVersion": 2,
-  "fitDimensions": {
-    "technicalAlignment": 1,
-    "missionAlignment": 0.9,
-    "communityFit": 0.82,
-    "timelineFeasibility": 0.81,
-    "resourceMatch": 0.77,
-    "differentiation": 1
-  },
   "milestones": [
     {
       "id": "M1",
@@ -116,5 +107,122 @@
       "note": "Progress updated to drafting"
     }
   ],
-  "_lastEnrichedProgress": "drafting"
+  "_lastEnrichedProgress": "drafting",
+  "fitAnalysis": {
+    "technicalAlignment": {
+      "assessment": "Perfect alignment: Computronium is open-source scientific software with modular architecture (pyproject.toml extras), self-contained documentation (zoomable architecture map, cheatsheet, acceptance tests), 5-level verification taxonomy (machine-checked claims, banned phrases), and experiment kernel with statistical rigor. Exactly what Sloan's Scientific Software program funds.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "PURPOSE.md: 8 potential outcomes from discovery to negative-result utility",
+        "pyproject.toml: modular extras, lazy imports, torchvision/dashboard optional",
+        "computronium/verification/taxonomy.py: 5-level, banned phrases, machine-checked",
+        "docs/: self-contained site, zoomable architecture map, cheatsheet",
+        "tests/acceptance/test_demo_script.py: demo commands locked against recording"
+      ],
+      "criteriaMet": [
+        "open source scientific software",
+        "modular architecture",
+        "verification/reproducibility",
+        "documentation excellence",
+        "sustainability planning"
+      ],
+      "gaps": [
+        "Single-maintainer risk",
+        "Downstream adoption metrics not tracked",
+        "Python 3.14+ limits adoption",
+        "Hardware validation computational only"
+      ]
+    },
+    "missionAlignment": {
+      "assessment": "Sloan funds sustainable, interoperable research software. Computronium's PURPOSE.md explicitly maps outcomes, verification taxonomy enforces credibility, modular extras enable interoperability. Strong mission match if governance expanded.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "Sloan: software sustainability, interoperability, open science",
+        "computronium/PURPOSE.md",
+        "computronium/pyproject.toml"
+      ],
+      "criteriaMet": [
+        "sustainability focus",
+        "interoperability via modular extras",
+        "open science practices"
+      ],
+      "gaps": [
+        "Governance expansion needed",
+        "Community adoption tracking needed"
+      ]
+    },
+    "communityFit": {
+      "assessment": "Single maintainer (autonull org) — Sloan emphasizes governance model, bus factor, community. Community fit currently moderate; needs steering committee, contributor pathway, CODEOWNERS, release calendar (WP1).",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "Sloan: governance model, bus factor, community",
+        "computronium: single maintainer",
+        "WP1: Governance & community"
+      ],
+      "criteriaMet": [
+        "open source",
+        "documentation for onboarding"
+      ],
+      "gaps": [
+        "No steering committee",
+        "No contributor pathway",
+        "No release calendar",
+        "Bus factor = 1"
+      ]
+    },
+    "timelineFeasibility": {
+      "assessment": "Governance & community (WP1: 3-4 months) and ecosystem integration (WP2: PyTorch/JAX bridges, 6 months) feasible. Documentation & onboarding (WP3: 6 months) and hardware validation partnerships (WP4: 24 months) are longer-term.",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": [
+        "WP1: Governance & community",
+        "WP2: Ecosystem integration",
+        "WP3: Documentation & onboarding",
+        "WP4: Hardware validation partnerships"
+      ],
+      "criteriaMet": [
+        "framework ready for governance",
+        "modular architecture supports integration"
+      ],
+      "gaps": [
+        "Hardware validation partnerships long-term",
+        "Community building takes time"
+      ]
+    },
+    "resourceMatch": {
+      "assessment": "Sloan grants up to $500K over 24 months. Personnel (70%), equipment (20%), travel (10%), subcontracting (30%). Single maintainer limits personnel capacity; governance expansion and partnerships need funding for additional personnel.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "Sloan: $500K, personnel ≤70%",
+        "computronium: single maintainer",
+        "WP1-4 require additional personnel"
+      ],
+      "criteriaMet": [
+        "budget categories match"
+      ],
+      "gaps": [
+        "Need funding for additional maintainers",
+        "Partnerships need travel budget"
+      ]
+    },
+    "differentiation": {
+      "assessment": "Unique: PURPOSE.md outcome taxonomy + 5-level verification taxonomy (CI-enforced) + experiment kernel with statistical power analysis + modular pyproject.toml extras + self-contained docs with zoomable architecture map + acceptance-test-locked demos. No other ML framework combines all these.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "PURPOSE.md: outcome taxonomy",
+        "computronium/verification/taxonomy.py: L1-L5, banned phrases, CI",
+        "computronium/experiment/kernel.py: power analysis, 63 seeds/group",
+        "pyproject.toml: modular extras",
+        "docs/: zoomable map, cheatsheet",
+        "tests/acceptance/: demo recording locks"
+      ],
+      "criteriaMet": [
+        "outcome taxonomy unique",
+        "verification taxonomy unique",
+        "statistical rigor unique",
+        "docs unique",
+        "modular architecture unique"
+      ],
+      "gaps": []
+    }
+  }
 }

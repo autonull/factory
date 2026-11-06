@@ -2,7 +2,6 @@
   "id": "opencode-spacegraph--open-philanthropy-ai-safety",
   "project": "opencode-spacegraph",
   "opportunity": "open-philanthropy-ai-safety",
-  "strength": 0.85,
   "justification": "OpenCode + SpaceGraphJS integration provides auditable AI agent infrastructure as a critical AI safety building block. Key safety features: (1) pnpm core:no-lm guard — statically prevents LLM imports in deterministic core, enforced at CI. (2) Event-sourced session model with turn diffs, tool provenance, subagent delegation — complete audit trail. (3) SpaceGraphJS visualization: semantic zoom (overview→execution→detail), 5 investigative selectors answer 'why this file change?', 'which tools caused failure?', 'what did subagent contribute?', 'what changed after failing test?', 'where did agent retry?'. (4) Hybrid UX: transcript + graph together. (5) Deterministic layout preserves spatial memory. (6) Published SpaceGraphJS packages (CONTRACT_VERSION=3) — reusable transparency layer for any agent. T2.2 user study protocol defined — must execute before submission.",
   "conditions": [
     "Execute evidence task T2.2 (n≥5 user study) — product claim depends on measured superiority over transcript",
@@ -62,14 +61,6 @@
   "created": "2026-11-01",
   "updated": "2026-11-06",
   "schemaVersion": 2,
-  "fitDimensions": {
-    "technicalAlignment": 0.9,
-    "missionAlignment": 0.85,
-    "communityFit": 0.68,
-    "timelineFeasibility": 0.77,
-    "resourceMatch": 0.72,
-    "differentiation": 0.85
-  },
   "milestones": [
     {
       "id": "M1",
@@ -116,5 +107,123 @@
       "note": "Progress updated to drafting"
     }
   ],
-  "_lastEnrichedProgress": "drafting"
+  "_lastEnrichedProgress": "drafting",
+  "fitAnalysis": {
+    "technicalAlignment": {
+      "assessment": "Strong alignment: OpenCode+SpaceGraphJS provides auditable AI agent infrastructure critical for AI safety — event-sourced session model with full provenance (turn diffs, tool calls, file reads/writes, subagent delegation), pure model with verified selectors, SpaceGraphJS transparency layer (3 renderers, contract-negotiated), and security-auditable sandbox. Enables oversight, interpretability, and scalable supervision.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "SPACEGRAPH.md: full design, test counts",
+        "packages/session-ui/src/graph: pure model, 5 selectors proven",
+        "pnpm core:no-lm guard (CI-enforced)",
+        "Event-sourced session: turn boundaries, tool calls, file reads/writes, subagent delegation",
+        "SpaceGraphJS: 6 packages, 3 renderers, contract-negotiated, capability flags"
+      ],
+      "criteriaMet": [
+        "auditable agent infrastructure",
+        "event-sourced provenance",
+        "transparent visualization",
+        "security-auditable sandbox",
+        "capability flags"
+      ],
+      "gaps": [
+        "T2.2 user study not executed",
+        "Upstream acceptance uncertain",
+        "Mobile graph mode desktop-gated",
+        "Renderer selector not in toolbar"
+      ]
+    },
+    "missionAlignment": {
+      "assessment": "OpenPhil: AI alignment, interpretability, governance, evals, scalable oversight. OpenCode+SpaceGraphJS provides infrastructure for oversight (event-sourced provenance), interpretability (SpaceGraphJS visualization), and scalable supervision (capability flags, no-lm guard). Theory of change: transparent agent execution enables safety research.",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": [
+        "OpenPhil: oversight, interpretability, scalable oversight",
+        "OpenCode+SpaceGraph: provenance, visualization, capability control"
+      ],
+      "criteriaMet": [
+        "oversight infrastructure",
+        "interpretability via visualization",
+        "capability control"
+      ],
+      "gaps": [
+        "No explicit safety theory of change",
+        "No red-team evaluation",
+        "No scaling demonstration"
+      ]
+    },
+    "communityFit": {
+      "assessment": "OpenCode community growing; SpaceGraphJS has external adopters. OpenPhil values track record in AI safety. OpenCode+SpaceGraphJS has no safety track record. Needs safety researcher adoption and generalization demo (SpaceGraphJS on other agents).",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "OpenPhil: team capability & track record 20%",
+        "OpenCode: growing community",
+        "SpaceGraphJS: 2+ hosts"
+      ],
+      "criteriaMet": [
+        "open source",
+        "external adopters",
+        "contribution ladder"
+      ],
+      "gaps": [
+        "No AI safety track record",
+        "No safety researcher adoption",
+        "Generalization not demonstrated"
+      ]
+    },
+    "timelineFeasibility": {
+      "assessment": "T2.2 user study (WP1: 3 months) critical — stop rule if graph doesn't beat transcript. Upstream contribution (WP2: 4 months). Security audit (WP3: 2 months). Generalization demo (WP4: 4 months) — SpaceGraphJS on 2+ other agents (Hermes, Claude Code). Feasible but T2.2 is go/no-go.",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": [
+        "WP1: User study (T2.2)",
+        "WP2: Upstream contribution",
+        "WP3: Security audit",
+        "WP4: Generalization demo"
+      ],
+      "criteriaMet": [
+        "SpaceGraphJS adapters exist",
+        "contribution ladder documented"
+      ],
+      "gaps": [
+        "T2.2 stop rule risk",
+        "Upstream acceptance uncertain",
+        "Generalization not started"
+      ]
+    },
+    "resourceMatch": {
+      "assessment": "OpenPhil up to $5M over 36 months. Personnel (90%), compute (60%), travel (10%), contractor (50%). OpenCode team + SpaceGraphJS maintainer small for this scale; would need team expansion for safety research program.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "OpenPhil: large grants, large teams",
+        "OpenCode+SpaceGraph: small core team"
+      ],
+      "criteriaMet": [
+        "budget flexible"
+      ],
+      "gaps": [
+        "Team too small for OpenPhil scale",
+        "No safety researchers",
+        "Expansion needed"
+      ]
+    },
+    "differentiation": {
+      "assessment": "Unique: event-sourced session model (full provenance) + pure graph model (verified selectors) + SpaceGraphJS contract-negotiated renderers (3 backends) + hybrid UX (turn-map, split view, inline SVG) + pnpm core:no-lm guard. As transparency layer for AI agents, differentiated from pure alignment approaches. Enables 'show me what the agent did' at spatial+provenance level.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "SPACEGRAPH.md: event-sourced, 5 selectors, hybrid UX",
+        "packages/session-ui/src/graph: pure model, proven selectors",
+        "spacegraphjs: CONTRACT_VERSION=3, 3 renderers",
+        "pnpm core:no-lm guard"
+      ],
+      "criteriaMet": [
+        "event-sourced provenance unique",
+        "pure graph model unique",
+        "contract renderers unique",
+        "hybrid UX unique",
+        "no-lm guard unique"
+      ],
+      "gaps": [
+        "Upstream acceptance uncertain"
+      ]
+    }
+  }
 }

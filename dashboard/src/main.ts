@@ -2,7 +2,27 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
 interface Node { id: string; name: string; type: 'project' | 'opportunity'; maturity?: string; status?: string; tags?: string[]; description?: string; funder?: string; deadline?: string; amount?: number; currency?: string; url?: string; }
-interface Link { source: string | Node; target: string | Node; strength?: number; reason?: string; }
+interface Link { source: string | Node; target: string | Node; strength?: number; fitDimensions?: any; fitAnalysis?: any; reason?: string; }
+
+
+
+function computeFitStrength(fitAnalysis) {
+  if (!fitAnalysis || typeof fitAnalysis !== 'object') return 0.5;
+  const dims = ['technicalAlignment', 'missionAlignment', 'communityFit', 'timelineFeasibility', 'resourceMatch', 'differentiation'];
+  const classWeight = { measured: 4, observed: 3, hypothesized: 2, asserted: 1 };
+  const weights = dims.map(d => classWeight[fitAnalysis[d]?.evidenceClass] || 0).filter(w => w > 0);
+  if (weights.length === 0) return 0.5;
+  const avg = weights.reduce((a, b) => a + b, 0) / weights.length;
+  return Math.max(0, Math.min(1, avg / 4));
+}
+
+  if (!fitDimensions || typeof fitDimensions !== 'object') return 0.5;
+  const dims = ['technicalAlignment', 'missionAlignment', 'communityFit', 'timelineFeasibility', 'resourceMatch', 'differentiation'];
+  const vals = dims.map(d => fitDimensions[d]).filter(v => typeof v === 'number');
+  if (vals.length === 0) return 0.5;
+  const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+  return Math.max(0, Math.min(1, avg));
+}
 
 const container = document.getElementById('canvas')!;
 const tip = document.getElementById('tip')!;
@@ -63,7 +83,8 @@ async function loadGraph() {
     const t = typeof l.target==='string'?l.target:(l.target as Node).id;
     const ps=positions.get(s)!, pt=positions.get(t)!;
     const geo = new THREE.BufferGeometry().setFromPoints([ps,pt]);
-    const mat = new THREE.LineBasicMaterial({ color: 0xaaaaaa, transparent:true, opacity: 0.4 + (l.strength||0.5)*0.4, linewidth:1 });
+    const strength = l.fitAnalysis ? computeFitStrength(l.fitAnalysis) : (l.strength || 0.5);
+    const mat = new THREE.LineBasicMaterial({ color: 0xaaaaaa, transparent:true, opacity: 0.4 + strength*0.4, linewidth:1 });
     const line = new THREE.Line(geo, mat); scene.add(line);
   });
 

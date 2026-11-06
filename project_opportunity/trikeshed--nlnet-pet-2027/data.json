@@ -2,7 +2,6 @@
   "id": "trikeshed--nlnet-pet-2027",
   "project": "trikeshed",
   "opportunity": "nlnet-pet-2027",
-  "strength": 0.85,
   "justification": "TrikeShed provides a general-purpose local-first causal analytical platform: content-addressed storage (WAL + copy-on-write B+tree), Rete production-rule engine, and agent isolation harness with revocable guest processes. The Ouroboros daemon enables content-addressed peer-replicable history with hot-swapping. Test suite grew from ~20 to ~4,400 tests (Feb→Oct 2026), demonstrating rigorous engineering. Beyond legal domain: scientific paper analysis, financial document reasoning, policy extraction. Aligns with NLnet PET: data sovereignty (local-only processing, --airgap mode), traceable conclusions (proof trees to source), open standards (Kotlin Multiplatform, QUIC 1.0).",
   "conditions": [
     "[\"NLnet requires EU entity or strong EU collaboration\", \"Must demonstrate general-purpose (non-legal) use cases with working demos\", \"CRDT sync for multi-device knowledge sharing needed\", \"Interoperability with existing PET protocols (Nostr, Matrix)\"]"
@@ -51,14 +50,6 @@
   "created": "2026-11-02",
   "updated": "2026-11-06",
   "schemaVersion": 2,
-  "fitDimensions": {
-    "technicalAlignment": 0.85,
-    "missionAlignment": 0.95,
-    "communityFit": 0.68,
-    "timelineFeasibility": 0.77,
-    "resourceMatch": 0.72,
-    "differentiation": 0.85
-  },
   "milestones": [
     {
       "id": "M1",
@@ -96,5 +87,126 @@
       "note": "Progress updated to drafting"
     }
   ],
-  "_lastEnrichedProgress": "drafting"
+  "_lastEnrichedProgress": "drafting",
+  "fitAnalysis": {
+    "technicalAlignment": {
+      "assessment": "Good alignment: TrikeShed provides general-purpose local-first causal analytical platform — content-addressed storage (WAL, copy-on-write B+tree), Ouroboros daemon (peer-replicable history), Rete production-rule engine, agent isolation harness (revocable guests, council seats). Addresses NLnet PET's privacy-enhancing technologies, decentralized infrastructure, and open standards. Technical evidence provided for core platform.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "Kotlin Multiplatform targeting JDK 25 and GraalVM",
+        "Rete production-rule engine with agenda, salience, refraction",
+        "Content-addressed store with WAL and copy-on-write B+tree",
+        "Agent isolation harness: revocable guest processes, model council seats",
+        "Test suite rebuilt: ~20 @Test cases (Feb 2026) → ~4,400 (Oct 2026)",
+        "Ouroboros daemon with content-addressed peer-replicable history"
+      ],
+      "criteriaMet": [
+        "content-addressed storage",
+        "peer-replicable history (Ouroboros)",
+        "Rete engine",
+        "agent isolation",
+        "local-first (Kotlin Multiplatform)",
+        "test suite growth"
+      ],
+      "gaps": [
+        "CRDT sync for multi-device incomplete",
+        "No formal NLnet PET privacy protocol integration",
+        "Mobile support not available",
+        "Documentation needs expansion for non-legal use cases"
+      ]
+    },
+    "missionAlignment": {
+      "assessment": "NLnet PET: privacy, open standards, decentralized infrastructure, internet architecture. TrikeShed's local-first causal platform with peer-replicable history and agent isolation aligns. Needs EU entity/collaboration and standards-track contributions.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "NLnet PET priorities",
+        "TrikeShed: Ouroboros, agent isolation, content-addressed store"
+      ],
+      "criteriaMet": [
+        "decentralized infrastructure",
+        "peer-replicable history",
+        "local-first"
+      ],
+      "gaps": [
+        "EU entity/collaboration missing",
+        "Privacy protocol integration missing",
+        "Standards contributions missing"
+      ]
+    },
+    "communityFit": {
+      "assessment": "Community fit moderate — active development (test suite 20→4,400) but small community. NLnet values community impact and sustainability. Needs EU partner, CRDT sync, and general-domain demonstrations.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "Test suite growth: 20→4,400",
+        "NLnet: community impact, sustainability"
+      ],
+      "criteriaMet": [
+        "active development",
+        "open source implied"
+      ],
+      "gaps": [
+        "Small community",
+        "No EU partner",
+        "No general-domain demos",
+        "Sustainability plan not shown"
+      ]
+    },
+    "timelineFeasibility": {
+      "assessment": "Content-addressed storage hardening (WP1: 3 months) — WAL recovery, B+tree optimization. Agent isolation governance (WP2: 3 months) — council seats, refusal tracking. General-domain demonstration (WP3: 4 months) — scientific paper corpus, financial documents. Feasible but CRDT sync and EU partner are external dependencies.",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": [
+        "WP1: Content-addressed storage hardening",
+        "WP2: Agent isolation governance",
+        "WP3: General-domain demonstration"
+      ],
+      "criteriaMet": [
+        "core platform operational",
+        "test suite comprehensive",
+        "WPs defined"
+      ],
+      "gaps": [
+        "CRDT sync external dependency",
+        "EU partner external dependency",
+        "Mobile support missing"
+      ]
+    },
+    "resourceMatch": {
+      "assessment": "NLnet PET €50K. Personnel (70%), travel (10%), equipment (15%), subcontracting (30%). EU entity preferred — may need EU partner/subcontracting. Active development suggests team exists. Budget fits core work.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "NLnet PET: €50K, EU entity preferred",
+        "TrikeShed: active development (test growth)"
+      ],
+      "criteriaMet": [
+        "budget fits active development"
+      ],
+      "gaps": [
+        "EU partner may need subcontracting",
+        "CRDT sync may need additional engineer"
+      ]
+    },
+    "differentiation": {
+      "assessment": "Unique: Kotlin Multiplatform (JDK 25/GraalVM) + Rete production-rule engine + content-addressed peer-replicable history (Ouroboros daemon) + agent isolation harness (revocable guests, council seats) + test suite growth (20→4,400 in 8 months). No other causal analysis platform combines these.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "Kotlin Multiplatform JDK 25/GraalVM",
+        "Rete engine with agenda/salience/refraction",
+        "Content-addressed store: WAL, copy-on-write B+tree",
+        "Agent isolation: revocable guests, council seats",
+        "Ouroboros daemon: peer-replicable history",
+        "Test suite: 20→4,400 in 8 months"
+      ],
+      "criteriaMet": [
+        "Kotlin + Rete + Ouroboros unique",
+        "agent isolation unique",
+        "test growth unique",
+        "peer-replicable history unique"
+      ],
+      "gaps": [
+        "CRDT sync incomplete",
+        "Mobile missing",
+        "Documentation needs expansion"
+      ]
+    }
+  }
 }

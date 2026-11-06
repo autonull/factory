@@ -2,7 +2,14 @@
   "id": "<project>--nsf-americas-seed-fund",
   "project": "<project>",
   "opportunity": "nsf-americas-seed-fund",
-  "strength": 0.7,
+  "fitDimensions": {
+    "technicalAlignment": 0.7,
+    "missionAlignment": 0.7,
+    "communityFit": 0.5,
+    "timelineFeasibility": 0.6,
+    "resourceMatch": 0.5,
+    "differentiation": 0.8
+  },
   "justification": "<NSF SBIR seeks high-risk/high-reward tech innovation + commercial potential + broader impacts. Emphasize: technical novelty (no existing product combines these), market (enterprise knowledge mgmt, dev productivity, decentralized coordination), broader impacts (privacy, decentralization, open-source sustainability). Phase I ~$250K for 6-12 months.>",
   "conditions": [
     "Submit Project Suitability Assessment ASAP (1-2 month turnaround)",

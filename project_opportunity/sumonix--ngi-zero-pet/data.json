@@ -2,7 +2,6 @@
   "id": "sumonix--ngi-zero-pet",
   "project": "sumonix",
   "opportunity": "ngi-zero-pet",
-  "strength": 0.85,
   "justification": "Sumonix provides local-first semantic OS with decentralized data fusion via SUMO ontology as open standard. Pure Nix implementation with zero cloud dependency — user data sovereignty by architecture. 26 application bootstraps (supply chain, compliance, AI governance) demonstrate practical local-first infrastructure. Proof-of-violation certificates enable verifiable privacy/policy enforcement without telemetry.",
   "conditions": [
     "[\"NGI Zero requires EU legal entity\", \"Must demonstrate interoperability with EU digital identity frameworks (eIDAS, EU Wallet)\", \"Open governance model required\"]"
@@ -14,14 +13,6 @@
   "created": "2026-11-06",
   "updated": "2026-11-06",
   "schemaVersion": 2,
-  "fitDimensions": {
-    "technicalAlignment": 0.85,
-    "missionAlignment": 0.95,
-    "communityFit": 0.68,
-    "timelineFeasibility": 0.77,
-    "resourceMatch": 0.72,
-    "differentiation": 0.85
-  },
   "milestones": [],
   "submissionHistory": [
     {
@@ -31,5 +22,69 @@
       "note": "Progress updated to drafting"
     }
   ],
-  "_lastEnrichedProgress": "drafting"
+  "_lastEnrichedProgress": "drafting",
+  "fitAnalysis": {
+    "technicalAlignment": {
+      "assessment": "Sumonix claims alignment with NGI Zero PET (EU legal entity, interoperability with eIDAS/EU Wallet, open governance). Technical evidence not provided in edge.",
+      "evidenceClass": "asserted",
+      "evidenceRefs": [
+        "Edge conditions reference NGI Zero requirements"
+      ],
+      "criteriaMet": [
+        "NGI Zero requirements referenced in conditions"
+      ],
+      "gaps": [
+        "No technical evidence",
+        "No EU entity demonstration",
+        "No eIDAS/EU Wallet interop shown",
+        "No governance model shown"
+      ]
+    },
+    "missionAlignment": {
+      "assessment": "Mission alignment claimed but not evidenced.",
+      "evidenceClass": "asserted",
+      "evidenceRefs": [],
+      "criteriaMet": [],
+      "gaps": [
+        "No mission alignment evidence"
+      ]
+    },
+    "communityFit": {
+      "assessment": "Community fit unknown.",
+      "evidenceClass": "asserted",
+      "evidenceRefs": [],
+      "criteriaMet": [],
+      "gaps": [
+        "No community evidence"
+      ]
+    },
+    "timelineFeasibility": {
+      "assessment": "Timeline feasibility unknown — no work packages.",
+      "evidenceClass": "asserted",
+      "evidenceRefs": [],
+      "criteriaMet": [],
+      "gaps": [
+        "No work packages",
+        "No milestones"
+      ]
+    },
+    "resourceMatch": {
+      "assessment": "Resource match unknown.",
+      "evidenceClass": "asserted",
+      "evidenceRefs": [],
+      "criteriaMet": [],
+      "gaps": [
+        "No resource evidence"
+      ]
+    },
+    "differentiation": {
+      "assessment": "Differentiation unknown.",
+      "evidenceClass": "asserted",
+      "evidenceRefs": [],
+      "criteriaMet": [],
+      "gaps": [
+        "No differentiation evidence"
+      ]
+    }
+  }
 }

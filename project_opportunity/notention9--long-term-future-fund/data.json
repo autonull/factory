@@ -2,7 +2,6 @@
   "id": "notention9--long-term-future-fund",
   "project": "notention9",
   "opportunity": "long-term-future-fund",
-  "strength": 0.75,
   "justification": "Notention's decentralized semantic coordination with capability-scoped agents provides infrastructure for safe multi-agent systems. Epistemic alignment: semantic matching constrains agent interactions to shared intent. Nostr transport provides decentralized coordination without central authority. Capability flags enforce least-privilege at runtime. Mesh transport enables resilient off-grid communication. Aligns with LTFF's interest in safe AI coordination architectures.",
   "conditions": [
     "Demonstrate multi-agent safety scenario: aligned agents coordinating via Notention",
@@ -61,14 +60,6 @@
   "created": "2026-11-01",
   "updated": "2026-11-06",
   "schemaVersion": 2,
-  "fitDimensions": {
-    "technicalAlignment": 0.75,
-    "missionAlignment": 0.85,
-    "communityFit": 0.6,
-    "timelineFeasibility": 0.68,
-    "resourceMatch": 0.64,
-    "differentiation": 0.75
-  },
   "milestones": [
     {
       "id": "M1",
@@ -115,5 +106,117 @@
       "note": "Progress updated to drafting"
     }
   ],
-  "_lastEnrichedProgress": "drafting"
+  "_lastEnrichedProgress": "drafting",
+  "fitAnalysis": {
+    "technicalAlignment": {
+      "assessment": "Good alignment: Notention's capability-scoped agents with runtime flag checks, privacy-by-default network gate, and semantic matching provide infrastructure for safe multi-agent coordination. Nostr transport enables decentralized, auditable communication. However, capability flags are advisory (not OS-enforced) and no formal intent alignment verification protocol exists yet.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "@notention/core/src/transport/nostr.ts (publish, subscribe, encrypted DMs)",
+        "@notention/agent/src/capabilities.ts (capability flags, runtime checks)",
+        "@notention/core/src/network_gate.ts (privacy-by-default)",
+        "@notention/core/src/matching.ts (semantic matching with scores/reasons)"
+      ],
+      "criteriaMet": [
+        "capability control infrastructure",
+        "decentralized communication",
+        "privacy-by-default",
+        "semantic coordination"
+      ],
+      "gaps": [
+        "Capability flags advisory only",
+        "No formal alignment verification",
+        "CRDT sync incomplete",
+        "libp2p/HTTP bindings missing"
+      ]
+    },
+    "missionAlignment": {
+      "assessment": "LTFF funds existential risk reduction. Notention's capability control at system architecture level + decentralized coordination could contribute to defense-in-depth for AI safety. Stronger with explicit alignment integration (e.g., SeNARS + Notention).",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": [
+        "LTFF: AI alignment, governance, coordination",
+        "Notention: capability control, decentralized coordination"
+      ],
+      "criteriaMet": [
+        "capability control infrastructure",
+        "decentralized coordination"
+      ],
+      "gaps": [
+        "No explicit safety demonstration",
+        "No alignment researcher partners",
+        "Intent alignment protocol missing"
+      ]
+    },
+    "communityFit": {
+      "assessment": "Small ecosystem, limited Nostr app interop. LTFF values track record in AI safety. Notention's community is privacy/decentralization-focused, not alignment-focused. Needs alignment community engagement.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "Notention: small Nostr ecosystem",
+        "LTFF: AI safety track record"
+      ],
+      "criteriaMet": [
+        "open source",
+        "protocol spec public (README2.md)"
+      ],
+      "gaps": [
+        "No alignment community presence",
+        "Limited Nostr interop",
+        "Small user base"
+      ]
+    },
+    "timelineFeasibility": {
+      "assessment": "Multi-agent safety demo (WP1: 6 months) needs SeNARS integration. Protocol standardization (WP2: 4 months) via NIP proposals feasible. Cross-device sync (WP3: 5 months) needs CRDT completion. Ecosystem growth (WP4: 6 months) long-term.",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": [
+        "WP1: Multi-agent safety demo",
+        "WP2: Protocol standardization",
+        "WP3: Cross-device sync",
+        "WP4: Ecosystem growth"
+      ],
+      "criteriaMet": [
+        "simulator operational",
+        "protocol spec exists"
+      ],
+      "gaps": [
+        "CRDT sync incomplete",
+        "SeNARS integration not started",
+        "NIP process timeline uncertain"
+      ]
+    },
+    "resourceMatch": {
+      "assessment": "LTFF grants $100K-$500K. Notention team is small (core + simulator). Personnel + compute fit. Needs alignment collaborator for credible safety work.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "LTFF typical grant",
+        "Notention: small team"
+      ],
+      "criteriaMet": [
+        "budget feasible for core team"
+      ],
+      "gaps": [
+        "No alignment personnel",
+        "Limited team capacity"
+      ]
+    },
+    "differentiation": {
+      "assessment": "Unique: local-first PWA + Nostr transport + capability-scoped agents with runtime checks + semantic matching (constraints vs facts with scores/reasons) + multi-agent simulator. Combines privacy, decentralization, and capability control in one stack.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "@notention/core: local-first, Nostr, capability flags",
+        "@notention/agent: MCP tools, browser actions, skill approvals",
+        "@notention/simulator: multi-agent coordination scenarios",
+        "README2.md: protocol spec (CBOR, content-addressed identity, sealed envelopes)"
+      ],
+      "criteriaMet": [
+        "local-first + decentralized + capability control",
+        "semantic matching with explanations",
+        "protocol spec complete",
+        "simulator operational"
+      ],
+      "gaps": [
+        "CRDT sync incomplete",
+        "libp2p/HTTP missing"
+      ]
+    }
+  }
 }

@@ -2,7 +2,6 @@
   "id": "spacegraphjs7--mozilla-open-source-support",
   "project": "spacegraphjs7",
   "opportunity": "mozilla-open-source-support",
-  "strength": 0.8,
   "justification": "SpaceGraphJS is a reusable zoomable UI engine (6 published packages) with a framework-agnostic renderer contract (CONTRACT_VERSION=3). MOSS 'Foundational Technology' track funds open-source infrastructure that enables framework-agnostic scientific visualization — critical for Mozilla's privacy-first, open-source values. Second host (framework-free TS) proves reusability beyond OpenCode. Accessibility built-in: DOM mirror, roving tabindex, keyboard traversal, live announcements, RTL.",
   "conditions": [
     "[\"Demonstrate adoption beyond OpenCode (second host, other integrations)\", \"API stability commitment (currently alpha, pre-1.0)\", \"Vision ONNX model weights finalized and licensed for redistribution\", \"Documentation site with interactive examples\"]"
@@ -60,14 +59,6 @@
   "created": "2026-11-01",
   "updated": "2026-11-06",
   "schemaVersion": 2,
-  "fitDimensions": {
-    "technicalAlignment": 0.85,
-    "missionAlignment": 0.9,
-    "communityFit": 0.64,
-    "timelineFeasibility": 0.72,
-    "resourceMatch": 0.68,
-    "differentiation": 0.8
-  },
   "milestones": [
     {
       "id": "M1",
@@ -114,5 +105,135 @@
       "note": "Progress updated to drafting"
     }
   ],
-  "_lastEnrichedProgress": "drafting"
+  "_lastEnrichedProgress": "drafting",
+  "fitAnalysis": {
+    "technicalAlignment": {
+      "assessment": "Strong alignment: SpaceGraphJS is a reusable zoomable UI engine (6 published packages, CONTRACT_VERSION=3) with framework-agnostic renderer contract, 11 layout strategies, vision system (heuristic + ONNX, `sg fix` auto-fix), accessibility (DOM mirror, roving tabindex, keyboard traversal, live announcements, RTL), and 3 renderer backends. Demo/second-host proves reusability. OpenCode integration is largest real-world host. Directly addresses Mozilla's developer tools, AI transparency (via OpenCode), and web standards priorities.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "spacegraphjs/README.md: 9 pillars, package map, host contract pattern",
+        "@spacegraphjs/renderer: dependency-free contract, capability negotiation, CONTRACT_VERSION=3",
+        "@spacegraphjs/adapter: model→RenderModel pipeline, conformance suite",
+        "spacegraphjs/vision: heuristic analyzers + ONNX path, `sg fix` CLI",
+        "spacegraphjs/a11y: DOM mirror, roving tabindex, keyboard traversal, announcements",
+        "demo/second-host/: framework-free host exercising every generic capability",
+        "OpenCode integration: largest real-world host, 31-frame capture matrix"
+      ],
+      "criteriaMet": [
+        "reusable UI engine",
+        "framework-agnostic contract",
+        "vision auto-fix",
+        "accessibility",
+        "3 renderers",
+        "proven reusability (2+ hosts)",
+        "OpenCode integration"
+      ],
+      "gaps": [
+        "Pre-1.0 alpha",
+        "ONNX vision models not finalized",
+        "vue-spacegraph deprecated",
+        "Mobile/gesture support limited"
+      ]
+    },
+    "missionAlignment": {
+      "assessment": "Mozilla: developer tools, AI transparency, web standards, local-first, community health. SpaceGraphJS provides developer tooling (viz engine), enables AI transparency (OpenCode integration), follows web standards (contract, accessibility), and has open governance. Community health metrics need demonstration.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "Mozilla: developer tools, AI transparency, web standards, community health",
+        "SpaceGraphJS: viz engine, OpenCode transparency, CONTRACT_VERSION=3, a11y, open governance"
+      ],
+      "criteriaMet": [
+        "developer tools",
+        "AI transparency enabler",
+        "web standards (contract, a11y)",
+        "open governance"
+      ],
+      "gaps": [
+        "Community health metrics not demonstrated",
+        "Accessibility audit not complete"
+      ]
+    },
+    "communityFit": {
+      "assessment": "SpaceGraphJS has 6 published packages, 2+ external hosts (OpenCode fork, second host), but pre-1.0. Mozilla requires demonstrated adoption beyond primary host. Community fit moderate — needs adoption metrics, API stability commitment, and documentation site.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "Mozilla MOSS: community adoption metrics required",
+        "SpaceGraphJS: 6 packages, 2+ hosts, pre-1.0"
+      ],
+      "criteriaMet": [
+        "published packages",
+        "external adopters",
+        "open governance"
+      ],
+      "gaps": [
+        "Pre-1.0 alpha",
+        "Adoption metrics not quantified",
+        "API stability not committed",
+        "Documentation site not built"
+      ]
+    },
+    "timelineFeasibility": {
+      "assessment": "1.0 stabilization (WP1: 3 months) — API freeze, semver, migration guides. Vision models (WP2: 3 months) — ONNX weights, license verification, WASM bundle. Documentation site (WP3: 3 months) — interactive API explorer, pattern gallery. Ecosystem adoption (WP4: 6 months) — React/Solid bindings, new framework adapters, showcase hosts. Feasible but 1.0 commitment needed.",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": [
+        "WP1: 1.0 stabilization",
+        "WP2: Vision models",
+        "WP3: Documentation site",
+        "WP4: Ecosystem adoption"
+      ],
+      "criteriaMet": [
+        "contract stable (v3)",
+        "vision heuristics operational",
+        "adapters conformance suite",
+        "2+ hosts prove reusability"
+      ],
+      "gaps": [
+        "1.0 commitment needed",
+        "ONNX licensing uncertain",
+        "WASM bundle size",
+        "Framework bindings maintenance"
+      ]
+    },
+    "resourceMatch": {
+      "assessment": "MOSS up to $250K. Personnel (80%), contractor (40%), travel (10%), equipment (15%). Solo maintainer fits; needs documentation contractor, ONNX licensing legal, WASM optimization. Budget fits core work.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "MOSS: $250K",
+        "SpaceGraphJS: solo maintainer"
+      ],
+      "criteriaMet": [
+        "budget fits solo dev + contractors"
+      ],
+      "gaps": [
+        "Documentation contractor needed",
+        "ONNX licensing legal",
+        "WASM optimization"
+      ]
+    },
+    "differentiation": {
+      "assessment": "Unique: framework-agnostic renderer contract (CONTRACT_VERSION=3, capability negotiation) + 11 layout strategies + vision system with auto-fix (`sg fix`) + 3 renderer backends (SpaceGraph 2D/3D, Cytoscape, SVG) + accessibility (DOM mirror, roving tabindex, keyboard, RTL) + proven reusability (OpenCode fork, second host, framework bindings). No other viz library combines contract-negotiated renderers, auto-fix, and accessibility in one package.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "@spacegraphjs/renderer: CONTRACT_VERSION=3, capability negotiation",
+        "spacegraphjs/layout: 11 strategies",
+        "spacegraphjs/vision: heuristic + ONNX, `sg fix`",
+        "spacegraphjs: 3 renderers (2D, 3D, Cytoscape, SVG)",
+        "spacegraphjs/a11y: DOM mirror, roving tabindex, keyboard, RTL",
+        "demo/second-host: framework-free host",
+        "OpenCode integration: 31-frame capture matrix"
+      ],
+      "criteriaMet": [
+        "contract-negotiated renderers unique",
+        "vision auto-fix unique",
+        "11 layouts unique",
+        "3 renderers unique",
+        "a11y unique",
+        "proven reusability unique"
+      ],
+      "gaps": [
+        "ONNX not finalized",
+        "vue-spacegraph deprecated"
+      ]
+    }
+  }
 }

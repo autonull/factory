@@ -2,7 +2,6 @@
   "id": "sumonix--mozilla-open-source-support",
   "project": "sumonix",
   "opportunity": "mozilla-open-source-support",
-  "strength": 0.8,
   "justification": "Sumonix provides local-first, privacy-respecting tooling directly applicable to Mozilla's workflows: Git hygiene (B15), CI pipeline optimizer (B13), env validator (B14), lockfile+OSV vulnerability scanning (B6), license compliance (B7), Git+CODEOWNERS ownership policy (B10). All 26 bootstraps produce independently verifiable proof artifacts — no telemetry required. Pure Nix implementation aligns with Mozilla's local-first values.",
   "conditions": [
     "[\"Mozilla MOSS requires demonstrated community health metrics\", \"Accessibility compliance for any UI components\", \"Security audit for supply chain tooling\"]"
@@ -14,14 +13,6 @@
   "created": "2026-11-06",
   "updated": "2026-11-06",
   "schemaVersion": 2,
-  "fitDimensions": {
-    "technicalAlignment": 0.8,
-    "missionAlignment": 0.9,
-    "communityFit": 0.64,
-    "timelineFeasibility": 0.72,
-    "resourceMatch": 0.68,
-    "differentiation": 0.8
-  },
   "milestones": [],
   "submissionHistory": [
     {
@@ -31,5 +22,87 @@
       "note": "Progress updated to drafting"
     }
   ],
-  "_lastEnrichedProgress": "drafting"
+  "_lastEnrichedProgress": "drafting",
+  "fitAnalysis": {
+    "technicalAlignment": {
+      "assessment": "Sumonix provides local-first semantic OS with decentralized data fusion via SUMO ontology. Technical details not fully documented in edge. Alignment with Mozilla's local-first, privacy-by-default, open-protocols priorities claimed but evidence not provided in edge data.",
+      "evidenceClass": "asserted",
+      "evidenceRefs": [
+        "Edge evidence not provided",
+        "Sumonix: local-first semantic OS, SUMO ontology"
+      ],
+      "criteriaMet": [
+        "local-first claimed",
+        "privacy-by-default claimed",
+        "decentralized claimed"
+      ],
+      "gaps": [
+        "No evidence provided in edge",
+        "Technical architecture not documented",
+        "Community health metrics not shown",
+        "Accessibility not addressed",
+        "Security audit not mentioned"
+      ]
+    },
+    "missionAlignment": {
+      "assessment": "Mission alignment claimed (local-first, privacy, open protocols) but not evidenced in edge data.",
+      "evidenceClass": "asserted",
+      "evidenceRefs": [
+        "Edge conditions reference Mozilla MOSS requirements"
+      ],
+      "criteriaMet": [
+        "Mozilla priorities referenced in conditions"
+      ],
+      "gaps": [
+        "No technical evidence",
+        "No mission alignment demonstration"
+      ]
+    },
+    "communityFit": {
+      "assessment": "Community fit unknown — no evidence provided in edge.",
+      "evidenceClass": "asserted",
+      "evidenceRefs": [],
+      "criteriaMet": [],
+      "gaps": [
+        "No community metrics",
+        "No governance info",
+        "No contributor data"
+      ]
+    },
+    "timelineFeasibility": {
+      "assessment": "Timeline feasibility unknown — no work packages or milestones in edge.",
+      "evidenceClass": "asserted",
+      "evidenceRefs": [],
+      "criteriaMet": [],
+      "gaps": [
+        "No work packages",
+        "No milestones",
+        "No timeline"
+      ]
+    },
+    "resourceMatch": {
+      "assessment": "Resource match unknown — no budget or team info in edge.",
+      "evidenceClass": "asserted",
+      "evidenceRefs": [],
+      "criteriaMet": [],
+      "gaps": [
+        "No team info",
+        "No budget breakdown"
+      ]
+    },
+    "differentiation": {
+      "assessment": "Differentiation claimed (SUMO ontology, decentralized data fusion) but not evidenced.",
+      "evidenceClass": "asserted",
+      "evidenceRefs": [
+        "Sumonix: SUMO ontology, 26 application bootstraps"
+      ],
+      "criteriaMet": [
+        "SUMO ontology mentioned"
+      ],
+      "gaps": [
+        "No technical evidence",
+        "No differentiation demonstration"
+      ]
+    }
+  }
 }

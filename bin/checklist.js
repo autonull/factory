@@ -40,6 +40,18 @@ function loadTemplate(funder) {
   return template;
 }
 
+
+
+function computeFitStrength(fitAnalysis) {
+  if (!fitAnalysis || typeof fitAnalysis !== 'object') return '—';
+  const dims = ['technicalAlignment', 'missionAlignment', 'communityFit', 'timelineFeasibility', 'resourceMatch', 'differentiation'];
+  const classWeight = { measured: 4, observed: 3, hypothesized: 2, asserted: 1 };
+  const weights = dims.map(d => classWeight[fitAnalysis[d]?.evidenceClass] || 0).filter(w => w > 0);
+  if (weights.length === 0) return '—';
+  const avg = weights.reduce((a, b) => a + b, 0) / weights.length;
+  return Math.round((avg / 4) * 100) + '%';
+}
+
 const FUNDER_CHECKLISTS = {
   'nlnet': {
     name: 'NLnet Foundation',
@@ -264,7 +276,7 @@ function generateChecklist(edgeId) {
   console.log(`Opportunity: ${oppData?.name || edge.opportunity}`);
   console.log(`Funder:      ${oppData?.funder || 'Unknown'}`);
   console.log(`Deadline:    ${oppData?.deadline || 'rolling'}`);
-  console.log(`Strength:    ${(edge.strength * 100).toFixed(0)}%`);
+  console.log(`Fit:         ${computeFitStrength(edge.fitAnalysis)}`);
   console.log(`Progress:    ${edge.progress || 'discovered'}`);
   console.log(`Checklist:   ${checklistSource}\n`);
 

@@ -2,7 +2,6 @@
   "id": "notention9--open-philanthropy-ai-safety",
   "project": "notention9",
   "opportunity": "open-philanthropy-ai-safety",
-  "strength": 0.7,
   "justification": "Notention provides capability control at system architecture level for safe multi-agent coordination. Semantic matching constrains interactions to shared intent. Nostr transport enables decentralized coordination. Capability flags enforce least-privilege at runtime. Network gate enforces privacy-by-default. Aligns with OpenPhil's interest in AI governance and coordination safety.",
   "conditions": [
     "Frame as capability control infrastructure, not alignment solution",
@@ -51,14 +50,6 @@
   "created": "2026-11-01",
   "updated": "2026-11-06",
   "schemaVersion": 2,
-  "fitDimensions": {
-    "technicalAlignment": 0.7,
-    "missionAlignment": 0.8,
-    "communityFit": 0.56,
-    "timelineFeasibility": 0.63,
-    "resourceMatch": 0.59,
-    "differentiation": 0.7
-  },
   "milestones": [
     {
       "id": "M1",
@@ -96,5 +87,114 @@
       "note": "Progress updated to drafting"
     }
   ],
-  "_lastEnrichedProgress": "drafting"
+  "_lastEnrichedProgress": "drafting",
+  "fitAnalysis": {
+    "technicalAlignment": {
+      "assessment": "Moderate alignment: Notention provides capability control infrastructure (capability flags, network gate, privacy levels) which could contribute to AI safety via defense-in-depth. However, flags are advisory (not OS-enforced), no formal capability calculus, and browser automation (Playwright) grants full browser access if flag enabled. Better framed as capability control layer, not alignment solution.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "@notention/core: capability flags, network gate, privacy levels, Nostr transport",
+        "@notention/agent: MCP tools, browser capability check, skill approvals, API actions",
+        "@notention/ui: local-first PWA, encrypted chat, capability settings"
+      ],
+      "criteriaMet": [
+        "capability flags",
+        "network gate (privacy-by-default)",
+        "MCP tool capability checks",
+        "skill approvals"
+      ],
+      "gaps": [
+        "Flags advisory, not enforced",
+        "No capability calculus",
+        "Playwright = full browser if enabled",
+        "No formal composition theory"
+      ]
+    },
+    "missionAlignment": {
+      "assessment": "OpenPhil funds AI risk reduction. Notention's capability control could be a layer in defense-in-depth (SeNARS alignment + Notention capability control). But alone, not an alignment solution. Must frame as infrastructure enabling safer agent deployment.",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": [
+        "OpenPhil: AI alignment, control, evals, scalable oversight",
+        "Notention: capability control infrastructure"
+      ],
+      "criteriaMet": [
+        "capability control infrastructure"
+      ],
+      "gaps": [
+        "Not an alignment solution",
+        "No theory of change for risk reduction",
+        "No red-team evaluation"
+      ]
+    },
+    "communityFit": {
+      "assessment": "Small community, limited adoption. OpenPhil values track record in AI safety. Notention has no safety track record. Needs integration with alignment architectures (SeNARS) and agent frameworks (MCP, LangChain, OpenCode) for credibility.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "OpenPhil: team capability & track record 20%",
+        "Notention: no AI safety track record"
+      ],
+      "criteriaMet": [
+        "open source",
+        "protocol spec public"
+      ],
+      "gaps": [
+        "No safety track record",
+        "Small community",
+        "No alignment integrations yet"
+      ]
+    },
+    "timelineFeasibility": {
+      "assessment": "Capability enforcement (WP1: 5 months) needs OS-level sandbox (Firejail, gVisor). Integration layer (WP2: 4 months) for MCP/OpenCode/LangChain feasible. Formal model (WP3: 6 months) for capability calculus is research project. Timeline aggressive for WP1/WP3.",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": [
+        "WP1: Capability enforcement (OS sandbox)",
+        "WP2: Integration layer",
+        "WP3: Formal model"
+      ],
+      "criteriaMet": [
+        "MCP tools exist",
+        "capability flags exist"
+      ],
+      "gaps": [
+        "OS sandbox not implemented",
+        "Formal calculus research needed",
+        "Integration with frameworks not started"
+      ]
+    },
+    "resourceMatch": {
+      "assessment": "OpenPhil grants up to $5M over 36 months. Personnel (90%), compute (60%), travel (10%), contractor (50%). Notention team too small for this scale; would need significant team expansion and safety researchers.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "OpenPhil: up to $5M, large teams",
+        "Notention: small team"
+      ],
+      "criteriaMet": [
+        "budget categories flexible"
+      ],
+      "gaps": [
+        "Team too small for OpenPhil scale",
+        "No safety researchers",
+        "Team expansion needed"
+      ]
+    },
+    "differentiation": {
+      "assessment": "Unique: local-first PWA + Nostr decentralized sync + capability-scoped agents (runtime flag checks) + semantic matching + encrypted chat. As capability control layer for agent frameworks, differentiated from pure alignment approaches. But capability enforcement gap limits differentiation.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "@notention/core: capability flags, network gate, Nostr",
+        "@notention/agent: MCP tools, browser capability check, skill approvals",
+        "@notention/ui: local-first PWA, capability settings"
+      ],
+      "criteriaMet": [
+        "local-first + decentralized + capability control",
+        "semantic matching",
+        "MCP integration ready"
+      ],
+      "gaps": [
+        "No OS enforcement",
+        "No formal calculus",
+        "Playwright full access if enabled"
+      ]
+    }
+  }
 }

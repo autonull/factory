@@ -2,7 +2,6 @@
   "id": "senars12--open-philanthropy-ai-safety",
   "project": "senars12",
   "opportunity": "open-philanthropy-ai-safety",
-  "strength": 0.95,
   "justification": "SeNARS implements a complete AI safety architecture addressing core alignment problems: (1) Epistemic firewall — structural and type-level separation between Beliefs (epistemic truth via NAL/MeTTa) and Goals (teleological desire). Reward signals *cannot* mutate Truth.frequency/confidence (RewardGate enforces). This directly solves reward hacking / specification gaming. (2) System 1/System 2 architecture: System 1 (LLM proposers, Judgment Manifold, reflexes) proposes; System 2 (NAL inference, MeTTa exact computation) derives; Kernel Gates (Perception/Action/Reward/Budget) admit and record. (3) Event-sourced provenance — every cognitive mutation is an append-only event with derivation traces. Standalone verifier () re-computes NAL truth algebra independently. (4) AIKR (bounded cognition) — priority bags, cooperative yielding, anytime algorithms, explicit BudgetGate with 4 dimensions (cycles, depth, LLM calls, memoryOps) and TerminationReason enums. (5) Source quality grounding with reputation clamping — confidence ceilings by source type, track-record multipliers (floor 0.5). (6) Autonomy mode state machine (5 levels) with NAL veto registry. This is a publishable alignment architecture.",
   "conditions": [
     "[\"Theory of change must be explicit: how does this reduce existential risk?\", \"Publish core architecture as peer-reviewed paper\", \"Demonstrate scaling: does architecture hold under increased capability?\", \"Red-team evaluation: injection veto, NAL veto registry, autonomy mode transitions\"]"
@@ -68,14 +67,6 @@
   "created": "2026-11-01",
   "updated": "2026-11-06",
   "schemaVersion": 2,
-  "fitDimensions": {
-    "technicalAlignment": 1,
-    "missionAlignment": 0.95,
-    "communityFit": 0.76,
-    "timelineFeasibility": 0.85,
-    "resourceMatch": 0.81,
-    "differentiation": 1
-  },
   "milestones": [
     {
       "id": "M1",
@@ -131,5 +122,141 @@
       "note": "Progress updated to drafting"
     }
   ],
-  "_lastEnrichedProgress": "drafting"
+  "_lastEnrichedProgress": "drafting",
+  "fitAnalysis": {
+    "technicalAlignment": {
+      "assessment": "Perfect alignment: SeNARS implements a complete AI safety architecture — (1) Epistemic firewall: structural and type-level separation between Beliefs (NAL/MeTTa epistemic truth) and Goals (teleological desire). RewardGate rejects Truth mutation — directly solves reward hacking/specification gaming. (2) System 1/System 2: LLM proposers + Judgment Manifold + reflexes propose; NAL inference + MeTTa exact computation derives; Kernel Gates admit and record. (3) Event-sourced provenance: every cognitive mutation is append-only event with derivation traces. Standalone verifier re-computes NAL truth algebra independently. (4) AIKR bounded cognition: priority bags, cooperative yielding, anytime algorithms, BudgetGate (4 dimensions: cycles, depth, LLM calls, memoryOps) with TerminationReason enums. (5) Source quality grounding: reputation clamping (floor 0.5). (6) Autonomy modes (5 levels) with NAL veto registry. This is a publishable, comprehensive alignment architecture.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "README.md: System 1/2/Gates architecture diagram, epistemic firewall, AIKR budget",
+        "Kernel gates: Perception/Action/Reward/Budget — all mutations pass through, RewardGate rejects Truth mutation",
+        "Event log: append-only JSONL/SQLite, DerivationRecorder (200 steps/record), evidenceLineage, independence",
+        "@senars/core/verify-derivation: standalone checker, transcribed truth table, CI drift test",
+        "Source quality table: PRIMARY 0.9 → LLM_PRIOR 0.5, reputation multipliers (floor 0.5)",
+        "BudgetGate: 4 dimensions, single arithmetic, TerminationReason enums, scopeId budgets",
+        "Autonomy modes: 5 levels, NAL veto registry, operation allow-list"
+      ],
+      "criteriaMet": [
+        "epistemic firewall (reward hacking)",
+        "System 1/2 architecture",
+        "4 kernel gates",
+        "event-sourced provenance",
+        "standalone verifier",
+        "AIKR bounded cognition",
+        "source quality grounding",
+        "autonomy modes with veto"
+      ],
+      "gaps": [
+        "MeTTa subprocess gap",
+        "No peer-reviewed publication",
+        "Scaling untested",
+        "Red-team evaluation pending"
+      ]
+    },
+    "missionAlignment": {
+      "assessment": "OpenPhil: AI alignment, interpretability, governance, evals, scalable oversight, foundational theory. SeNARS directly addresses: epistemic firewall (alignment), verifiable derivation (interpretability), kernel gates (governance/oversight), AIKR (scalable oversight), source quality (evals), autonomy modes (control). Theory of change: architecture prevents reward hacking, enables oversight, bounds cognition — reducing existential risk from specification gaming and unbounded optimization.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "OpenPhil: alignment, interpretability, governance, evals, scalable oversight",
+        "SeNARS: epistemic firewall, verifiable derivation, 4 gates, AIKR, source quality, autonomy modes"
+      ],
+      "criteriaMet": [
+        "reward hacking prevention",
+        "verifiable derivation",
+        "oversight infrastructure",
+        "bounded cognition",
+        "evals via source quality",
+        "control via autonomy modes"
+      ],
+      "gaps": [
+        "Theory of change not explicitly published",
+        "No risk model published"
+      ]
+    },
+    "communityFit": {
+      "assessment": "Single maintainer, no peer-reviewed safety publications. OpenPhil values track record in AI safety. SeNARS needs architecture publication, alignment community engagement, and governance model. Community fit currently low but architecture is publication-ready.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "OpenPhil: team capability & track record 20%",
+        "SeNARS: single maintainer, no safety publications"
+      ],
+      "criteriaMet": [
+        "open source (MIT)",
+        "architecture documented",
+        "verification tooling standalone"
+      ],
+      "gaps": [
+        "No safety publications",
+        "No alignment community presence",
+        "Single maintainer",
+        "Governance not established"
+      ]
+    },
+    "timelineFeasibility": {
+      "assessment": "Architecture publication (WP1: 6 months) — submit to NeurIPS Safety, ICML, Alignment Forum. MeTTa native (WP2: 6 months) — Rust/WASM/TS for verified derivation path. Scaling experiments (WP3: 8 months) — larger contexts, longer horizons. Red-team evaluation (WP4: 6 months) — injection veto, NAL veto, autonomy escapes. Community building (WP5: 12 months). Feasible with team expansion.",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": [
+        "WP1: Architecture publication",
+        "WP2: MeTTa native integration",
+        "WP3: Scaling experiments",
+        "WP4: Red-team evaluation",
+        "WP5: Community building"
+      ],
+      "criteriaMet": [
+        "architecture complete",
+        "verification tooling exists",
+        "derivation recorder operational"
+      ],
+      "gaps": [
+        "MeTTa port effort",
+        "Scaling compute",
+        "Red-team expertise",
+        "Publication timeline"
+      ]
+    },
+    "resourceMatch": {
+      "assessment": "OpenPhil up to $5M over 36 months. Personnel (90%), compute (60%), travel (10%), contractor (50%). Single maintainer too small; needs team of safety researchers, engineers for MeTTa port, and community builders. Better suited for multi-year program grant.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "OpenPhil: large grants, large teams",
+        "SeNARS: single maintainer"
+      ],
+      "criteriaMet": [
+        "budget categories flexible"
+      ],
+      "gaps": [
+        "Team too small for OpenPhil scale",
+        "Need safety researchers",
+        "Need MeTTa port engineers",
+        "Need community builders"
+      ]
+    },
+    "differentiation": {
+      "assessment": "Unique: epistemic firewall (type-level Beliefs/Goals, RewardGate) + System 1 (LLM/Manifold/Reflexes) + System 2 (NAL/MeTTa exact) + 4 Kernel Gates + event-sourced provenance (evidenceLineage, independence) + standalone verifier (transcribed truth table) + AIKR (4-dim BudgetGate, TerminationReason) + source quality (reputation clamping) + autonomy modes (5 levels, NAL veto). No other architecture combines all with standalone verification.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "Kernel gates: RewardGate rejects Truth mutation",
+        "System 1: LLM proposers + Judgment Manifold + reflexes",
+        "System 2: NAL inference + MeTTa exact computation",
+        "Event log: DerivationRecorder, evidenceLineage, independence",
+        "@senars/core/verify-derivation: standalone, transcribed truth table",
+        "BudgetGate: 4 dimensions, TerminationReason enums",
+        "Source quality: reputation clamping floor 0.5",
+        "Autonomy modes: 5 levels, NAL veto registry"
+      ],
+      "criteriaMet": [
+        "epistemic firewall unique",
+        "System 1/2 unique",
+        "4 gates unique",
+        "event-sourced provenance unique",
+        "standalone verifier unique",
+        "AIKR unique",
+        "source quality unique",
+        "autonomy modes unique"
+      ],
+      "gaps": [
+        "MeTTa subprocess not native"
+      ]
+    }
+  }
 }

@@ -55,6 +55,17 @@ function daysUntil(deadline) {
   return Math.ceil(diff / (1000 * 60 * 60 * 24));
 }
 
+
+function computeFitStrength(fitAnalysis) {
+  if (!fitAnalysis || typeof fitAnalysis !== 'object') return '—';
+  const dims = ['technicalAlignment', 'missionAlignment', 'communityFit', 'timelineFeasibility', 'resourceMatch', 'differentiation'];
+  const classWeight = { measured: 4, observed: 3, hypothesized: 2, asserted: 1 };
+  const weights = dims.map(d => classWeight[fitAnalysis[d]?.evidenceClass] || 0).filter(w => w > 0);
+  if (weights.length === 0) return '—';
+  const avg = weights.reduce((a, b) => a + b, 0) / weights.length;
+  return Math.round((avg / 4) * 100) + '%';
+}
+
 function formatDate(d) {
   if (!d) return '—';
   return new Date(d + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });

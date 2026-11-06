@@ -2,7 +2,6 @@
   "id": "sumonix--nlnet-pet-2027",
   "project": "sumonix",
   "opportunity": "nlnet-pet-2027",
-  "strength": 0.9,
   "justification": "Sumonix provides a privacy-enhancing policy engine with provable compliance: SUMO-native knowledge base, forward-chaining engine, Horn-rule policies with proof-of-violation certificates and independent re-checker. Local-first Nix implementation, zero cloud dependency, user data sovereignty. 26 application bootstraps cover Nixpkgs ontology, lockfile+OSV vulnerability scanning, Terraform/K8s/OpenAPI/RBAC/CI policy enforcement — all with provable violation proofs and relaxation menus. Directly aligns with NLnet PET pillars: local-first, data sovereignty, policy-as-code, open standards.",
   "conditions": [
     "[\"NLnet requires EU entity or strong EU collaboration\", \"Must demonstrate interoperability with existing policy frameworks (OPA, Rego)\", \"Sustainability plan for Nix ecosystem maintenance required\"]"
@@ -14,14 +13,6 @@
   "created": "2026-11-06",
   "updated": "2026-11-06",
   "schemaVersion": 2,
-  "fitDimensions": {
-    "technicalAlignment": 1,
-    "missionAlignment": 1,
-    "communityFit": 0.72,
-    "timelineFeasibility": 0.81,
-    "resourceMatch": 0.77,
-    "differentiation": 1
-  },
   "milestones": [],
   "submissionHistory": [
     {
@@ -31,5 +22,72 @@
       "note": "Progress updated to drafting"
     }
   ],
-  "_lastEnrichedProgress": "drafting"
+  "_lastEnrichedProgress": "drafting",
+  "fitAnalysis": {
+    "technicalAlignment": {
+      "assessment": "Sumonix claims strong alignment with NLnet PET (privacy-enhancing policy engine, provable compliance, SUMO-native knowledge base, Horn-rule policies, model checking). Technical evidence not provided in edge.",
+      "evidenceClass": "asserted",
+      "evidenceRefs": [
+        "Edge justification mentions policy engine, Horn rules, model checking"
+      ],
+      "criteriaMet": [
+        "Policy engine claimed",
+        "Horn rules claimed",
+        "Model checking claimed"
+      ],
+      "gaps": [
+        "No technical evidence",
+        "No policy engine demonstration",
+        "No model checking results",
+        "No EU entity/collaboration shown",
+        "No interoperability with OPA/Rego shown"
+      ]
+    },
+    "missionAlignment": {
+      "assessment": "Mission alignment claimed (privacy-enhancing, open standards) but not evidenced.",
+      "evidenceClass": "asserted",
+      "evidenceRefs": [],
+      "criteriaMet": [],
+      "gaps": [
+        "No mission alignment evidence"
+      ]
+    },
+    "communityFit": {
+      "assessment": "Community fit unknown.",
+      "evidenceClass": "asserted",
+      "evidenceRefs": [],
+      "criteriaMet": [],
+      "gaps": [
+        "No community evidence"
+      ]
+    },
+    "timelineFeasibility": {
+      "assessment": "Timeline feasibility unknown — no work packages.",
+      "evidenceClass": "asserted",
+      "evidenceRefs": [],
+      "criteriaMet": [],
+      "gaps": [
+        "No work packages",
+        "No milestones"
+      ]
+    },
+    "resourceMatch": {
+      "assessment": "Resource match unknown.",
+      "evidenceClass": "asserted",
+      "evidenceRefs": [],
+      "criteriaMet": [],
+      "gaps": [
+        "No resource evidence"
+      ]
+    },
+    "differentiation": {
+      "assessment": "Differentiation claimed (policy engine, Horn rules, SUMO) but not evidenced.",
+      "evidenceClass": "asserted",
+      "evidenceRefs": [],
+      "criteriaMet": [],
+      "gaps": [
+        "No differentiation evidence"
+      ]
+    }
+  }
 }

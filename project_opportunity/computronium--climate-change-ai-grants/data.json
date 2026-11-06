@@ -2,7 +2,6 @@
   "id": "computronium--climate-change-ai-grants",
   "project": "computronium",
   "opportunity": "climate-change-ai-grants",
-  "strength": 0.85,
   "justification": "Computronium's energy-constrained ML research directly addresses CCAI's focus on ML for climate: EnergyMinimizationDynamics, Lyapunov stability, passivity checks, and spectral radius analysis model physical constraints natively. Substrate-aware search (6-axis ontology: digital, memristive, neuromorphic, photonic, quantum, noisy/sparse/ternary) enables algorithm-hardware co-design for energy-efficient computing. Experiment kernel provides reproducible campaigns with statistical rigor (48 objectives, Pareto promotion) for demonstrating feasibility of climate-relevant optimizations.",
   "conditions": [
     "[\"CCAI requires climate-specific demonstration (currently absent)\", \"Must show ML application to climate problem (grid, materials, carbon capture, etc.)\", \"US entity or international collaboration eligible\"]"
@@ -58,14 +57,6 @@
   "created": "2026-11-01",
   "updated": "2026-11-06",
   "schemaVersion": 2,
-  "fitDimensions": {
-    "technicalAlignment": 0.85,
-    "missionAlignment": 0.85,
-    "communityFit": 0.68,
-    "timelineFeasibility": 0.77,
-    "resourceMatch": 0.72,
-    "differentiation": 0.85
-  },
   "milestones": [
     {
       "id": "M1",
@@ -112,5 +103,115 @@
       "note": "Progress updated to drafting"
     }
   ],
-  "_lastEnrichedProgress": "drafting"
+  "_lastEnrichedProgress": "drafting",
+  "fitAnalysis": {
+    "technicalAlignment": {
+      "assessment": "Strong alignment: Computronium's 6-axis ontology (Substrate×Geometry×StateDyn×Plasticity×Credit×Update) and experiment kernel with 48 objectives directly address CCAI's focus on ML for climate via energy-aware substrates and physics-constrained learning. Substrate models (digital, memristive, neuromorphic, photonic, quantum) enable hardware-aware algorithm search for climate applications.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "computronium/ontology/axes.py",
+        "computronium/experiment/kernel.py:ExperimentKernel",
+        "computronium/substrate/models.py",
+        "CCAI call: ML for climate (grid, materials, carbon capture)"
+      ],
+      "criteriaMet": [
+        "physics-constrained ML",
+        "substrate-aware search",
+        "energy-aware substrates",
+        "reproducible experiment campaigns"
+      ],
+      "gaps": [
+        "No published climate-domain results",
+        "Requires climate-domain collaborator",
+        "Physical hardware validation not done"
+      ]
+    },
+    "missionAlignment": {
+      "assessment": "CCAI's mission (ML for climate impact) aligns with Computronium's energy-minimization dynamics and substrate-aware search. Grid stability, renewable forecasting, and materials discovery are explicit climate-relevant applications.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "CCAI Innovation Grants call",
+        "computronium/dynamics/energy_minimization.py",
+        "computronium/substrate/models.py"
+      ],
+      "criteriaMet": [
+        "grid stability",
+        "renewable forecasting",
+        "materials discovery",
+        "energy-aware computing"
+      ],
+      "gaps": [
+        "No climate-specific demo or results yet"
+      ]
+    },
+    "communityFit": {
+      "assessment": "Computronium is early-stage (single maintainer, pre-community). CCAI values open science and collaboration; the framework's open experiment kernel and verification taxonomy support this but community adoption metrics are absent.",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": [
+        "computronium repo: single maintainer",
+        "CCAI evaluation criteria: open science"
+      ],
+      "criteriaMet": [
+        "open experiment kernel",
+        "verification taxonomy public"
+      ],
+      "gaps": [
+        "No downstream users",
+        "No climate-domain collaborators",
+        "Single-maintainer risk"
+      ]
+    },
+    "timelineFeasibility": {
+      "assessment": "Experiment kernel is operational (11 stages, 48 objectives). Climate benchmark suite (WP1) and efficient ML search (WP2) feasible within grant period. Critical path: climate collaborator recruitment and dataset access.",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": [
+        "computronium/experiment/kernel.py:ExperimentKernel.run_stages",
+        "WP timelines: 8-12 weeks per experiment"
+      ],
+      "criteriaMet": [
+        "kernel operational",
+        "substrate models ready",
+        "dynamics implemented"
+      ],
+      "gaps": [
+        "Climate collaborator needed",
+        "Grid dataset access pending",
+        "Photonic simulator access pending"
+      ]
+    },
+    "resourceMatch": {
+      "assessment": "Framework complete; needs climate collaborator and HPC allocation for Pareto sweeps. $150K CCAI grant covers personnel and compute. Single maintainer limits parallel work streams.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "CCAI grant amount: $150K",
+        "computronium: single maintainer",
+        "HPC allocation needed for E3"
+      ],
+      "criteriaMet": [
+        "framework ready",
+        "grant covers compute/personnel"
+      ],
+      "gaps": [
+        "HPC allocation pending",
+        "Single maintainer bottleneck",
+        "No climate-domain personnel"
+      ]
+    },
+    "differentiation": {
+      "assessment": "Unique: 6-axis composable ontology + 11-stage experiment kernel with Pareto promotion + 5-level verification taxonomy (CI-enforced). No existing platform combines substrate-aware search with statistical rigor and banned overclaim enforcement.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "computronium/ontology/axes.py (6-axis composition)",
+        "computronium/experiment/kernel.py (48 objectives, Pareto promotion)",
+        "computronium/verification/taxonomy.py (L1-L5, CI enforcement)"
+      ],
+      "criteriaMet": [
+        "novel ontology",
+        "verification taxonomy",
+        "reproducible search",
+        "substrate diversity"
+      ],
+      "gaps": []
+    }
+  }
 }

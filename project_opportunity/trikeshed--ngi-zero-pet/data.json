@@ -2,7 +2,6 @@
   "id": "trikeshed--ngi-zero-pet",
   "project": "trikeshed",
   "opportunity": "ngi-zero-pet",
-  "strength": 0.75,
   "justification": "TrikeShed's content-addressed peer-replicable history (Ouroboros daemon) and decentralized causal analysis platform align with NGI Zero's internet architecture goals. Kotlin Multiplatform with QUIC 1.0 provides portable, decentralized infrastructure. Local-first processing with --airgap mode ensures data sovereignty. Rete engine enables rule-based governance over distributed knowledge.",
   "conditions": null,
   "evidence": null,
@@ -12,14 +11,6 @@
   "created": "2026-11-06",
   "updated": "2026-11-06",
   "schemaVersion": 2,
-  "fitDimensions": {
-    "technicalAlignment": 0.75,
-    "missionAlignment": 0.85,
-    "communityFit": 0.6,
-    "timelineFeasibility": 0.68,
-    "resourceMatch": 0.64,
-    "differentiation": 0.75
-  },
   "milestones": [],
   "submissionHistory": [
     {
@@ -29,5 +20,101 @@
       "note": "Progress updated to drafting"
     }
   ],
-  "_lastEnrichedProgress": "drafting"
+  "_lastEnrichedProgress": "drafting",
+  "fitAnalysis": {
+    "technicalAlignment": {
+      "assessment": "TrikeShed's content-addressed peer-replicable history (Ouroboros daemon), decentralized causal analysis, and agent isolation harness align with NGI Zero's privacy, decentralized infrastructure, and internet architecture priorities. Kotlin Multiplatform enables cross-platform deployment. Technical evidence partially provided.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "Ouroboros daemon: content-addressed peer-replicable history",
+        "Decentralized causal analysis platform",
+        "Agent isolation harness",
+        "Kotlin Multiplatform (JDK 25, GraalVM)",
+        "Rete production-rule engine",
+        "Content-addressed store: WAL, copy-on-write B+tree"
+      ],
+      "criteriaMet": [
+        "peer-replicable history",
+        "decentralized causal analysis",
+        "agent isolation",
+        "cross-platform (Kotlin Multiplatform)"
+      ],
+      "gaps": [
+        "EU entity not established",
+        "No standards-track contributions shown",
+        "CRDT sync incomplete",
+        "Mobile support missing",
+        "GDPR compliance not shown"
+      ]
+    },
+    "missionAlignment": {
+      "assessment": "NGI Zero: privacy, internet architecture, decentralized infrastructure, open standards. TrikeShed's peer-replicable history and decentralized causal analysis align. Needs EU entity and standards contributions.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "NGI Zero priorities",
+        "TrikeShed: Ouroboros daemon, decentralized analysis"
+      ],
+      "criteriaMet": [
+        "decentralized infrastructure",
+        "peer-replicable history"
+      ],
+      "gaps": [
+        "EU entity missing",
+        "Standards contributions missing",
+        "Open standards not demonstrated"
+      ]
+    },
+    "communityFit": {
+      "assessment": "Community fit unknown — active test suite growth but no community metrics. NGI Zero requires EU establishment and community impact.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "Test suite growth: 20→4,400"
+      ],
+      "criteriaMet": [
+        "active development"
+      ],
+      "gaps": [
+        "No EU entity",
+        "No community metrics",
+        "No EU community impact"
+      ]
+    },
+    "timelineFeasibility": {
+      "assessment": "No work packages in edge for this opportunity. Timeline feasibility unknown.",
+      "evidenceClass": "asserted",
+      "evidenceRefs": [],
+      "criteriaMet": [],
+      "gaps": [
+        "No work packages",
+        "No milestones"
+      ]
+    },
+    "resourceMatch": {
+      "assessment": "Resource match unknown.",
+      "evidenceClass": "asserted",
+      "evidenceRefs": [],
+      "criteriaMet": [],
+      "gaps": [
+        "No resource evidence"
+      ]
+    },
+    "differentiation": {
+      "assessment": "Differentiation: Kotlin Multiplatform + Rete engine + content-addressed peer-replicable history (Ouroboros) + agent isolation. Unique for decentralized causal analysis.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "Kotlin Multiplatform",
+        "Rete engine",
+        "Ouroboros daemon",
+        "Agent isolation"
+      ],
+      "criteriaMet": [
+        "Kotlin + Rete + Ouroboros unique combo"
+      ],
+      "gaps": [
+        "CRDT sync incomplete",
+        "Mobile missing",
+        "Documentation needs expansion"
+      ]
+    }
+  }
 }

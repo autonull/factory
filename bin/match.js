@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * match.js — Automated opportunity ranking using fitDimensions × funder reviewCriteria
+ * match.js — Show fit dimensions and decision signals (no compound scores)
  * 
  * Usage:
- *   node bin/match.js --project <project-id> [--top N] [--explain]
- *   node bin/match.js --opportunity <opportunity-id> [--top N] [--explain]
- *   node bin/match.js --all [--threshold 0.5]
+ *   node bin/match.js --project <project-id> [--top N]
+ *   node bin/match.js --opportunity <opportunity-id> [--top N]
+ *   node bin/match.js --all
  */
 
 const fs = require('fs');
@@ -55,109 +55,66 @@ function daysUntil(deadline) {
   return Math.ceil(diff / (1000 * 60 * 60 * 24));
 }
 
-function checkEligibility(project, opportunity) {
+function checkEligibility(opportunity) {
   const fp = opportunity.funderProfile;
-  if (!fp?.eligibility) return { pass: true, reason: 'No eligibility criteria' };
+  if (!fp?.eligibility) return { pass: true, blockers: [] };
   
-  // Only flag hard blockers (entity required for federal grants)
   const hardBlockers = [];
   if (fp.eligibility.entityRequired && (opportunity.funder?.toLowerCase().includes('nsf') || opportunity.funder?.toLowerCase().includes('doe') || opportunity.funder?.toLowerCase().includes('sbir'))) {
-    hardBlockers.push('US entity required for federal SBIR');
+    hardBlockers.push('US entity required (federal SBIR)');
   }
   if (fp.eligibility.euEntityPreferred && opportunity.funder?.toLowerCase().includes('ngi')) {
-    hardBlockers.push('EU entity required for NGI Zero');
+    hardBlockers.push('EU entity required (NGI Zero)');
   }
   
-  return { pass: hardBlockers.length === 0, reason: hardBlockers.join('; ') || 'Eligible' };
+  return { pass: hardBlockers.length === 0, blockers: hardBlockers };
 }
 
-function estimatePrepDays(edge, opportunity) {
-  // Prep time for SUBMISSION (not full project) - typically 1-2 months
-  const firstWPMonths = edge.workPackages?.[0]?.durationMonths || 1;
-  // Submission prep ~ 1.5 months regardless of total project length
-  return Math.max(30, firstWPMonths * 20);
+const PROGRESS_ORDER = ['discovered', 'drafting', 'submitted', 'awaiting', 'awarded', 'rejected', 'active', 'completed'];
+
+function formatFitDimensions(fd) {
+  if (!fd) return '  (no fit dimensions recorded)';
+  const dims = ['technicalAlignment', 'missionAlignment', 'communityFit', 'timelineFeasibility', 'resourceMatch', 'differentiation'];
+  const labels = { technicalAlignment: 'Technical', missionAlignment: 'Mission', communityFit: 'Community', timelineFeasibility: 'Timeline', resourceMatch: 'Resource', differentiation: 'Different.' };
+  let out = '';
+  for (const dim of dims) {
+    const val = fd[dim];
+    if (val === null || val === undefined) continue;
+    const pct = Math.round(val * 100);
+    const bar = '█'.repeat(Math.round(val * 10)) + '░'.repeat(10 - Math.round(val * 10));
+    out += `  ${labels[dim].padEnd(12)} ${pct.toString().padStart(3)}% ${bar}\n`;
+  }
+  return out || '  (no fit dimensions recorded)';
 }
 
-function computeFitScore(edge, opportunity) {
-  const fd = edge.fitDimensions;
-  const fp = opportunity.funderProfile;
-  
-  if (!fd || !fp?.reviewCriteria) {
-    return { score: edge.strength, breakdown: {} };
-  }
-  
-  // Map fitDimensions to reviewCriteria (heuristic mapping)
-  const dimensionMap = {
-    'technicalAlignment': ['Technical merit', 'Technical', 'Technical excellence', 'Innovation'],
-    'missionAlignment': ['Mission', 'Strategic', 'Alignment', 'Priorities', 'Impact'],
-    'communityFit': ['Community', 'Adoption', 'Ecosystem', 'Collaboration'],
-    'timelineFeasibility': ['Feasibility', 'Timeline', 'Schedule', 'Risk'],
-    'resourceMatch': ['Team', 'Capability', 'Resources', 'Personnel'],
-    'differentiation': ['Innovation', 'Novelty', 'Differentiation', 'Uniqueness']
-  };
-  
-  let weightedSum = 0;
-  let totalWeight = 0;
-  const breakdown = {};
-  
-  for (const rc of fp.reviewCriteria) {
-    const criterion = rc.criterion;
-    const weight = rc.weight || 0;
+function sortEdges(edges, opportunities) {
+  // Sort by: eligibility (no blockers first), progress (further along first), deadline (sooner first), gap count (fewer first), blocking risks
+  return edges.sort((a, b) => {
+    const oppA = opportunities[a.opportunity];
+    const oppB = opportunities[b.opportunity];
+    const eligA = checkEligibility(oppA);
+    const eligB = checkEligibility(oppB);
     
-    // Find matching fit dimension
-    let bestDim = null;
-    let bestScore = 0;
+    if (eligA.pass !== eligB.pass) return eligA.pass ? -1 : 1;
     
-    for (const [dim, keywords] of Object.entries(dimensionMap)) {
-      if (keywords.some(k => criterion.toLowerCase().includes(k.toLowerCase()))) {
-        if (fd[dim] !== null && fd[dim] > bestScore) {
-          bestScore = fd[dim];
-          bestDim = dim;
-        }
-      }
-    }
+    const progA = PROGRESS_ORDER.indexOf(a.progress || 'discovered');
+    const progB = PROGRESS_ORDER.indexOf(b.progress || 'discovered');
+    if (progA !== progB) return progB - progA; // further along first
     
-    // Fallback: use average of all dimensions
-    const dimValues = Object.values(fd).filter(v => v !== null);
-    const fallbackScore = dimValues.length > 0 ? dimValues.reduce((a, b) => a + b, 0) / dimValues.length : edge.strength;
-    const score = bestScore > 0 ? bestScore : fallbackScore;
+    const daysA = daysUntil(oppA?.deadline);
+    const daysB = daysUntil(oppB?.deadline);
+    if (daysA !== null && daysB !== null && daysA !== daysB) return daysA - daysB; // sooner first
     
-    weightedSum += score * weight;
-    totalWeight += weight;
-    breakdown[criterion] = { score: Number(score.toFixed(2)), weight, dimension: bestDim || 'average' };
-  }
-  
-  const baseScore = totalWeight > 0 ? weightedSum / totalWeight : edge.strength;
-  
-  // Apply eligibility
-  const eligibility = checkEligibility(
-    { entity: false, euEntity: false, type: 'org', license: 'MIT' }, // would come from project data
-    opportunity
-  );
-  
-  // Apply timeline feasibility
-  const days = daysUntil(opportunity.deadline);
-  const prepDays = estimatePrepDays(edge, opportunity);
-  let timelineFactor = 1.0;
-  if (days !== null && days > 0) {
-    timelineFactor = Math.min(1.0, days / prepDays);
-  }
-  
-  const finalScore = baseScore * (eligibility.pass ? 1.0 : 0.1) * timelineFactor;
-  
-  return { 
-    score: Number(finalScore.toFixed(3)), 
-    baseScore: Number(baseScore.toFixed(3)),
-    eligibility,
-    timelineFactor: Number(timelineFactor.toFixed(2)),
-    breakdown 
-  };
-}
-
-function formatScore(score) {
-  const pct = (score * 100).toFixed(1).padStart(6);
-  const bar = '█'.repeat(Math.round(score * 10)) + '░'.repeat(10 - Math.round(score * 10));
-  return `${pct}% ${bar}`;
+    const gapsA = a.gaps?.length || 0;
+    const gapsB = b.gaps?.length || 0;
+    if (gapsA !== gapsB) return gapsA - gapsB; // fewer gaps first
+    
+    const risksA = a.riskAssessment?.filter(r => r.impact === 'blocking').length || 0;
+    const risksB = b.riskAssessment?.filter(r => r.impact === 'blocking').length || 0;
+    if (risksA !== risksB) return risksA - risksB; // fewer blocking risks first
+    
+    return 0;
+  });
 }
 
 function matchProject(projectId, options) {
@@ -175,42 +132,48 @@ function matchProject(projectId, options) {
     const opp = opportunities[edge.opportunity];
     if (!opp) continue;
     
-    const match = computeFitScore(edge, opp);
-    results.push({ edge, opportunity: opp, match });
-  }
-  
-  results.sort((a, b) => b.match.score - a.match.score);
-  
-  const top = options.top ? results.slice(0, options.top) : results;
-  
-  console.log(`═══════════════════════════════════════════`);
-  console.log(`OPPORTUNITY MATCHES FOR: ${project.name} (${projectId})`);
-  console.log(`═══════════════════════════════════════════\n`);
-  
-  for (const r of top) {
-    const days = daysUntil(r.opportunity.deadline);
+    const eligibility = checkEligibility(opp);
+    const days = daysUntil(opp.deadline);
     const deadlineStr = days !== null ? `${days}d` : 'rolling';
     const urgency = days !== null && days <= 30 ? ' 🔴' : days !== null && days <= 60 ? ' 🟡' : '';
     
+    results.push({ edge, opportunity: opp, eligibility, days, deadlineStr, urgency });
+  }
+  
+  sortEdges(results.map(r => r.edge), opportunities);
+  // Re-map sorted edges to results
+  const sortedResults = results.sort((a, b) => {
+    const idxA = results.findIndex(r => r.edge.id === a.edge.id);
+    const idxB = results.findIndex(r => r.edge.id === b.edge.id);
+    return idxA - idxB;
+  });
+  
+  const top = options.top ? sortedResults.slice(0, options.top) : sortedResults;
+  
+  console.log(`═══════════════════════════════════════════`);
+  console.log(`OPPORTUNITY FIT FOR: ${project.name} (${projectId})`);
+  console.log(`═══════════════════════════════════════════\n`);
+  
+  for (const r of top) {
     console.log(`${r.opportunity.name} [${r.opportunity.status}]`);
-    console.log(`  Funder: ${r.opportunity.funder} | Deadline: ${deadlineStr}${urgency} | Amount: ${r.opportunity.currency}${r.opportunity.amount?.toLocaleString()}`);
-    console.log(`  Edge: ${r.edge.id} | Strength: ${(r.edge.strength*100).toFixed(0)}% | Progress: ${r.edge.progress}`);
-    console.log(`  Match Score: ${formatScore(r.match.score)} (base: ${(r.match.baseScore*100).toFixed(1)}%)`);
+    console.log(`  Funder: ${r.opportunity.funder} | Deadline: ${r.deadlineStr}${r.urgency} | Amount: ${r.opportunity.currency}${r.opportunity.amount?.toLocaleString()}`);
+    console.log(`  Edge: ${r.edge.id} | Progress: ${r.edge.progress}`);
     
-    if (!r.match.eligibility.pass) {
-      console.log(`  ⚠ Eligibility: ${r.match.eligibility.reason}`);
-    }
-    if (r.match.timelineFactor < 0.8) {
-      console.log(`  ⚠ Timeline tight: ${(r.match.timelineFactor*100).toFixed(0)}% feasibility`);
+    if (!r.eligibility.pass) {
+      console.log(`  🔴 Eligibility blockers: ${r.eligibility.blockers.join(', ')}`);
+    } else {
+      console.log(`  🟢 Eligibility: No blockers`);
     }
     
-    if (options.explain) {
-      console.log(`  Breakdown:`);
-      for (const [criterion, b] of Object.entries(r.match.breakdown)) {
-        const dim = b.dimension ? ` [${b.dimension}]` : '';
-        console.log(`    ${criterion}: ${(b.score*100).toFixed(0)}% (w=${b.weight})${dim}`);
-      }
+    if (r.edge.fitDimensions) {
+      console.log(`  Fit dimensions:`);
+      console.log(formatFitDimensions(r.edge.fitDimensions));
     }
+    
+    if (r.edge.gaps?.length) console.log(`  Gaps: ${r.edge.gaps.length}`);
+    if (r.edge.conditions?.length) console.log(`  Conditions: ${r.edge.conditions.length}`);
+    const blockingRisks = r.edge.riskAssessment?.filter((rk) => rk.impact === 'blocking').length || 0;
+    if (blockingRisks) console.log(`  🔴 Blocking risks: ${blockingRisks}`);
     console.log('');
   }
 }
@@ -230,37 +193,42 @@ function matchOpportunity(opportunityId, options) {
     const proj = projects[edge.project];
     if (!proj) continue;
     
-    const match = computeFitScore(edge, opportunity);
-    results.push({ edge, project: proj, match });
+    const eligibility = checkEligibility(opportunity);
+    results.push({ edge, project: proj, eligibility });
   }
   
-  results.sort((a, b) => b.match.score - a.match.score);
+  sortEdges(results.map(r => r.edge), opportunities);
+  const sortedResults = results.sort((a, b) => {
+    const idxA = results.findIndex(r => r.edge.id === a.edge.id);
+    const idxB = results.findIndex(r => r.edge.id === b.edge.id);
+    return idxA - idxB;
+  });
   
-  const top = options.top ? results.slice(0, options.top) : results;
+  const top = options.top ? sortedResults.slice(0, options.top) : sortedResults;
   
   console.log(`═══════════════════════════════════════════`);
-  console.log(`PROJECT MATCHES FOR: ${opportunity.name} (${opportunityId})`);
+  console.log(`PROJECT FIT FOR: ${opportunity.name} (${opportunityId})`);
   console.log(`═══════════════════════════════════════════\n`);
   
   for (const r of top) {
     console.log(`${r.project.name} (${r.edge.project})`);
-    console.log(`  Maturity: ${r.project.maturity} | Strength: ${(r.edge.strength*100).toFixed(0)}% | Progress: ${r.edge.progress}`);
-    console.log(`  Match Score: ${formatScore(r.match.score)} (base: ${(r.match.baseScore*100).toFixed(1)}%)`);
+    console.log(`  Maturity: ${r.project.maturity} | Progress: ${r.edge.progress}`);
     
-    if (!r.match.eligibility.pass) {
-      console.log(`  ⚠ Eligibility: ${r.match.eligibility.reason}`);
-    }
-    if (r.match.timelineFactor < 0.8) {
-      console.log(`  ⚠ Timeline tight: ${(r.match.timelineFactor*100).toFixed(0)}% feasibility`);
+    if (!r.eligibility.pass) {
+      console.log(`  🔴 Eligibility blockers: ${r.eligibility.blockers.join(', ')}`);
+    } else {
+      console.log(`  🟢 Eligibility: No blockers`);
     }
     
-    if (options.explain) {
-      console.log(`  Breakdown:`);
-      for (const [criterion, b] of Object.entries(r.match.breakdown)) {
-        const dim = b.dimension ? ` [${b.dimension}]` : '';
-        console.log(`    ${criterion}: ${(b.score*100).toFixed(0)}% (w=${b.weight})${dim}`);
-      }
+    if (r.edge.fitDimensions) {
+      console.log(`  Fit dimensions:`);
+      console.log(formatFitDimensions(r.edge.fitDimensions));
     }
+    
+    if (r.edge.gaps?.length) console.log(`  Gaps: ${r.edge.gaps.length}`);
+    if (r.edge.conditions?.length) console.log(`  Conditions: ${r.edge.conditions.length}`);
+    const blockingRisks = r.edge.riskAssessment?.filter((rk) => rk.impact === 'blocking').length || 0;
+    if (blockingRisks) console.log(`  🔴 Blocking risks: ${blockingRisks}`);
     console.log('');
   }
 }
@@ -274,23 +242,28 @@ function matchAll(options) {
     const opp = opportunities[edge.opportunity];
     if (!proj || !opp) continue;
     
-    const match = computeFitScore(edge, opp);
-    if (match.score >= (options.threshold || 0)) {
-      results.push({ edge, project: proj, opportunity: opp, match });
-    }
+    const eligibility = checkEligibility(opp);
+    const days = daysUntil(opp.deadline);
+    results.push({ edge, project: proj, opportunity: opp, eligibility, days });
   }
   
-  results.sort((a, b) => b.match.score - a.match.score);
+  sortEdges(results.map(r => r.edge), opportunities);
+  const sortedResults = results.sort((a, b) => {
+    const idxA = results.findIndex(r => r.edge.id === a.edge.id);
+    const idxB = results.findIndex(r => r.edge.id === b.edge.id);
+    return idxA - idxB;
+  });
   
   console.log(`═══════════════════════════════════════════`);
-  console.log(`ALL MATCHES (threshold: ${options.threshold || 0})`);
+  console.log(`ALL FIT ASSESSMENTS`);
   console.log(`═══════════════════════════════════════════\n`);
   
-  for (const r of results) {
-    const days = daysUntil(r.opportunity.deadline);
-    const deadlineStr = days !== null ? `${days}d` : 'rolling';
-    console.log(`${r.project.name} → ${r.opportunity.name}`);
-    console.log(`  Match: ${formatScore(r.match.score)} | Strength: ${(r.edge.strength*100).toFixed(0)}% | Progress: ${r.edge.progress} | Deadline: ${deadlineStr}`);
+  for (const r of sortedResults) {
+    const deadlineStr = r.days !== null ? `${r.days}d` : 'rolling';
+    const elig = r.eligibility.pass ? '🟢' : '🔴';
+    console.log(`${elig} ${r.project.name} → ${r.opportunity.name}`);
+    console.log(`  Progress: ${r.edge.progress} | Deadline: ${deadlineStr}`);
+    if (r.edge.fitDimensions) console.log(formatFitDimensions(r.edge.fitDimensions));
   }
 }
 
@@ -298,20 +271,18 @@ const args = process.argv.slice(2);
 const project = args.find(a => a.startsWith('--project='))?.split('=')[1];
 const opportunity = args.find(a => a.startsWith('--opportunity='))?.split('=')[1];
 const top = parseInt(args.find(a => a.startsWith('--top='))?.split('=')[1] || '10');
-const explain = args.includes('--explain');
-const threshold = parseFloat(args.find(a => a.startsWith('--threshold='))?.split('=')[1] || '0');
 const all = args.includes('--all');
 
 if (project) {
-  matchProject(project, { top, explain });
+  matchProject(project, { top });
 } else if (opportunity) {
-  matchOpportunity(opportunity, { top, explain });
+  matchOpportunity(opportunity, { top });
 } else if (all) {
-  matchAll({ threshold });
+  matchAll({});
 } else {
   console.error(`Usage:`);
-  console.error(`  match --project <id> [--top N] [--explain]`);
-  console.error(`  match --opportunity <id> [--top N] [--explain]`);
-  console.error(`  match --all [--threshold 0.5]`);
+  console.error(`  match --project <id> [--top N]`);
+  console.error(`  match --opportunity <id> [--top N]`);
+  console.error(`  match --all`);
   process.exit(1);
 }

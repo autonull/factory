@@ -2,7 +2,6 @@
   "id": "computronium--long-term-future-fund",
   "project": "computronium",
   "opportunity": "long-term-future-fund",
-  "strength": 0.7,
   "justification": "Computronium's verification taxonomy (L1-L5) and systematic search for efficient learning mechanisms provide scientific foundation for AI safety. Contributions: (1) Verification discipline — every claim labeled by evidence level (analytical → empirical), banned overclaim phrases enforced by CI. This counters 'benchmark gaming' and unreproducible claims in AI. (2) Energy-aware ML search — finding algorithms that work under physical constraints (asynchronous, local, noisy, energy-limited) reduces compute concentration risk. (3) Composable ontology — understanding *when* learning mechanisms work enables safer AI development (knowing boundaries). (4) Experiment kernel — reproducible, policy-interchangeable campaigns with statistical power analysis. LTFF's interest in 'AI governance via technical infrastructure' fits: Computronium provides the evaluation framework for assessing AI system claims rigorously.",
   "conditions": [
     "Connect to concrete AI safety questions: e.g., 'does this architecture generalize?', 'what are its failure modes?'",
@@ -61,14 +60,6 @@
   "created": "2026-11-01",
   "updated": "2026-11-06",
   "schemaVersion": 2,
-  "fitDimensions": {
-    "technicalAlignment": 0.8,
-    "missionAlignment": 0.7,
-    "communityFit": 0.56,
-    "timelineFeasibility": 0.63,
-    "resourceMatch": 0.59,
-    "differentiation": 0.8
-  },
   "milestones": [
     {
       "id": "M1",
@@ -115,5 +106,108 @@
       "note": "Progress updated to drafting"
     }
   ],
-  "_lastEnrichedProgress": "drafting"
+  "_lastEnrichedProgress": "drafting",
+  "fitAnalysis": {
+    "technicalAlignment": {
+      "assessment": "Moderate alignment: Computronium's verification taxonomy (L1-L5) and experiment kernel provide infrastructure for AI safety research (generalization bounds, failure mode discovery, robustness). However, the framework is general ML infrastructure, not AI-safety-specific.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "computronium/verification/taxonomy.py (L1-L5)",
+        "computronium/experiment/kernel.py (statistical power, Pareto promotion)",
+        "LTFF priorities: AI alignment, governance, existential risk reduction"
+      ],
+      "criteriaMet": [
+        "verification infrastructure",
+        "systematic search",
+        "statistical rigor",
+        "bounded claims"
+      ],
+      "gaps": [
+        "Not AI-safety-specific",
+        "No alignment-relevant campaigns run",
+        "Verification library not packaged separately"
+      ]
+    },
+    "missionAlignment": {
+      "assessment": "LTFF funds existential risk reduction via AI alignment. Computronium could serve as testbed for alignment-relevant questions (generalization, failure modes, interpretability) but requires explicit connection to safety questions and alignment researcher partners.",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": [
+        "LTFF focus: AI alignment, interpretability, governance",
+        "computronium: general ML infrastructure"
+      ],
+      "criteriaMet": [
+        "infrastructure for safety research"
+      ],
+      "gaps": [
+        "No concrete safety questions defined",
+        "No alignment researcher partners",
+        "No safety-relevant experiments designed"
+      ]
+    },
+    "communityFit": {
+      "assessment": "Single maintainer, no alignment community presence. LTFF values track record in AI safety. Computronium's ML/physics community is distinct from alignment community.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "computronium: single maintainer",
+        "LTFF: AI safety track record valued"
+      ],
+      "criteriaMet": [
+        "open source",
+        "verification tooling available"
+      ],
+      "gaps": [
+        "No alignment community connections",
+        "No safety publications",
+        "Single maintainer"
+      ]
+    },
+    "timelineFeasibility": {
+      "assessment": "Verification library extraction (WP1) feasible in 3-4 months. Safety-relevant campaigns (WP2) need alignment collaborator. Governance tooling (WP4) depends on adoption.",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": [
+        "WP1: Verification library extraction",
+        "WP2: Safety-relevant campaigns need partner"
+      ],
+      "criteriaMet": [
+        "verification code exists"
+      ],
+      "gaps": [
+        "Alignment collaborator needed",
+        "Safety experiments not designed",
+        "Long timeline for community building"
+      ]
+    },
+    "resourceMatch": {
+      "assessment": "LTFF grants typically $100K-$500K. Personnel + compute fit. Single maintainer limits scope; needs alignment collaborator for credible safety work.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "LTFF typical grant: $100K-$500K",
+        "computronium: single maintainer"
+      ],
+      "criteriaMet": [
+        "budget feasible for infrastructure work"
+      ],
+      "gaps": [
+        "No alignment personnel",
+        "Safety expertise gap"
+      ]
+    },
+    "differentiation": {
+      "assessment": "Unique: 5-level verification taxonomy with CI enforcement + experiment kernel with statistical power analysis + composable substrate search. Could differentiate as 'alignment testbed infrastructure' if safety connections made explicit.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "computronium/verification/taxonomy.py (L1-L5, banned phrases)",
+        "computronium/experiment/kernel.py (power analysis, 63 seeds/group)",
+        "computronium/ontology/axes.py (6-axis composition)"
+      ],
+      "criteriaMet": [
+        "verification taxonomy unique",
+        "statistical rigor unique",
+        "substrate search unique"
+      ],
+      "gaps": [
+        "Not positioned for AI safety"
+      ]
+    }
+  }
 }

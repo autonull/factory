@@ -2,7 +2,6 @@
   "id": "sumonix--open-philanthropy-ai-safety",
   "project": "sumonix",
   "opportunity": "open-philanthropy-ai-safety",
-  "strength": 0.8,
   "justification": "Sumonix provides architectural AI safety via provable policy enforcement: Horn-rule policies with machine-checkable proof-of-violation certificates and independent zero-shared-code re-checker. Forward-chaining engine derives capabilities/vulnerabilities from SUMO-native knowledge base. Relaxation menu enables transparent, auditable exception handling. Pure Nix implementation with LGPL-2.1 license. Directly addresses AI governance through policy-as-code with formal verification.",
   "conditions": [
     "[\"OpenPhil requires theory of change for AI safety impact\", \"Peer-reviewed publication of proof system architecture\", \"Red-team evaluation of policy enforcement\", \"Scaling demonstration beyond current benchmark sizes\"]"
@@ -14,14 +13,6 @@
   "created": "2026-11-06",
   "updated": "2026-11-06",
   "schemaVersion": 2,
-  "fitDimensions": {
-    "technicalAlignment": 0.9,
-    "missionAlignment": 0.8,
-    "communityFit": 0.64,
-    "timelineFeasibility": 0.72,
-    "resourceMatch": 0.68,
-    "differentiation": 0.9
-  },
   "milestones": [],
   "submissionHistory": [
     {
@@ -31,5 +22,73 @@
       "note": "Progress updated to drafting"
     }
   ],
-  "_lastEnrichedProgress": "drafting"
+  "_lastEnrichedProgress": "drafting",
+  "fitAnalysis": {
+    "technicalAlignment": {
+      "assessment": "Sumonix claims architectural AI safety via provable policy enforcement (Horn-rule policies, model checking). Technical evidence not provided in edge.",
+      "evidenceClass": "asserted",
+      "evidenceRefs": [
+        "Edge justification mentions Horn rules, model checking, provable enforcement"
+      ],
+      "criteriaMet": [
+        "Horn rules claimed",
+        "Model checking claimed"
+      ],
+      "gaps": [
+        "No technical evidence",
+        "No policy enforcement demonstration",
+        "No model checking results",
+        "No theory of change for AI safety",
+        "No red-team evaluation",
+        "No scaling demonstration"
+      ]
+    },
+    "missionAlignment": {
+      "assessment": "Mission alignment claimed but not evidenced.",
+      "evidenceClass": "asserted",
+      "evidenceRefs": [],
+      "criteriaMet": [],
+      "gaps": [
+        "No mission alignment evidence",
+        "No theory of change"
+      ]
+    },
+    "communityFit": {
+      "assessment": "Community fit unknown.",
+      "evidenceClass": "asserted",
+      "evidenceRefs": [],
+      "criteriaMet": [],
+      "gaps": [
+        "No community evidence"
+      ]
+    },
+    "timelineFeasibility": {
+      "assessment": "Timeline feasibility unknown — no work packages.",
+      "evidenceClass": "asserted",
+      "evidenceRefs": [],
+      "criteriaMet": [],
+      "gaps": [
+        "No work packages",
+        "No milestones"
+      ]
+    },
+    "resourceMatch": {
+      "assessment": "Resource match unknown.",
+      "evidenceClass": "asserted",
+      "evidenceRefs": [],
+      "criteriaMet": [],
+      "gaps": [
+        "No resource evidence"
+      ]
+    },
+    "differentiation": {
+      "assessment": "Differentiation claimed but not evidenced.",
+      "evidenceClass": "asserted",
+      "evidenceRefs": [],
+      "criteriaMet": [],
+      "gaps": [
+        "No differentiation evidence"
+      ]
+    }
+  }
 }

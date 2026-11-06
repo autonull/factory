@@ -2,7 +2,6 @@
   "id": "spacegraphjs7--nsf-cyberinfrastructure",
   "project": "spacegraphjs7",
   "opportunity": "nsf-cyberinfrastructure",
-  "strength": 0.8,
   "justification": "SpaceGraphJS provides scientific visualization cyberinfrastructure: framework-agnostic renderer contract (CONTRACT_VERSION=3), 11 layout strategies, vision system (heuristic + ONNX), accessibility built-in. Addresses NSF CSSI's explicit call for visualization infrastructure. Second host proves reusability. OpenCode integration demonstrates real-world adoption at scale (31-frame capture matrix).",
   "conditions": [
     "[\"NSF CSSI requires multi-institution collaboration\", \"Science project deployment required\", \"Scientific data format adapters needed (HDF5, NetCDF, Zarr, NWB)\", \"API stability (1.0) required for adoption\"]"
@@ -59,14 +58,6 @@
   "created": "2026-11-01",
   "updated": "2026-11-06",
   "schemaVersion": 2,
-  "fitDimensions": {
-    "technicalAlignment": 0.8,
-    "missionAlignment": 0.8,
-    "communityFit": 0.64,
-    "timelineFeasibility": 0.72,
-    "resourceMatch": 0.68,
-    "differentiation": 0.8
-  },
   "milestones": [
     {
       "id": "M1",
@@ -113,5 +104,133 @@
       "note": "Progress updated to drafting"
     }
   ],
-  "_lastEnrichedProgress": "drafting"
+  "_lastEnrichedProgress": "drafting",
+  "fitAnalysis": {
+    "technicalAlignment": {
+      "assessment": "Strong alignment: SpaceGraphJS provides scientific visualization cyberinfrastructure — 11 layout strategies (force, hierarchical, tree, radial, circular, grid, spectral, cluster, timeline, geo, lane), vision system (heuristic + ONNX, `sg fix` auto-fix), framework-agnostic renderer contract (CONTRACT_VERSION=3, 3 adapters: SpaceGraph, Cytoscape, SVG), accessibility (DOM mirror, roving tabindex, keyboard, live announcements, RTL), demo/second-host proving reusability, and OpenCode integration (largest host). Addresses NSF CSSI's scientific software, reproducibility, community infrastructure, and workforce development priorities.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "spacegraphjs/layout: 11 strategies",
+        "spacegraphjs/vision: heuristic + ONNX, `sg fix` CLI",
+        "@spacegraphjs/renderer: contract, capability negotiation, 3 adapters",
+        "spacegraphjs/a11y: DOM mirror, roving tabindex, keyboard, live announcements, RTL",
+        "demo/second-host: framework-free host proving reusability",
+        "OpenCode integration: largest real-world host, semantic zoom, 31-frame capture matrix"
+      ],
+      "criteriaMet": [
+        "11 layout strategies",
+        "vision auto-fix",
+        "contract-negotiated renderers",
+        "3 adapters",
+        "accessibility (Section 508/WCAG)",
+        "proven reusability",
+        "OpenCode integration"
+      ],
+      "gaps": [
+        "Pre-1.0 alpha (API stability)",
+        "No scientific data format adapters (HDF5, NetCDF, Zarr, NWB)",
+        "Geo layout needs real projections",
+        "ONNX models not finalized/licensed"
+      ]
+    },
+    "missionAlignment": {
+      "assessment": "NSF CSSI: cyberinfrastructure for sustained scientific innovation. SpaceGraphJS provides visualization infrastructure for scientific software. Needs science project deployment (not just infrastructure) and scientific data format adapters. Multi-institution collaboration required.",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": [
+        "NSF CSSI: science project deployment required, multi-institution",
+        "SpaceGraphJS: infra ready, needs science partners + data adapters"
+      ],
+      "criteriaMet": [
+        "visualization cyberinfrastructure",
+        "reproducibility via contract",
+        "community infrastructure via packages"
+      ],
+      "gaps": [
+        "No science project partners",
+        "No data format adapters",
+        "Multi-institution not established"
+      ]
+    },
+    "communityFit": {
+      "assessment": "Solo maintainer, pre-1.0. NSF CSSI requires multi-institution collaboration and sustainability plan. Community fit low until Co-PIs recruited, API stabilized (1.0), and governance established.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "NSF CSSI: multi-institution required",
+        "SpaceGraphJS: solo maintainer, pre-1.0"
+      ],
+      "criteriaMet": [
+        "published packages",
+        "external adopters",
+        "open governance"
+      ],
+      "gaps": [
+        "No Co-PIs",
+        "Pre-1.0 API unstable",
+        "No multi-institution structure",
+        "Governance not established"
+      ]
+    },
+    "timelineFeasibility": {
+      "assessment": "Scientific data adapters (WP1: 5 months) — HDF5/NetCDF/Zarr/NWB → RenderModel pipelines. Domain deployments (WP2: 8 months) — partner with 2+ labs (connectomics, climate, genomics, power). 1.0 stabilization (WP3: 4 months) — API freeze, semver, LTS. Accessibility compliance (WP4: 3 months) — Section 508/WCAG 2.1 AA audit. Feasible with partners and 1.0 commitment.",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": [
+        "WP1: Scientific data adapters",
+        "WP2: Domain deployments",
+        "WP3: 1.0 stabilization",
+        "WP4: Accessibility compliance"
+      ],
+      "criteriaMet": [
+        "adapter pipeline architecture ready",
+        "conformance suite exists",
+        "a11y module exists"
+      ],
+      "gaps": [
+        "Science partners critical path",
+        "Data adapter scope large",
+        "1.0 commitment needed",
+        "Accessibility audit scope"
+      ]
+    },
+    "resourceMatch": {
+      "assessment": "NSF CSSI up to $2M over 36 months. Personnel (65%), equipment (25%), travel (10%), subcontracting (33%). Solo maintainer limits personnel; needs Co-PIs for budget. Data adapters may need subcontracting. 1.0 stabilization fits equipment/personnel.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "NSF CSSI: $2M, personnel ≤65%",
+        "SpaceGraphJS: solo maintainer"
+      ],
+      "criteriaMet": [
+        "budget categories match"
+      ],
+      "gaps": [
+        "Need Co-PIs for personnel budget",
+        "Data adapters may need subcontracting"
+      ]
+    },
+    "differentiation": {
+      "assessment": "Unique: framework-agnostic renderer contract (CONTRACT_VERSION=3, capability negotiation) + 11 layouts + vision auto-fix (`sg fix`) + 3 renderer backends + accessibility (DOM mirror, roving tabindex, keyboard, RTL) + proven reusability (OpenCode fork, second host) + conformance suite for adapters. No other scientific viz library combines contract-negotiated renderers, auto-fix, and accessibility.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "@spacegraphjs/renderer: CONTRACT_VERSION=3, capability negotiation",
+        "spacegraphjs/layout: 11 strategies",
+        "spacegraphjs/vision: heuristic + ONNX, `sg fix`",
+        "spacegraphjs: 3 renderers",
+        "spacegraphjs/a11y: DOM mirror, roving tabindex, keyboard, RTL",
+        "demo/second-host: framework-free host",
+        "OpenCode: 31-frame capture matrix"
+      ],
+      "criteriaMet": [
+        "contract-negotiated renderers unique",
+        "vision auto-fix unique",
+        "11 layouts unique",
+        "3 renderers unique",
+        "a11y unique",
+        "proven reusability unique"
+      ],
+      "gaps": [
+        "ONNX not finalized",
+        "Data adapters missing",
+        "Geo projection abstract"
+      ]
+    }
+  }
 }

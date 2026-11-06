@@ -2,7 +2,6 @@
   "id": "notention9--ngi-zero-pet",
   "project": "notention9",
   "opportunity": "ngi-zero-pet",
-  "strength": 0.9,
   "justification": "Notention provides local-first semantic knowledge network with privacy-by-default architecture: Nostr transport (decentralized, censorship-resistant), encrypted DMs (NIP-44), capability-scoped agents (browser/file/API access controlled at runtime), network gate (privacy-by-default with configurable exposure). Meshtastic/LoRa for off-grid mesh. Local-first PWA works fully offline. MIT licensed, open governance. NGI Zero requires EU entity — Notention org can establish EU presence. Protocol spec (README2.md) ready for NIP proposals as open standard contributions.",
   "conditions": [
     "Must articulate contribution to internet standards (Nostr NIPs, CBOR encoding, semantic matching protocol)",
@@ -59,14 +58,6 @@
   "created": "2026-11-01",
   "updated": "2026-11-06",
   "schemaVersion": 2,
-  "fitDimensions": {
-    "technicalAlignment": 0.9,
-    "missionAlignment": 1,
-    "communityFit": 0.72,
-    "timelineFeasibility": 0.81,
-    "resourceMatch": 0.77,
-    "differentiation": 0.9
-  },
   "milestones": [
     {
       "id": "M1",
@@ -113,5 +104,120 @@
       "note": "Progress updated to drafting"
     }
   ],
-  "_lastEnrichedProgress": "drafting"
+  "_lastEnrichedProgress": "drafting",
+  "fitAnalysis": {
+    "technicalAlignment": {
+      "assessment": "Very strong alignment: Notention's Nostr transport (publish/subscribe/discovery/profiles/NIP-44), protocol spec (canonical CBOR, content-addressed identity, sealed envelopes), privacy-by-default network gate, and Meshtastic LoRa mesh directly address NGI Zero PET's priorities: privacy, internet architecture, decentralized infrastructure, open standards, user sovereignty.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "@notention/core/src/transport/nostr.ts (full Nostr stack)",
+        "README2.md: protocol spec (CBOR, content-addressed identity, sealed envelopes)",
+        "@notention/core/src/network_gate.ts (privacy-by-default)",
+        "@notention/transport/meshtastic.ts (LoRa mesh, CBOR notes)",
+        "NGI Zero priorities: privacy, internet architecture, decentralized infra, open standards"
+      ],
+      "criteriaMet": [
+        "Nostr transport complete",
+        "protocol spec complete",
+        "privacy-by-default",
+        "Meshtastic LoRa mesh",
+        "encrypted DMs (NIP-44)"
+      ],
+      "gaps": [
+        "EU establishment required",
+        "NIP proposals not submitted",
+        "CRDT sync incomplete",
+        "libp2p/HTTP bindings missing"
+      ]
+    },
+    "missionAlignment": {
+      "assessment": "Perfect mission alignment: NGI Zero funds privacy-enhancing technologies for internet architecture. Notention builds decentralized, user-sovereign communication infrastructure on open standards (Nostr, CBOR, Meshtastic). Direct match.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "NGI Zero: privacy, internet architecture, decentralized infra, user sovereignty",
+        "Notention: Nostr, CBOR, Meshtastic, user keys, privacy gates"
+      ],
+      "criteriaMet": [
+        "privacy-enhancing tech",
+        "internet architecture (Nostr)",
+        "decentralized infrastructure",
+        "open standards",
+        "user sovereignty"
+      ],
+      "gaps": [
+        "EU entity/partner required"
+      ]
+    },
+    "communityFit": {
+      "assessment": "NGI Zero requires EU establishment and community impact. Notention has small Nostr community; needs EU partner and NIP proposals for standards-track contribution. Community fit moderate — strong tech, weak EU presence.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "NGI Zero: EU entity required, standards contribution",
+        "Notention: small Nostr community, no NIPs yet"
+      ],
+      "criteriaMet": [
+        "open standards (Nostr, CBOR)",
+        "MIT licensed"
+      ],
+      "gaps": [
+        "No EU entity/partner",
+        "No NIP proposals submitted",
+        "Limited community impact metrics"
+      ]
+    },
+    "timelineFeasibility": {
+      "assessment": "Nostr protocol contributions (WP1: 4 months) feasible — protocol spec ready. GDPR compliance (WP2: 3 months) needs EU legal rep. Transport standardization (WP3: 4 months) needs libp2p/HTTP work. Reference deployment (WP4: 3 months) needs EU relays. EU partner recruitment critical path.",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": [
+        "WP1: Nostr protocol contributions",
+        "WP2: GDPR compliance package",
+        "WP3: Transport standardization",
+        "WP4: Reference deployment"
+      ],
+      "criteriaMet": [
+        "protocol spec complete",
+        "Nostr transport operational"
+      ],
+      "gaps": [
+        "EU partner recruitment critical path",
+        "libp2p/HTTP work needed",
+        "EU relay hosting needed"
+      ]
+    },
+    "resourceMatch": {
+      "assessment": "NGI Zero up to €50K. Personnel (70%), travel (10%), equipment (15%), subcontracting (30%). EU legal rep (subcontracting) mandatory for non-EU. Small team fits; EU partner may need subcontracting budget.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "NGI Zero: €50K, personnel ≤70%, EU legal rep mandatory",
+        "Notention: small team"
+      ],
+      "criteriaMet": [
+        "budget fits core team + EU rep"
+      ],
+      "gaps": [
+        "EU legal rep cost",
+        "EU partner subcontracting"
+      ]
+    },
+    "differentiation": {
+      "assessment": "Unique: Nostr + Meshtastic LoRa mesh + semantic matching + capability-scoped agents + privacy-by-default network gate + local-first PWA. Combines internet-standard decentralized comms (Nostr) with off-grid mesh (Meshtastic) and semantic coordination — no other project spans this stack.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "@notention/core: Nostr + capability flags + privacy gates",
+        "@notention/transport/meshtastic.ts: LoRa mesh, CBOR",
+        "@notention/core/src/matching.ts: semantic matching with scores/reasons",
+        "README2.md: canonical CBOR, content-addressed identity, sealed envelopes"
+      ],
+      "criteriaMet": [
+        "Nostr + Meshtastic unique combo",
+        "semantic matching on decentralized net",
+        "capability control on mesh",
+        "privacy-by-default architecture"
+      ],
+      "gaps": [
+        "CRDT sync incomplete",
+        "libp2p/HTTP missing"
+      ]
+    }
+  }
 }

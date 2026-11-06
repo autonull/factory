@@ -2,7 +2,6 @@
   "id": "notention9--nsf-americas-seed-fund",
   "project": "notention9",
   "opportunity": "nsf-americas-seed-fund",
-  "strength": 0.85,
   "justification": "Notention's decentralized semantic coordination network addresses NSF SBIR's focus on innovative technology with commercial potential. Protocol spec (README2.md) with canonical CBOR, content-addressed identity, sealed envelopes provides IP foundation. Nostr transport + Meshtastic enables off-grid markets. Capability-scoped agents create enterprise SaaS moat (hosted offering, compliance features). Simulator demonstrates multi-agent coordination at scale.",
   "conditions": [
     "[\"NSF SBIR requires Project Suitability Assessment\", \"US small business entity required\", \"Commercialization plan with IP strategy (MIT licensed → value capture via hosted/compliance/dual-license)\", \"Phase I feasibility: demonstrate core protocol + 1 vertical\"]"
@@ -58,14 +57,6 @@
   "created": "2026-11-01",
   "updated": "2026-11-06",
   "schemaVersion": 2,
-  "fitDimensions": {
-    "technicalAlignment": 0.85,
-    "missionAlignment": 0.95,
-    "communityFit": 0.68,
-    "timelineFeasibility": 0.77,
-    "resourceMatch": 0.72,
-    "differentiation": 0.85
-  },
   "milestones": [
     {
       "id": "M1",
@@ -112,5 +103,119 @@
       "note": "Progress updated to drafting"
     }
   ],
-  "_lastEnrichedProgress": "drafting"
+  "_lastEnrichedProgress": "drafting",
+  "fitAnalysis": {
+    "technicalAlignment": {
+      "assessment": "Strong technical alignment: Notention's semantic kernel (facts/constraints/attestations/transitions), matching, ontology, Nostr transport, MCP tools with capability flags, and local-first PWA demonstrate deep-tech innovation. However, commercial product definition needed for SBIR.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "@notention/core: semantic kernel, matching, ontology, Nostr",
+        "@notention/agent: MCP tools, capability flags, browser/API actions",
+        "@notention/ui: local-first PWA, map/timeline/network views, encrypted chat",
+        "README2.md: protocol spec (CBOR, content-addressed identity, sealed envelopes)"
+      ],
+      "criteriaMet": [
+        "deep-tech innovation",
+        "semantic kernel",
+        "capability control",
+        "decentralized protocol"
+      ],
+      "gaps": [
+        "No commercial product defined",
+        "No pilot customers",
+        "CRDT sync incomplete",
+        "libp2p bindings incomplete"
+      ]
+    },
+    "missionAlignment": {
+      "assessment": "NSF SBIR seeks commercialization + broader impacts. Notention's privacy-compliant knowledge management has broader impacts (privacy, decentralization, open-source). Commercial pathway needs dual-license strategy (MIT + commercial hosted/enterprise).",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": [
+        "NSF SBIR: commercial potential 30%, broader impacts 20%",
+        "Notention: MIT licensed, privacy-compliant KM"
+      ],
+      "criteriaMet": [
+        "broader impacts (privacy, decentralization)",
+        "open-source sustainability"
+      ],
+      "gaps": [
+        "No commercialization plan",
+        "IP strategy undefined",
+        "No market validation"
+      ]
+    },
+    "communityFit": {
+      "assessment": "NSF SBIR requires US small business entity. Notention team primarily technical; may need business co-founder. Early-stage commercial traction — need pilot customers. Community fit low without entity and commercial team.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "NSF SBIR: US small business required",
+        "Notention: technical team, no business co-founder"
+      ],
+      "criteriaMet": [
+        "technical team in place"
+      ],
+      "gaps": [
+        "No US entity",
+        "No business co-founder",
+        "No pilot customers",
+        "No commercial team"
+      ]
+    },
+    "timelineFeasibility": {
+      "assessment": "Project Suitability Assessment (WP1: 1 month) feasible. Commercial pilot (WP2: 4 months) needs design partners. IP & business model (WP3: 2 months) needs legal. Phase I proposal (WP4: 1 month) feasible after pilot. Timeline tight without partners.",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": [
+        "WP1: Project Suitability Assessment",
+        "WP2: Commercial pilot",
+        "WP3: IP & business model",
+        "WP4: Phase I proposal"
+      ],
+      "criteriaMet": [
+        "PSA can be prepared",
+        "technical feasibility demonstrable"
+      ],
+      "gaps": [
+        "Commercial pilot partners not identified",
+        "IP strategy not defined",
+        "US entity not formed"
+      ]
+    },
+    "resourceMatch": {
+      "assessment": "Phase I ~$250K for 6-12 months. Personnel (70%), equipment (20%), travel (5%), subcontracting (33%). Small technical team fits; needs business co-founder and potentially IP legal budget.",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "NSF SBIR Phase I: ~$250K",
+        "Notention: small technical team"
+      ],
+      "criteriaMet": [
+        "budget fits technical team"
+      ],
+      "gaps": [
+        "Business co-founder not budgeted",
+        "IP legal not budgeted",
+        "Pilot customer budget unclear"
+      ]
+    },
+    "differentiation": {
+      "assessment": "Unique: semantic kernel (facts/constraints/attestations/transitions) + Nostr decentralized sync + capability-scoped agents + local-first PWA + encrypted chat. Privacy-compliant knowledge management with user sovereignty — differentiated from cloud-based Notion/Obsidian competitors.",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "@notention/core: semantic kernel, Nostr, matching",
+        "@notention/agent: MCP tools, capability flags",
+        "@notention/ui: local-first PWA, encrypted chat",
+        "README2.md: CBOR, content-addressed identity, sealed envelopes"
+      ],
+      "criteriaMet": [
+        "semantic kernel unique",
+        "Nostr sync unique",
+        "capability control unique",
+        "local-first + encrypted unique"
+      ],
+      "gaps": [
+        "CRDT sync incomplete",
+        "libp2p/HTTP missing",
+        "commercial differentiation unproven"
+      ]
+    }
+  }
 }

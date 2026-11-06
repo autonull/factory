@@ -2,7 +2,6 @@
   "id": "sumonix--sloan-foundation-software",
   "project": "sumonix",
   "opportunity": "sloan-foundation-software",
-  "strength": 0.85,
   "justification": "Sumonix provides sustainable, interoperable research infrastructure: 26 application bootstraps spanning supply chain security, compliance, AI governance, and reproducible builds. Pure Nix implementation with byte-identical reproducible evaluation across evaluators. SUMO ontology as open standard enables semantic interoperability. Proof artifacts and relaxation menu support audit-ready, transparent research workflows. LGPL-2.1 license aligns with open science.",
   "conditions": [
     "[\"Sloan requires demonstrated community and governance model\", \"Multi-institution collaboration evidence\", \"Long-term maintenance sustainability plan\"]"
@@ -14,14 +13,6 @@
   "created": "2026-11-06",
   "updated": "2026-11-06",
   "schemaVersion": 2,
-  "fitDimensions": {
-    "technicalAlignment": 0.85,
-    "missionAlignment": 0.85,
-    "communityFit": 0.78,
-    "timelineFeasibility": 0.77,
-    "resourceMatch": 0.72,
-    "differentiation": 0.85
-  },
   "milestones": [],
   "submissionHistory": [
     {
@@ -31,5 +22,71 @@
       "note": "Progress updated to drafting"
     }
   ],
-  "_lastEnrichedProgress": "drafting"
+  "_lastEnrichedProgress": "drafting",
+  "fitAnalysis": {
+    "technicalAlignment": {
+      "assessment": "Sumonix claims sustainable interoperable research infrastructure (26 application bootstraps spanning domains). Technical evidence not provided in edge.",
+      "evidenceClass": "asserted",
+      "evidenceRefs": [
+        "Edge justification mentions 26 application bootstraps"
+      ],
+      "criteriaMet": [
+        "26 bootstraps claimed"
+      ],
+      "gaps": [
+        "No technical evidence",
+        "No bootstraps demonstrated",
+        "No sustainability plan shown",
+        "No governance model",
+        "No community evidence",
+        "No interoperability demonstration"
+      ]
+    },
+    "missionAlignment": {
+      "assessment": "Mission alignment claimed but not evidenced.",
+      "evidenceClass": "asserted",
+      "evidenceRefs": [],
+      "criteriaMet": [],
+      "gaps": [
+        "No mission alignment evidence"
+      ]
+    },
+    "communityFit": {
+      "assessment": "Community fit unknown.",
+      "evidenceClass": "asserted",
+      "evidenceRefs": [],
+      "criteriaMet": [],
+      "gaps": [
+        "No community evidence"
+      ]
+    },
+    "timelineFeasibility": {
+      "assessment": "Timeline feasibility unknown — no work packages.",
+      "evidenceClass": "asserted",
+      "evidenceRefs": [],
+      "criteriaMet": [],
+      "gaps": [
+        "No work packages",
+        "No milestones"
+      ]
+    },
+    "resourceMatch": {
+      "assessment": "Resource match unknown.",
+      "evidenceClass": "asserted",
+      "evidenceRefs": [],
+      "criteriaMet": [],
+      "gaps": [
+        "No resource evidence"
+      ]
+    },
+    "differentiation": {
+      "assessment": "Differentiation unknown.",
+      "evidenceClass": "asserted",
+      "evidenceRefs": [],
+      "criteriaMet": [],
+      "gaps": [
+        "No differentiation evidence"
+      ]
+    }
+  }
 }
