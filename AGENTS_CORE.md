@@ -19,7 +19,7 @@ Everything lives in this directory. It is a git repository.
 ```
 workspace/
 ├── AGENTS.md                # This file (unified entry point)
-├── STRATEGY.md              # Global memory, counterparty patterns, lessons
+├── STRATEGY.md              # Global memory, source patterns, lessons
 ├── package.json
 ├── .gitignore
 │

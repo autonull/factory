@@ -114,7 +114,7 @@ Complete field reference for all three entity types.
   "budgetCategories": [
     { "category": "Personnel", "maxPercent": 70, "required": true },
     { "category": "Travel", "maxPercent": 10 },
-    { "category": "Equipment", "maxPercent": 15 },
+    "category": "Equipment", "maxPercent": 15 },
     { "category": "Subcontracting", "maxPercent": 30 }
   ],
   "deliverables": [

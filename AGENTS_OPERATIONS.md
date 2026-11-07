@@ -6,7 +6,7 @@
 - Create, update, or remove any file in this workspace
 - Clone or pull repos into `repos/<slug>/` (read-only)
 - Draft content into `project_opportunity/<edge>/drafts/`
-- Update `STRATEGY.md` with lessons, counterparty patterns, user preferences
+- Update `STRATEGY.md` with lessons, source patterns, user preferences
 - Run `npm start` to verify dashboard
 - Improve dashboard visualization
 - Run any CLI tool in `bin/`
@@ -61,7 +61,7 @@ Global memory. Cross-cutting knowledge. Dated entries.
 | Category | Examples |
 |----------|----------|
 | User preferences | "Prefers not to be nagged on weekends" |
-| Counterparty patterns | "NLnet values sustainability plans" |
+| Source patterns | "NLnet values sustainability plans" |
 | Lessons | "Last rejection cited vague budget. Always itemize." |
 | Direction | "Focusing on privacy-tech opportunities for 2027" |
 
@@ -74,7 +74,7 @@ Global memory. Cross-cutting knowledge. Dated entries.
 | Capability | Description |
 |------------|-------------|
 | **Opportunity radar** | Web search for opportunities matching project tags |
-| **Counterparty playbooks** | Templates and checklists per source |
+| **Source playbooks** | Templates and checklists per source |
 | **Submission kit** | Budget builders, biosketches, compliance checks |
 | **Post-win management** | Reporting deadlines, deliverables, invoices |
 | **Scheduled automation** | Cron jobs for deadline checks, if requested |

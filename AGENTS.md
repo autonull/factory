@@ -34,7 +34,7 @@ A tactical operations board for **project-opportunity portfolio management**. Gr
 ```
 workspace/
 ├── AGENTS.md                # This file (unified entry point)
-├── STRATEGY.md              # Global memory, counterparty patterns, lessons
+├── STRATEGY.md              # Global memory, source patterns, lessons
 ├── package.json
 ├── .gitignore
 │
@@ -339,7 +339,7 @@ Create new edge: `node bin/edge.js create <project> <opportunity> --from-templat
 | `AGENTS_DASHBOARD.md` | Visual spec, server behavior, graph data schema, technology |
 | `AGENTS_SCHEMA.md` | Complete field reference for Project, Opportunity, Edge (v2) |
 | `AGENTS_OPERATIONS.md` | Autonomy boundaries, session protocol, STRATEGY.md, growth |
-| `AGENTS_SKILLS.md` | Opt-in skills: discovery, analysis, counterparty intel, lifecycle, reports, migration |
+| `AGENTS_SKILLS.md` | Opt-in skills: discovery, analysis, source intel, lifecycle, reports, migration |
 
 ---
 
@@ -351,7 +351,7 @@ These capabilities are **activated by human request**. Not built until asked.
 |------------|-------------|
 | **Project Discovery & Synthesis** | Complementary capabilities, shared infrastructure, portfolio narratives, tech transfer |
 | **Deep Project Analysis** | Git history, architecture review, dependency audit, community health, roadmap synthesis |
-| **Counterparty Intelligence** | Source profiles, patterns, templates, deadline calendar |
+| **Source Intelligence** | Source profiles, patterns, templates, deadline calendar |
 | **Submission Lifecycle Management** | Track submissions, version drafts, compliance checklists, post-win tracking |
 | **Dashboard Extensions** | Timeline view, portfolio heatmap, resource allocation, what-if modeling |
 | **Strategic Portfolio Report Generation** | Automated synthesis on request/decision points |

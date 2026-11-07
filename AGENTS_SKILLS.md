@@ -25,7 +25,7 @@ For individual projects:
 
 ---
 
-## 3. Counterparty Intelligence
+## 3. Source Intelligence
 
 - Maintain source profiles: priorities, review criteria, typical amounts, cycles
 - Track source-specific patterns: "NLnet requires EU entity", "Mozilla values local-first"
