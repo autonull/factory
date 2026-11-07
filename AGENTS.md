@@ -1,4 +1,4 @@
-# Grant Workspace — Unified Agent Instructions
+# Portfolio Workspace — Unified Agent Instructions
 
 **Single source of truth for agent behavior and project documentation.**
 
@@ -16,12 +16,12 @@ node bin/workflow.js next-actions  # This week's tasks
 
 ## System Overview
 
-A tactical operations board for grant portfolio management. Grounds decisions in evidence. Dogfoods portfolio projects (SpaceGraphJS dashboard, Computronium verification, SeNARS audit trails).
+A tactical operations board for **project-opportunity portfolio management**. Grounds decisions in evidence. Dogfoods portfolio projects (SpaceGraphJS dashboard, Computronium verification, SeNARS audit trails).
 
 ### Philosophy
 
 - **Evidence over scores** — No arbitrary 0-1 numbers. Structured `fitAnalysis` with `evidenceClass`.
-- **Funder-first** — Opportunity `funderProfile` drives checklists, matching, prioritization.
+- **Opportunity-first** — Opportunity `profile` drives checklists, matching, prioritization.
 - **Explicit fit** — Edge `fitAnalysis` decomposes alignment into 6 dimensions with gaps/criteria.
 - **Audit trail** — `submissionHistory` tracks every progress change.
 - **Human decides** — Agent proposes, human disposes. No external communication without approval.
@@ -34,7 +34,7 @@ A tactical operations board for grant portfolio management. Grounds decisions in
 ```
 workspace/
 ├── AGENTS.md                # This file (unified entry point)
-├── STRATEGY.md              # Global memory, funder patterns, lessons
+├── STRATEGY.md              # Global memory, counterparty patterns, lessons
 ├── package.json
 ├── .gitignore
 │
@@ -50,7 +50,7 @@ workspace/
 │
 ├── project_opportunity/
 │   ├── _templates/
-│   │   └── <funder-slug>/
+│   │   └── <source-slug>/
 │   │       ├── data.json.template
 │   │       ├── narrative-outline.md
 │   │       └── budget-template.md
@@ -80,7 +80,7 @@ workspace/
 - Files inside each entity are always `README.md` and `data.json`.
 - Draft files use kebab-case: `narrative-v1.md`, `budget-draft.md`.
 - **Edge slugs** follow the pattern: `<project-slug>--<opportunity-slug>` (double hyphen).
-- Funder templates live in `project_opportunity/_templates/<funder-slug>/`.
+- Opportunity source templates live in `project_opportunity/_templates/<source-slug>/`.
 
 ---
 
@@ -118,16 +118,16 @@ Each entity has exactly two files: `README.md` (narrative) + `data.json` (machin
 {
   "id": "nlnet-pet-2027",
   "name": "NLnet PET",
-  "funder": "NLnet Foundation",
+  "source": "NLnet Foundation",
   "deadline": "2027-03-15",
-  "status": "discovered",         // discovered | drafting | submitted | awaiting | awarded | rejected
+  "status": "discovered",         // discovered | drafting | submitted | awaiting | won | lost
   "amount": 50000,
   "currency": "EUR",
   "url": "https://nlnet.nl/PET/",
   "created": "2026-11-01",
   "updated": "2026-11-06",
   "schemaVersion": 2,
-  "funderProfile": {
+  "profile": {
     "priorities": ["privacy", "open-standards", ...],
     "reviewCriteria": [{ "criterion": "Technical merit", "weight": 0.3 }, ...],
     "eligibility": { "entityRequired": true, "euEntityPreferred": true, ... },
@@ -136,7 +136,7 @@ Each entity has exactly two files: `README.md` (narrative) + `data.json` (machin
     "timeline": { "reviewPeriodDays": 90, "maxDurationMonths": 18, ... }
   },
   "strategicFitTags": ["local-first", "decentralized", ...],
-  "applicationTemplate": {
+  "submissionTemplate": {
     "sections": [{ "name": "Executive Summary", "maxWords": 300, "required": true }, ...],
     "attachments": ["letters-of-support", "entity-registration", "cla"]
   }
@@ -157,7 +157,7 @@ Each entity has exactly two files: `README.md` (narrative) + `data.json` (machin
   "workPackages": [
     { "name": "...", "focus": "...", "durationMonths": 1, "status": "pending", "dependencies": [], "order": 0 }
   ],
-  "progress": "drafting",         // discovered | drafting | submitted | awaiting | awarded | rejected | active | completed
+  "progress": "drafting",         // discovered | drafting | submitted | awaiting | won | lost | active | completed
   "created": "2026-11-01",
   "updated": "2026-11-06",
   "schemaVersion": 2,
@@ -208,7 +208,7 @@ One-paragraph description.
 ```markdown
 # NLnet PET
 
-Privacy-enhancing tech grant. Focus on open-source sustainability.
+Privacy-enhancing tech program. Focus on open-source sustainability.
 
 ## Strategy
 
@@ -257,13 +257,13 @@ node bin/report.js --stale
 node bin/report.js --json
 
 # Edge management
-node bin/edge.js create <project> <opportunity> --from-template <funder>
+node bin/edge.js create <project> <opportunity> --from-template <source>
 node bin/edge.js show <edge-id>
 node bin/edge.js update <edge-id> --progress submitted
 node bin/edge.js promote <edge-id>
-node bin/edge.js template <funder>
+node bin/edge.js template <source>
 
-# Application support
+# Submission support
 node bin/checklist.js <edge-id>
 node bin/checklist.js --template nlnet
 
@@ -287,7 +287,7 @@ project_opportunity/_templates/
   nsf-sbir/       # Deep tech commercialization
 ```
 
-Create new edge: `node bin/edge.js create <project> <opportunity> --from-template <funder>`
+Create new edge: `node bin/edge.js create <project> <opportunity> --from-template <source>`
 
 ---
 
@@ -302,11 +302,11 @@ Create new edge: `node bin/edge.js create <project> <opportunity> --from-templat
 
 **Deadlines:** Mention opportunities due within 14 days. One nudge per threshold. Then trust the human.
 
-**Stale work:** If an edge has sat in `drafting` for 3+ weeks with no `updated` change, ask once if still alive. Then drop it (mark `rejected` or archive).
+**Stale work:** If an edge has sat in `drafting` for 3+ weeks with no `updated` change, ask once if still alive. Then drop it (mark `lost` or archive).
 
-**Outcomes:** When an opportunity is awarded or rejected, record what was learned in `STRATEGY.md` and in the opportunity's `README.md`. Update edge `progress` to `awarded`/`rejected`.
+**Outcomes:** When an opportunity is won or lost, record what was learned in `STRATEGY.md` and in the opportunity's `README.md`. Update edge `progress` to `won`/`lost`.
 
-**Project health:** Periodically pull repos and note significant changes. Surface insights that connect code activity to funding.
+**Project health:** Periodically pull repos and note significant changes. Surface insights that connect code activity to opportunities.
 
 ---
 
@@ -314,7 +314,7 @@ Create new edge: `node bin/edge.js create <project> <opportunity> --from-templat
 
 **Do freely:** Create, update, or remove any file in this workspace. Clone or pull repos. Draft content into `drafts/`. Update `STRATEGY.md`. Run `npm start`. Improve the dashboard. Run CLI tools.
 
-**Wait for approval:** Anything that leaves this machine. Sending emails. Submitting applications. Merging pull requests. Publishing releases. Posting publicly. Any communication with another person.
+**Wait for approval:** Anything that leaves this machine. Sending emails. Submitting proposals. Merging pull requests. Publishing releases. Posting publicly. Any communication with another person.
 
 > Draft it. Show it. Stop. Wait for the human to say "looks good" or "send it."
 
@@ -339,7 +339,7 @@ Create new edge: `node bin/edge.js create <project> <opportunity> --from-templat
 | `AGENTS_DASHBOARD.md` | Visual spec, server behavior, graph data schema, technology |
 | `AGENTS_SCHEMA.md` | Complete field reference for Project, Opportunity, Edge (v2) |
 | `AGENTS_OPERATIONS.md` | Autonomy boundaries, session protocol, STRATEGY.md, growth |
-| `AGENTS_SKILLS.md` | Opt-in skills: discovery, analysis, funder intel, lifecycle, reports, migration |
+| `AGENTS_SKILLS.md` | Opt-in skills: discovery, analysis, counterparty intel, lifecycle, reports, migration |
 
 ---
 
@@ -351,11 +351,11 @@ These capabilities are **activated by human request**. Not built until asked.
 |------------|-------------|
 | **Project Discovery & Synthesis** | Complementary capabilities, shared infrastructure, portfolio narratives, tech transfer |
 | **Deep Project Analysis** | Git history, architecture review, dependency audit, community health, roadmap synthesis |
-| **Funder Intelligence** | Funder profiles, patterns, templates, deadline calendar |
-| **Application Lifecycle Management** | Track applications, version drafts, compliance checklists, post-award tracking |
+| **Counterparty Intelligence** | Source profiles, patterns, templates, deadline calendar |
+| **Submission Lifecycle Management** | Track submissions, version drafts, compliance checklists, post-win tracking |
 | **Dashboard Extensions** | Timeline view, portfolio heatmap, resource allocation, what-if modeling |
 | **Strategic Portfolio Report Generation** | Automated synthesis on request/decision points |
-| **Schema v2 Migration & Enrichment** | Evidence-graded claims, funder profiles, fit dimensions |
+| **Schema v2 Migration & Enrichment** | Evidence-graded claims, source profiles, fit dimensions |
 
 ---
 

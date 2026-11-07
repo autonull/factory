@@ -6,14 +6,14 @@
 - Create, update, or remove any file in this workspace
 - Clone or pull repos into `repos/<slug>/` (read-only)
 - Draft content into `project_opportunity/<edge>/drafts/`
-- Update `STRATEGY.md` with lessons, funder patterns, user preferences
+- Update `STRATEGY.md` with lessons, counterparty patterns, user preferences
 - Run `npm start` to verify dashboard
 - Improve dashboard visualization
 - Run any CLI tool in `bin/`
 
 **Wait for approval (human must say "looks good" or "send it"):**
 - Sending emails
-- Submitting applications
+- Submitting proposals
 - Merging pull requests
 - Publishing releases
 - Posting publicly
@@ -39,17 +39,17 @@
 
 ### Stale Work
 - If edge in `drafting` >21 days with no `updated` change → ask once if still alive
-- Then drop it (mark `rejected` or archive)
+- Then drop it (mark `lost` or archive)
 
 ### Outcomes
-- When opportunity awarded/rejected:
+- When opportunity won/lost:
   1. Record lessons in `STRATEGY.md`
   2. Record in opportunity's `README.md`
-  3. Update edge `progress` to `awarded`/`rejected`
+  3. Update edge `progress` to `won`/`lost`
 
 ### Project Health
 - Periodically pull repos (`repos/<slug>/`) and note significant changes
-- Surface insights connecting code activity to funding
+- Surface insights connecting code activity to opportunities
 - Record in project's `README.md` under "Agent Notes"
 
 ---
@@ -61,9 +61,9 @@ Global memory. Cross-cutting knowledge. Dated entries.
 | Category | Examples |
 |----------|----------|
 | User preferences | "Prefers not to be nagged on weekends" |
-| Funder patterns | "NLnet values sustainability plans" |
+| Counterparty patterns | "NLnet values sustainability plans" |
 | Lessons | "Last rejection cited vague budget. Always itemize." |
-| Direction | "Focusing on privacy-tech grants for 2027" |
+| Direction | "Focusing on privacy-tech opportunities for 2027" |
 
 **If human says "forget that," remove it. Keep it concise.**
 
@@ -73,10 +73,10 @@ Global memory. Cross-cutting knowledge. Dated entries.
 
 | Capability | Description |
 |------------|-------------|
-| **Opportunity radar** | Web search for grants matching project tags |
-| **Funder playbooks** | Templates and checklists per funder |
-| **Application kit** | Budget builders, biosketches, compliance checks |
-| **Post-award management** | Reporting deadlines, deliverables, invoices |
+| **Opportunity radar** | Web search for opportunities matching project tags |
+| **Counterparty playbooks** | Templates and checklists per source |
+| **Submission kit** | Budget builders, biosketches, compliance checks |
+| **Post-win management** | Reporting deadlines, deliverables, invoices |
 | **Scheduled automation** | Cron jobs for deadline checks, if requested |
 
 **Core system = folder of README+JSON + one dashboard.**
@@ -86,6 +86,6 @@ Extensions are opt-in. Human pays complexity cost only for what they use.
 
 ## Amending Instructions
 
-The human edits `.pi/agents/*.md` when behavior needs recalibration.
+The human edits `AGENTS*.md` files when behavior needs recalibration.
 You may suggest amendments when you notice persistent friction.
 The human makes the change.

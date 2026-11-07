@@ -79,10 +79,10 @@ Complete field reference for all three entity types.
 |-------|------|--------|
 | `id` | string | kebab-case, matches directory |
 | `name` | string | Display name |
-| `funder` | string | Funder organization name |
+| `source` | string | Source organization name |
 | `deadline` | date \| "rolling" | YYYY-MM-DD or "rolling" |
-| `status` | enum | `discovered` \| `drafting` \| `submitted` \| `awaiting` \| `awarded` \| `rejected` |
-| `amount` | number | Total award amount |
+| `status` | enum | `discovered` \| `drafting` \| `submitted` \| `awaiting` \| `won` \| `lost` |
+| `amount` | number | Total award/contract amount |
 | `currency` | string | `USD` \| `EUR` \| etc. |
 | `url` | string | Opportunity URL |
 | `created` | date | YYYY-MM-DD |
@@ -93,11 +93,9 @@ Complete field reference for all three entity types.
 |-------|------|------|
 | `schemaVersion` | integer | `2` if v2 fields present |
 
-### Optional — Funder Profile
+### Optional — Profile
 ```json
-"funderProfile": {
-  "id": "nlnet",
-  "name": "NLnet Foundation",
+"profile": {
   "priorities": ["privacy", "open-standards", "decentralized-infrastructure", "internet-architecture"],
   "reviewCriteria": [
     { "criterion": "Technical merit", "weight": 0.3 },
@@ -139,9 +137,9 @@ Complete field reference for all three entity types.
 |-------|------|---------|
 | `strategicFitTags` | string[] | Matching tags for automated/project-assisted matching |
 
-### Optional — Application Template
+### Optional — Submission Template
 ```json
-"applicationTemplate": {
+"submissionTemplate": {
   "sections": [
     { "name": "Executive Summary", "maxWords": 300, "required": true },
     { "name": "Technical Description", "maxWords": 2000, "required": true },
@@ -167,11 +165,11 @@ Complete field reference for all three entity types.
 | `project` | string | Project slug |
 | `opportunity` | string | Opportunity slug |
 | `justification` | string | Why this project fits this opportunity |
-| `conditions` | string[] | Funder/process requirements |
+| `conditions` | string[] | Source/process requirements |
 | `evidence` | string[] | Supporting evidence |
 | `gaps` | string[] | Known gaps to address |
 | `workPackages` | object[] | See below |
-| `progress` | enum | `discovered` \| `drafting` \| `submitted` \| `awaiting` \| `awarded` \| `rejected` \| `active` \| `completed` |
+| `progress` | enum | `discovered` \| `drafting` \| `submitted` \| `awaiting` \| `won` \| `lost` \| `active` \| `completed` |
 | `created` | date | YYYY-MM-DD |
 | `updated` | date | YYYY-MM-DD (update on every change) |
 

@@ -10,7 +10,7 @@ All tools in `bin/`, run from workspace root.
 node bin/verify.js
 ```
 
-Validates: required files, JSON syntax, ID matching, enum values, cross-references, orphan detection, schema v2 structure (fitAnalysis, funderProfile, differentiators, scientificProgram).
+Validates: required files, JSON syntax, ID matching, enum values, cross-references, orphan detection, schema v2 structure (fitAnalysis, profile, differentiators, scientificProgram).
 
 Run at session start and before commits.
 
@@ -35,14 +35,14 @@ node bin/report.js --json             # machine-readable output
 ## edge.js — Edge CRUD & Workflow
 
 ```bash
-# Create new edge (use template for funder-specific defaults)
+# Create new edge (use template for source-specific defaults)
 node bin/edge.js template nlnet-pet                    # show template
 node bin/edge.js create auth-lib nlnet-pet-2027 --fit-analysis '{"technicalAlignment":{...}}' --progress drafting --justification "..."
 
 # Update edge fields
 node bin/edge.js update auth-lib--nlnet-pet-2027 --fit-analysis '{"technicalAlignment":{...}}' --progress submitted --justification "Added benchmarks"
 
-# Promote progress (discovered → drafting → submitted → awaiting → awarded)
+# Promote progress (discovered → drafting → submitted → awaiting → won)
 node bin/edge.js promote auth-lib--nlnet-pet-2027
 
 # Inspect
@@ -65,17 +65,17 @@ node bin/edge.js list --progress drafting --project auth-lib
 
 ---
 
-## checklist.js — Application Checklists
+## checklist.js — Submission Checklists
 
 ```bash
-# Funder-specific + edge-specific checklist
+# Source-specific + edge-specific checklist
 node bin/checklist.js auth-lib--nlnet-pet-2027
 
-# Generic funder checklist (no edge)
+# Generic source checklist (no edge)
 node bin/checklist.js --template nlnet
 ```
 
-Reads from `opportunity.applicationTemplate` (v2) + edge `conditions/gaps/workPackages/riskAssessment/milestones`.
+Reads from `opportunity.submissionTemplate` (v2) + edge `conditions/gaps/workPackages/riskAssessment/milestones`.
 
 ---
 
@@ -105,5 +105,5 @@ npm start          # Serves dashboard/dist at http://localhost:8080
 
 API: `GET /api/data` → `{ nodes: [...], links: [...] }`
 
-Nodes include: `fitAnalysis`, `differentiators`, `funderProfile`, `scientificProgram`
+Nodes include: `fitAnalysis`, `differentiators`, `profile`, `scientificProgram`
 Links include: `fitAnalysis`, `riskAssessment`, `milestones`, `submissionHistory`, computed `strength`

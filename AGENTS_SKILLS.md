@@ -25,21 +25,21 @@ For individual projects:
 
 ---
 
-## 3. Funder Intelligence
+## 3. Counterparty Intelligence
 
-- Maintain funder profiles: priorities, review criteria, typical amounts, cycles
-- Track funder-specific patterns: "NLnet requires EU entity", "Mozilla values local-first"
-- Build application templates per funder with pre-filled compliance sections
+- Maintain source profiles: priorities, review criteria, typical amounts, cycles
+- Track source-specific patterns: "NLnet requires EU entity", "Mozilla values local-first"
+- Build submission templates per source with pre-filled compliance sections
 - Deadline calendar with automated reminders
 
 ---
 
-## 4. Application Lifecycle Management
+## 4. Submission Lifecycle Management
 
-- Track each application: `discovered` → `drafting` → `submitted` → `awaiting` → `awarded`/`rejected`
+- Track each submission: `discovered` → `drafting` → `submitted` → `awaiting` → `won`/`lost`
 - Version narratives and budgets in `project_opportunity/<edge>/drafts/`
-- Compliance checklists per funder (forms, biosketches, letters, certifications)
-- Post-award: deliverable tracking, reporting deadlines, invoice schedules
+- Compliance checklists per source (forms, biosketches, letters, certifications)
+- Post-win: deliverable tracking, reporting deadlines, invoice schedules
 
 ---
 
@@ -47,7 +47,7 @@ For individual projects:
 
 - **Timeline view**: project milestones, opportunity deadlines, award periods
 - **Portfolio heatmap**: project×opportunity matrix colored by strength/progress
-- **Resource allocation**: visualize effort across concurrent applications
+- **Resource allocation**: visualize effort across concurrent submissions
 - **What-if modeling**: "If we win X and Y, what's combined budget/staffing?"
 
 ---
@@ -79,7 +79,7 @@ For individual projects:
 **Key Principles:**
 - **Honest progress** over marketing spin — flag single-maintainer risks, prototype gaps, missing evidence
 - **Evidence-graded claims** — use `evidenceClass` (measured/observed/hypothesized/asserted)
-- **Funder-first framing** — match project differentiators to funder review criteria weights
+- **Opportunity-first framing** — match project differentiators to source review criteria weights
 - **Decomposition focus** — identify extractable shared infrastructure
 - **Re-assembly opportunities** — combine projects into category-defining platforms
 - **Actionable next steps** — concrete tasks with owners and timelines
@@ -88,12 +88,12 @@ For individual projects:
 
 ## 7. Schema v2 Migration & Enrichment
 
-Migrate projects, opportunities, edges to enhanced schema with evidence-graded claims, funder profiles, fit dimensions.
+Migrate projects, opportunities, edges to enhanced schema with evidence-graded claims, source profiles, fit dimensions.
 
 **Schema v2 Design Principles:**
 1. Minimal required fields — current required stay required; all new fields optional
 2. Evidence-graded claims — every differentiator tagged with evidence class
-3. Funder-first opportunity modeling — structured funder profiles with review criteria weights
+3. Opportunity-first opportunity modeling — structured source profiles with review criteria weights
 4. Edge as fit analysis — decomposed into dimensions with risk assessment
 5. Iterative completion — schema is superset; fill what you can, when you can
 6. Machine-readable + human-writable — JSON with clear conventions
@@ -104,7 +104,7 @@ Migrate projects, opportunities, edges to enhanced schema with evidence-graded c
 3. **Phase 3**: Iterative population — flagship projects first (Computronium, Notention, SeNARS, Sumonix)
    - Add `techStack`, `differentiators` first (highest ROI for matching)
    - Add `scientificProgram` for Notention, Computronium
-   - Add `funderProfile` for top 5 opportunities (DOE, NLnet, Mozilla, NSF, Open Phil)
+   - Add `profile` for top 5 opportunities (DOE, NLnet, Mozilla, NSF, Open Phil)
    - Add `fitAnalysis` + `riskAssessment` for active edges
 4. **Phase 4**: Advanced views — dashboard badges, radar charts, automated matching
 
@@ -113,7 +113,7 @@ Migrate projects, opportunities, edges to enhanced schema with evidence-graded c
 | Entity | Fields |
 |--------|--------|
 | **Projects** | `techStack`, `differentiators[]` (claim, evidenceClass, evidenceRef, since), `scientificProgram` (researchQuestions, experiments, optimizationSurfaces, evidencePolicy), `dependsOn`/`dependedBy`/`compatibleWith` |
-| **Opportunities** | `funderProfile` (priorities, reviewCriteria[], eligibility, budgetCategories[], deliverables[], timeline), `strategicFitTags[]`, `applicationTemplate` (sections[], attachments[]) |
+| **Opportunities** | `profile` (priorities, reviewCriteria[], eligibility, budgetCategories[], deliverables[], timeline), `strategicFitTags[]`, `submissionTemplate` (sections[], attachments[]) |
 | **Edges** | `fitAnalysis` (6 dimensions × assessment/evidenceClass/evidenceRefs/criteriaMet/gaps), `riskAssessment[]`, `workPackages[]` (status, dependencies, order, evidenceClass), `milestones[]`, `submissionHistory[]` |
 
 **Enrichment Script:** `bin/enrich-edges.js` — heuristic fitAnalysis from justification keywords, milestone generation from workPackages, submissionHistory from progress.

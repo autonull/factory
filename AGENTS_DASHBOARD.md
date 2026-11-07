@@ -16,8 +16,8 @@ Feels like a tactical operations board.
 - **Opportunity nodes:** Magenta/orange. Color by status
   - `drafting` = warm glow (`#d6604d`)
   - `submitted` = solid (`#d68c3a`)
-  - `awarded` = green (`#4c9a6d`)
-  - `rejected` = desaturated (`#999999`)
+  - `won` = green (`#4c9a6d`)
+  - `lost` = desaturated (`#999999`)
 - **Edges:** Semi-transparent curves. Width/opacity by **evidence quality** (computed from `fitAnalysis` evidence classes).
   - `measured` (4) → widest, most opaque
   - `observed` (3) → medium
@@ -72,22 +72,22 @@ On startup, `dashboard/server.cjs`:
       "scientificProgram": { ... },
       "dependsOn": ["spacegraphjs7"],
       "dependedBy": ["opencode-spacegraph"],
-      "compatibleWith": ["notention9", ...]
+      "compatibleWith": ["notention9", "senars12", "sumonix"]
     },
     {
       "id": "nlnet-pet-2027",
       "name": "NLnet PET",
       "type": "opportunity",
       "status": "discovered",
-      "funder": "NLnet Foundation",
+      "source": "NLnet Foundation",
       "deadline": "2027-03-15",
       "amount": 50000,
       "currency": "EUR",
       "url": "https://nlnet.nl/PET/",
       "schemaVersion": 2,
-      "funderProfile": { "reviewCriteria": [...], "eligibility": {...}, ... },
+      "profile": { "reviewCriteria": [...], "eligibility": {...}, ... },
       "strategicFitTags": ["local-first", ...],
-      "applicationTemplate": { "sections": [...], "attachments": [...] }
+      "submissionTemplate": { "sections": [...], "attachments": [...] }
     }
   ],
   "links": [
@@ -113,7 +113,7 @@ On startup, `dashboard/server.cjs`:
 
 ```json
 {
-  "name": "grant-workspace",
+  "name": "portfolio-workspace",
   "private": true,
   "scripts": {
     "start": "node dashboard/server.cjs"
