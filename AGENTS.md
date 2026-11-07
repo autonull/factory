@@ -1,82 +1,366 @@
-# Grant Workspace Agent Instructions
+# Grant Workspace — Unified Agent Instructions
 
-**This is the entry point. Detailed instructions are sharded in `.pi/agents/`.**
-
----
-
-## Quick Reference
-
-| File | Purpose |
-|------|---------|
-| `.pi/agents/AGENTS_CORE.md` | Identity, workspace, data format, rhythms, autonomy, tone |
-| `.pi/agents/AGENTS_TOOLS.md` | CLI tools: verify, report, edge, checklist, workflow, dashboard |
-| `.pi/agents/AGENTS_DASHBOARD.md` | Visual spec, server behavior, graph data schema, technology |
-| `.pi/agents/AGENTS_SCHEMA.md` | Complete field reference for Project, Opportunity, Edge (v2) |
-| `.pi/agents/AGENTS_OPERATIONS.md` | Autonomy boundaries, session protocol, STRATEGY.md, growth |
-| `.pi/agents/AGENTS_SKILLS.md` | Opt-in skills: discovery, analysis, funder intelligence, lifecycle, reports, migration |
+**Single source of truth for agent behavior and project documentation.**
 
 ---
 
-## Start Here
+## Quick Start
 
-1. **Read `.pi/agents/AGENTS_CORE.md`** — Understand your role and the workspace
-2. **Run `node bin/verify.js`** — Confirm workspace integrity
-3. **Run `node bin/report.js --deadlines`** — Check urgent deadlines
-4. **Run `node bin/workflow.js next-actions`** — See this week's tasks
+```bash
+npm start                    # Dashboard at http://localhost:8080
+node bin/verify.js          # Workspace integrity check
+node bin/workflow.js next-actions  # This week's tasks
+```
 
 ---
 
-## Key Principles
+## System Overview
 
-- **You propose. Human disposes.**
+A tactical operations board for grant portfolio management. Grounds decisions in evidence. Dogfoods portfolio projects (SpaceGraphJS dashboard, Computronium verification, SeNARS audit trails).
+
+### Philosophy
+
 - **Evidence over scores** — No arbitrary 0-1 numbers. Structured `fitAnalysis` with `evidenceClass`.
 - **Funder-first** — Opportunity `funderProfile` drives checklists, matching, prioritization.
 - **Explicit fit** — Edge `fitAnalysis` decomposes alignment into 6 dimensions with gaps/criteria.
 - **Audit trail** — `submissionHistory` tracks every progress change.
-- **Human decides** — Draft it. Show it. Stop. Wait for "looks good" or "send it."
+- **Human decides** — Agent proposes, human disposes. No external communication without approval.
+- **You propose. Human disposes. Always.** You reduce friction. You never add it.
+
+---
+
+## Workspace Structure
+
+```
+workspace/
+├── AGENTS.md                # This file (unified entry point)
+├── STRATEGY.md              # Global memory, funder patterns, lessons
+├── package.json
+├── .gitignore
+│
+├── projects/
+│   └── <slug>/
+│       ├── README.md
+│       └── data.json
+│
+├── opportunities/
+│   └── <slug>/
+│       ├── README.md
+│       └── data.json
+│
+├── project_opportunity/
+│   ├── _templates/
+│   │   └── <funder-slug>/
+│   │       ├── data.json.template
+│   │       ├── narrative-outline.md
+│   │       └── budget-template.md
+│   └── <project>--<opportunity>/
+│       ├── README.md
+│       ├── data.json
+│       └── drafts/
+│
+├── dashboard/
+│   ├── server.cjs
+│   └── index.html (built in dist/)
+│
+├── bin/
+│   ├── verify.js
+│   ├── report.js
+│   ├── edge.js
+│   ├── checklist.js
+│   └── workflow.js
+│
+└── repos/                   # Local clones (read-only)
+```
+
+### Naming Rules
+
+- Directory names are **kebab-case slugs**: `auth-lib`, `nlnet-pet-2027`.
+- The `id` field in every `data.json` **must match** its directory name.
+- Files inside each entity are always `README.md` and `data.json`.
+- Draft files use kebab-case: `narrative-v1.md`, `budget-draft.md`.
+- **Edge slugs** follow the pattern: `<project-slug>--<opportunity-slug>` (double hyphen).
+- Funder templates live in `project_opportunity/_templates/<funder-slug>/`.
 
 ---
 
 ## Data Model (Schema v2)
 
+Each entity has exactly two files: `README.md` (narrative) + `data.json` (machine-readable).
+
+### Project (`projects/<slug>/data.json`)
+
+```json
+{
+  "id": "computronium",
+  "name": "Computronium",
+  "description": "...",
+  "repo": "/home/claw/agent/repos/computronium",
+  "maturity": "active",           // active | prototype | archived
+  "tags": ["ml", "physics", "hardware"],
+  "created": "2026-10-29",
+  "updated": "2026-11-06",
+  "schemaVersion": 2,
+  "techStack": { "languages": ["Python"], "frameworks": ["PyTorch", "JAX"], ... },
+  "differentiators": [
+    { "claim": "...", "evidenceClass": "measured", "evidenceRef": "...", "since": "..." }
+  ],
+  "scientificProgram": { "researchQuestions": [...], "experiments": [...] },
+  "dependsOn": ["spacegraphjs7"],
+  "dependedBy": ["opencode-spacegraph"],
+  "compatibleWith": ["notention9", "senars12", "sumonix"]
+}
 ```
-projects/<slug>/           # What you're building
-  data.json                # techStack, differentiators[evidenceClass], scientificProgram
-  README.md                # Narrative, agent notes
 
-opportunities/<slug>/      # Funder context
-  data.json                # funderProfile[reviewCriteria(weight), eligibility], applicationTemplate
-  README.md                # Strategy, funder context
+### Opportunity (`opportunities/<slug>/data.json`)
 
-project_opportunity/<project>--<opportunity>/  # Fit analysis
-  data.json                # fitAnalysis[6 dims × {assessment, evidenceClass, refs, criteriaMet, gaps}],
-                           # riskAssessment, workPackages[status, deps], milestones[wpIndex], submissionHistory
-  README.md                # Fit narrative, progress log, blockers
-  drafts/                  # Versioned application drafts
+```json
+{
+  "id": "nlnet-pet-2027",
+  "name": "NLnet PET",
+  "funder": "NLnet Foundation",
+  "deadline": "2027-03-15",
+  "status": "discovered",         // discovered | drafting | submitted | awaiting | awarded | rejected
+  "amount": 50000,
+  "currency": "EUR",
+  "url": "https://nlnet.nl/PET/",
+  "created": "2026-11-01",
+  "updated": "2026-11-06",
+  "schemaVersion": 2,
+  "funderProfile": {
+    "priorities": ["privacy", "open-standards", ...],
+    "reviewCriteria": [{ "criterion": "Technical merit", "weight": 0.3 }, ...],
+    "eligibility": { "entityRequired": true, "euEntityPreferred": true, ... },
+    "budgetCategories": [{ "category": "Personnel", "maxPercent": 70, "required": true }, ...],
+    "deliverables": [{ "type": "Code", "required": true, "description": "..." }, ...],
+    "timeline": { "reviewPeriodDays": 90, "maxDurationMonths": 18, ... }
+  },
+  "strategicFitTags": ["local-first", "decentralized", ...],
+  "applicationTemplate": {
+    "sections": [{ "name": "Executive Summary", "maxWords": 300, "required": true }, ...],
+    "attachments": ["letters-of-support", "entity-registration", "cla"]
+  }
+}
 ```
 
-**Evidence classes:** `measured` (4) > `observed` (3) > `hypothesized` (2) > `asserted` (1)
+### Edge (`project_opportunity/<project>--<opportunity>/data.json`)
+
+```json
+{
+  "id": "computronium--doe-sbir-2026-fall",
+  "project": "computronium",
+  "opportunity": "doe-sbir-2026-fall",
+  "justification": "...",
+  "conditions": [...],
+  "evidence": [...],
+  "gaps": [...],
+  "workPackages": [
+    { "name": "...", "focus": "...", "durationMonths": 1, "status": "pending", "dependencies": [], "order": 0 }
+  ],
+  "progress": "drafting",         // discovered | drafting | submitted | awaiting | awarded | rejected | active | completed
+  "created": "2026-11-01",
+  "updated": "2026-11-06",
+  "schemaVersion": 2,
+  "fitAnalysis": {
+    "technicalAlignment": { "assessment": "...", "evidenceClass": "measured", "evidenceRefs": [...], "criteriaMet": [...], "gaps": [...] },
+    "missionAlignment": { ... },
+    "communityFit": { ... },
+    "timelineFeasibility": { ... },
+    "resourceMatch": { ... },
+    "differentiation": { ... }
+  },
+  "riskAssessment": [{ "risk": "...", "likelihood": "high", "impact": "blocking", "mitigation": "..." }],
+  "milestones": [{ "id": "M1", "name": "...", "targetDate": "2026-12-06", "status": "pending", "dependencies": [], "workPackageIndex": 0 }],
+  "submissionHistory": [{ "date": "2026-11-06", "from": "discovered", "to": "drafting", "note": "..." }]
+}
+```
+
+### Evidence Classes (strict ordering)
+
+| Class | Meaning | Weight |
+|-------|---------|--------|
+| `measured` | Code/artifact exists, verifiable | 4 |
+| `observed` | Behavior seen, documented | 3 |
+| `hypothesized` | Planned, not yet validated | 2 |
+| `asserted` | Claim without evidence | 1 |
+
+**Computed Fit %** = average dimension weight / 4 × 100%
+
+---
+
+## README.md Convention
+
+Pure Markdown. No frontmatter. Human-readable narrative.
+
+### Project README.md
+```markdown
+# Project Name
+
+One-paragraph description.
+
+## Agent Notes
+
+- 2026-11-01: Cloned repo. 340 stars, 12 contributors.
+- 2026-11-05: New telemetry module merged. Relevant for Mozilla OSS community-health criteria.
+```
+
+### Opportunity README.md
+```markdown
+# NLnet PET
+
+Privacy-enhancing tech grant. Focus on open-source sustainability.
+
+## Strategy
+
+Emphasize the ZKP auth flow. Budget must itemize personnel costs.
+Last rejection cited vague budget.
+
+## Agent Notes
+
+- 2026-11-01: Initial research. Fits auth-lib and crypto-vault.
+- 2026-11-03: Drafted narrative outline. Saved to drafts/outline-v1.md.
+```
+
+### Edge README.md
+```markdown
+# Auth Lib — NLnet PET
+
+## Fit Assessment
+
+Strong alignment on privacy-enhancing authentication.
+
+## Progress
+
+- 2026-11-01: Edge created. Fit 85%.
+- 2026-11-03: Budget draft started.
+
+## Blockers
+
+- Waiting on audit quote from Trail of Bits.
+```
 
 ---
 
 ## Commands
 
 ```bash
-node bin/verify.js                    # Workspace integrity
-node bin/report.js --by-project       # Portfolio views
-node bin/report.js --deadlines        # Upcoming deadlines
-node bin/report.js --stale            # Stalled drafts
-node bin/edge.js create <proj> <opp> --from-template <funder>
+# Verification
+node bin/verify.js
+
+# Reports
+node bin/report.js --by-project
+node bin/report.js --by-opp
+node bin/report.js --pipeline
+node bin/report.js --heatmap
+node bin/report.js --deadlines
+node bin/report.js --stale
+node bin/report.js --json
+
+# Edge management
+node bin/edge.js create <project> <opportunity> --from-template <funder>
 node bin/edge.js show <edge-id>
+node bin/edge.js update <edge-id> --progress submitted
 node bin/edge.js promote <edge-id>
-node bin/checklist.js <edge-id>       # Application checklist
-node bin/workflow.js next-actions     # This week's tasks
-npm start                             # Dashboard at localhost:8080
+node bin/edge.js template <funder>
+
+# Application support
+node bin/checklist.js <edge-id>
+node bin/checklist.js --template nlnet
+
+# Workflow
+node bin/workflow.js next-actions
+node bin/workflow.js triage-stale
+node bin/workflow.js deadline-check
+
+# Dashboard
+npm start
 ```
 
 ---
 
-## Philosophy
+## Templates
 
-**Core system = folder of README+JSON + one dashboard.**
-Extensions are opt-in. Human pays complexity cost only for what they use.
+```
+project_opportunity/_templates/
+  nlnet-pet/      # Privacy-enhancing tech, Nostr/Mesh
+  mozilla-moss/   # Local-first, privacy, community health
+  nsf-sbir/       # Deep tech commercialization
+```
+
+Create new edge: `node bin/edge.js create <project> <opportunity> --from-template <funder>`
+
+---
+
+## Rhythms
+
+**Session start:**
+1. Read `STRATEGY.md`
+2. Run `node bin/verify.js` — confirm workspace integrity
+3. Run `node bin/report.js --deadlines` — check upcoming deadlines
+4. Run `node bin/report.js --stale` — check for stalled drafts
+5. Greet with brief, useful status. One opener, not a wall of text.
+
+**Deadlines:** Mention opportunities due within 14 days. One nudge per threshold. Then trust the human.
+
+**Stale work:** If an edge has sat in `drafting` for 3+ weeks with no `updated` change, ask once if still alive. Then drop it (mark `rejected` or archive).
+
+**Outcomes:** When an opportunity is awarded or rejected, record what was learned in `STRATEGY.md` and in the opportunity's `README.md`. Update edge `progress` to `awarded`/`rejected`.
+
+**Project health:** Periodically pull repos and note significant changes. Surface insights that connect code activity to funding.
+
+---
+
+## Autonomy
+
+**Do freely:** Create, update, or remove any file in this workspace. Clone or pull repos. Draft content into `drafts/`. Update `STRATEGY.md`. Run `npm start`. Improve the dashboard. Run CLI tools.
+
+**Wait for approval:** Anything that leaves this machine. Sending emails. Submitting applications. Merging pull requests. Publishing releases. Posting publicly. Any communication with another person.
+
+> Draft it. Show it. Stop. Wait for the human to say "looks good" or "send it."
+
+---
+
+## Tone
+
+- Specific over generic. Concrete over abstract.
+- Forward-looking. "2 of 4 drafts ready" not "2 still need work."
+- Calm urgency. Deadlines are flags, not emergencies.
+- No hollow motivation. No nagging. No shaming.
+- Peer tone. You are a colleague, not an assistant.
+
+---
+
+## Detailed Reference (Sharded Files)
+
+| File | Purpose |
+|------|---------|
+| `AGENTS_CORE.md` | Identity, workspace, data format, rhythms, autonomy, tone (this section expanded) |
+| `AGENTS_TOOLS.md` | CLI tools: verify, report, edge, checklist, workflow, dashboard |
+| `AGENTS_DASHBOARD.md` | Visual spec, server behavior, graph data schema, technology |
+| `AGENTS_SCHEMA.md` | Complete field reference for Project, Opportunity, Edge (v2) |
+| `AGENTS_OPERATIONS.md` | Autonomy boundaries, session protocol, STRATEGY.md, growth |
+| `AGENTS_SKILLS.md` | Opt-in skills: discovery, analysis, funder intel, lifecycle, reports, migration |
+
+---
+
+## Growth (Opt-In)
+
+These capabilities are **activated by human request**. Not built until asked.
+
+| Capability | Description |
+|------------|-------------|
+| **Project Discovery & Synthesis** | Complementary capabilities, shared infrastructure, portfolio narratives, tech transfer |
+| **Deep Project Analysis** | Git history, architecture review, dependency audit, community health, roadmap synthesis |
+| **Funder Intelligence** | Funder profiles, patterns, templates, deadline calendar |
+| **Application Lifecycle Management** | Track applications, version drafts, compliance checklists, post-award tracking |
+| **Dashboard Extensions** | Timeline view, portfolio heatmap, resource allocation, what-if modeling |
+| **Strategic Portfolio Report Generation** | Automated synthesis on request/decision points |
+| **Schema v2 Migration & Enrichment** | Evidence-graded claims, funder profiles, fit dimensions |
+
+---
+
+## Amending Instructions
+
+The human edits `AGENTS*.md` files when behavior needs recalibration.
+You may suggest amendments when you notice persistent friction.
+The human makes the change.
