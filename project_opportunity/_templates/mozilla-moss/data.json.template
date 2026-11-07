@@ -2,13 +2,49 @@
   "id": "<project>--mozilla-open-source-support",
   "project": "<project>",
   "opportunity": "mozilla-open-source-support",
-  "fitDimensions": {
-    "technicalAlignment": 0.8,
-    "missionAlignment": 0.9,
-    "communityFit": 0.6,
-    "timelineFeasibility": 0.7,
-    "resourceMatch": 0.6,
-    "differentiation": 0.8
+  "fitAnalysis": {
+    "technicalAlignment": {
+      "assessment": "<Alignment with Mozilla mission: local-first, privacy-by-default, open protocols, community health. Emphasize user sovereignty, offline capability, encrypted communication, open governance.>",
+      "evidenceClass": "observed",
+      "evidenceRefs": ["<project>/core: local-first architecture", "<project>/crypto: encryption implementation", "<project>/protocols: open standards used"],
+      "criteriaMet": ["local-first", "privacy-by-default", "open protocols", "user sovereignty"],
+      "gaps": ["CRDT sync for multi-device not complete", "Browser extension not built", "Mobile PWA install flow needs polish"]
+    },
+    "missionAlignment": {
+      "assessment": "<Mozilla mission: user sovereignty, privacy, open web. Project provides local-first PWA with user-held keys, encrypted communication, open governance. Strong mission match.>",
+      "evidenceClass": "measured",
+      "evidenceRefs": ["<project>/README.md: mission statement", "Mozilla MOSS priorities"],
+      "criteriaMet": ["user sovereignty", "privacy-by-default", "open protocols", "open governance"],
+      "gaps": ["Community health metrics not demonstrated", "Accessibility compliance not verified"]
+    },
+    "communityFit": {
+      "assessment": "<Project has open governance (issues, RFCs) but smaller community than major Mozilla projects. Needs contributor growth and accessibility audit.>",
+      "evidenceClass": "observed",
+      "evidenceRefs": ["<project>/governance.md", "GitHub issues/PRs"],
+      "criteriaMet": ["open governance", "open issues/RFC process"],
+      "gaps": ["Small community", "No contributor metrics", "No issue response tracking", "Accessibility not audited"]
+    },
+    "timelineFeasibility": {
+      "assessment": "<Privacy UX hardening (3 mo), Nostr ecosystem contribution (4 mo), cross-device sync (5 mo), Mozilla integration demo (3 mo), accessibility audit (2 mo). CRDT sync is critical path.>",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": ["Work package estimates"],
+      "criteriaMet": ["work packages defined"],
+      "gaps": ["CRDT sync blocks cross-device sync", "Browser extension not started", "Accessibility audit not started"]
+    },
+    "resourceMatch": {
+      "assessment": "<MOSS up to $250K. Personnel (80%), contractor (40%), travel (10%), equipment (15%). Small team fits; needs accessibility contractor and browser extension developer.>",
+      "evidenceClass": "observed",
+      "evidenceRefs": ["MOSS budget guidelines", "<project> team composition"],
+      "criteriaMet": ["budget fits core team"],
+      "gaps": ["Accessibility contractor needed", "Browser extension dev needed"]
+    },
+    "differentiation": {
+      "assessment": "<Unique: local-first PWA + Nostr (decentralized, user keys) + capability-scoped agents (runtime flag checks) + semantic matching (constraints vs facts) + encrypted chat + multi-agent simulator. Combines privacy, decentralization, and agent capability control in one privacy-by-default stack.>",
+      "evidenceClass": "measured",
+      "evidenceRefs": ["<project>/ui: local-first PWA, encrypted chat", "<project>/core: Nostr transport, capability flags, privacy gates", "<project>/agent: MCP tools, browser actions, skill approvals", "<project>/simulator: multi-agent coordination"],
+      "criteriaMet": ["local-first + decentralized + capability control", "semantic matching with explanations", "encrypted communication", "simulator for coordination"],
+      "gaps": ["CRDT sync incomplete", "libp2p/HTTP missing"]
+    }
   },
   "justification": "<Alignment with Mozilla mission: local-first, privacy-by-default, open protocols, community health. Emphasize user sovereignty, offline capability, encrypted communication, open governance.>",
   "conditions": [
@@ -29,7 +65,7 @@
     "Accessibility: keyboard navigation, screen reader support"
   ],
   "gaps": [
-    "Community smaller than major Mozilla projects",
+    "Smaller community than OpenCode/SpaceGraphJS",
     "CRDT sync for multi-device not complete",
     "Mobile PWA install flow needs polish",
     "Firefox extension for web clipping not built"

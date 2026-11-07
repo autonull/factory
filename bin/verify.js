@@ -253,8 +253,10 @@ function validateEdge(dirName) {
 
 function validateFitAnalysis(fa, dirName) {
   if (typeof fa !== 'object') { warn(`Edge ${dirName}: fitAnalysis must be object`); return; }
+  let hasAny = false;
   for (const dim of FIT_ANALYSIS_DIMS) {
-    if (!(dim in fa)) { warn(`Edge ${dirName}: fitAnalysis missing dimension "${dim}"`); continue; }
+    if (!(dim in fa)) continue;
+    hasAny = true;
     const d = fa[dim];
     if (typeof d !== 'object') { warn(`Edge ${dirName}: fitAnalysis.${dim} must be object`); continue; }
     if (!d.assessment || typeof d.assessment !== 'string') warn(`Edge ${dirName}: fitAnalysis.${dim} missing assessment string`);
@@ -262,6 +264,9 @@ function validateFitAnalysis(fa, dirName) {
     if (!Array.isArray(d.evidenceRefs)) warn(`Edge ${dirName}: fitAnalysis.${dim} evidenceRefs must be array`);
     if (!Array.isArray(d.criteriaMet)) warn(`Edge ${dirName}: fitAnalysis.${dim} criteriaMet must be array`);
     if (!Array.isArray(d.gaps)) warn(`Edge ${dirName}: fitAnalysis.${dim} gaps must be array`);
+  }
+  if (!hasAny) {
+    warn(`Edge ${dirName}: fitAnalysis has no dimensions defined (all optional)`);
   }
   // Warn on extra dimensions
   for (const key of Object.keys(fa)) {

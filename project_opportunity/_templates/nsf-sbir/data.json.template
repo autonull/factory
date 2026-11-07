@@ -2,13 +2,49 @@
   "id": "<project>--nsf-americas-seed-fund",
   "project": "<project>",
   "opportunity": "nsf-americas-seed-fund",
-  "fitDimensions": {
-    "technicalAlignment": 0.7,
-    "missionAlignment": 0.7,
-    "communityFit": 0.5,
-    "timelineFeasibility": 0.6,
-    "resourceMatch": 0.5,
-    "differentiation": 0.8
+  "fitAnalysis": {
+    "technicalAlignment": {
+      "assessment": "<NSF SBIR seeks high-risk/high-reward tech innovation + commercial potential + broader impacts. Emphasize: technical novelty (no existing product combines these), market (enterprise knowledge mgmt, dev productivity, decentralized coordination), broader impacts (privacy, decentralization, open-source sustainability).>",
+      "evidenceClass": "observed",
+      "evidenceRefs": ["<project>/core: semantic kernel, matching, ontology, Nostr", "<project>/agent: MCP tools, capability flags, browser/API actions", "<project>/ui: local-first PWA, map/timeline/network views, encrypted chat"],
+      "criteriaMet": ["deep-tech innovation", "semantic kernel", "capability control", "decentralized protocol"],
+      "gaps": ["No commercial product defined", "No pilot customers", "CRDT sync incomplete", "libp2p bindings incomplete"]
+    },
+    "missionAlignment": {
+      "assessment": "<NSF SBIR: commercialization + broader impacts. Project's privacy-compliant knowledge management has broader impacts (privacy, decentralization, open-source). Commercial pathway needs dual-license strategy.>",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": ["NSF SBIR review criteria: commercial potential 30%, broader impacts 20%", "<project>: MIT licensed, privacy-compliant KM"],
+      "criteriaMet": ["broader impacts (privacy, decentralization)", "open-source sustainability"],
+      "gaps": ["No commercialization plan", "IP strategy undefined", "No market validation"]
+    },
+    "communityFit": {
+      "assessment": "<NSF SBIR requires US small business entity. Team primarily technical; may need business co-founder. Early-stage commercial traction — need pilot customers.>",
+      "evidenceClass": "observed",
+      "evidenceRefs": ["NSF SBIR: US small business required", "<project>: technical team, no business co-founder"],
+      "criteriaMet": ["technical team in place"],
+      "gaps": ["No US entity", "No business co-founder", "No pilot customers", "No commercial team"]
+    },
+    "timelineFeasibility": {
+      "assessment": "<Project Suitability Assessment (1 mo), Commercial pilot (4 mo), IP & business model (2 mo), Phase I proposal (1 mo). Timeline tight without partners.>",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": ["Work package estimates", "NSF SBIR Phase I timeline"],
+      "criteriaMet": ["PSA can be prepared", "technical feasibility demonstrable"],
+      "gaps": ["Commercial pilot partners not identified", "IP strategy not defined", "US entity not formed"]
+    },
+    "resourceMatch": {
+      "assessment": "<Phase I ~$250K for 6-12 months. Personnel (70%), equipment (20%), travel (5%), subcontracting (33%). Small technical team fits; needs business co-founder and potentially IP legal budget.>",
+      "evidenceClass": "observed",
+      "evidenceRefs": ["NSF SBIR Phase I: ~$250K", "<project>: small technical team"],
+      "criteriaMet": ["budget fits technical team"],
+      "gaps": ["Business co-founder not budgeted", "IP legal not budgeted", "Pilot customer budget unclear"]
+    },
+    "differentiation": {
+      "assessment": "<Unique: semantic kernel (facts/constraints/attestations/transitions) + Nostr decentralized sync + capability-scoped agents + local-first PWA + encrypted chat. Privacy-compliant knowledge management with user sovereignty — differentiated from cloud-based Notion/Obsidian competitors.>",
+      "evidenceClass": "measured",
+      "evidenceRefs": ["<project>/core: semantic kernel, Nostr, matching", "<project>/agent: MCP tools, capability flags", "<project>/ui: local-first PWA, encrypted chat", "README2.md: CBOR, content-addressed identity, sealed envelopes"],
+      "criteriaMet": ["semantic kernel unique", "Nostr sync unique", "capability control unique", "local-first + encrypted unique"],
+      "gaps": ["CRDT sync incomplete", "libp2p/HTTP missing", "commercial differentiation unproven"]
+    }
   },
   "justification": "<NSF SBIR seeks high-risk/high-reward tech innovation + commercial potential + broader impacts. Emphasize: technical novelty (no existing product combines these), market (enterprise knowledge mgmt, dev productivity, decentralized coordination), broader impacts (privacy, decentralization, open-source sustainability). Phase I ~$250K for 6-12 months.>",
   "conditions": [

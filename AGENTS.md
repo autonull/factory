@@ -122,7 +122,14 @@ Connections are explicit edges in `project_opportunity/`.
   "id": "auth-lib--nlnet-pet-2027",
   "project": "auth-lib",
   "opportunity": "nlnet-pet-2027",
-  "strength": 0.85,
+  "fitAnalysis": {
+    "technicalAlignment": { "assessment": "...", "evidenceClass": "measured", "evidenceRefs": [], "criteriaMet": [], "gaps": [] },
+    "missionAlignment": { "assessment": "...", "evidenceClass": "measured", "evidenceRefs": [], "criteriaMet": [], "gaps": [] },
+    "communityFit": { "assessment": "...", "evidenceClass": "observed", "evidenceRefs": [], "criteriaMet": [], "gaps": [] },
+    "timelineFeasibility": { "assessment": "...", "evidenceClass": "hypothesized", "evidenceRefs": [], "criteriaMet": [], "gaps": [] },
+    "resourceMatch": { "assessment": "...", "evidenceClass": "observed", "evidenceRefs": [], "criteriaMet": [], "gaps": [] },
+    "differentiation": { "assessment": "...", "evidenceClass": "measured", "evidenceRefs": [], "criteriaMet": [], "gaps": [] }
+  },
   "justification": "Strong alignment: ZKP auth flow matches NLnet PET privacy pillar...",
   "conditions": ["Budget must itemize personnel costs", "Sustainability plan required"],
   "evidence": ["Recent telemetry module merged", "12 active contributors"],
@@ -241,7 +248,7 @@ node bin/report.js                    # summary
 node bin/report.js --by-project       # edges grouped by project
 node bin/report.js --by-opp           # edges grouped by opportunity
 node bin/report.js --pipeline         # progress pipeline view
-node bin/report.js --heatmap          # strength matrix (project × opportunity)
+node bin/report.js --heatmap          # progress matrix (project × opportunity)
 node bin/report.js --deadlines        # upcoming deadlines with active edges
 node bin/report.js --stale            # edges stale in drafting (>21 days)
 node bin/report.js --stale --days=14  # custom threshold
@@ -252,10 +259,10 @@ node bin/report.js --json             # machine-readable output
 ```bash
 # Create new edge (use template for funder-specific defaults)
 node bin/edge.js template nlnet-pet           # show template
-node bin/edge.js create auth-lib nlnet-pet-2027 --strength 0.8 --progress drafting --justification "..."
+node bin/edge.js create auth-lib nlnet-pet-2027 --fit-analysis '{"technicalAlignment":{"assessment":"...","evidenceClass":"measured","evidenceRefs":[],"criteriaMet":[],"gaps":[]}}' --progress drafting --justification "..."
 
 # Update edge fields
-node bin/edge.js update auth-lib--nlnet-pet-2027 --strength 0.9 --progress submitted --justification "Added benchmarks"
+node bin/edge.js update auth-lib--nlnet-pet-2027 --fit-analysis '{"technicalAlignment":{"assessment":"...","evidenceClass":"measured","evidenceRefs":[],"criteriaMet":[],"gaps":[]}}' --progress submitted --justification "Added benchmarks"
 
 # Promote progress (discovered → drafting → submitted → awaiting → awarded)
 node bin/edge.js promote auth-lib--nlnet-pet-2027
@@ -291,7 +298,7 @@ It should feel like a tactical operations board.
 - **Opportunity nodes:** Magenta/orange. Color by status
   (drafting = warm glow, submitted = solid, awarded = green,
   rejected = desaturated).
-- **Edges:** Semi-transparent curves. Width/opacity by `strength`.
+- **Edges:** Semi-transparent curves. Width/opacity by evidence quality (measured > observed > hypothesized > asserted).
   Highlight on hover.
 - **Deadlines within 14 days:** Subtle pulse or glow on opportunity nodes.
 - **Hover:** Highlight connected nodes and edges.
@@ -510,7 +517,7 @@ For individual projects:
 
 ### Dashboard Extensions
 - Timeline view: project milestones, opportunity deadlines, award periods
-- Portfolio heatmap: project×opportunity matrix colored by strength/progress
+- Portfolio heatmap: project×opportunity matrix colored by progress; edge width by evidence quality
 - Resource allocation: visualize effort across concurrent applications
 - What-if modeling: "If we win X and Y, what's the combined budget/staffing?"
 
@@ -525,12 +532,12 @@ Generate comprehensive strategic reports analyzing the full portfolio:
 3. Run `node bin/report.js --json` — get machine-readable full data for systematic analysis
 4. Read all project README.md and data.json files for honest progress assessments
 5. Read all opportunity README.md and data.json for funder context
-6. Read all edge data.json for strength, justification, conditions, evidence, gaps, workPackages, progress
+6. Read all edge data.json for fitAnalysis, justification, conditions, evidence, gaps, workPackages, progress
 7. Synthesize into structured report with:
    - **Executive Summary** (portfolio stats, urgent deadlines, key themes, critical risks)
    - **Project-by-Project Analysis** (for each project:
      - Honest Progress: architecture, key assets, critical risks, gaps
-     - Aspirational Opportunities: table with deadline, strength, why it fits, action required
+     - Aspirational Opportunities: table with deadline, fit summary (evidence quality), why it fits, action required
      - Decomposition/Reassembly Potential: extractable components, cross-project combinations)
    - **Cross-Project Synthesis: Decomposition & Re-Assembly Opportunities**
      - High-Value Recombinations table (composite name, components, target opportunity, rationale)
@@ -555,8 +562,8 @@ Generate comprehensive strategic reports analyzing the full portfolio:
 - **Actionable next steps** — concrete tasks with owners and timelines
 - **Correct project understanding** — read full README.md + data.json before categorizing; avoid lazy labels
 
-**Schema v2 Integration:** When projects/opportunities/edges have schema v2 fields (techStack, differentiators, scientificProgram, funderProfile, fitDimensions, riskAssessment, milestones, submissionHistory), leverage them systematically:
-- `fitDimensions` → structured fit breakdown per edge (technicalAlignment, missionAlignment, communityFit, timelineFeasibility, resourceMatch, differentiation)
+**Schema v2 Integration:** When projects/opportunities/edges have schema v2 fields (techStack, differentiators, scientificProgram, funderProfile, fitAnalysis, riskAssessment, milestones, submissionHistory), leverage them systematically:
+- `fitAnalysis` → evidence-based fit breakdown per edge (technicalAlignment, missionAlignment, communityFit, timelineFeasibility, resourceMatch, differentiation), each with assessment, evidenceClass (measured/observed/hypothesized/asserted), evidenceRefs, criteriaMet, gaps
 - `scientificProgram` → research questions, experiments, optimization surfaces as concrete deliverables
 - `riskAssessment` → structured risk register
 - `funderProfile.reviewCriteria` (with weights) → prioritize work packages
@@ -580,7 +587,7 @@ Migrate projects, opportunities, and edges to the enhanced schema v2 with eviden
    - Add `techStack`, `differentiators` first (highest ROI for matching)
    - Add `scientificProgram` for Notention, Computronium
    - Add `funderProfile` for top 5 opportunities (DOE, NLnet, Mozilla, NSF, Open Phil)
-   - Add `fitDimensions` + `riskAssessment` for active edges
+   - Add `fitAnalysis` + `riskAssessment` for active edges
 4. **Phase 4: Advanced Views** — Dashboard: differentiators with evidence class badges, edge fit radar charts, automated matching
 
 **Key Schema v2 Fields:**
@@ -589,9 +596,9 @@ Migrate projects, opportunities, and edges to the enhanced schema v2 with eviden
 
 *Opportunities:* `funderProfile` (priorities, reviewCriteria[], eligibility, budgetCategories[], deliverables[], timeline), `strategicFitTags[]`, `applicationTemplate` (sections[], attachments[])
 
-*Edges:* `fitDimensions` (6 dimensions scored 0-1), `riskAssessment[]` (risk, likelihood, impact, mitigation), `workPackages[]` (status, dependencies, order, deliverables, evidenceClass), `milestones[]` (id, name, targetDate, status, dependencies), `submissionHistory[]` (date, from, to, note, version)
+*Edges:* `fitAnalysis` (6 dimensions with assessment, evidenceClass, evidenceRefs, criteriaMet, gaps), `riskAssessment[]` (risk, likelihood, impact, mitigation), `workPackages[]` (status, dependencies, order, deliverables, evidenceClass), `milestones[]` (id, name, targetDate, status, dependencies), `submissionHistory[]` (date, from, to, note, version)
 
-**Enrichment Script:** `bin/enrich-edges.js` — heuristic fitDimensions from strength + justification keywords, milestone generation from workPackages, submissionHistory from progress.
+**Enrichment Script:** `bin/enrich-edges.js` — heuristic fitAnalysis from justification keywords (evidenceClass: hypothesized), milestone generation from workPackages, submissionHistory from progress.
 
 **Backward Compatibility:** All current required fields remain required; all new fields optional; `verify.js` validates structure if present; no breaking changes; add `"schemaVersion": 2` to all data.json files.
 
