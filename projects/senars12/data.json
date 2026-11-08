@@ -14,7 +14,7 @@
     "bounded-cognition"
   ],
   "created": "2026-11-01",
-  "updated": "2026-11-06",
+  "updated": "2026-11-08",
   "schemaVersion": 2,
   "techStack": {
     "languages": [
@@ -89,6 +89,12 @@
       "evidenceClass": "asserted",
       "evidenceRef": "README.md:Agent Notes, gaps in edge data.json",
       "since": "2026-11-06"
+    },
+    {
+      "claim": "Planning update: comprehensive TODO.core.21.md with detailed roadmap for core architecture evolution",
+      "evidenceClass": "measured",
+      "evidenceRef": "TODO.core.21.md",
+      "since": "2026-11-08"
     }
   ],
   "dependsOn": [],

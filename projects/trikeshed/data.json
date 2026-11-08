@@ -13,7 +13,7 @@
     "agent-isolation"
   ],
   "created": "2022-10-02",
-  "updated": "2026-11-06",
+  "updated": "2026-11-08",
   "schemaVersion": 2,
   "techStack": {
     "languages": [
@@ -75,6 +75,48 @@
       "evidenceClass": "observed",
       "evidenceRef": "project_opportunity/trikeshed--nlnet-pet-2027/data.json",
       "since": "2026-11-06"
+    },
+    {
+      "claim": "D3M (Domain 3 Modeling) framework: causal analytical text ingest with structured evidence, checkpoint/continuation protocol",
+      "evidenceClass": "measured",
+      "evidenceRef": "docs/d3m/2026-11-07.md, docs/d3m/evidence/2026-11-07/",
+      "since": "2026-11-08"
+    },
+    {
+      "claim": "CurationIntake & LinkGrab server pipelines: 3-stage conflict resolution with comprehensive test suites",
+      "evidenceClass": "measured",
+      "evidenceRef": "src/jvmMain/kotlin/borg/trikeshed/forge/server/CurationIntake.kt.stage1-3, src/jvmMain/kotlin/borg/trikeshed/forge/server/LinkGrab.kt.stage1-3",
+      "since": "2026-11-08"
+    },
+    {
+      "claim": "MLIR-native executable (mlirMain) for mlnix dialects on macOS — MLIR integration advancing",
+      "evidenceClass": "measured",
+      "evidenceRef": "src/main/kotlin/mlir/",
+      "since": "2026-11-08"
+    },
+    {
+      "claim": "QUIC 1.0 loss recovery (RFC 9002) implementation in SCTP transport",
+      "evidenceClass": "measured",
+      "evidenceRef": "src/main/kotlin/net/quic.kt",
+      "since": "2026-11-08"
+    },
+    {
+      "claim": "CRC32C CPU instruction integration (SSE4.2 x86_64 / CRC extension arm64) for accelerated checksums",
+      "evidenceClass": "measured",
+      "evidenceRef": "CRC32C integration in storage layer",
+      "since": "2026-11-08"
+    },
+    {
+      "claim": "MinGW support added for Windows native compilation",
+      "evidenceClass": "measured",
+      "evidenceRef": "build.gradle.kts, CI configuration",
+      "since": "2026-11-08"
+    },
+    {
+      "claim": "Native LZ4/LZO compression targets for columnar storage",
+      "evidenceClass": "measured",
+      "evidenceRef": "storage compression modules",
+      "since": "2026-11-08"
     }
   ],
   "dependsOn": [],

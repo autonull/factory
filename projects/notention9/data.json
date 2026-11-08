@@ -16,7 +16,7 @@
     "measured-coordination"
   ],
   "created": "2026-10-31",
-  "updated": "2026-11-06",
+  "updated": "2026-11-08",
   "schemaVersion": 2,
   "techStack": {
     "languages": [
@@ -86,6 +86,36 @@
       "evidenceClass": "asserted",
       "evidenceRef": "gaps in edge data.json",
       "since": "2026-11-06"
+    },
+    {
+      "claim": "Full browser support: local-first PWA runs entirely in browser with SQLite/OPFS storage, IndexedDB event store, browser-compatible telemetry journal",
+      "evidenceClass": "measured",
+      "evidenceRef": "@notention/core/src/storage/Storage.browser.ts, @notention/core/src/telemetry/journal.browser.ts, @notention/core/src/ui/ProfileRegistry.browser.ts",
+      "since": "2026-11-08"
+    },
+    {
+      "claim": "Optimizer E2 evaluation harness: intent case runner, calibration, golden gate for prompt evaluation",
+      "evidenceClass": "measured",
+      "evidenceRef": "optimize/src/optimizer/e2CaptureTest.ts, optimize/src/prompts/evaluate.ts, e2-results.json",
+      "since": "2026-11-08"
+    },
+    {
+      "claim": "Ontology audit & patch test infrastructure: automated ontology revision quality gates",
+      "evidenceClass": "measured",
+      "evidenceRef": "optimize/src/ontology/audit.ts, optimize/src/ontology/patchTest.ts",
+      "since": "2026-11-08"
+    },
+    {
+      "claim": "Prompt variant system: parameterized prompt templates with versioned registry for extraction and Gardener",
+      "evidenceClass": "measured",
+      "evidenceRef": "optimize/src/prompts/variants.ts, optimize/src/prompts/cli.ts",
+      "since": "2026-11-08"
+    },
+    {
+      "claim": "Browser polyfill suite: fs, fs.promises, process, url, name for Node API compatibility in browser",
+      "evidenceClass": "measured",
+      "evidenceRef": "ui/public/polyfills/",
+      "since": "2026-11-08"
     }
   ],
   "scientificProgram": {

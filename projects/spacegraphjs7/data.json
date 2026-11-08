@@ -13,7 +13,7 @@
     "self-correcting-ui"
   ],
   "created": "2026-10-31",
-  "updated": "2026-11-06",
+  "updated": "2026-11-08",
   "schemaVersion": 2,
   "techStack": {
     "languages": [
@@ -82,6 +82,12 @@
       "evidenceClass": "measured",
       "evidenceRef": "packages/core/src/interaction.ts",
       "since": "2026-11-06"
+    },
+    {
+      "claim": "ModelAdapter refactor: simplified adapter interface for cleaner host integration",
+      "evidenceClass": "measured",
+      "evidenceRef": "packages/adapter/src/ModelAdapter.ts",
+      "since": "2026-11-08"
     }
   ],
   "dependsOn": [],

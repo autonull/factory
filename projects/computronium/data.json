@@ -13,7 +13,7 @@
     "substrate-native"
   ],
   "created": "2026-10-29",
-  "updated": "2026-11-06",
+  "updated": "2026-11-08",
   "schemaVersion": 2,
   "techStack": {
     "languages": [
@@ -22,7 +22,8 @@
     "frameworks": [
       "PyTorch",
       "JAX",
-      "uv"
+      "uv",
+      "Optuna"
     ],
     "runtime": {
       "python": "3.14"
@@ -75,6 +76,42 @@
       "evidenceClass": "asserted",
       "evidenceRef": "README.md:Agent Notes",
       "since": "2026-11-06"
+    },
+    {
+      "claim": "Experiment monitoring alerts: automated anomaly detection for training runs",
+      "evidenceClass": "measured",
+      "evidenceRef": "experiment/monitoring/alerts.py",
+      "since": "2026-11-08"
+    },
+    {
+      "claim": "Experiment validation generation: synthetic data generation for validation pipelines",
+      "evidenceClass": "measured",
+      "evidenceRef": "experiment/validation/generate.py",
+      "since": "2026-11-08"
+    },
+    {
+      "claim": "Wave experiment module: multi-stage campaigns with Pareto promotion and credit assignment",
+      "evidenceClass": "measured",
+      "evidenceRef": "experiment/wave.py",
+      "since": "2026-11-08"
+    },
+    {
+      "claim": "Gate calibration specification: formal calibration protocols for substrate gates",
+      "evidenceClass": "measured",
+      "evidenceRef": "docs/specs/gate_calibration.md",
+      "since": "2026-11-08"
+    },
+    {
+      "claim": "Handover guide for collaborative research: onboarding and knowledge transfer protocol",
+      "evidenceClass": "measured",
+      "evidenceRef": "docs/HANDOVER_GUIDE.md",
+      "since": "2026-11-08"
+    },
+    {
+      "claim": "Generated compatibility matrices: credit/update, geometry/dynamics, substrate/dynamics, availability predicates",
+      "evidenceClass": "measured",
+      "evidenceRef": "docs/generated/*.json",
+      "since": "2026-11-08"
     }
   ],
   "scientificProgram": {
