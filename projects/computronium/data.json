@@ -13,7 +13,7 @@
     "substrate-native"
   ],
   "created": "2026-10-29",
-  "updated": "2026-11-08",
+  "updated": "2026-11-10",
   "schemaVersion": 2,
   "techStack": {
     "languages": [
@@ -112,6 +112,30 @@
       "evidenceClass": "measured",
       "evidenceRef": "docs/generated/*.json",
       "since": "2026-11-08"
+    },
+    {
+      "claim": "RLSystemTrainer and GraphSystemTrainer: dedicated trainers for Track B1/B2 (RL and graph classification)",
+      "evidenceClass": "measured",
+      "evidenceRef": "core/system_trainer/rl_trainer.py, core/system_trainer/graph_trainer.py",
+      "since": "2026-11-10"
+    },
+    {
+      "claim": "Unified experiment engine: single canonical entry point (survey_cli.py) with sequential execution path",
+      "evidenceClass": "measured",
+      "evidenceRef": "experiment/survey_cli.py, experiment/wave.py",
+      "since": "2026-11-10"
+    },
+    {
+      "claim": "Graph classification & CausalTransformer vision support: PHASE 1 & 2 complete for vision-enabled substrates",
+      "evidenceClass": "measured",
+      "evidenceRef": "TODO87.md, computronium/domains/graph.py, computronium/domains/rl.py",
+      "since": "2026-11-10"
+    },
+    {
+      "claim": "PHASE 3 baselines complete: fvcore dependency removed, full baseline suite operational",
+      "evidenceClass": "measured",
+      "evidenceRef": "TODO87.md",
+      "since": "2026-11-10"
     }
   ],
   "scientificProgram": {

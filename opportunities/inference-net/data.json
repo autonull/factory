@@ -1,0 +1,66 @@
+{
+  "id": "inference-net",
+  "name": "Inference.net Research Credits",
+  "source": "Inference.net",
+  "funder": "Inference.net",
+  "deadline": "rolling",
+  "status": "discovered",
+  "amount": 10000,
+  "currency": "USD",
+  "url": "https://inference.net/research",
+  "created": "2026-11-15",
+  "updated": "2026-11-15",
+  "schemaVersion": 2,
+  "fundingType": "compute",
+  "computeAllocation": {
+    "type": "inference-tokens",
+    "provider": "inference.net",
+    "quantity": 500000000,
+    "unit": "tokens",
+    "modelAccess": ["llama-3-8b", "llama-3-70b", "mixtral-8x7b", "qwen2-72b", "bge-large-en"],
+    "durationMonths": 6,
+    "region": "global",
+    "restrictions": ["inference-only", "case-study-required", "no-training"]
+  },
+  "profile": {
+    "priorities": ["llm-inference", "rag-systems", "agentic-workflows", "structured-output", "high-throughput", "low-latency"],
+    "reviewCriteria": [
+      { "criterion": "Inference workload scale and novelty", "weight": 0.35 },
+      { "criterion": "Optimization approach (caching, routing, speculation)", "weight": 0.3 },
+      { "criterion": "Technical case study quality", "weight": 0.2 },
+      { "criterion": "Team production inference experience", "weight": 0.15 }
+    ],
+    "eligibility": {
+      "entityRequired": false,
+      "individualsAllowed": true,
+      "countries": ["global"],
+      "licenseRequirement": "OSI-approved"
+    },
+    "budgetCategories": [
+      { "category": "Inference/API Credits", "maxPercent": 100, "required": true }
+    ],
+    "deliverables": [
+      { "type": "Code", "required": true, "description": "Inference pipeline, router, cache, evaluator" },
+      { "type": "Documentation", "required": true, "description": "Technical blog post / case study (mandatory)" },
+      { "type": "Final report", "required": true, "description": "Benchmarks vs alternatives, cost analysis" }
+    ],
+    "timeline": {
+      "reviewPeriodDays": 21,
+      "contractToStartDays": 7,
+      "reportingCadence": "monthly",
+      "maxDurationMonths": 12
+    }
+  },
+  "strategicFitTags": ["llm-inference", "rag", "agents", "structured-output", "speculative-decoding", "cascade-routing", "semantic-caching", "high-throughput"],
+  "applicationTemplate": {
+    "sections": [
+      { "name": "Inference Workload Description", "maxWords": 500, "required": true },
+      { "name": "Scale Targets", "maxWords": 500, "required": true, "description": "req/day, tokens/req, latency p50/p99, concurrency" },
+      { "name": "Optimization Strategy", "maxWords": 1000, "required": true },
+      { "name": "Model Requirements", "maxWords": 300, "required": true },
+      { "name": "Case Study Commitment", "maxWords": 300, "required": true },
+      { "name": "Team Experience", "maxWords": 500, "required": true }
+    ],
+    "attachments": ["architecture-diagram", "prior-inference-work", "github-repo"]
+  }
+}

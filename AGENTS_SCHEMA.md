@@ -82,11 +82,17 @@ Complete field reference for all three entity types.
 | `source` | string | Source organization name |
 | `deadline` | date \| "rolling" | YYYY-MM-DD or "rolling" |
 | `status` | enum | `discovered` \| `drafting` \| `submitted` \| `awaiting` \| `won` \| `lost` |
-| `amount` | number | Total award/contract amount |
+| `amount` | number | Total award/contract amount (cash value; for pure compute grants, use estimated USD value) |
 | `currency` | string | `USD` \| `EUR` \| etc. |
 | `url` | string | Opportunity URL |
 | `created` | date | YYYY-MM-DD |
 | `updated` | date | YYYY-MM-DD (update on every change) |
+
+### Optional — Funding Type & Compute Allocation
+| Field | Type | Values |
+|-------|------|--------|
+| `fundingType` | enum | `cash` \| `compute` \| `hybrid` (default: `cash`) |
+| `computeAllocation` | object | Required when `fundingType` is `compute` or `hybrid`; see Compute Allocation schema below |
 
 ### Optional — Schema Version
 | Field | Type | Note |
@@ -114,14 +120,18 @@ Complete field reference for all three entity types.
   "budgetCategories": [
     { "category": "Personnel", "maxPercent": 70, "required": true },
     { "category": "Travel", "maxPercent": 10 },
-    "category": "Equipment", "maxPercent": 15 },
-    { "category": "Subcontracting", "maxPercent": 30 }
+    { "category": "Equipment", "maxPercent": 15 },
+    { "category": "Subcontracting", "maxPercent": 30 },
+    { "category": "Compute (GPU/CPU)", "maxPercent": 100, "required": false },
+    { "category": "Inference/API Credits", "maxPercent": 100, "required": false }
   ],
   "deliverables": [
     { "type": "Code", "required": true, "description": "Open source, MIT/BSD/Apache" },
     { "type": "Documentation", "required": true },
     { "type": "Standards proposal", "required": false, "description": "NIP, IETF draft" },
-    { "type": "Final report", "required": true }
+    { "type": "Final report", "required": true },
+    { "type": "Model artifacts", "required": false, "description": "Trained models, weights, checkpoints" },
+    { "type": "Compute utilization report", "required": false, "description": "GPU hours used, tokens consumed, cost equivalence" }
   ],
   "timeline": {
     "reviewPeriodDays": 90,
@@ -137,6 +147,29 @@ Complete field reference for all three entity types.
 |-------|------|---------|
 | `strategicFitTags` | string[] | Matching tags for automated/project-assisted matching |
 
+### Compute Allocation Schema (when `fundingType` is `compute` or `hybrid`)
+```json
+"computeAllocation": {
+  "type": "gpu-hours",                    // gpu-hours | cpu-hours | inference-tokens | api-credits | hosted-cluster
+  "provider": "fal.ai",                   // Provider name (fal, huggingface, inference.net, openmined, swiss-ai, etc.)
+  "quantity": 10000,                        // Numeric amount
+  "unit": "H100-hours",                   // H100-hours | A100-hours | GPU-hours | CPU-hours | tokens | USD-equivalent
+  "modelAccess": ["llama-3-70b", "mixtral-8x7b"],  // For inference-token grants: list of models
+  "durationMonths": 12,                     // Access duration
+  "region": "us-east",                      // Optional: geographic constraint (eu, us, global)
+  "restrictions": ["research-only", "no-commercial"]  // Usage restrictions
+}
+```
+
+**Compute Allocation Type Values:**
+| Type | Description | Typical Unit |
+|------|-------------|--------------|
+| `gpu-hours` | Raw GPU compute time | `H100-hours`, `A100-hours`, `GPU-hours` |
+| `cpu-hours` | CPU compute time | `CPU-hours` |
+| `inference-tokens` | LLM inference token allocation | `tokens` (input+output) |
+| `api-credits` | Platform API credits (USD-equivalent) | `USD-equivalent` |
+| `hosted-cluster` | Managed cluster access (K8s, Slurm) | `GPU-hours`, `node-months` |
+
 ### Optional — Submission Template
 ```json
 "submissionTemplate": {
@@ -148,9 +181,11 @@ Complete field reference for all three entity types.
     { "name": "Budget", "format": "itemized-personnel", "required": true },
     { "name": "Sustainability Plan", "maxWords": 1000, "required": true },
     { "name": "Team CVs", "required": true },
-    { "name": "GDPR Compliance", "required": true }
+    { "name": "GDPR Compliance", "required": true },
+    { "name": "Compute Plan", "maxWords": 1000, "required": false, "description": "Required for compute/hybrid grants: GPU needs, model access, utilization strategy" },
+    { "name": "Data & Model Governance", "maxWords": 1000, "required": false, "description": "Required for compute grants: data privacy, model licensing, output ownership" }
   ],
-  "attachments": ["letters-of-support", "entity-registration", "cla"]
+  "attachments": ["letters-of-support", "entity-registration", "cla", "compute-quote", "data-license"]
 }
 ```
 

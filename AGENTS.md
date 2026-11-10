@@ -127,6 +127,8 @@ Each entity has exactly two files: `README.md` (narrative) + `data.json` (machin
   "created": "2026-11-01",
   "updated": "2026-11-06",
   "schemaVersion": 2,
+  "fundingType": "cash",          // cash | compute | hybrid
+  "computeAllocation": null,      // Required for compute/hybrid; see below
   "profile": {
     "priorities": ["privacy", "open-standards", ...],
     "reviewCriteria": [{ "criterion": "Technical merit", "weight": 0.3 }, ...],
@@ -142,6 +144,20 @@ Each entity has exactly two files: `README.md` (narrative) + `data.json` (machin
   }
 }
 ```
+
+**Compute Allocation** (required when `fundingType` is `compute` or `hybrid`):
+
+```json
+"computeAllocation": {
+  "type": "gpu-hours",           // gpu-hours | cpu-hours | inference-tokens | api-credits | hosted-cluster
+  "provider": "fal.ai",          // Provider name
+  "quantity": 10000,               // Numeric amount
+  "unit": "H100-hours",          // H100-hours | A100-hours | GPU-hours | CPU-hours | tokens | USD-equivalent
+  "modelAccess": ["llama-3-70b", "mixtral-8x7b"],  // For inference-token grants
+  "durationMonths": 12,            // Access duration
+  "region": "us-east",             // Optional: geographic constraint
+  "restrictions": ["research-only", "no-commercial"]
+}
 
 ### Edge (`project_opportunity/<project>--<opportunity>/data.json`)
 

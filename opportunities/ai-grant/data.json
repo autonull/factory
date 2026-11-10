@@ -1,0 +1,70 @@
+{
+  "id": "ai-grant",
+  "name": "AI Grant",
+  "source": "AI Grant (Nat Friedman & Daniel Gross)",
+  "funder": "AI Grant",
+  "deadline": "2027-01-15",
+  "status": "discovered",
+  "amount": 250000,
+  "currency": "USD",
+  "url": "https://aigrant.org/",
+  "created": "2026-11-15",
+  "updated": "2026-11-15",
+  "schemaVersion": 2,
+  "fundingType": "hybrid",
+  "computeAllocation": {
+    "type": "api-credits",
+    "provider": "azure",
+    "quantity": 100000,
+    "unit": "USD-equivalent",
+    "modelAccess": ["gpt-4", "gpt-4o", "llama-3-70b", "custom"],
+    "durationMonths": 6,
+    "region": "global",
+    "restrictions": ["research-use", "cohort-participation"]
+  },
+  "profile": {
+    "priorities": ["ai-safety", "alignment", "foundational-research", "high-risk-high-reward", "interpretability"],
+    "reviewCriteria": [
+      { "criterion": "Ambition and novelty of research hypothesis", "weight": 0.4 },
+      { "criterion": "Researcher credibility and track record", "weight": 0.3 },
+      { "criterion": "Feasibility and compute plan", "weight": 0.2 },
+      { "criterion": "Potential for field impact", "weight": 0.1 }
+    ],
+    "eligibility": {
+      "entityRequired": false,
+      "individualsAllowed": true,
+      "countries": ["global"],
+      "licenseRequirement": "OSI-approved"
+    },
+    "budgetCategories": [
+      { "category": "Personnel", "maxPercent": 60, "required": true },
+      { "category": "Compute (GPU/CPU)", "maxPercent": 40, "required": false },
+      { "category": "Travel", "maxPercent": 10, "required": false },
+      { "category": "Equipment", "maxPercent": 10, "required": false }
+    ],
+    "deliverables": [
+      { "type": "Code", "required": true, "description": "Open source research artifacts" },
+      { "type": "Model artifacts", "required": false, "description": "If applicable" },
+      { "type": "Final report", "required": true, "description": "Paper + blog post + demo day presentation" },
+      { "type": "Compute utilization report", "required": true, "description": "Cloud credits usage" }
+    ],
+    "timeline": {
+      "reviewPeriodDays": 60,
+      "contractToStartDays": 30,
+      "reportingCadence": "monthly",
+      "maxDurationMonths": 6
+    }
+  },
+  "strategicFitTags": ["ai-safety", "alignment", "interpretability", "foundational-ml", "high-risk-research", "azure-compute", "cohort-based"],
+  "applicationTemplate": {
+    "sections": [
+      { "name": "Research Hypothesis", "maxWords": 500, "required": true },
+      { "name": "Technical Approach", "maxWords": 2000, "required": true },
+      { "name": "Compute Plan", "maxWords": 1000, "required": true, "description": "Cloud partner credits, local infra, scaling strategy" },
+      { "name": "Team Biosketches", "maxWords": 500, "required": true },
+      { "name": "Risk Mitigation", "maxWords": 500, "required": true },
+      { "name": "Cohort Engagement Commitment", "maxWords": 300, "required": true }
+    ],
+    "attachments": ["prior-publications", "github-profile", "compute-quote"]
+  }
+}

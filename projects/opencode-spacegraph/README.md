@@ -26,4 +26,4 @@ SpaceGraphJS-integrated fork of OpenCode — open-source AI coding agent where e
 4. What changed after the failing test? (`search` + `forwardChain`)
 5. Where did the agent retry/change direction? (`retry`/`error` kind filter)
 
-**Stop rule**: If the graph does not beat the transcript on the five tasks, stop feature work, publish the finding, keep the library as the deliverable.
+**Stop rule**: If the graph does not beat the transcript on the five tasks, stop feature work, publish the finding, keep the library as the deliverable.- 2026-11-10: Verified repo up to date (origin/dev). No new commits since 2026-11-06. SpaceGraph integration stable on CONTRACT_VERSION=3.

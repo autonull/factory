@@ -1,0 +1,63 @@
+{
+  "id": "floss-fund",
+  "name": "FLOSS/fund / FOSS Sustainability Grant",
+  "source": "FLOSS/fund (or similar FOSS funder)",
+  "funder": "FLOSS/fund",
+  "deadline": "rolling",
+  "status": "discovered",
+  "amount": 50000,
+  "currency": "USD",
+  "url": "https://floss.fund/",
+  "created": "2026-11-15",
+  "updated": "2026-11-15",
+  "schemaVersion": 2,
+  "fundingType": "cash",
+  "computeAllocation": null,
+  "profile": {
+    "priorities": ["oss-sustainability", "maintainer-support", "critical-infrastructure", "security", "community-health", "diversity"],
+    "reviewCriteria": [
+      { "criterion": "Project criticality and adoption", "weight": 0.3 },
+      { "criterion": "Sustainability gap and maintainer need", "weight": 0.3 },
+      { "criterion": "Governance transparency and fiscal host", "weight": 0.2 },
+      { "criterion": "Impact metrics and diversification plan", "weight": 0.2 }
+    ],
+    "eligibility": {
+      "entityRequired": false,
+      "individualsAllowed": true,
+      "countries": ["global"],
+      "licenseRequirement": "OSI-approved"
+    },
+    "budgetCategories": [
+      { "category": "Personnel", "maxPercent": 80, "required": true },
+      { "category": "Compute (GPU/CPU)", "maxPercent": 15, "required": false },
+      { "category": "Travel", "maxPercent": 10, "required": false },
+      { "category": "Equipment", "maxPercent": 10, "required": false },
+      { "category": "Security Audit", "maxPercent": 20, "required": false },
+      { "category": "Documentation", "maxPercent": 10, "required": false }
+    ],
+    "deliverables": [
+      { "type": "Code", "required": true, "description": "Maintained releases, security fixes" },
+      { "type": "Documentation", "required": true, "description": "Improved docs, contributor guides" },
+      { "type": "Final report", "required": true, "description": "Sustainability metrics, financial transparency" }
+    ],
+    "timeline": {
+      "reviewPeriodDays": 45,
+      "contractToStartDays": 30,
+      "reportingCadence": "quarterly",
+      "maxDurationMonths": 18
+    }
+  },
+  "strategicFitTags": ["oss-sustainability", "maintainer-funding", "critical-infrastructure", "security-audit", "community-building", "fiscal-host", "open-collective"],
+  "applicationTemplate": {
+    "sections": [
+      { "name": "Project Impact & Criticality", "maxWords": 800, "required": true },
+      { "name": "Sustainability Challenges", "maxWords": 800, "required": true },
+      { "name": "Governance & Fiscal Host", "maxWords": 500, "required": true },
+      { "name": "Budget Breakdown", "maxWords": 800, "required": true, "description": "Maintainer stipends, CI/CD, security, docs, community" },
+      { "name": "Success Metrics", "maxWords": 500, "required": true },
+      { "name": "Long-term Diversification", "maxWords": 500, "required": true },
+      { "name": "Team & Maintainer Bios", "maxWords": 500, "required": true }
+    ],
+    "attachments": ["adoption-metrics", "governance-docs", "fiscal-host-agreement", "maintainer-letters", "security-audit-scope"]
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "id": "openmined",
+  "name": "OpenMined Research Credits",
+  "source": "OpenMined (PySyft)",
+  "funder": "OpenMined",
+  "deadline": "rolling",
+  "status": "discovered",
+  "amount": 25000,
+  "currency": "USD",
+  "url": "https://openmined.org/research-credits/",
+  "created": "2026-11-15",
+  "updated": "2026-11-15",
+  "schemaVersion": 2,
+  "fundingType": "hybrid",
+  "computeAllocation": {
+    "type": "hosted-cluster",
+    "provider": "openmined",
+    "quantity": 1000,
+    "unit": "GPU-hours",
+    "modelAccess": ["pysyft-fl", "dp-sgd", "smpc-inference"],
+    "durationMonths": 12,
+    "region": "global",
+    "restrictions": ["privacy-preserving-workloads", "open-publication", "pysyft-contributions"]
+  },
+  "profile": {
+    "priorities": ["federated-learning", "differential-privacy", "secure-multi-party-computation", "encrypted-inference", "data-governance", "pysyft"],
+    "reviewCriteria": [
+      { "criterion": "Privacy-preserving AI novelty", "weight": 0.35 },
+      { "criterion": "PySyft integration and contribution", "weight": 0.25 },
+      { "criterion": "Privacy-utility evaluation rigor", "weight": 0.25 },
+      { "criterion": "Team FL/DP/crypto track record", "weight": 0.15 }
+    ],
+    "eligibility": {
+      "entityRequired": false,
+      "individualsAllowed": true,
+      "countries": ["global"],
+      "licenseRequirement": "OSI-approved"
+    },
+    "budgetCategories": [
+      { "category": "Compute (GPU/CPU)", "maxPercent": 70, "required": true },
+      { "category": "Personnel", "maxPercent": 50, "required": false },
+      { "category": "Travel", "maxPercent": 10, "required": false }
+    ],
+    "deliverables": [
+      { "type": "Code", "required": true, "description": "PySyft-compatible, open source" },
+      { "type": "Model artifacts", "required": false, "description": "Privacy-audited models" },
+      { "type": "Documentation", "required": true, "description": "Tutorial, PySyft PRs, benchmark suite" },
+      { "type": "Final report", "required": true, "description": "Paper (PETS/CCS/NeurIPS Privacy) + blog" }
+    ],
+    "timeline": {
+      "reviewPeriodDays": 30,
+      "contractToStartDays": 14,
+      "reportingCadence": "quarterly",
+      "maxDurationMonths": 18
+    }
+  },
+  "strategicFitTags": ["federated-learning", "differential-privacy", "smpc", "encrypted-inference", "pysyft", "privacy-preserving-ai", "data-governance"],
+  "applicationTemplate": {
+    "sections": [
+      { "name": "Privacy Research Focus", "maxWords": 500, "required": true },
+      { "name": "PySyft Integration Plan", "maxWords": 1000, "required": true },
+      { "name": "Compute Plan", "maxWords": 800, "required": true, "description": "FL rounds, DP accounting, SMPC, node distribution" },
+      { "name": "Evaluation Methodology", "maxWords": 800, "required": true },
+      { "name": "Team & Prior Work", "maxWords": 500, "required": true },
+      { "name": "Open Science Commitment", "maxWords": 300, "required": true }
+    ],
+    "attachments": ["pysyft-contributions", "privacy-publications", "github-repo"]
+  }
+}

@@ -16,7 +16,7 @@
     "measured-coordination"
   ],
   "created": "2026-10-31",
-  "updated": "2026-11-08",
+  "updated": "2026-11-10",
   "schemaVersion": 2,
   "techStack": {
     "languages": [
@@ -116,6 +116,36 @@
       "evidenceClass": "measured",
       "evidenceRef": "ui/public/polyfills/",
       "since": "2026-11-08"
+    },
+    {
+      "claim": "NoteDocument schema, adapters, and round-trip tests: structured note representation with validated serialization (E15.1 complete)",
+      "evidenceClass": "measured",
+      "evidenceRef": "core/src/notes/noteDocumentAdapter.ts, core/src/notes/noteDocumentAdapter.test.ts, doc/decisions/012-note-document.md",
+      "since": "2026-11-10"
+    },
+    {
+      "claim": "Chip UX on structured model: interactive property chips for note properties with extraction review flow (E15.2 complete)",
+      "evidenceClass": "measured",
+      "evidenceRef": "core/src/notes/notes.ts, ui/src/components/editor/",
+      "since": "2026-11-10"
+    },
+    {
+      "claim": "Tiptap 3.x editor engine decision confirmed: staying with Tiptap 3.x for structured editing (E15.3 complete)",
+      "evidenceClass": "measured",
+      "evidenceRef": "doc/decisions/013-editor-engine.md, agent/package.json, cli/package.json",
+      "since": "2026-11-10"
+    },
+    {
+      "claim": "P2 Runtime Fixes complete: all dev-mode runtime blockers resolved, E2 experiment unblocked",
+      "evidenceClass": "measured",
+      "evidenceRef": "TODO.16.md, core/src/index.browser.ts, core/src/ui/profileDefaults.ts",
+      "since": "2026-11-10"
+    },
+    {
+      "claim": "E2.6 capture-flow A/B experiment executed: null verdict on autoFocus/placeholder/initialOp variants",
+      "evidenceClass": "measured",
+      "evidenceRef": "optimize/src/optimizer/e2CaptureTest.ts, e2-results.json",
+      "since": "2026-11-10"
     }
   ],
   "scientificProgram": {

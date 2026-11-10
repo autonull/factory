@@ -183,6 +183,127 @@ const FUNDER_CHECKLISTS = {
       'Tech-to-market plan (licensing, startup, partnership)',
     ],
   },
+  'fal': {
+    name: 'fal.ai Research Grants',
+    required: [
+      'Generative AI research focus (video, audio, image, multimodal)',
+      'Compute plan: GPU hours, model targets, training/fine-tuning strategy',
+      'Open publication commitment (paper, blog, model release)',
+      'fal.ai platform integration plan',
+      'fal.ai attribution in all outputs (mandatory)',
+      'Team: ML engineering experience, generative AI track record',
+      'Risk assessment: convergence, quota, platform integration',
+    ],
+    niceToHave: [
+      'Prior fal.ai model usage or API integration',
+      'Hugging Face Hub model release plan',
+      'Real-time inference optimization (TensorRT, compilation)',
+      'Community demo / Space on fal.ai',
+    ],
+  },
+  'ai-grant': {
+    name: 'AI Grant',
+    required: [
+      'Ambitious, falsifiable research hypothesis (high-risk/high-reward)',
+      'Researcher credibility: top-tier publications, open-source impact',
+      'Compute plan: cloud partner credits (Azure/GCP/Lambda) + cash budget',
+      'Cohort engagement commitment (peer review, demo day, monthly updates)',
+      'Publication plan (NeurIPS/ICML/ICLR + arxiv)',
+      'Risk mitigation: early falsification experiments, fallback approaches',
+    ],
+    niceToHave: [
+      'Preliminary results / scaling law validation',
+      'Unique research angle (safety, alignment, novel architecture)',
+      'Multi-cloud orchestration capability (SkyPilot, Run:AI)',
+      'Follow-on funding pathway identified',
+    ],
+  },
+  'huggingface': {
+    name: 'Hugging Face GPU Grants',
+    required: [
+      'Open-source ML project: models, datasets, tools, or Spaces demos',
+      'HF ecosystem integration: transformers, accelerate, peft, Hub, Spaces',
+      'Compute plan: Spaces (shared) + Inference Endpoints (dedicated) hours',
+      'All outputs on HF Hub: models, datasets, code, Spaces (public)',
+      'Community value: tutorials, blog posts, reproducible benchmarks',
+      'Team: OSS contributions, HF Hub presence, transformers experience',
+    ],
+    niceToHave: [
+      'Existing models/datasets/spaces on HF Hub',
+      'PRs to transformers/peft/datasets/trl',
+      'Creative Space demo for community engagement',
+      'Multilingual / accessibility focus',
+    ],
+  },
+  'inference-net': {
+    name: 'Inference.net',
+    required: [
+      'Inference-heavy workload: RAG, agents, batch, real-time, structured output',
+      'Scale targets: requests/day, tokens/request, latency (p50/p99), concurrency',
+      'Optimization plan: cascade routing, speculative decoding, semantic caching',
+      'Model requirements from Inference.net catalog (or custom deploy path)',
+      'Technical case study / blog post commitment (mandatory)',
+      'Usage monitoring: credit burn rate, latency percentiles, cache hit rates',
+    ],
+    niceToHave: [
+      'Production inference system experience (vLLM, TGI, Triton)',
+      'Open-source inference utilities (router, cache, evaluator)',
+      'Multi-provider abstraction for fallback',
+      'Benchmark suite vs. self-hosted / other APIs',
+    ],
+  },
+  'openmined': {
+    name: 'OpenMined Research Credits',
+    required: [
+      'Privacy-preserving AI focus: FL, DP, SMPC, encrypted inference, data governance',
+      'PySyft integration: core library, domain nodes, grid network',
+      'Privacy-utility evaluation plan: ε/δ tracking, baselines, scaling tests',
+      'Open publication (privacy-safe) + PySyft PRs / tutorials',
+      'Team: FL/DP/crypto publications, PySyft contributions',
+      'Compute plan: distributed FL training, privacy accounting, secure aggregation',
+    ],
+    niceToHave: [
+      'Real-world deployment partner (medical, financial, cross-silo)',
+      'Novel FL algorithm / privacy-utility improvement',
+      'OpenMined community engagement (Slack, calls, sprints)',
+      'Synthetic data benchmarks for reproducibility',
+    ],
+  },
+  'swiss-ai': {
+    name: 'Swiss AI / Alps (CSCS)',
+    required: [
+      'Swiss institutional affiliation or formal collaboration (MANDATORY)',
+      'Large-scale compute need: LLM pre-training, scientific AI, multilingual models',
+      'HPC readiness: Slurm, containers (Apptainer), 3D parallelism, checkpointing',
+      'Swiss relevance: languages (DE/FR/IT/RM), data, climate, health, national priority',
+      'Open science commitment: Apache-2.0 model, upstream code contributions',
+      'Team: HPC/ML publications, scaling experience, CSCS/ETH/EPFL connections',
+      'Allocation phases: scaling tests → pilot → production → fine-tuning/eval',
+    ],
+    niceToHave: [
+      'Preliminary scaling results at 64-128 nodes',
+      'Swiss/EU compliant data sources with clear licensing',
+      'Domain expert collaboration (linguistics, climate science, healthcare)',
+      'Follow-on allocation pathway (LUMI, Leonardo, EuroHPC, SNF Sinergia)',
+    ],
+  },
+  'floss-fund': {
+    name: 'FLOSS/fund / FOSS Sustainability Grants',
+    required: [
+      'Mature OSS project: adoption metrics (stars, downloads, dependents, bus factor)',
+      'Sustainability gap: maintainer burnout, infrastructure debt, security backlog',
+      'Governance: transparent, documented, fiscal host (Open Collective, Conservancy)',
+      'Budget: maintainer stipends (60-80%), CI/CD, security audit, docs, community',
+      'Success metrics: issue/PR response, release cadence, contributor growth',
+      'Diversification plan: sponsorships, enterprise support, consulting, follow-on grants',
+    ],
+    niceToHave: [
+      'Critical infrastructure status (libraries.io dependents, deps.dev score)',
+      'Diversity: contributor demographics, geographic distribution',
+      'Security audit completed or scheduled',
+      'Foundation membership pathway (CNCF, LF, PSF, etc.)',
+    ],
+  },
 };
 
 function detectFunder(edge) {
@@ -190,13 +311,18 @@ function detectFunder(edge) {
   if (!oppData) return null;
   
   const funder = (oppData.funder || '').toLowerCase();
-  if (funder.includes('nlnet')) return 'nlnet';
-  if (funder.includes('mozilla')) return 'mozilla';
-  if (funder.includes('national science') || funder.includes('nsf')) return 'nsf-sbir';
-  if (funder.includes('ngi') || funder.includes('eu ngi')) return 'ngi-zero';
-  if (funder.includes('open phil')) return 'openphil';
-  if (funder.includes('sloan')) return 'sloan';
-  if (funder.includes('energy') || funder.includes('doe')) return 'doe';
+  const name = (oppData.name || '').toLowerCase();
+  const source = (oppData.source || '').toLowerCase();
+  const all = `${funder} ${name} ${source}`;
+  
+  if (all.includes('nlnet')) return 'nlnet';
+  if (all.includes('mozilla')) return 'mozilla';
+  if (all.includes('national science') || all.includes('nsf')) return 'nsf-sbir';
+  if (all.includes('ngi') || all.includes('eu ngi')) return 'ngi-zero';
+  if (all.includes('open phil')) return 'openphil';
+  if (all.includes('sloan')) return 'sloan';
+  if (all.includes('energy') || all.includes('doe')) return 'doe';
+  if (all.includes('climate change ai') || all.includes('ccai')) return 'climate-change-ai';
   return null;
 }
 

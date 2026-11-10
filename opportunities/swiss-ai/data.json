@@ -1,0 +1,71 @@
+{
+  "id": "swiss-ai",
+  "name": "Swiss AI / Alps (CSCS) Allocation",
+  "source": "Swiss National Supercomputing Centre (CSCS)",
+  "funder": "CSCS / Swiss AI",
+  "deadline": "2027-03-31",
+  "status": "discovered",
+  "amount": 5000000,
+  "currency": "CHF",
+  "url": "https://www.cscs.ch/computers/alps/",
+  "created": "2026-11-15",
+  "updated": "2026-11-15",
+  "schemaVersion": 2,
+  "fundingType": "compute",
+  "computeAllocation": {
+    "type": "hosted-cluster",
+    "provider": "cscs",
+    "quantity": 500000,
+    "unit": "node-hours",
+    "modelAccess": ["h100-4x-80gb", "gh200-4x"],
+    "durationMonths": 24,
+    "region": "ch",
+    "restrictions": ["swiss-affiliation-mandatory", "open-science", "cscs-acknowledgment", "national-priority-alignment"]
+  },
+  "profile": {
+    "priorities": ["llm-pre-training", "scientific-ai", "multilingual-models", "climate-ai", "health-ai", "national-priority", "hpc-scaling"],
+    "reviewCriteria": [
+      { "criterion": "Scientific merit and national relevance", "weight": 0.35 },
+      { "criterion": "HPC readiness and scaling feasibility", "weight": 0.3 },
+      { "criterion": "Swiss collaboration and data compliance", "weight": 0.2 },
+      { "criterion": "Open science commitment", "weight": 0.15 }
+    ],
+    "eligibility": {
+      "entityRequired": true,
+      "euEntityPreferred": false,
+      "swissAffiliationRequired": true,
+      "individualsAllowed": false,
+      "countries": ["CH", "EU-collaboration"],
+      "licenseRequirement": "Apache-2.0 preferred"
+    },
+    "budgetCategories": [
+      { "category": "Compute (GPU/CPU)", "maxPercent": 100, "required": true }
+    ],
+    "deliverables": [
+      { "type": "Code", "required": true, "description": "Training code, upstream to Megatron/NeMo/AxLearn" },
+      { "type": "Model artifacts", "required": true, "description": "Open weights on HF Hub / CSCS repository" },
+      { "type": "Documentation", "required": true, "description": "Scaling laws, architecture, data processing" },
+      { "type": "Final report", "required": true, "description": "Papers (3+), CSCS acknowledgment" }
+    ],
+    "timeline": {
+      "reviewPeriodDays": 90,
+      "contractToStartDays": 60,
+      "reportingCadence": "quarterly",
+      "maxDurationMonths": 36
+    }
+  },
+  "strategicFitTags": ["llm-pre-training", "hpc", "alps-supercomputer", "h100", "gh200", "multilingual", "swiss-languages", "scientific-ai", "climate-ai", "national-priority", "3d-parallelism"],
+  "applicationTemplate": {
+    "sections": [
+      { "name": "Scientific Case", "maxWords": 1500, "required": true },
+      { "name": "Swiss Relevance & Collaboration", "maxWords": 800, "required": true },
+      { "name": "Technical Approach & HPC Readiness", "maxWords": 2000, "required": true },
+      { "name": "Compute Plan", "maxWords": 1000, "required": true, "description": "Phases: scaling tests → pilot → production → fine-tuning, node-hours" },
+      { "name": "Data Strategy", "maxWords": 800, "required": true, "description": "Sources, licensing, Swiss/EU compliance, preprocessing" },
+      { "name": "Team & Swiss Partnerships", "maxWords": 800, "required": true },
+      { "name": "Open Science & Dissemination", "maxWords": 500, "required": true },
+      { "name": "Risk Assessment", "maxWords": 500, "required": true }
+    ],
+    "attachments": ["swiss-affiliation-letters", "collaboration-agreements", "hpc-experience", "data-licenses", "preliminary-scaling-results"]
+  }
+}

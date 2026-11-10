@@ -12,6 +12,7 @@ NixOS configurations, nixpkgs derivations, CI pipelines, and runtime telemetry a
 - 2026-11-06: Extension architecture admits 14 capabilities by design (disjunction, well-founded negation, existentials, congruence closure, aggregates, soft rules/MaxSAT, temporal logic, etc.) — each an independent module behind a flag, never touching eval path unless enabled.
 - 2026-11-06: Strong alignment with NLnet PET (local-first, data sovereignty, policy-as-code), NGI Zero (decentralized data fusion, local-first architecture), Mozilla OSS (community health, supply chain security), Sloan Foundation (software sustainability), Open Philanthropy (AI safety via policy enforcement).
 - 2026-11-06: Key technical assets: SUO-KIF parser, SUMO ontology with equivalence union-find, declaration-driven rule synthesis (166 rules from SUMO's own declarations), stratifier (349 neg-cycle rejections with reasons), naive engine (~1.1s on 286 rules), proof certificate export + zero-shared-code checker, policy gate with relaxation menu.
+- 2026-11-10: Verified repo up to date (origin/master). No new commits since 2026-11-06. V3 policy gate with proof-of-violation and relaxation menu remains the shipping milestone.
 
 ## Architecture (from docs/readme/40-architecture.md)
 

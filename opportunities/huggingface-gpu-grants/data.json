@@ -1,0 +1,66 @@
+{
+  "id": "huggingface-gpu-grants",
+  "name": "Hugging Face GPU Grants",
+  "source": "Hugging Face",
+  "funder": "Hugging Face",
+  "deadline": "rolling",
+  "status": "discovered",
+  "amount": 20000,
+  "currency": "USD",
+  "url": "https://huggingface.co/gpu-grants",
+  "created": "2026-11-15",
+  "updated": "2026-11-15",
+  "schemaVersion": 2,
+  "fundingType": "compute",
+  "computeAllocation": {
+    "type": "gpu-hours",
+    "provider": "huggingface",
+    "quantity": 2000,
+    "unit": "A100-hours",
+    "modelAccess": ["all-hub-models", "custom-fine-tunes"],
+    "durationMonths": 6,
+    "region": "global",
+    "restrictions": ["open-source-output", "hf-hub-hosting", "community-demos"]
+  },
+  "profile": {
+    "priorities": ["open-source-ml", "model-sharing", "community-tools", "democratize-ai", "multilingual"],
+    "reviewCriteria": [
+      { "criterion": "Community impact and openness", "weight": 0.35 },
+      { "criterion": "Technical quality and HF ecosystem fit", "weight": 0.3 },
+      { "criterion": "Compute efficiency and planning", "weight": 0.2 },
+      { "criterion": "Team OSS track record", "weight": 0.15 }
+    ],
+    "eligibility": {
+      "entityRequired": false,
+      "individualsAllowed": true,
+      "countries": ["global"],
+      "licenseRequirement": "OSI-approved"
+    },
+    "budgetCategories": [
+      { "category": "Compute (GPU/CPU)", "maxPercent": 100, "required": true }
+    ],
+    "deliverables": [
+      { "type": "Code", "required": true, "description": "Training/eval code, transformers/accelerate/peft" },
+      { "type": "Model artifacts", "required": true, "description": "Models on HF Hub with model cards" },
+      { "type": "Documentation", "required": true, "description": "README, model cards, Space demos" },
+      { "type": "Final report", "required": true, "description": "Blog post or tutorial on HF blog" }
+    ],
+    "timeline": {
+      "reviewPeriodDays": 14,
+      "contractToStartDays": 7,
+      "reportingCadence": "monthly",
+      "maxDurationMonths": 12
+    }
+  },
+  "strategicFitTags": ["open-source-ml", "transformers", "peft", "trl", "hf-hub", "spaces", "a100-compute", "community-tools", "multilingual"],
+  "applicationTemplate": {
+    "sections": [
+      { "name": "Project Summary", "maxWords": 300, "required": true },
+      { "name": "HF Ecosystem Integration", "maxWords": 1000, "required": true },
+      { "name": "Compute Plan", "maxWords": 800, "required": true, "description": "Spaces (shared) vs Endpoints (dedicated) hours, model targets" },
+      { "name": "Deliverables & Community Value", "maxWords": 800, "required": true },
+      { "name": "Team & OSS Track Record", "maxWords": 500, "required": true }
+    ],
+    "attachments": ["hf-profile-link", "existing-models-spaces", "github-repo"]
+  }
+}

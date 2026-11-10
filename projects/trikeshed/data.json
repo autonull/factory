@@ -13,7 +13,7 @@
     "agent-isolation"
   ],
   "created": "2022-10-02",
-  "updated": "2026-11-08",
+  "updated": "2026-11-10",
   "schemaVersion": 2,
   "techStack": {
     "languages": [
@@ -117,6 +117,30 @@
       "evidenceClass": "measured",
       "evidenceRef": "storage compression modules",
       "since": "2026-11-08"
+    },
+    {
+      "claim": "D3M 2026-11-10: docs/d3m restored and tracked, 3 clean merges recorded in checkpoint/continuation protocol",
+      "evidenceClass": "measured",
+      "evidenceRef": "docs/d3m/, git history f0f6f22f4",
+      "since": "2026-11-10"
+    },
+    {
+      "claim": "Stanza UD frames over legal text: Universal Dependencies frames typed against pinned SUMO ontology",
+      "evidenceClass": "measured",
+      "evidenceRef": "utils/stanza/, src/main/kotlin/ontology/",
+      "since": "2026-11-10"
+    },
+    {
+      "claim": "Confix CBOR codec ownership: Cbor and Item moved out of collections.associative into dedicated codec module",
+      "evidenceClass": "measured",
+      "evidenceRef": "src/main/kotlin/codec/cbor.kt, src/main/kotlin/collections/associative.kt",
+      "since": "2026-11-10"
+    },
+    {
+      "claim": "Daemon export via single manifest and MCP server: unified routing with gated access control",
+      "evidenceClass": "measured",
+      "evidenceRef": "src/main/kotlin/daemon/Ouroboros.kt, src/main/kotlin/mcp/",
+      "since": "2026-11-10"
     }
   ],
   "dependsOn": [],

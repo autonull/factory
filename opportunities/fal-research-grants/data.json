@@ -1,0 +1,67 @@
+{
+  "id": "fal-research-grants",
+  "name": "fal.ai Research Grants",
+  "source": "fal.ai",
+  "funder": "fal.ai",
+  "deadline": "rolling",
+  "status": "discovered",
+  "amount": 50000,
+  "currency": "USD",
+  "url": "https://fal.ai/research-grants",
+  "created": "2026-11-15",
+  "updated": "2026-11-15",
+  "schemaVersion": 2,
+  "fundingType": "compute",
+  "computeAllocation": {
+    "type": "gpu-hours",
+    "provider": "fal.ai",
+    "quantity": 5000,
+    "unit": "H100-hours",
+    "modelAccess": ["fal-ai/flux", "fal-ai/stable-diffusion", "fal-ai/video-models"],
+    "durationMonths": 6,
+    "region": "us-east",
+    "restrictions": ["research-only", "fal-attribution-required", "open-publication"]
+  },
+  "profile": {
+    "priorities": ["generative-ai", "video-synthesis", "audio-synthesis", "multimodal", "real-time-inference"],
+    "reviewCriteria": [
+      { "criterion": "Technical novelty and impact", "weight": 0.35 },
+      { "criterion": "Compute efficiency and scaling plan", "weight": 0.25 },
+      { "criterion": "Open publication commitment", "weight": 0.2 },
+      { "criterion": "Team generative AI track record", "weight": 0.2 }
+    ],
+    "eligibility": {
+      "entityRequired": false,
+      "individualsAllowed": true,
+      "countries": ["global"],
+      "licenseRequirement": "OSI-approved"
+    },
+    "budgetCategories": [
+      { "category": "Compute (GPU/CPU)", "maxPercent": 100, "required": true }
+    ],
+    "deliverables": [
+      { "type": "Code", "required": true, "description": "Open source, Apache-2.0/MIT" },
+      { "type": "Model artifacts", "required": true, "description": "Trained models on Hugging Face Hub" },
+      { "type": "Compute utilization report", "required": true, "description": "GPU hours used, MFU achieved" },
+      { "type": "Final report", "required": true, "description": "Paper, blog post, or technical writeup" }
+    ],
+    "timeline": {
+      "reviewPeriodDays": 30,
+      "contractToStartDays": 14,
+      "reportingCadence": "monthly",
+      "maxDurationMonths": 12
+    }
+  },
+  "strategicFitTags": ["generative-ai", "video-generation", "audio-synthesis", "multimodal", "real-time-inference", "h100-compute", "fal-ai"],
+  "applicationTemplate": {
+    "sections": [
+      { "name": "Project Summary", "maxWords": 300, "required": true },
+      { "name": "Technical Approach", "maxWords": 2000, "required": true },
+      { "name": "Compute Plan", "maxWords": 1000, "required": true, "description": "GPU hours, model targets, training/fine-tuning strategy, checkpointing" },
+      { "name": "Team & Track Record", "maxWords": 500, "required": true },
+      { "name": "Publication & Dissemination Plan", "maxWords": 500, "required": true },
+      { "name": "Risk Assessment", "maxWords": 500, "required": true }
+    ],
+    "attachments": ["compute-quote", "prior-publications", "github-repo"]
+  }
+}
