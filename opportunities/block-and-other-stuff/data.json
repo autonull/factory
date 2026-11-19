@@ -1,0 +1,80 @@
+{
+  "id": "block-and-other-stuff",
+  "name": "Block / 'and Other Stuff' Strategic Partnership",
+  "funder": "Block (Jack Dorsey)",
+  "deadline": "2027-06-01",
+  "status": "discovered",
+  "amount": 10000000,
+  "currency": "USD",
+  "url": "https://www.block.xyz/",
+  "created": "2026-11-18",
+  "updated": "2026-11-18",
+  "schemaVersion": 2,
+  "fundingType": "hybrid",
+  "computeAllocation": null,
+  "profile": {
+    "priorities": [
+      "nostr-signed-coordination",
+      "open-source-workspace",
+      "ai-agent-integration",
+      "git-hosting-on-nostr",
+      "user-sovereignty"
+    ],
+    "reviewCriteria": [
+      { "criterion": "Strategic alignment with Nostr-signed workspace", "weight": 0.4 },
+      { "criterion": "Technical differentiation: verification substrate", "weight": 0.3 },
+      { "criterion": "Team capability & contributor graph", "weight": 0.2 },
+      { "criterion": "Interoperability with Buzz ecosystem", "weight": 0.1 }
+    ],
+    "eligibility": {
+      "entityRequired": true,
+      "individualsAllowed": false,
+      "countries": ["global"],
+      "licenseRequirement": "OSI-approved"
+    },
+    "budgetCategories": [
+      { "category": "Personnel", "maxPercent": 70, "required": true },
+      { "category": "Infrastructure", "maxPercent": 20, "required": false },
+      { "category": "Security audits", "maxPercent": 10, "required": false },
+      { "category": "Travel", "maxPercent": 5, "required": false }
+    ],
+    "deliverables": [
+      { "type": "Proof-carrying semantic matching layer", "required": true, "description": "Verification primitive for Nostr coordination" },
+      { "type": "Independently re-checked trust layer", "required": true },
+      { "type": "Integration with Buzz workspace", "required": true },
+      { "type": "Code", "required": true, "description": "Open source, MIT/Apache" },
+      { "type": "Documentation", "required": true }
+    ],
+    "timeline": {
+      "reviewPeriodDays": 60,
+      "maxDurationMonths": 24,
+      "reportingCadence": "quarterly"
+    }
+  },
+  "strategicFitTags": [
+    "nostr",
+    "buzz",
+    "verification-substrate",
+    "proof-carrying",
+    "semantic-matching",
+    "trust-layer",
+    "ai-agent-coordination",
+    "git-on-nostr"
+  ],
+  "submissionTemplate": {
+    "sections": [
+      { "name": "Strategic Narrative", "maxWords": 500, "required": true },
+      { "name": "The Hook: Verification Substrate", "maxWords": 1000, "required": true },
+      { "name": "Buzz Integration Points", "maxWords": 1000, "required": true },
+      { "name": "Technical Architecture", "maxWords": 1500, "required": true },
+      { "name": "Work Plan & Milestones", "maxWords": 1000, "required": true },
+      { "name": "Budget", "format": "itemized", "required": true },
+      { "name": "Team & Contributor Graph", "maxWords": 500, "required": true }
+    ],
+    "attachments": [
+      "letters-of-support",
+      "entity-registration",
+      "technical-demo"
+    ]
+  }
+}

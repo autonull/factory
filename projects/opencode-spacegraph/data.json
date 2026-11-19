@@ -15,7 +15,7 @@
     "auditable-ai"
   ],
   "created": "2026-11-01",
-  "updated": "2026-11-10",
+  "updated": "2026-11-18",
   "schemaVersion": 2,
   "techStack": {
     "languages": [
@@ -87,6 +87,12 @@
       "evidenceClass": "asserted",
       "evidenceRef": "docs/SPACEGRAPH.md:contribution-ladder",
       "since": "2026-11-06"
+    },
+    {
+      "claim": "Contract version negotiation removed: simplified session-graph integration (Slice L1 follow-up)",
+      "evidenceClass": "measured",
+      "evidenceRef": "packages/session-graph/",
+      "since": "2026-11-18"
     }
   ],
   "dependsOn": [

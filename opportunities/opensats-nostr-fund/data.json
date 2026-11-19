@@ -1,0 +1,74 @@
+{
+  "id": "opensats-nostr-fund",
+  "name": "OpenSats Nostr Fund",
+  "funder": "OpenSats",
+  "deadline": "2027-02-01",
+  "status": "discovered",
+  "amount": 25000,
+  "currency": "USD",
+  "url": "https://opensats.org/nostr-fund",
+  "created": "2026-11-18",
+  "updated": "2026-11-18",
+  "schemaVersion": 2,
+  "fundingType": "cash",
+  "computeAllocation": null,
+  "profile": {
+    "priorities": [
+      "nostr-protocol-development",
+      "relay-infrastructure",
+      "client-development",
+      "nip-advancement",
+      "decentralized-social"
+    ],
+    "reviewCriteria": [
+      { "criterion": "Nostr ecosystem impact", "weight": 0.4 },
+      { "criterion": "Technical merit", "weight": 0.25 },
+      { "criterion": "Open source contribution", "weight": 0.2 },
+      { "criterion": "Maintainer track record", "weight": 0.15 }
+    ],
+    "eligibility": {
+      "entityRequired": false,
+      "individualsAllowed": true,
+      "countries": ["global"],
+      "licenseRequirement": "OSI-approved"
+    },
+    "budgetCategories": [
+      { "category": "Personnel", "maxPercent": 100, "required": true },
+      { "category": "Infrastructure", "maxPercent": 30, "required": false },
+      { "category": "Travel", "maxPercent": 10, "required": false }
+    ],
+    "deliverables": [
+      { "type": "Code", "required": true, "description": "Nostr client, relay, or protocol tooling" },
+      { "type": "Documentation", "required": true },
+      { "type": "NIP proposal or implementation", "required": false }
+    ],
+    "timeline": {
+      "reviewPeriodDays": 45,
+      "maxDurationMonths": 12,
+      "reportingCadence": "quarterly"
+    }
+  },
+  "strategicFitTags": [
+    "nostr",
+    "decentralized-social",
+    "local-first",
+    "encrypted-communication",
+    "mesh-networking",
+    "crdt",
+    "semantic-matching"
+  ],
+  "submissionTemplate": {
+    "sections": [
+      { "name": "Project Summary", "maxWords": 300, "required": true },
+      { "name": "Nostr Ecosystem Impact", "maxWords": 1000, "required": true },
+      { "name": "Technical Approach", "maxWords": 1500, "required": true },
+      { "name": "Work Plan & Milestones", "maxWords": 1000, "required": true },
+      { "name": "Budget", "format": "itemized", "required": true },
+      { "name": "Maintainer Background", "maxWords": 500, "required": true }
+    ],
+    "attachments": [
+      "github-repo",
+      "demo-or-prototype-link"
+    ]
+  }
+}

@@ -14,7 +14,7 @@
     "bounded-cognition"
   ],
   "created": "2026-11-01",
-  "updated": "2026-11-08",
+  "updated": "2026-11-18",
   "schemaVersion": 2,
   "techStack": {
     "languages": [
@@ -95,6 +95,18 @@
       "evidenceClass": "measured",
       "evidenceRef": "TODO.core.21.md",
       "since": "2026-11-08"
+    },
+    {
+      "claim": "Recent planning commits indicate active roadmap refinement for core architecture",
+      "evidenceClass": "observed",
+      "evidenceRef": "git log: plan commits (7aac71f, 5b7c4da)",
+      "since": "2026-11-18"
+    },
+    {
+      "claim": "EventLogPersistence → LogStoreGateEventLedger migration: removed file-based persistGateLogs/loadGateEvents, pure replay reducers, persistence sites 4→3",
+      "evidenceClass": "measured",
+      "evidenceRef": "src/log/EventLogPersistence.ts, src/log/GateEventLedger.ts, tests/nar/gate-log-persistence.test.ts",
+      "since": "2026-11-18"
     }
   ],
   "dependsOn": [],

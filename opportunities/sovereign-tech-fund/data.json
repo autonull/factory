@@ -1,0 +1,81 @@
+{
+  "id": "sovereign-tech-fund",
+  "name": "Sovereign Tech Fund (Germany / EU)",
+  "funder": "Sovereign Tech Fund",
+  "deadline": "2027-03-01",
+  "status": "discovered",
+  "amount": 100000,
+  "currency": "EUR",
+  "url": "https://sovereigntechfund.de/",
+  "created": "2026-11-18",
+  "updated": "2026-11-18",
+  "schemaVersion": 2,
+  "fundingType": "cash",
+  "computeAllocation": null,
+  "profile": {
+    "priorities": [
+      "critical-open-source-infrastructure",
+      "supply-chain-security",
+      "post-quantum-readiness",
+      "eu-digital-sovereignty",
+      "maintainer-sustainability"
+    ],
+    "reviewCriteria": [
+      { "criterion": "Criticality to EU infrastructure", "weight": 0.35 },
+      { "criterion": "Security impact", "weight": 0.25 },
+      { "criterion": "Maintainer capacity & sustainability", "weight": 0.2 },
+      { "criterion": "Technical feasibility", "weight": 0.1 },
+      { "criterion": "Ecosystem alignment", "weight": 0.1 }
+    ],
+    "eligibility": {
+      "entityRequired": true,
+      "euEntityPreferred": true,
+      "individualsAllowed": false,
+      "countries": ["EU"],
+      "licenseRequirement": "OSI-approved"
+    },
+    "budgetCategories": [
+      { "category": "Personnel", "maxPercent": 80, "required": true },
+      { "category": "Security audits", "maxPercent": 30, "required": false },
+      { "category": "Infrastructure", "maxPercent": 15, "required": false },
+      { "category": "Travel", "maxPercent": 5, "required": false }
+    ],
+    "deliverables": [
+      { "type": "Code", "required": true, "description": "Hardened infrastructure component" },
+      { "type": "Security audit report", "required": true },
+      { "type": "Documentation", "required": true },
+      { "type": "SBOM / supply-chain artifacts", "required": true }
+    ],
+    "timeline": {
+      "reviewPeriodDays": 60,
+      "maxDurationMonths": 24,
+      "reportingCadence": "quarterly"
+    }
+  },
+  "strategicFitTags": [
+    "supply-chain-security",
+    "nixos",
+    "reproducible-builds",
+    "sbom",
+    "slsa",
+    "post-quantum",
+    "critical-infrastructure",
+    "eu-sovereignty"
+  ],
+  "submissionTemplate": {
+    "sections": [
+      { "name": "Project Description", "maxWords": 500, "required": true },
+      { "name": "Criticality Assessment", "maxWords": 1000, "required": true },
+      { "name": "Security Gap Analysis", "maxWords": 1000, "required": true },
+      { "name": "Work Plan", "maxWords": 1500, "required": true },
+      { "name": "Budget", "format": "itemized", "required": true },
+      { "name": "Sustainability Plan", "maxWords": 500, "required": true },
+      { "name": "Team & Maintainer Capacity", "maxWords": 500, "required": true }
+    ],
+    "attachments": [
+      "letters-of-support",
+      "entity-registration",
+      "security-self-assessment"
+    ]
+  }
+}

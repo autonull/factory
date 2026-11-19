@@ -1,0 +1,73 @@
+{
+  "id": "anomaly-opencode",
+  "name": "Anomaly / OpenCode Plugin Integration",
+  "funder": "Anomaly (SST team)",
+  "deadline": "2027-03-01",
+  "status": "discovered",
+  "amount": 0,
+  "currency": "USD",
+  "url": "https://github.com/opencode-ai/opencode",
+  "created": "2026-11-18",
+  "updated": "2026-11-18",
+  "schemaVersion": 2,
+  "fundingType": "cash",
+  "computeAllocation": null,
+  "profile": {
+    "priorities": [
+      "agent-plugin-architecture",
+      "trace-instrumentation",
+      "vision-assertions",
+      "upstream-contributions",
+      "developer-experience"
+    ],
+    "reviewCriteria": [
+      { "criterion": "Plugin surface design", "weight": 0.3 },
+      { "criterion": "Upstream mergeability", "weight": 0.25 },
+      { "criterion": "Trace quality & utility", "weight": 0.25 },
+      { "criterion": "Community adoption potential", "weight": 0.2 }
+    ],
+    "eligibility": {
+      "entityRequired": false,
+      "individualsAllowed": true,
+      "countries": ["global"],
+      "licenseRequirement": "MIT"
+    },
+    "budgetCategories": [
+      { "category": "Personnel", "maxPercent": 100, "required": true }
+    ],
+    "deliverables": [
+      { "type": "Plugin API PRs", "required": true, "description": "Small, upstreamable plugin surface" },
+      { "type": "Trace instrumentation PRs", "required": true },
+      { "type": "Vision assertions contribution", "required": true },
+      { "type": "Documentation", "required": true }
+    ],
+    "timeline": {
+      "reviewPeriodDays": 30,
+      "maxDurationMonths": 6,
+      "reportingCadence": "monthly"
+    }
+  },
+  "strategicFitTags": [
+    "opencode",
+    "anomaly",
+    "sst",
+    "plugin-architecture",
+    "trace-instrumentation",
+    "vision-assertions",
+    "upstream-contribution",
+    "agent-observability"
+  ],
+  "submissionTemplate": {
+    "sections": [
+      { "name": "Plugin Surface Design", "maxWords": 1000, "required": true },
+      { "name": "Trace Instrumentation Plan", "maxWords": 1000, "required": true },
+      { "name": "Upstream Strategy", "maxWords": 500, "required": true },
+      { "name": "Work Plan", "maxWords": 500, "required": true },
+      { "name": "Team", "maxWords": 300, "required": true }
+    ],
+    "attachments": [
+      "github-profile",
+      "prototype-repo"
+    ]
+  }
+}

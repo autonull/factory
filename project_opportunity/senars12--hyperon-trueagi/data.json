@@ -1,0 +1,164 @@
+{
+  "id": "senars12--hyperon-trueagi",
+  "project": "senars12",
+  "opportunity": "hyperon-trueagi",
+  "justification": "<Strong alignment with NLnet PET pillars: privacy-enhancing tech, open standards, decentralized infrastructure. Emphasize Nostr/LoRa/mesh, local-first, encryption, user data sovereignty.>",
+  "conditions": [
+    "EU entity or EU-based collaborator required",
+    "Must contribute to internet standards (NIP proposals, IETF drafts)",
+    "GDPR compliance documentation required",
+    "Budget must itemize personnel costs",
+    "Sustainability plan for post-grant maintenance"
+  ],
+  "evidence": [
+    "Local-first architecture (works offline, no central server)",
+    "Nostr transport: decentralized, censorship-resistant communication",
+    "Encrypted DMs via NIP-44",
+    "Capability-scoped agents with runtime flag checks",
+    "Privacy-by-default network gate",
+    "Meshtastic/LoRa off-grid mesh transport",
+    "MIT licensed, open governance"
+  ],
+  "gaps": [
+    "CRDT sync for multi-device not complete",
+    "libp2p/HTTP transport bindings not implemented",
+    "EU entity not established — need partner",
+    "Standards-track contributions need NIP proposals"
+  ],
+  "workPackages": [
+    {
+      "name": "Core protocol hardening",
+      "focus": "Complete CRDT sync, seal note envelopes, content-addressed identity",
+      "durationMonths": 6
+    },
+    {
+      "name": "Standards contributions",
+      "focus": "NIP proposals for semantic matching, encrypted groups, capability negotiation",
+      "durationMonths": 6
+    },
+    {
+      "name": "Transport diversity",
+      "focus": "libp2p binding, HTTP fallback, Meshtastic CBOR profile stabilization",
+      "durationMonths": 4
+    },
+    {
+      "name": "GDPR compliance package",
+      "focus": "Data portability export, deletion workflows, DPIA template, EU representative",
+      "durationMonths": 3
+    },
+    {
+      "name": "Reference deployment",
+      "focus": "EU-hosted Nostr relays, community onboarding, interop testing",
+      "durationMonths": 3
+    }
+  ],
+  "progress": "discovered",
+  "fitAnalysis": {
+    "technicalAlignment": {
+      "assessment": "<Strong alignment with NLnet PET pillars: privacy-enhancing tech, open standards, decentralized infrastructure. Emphasize Nostr/LoRa/mesh, local-first, encryption, user data sovereignty.>",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "<project>/core: local-first architecture",
+        "<project>/transport: Nostr, Meshtastic",
+        "<project>/crypto: NIP-44 encrypted DMs"
+      ],
+      "criteriaMet": [
+        "privacy-enhancing tech",
+        "open standards",
+        "decentralized infrastructure"
+      ],
+      "gaps": [
+        "CRDT sync for multi-device not complete",
+        "libp2p/HTTP transport bindings not implemented"
+      ]
+    },
+    "missionAlignment": {
+      "assessment": "<NLnet PET funds privacy-enhancing technologies, open standards, decentralized infrastructure. Project directly addresses all three pillars.>",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "<project>/README.md: mission statement",
+        "NLnet PET call priorities"
+      ],
+      "criteriaMet": [
+        "privacy",
+        "open standards",
+        "decentralized infrastructure",
+        "internet architecture"
+      ],
+      "gaps": [
+        "EU entity or collaborator required"
+      ]
+    },
+    "communityFit": {
+      "assessment": "<Project uses open protocols (Nostr) with open governance. Community size and interop need assessment.>",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": [
+        "<project>/governance.md",
+        "Nostr ecosystem participation"
+      ],
+      "criteriaMet": [
+        "open protocols (Nostr)",
+        "MIT licensed"
+      ],
+      "gaps": [
+        "Small community",
+        "Limited Nostr client interop",
+        "Relay sustainability not addressed"
+      ]
+    },
+    "timelineFeasibility": {
+      "assessment": "<Core protocol (6 mo), standards contributions (6 mo), transport diversity (4 mo), GDPR compliance (3 mo), reference deployment (3 mo). Feasible with team.>",
+      "evidenceClass": "hypothesized",
+      "evidenceRefs": [
+        "Work package estimates"
+      ],
+      "criteriaMet": [
+        "work packages defined"
+      ],
+      "gaps": [
+        "EU partner recruitment critical path",
+        "CRDT sync complexity"
+      ]
+    },
+    "resourceMatch": {
+      "assessment": "<NLnet PET €50K. Personnel (70%), travel (10%), equipment (15%), subcontracting (30%). EU legal rep mandatory for non-EU. Team size fits.>",
+      "evidenceClass": "observed",
+      "evidenceRefs": [
+        "NLnet PET budget guidelines",
+        "<project> team composition"
+      ],
+      "criteriaMet": [
+        "budget categories match"
+      ],
+      "gaps": [
+        "EU legal rep subcontracting needed",
+        "May need additional engineer for CRDT"
+      ]
+    },
+    "differentiation": {
+      "assessment": "<Unique: semantic matching on Nostr + capability-scoped agents + local-first PWA + Meshtastic LoRa mesh + sealed envelope protocol. No other PET project combines semantic coordination, capability control, and off-grid mesh.>",
+      "evidenceClass": "measured",
+      "evidenceRefs": [
+        "<project>/core/matching.ts",
+        "<project>/agent/capabilities.ts",
+        "<project>/transport/meshtastic.ts",
+        "README2.md: sealed envelopes"
+      ],
+      "criteriaMet": [
+        "semantic matching on Nostr",
+        "capability control on decentralized net",
+        "off-grid mesh (Meshtastic)",
+        "sealed envelope protocol"
+      ],
+      "gaps": [
+        "CRDT sync incomplete",
+        "libp2p/HTTP missing"
+      ]
+    }
+  },
+  "riskAssessment": null,
+  "milestones": null,
+  "submissionHistory": [],
+  "created": "2026-11-19",
+  "updated": "2026-11-19"
+}

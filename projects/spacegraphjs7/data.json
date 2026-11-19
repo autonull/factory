@@ -13,7 +13,7 @@
     "self-correcting-ui"
   ],
   "created": "2026-10-31",
-  "updated": "2026-11-10",
+  "updated": "2026-11-18",
   "schemaVersion": 2,
   "techStack": {
     "languages": [
@@ -112,6 +112,18 @@
       "evidenceClass": "measured",
       "evidenceRef": "src/spacegraph/DepthController.ts",
       "since": "2026-11-10"
+    },
+    {
+      "claim": "P1.1 permalink/deep-link: GraphDeepLink codec in @spacegraphjs/navigation with encode/decode for { layout, level, node } and host-supplied prefix",
+      "evidenceClass": "measured",
+      "evidenceRef": "packages/navigation/src/deep-link.ts, packages/navigation/src/deep-link.test.ts",
+      "since": "2026-11-15"
+    },
+    {
+      "claim": "P1.2 facets core: applyFacets, keepOnly, composeScopes, facetCounts, facetsToQuery, facetsFromQuery, hasFacets, FacetAccessors policy in @spacegraphjs/search",
+      "evidenceClass": "measured",
+      "evidenceRef": "packages/search/src/facets.ts, packages/search/src/facets.test.ts",
+      "since": "2026-11-15"
     }
   ],
   "dependsOn": [],

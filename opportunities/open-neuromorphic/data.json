@@ -1,0 +1,86 @@
+{
+  "id": "open-neuromorphic",
+  "name": "Open Neuromorphic Community Collaboration",
+  "funder": "Open Neuromorphic",
+  "deadline": "2027-04-01",
+  "status": "discovered",
+  "amount": 0,
+  "currency": "USD",
+  "url": "https://openneuromorphic.org/",
+  "created": "2026-11-18",
+  "updated": "2026-11-18",
+  "schemaVersion": 2,
+  "fundingType": "compute",
+  "computeAllocation": {
+    "type": "hosted-cluster",
+    "provider": "Open Neuromorphic partner labs",
+    "quantity": 1,
+    "unit": "neuromorphic-cluster-access",
+    "modelAccess": [],
+    "durationMonths": 12,
+    "region": "global",
+    "restrictions": ["research-only", "benchmark-publication-required"]
+  },
+  "profile": {
+    "priorities": [
+      "neuromorphic-benchmarking",
+      "eqprop",
+      "pepita",
+      "reproducible-science",
+      "pre-registered-protocols",
+      "hardware-software-codesign"
+    ],
+    "reviewCriteria": [
+      { "criterion": "Benchmark rigor & pre-registration", "weight": 0.35 },
+      { "criterion": "Reproducibility across hardware", "weight": 0.25 },
+      { "criterion": "Community infrastructure value", "weight": 0.2 },
+      { "criterion": "Scientific contribution", "weight": 0.2 }
+    ],
+    "eligibility": {
+      "entityRequired": false,
+      "individualsAllowed": true,
+      "countries": ["global"],
+      "licenseRequirement": "OSI-approved"
+    },
+    "budgetCategories": [
+      { "category": "Compute access", "maxPercent": 100, "required": true },
+      { "category": "Personnel", "maxPercent": 50, "required": false },
+      { "category": "Travel", "maxPercent": 10, "required": false }
+    ],
+    "deliverables": [
+      { "type": "Pre-registered benchmark protocol", "required": true },
+      { "type": "Replicated decisive cell results", "required": true },
+      { "type": "Open benchmarking infrastructure", "required": true },
+      { "type": "Code", "required": true, "description": "Benchmark suite, analysis pipeline" },
+      { "type": "Publication", "required": true }
+    ],
+    "timeline": {
+      "reviewPeriodDays": 60,
+      "maxDurationMonths": 18,
+      "reportingCadence": "quarterly"
+    }
+  },
+  "strategicFitTags": [
+    "neuromorphic",
+    "eqprop",
+    "pepita",
+    "benchmarking",
+    "reproducible-science",
+    "pre-registration",
+    "hardware-software-codesign",
+    "open-science"
+  ],
+  "submissionTemplate": {
+    "sections": [
+      { "name": "Benchmark Proposal", "maxWords": 500, "required": true },
+      { "name": "Pre-registration Protocol", "maxWords": 1500, "required": true },
+      { "name": "Hardware Targets & Replication Plan", "maxWords": 1000, "required": true },
+      { "name": "Infrastructure Contribution", "maxWords": 500, "required": true },
+      { "name": "Team & Compute Needs", "maxWords": 500, "required": true }
+    ],
+    "attachments": [
+      "pre-registration-document",
+      "hardware-access-letters"
+    ]
+  }
+}

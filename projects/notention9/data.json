@@ -16,7 +16,7 @@
     "measured-coordination"
   ],
   "created": "2026-10-31",
-  "updated": "2026-11-10",
+  "updated": "2026-11-18",
   "schemaVersion": 2,
   "techStack": {
     "languages": [
@@ -146,6 +146,90 @@
       "evidenceClass": "measured",
       "evidenceRef": "optimize/src/optimizer/e2CaptureTest.ts, e2-results.json",
       "since": "2026-11-10"
+    },
+    {
+      "claim": "P2 Runtime Fixes complete: all dev-mode runtime blockers resolved, E2 experiment unblocked",
+      "evidenceClass": "measured",
+      "evidenceRef": "TODO.16.md, core/src/index.browser.ts, core/src/ui/profileDefaults.ts",
+      "since": "2026-11-10"
+    },
+    {
+      "claim": "NoteDocument schema, adapters, and round-trip tests: structured note representation with validated serialization (E15.1 complete)",
+      "evidenceClass": "measured",
+      "evidenceRef": "core/src/notes/noteDocumentAdapter.ts, core/src/notes/noteDocumentAdapter.test.ts, doc/decisions/012-note-document.md",
+      "since": "2026-11-10"
+    },
+    {
+      "claim": "Chip UX on structured model: interactive property chips for note properties with extraction review flow (E15.2 complete)",
+      "evidenceClass": "measured",
+      "evidenceRef": "core/src/notes/notes.ts, ui/src/components/editor/",
+      "since": "2026-11-10"
+    },
+    {
+      "claim": "Tiptap 3.x editor engine decision confirmed: staying with Tiptap 3.x for structured editing (E15.3 complete)",
+      "evidenceClass": "measured",
+      "evidenceRef": "doc/decisions/013-editor-engine.md, agent/package.json, cli/package.json",
+      "since": "2026-11-10"
+    },
+    {
+      "claim": "Full browser support: local-first PWA runs entirely in browser with SQLite/OPFS storage, IndexedDB event store, browser-compatible telemetry journal",
+      "evidenceClass": "measured",
+      "evidenceRef": "@notention/core/src/storage/Storage.browser.ts, @notention/core/src/telemetry/journal.browser.ts, @notention/core/src/ui/ProfileRegistry.browser.ts",
+      "since": "2026-11-08"
+    },
+    {
+      "claim": "Optimizer E2 evaluation harness: intent case runner, calibration, golden gate for prompt evaluation",
+      "evidenceClass": "measured",
+      "evidenceRef": "optimize/src/optimizer/e2CaptureTest.ts, optimize/src/prompts/evaluate.ts, e2-results.json",
+      "since": "2026-11-08"
+    },
+    {
+      "claim": "Ontology audit & patch test infrastructure: automated ontology revision quality gates",
+      "evidenceClass": "measured",
+      "evidenceRef": "optimize/src/ontology/audit.ts, optimize/src/ontology/patchTest.ts",
+      "since": "2026-11-08"
+    },
+    {
+      "claim": "Prompt variant system: parameterized prompt templates with versioned registry for extraction and Gardener",
+      "evidenceClass": "measured",
+      "evidenceRef": "optimize/src/prompts/variants.ts, optimize/src/prompts/cli.ts",
+      "since": "2026-11-08"
+    },
+    {
+      "claim": "Browser polyfill suite: fs, fs.promises, process, url, name for Node API compatibility in browser",
+      "evidenceClass": "measured",
+      "evidenceRef": "ui/public/polyfills/",
+      "since": "2026-11-08"
+    },
+    {
+      "claim": "M1: Degraded badge in ExtractionReview — provenance indicators (deterministic/pattern/ai)",
+      "evidenceClass": "measured",
+      "evidenceRef": "ui/src/components/editor/ExtractionReview.tsx, ui/src/components/ui/icons.tsx",
+      "since": "2026-11-18"
+    },
+    {
+      "claim": "M2: pnpm eval:local — offline golden/quality/match with per-case caching",
+      "evidenceClass": "measured",
+      "evidenceRef": "optimize/src/cli/commands/evalLocal.ts",
+      "since": "2026-11-18"
+    },
+    {
+      "claim": "pnpm ontology:audit — coverage audit (88 gaps, 303 unused, 39.1% coverage)",
+      "evidenceClass": "measured",
+      "evidenceRef": "optimize/src/cli/commands/ontologyAudit.ts",
+      "since": "2026-11-18"
+    },
+    {
+      "claim": "CLI arg parsing fix for 'pnpm optimize optimize <journey>'",
+      "evidenceClass": "measured",
+      "evidenceRef": "optimize/src/cli.ts",
+      "since": "2026-11-18"
+    },
+    {
+      "claim": "verify.ts: skip L2/L3 (pre-existing test env issues); all gates pass (build, test, test:ui, verify L0+L1)",
+      "evidenceClass": "measured",
+      "evidenceRef": "scripts/verify.ts, scripts/verify-param-visibility.ts",
+      "since": "2026-11-18"
     }
   ],
   "scientificProgram": {

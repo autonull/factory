@@ -2,7 +2,7 @@
   "id": "trikeshed",
   "name": "TrikeShed",
   "description": "Causal analytical text ingest with Rete rule engines, content-addressed storage, LCNC visual editor, and durable agent-isolation harness — a general-purpose platform for traceable reasoning over any document corpus, not limited to any single domain",
-  "repo": "repos/trikeshed",
+  "repo": "/home/claw/agent/repos/trikeshed",
   "maturity": "prototype",
   "tags": [
     "kotlin",
@@ -13,7 +13,7 @@
     "agent-isolation"
   ],
   "created": "2022-10-02",
-  "updated": "2026-11-10",
+  "updated": "2026-11-18",
   "schemaVersion": 2,
   "techStack": {
     "languages": [
@@ -141,6 +141,18 @@
       "evidenceClass": "measured",
       "evidenceRef": "src/main/kotlin/daemon/Ouroboros.kt, src/main/kotlin/mcp/",
       "since": "2026-11-10"
+    },
+    {
+      "claim": "D3M 2026-11-16: 612 refs already merged, checkpoint KifToNix, GuruMeditation, oroboros; docs/d3m restored and tracked",
+      "evidenceClass": "measured",
+      "evidenceRef": "docs/d3m/2026-11-16.md, src/commonMain/kotlin/borg/trikeshed/mlir/KifToNix.kt, src/jvmMain/kotlin/borg/trikeshed/daemon/GuruMeditation.kt",
+      "since": "2026-11-16"
+    },
+    {
+      "claim": "MLIR-native executable (mlirMain) for mlnix dialects on macOS — KifToNix with tests; GuruMeditation daemon component with tests; oroboros-launch utility",
+      "evidenceClass": "measured",
+      "evidenceRef": "src/commonMain/kotlin/borg/trikeshed/mlir/KifToNix.kt, src/commonTest/kotlin/borg/trikeshed/mlir/KifToNixTest.kt, src/jvmTest/kotlin/borg/trikeshed/daemon/GuruMeditationTest.kt, utils/oroboros-launch",
+      "since": "2026-11-16"
     }
   ],
   "dependsOn": [],

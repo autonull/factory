@@ -1,0 +1,77 @@
+{
+  "id": "local-first-conf-2027",
+  "name": "Local-First Conf 2027 (Ink & Switch)",
+  "funder": "Ink & Switch",
+  "deadline": "2027-01-15",
+  "status": "discovered",
+  "amount": 0,
+  "currency": "USD",
+  "url": "https://localfirstconf.com/",
+  "created": "2026-11-18",
+  "updated": "2026-11-18",
+  "schemaVersion": 2,
+  "fundingType": "cash",
+  "computeAllocation": null,
+  "profile": {
+    "priorities": [
+      "local-first-software",
+      "decentralized-coordination",
+      "crdt",
+      "semantic-matching",
+      "user-sovereignty",
+      "offline-first",
+      "peer-to-peer"
+    ],
+    "reviewCriteria": [
+      { "criterion": "Local-first architecture purity", "weight": 0.3 },
+      { "criterion": "Novel coordination mechanism", "weight": 0.25 },
+      { "criterion": "Real deployment / user validation", "weight": 0.2 },
+      { "criterion": "Technical depth", "weight": 0.15 },
+      { "criterion": "Community relevance", "weight": 0.1 }
+    ],
+    "eligibility": {
+      "entityRequired": false,
+      "individualsAllowed": true,
+      "countries": ["global"],
+      "licenseRequirement": "OSI-approved"
+    },
+    "budgetCategories": [
+      { "category": "Travel", "maxPercent": 100, "required": false },
+      { "category": "Personnel", "maxPercent": 50, "required": false }
+    ],
+    "deliverables": [
+      { "type": "Conference presentation", "required": true, "description": "20-30 min talk or demo" },
+      { "type": "Code", "required": false, "description": "Open source demo" },
+      { "type": "Blog post / writeup", "required": true }
+    ],
+    "timeline": {
+      "reviewPeriodDays": 30,
+      "maxDurationMonths": 6,
+      "reportingCadence": "none"
+    }
+  },
+  "strategicFitTags": [
+    "local-first",
+    "ink-and-switch",
+    "crdt",
+    "semantic-matching",
+    "mesh-networking",
+    "nostr",
+    "decentralized-coordination",
+    "offline-first",
+    "community-deployment"
+  ],
+  "submissionTemplate": {
+    "sections": [
+      { "name": "Talk Title & Abstract", "maxWords": 300, "required": true },
+      { "name": "Local-First Architecture", "maxWords": 1000, "required": true },
+      { "name": "Semantic Coordination Mechanism", "maxWords": 1000, "required": true },
+      { "name": "Deployment Evidence", "maxWords": 500, "required": true },
+      { "name": "Demo Plan", "maxWords": 500, "required": false }
+    ],
+    "attachments": [
+      "demo-video",
+      "github-repo"
+    ]
+  }
+}

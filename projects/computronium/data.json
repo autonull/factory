@@ -13,7 +13,7 @@
     "substrate-native"
   ],
   "created": "2026-10-29",
-  "updated": "2026-11-10",
+  "updated": "2026-11-18",
   "schemaVersion": 2,
   "techStack": {
     "languages": [
@@ -136,6 +136,24 @@
       "evidenceClass": "measured",
       "evidenceRef": "TODO87.md",
       "since": "2026-11-10"
+    },
+    {
+      "claim": "Experiment consolidation: one Python entry point, simplified sequential execution, improved harness reliability",
+      "evidenceClass": "measured",
+      "evidenceRef": "TODO87.md, experiment/survey_cli.py",
+      "since": "2026-11-18"
+    },
+    {
+      "claim": "Chunked compiled settle for EnergyMinimizationDynamics with early stopping",
+      "evidenceClass": "measured",
+      "evidenceRef": "TODO87.md",
+      "since": "2026-11-18"
+    },
+    {
+      "claim": "Plan update: split P0 into inventory and identity; census as first session",
+      "evidenceClass": "measured",
+      "evidenceRef": "TODO95.md",
+      "since": "2026-11-18"
     }
   ],
   "scientificProgram": {

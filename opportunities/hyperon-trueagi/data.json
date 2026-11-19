@@ -1,0 +1,78 @@
+{
+  "id": "hyperon-trueagi",
+  "name": "Hyperon / TrueAGI / SingularityNET Governance Layer",
+  "funder": "Hyperon / TrueAGI / SingularityNET",
+  "deadline": "2027-04-01",
+  "status": "discovered",
+  "amount": 0,
+  "currency": "USD",
+  "url": "https://github.com/trueagi-io",
+  "created": "2026-11-18",
+  "updated": "2026-11-18",
+  "schemaVersion": 2,
+  "fundingType": "cash",
+  "computeAllocation": null,
+  "profile": {
+    "priorities": [
+      "neurosymbolic-reasoning",
+      "continual-learning",
+      "aikr-assumption",
+      "metta-language",
+      "omega-claw",
+      "self-rewriting-systems",
+      "governance-replay-proof"
+    ],
+    "reviewCriteria": [
+      { "criterion": "OmegaClaw architectural fit", "weight": 0.35 },
+      { "criterion": "MeTTa adjacency & interoperability", "weight": 0.25 },
+      { "criterion": "Governance/replay kernel novelty", "weight": 0.2 },
+      { "criterion": "Contributor graph alignment (Patrick Hammer fork)", "weight": 0.2 }
+    ],
+    "eligibility": {
+      "entityRequired": false,
+      "individualsAllowed": true,
+      "countries": ["global"],
+      "licenseRequirement": "OSI-approved"
+    },
+    "budgetCategories": [
+      { "category": "Personnel", "maxPercent": 100, "required": true }
+    ],
+    "deliverables": [
+      { "type": "Governance/replay kernel", "required": true, "description": "MeTTa-adjacent contribution for OmegaClaw" },
+      { "type": "Sumonix-gated self-modification boundary", "required": true },
+      { "type": "Code", "required": true, "description": "Open source, Apache/MIT" },
+      { "type": "Integration demo", "required": true }
+    ],
+    "timeline": {
+      "reviewPeriodDays": 45,
+      "maxDurationMonths": 12,
+      "reportingCadence": "quarterly"
+    }
+  },
+  "strategicFitTags": [
+    "hyperon",
+    "trueagi",
+    "singularitynet",
+    "metta",
+    "omega-claw",
+    "aikr",
+    "neurosymbolic",
+    "governance-replay",
+    "self-modification",
+    "proof-carrying"
+  ],
+  "submissionTemplate": {
+    "sections": [
+      { "name": "OmegaClaw Integration Strategy", "maxWords": 1000, "required": true },
+      { "name": "Governance/Replay Kernel Design", "maxWords": 1500, "required": true },
+      { "name": "MeTTa Interoperability", "maxWords": 1000, "required": true },
+      { "name": "Sumonix Gate Integration", "maxWords": 500, "required": true },
+      { "name": "Work Plan & Milestones", "maxWords": 500, "required": true },
+      { "name": "Contributor Graph Evidence", "maxWords": 300, "required": true }
+    ],
+    "attachments": [
+      "github-fork-evidence",
+      "technical-demo"
+    ]
+  }
+}
