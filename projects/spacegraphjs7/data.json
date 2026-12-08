@@ -90,30 +90,6 @@
       "since": "2026-11-08"
     },
     {
-      "claim": "Camera-facing depth modes: layered and depth-stack layouts now use camera-facing orientation for correct depth perception",
-      "evidenceClass": "measured",
-      "evidenceRef": "src/depth/DepthCues.ts, src/layout/strategies.ts",
-      "since": "2026-11-10"
-    },
-    {
-      "claim": "Hierarchy layout tree traversal fix: corrected parentOfFn for proper tree structure rendering",
-      "evidenceClass": "measured",
-      "evidenceRef": "src/layout/strategies.ts, test/layout/strategies.test.ts",
-      "since": "2026-11-10"
-    },
-    {
-      "claim": "Zero duration in reducedMotion: instant depth transitions when reduced motion preference is enabled",
-      "evidenceClass": "measured",
-      "evidenceRef": "src/spacegraph/DepthController.ts",
-      "since": "2026-11-10"
-    },
-    {
-      "claim": "Safety fallback for axis labels: robust label rendering in buildAxisLabel with fallback handling",
-      "evidenceClass": "measured",
-      "evidenceRef": "src/spacegraph/DepthController.ts",
-      "since": "2026-11-10"
-    },
-    {
       "claim": "P1.1 permalink/deep-link: GraphDeepLink codec in @spacegraphjs/navigation with encode/decode for { layout, level, node } and host-supplied prefix",
       "evidenceClass": "measured",
       "evidenceRef": "packages/navigation/src/deep-link.ts, packages/navigation/src/deep-link.test.ts",
@@ -160,6 +136,12 @@
       "evidenceClass": "measured",
       "evidenceRef": "tsconfig.base.json, packages/*/tsconfig.json",
       "since": "2026-12-01"
+    },
+    {
+      "claim": "Depth/hierarchy rendering fixes: camera-facing depth modes, hierarchy tree traversal, reduced-motion instant transitions, axis label safety fallbacks",
+      "evidenceClass": "measured",
+      "evidenceRef": "src/depth/DepthCues.ts, src/layout/strategies.ts, src/spacegraph/DepthController.ts",
+      "since": "2026-11-10"
     }
   ],
   "dependsOn": [],

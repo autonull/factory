@@ -77,52 +77,10 @@
       "since": "2026-11-06"
     },
     {
-      "claim": "D3M (Domain 3 Modeling) framework: causal analytical text ingest with structured evidence, checkpoint/continuation protocol",
-      "evidenceClass": "measured",
-      "evidenceRef": "docs/d3m/2026-11-07.md, docs/d3m/evidence/2026-11-07/",
-      "since": "2026-11-08"
-    },
-    {
       "claim": "CurationIntake & LinkGrab server pipelines: 3-stage conflict resolution with comprehensive test suites",
       "evidenceClass": "measured",
       "evidenceRef": "src/jvmMain/kotlin/borg/trikeshed/forge/server/CurationIntake.kt.stage1-3, src/jvmMain/kotlin/borg/trikeshed/forge/server/LinkGrab.kt.stage1-3",
       "since": "2026-11-08"
-    },
-    {
-      "claim": "MLIR-native executable (mlirMain) for mlnix dialects on macOS — MLIR integration advancing",
-      "evidenceClass": "measured",
-      "evidenceRef": "src/main/kotlin/mlir/",
-      "since": "2026-11-08"
-    },
-    {
-      "claim": "QUIC 1.0 loss recovery (RFC 9002) implementation in SCTP transport",
-      "evidenceClass": "measured",
-      "evidenceRef": "src/main/kotlin/net/quic.kt",
-      "since": "2026-11-08"
-    },
-    {
-      "claim": "CRC32C CPU instruction integration (SSE4.2 x86_64 / CRC extension arm64) for accelerated checksums",
-      "evidenceClass": "measured",
-      "evidenceRef": "CRC32C integration in storage layer",
-      "since": "2026-11-08"
-    },
-    {
-      "claim": "MinGW support added for Windows native compilation",
-      "evidenceClass": "measured",
-      "evidenceRef": "build.gradle.kts, CI configuration",
-      "since": "2026-11-08"
-    },
-    {
-      "claim": "Native LZ4/LZO compression targets for columnar storage",
-      "evidenceClass": "measured",
-      "evidenceRef": "storage compression modules",
-      "since": "2026-11-08"
-    },
-    {
-      "claim": "D3M 2026-11-10: docs/d3m restored and tracked, 3 clean merges recorded in checkpoint/continuation protocol",
-      "evidenceClass": "measured",
-      "evidenceRef": "docs/d3m/, git history f0f6f22f4",
-      "since": "2026-11-10"
     },
     {
       "claim": "Stanza UD frames over legal text: Universal Dependencies frames typed against pinned SUMO ontology",
@@ -143,27 +101,9 @@
       "since": "2026-11-10"
     },
     {
-      "claim": "D3M 2026-11-16: 612 refs already merged, checkpoint KifToNix, GuruMeditation, oroboros; docs/d3m restored and tracked",
-      "evidenceClass": "measured",
-      "evidenceRef": "docs/d3m/2026-11-16.md, src/commonMain/kotlin/borg/trikeshed/mlir/KifToNix.kt, src/jvmMain/kotlin/borg/trikeshed/daemon/GuruMeditation.kt",
-      "since": "2026-11-16"
-    },
-    {
-      "claim": "MLIR-native executable (mlirMain) for mlnix dialects on macOS — KifToNix with tests; GuruMeditation daemon component with tests; oroboros-launch utility",
-      "evidenceClass": "measured",
-      "evidenceRef": "src/commonMain/kotlin/borg/trikeshed/mlir/KifToNix.kt, src/commonTest/kotlin/borg/trikeshed/mlir/KifToNixTest.kt, src/jvmTest/kotlin/borg/trikeshed/daemon/GuruMeditationTest.kt, utils/oroboros-launch",
-      "since": "2026-11-16"
-    },
-    {
       "claim": "ModelMetadata schemas: facts/listing/benchmarks with Kotlin C1-C5 checker for formal model verification",
       "evidenceClass": "measured",
       "evidenceRef": "src/main/kotlin/modelmetadata/, src/main/kotlin/checker/C1toC5.kt",
-      "since": "2026-12-07"
-    },
-    {
-      "claim": "D3M 2026-12-07 (stanza-mlnix): portable tensor backend with mlnix schema for Stanza processors",
-      "evidenceClass": "measured",
-      "evidenceRef": "src/main/kotlin/d3m/stanza-mlnix/",
       "since": "2026-12-07"
     },
     {
@@ -176,6 +116,24 @@
       "claim": "Resumable pieces with length pins and response bounds via HTX streaming: checkpoint/continuation for long-running analysis",
       "evidenceClass": "measured",
       "evidenceRef": "src/main/kotlin/htx/streaming.kt",
+      "since": "2026-12-05"
+    },
+    {
+      "claim": "D3M framework evolution: causal text ingest with structured evidence, checkpoint/continuation protocol, Stanza UD frames over legal text (SUMO-typed), 612+ refs merged, stanza-mlnix portable tensor backend",
+      "evidenceClass": "measured",
+      "evidenceRef": "docs/d3m/, src/main/kotlin/d3m/, utils/stanza/, src/main/kotlin/ontology/",
+      "since": "2026-11-08"
+    },
+    {
+      "claim": "Platform infrastructure: MLIR-native mlnix dialects (KifToNix, GuruMeditation, oroboros-launch), QUIC 1.0 loss recovery (RFC 9002), CRC32C CPU instructions (SSE4.2/ARM64), MinGW Windows native, LZ4/LZO columnar compression",
+      "evidenceClass": "measured",
+      "evidenceRef": "src/main/kotlin/mlir/, src/main/kotlin/net/quic.kt, storage/, build.gradle.kts",
+      "since": "2026-11-08"
+    },
+    {
+      "claim": "ModelMetadata + Council Replay: facts/listing/benchmarks schemas with Kotlin C1-C5 checker, deterministic council replay with common map snapshots, HTX streaming for resumable pieces",
+      "evidenceClass": "measured",
+      "evidenceRef": "src/main/kotlin/modelmetadata/, src/main/kotlin/checker/C1toC5.kt, src/test/kotlin/council/ReplayTest.kt, src/main/kotlin/htx/streaming.kt",
       "since": "2026-12-05"
     }
   ],

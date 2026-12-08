@@ -150,12 +150,6 @@
       "since": "2026-11-18"
     },
     {
-      "claim": "Plan update: split P0 into inventory and identity; census as first session",
-      "evidenceClass": "measured",
-      "evidenceRef": "TODO95.md",
-      "since": "2026-11-18"
-    },
-    {
       "claim": "Flywheel experiment automation: 5-step command loop (FIND, VERIFY, RECORD) with per-step locks and health matrix",
       "evidenceClass": "measured",
       "evidenceRef": "experiment/flywheel.py, TODO126.md, TODO127.md",
@@ -174,16 +168,16 @@
       "since": "2026-12-02"
     },
     {
-      "claim": "74 dead lazy imports removed, revealing two hidden subsystems; unified_config archived",
-      "evidenceClass": "measured",
-      "evidenceRef": "experiment/imports.py, experiment/lab.py",
-      "since": "2026-12-04"
-    },
-    {
       "claim": "Cascade-as-brake and clip-as-kernel primitives: new control-flow constructs for experiment orchestration",
       "evidenceClass": "measured",
       "evidenceRef": "experiment/control_flow.py",
       "since": "2026-12-05"
+    },
+    {
+      "claim": "Experiment orchestration upgrades: flywheel 5-step loop (FIND/VERIFY/RECORD), axis knob ladders, watchdog-priced cells, cascade/clip control-flow primitives, import cleanup",
+      "evidenceClass": "measured",
+      "evidenceRef": "experiment/flywheel.py, ontology/axes.py:AxisKnob, experiment/watchdog.py, experiment/control_flow.py, experiment/imports.py",
+      "since": "2026-12-01"
     }
   ],
   "scientificProgram": {

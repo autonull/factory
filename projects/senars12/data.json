@@ -137,12 +137,6 @@
       "evidenceClass": "measured",
       "evidenceRef": "src/proposal/EvidenceVector.ts, src/proposal/admission.ts",
       "since": "2026-12-05"
-    },
-    {
-      "claim": "Workspace dependency fix: replaced broken 'senars' with correct @senars/* package references",
-      "evidenceClass": "measured",
-      "evidenceRef": "package.json, pnpm-workspace.yaml",
-      "since": "2026-12-06"
     }
   ],
   "dependsOn": [],

@@ -103,42 +103,6 @@
       "since": "2026-11-06"
     },
     {
-      "claim": "Host-native walkthrough as primary deliverable: interactive demo replacing containerized approach",
-      "evidenceClass": "measured",
-      "evidenceRef": "README.md, demo/",
-      "since": "2026-11-18"
-    },
-    {
-      "claim": "VM build marked optional: all milestones complete without VM dependency",
-      "evidenceClass": "measured",
-      "evidenceRef": "TODO3.md, flake.nix",
-      "since": "2026-11-18"
-    },
-    {
-      "claim": "README enhancements: walkthrough GIF prominently featured for immediate visual understanding",
-      "evidenceClass": "measured",
-      "evidenceRef": "README.md",
-      "since": "2026-11-18"
-    },
-    {
-      "claim": "D1: live metavisor tour in NixOS container — three real scenes with proofs (gate, drift, violation, repair); byte-stable transcripts; postgres-only container; CI metavisor-tour job",
-      "evidenceClass": "measured",
-      "evidenceRef": "tools/metavisor-tour.sh, demo/transcripts/06-metavisor-live.txt, docs/demo/metavisor-tour.cast, container/",
-      "since": "2026-11-18"
-    },
-    {
-      "claim": "sumo gate CLI + _metavisor.gate surface; observer logger (util-linux) and hostname (/proc) fixes; eval-store/build-store split in nix-eval.sh and container/run.sh; tools/budget.sh disk gate",
-      "evidenceClass": "measured",
-      "evidenceRef": "bin/sumo, bin/_metavisor.nix, nix-eval.sh, container/run.sh, tools/budget.sh",
-      "since": "2026-11-18"
-    },
-    {
-      "claim": "Honest limit stated: postgres runs as own uid, rootless ss cannot attribute socket → final state 'unknown' with partial-completeness reason, never false pass (R1)",
-      "evidenceClass": "measured",
-      "evidenceRef": "README.md, docs/readme/92-demo.md, demo/transcripts/06-metavisor-live.txt",
-      "since": "2026-11-18"
-    },
-    {
       "claim": "Registry gate tool (check-registry.sh): automated validation of capability/invariant/requirement inventory with size budgets, schema enforcement, test references, reason codes, and hardening vectors",
       "evidenceClass": "measured",
       "evidenceRef": "tools/check-registry.sh, plan/registry.jsonl",
@@ -155,6 +119,12 @@
       "evidenceClass": "measured",
       "evidenceRef": "TODO12.feedback.md",
       "since": "2026-12-07"
+    },
+    {
+      "claim": "V3 demo delivery: host-native walkthrough (no VM), metavisor live tour with 3 proven scenes, sumo gate CLI, honest limits documented (postgres rootless socket attribution)",
+      "evidenceClass": "measured",
+      "evidenceRef": "demo/, tools/metavisor-tour.sh, bin/sumo, bin/_metavisor.nix, README.md, demo/transcripts/06-metavisor-live.txt",
+      "since": "2026-11-18"
     }
   ],
   "dependsOn": [],
