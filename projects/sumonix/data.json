@@ -19,7 +19,7 @@
     "reproducible-builds"
   ],
   "created": "2026-11-06",
-  "updated": "2026-11-18",
+  "updated": "2026-12-08",
   "schemaVersion": 2,
   "techStack": {
     "languages": [
@@ -137,6 +137,24 @@
       "evidenceClass": "measured",
       "evidenceRef": "README.md, docs/readme/92-demo.md, demo/transcripts/06-metavisor-live.txt",
       "since": "2026-11-18"
+    },
+    {
+      "claim": "Registry gate tool (check-registry.sh): automated validation of capability/invariant/requirement inventory with size budgets, schema enforcement, test references, reason codes, and hardening vectors",
+      "evidenceClass": "measured",
+      "evidenceRef": "tools/check-registry.sh, plan/registry.jsonl",
+      "since": "2026-12-07"
+    },
+    {
+      "claim": "TODO13 protocol and review artifacts: capability/invariant/requirement inventory with V14 gate readiness",
+      "evidenceClass": "measured",
+      "evidenceRef": "TODO13.md, TODO13.protocol.md, TODO13.review.md",
+      "since": "2026-12-08"
+    },
+    {
+      "claim": "TODO12 feedback synthesis: 202-line feedback integration for specification refinement",
+      "evidenceClass": "measured",
+      "evidenceRef": "TODO12.feedback.md",
+      "since": "2026-12-07"
     }
   ],
   "dependsOn": [],

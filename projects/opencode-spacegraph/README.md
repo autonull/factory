@@ -27,3 +27,4 @@ SpaceGraphJS-integrated fork of OpenCode — open-source AI coding agent where e
 5. Where did the agent retry/change direction? (`retry`/`error` kind filter)
 
 **Stop rule**: If the graph does not beat the transcript on the five tasks, stop feature work, publish the finding, keep the library as the deliverable.- 2026-11-10: Verified repo up to date (origin/dev). No new commits since 2026-11-06. SpaceGraph integration stable on CONTRACT_VERSION=3.
+- 2026-12-08: **Archived** — This experimental fork has been consolidated into SpaceGraphJS (spacegraphjs7). The SpaceGraph integration, session-graph model, and renderer contract are now part of the core SpaceGraphJS library packages. This project remains as a reference implementation of the OpenCode integration pattern.

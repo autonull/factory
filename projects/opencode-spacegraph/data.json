@@ -3,7 +3,7 @@
   "name": "OpenCode (SpaceGraph Fork)",
   "description": "SpaceGraphJS-integrated fork of OpenCode — open-source AI coding agent where every session becomes a navigable graph with semantic zoom, 5 investigative selectors, hybrid transcript+graph UX, and a framework-agnostic renderer contract (CONTRACT_VERSION=3). Pure graph model (123 tests), 3 renderer backends (SpaceGraph 2D/3D, Cytoscape, SVG), deterministic layout, hybrid split-view mode, turn-map overlay, permalinks. Not an upstream feature — experimental fork proving the hypothesis: spatial navigation beats linear transcripts for complex agent sessions.",
   "repo": "/home/claw/agent/repos/opencode_spacegraph",
-  "maturity": "active",
+  "maturity": "archived",
   "tags": [
     "ai-agent",
     "coding-assistant",
@@ -15,7 +15,7 @@
     "auditable-ai"
   ],
   "created": "2026-11-01",
-  "updated": "2026-11-18",
+  "updated": "2026-12-08",
   "schemaVersion": 2,
   "techStack": {
     "languages": [

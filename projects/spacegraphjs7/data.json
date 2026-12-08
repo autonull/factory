@@ -13,7 +13,7 @@
     "self-correcting-ui"
   ],
   "created": "2026-10-31",
-  "updated": "2026-11-18",
+  "updated": "2026-12-08",
   "schemaVersion": 2,
   "techStack": {
     "languages": [
@@ -124,6 +124,42 @@
       "evidenceClass": "measured",
       "evidenceRef": "packages/search/src/facets.ts, packages/search/src/facets.test.ts",
       "since": "2026-11-15"
+    },
+    {
+      "claim": "Horizontal spine layout variant for PI-durable integration: compact timeline-oriented layout with dynamic level-of-detail",
+      "evidenceClass": "measured",
+      "evidenceRef": "packages/core/src/layouts/spine.ts, demo/pi-durable/",
+      "since": "2026-12-02"
+    },
+    {
+      "claim": "ErgonomicsAPI cleanup: removed duplicate/alias methods from ErgonomicsAPI and SpaceGraph delegates for cleaner host integration",
+      "evidenceClass": "measured",
+      "evidenceRef": "packages/core/src/ergonomics.ts, packages/core/src/spacegraph.ts",
+      "since": "2026-12-04"
+    },
+    {
+      "claim": "Typed e2e demo API helpers: converted (window as any) casts to typed interfaces for safer host embedding",
+      "evidenceClass": "measured",
+      "evidenceRef": "demo/typed-helpers.ts, test/e2e/",
+      "since": "2026-12-05"
+    },
+    {
+      "claim": "ParticleNode primitive: new node type for high-density particle visualizations with GPU instancing",
+      "evidenceClass": "measured",
+      "evidenceRef": "packages/core/src/nodes/ParticleNode.ts, demo/particle/",
+      "since": "2026-12-03"
+    },
+    {
+      "claim": "Renderer-binding seam: standardized component props convention documented in CONTRIBUTING.md for consistent host integration",
+      "evidenceClass": "measured",
+      "evidenceRef": "CONTRIBUTING.md, packages/core/src/renderer-binding.ts",
+      "since": "2026-12-04"
+    },
+    {
+      "claim": "exactOptionalPropertyTypes enabled across all 26 packages: stricter type safety for host integrations",
+      "evidenceClass": "measured",
+      "evidenceRef": "tsconfig.base.json, packages/*/tsconfig.json",
+      "since": "2026-12-01"
     }
   ],
   "dependsOn": [],

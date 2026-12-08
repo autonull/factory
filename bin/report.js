@@ -25,7 +25,7 @@ function readJson(filePath) {
   try { return JSON.parse(fs.readFileSync(filePath, 'utf8')); } catch { return null; }
 }
 
-function loadAll() {
+function loadAll(includeArchived = false) {
   const projects = {};
   const opportunities = {};
   const edges = [];
@@ -33,7 +33,7 @@ function loadAll() {
   if (fs.existsSync(PROJECTS_DIR)) {
     for (const d of fs.readdirSync(PROJECTS_DIR, { withFileTypes: true }).filter(d => d.isDirectory())) {
       const data = readJson(path.join(PROJECTS_DIR, d.name, 'data.json'));
-      if (data) projects[data.id] = data;
+      if (data && (includeArchived || data.maturity !== 'archived')) projects[data.id] = data;
     }
   }
 
@@ -96,8 +96,12 @@ const PROGRESS_ORDER = ['discovered', 'drafting', 'submitted', 'awaiting', 'awar
 const args = process.argv.slice(2);
 const mode = args.find(a => a.startsWith('--'))?.slice(2) || 'summary';
 const asJson = args.includes('--json');
+const includeArchived = args.includes('--include-archived');
 
-const { projects, opportunities, edges } = loadAll();
+const { projects, opportunities, edges } = loadAll(includeArchived);
+
+// Filter edges to only include those with non-archived projects (unless --include-archived)
+const filteredEdges = includeArchived ? edges : edges.filter(e => projects[e.project]);
 
 if (asJson) {
   console.log(JSON.stringify({ projects, opportunities, edges }, null, 2));
@@ -111,18 +115,18 @@ switch (mode) {
     console.log('═══════════════════════════════════════════\n');
     console.log(`Projects:      ${Object.keys(projects).length}`);
     console.log(`Opportunities: ${Object.keys(opportunities).length}`);
-    console.log(`Edges:         ${edges.length}\n`);
+    console.log(`Edges:         ${filteredEdges.length}\n`);
 
     const byProgress = {};
-    for (const e of edges) byProgress[e.progress || 'discovered'] = (byProgress[e.progress || 'discovered'] || 0) + 1;
+    for (const e of filteredEdges) byProgress[e.progress || 'discovered'] = (byProgress[e.progress || 'discovered'] || 0) + 1;
     console.log('Progress distribution:');
     for (const [p, c] of Object.entries(byProgress).sort((a, b) => PROGRESS_ORDER.indexOf(a[0]) - PROGRESS_ORDER.indexOf(b[0]))) {
       console.log(`  ${progressIcon(p)} ${p.padEnd(12)} ${c}`);
     }
 
     // Blocking risks
-    const blocked = edges.filter(e => e.riskAssessment?.some(r => r.impact === 'blocking')).length;
-    const eligible = edges.filter(e => {
+    const blocked = filteredEdges.filter(e => e.riskAssessment?.some(r => r.impact === 'blocking')).length;
+    const eligible = filteredEdges.filter(e => {
       const opp = opportunities[e.opportunity];
       if (!opp?.funderProfile?.eligibility) return true;
       const elig = opp.funderProfile.eligibility;
@@ -130,7 +134,7 @@ switch (mode) {
       if (elig.euEntityPreferred && opp.funder?.toLowerCase().includes('ngi')) return false;
       return true;
     }).length;
-    console.log(`\nEligibility: ${eligible}/${edges.length} no hard blockers`);
+    console.log(`\nEligibility: ${eligible}/${filteredEdges.length} no hard blockers`);
     console.log(`Blocking risks: ${blocked} edges`);
     break;
   }
@@ -140,7 +144,7 @@ switch (mode) {
     console.log('           EDGES BY PROJECT');
     console.log('═══════════════════════════════════════════\n');
     const byProject = {};
-    for (const e of edges) {
+    for (const e of filteredEdges) {
       (byProject[e.project] ||= []).push(e);
     }
     for (const [projId, projEdges] of Object.entries(byProject).sort()) {
@@ -175,7 +179,7 @@ switch (mode) {
     console.log('         EDGES BY OPPORTUNITY');
     console.log('══════════════════════════════════════════\n');
     const byOpp = {};
-    for (const e of edges) {
+    for (const e of filteredEdges) {
       (byOpp[e.opportunity] ||= []).push(e);
     }
     for (const [oppId, oppEdges] of Object.entries(byOpp).sort()) {
@@ -204,7 +208,7 @@ switch (mode) {
     console.log('           APPLICATION PIPELINE');
     console.log('══════════════════════════════════════════\n');
     for (const stage of PROGRESS_ORDER) {
-      const stageEdges = edges.filter(e => (e.progress || 'discovered') === stage);
+      const stageEdges = filteredEdges.filter(e => (e.progress || 'discovered') === stage);
       if (stageEdges.length === 0) continue;
       console.log(`${progressIcon(stage)} ${stage.toUpperCase()} (${stageEdges.length})`);
       for (const e of stageEdges.sort((a, b) => {
@@ -242,7 +246,7 @@ switch (mode) {
       const proj = projects[pid];
       const name = (proj?.name || pid).substring(0, 24).padEnd(25);
       const row = oppIds.map(oid => {
-        const edge = edges.find(e => e.project === pid && e.opportunity === oid);
+        const edge = filteredEdges.find(e => e.project === pid && e.opportunity === oid);
         if (!edge) return '   ·   '.padEnd(14);
         const prog = edge.progress || 'discovered';
         const idx = PROGRESS_ORDER.indexOf(prog);
@@ -264,7 +268,7 @@ switch (mode) {
       .sort((a, b) => a.days - b.days);
     
     for (const o of withDeadlines) {
-      const activeEdges = edges.filter(e => e.opportunity === o.id && !['awarded', 'rejected'].includes(e.progress || 'discovered'));
+      const activeEdges = filteredEdges.filter(e => e.opportunity === o.id && !['awarded', 'rejected'].includes(e.progress || 'discovered'));
       const urgent = o.days <= 14 ? ' 🔴 URGENT' : o.days <= 30 ? ' 🟡 SOON' : '';
       console.log(`${o.name} [${o.status}]`);
       console.log(`  Deadline: ${formatDate(o.deadline)} (${o.days} days)${urgent}`);
@@ -282,7 +286,7 @@ switch (mode) {
     if (rolling.length) {
       console.log('Rolling / No deadline:');
       for (const [id, o] of rolling) {
-        const activeEdges = edges.filter(e => e.opportunity === id && !['awarded', 'rejected'].includes(e.progress || 'discovered'));
+        const activeEdges = filteredEdges.filter(e => e.opportunity === id && !['awarded', 'rejected'].includes(e.progress || 'discovered'));
         for (const e of activeEdges) {
           const proj = projects[e.project];
           const fit = computeFitStrength(e.fitAnalysis);
@@ -302,7 +306,7 @@ switch (mode) {
     console.log(`      STALE EDGES (>${thresholdDays} days in drafting)`);
     console.log('══════════════════════════════════════════\n');
     
-    const stale = edges.filter(e => {
+    const stale = filteredEdges.filter(e => {
       if ((e.progress || 'discovered') !== 'drafting') return false;
       const updated = new Date(e.updated + 'T00:00:00').getTime();
       return updated < cutoff;

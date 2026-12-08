@@ -16,7 +16,7 @@
     "measured-coordination"
   ],
   "created": "2026-10-31",
-  "updated": "2026-11-18",
+  "updated": "2026-12-08",
   "schemaVersion": 2,
   "techStack": {
     "languages": [
@@ -230,6 +230,36 @@
       "evidenceClass": "measured",
       "evidenceRef": "scripts/verify.ts, scripts/verify-param-visibility.ts",
       "since": "2026-11-18"
+    },
+    {
+      "claim": "UISG P2.1 selection data + generalized variant selection: composable UI state with typed selection sets",
+      "evidenceClass": "measured",
+      "evidenceRef": "uisg/src/selection.ts, uisg/src/variants.ts",
+      "since": "2026-12-01"
+    },
+    {
+      "claim": "Zero typecheck programs: both optimize and uisg typecheck pass with --compile gate enforced",
+      "evidenceClass": "measured",
+      "evidenceRef": "package.json:scripts.typecheck, uisg/tsconfig.json",
+      "since": "2026-12-02"
+    },
+    {
+      "claim": "Settings consolidation: core exports truth, UISG typecheck slice, P1.1 flows complete",
+      "evidenceClass": "measured",
+      "evidenceRef": "core/src/settings.ts, uisg/src/flows.ts",
+      "since": "2026-12-03"
+    },
+    {
+      "claim": "JourneySpecs for 4 candidate flows (P1.1): standardized journey definitions for capture, search, organize, share",
+      "evidenceClass": "measured",
+      "evidenceRef": "optimize/src/journeys/",
+      "since": "2026-12-04"
+    },
+    {
+      "claim": "TODO45 P0/P1 truth pass and tiered evidence gate complete: evidence-graded claim verification infrastructure",
+      "evidenceClass": "measured",
+      "evidenceRef": "optimize/src/evidence/",
+      "since": "2026-12-05"
     }
   ],
   "scientificProgram": {

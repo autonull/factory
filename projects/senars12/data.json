@@ -14,7 +14,7 @@
     "bounded-cognition"
   ],
   "created": "2026-11-01",
-  "updated": "2026-11-18",
+  "updated": "2026-12-08",
   "schemaVersion": 2,
   "techStack": {
     "languages": [
@@ -107,6 +107,42 @@
       "evidenceClass": "measured",
       "evidenceRef": "src/log/EventLogPersistence.ts, src/log/GateEventLedger.ts, tests/nar/gate-log-persistence.test.ts",
       "since": "2026-11-18"
+    },
+    {
+      "claim": "S5.3 first governed self-merge — literal demo complete: autonomous governance cycle with proposal, validation, and merge",
+      "evidenceClass": "measured",
+      "evidenceRef": "src/governance/S5.3/, demo/self-merge/",
+      "since": "2026-12-01"
+    },
+    {
+      "claim": "Shadow validation tier (S4.2) + production trust floor binding: pre-commit validation with trust thresholds",
+      "evidenceClass": "measured",
+      "evidenceRef": "src/kernel/proposal/ShadowValidation.ts, src/kernel/trust/ProductionTrustFloor.ts",
+      "since": "2026-12-02"
+    },
+    {
+      "claim": "Projection inverse round-trip law K10 + ax_and_to_conjunction: formal verification of NAL projection operations",
+      "evidenceClass": "measured",
+      "evidenceRef": "src/verification/K10.ts, src/nal/axioms.ts",
+      "since": "2026-12-03"
+    },
+    {
+      "claim": "Genome wire schema + logSlice carriage for .sbook (S2d): structured serialization format for cognitive state",
+      "evidenceClass": "measured",
+      "evidenceRef": "src/formats/genome.ts, src/formats/sbook.ts",
+      "since": "2026-12-04"
+    },
+    {
+      "claim": "Per-claim EvidenceVector at admission (S2b): evidence-graded claim tracking from proposal inception",
+      "evidenceClass": "measured",
+      "evidenceRef": "src/proposal/EvidenceVector.ts, src/proposal/admission.ts",
+      "since": "2026-12-05"
+    },
+    {
+      "claim": "Workspace dependency fix: replaced broken 'senars' with correct @senars/* package references",
+      "evidenceClass": "measured",
+      "evidenceRef": "package.json, pnpm-workspace.yaml",
+      "since": "2026-12-06"
     }
   ],
   "dependsOn": [],

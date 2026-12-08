@@ -13,7 +13,7 @@
     "agent-isolation"
   ],
   "created": "2022-10-02",
-  "updated": "2026-11-18",
+  "updated": "2026-12-08",
   "schemaVersion": 2,
   "techStack": {
     "languages": [
@@ -153,6 +153,30 @@
       "evidenceClass": "measured",
       "evidenceRef": "src/commonMain/kotlin/borg/trikeshed/mlir/KifToNix.kt, src/commonTest/kotlin/borg/trikeshed/mlir/KifToNixTest.kt, src/jvmTest/kotlin/borg/trikeshed/daemon/GuruMeditationTest.kt, utils/oroboros-launch",
       "since": "2026-11-16"
+    },
+    {
+      "claim": "ModelMetadata schemas: facts/listing/benchmarks with Kotlin C1-C5 checker for formal model verification",
+      "evidenceClass": "measured",
+      "evidenceRef": "src/main/kotlin/modelmetadata/, src/main/kotlin/checker/C1toC5.kt",
+      "since": "2026-12-07"
+    },
+    {
+      "claim": "D3M 2026-12-07 (stanza-mlnix): portable tensor backend with mlnix schema for Stanza processors",
+      "evidenceClass": "measured",
+      "evidenceRef": "src/main/kotlin/d3m/stanza-mlnix/",
+      "since": "2026-12-07"
+    },
+    {
+      "claim": "Common map snapshots in council replay test: deterministic replay for agent council sessions",
+      "evidenceClass": "measured",
+      "evidenceRef": "src/test/kotlin/council/ReplayTest.kt",
+      "since": "2026-12-06"
+    },
+    {
+      "claim": "Resumable pieces with length pins and response bounds via HTX streaming: checkpoint/continuation for long-running analysis",
+      "evidenceClass": "measured",
+      "evidenceRef": "src/main/kotlin/htx/streaming.kt",
+      "since": "2026-12-05"
     }
   ],
   "dependsOn": [],
