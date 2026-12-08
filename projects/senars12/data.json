@@ -137,6 +137,24 @@
       "evidenceClass": "measured",
       "evidenceRef": "src/proposal/EvidenceVector.ts, src/proposal/admission.ts",
       "since": "2026-12-05"
+    },
+    {
+      "claim": "Declaration files generated for all publishable packages: TypeScript definitions for npm publishing",
+      "evidenceClass": "measured",
+      "evidenceRef": "packages/*/dist/*.d.ts, pnpm build:decls",
+      "since": "2026-12-08"
+    },
+    {
+      "claim": "Browser playground (edge) + coprocessor video: interactive demo and documentation artifacts",
+      "evidenceClass": "measured",
+      "evidenceRef": "packages/playground/, docs/video/coprocessor.mp4",
+      "since": "2026-12-08"
+    },
+    {
+      "claim": "Packages prepared for publishing (Parallel access): @senars/* workspace packages publish-ready",
+      "evidenceClass": "measured",
+      "evidenceRef": "packages/errors/, packages/util/, packages/terms/, packages/schemas/, packages/generated/, packages/kernel/",
+      "since": "2026-12-08"
     }
   ],
   "dependsOn": [],

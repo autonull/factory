@@ -188,6 +188,24 @@
       "evidenceClass": "measured",
       "evidenceRef": "uisg/src/selection.ts, uisg/src/variants.ts, uisg/tsconfig.json, core/src/settings.ts, optimize/src/journeys/, optimize/src/evidence/",
       "since": "2026-12-01"
+    },
+    {
+      "claim": "UISG P2.1 runtime resolution: notes layout, context rail, help-system, GraphEditor resolution panel, FlagsPanel variant UI, variant budget check, defaultVariant coverage",
+      "evidenceClass": "measured",
+      "evidenceRef": "uisg/src/runtime/, uisg/src/components/GraphEditor/, uisg/src/components/FlagsPanel/",
+      "since": "2026-12-08"
+    },
+    {
+      "claim": "UISG P2.2 context signals → profiles wiring: profile-aware context integration for adaptive UX",
+      "evidenceClass": "measured",
+      "evidenceRef": "uisg/src/context/, core/src/profiles/",
+      "since": "2026-12-08"
+    },
+    {
+      "claim": "UISG P2.4 gallery/tree unification: removed 3 duplicate generated surfaces, consolidated component catalog",
+      "evidenceClass": "measured",
+      "evidenceRef": "uisg/src/gallery/, uisg/src/tree/",
+      "since": "2026-12-08"
     }
   ],
   "scientificProgram": {

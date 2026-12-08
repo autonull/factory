@@ -178,6 +178,18 @@
       "evidenceClass": "measured",
       "evidenceRef": "experiment/flywheel.py, ontology/axes.py:AxisKnob, experiment/watchdog.py, experiment/control_flow.py, experiment/imports.py",
       "since": "2026-12-01"
+    },
+    {
+      "claim": "TODO127 experiment node served over HTTP: remote experiment execution endpoint with directed node scheduling",
+      "evidenceClass": "measured",
+      "evidenceRef": "experiment/node_server.py, TODO127.md",
+      "since": "2026-12-08"
+    },
+    {
+      "claim": "TODO127 defect queue + three-task sweep: prioritized defect tracking with in-flight sweep coordination",
+      "evidenceClass": "measured",
+      "evidenceRef": "experiment/defect_queue.py, TODO127.md",
+      "since": "2026-12-08"
     }
   ],
   "scientificProgram": {

@@ -142,6 +142,18 @@
       "evidenceClass": "measured",
       "evidenceRef": "src/depth/DepthCues.ts, src/layout/strategies.ts, src/spacegraph/DepthController.ts",
       "since": "2026-11-10"
+    },
+    {
+      "claim": "Core refactoring: removed dead builder/node/edge helpers, deduplicated TUI input handling",
+      "evidenceClass": "measured",
+      "evidenceRef": "packages/core/src/builder.ts, packages/core/src/nodes/, packages/core/src/terminal/",
+      "since": "2026-12-08"
+    },
+    {
+      "claim": "Core refactoring: removed alias methods and deduplicated event payloads for cleaner internals",
+      "evidenceClass": "measured",
+      "evidenceRef": "packages/core/src/spacegraph.ts, packages/core/src/events/",
+      "since": "2026-12-08"
     }
   ],
   "dependsOn": [],
