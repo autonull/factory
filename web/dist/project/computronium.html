@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Composable laboratory for learning mechanisms — experimental protocol for discovering which combinations of dynamics, substrate, state dynamics, plasticity, credit assignment, and parameter update offer measurable benefits under physical constraints, bridging ML and physical computation with 6-axis composable ontology">
+  <title>Computronium</title>
+  <link rel="stylesheet" href="/styles/main.css">
+</head>
+<body class="project-page">
+  <a href="#main" class="skip-link">Skip to main content</a>
+
+  <header class="project-header" role="banner">
+    <nav class="project-nav" data-project-nav aria-label="Project navigation">
+      <button class="nav-btn prev" disabled aria-label="Previous project">‹</button>
+      <a class="nav-btn next" href="project/notention9.html" aria-label="Next project" style="view-transition-name: project-slide-notention9;">›</a>
+    </nav>
+    <button class="theme-toggle" data-theme-toggle aria-label="Toggle theme">
+      <svg class="sun-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+      <svg class="moon-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+    </button>
+  </header>
+
+  <main id="main" class="project-main" role="main">
+    <section class="project-slide" style="view-transition-name: project-slide-computronium;" aria-label="Project overview">
+      <h1 class="slide-name">Computronium</h1>
+      <div class="slide-content">
+        <div class="slide-vision"><h2>Vision</h2><div class="section-text">: A composable physical-computation co-design platform where every learning mechanism is benchmarked against energy-aware substrates (digital, memristive, neuromorphic, photonic, quantum). The 6-axis ontology (Substrate×Geometry×StateDyn×Plasticity×Credit×Update) becomes a searchable space for discovering learning rules that thrive under real physical constraints — not just abstract ideal conditions. The experiment kernel automates campaigns across this space, publishing results with verifiable power analysis and limitation tags. Research program: systematically map which combinations actually work, publishing the &quot;atlas of effective combinations.&quot;
+- 2026-11-01: Key technical assets: 6-axis composable ontology (Substrate×Geometry×StateDyn×Plasticity×Credit×Update), experiment kernel with policy-interchangeable runs, verification taxonomy (L1–L5) enforced by CI, energy-aware substrate models (digital, memristive, neuromorphic, photonic, quantum).
+- 2026-11-06: Recent CUDA/CPU hardening (TODO80): CPU-first UX hardening complete (P0/P1), worker-level CUDA disable for cpu mode, pre-import CUDA disable for `--device cpu`. Ongoing compatibility fixes.
+- 2026-11-08: Major update pulled (v1.1.0 release notes). New capabilities: experiment monitoring/alerts, validation generation, wave experiment module (multi-stage campaigns with Pareto promotion), gate calibration specs, handover guide for collaborative research, generated compatibility matrices (credit/update, geometry/dynamics, substrate/dynamics, availability predicates). CLI capabilities command added. 51 files changed, ~4400 insertions.- 2026-11-10: Update pulled (e3e701e). RLSystemTrainer &amp; GraphSystemTrainer implemented for Track B1/B2. Survey CLI consolidated to single entry point (survey_cli.py). Experiment engine consolidated to one sequential path. Graph classification &amp; CausalTransformer vision support (PHASE 1&amp;2 complete). PHASE 3 baselines complete, fvcore dependency removed. 68 files changed, ~4500 insertions.</div></div><div class="slide-section"><h2>Agent Notes (updated)</h2><div class="section-text">- 2026-10-29: Cloned repo (`repos/computronium`). 1 commit in clone. Python 3.14+ required; uses `uv` and modern PEP 695 generics.
+- 2026-11-02: Active maturity. Status `v1.0.0`. Full ontology, experiment kernel, and scientific program defined.
+- 2026-11-02: **Ultimate potential**: A composable physical-computation co-design platform where every learning mechanism is benchmarked against energy-aware substrates (digital, memristive, neuromorphic, photonic, quantum). The 6-axis ontology (Substrate×Geometry×StateDyn×Plasticity×Credit×Update) becomes a searchable space for discovering learning rules that thrive under real physical constraints — not just abstract ideal conditions. The experiment kernel automates campaigns across this space, publishing results with verifiable power analysis and limitation tags. Research program: systematically map which combinations actually work, publishing the &quot;atlas of effective combinations.&quot;
+- 2026-11-01: Key technical assets: 6-axis composable ontology (Substrate×Geometry×StateDyn×Plasticity×Credit×Update), experiment kernel with policy-interchangeable runs, verification taxonomy (L1–L5) enforced by CI, energy-aware substrate models (digital, memristive, neuromorphic, photonic, quantum).
+- 2026-11-06: Recent CUDA/CPU hardening (TODO80): CPU-first UX hardening complete (P0/P1), worker-level CUDA disable for cpu mode, pre-import CUDA disable for `--device cpu`. Ongoing compatibility fixes.
+- 2026-11-08: Major update pulled (v1.1.0 release notes). New capabilities: experiment monitoring/alerts, validation generation, wave experiment module (multi-stage campaigns with Pareto promotion), gate calibration specs, handover guide for collaborative research, generated compatibility matrices (credit/update, geometry/dynamics, substrate/dynamics, availability predicates). CLI capabilities command added. 51 files changed, ~4400 insertions.- 2026-11-10: Update pulled (e3e701e). RLSystemTrainer &amp; GraphSystemTrainer implemented for Track B1/B2. Survey CLI consolidated to single entry point (survey_cli.py). Experiment engine consolidated to one sequential path. Graph classification &amp; CausalTransformer vision support (PHASE 1&amp;2 complete). PHASE 3 baselines complete, fvcore dependency removed. 68 files changed, ~4500 insertions.</div></div>
+      </div>
+      
+      <div class="slide-tags">
+        <span class="tag-pill">machine-learning</span><span class="tag-pill">neuroscience</span><span class="tag-pill">physics</span><span class="tag-pill">hardware</span><span class="tag-pill">experimental</span><span class="tag-pill">substrate-native</span><span class="tag-pill muted">maturity: active</span>
+      </div>
+      <div class="scroll-indicator">
+        <span>Scroll for details</span>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"></path><path d="M19 12l-7 7-7-7"></path></svg>
+      </div>
+    </section>
+
+    <div class="project-details" aria-label="Project details">
+      <section class="detail-section">
+        <h2 class="section-title">Overview</h2>
+        <div class="section-content"><p>Composable laboratory for learning mechanisms — experimental protocol for discovering which combinations of dynamics, substrate, state dynamics, plasticity, credit assignment, and parameter update offer measurable benefits under physical constraints, bridging ML and physical computation with 6-axis composable ontology</p></div>
+      </section>
+
+      
+      <section class="detail-section">
+        <h2 class="section-title">Differentiators</h2>
+        <div class="diff-grid">
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="0" aria-label="View details for: 6-axis composable ontology (Substrate×Geometry×Sta...">
+      <p class="diff-claim">6-axis composable ontology (Substrate×Geometry×StateDyn×Plasticity×Credit×Update)</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">experiment/kernel.py:ExperimentKernel, ontology/axes.py</span>
+        <span class="diff-since">2026-10-29</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="1" aria-label="View details for: 11-stage experiment kernel with Pareto promotion (...">
+      <p class="diff-claim">11-stage experiment kernel with Pareto promotion (seed → pilot → scale → verify → promote)</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">experiment/kernel.py:ExperimentKernel.run_stages</span>
+        <span class="diff-since">2026-10-29</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="2" aria-label="View details for: 5-level verification taxonomy (L1 analytical → L5 ...">
+      <p class="diff-claim">5-level verification taxonomy (L1 analytical → L5 empirical) with CI enforcement and banned overclaim phrases</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">verification/taxonomy.py, ci/verify.yml</span>
+        <span class="diff-since">2026-10-29</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="3" aria-label="View details for: CPU-first UX: worker-level CUDA disable, pre-impor...">
+      <p class="diff-claim">CPU-first UX: worker-level CUDA disable, pre-import CUDA disable for --device cpu</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">experiment/kernel.py:55-70, experiment/cuda_guard.py</span>
+        <span class="diff-since">2026-11-02</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="4" aria-label="View details for: Substrate models: digital, memristive, neuromorphi...">
+      <p class="diff-claim">Substrate models: digital, memristive, neuromorphic, photonic, quantum, noisy/sparse/ternary</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">substrate/models.py</span>
+        <span class="diff-since">2026-10-29</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="5" aria-label="View details for: Zero climate-domain results published — framework ...">
+      <p class="diff-claim">Zero climate-domain results published — framework is general, needs domain collaboration</p>
+      <div class="diff-meta">
+        <span class="evidence-badge asserted">asserted</span>
+        <span class="diff-source">README.md:Agent Notes</span>
+        <span class="diff-since">2026-11-06</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="6" aria-label="View details for: Experiment monitoring alerts: automated anomaly de...">
+      <p class="diff-claim">Experiment monitoring alerts: automated anomaly detection for training runs</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">experiment/monitoring/alerts.py</span>
+        <span class="diff-since">2026-11-08</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="7" aria-label="View details for: Experiment validation generation: synthetic data g...">
+      <p class="diff-claim">Experiment validation generation: synthetic data generation for validation pipelines</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">experiment/validation/generate.py</span>
+        <span class="diff-since">2026-11-08</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="8" aria-label="View details for: Wave experiment module: multi-stage campaigns with...">
+      <p class="diff-claim">Wave experiment module: multi-stage campaigns with Pareto promotion and credit assignment</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">experiment/wave.py</span>
+        <span class="diff-since">2026-11-08</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="9" aria-label="View details for: Gate calibration specification: formal calibration...">
+      <p class="diff-claim">Gate calibration specification: formal calibration protocols for substrate gates</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">docs/specs/gate_calibration.md</span>
+        <span class="diff-since">2026-11-08</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="10" aria-label="View details for: Handover guide for collaborative research: onboard...">
+      <p class="diff-claim">Handover guide for collaborative research: onboarding and knowledge transfer protocol</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">docs/HANDOVER_GUIDE.md</span>
+        <span class="diff-since">2026-11-08</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="11" aria-label="View details for: Generated compatibility matrices: credit/update, g...">
+      <p class="diff-claim">Generated compatibility matrices: credit/update, geometry/dynamics, substrate/dynamics, availability predicates</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">docs/generated/*.json</span>
+        <span class="diff-since">2026-11-08</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="12" aria-label="View details for: RLSystemTrainer and GraphSystemTrainer: dedicated ...">
+      <p class="diff-claim">RLSystemTrainer and GraphSystemTrainer: dedicated trainers for Track B1/B2 (RL and graph classification)</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">core/system_trainer/rl_trainer.py, core/system_trainer/graph_trainer.py</span>
+        <span class="diff-since">2026-11-10</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="13" aria-label="View details for: Unified experiment engine: single canonical entry ...">
+      <p class="diff-claim">Unified experiment engine: single canonical entry point (survey_cli.py) with sequential execution path</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">experiment/survey_cli.py, experiment/wave.py</span>
+        <span class="diff-since">2026-11-10</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="14" aria-label="View details for: Graph classification &amp; CausalTransformer visio...">
+      <p class="diff-claim">Graph classification &amp; CausalTransformer vision support: PHASE 1 &amp; 2 complete for vision-enabled substrates</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">TODO87.md, computronium/domains/graph.py, computronium/domains/rl.py</span>
+        <span class="diff-since">2026-11-10</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="15" aria-label="View details for: PHASE 3 baselines complete: fvcore dependency remo...">
+      <p class="diff-claim">PHASE 3 baselines complete: fvcore dependency removed, full baseline suite operational</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">TODO87.md</span>
+        <span class="diff-since">2026-11-10</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="16" aria-label="View details for: Experiment consolidation: one Python entry point, ...">
+      <p class="diff-claim">Experiment consolidation: one Python entry point, simplified sequential execution, improved harness reliability</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">TODO87.md, experiment/survey_cli.py</span>
+        <span class="diff-since">2026-11-18</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="17" aria-label="View details for: Chunked compiled settle for EnergyMinimizationDyna...">
+      <p class="diff-claim">Chunked compiled settle for EnergyMinimizationDynamics with early stopping</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">TODO87.md</span>
+        <span class="diff-since">2026-11-18</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="18" aria-label="View details for: Flywheel experiment automation: 5-step command loo...">
+      <p class="diff-claim">Flywheel experiment automation: 5-step command loop (FIND, VERIFY, RECORD) with per-step locks and health matrix</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">experiment/flywheel.py, TODO126.md, TODO127.md</span>
+        <span class="diff-since">2026-12-01</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="19" aria-label="View details for: Axis knob ladder system: each ontology axis declar...">
+      <p class="diff-claim">Axis knob ladder system: each ontology axis declares its tunable parameters with portable calibration</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">ontology/axes.py:AxisKnob, experiment/knobs.py</span>
+        <span class="diff-since">2026-12-03</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="20" aria-label="View details for: Watchdog-priced cell execution: resource-aware sch...">
+      <p class="diff-claim">Watchdog-priced cell execution: resource-aware scheduling with per-cell cost accounting</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">experiment/watchdog.py, experiment/cell_pricing.py</span>
+        <span class="diff-since">2026-12-02</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="21" aria-label="View details for: Cascade-as-brake and clip-as-kernel primitives: ne...">
+      <p class="diff-claim">Cascade-as-brake and clip-as-kernel primitives: new control-flow constructs for experiment orchestration</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">experiment/control_flow.py</span>
+        <span class="diff-since">2026-12-05</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="22" aria-label="View details for: Experiment orchestration upgrades: flywheel 5-step...">
+      <p class="diff-claim">Experiment orchestration upgrades: flywheel 5-step loop (FIND/VERIFY/RECORD), axis knob ladders, watchdog-priced cells, cascade/clip control-flow primitives, import cleanup</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">experiment/flywheel.py, ontology/axes.py:AxisKnob, experiment/watchdog.py, experiment/control_flow.py, experiment/imports.py</span>
+        <span class="diff-since">2026-12-01</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="23" aria-label="View details for: TODO127 experiment node served over HTTP: remote e...">
+      <p class="diff-claim">TODO127 experiment node served over HTTP: remote experiment execution endpoint with directed node scheduling</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">experiment/node_server.py, TODO127.md</span>
+        <span class="diff-since">2026-12-08</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="24" aria-label="View details for: TODO127 defect queue + three-task sweep: prioritiz...">
+      <p class="diff-claim">TODO127 defect queue + three-task sweep: prioritized defect tracking with in-flight sweep coordination</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">experiment/defect_queue.py, TODO127.md</span>
+        <span class="diff-since">2026-12-08</span>
+      </div>
+    </article>
+  </div>
+      </section>
+
+      
+      <section class="detail-section">
+        <h2 class="section-title">Tech Stack</h2>
+        <div class="tech-grid">
+      <div class="tech-category">
+        <h4>Languages</h4>
+        <div class="tech-list">
+          <span class="tech-item">Python</span>
+        </div>
+      </div>
+    
+      <div class="tech-category">
+        <h4>Frameworks</h4>
+        <div class="tech-list">
+          <span class="tech-item">PyTorch</span><span class="tech-item">JAX</span><span class="tech-item">uv</span><span class="tech-item">Optuna</span>
+        </div>
+      </div>
+    
+      <div class="tech-category">
+        <h4>Deployment</h4>
+        <div class="tech-list">
+          <span class="tech-item">local</span><span class="tech-item">docker</span><span class="tech-item">hpc</span>
+        </div>
+      </div>
+    
+      <div class="tech-category">
+        <h4>Build</h4>
+        <div class="tech-list">
+          <span class="tech-item">uv</span><span class="tech-item">pytest</span><span class="tech-item">ruff</span><span class="tech-item">mypy</span>
+        </div>
+      </div>
+    </div>
+      </section>
+
+      
+      <section class="detail-section">
+        <h2 class="section-title">Connections</h2>
+        <div class="connections">
+      <div class="connection-group">
+        <div class="connection-label">Depends On</div>
+        <div class="connection-list">
+          <span class="connection-item">spacegraphjs7</span>
+        </div>
+      </div>
+    
+      <div class="connection-group">
+        <div class="connection-label">Depended By</div>
+        <div class="connection-list">
+          <span class="connection-item">opencode-spacegraph</span>
+        </div>
+      </div>
+    
+      <div class="connection-group">
+        <div class="connection-label">Compatible With</div>
+        <div class="connection-list">
+          <span class="connection-item">notention9</span><span class="connection-item">senars12</span><span class="connection-item">sumonix</span>
+        </div>
+      </div>
+    </div>
+      </section>
+
+      <section class="detail-section">
+        <h2 class="section-title">Timeline</h2>
+        <div class="timeline">
+    <div class="timeline-item">
+      <span class="timeline-date">2026-10-29</span>
+      <div class="timeline-content">
+        <div class="timeline-title">Project Created</div>
+        <div class="timeline-desc">Initial project entry</div>
+      </div>
+    </div>
+  
+    <div class="timeline-item">
+      <span class="timeline-date">2026-12-08</span>
+      <div class="timeline-content">
+        <div class="timeline-title">Last Updated</div>
+        <div class="timeline-desc">Project data refreshed</div>
+      </div>
+    </div>
+  </div>
+      </section>
+
+      
+      <section class="detail-section">
+        <h2 class="section-title">Agent Notes</h2>
+        <div class="agent-notes">- 2026-10-29: Cloned repo (`repos/computronium`). 1 commit in clone. Python 3.14+ required; uses `uv` and modern PEP 695 generics.
+- 2026-11-02: Active maturity. Status `v1.0.0`. Full ontology, experiment kernel, and scientific program defined.
+- 2026-11-02: **Ultimate potential**: A composable physical-computation co-design platform where every learning mechanism is benchmarked against energy-aware substrates (digital, memristive, neuromorphic, photonic, quantum). The 6-axis ontology (Substrate×Geometry×StateDyn×Plasticity×Credit×Update) becomes a searchable space for discovering learning rules that thrive under real physical constraints — not just abstract ideal conditions. The experiment kernel automates campaigns across this space, publishing results with verifiable power analysis and limitation tags. Research program: systematically map which combinations actually work, publishing the &quot;atlas of effective combinations.&quot;
+- 2026-11-01: Key technical assets: 6-axis composable ontology (Substrate×Geometry×StateDyn×Plasticity×Credit×Update), experiment kernel with policy-interchangeable runs, verification taxonomy (L1–L5) enforced by CI, energy-aware substrate models (digital, memristive, neuromorphic, photonic, quantum).
+- 2026-11-06: Recent CUDA/CPU hardening (TODO80): CPU-first UX hardening complete (P0/P1), worker-level CUDA disable for cpu mode, pre-import CUDA disable for `--device cpu`. Ongoing compatibility fixes.
+- 2026-11-08: Major update pulled (v1.1.0 release notes). New capabilities: experiment monitoring/alerts, validation generation, wave experiment module (multi-stage campaigns with Pareto promotion), gate calibration specs, handover guide for collaborative research, generated compatibility matrices (credit/update, geometry/dynamics, substrate/dynamics, availability predicates). CLI capabilities command added. 51 files changed, ~4400 insertions.- 2026-11-10: Update pulled (e3e701e). RLSystemTrainer &amp; GraphSystemTrainer implemented for Track B1/B2. Survey CLI consolidated to single entry point (survey_cli.py). Experiment engine consolidated to one sequential path. Graph classification &amp; CausalTransformer vision support (PHASE 1&amp;2 complete). PHASE 3 baselines complete, fvcore dependency removed. 68 files changed, ~4500 insertions.</div>
+      </section>
+    </div>
+  </main>
+
+  <script src="/js/project.js"></script>
+  <script>
+    window.__PROJECT__ = {"id":"computronium","name":"Computronium","description":"Composable laboratory for learning mechanisms — experimental protocol for discovering which combinations of dynamics, substrate, state dynamics, plasticity, credit assignment, and parameter update offer measurable benefits under physical constraints, bridging ML and physical computation with 6-axis composable ontology","repo":"/home/claw/agent/repos/computronium","maturity":"active","tags":["machine-learning","neuroscience","physics","hardware","experimental","substrate-native"],"created":"2026-10-29","updated":"2026-12-08","schemaVersion":2,"techStack":{"languages":["Python"],"frameworks":["PyTorch","JAX","uv","Optuna"],"runtime":{"python":"3.14"},"deployment":["local","docker","hpc"],"build":["uv","pytest","ruff","mypy"]},"differentiators":[{"claim":"6-axis composable ontology (Substrate×Geometry×StateDyn×Plasticity×Credit×Update)","evidenceClass":"measured","evidenceRef":"experiment/kernel.py:ExperimentKernel, ontology/axes.py","since":"2026-10-29"},{"claim":"11-stage experiment kernel with Pareto promotion (seed → pilot → scale → verify → promote)","evidenceClass":"measured","evidenceRef":"experiment/kernel.py:ExperimentKernel.run_stages","since":"2026-10-29"},{"claim":"5-level verification taxonomy (L1 analytical → L5 empirical) with CI enforcement and banned overclaim phrases","evidenceClass":"measured","evidenceRef":"verification/taxonomy.py, ci/verify.yml","since":"2026-10-29"},{"claim":"CPU-first UX: worker-level CUDA disable, pre-import CUDA disable for --device cpu","evidenceClass":"measured","evidenceRef":"experiment/kernel.py:55-70, experiment/cuda_guard.py","since":"2026-11-02"},{"claim":"Substrate models: digital, memristive, neuromorphic, photonic, quantum, noisy/sparse/ternary","evidenceClass":"measured","evidenceRef":"substrate/models.py","since":"2026-10-29"},{"claim":"Zero climate-domain results published — framework is general, needs domain collaboration","evidenceClass":"asserted","evidenceRef":"README.md:Agent Notes","since":"2026-11-06"},{"claim":"Experiment monitoring alerts: automated anomaly detection for training runs","evidenceClass":"measured","evidenceRef":"experiment/monitoring/alerts.py","since":"2026-11-08"},{"claim":"Experiment validation generation: synthetic data generation for validation pipelines","evidenceClass":"measured","evidenceRef":"experiment/validation/generate.py","since":"2026-11-08"},{"claim":"Wave experiment module: multi-stage campaigns with Pareto promotion and credit assignment","evidenceClass":"measured","evidenceRef":"experiment/wave.py","since":"2026-11-08"},{"claim":"Gate calibration specification: formal calibration protocols for substrate gates","evidenceClass":"measured","evidenceRef":"docs/specs/gate_calibration.md","since":"2026-11-08"},{"claim":"Handover guide for collaborative research: onboarding and knowledge transfer protocol","evidenceClass":"measured","evidenceRef":"docs/HANDOVER_GUIDE.md","since":"2026-11-08"},{"claim":"Generated compatibility matrices: credit/update, geometry/dynamics, substrate/dynamics, availability predicates","evidenceClass":"measured","evidenceRef":"docs/generated/*.json","since":"2026-11-08"},{"claim":"RLSystemTrainer and GraphSystemTrainer: dedicated trainers for Track B1/B2 (RL and graph classification)","evidenceClass":"measured","evidenceRef":"core/system_trainer/rl_trainer.py, core/system_trainer/graph_trainer.py","since":"2026-11-10"},{"claim":"Unified experiment engine: single canonical entry point (survey_cli.py) with sequential execution path","evidenceClass":"measured","evidenceRef":"experiment/survey_cli.py, experiment/wave.py","since":"2026-11-10"},{"claim":"Graph classification & CausalTransformer vision support: PHASE 1 & 2 complete for vision-enabled substrates","evidenceClass":"measured","evidenceRef":"TODO87.md, computronium/domains/graph.py, computronium/domains/rl.py","since":"2026-11-10"},{"claim":"PHASE 3 baselines complete: fvcore dependency removed, full baseline suite operational","evidenceClass":"measured","evidenceRef":"TODO87.md","since":"2026-11-10"},{"claim":"Experiment consolidation: one Python entry point, simplified sequential execution, improved harness reliability","evidenceClass":"measured","evidenceRef":"TODO87.md, experiment/survey_cli.py","since":"2026-11-18"},{"claim":"Chunked compiled settle for EnergyMinimizationDynamics with early stopping","evidenceClass":"measured","evidenceRef":"TODO87.md","since":"2026-11-18"},{"claim":"Flywheel experiment automation: 5-step command loop (FIND, VERIFY, RECORD) with per-step locks and health matrix","evidenceClass":"measured","evidenceRef":"experiment/flywheel.py, TODO126.md, TODO127.md","since":"2026-12-01"},{"claim":"Axis knob ladder system: each ontology axis declares its tunable parameters with portable calibration","evidenceClass":"measured","evidenceRef":"ontology/axes.py:AxisKnob, experiment/knobs.py","since":"2026-12-03"},{"claim":"Watchdog-priced cell execution: resource-aware scheduling with per-cell cost accounting","evidenceClass":"measured","evidenceRef":"experiment/watchdog.py, experiment/cell_pricing.py","since":"2026-12-02"},{"claim":"Cascade-as-brake and clip-as-kernel primitives: new control-flow constructs for experiment orchestration","evidenceClass":"measured","evidenceRef":"experiment/control_flow.py","since":"2026-12-05"},{"claim":"Experiment orchestration upgrades: flywheel 5-step loop (FIND/VERIFY/RECORD), axis knob ladders, watchdog-priced cells, cascade/clip control-flow primitives, import cleanup","evidenceClass":"measured","evidenceRef":"experiment/flywheel.py, ontology/axes.py:AxisKnob, experiment/watchdog.py, experiment/control_flow.py, experiment/imports.py","since":"2026-12-01"},{"claim":"TODO127 experiment node served over HTTP: remote experiment execution endpoint with directed node scheduling","evidenceClass":"measured","evidenceRef":"experiment/node_server.py, TODO127.md","since":"2026-12-08"},{"claim":"TODO127 defect queue + three-task sweep: prioritized defect tracking with in-flight sweep coordination","evidenceClass":"measured","evidenceRef":"experiment/defect_queue.py, TODO127.md","since":"2026-12-08"}],"scientificProgram":{"researchQuestions":[{"id":"RQ1","hypothesis":"Substrate-aware learning mechanisms outperform substrate-agnostic baselines under energy constraints","status":"designed","experiments":["E1","E2"]},{"id":"RQ2","hypothesis":"Pareto frontier of (accuracy, energy, latency) reveals distinct optimal mechanisms per substrate","status":"designed","experiments":["E3"]}],"experiments":[{"id":"E1","focus":"Grid stability control: digital vs neuromorphic substrates","evidenceClass":"measured","timeline":"8 weeks","status":"pending","blockers":["climate collaborator","grid dataset access"]},{"id":"E2","focus":"Renewable forecasting: photonic vs digital substrates","evidenceClass":"measured","timeline":"10 weeks","status":"pending","blockers":["photonic simulator access"]},{"id":"E3","focus":"Full Pareto sweep across 6 substrates × 5 plasticity rules × 4 credit assignments","evidenceClass":"measured","timeline":"12 weeks","status":"pending","blockers":["HPC allocation"]}]},"dependsOn":["spacegraphjs7"],"dependedBy":["opencode-spacegraph"],"compatibleWith":["notention9","senars12","sumonix"],"readme":"# Computronium\n\nComposable laboratory for learning mechanisms. Investigates when particular combinations of dynamics, substrate, state dynamics, plasticity, credit assignment, and parameter update offer measurable benefits.\n\n## Agent Notes (updated)\n\n- 2026-10-29: Cloned repo (`repos/computronium`). 1 commit in clone. Python 3.14+ required; uses `uv` and modern PEP 695 generics.\n- 2026-11-02: Active maturity. Status `v1.0.0`. Full ontology, experiment kernel, and scientific program defined.\n- 2026-11-02: **Ultimate potential**: A composable physical-computation co-design platform where every learning mechanism is benchmarked against energy-aware substrates (digital, memristive, neuromorphic, photonic, quantum). The 6-axis ontology (Substrate×Geometry×StateDyn×Plasticity×Credit×Update) becomes a searchable space for discovering learning rules that thrive under real physical constraints — not just abstract ideal conditions. The experiment kernel automates campaigns across this space, publishing results with verifiable power analysis and limitation tags. Research program: systematically map which combinations actually work, publishing the \"atlas of effective combinations.\"\n- 2026-11-01: Key technical assets: 6-axis composable ontology (Substrate×Geometry×StateDyn×Plasticity×Credit×Update), experiment kernel with policy-interchangeable runs, verification taxonomy (L1–L5) enforced by CI, energy-aware substrate models (digital, memristive, neuromorphic, photonic, quantum).\n- 2026-11-06: Recent CUDA/CPU hardening (TODO80): CPU-first UX hardening complete (P0/P1), worker-level CUDA disable for cpu mode, pre-import CUDA disable for `--device cpu`. Ongoing compatibility fixes.\n- 2026-11-08: Major update pulled (v1.1.0 release notes). New capabilities: experiment monitoring/alerts, validation generation, wave experiment module (multi-stage campaigns with Pareto promotion), gate calibration specs, handover guide for collaborative research, generated compatibility matrices (credit/update, geometry/dynamics, substrate/dynamics, availability predicates). CLI capabilities command added. 51 files changed, ~4400 insertions.- 2026-11-10: Update pulled (e3e701e). RLSystemTrainer & GraphSystemTrainer implemented for Track B1/B2. Survey CLI consolidated to single entry point (survey_cli.py). Experiment engine consolidated to one sequential path. Graph classification & CausalTransformer vision support (PHASE 1&2 complete). PHASE 3 baselines complete, fvcore dependency removed. 68 files changed, ~4500 insertions.\n","agentNotes":"- 2026-10-29: Cloned repo (`repos/computronium`). 1 commit in clone. Python 3.14+ required; uses `uv` and modern PEP 695 generics.\n- 2026-11-02: Active maturity. Status `v1.0.0`. Full ontology, experiment kernel, and scientific program defined.\n- 2026-11-02: **Ultimate potential**: A composable physical-computation co-design platform where every learning mechanism is benchmarked against energy-aware substrates (digital, memristive, neuromorphic, photonic, quantum). The 6-axis ontology (Substrate×Geometry×StateDyn×Plasticity×Credit×Update) becomes a searchable space for discovering learning rules that thrive under real physical constraints — not just abstract ideal conditions. The experiment kernel automates campaigns across this space, publishing results with verifiable power analysis and limitation tags. Research program: systematically map which combinations actually work, publishing the \"atlas of effective combinations.\"\n- 2026-11-01: Key technical assets: 6-axis composable ontology (Substrate×Geometry×StateDyn×Plasticity×Credit×Update), experiment kernel with policy-interchangeable runs, verification taxonomy (L1–L5) enforced by CI, energy-aware substrate models (digital, memristive, neuromorphic, photonic, quantum).\n- 2026-11-06: Recent CUDA/CPU hardening (TODO80): CPU-first UX hardening complete (P0/P1), worker-level CUDA disable for cpu mode, pre-import CUDA disable for `--device cpu`. Ongoing compatibility fixes.\n- 2026-11-08: Major update pulled (v1.1.0 release notes). New capabilities: experiment monitoring/alerts, validation generation, wave experiment module (multi-stage campaigns with Pareto promotion), gate calibration specs, handover guide for collaborative research, generated compatibility matrices (credit/update, geometry/dynamics, substrate/dynamics, availability predicates). CLI capabilities command added. 51 files changed, ~4400 insertions.- 2026-11-10: Update pulled (e3e701e). RLSystemTrainer & GraphSystemTrainer implemented for Track B1/B2. Survey CLI consolidated to single entry point (survey_cli.py). Experiment engine consolidated to one sequential path. Graph classification & CausalTransformer vision support (PHASE 1&2 complete). PHASE 3 baselines complete, fvcore dependency removed. 68 files changed, ~4500 insertions.","slogan":"Composable laboratory for learning mechanisms — experimental protocol for dis...","primaryEmoji":"🧠","hasDiagram":false,"slideContent":"<div class=\"slide-vision\"><h2>Vision</h2><div class=\"section-text\">: A composable physical-computation co-design platform where every learning mechanism is benchmarked against energy-aware substrates (digital, memristive, neuromorphic, photonic, quantum). The 6-axis ontology (Substrate×Geometry×StateDyn×Plasticity×Credit×Update) becomes a searchable space for discovering learning rules that thrive under real physical constraints — not just abstract ideal conditions. The experiment kernel automates campaigns across this space, publishing results with verifiable power analysis and limitation tags. Research program: systematically map which combinations actually work, publishing the &quot;atlas of effective combinations.&quot;\n- 2026-11-01: Key technical assets: 6-axis composable ontology (Substrate×Geometry×StateDyn×Plasticity×Credit×Update), experiment kernel with policy-interchangeable runs, verification taxonomy (L1–L5) enforced by CI, energy-aware substrate models (digital, memristive, neuromorphic, photonic, quantum).\n- 2026-11-06: Recent CUDA/CPU hardening (TODO80): CPU-first UX hardening complete (P0/P1), worker-level CUDA disable for cpu mode, pre-import CUDA disable for `--device cpu`. Ongoing compatibility fixes.\n- 2026-11-08: Major update pulled (v1.1.0 release notes). New capabilities: experiment monitoring/alerts, validation generation, wave experiment module (multi-stage campaigns with Pareto promotion), gate calibration specs, handover guide for collaborative research, generated compatibility matrices (credit/update, geometry/dynamics, substrate/dynamics, availability predicates). CLI capabilities command added. 51 files changed, ~4400 insertions.- 2026-11-10: Update pulled (e3e701e). RLSystemTrainer &amp; GraphSystemTrainer implemented for Track B1/B2. Survey CLI consolidated to single entry point (survey_cli.py). Experiment engine consolidated to one sequential path. Graph classification &amp; CausalTransformer vision support (PHASE 1&amp;2 complete). PHASE 3 baselines complete, fvcore dependency removed. 68 files changed, ~4500 insertions.</div></div><div class=\"slide-section\"><h2>Agent Notes (updated)</h2><div class=\"section-text\">- 2026-10-29: Cloned repo (`repos/computronium`). 1 commit in clone. Python 3.14+ required; uses `uv` and modern PEP 695 generics.\n- 2026-11-02: Active maturity. Status `v1.0.0`. Full ontology, experiment kernel, and scientific program defined.\n- 2026-11-02: **Ultimate potential**: A composable physical-computation co-design platform where every learning mechanism is benchmarked against energy-aware substrates (digital, memristive, neuromorphic, photonic, quantum). The 6-axis ontology (Substrate×Geometry×StateDyn×Plasticity×Credit×Update) becomes a searchable space for discovering learning rules that thrive under real physical constraints — not just abstract ideal conditions. The experiment kernel automates campaigns across this space, publishing results with verifiable power analysis and limitation tags. Research program: systematically map which combinations actually work, publishing the &quot;atlas of effective combinations.&quot;\n- 2026-11-01: Key technical assets: 6-axis composable ontology (Substrate×Geometry×StateDyn×Plasticity×Credit×Update), experiment kernel with policy-interchangeable runs, verification taxonomy (L1–L5) enforced by CI, energy-aware substrate models (digital, memristive, neuromorphic, photonic, quantum).\n- 2026-11-06: Recent CUDA/CPU hardening (TODO80): CPU-first UX hardening complete (P0/P1), worker-level CUDA disable for cpu mode, pre-import CUDA disable for `--device cpu`. Ongoing compatibility fixes.\n- 2026-11-08: Major update pulled (v1.1.0 release notes). New capabilities: experiment monitoring/alerts, validation generation, wave experiment module (multi-stage campaigns with Pareto promotion), gate calibration specs, handover guide for collaborative research, generated compatibility matrices (credit/update, geometry/dynamics, substrate/dynamics, availability predicates). CLI capabilities command added. 51 files changed, ~4400 insertions.- 2026-11-10: Update pulled (e3e701e). RLSystemTrainer &amp; GraphSystemTrainer implemented for Track B1/B2. Survey CLI consolidated to single entry point (survey_cli.py). Experiment engine consolidated to one sequential path. Graph classification &amp; CausalTransformer vision support (PHASE 1&amp;2 complete). PHASE 3 baselines complete, fvcore dependency removed. 68 files changed, ~4500 insertions.</div></div>"};
+    window.__ALL_SLUGS__ = ["computronium","notention9","senars12","spacegraphjs7","sumonix","trikeshed"];
+  </script>
+</body></html>

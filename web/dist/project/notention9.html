@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Decentralized semantic matching network for free-form notes with structured intent — replaces platform-controlled knowledge with local-first, Nostr-mesh transport, where everything is a note (memory, query, automation) and matching evaluates constraints against facts with scores and reasons. Scientific program: measured coordination for human-scale cooperation (ontology drift, capture friction, match calibration, consent-gated revision, mesh degradation).">
+  <title>Notention</title>
+  <link rel="stylesheet" href="/styles/main.css">
+</head>
+<body class="project-page">
+  <a href="#main" class="skip-link">Skip to main content</a>
+
+  <header class="project-header" role="banner">
+    <nav class="project-nav" data-project-nav aria-label="Project navigation">
+      <a class="nav-btn prev" href="project/computronium.html" aria-label="Previous project" style="view-transition-name: project-slide-computronium;">‹</a>
+      <a class="nav-btn next" href="project/senars12.html" aria-label="Next project" style="view-transition-name: project-slide-senars12;">›</a>
+    </nav>
+    <button class="theme-toggle" data-theme-toggle aria-label="Toggle theme">
+      <svg class="sun-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+      <svg class="moon-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+    </button>
+  </header>
+
+  <main id="main" class="project-main" role="main">
+    <section class="project-slide" style="view-transition-name: project-slide-notention9;" aria-label="Project overview">
+      <h1 class="slide-name">Notention</h1>
+      <div class="slide-content">
+        <div class="slide-vision"><h2>Vision</h2><div class="section-text">: Decentralized semantic coordination replacing platform-controlled knowledge. Notention becomes the local-first, Nostr-mesh transport layer where identity is keys and transport is interchangeable. Anyone can run a semantic mesh node, publish ontologies, and match constraints against facts without platform gatekeepers. The privacy-by-default network gate and capability-scoped agents mean notes and automation move across transports (Nostr, LoRa, mesh) without losing integrity. This is the coordination layer for a knowledge commons — not a note-taking app, but the protocol by which distributed agents, individuals, and communities create, share, and match structured intent at planetary scale.
+- 2026-10-31: Key technical assets: local-first architecture, decentralized Nostr transport (publish/subscribe/discovery/profiles/encrypted DMs), capability-scoped agents (browser/file/API flags checked at runtime), privacy-by-default network gate, semantic matching (request constraints vs offer facts), Meshtastic/LoRa mesh transport, multi-agent simulator.
+- 2026-11-06: Recent fix: `eval:verify-manifest` script import path corrected. Simulator and MCP agent tooling continue to mature.
+- 2026-11-08: Major browser support update. Full local-first PWA now runs entirely in browser: SQLite/OPFS storage, IndexedDB event store, browser-compatible telemetry journal, ProfileRegistry for browser UI. Optimizer E2 evaluation harness with intent case runner, calibration, golden gate for prompt evaluation. Ontology audit &amp; patch test infrastructure for automated revision quality gates. Prompt variant system with parameterized templates and versioned registry. Browser polyfill suite (fs, process, url, name) for Node API compatibility. 101 files changed, ~9500 insertions. Docs restructured from `docs/` to `doc/`.
+- 2026-11-10: Update pulled (ca72260). NoteDocument schema, adapters, and round-trip tests complete (E15.1). Chip UX on structured model complete (E15.2). Tiptap 3.x editor engine decision confirmed (E15.3). P2 Runtime Fixes complete — all dev-mode runtime blockers resolved, E2 experiment unblocked. E2.6 capture-flow A/B experiment executed with null verdict on autoFocus/placeholder/initialOp variants.
+
+## Scientific Program: Measured Coordination for Human-Scale Cooperation
+
+**From TODO.science.md** — Notention is not just a coordination tool; it embeds a complete measurement science to answer: *Can a decentralized, user-owned coordination network demonstrably make human cooperation cheaper, safer, and more dignified — and can it improve itself without betraying the people it serves?*
+
+### Evidence Classes (strict ordering)
+| Class | Definition | Example | Used For |
+|-------|-----------|---------|----------|
+| `measured` | Controlled comparison, powered, reproducible | Paired completion on 10 intent cases ×3 reps, MDE-gated | Auto-propose revision; &quot;reproducibly better on benchmark&quot; |
+| `observed` | Real user behavior, aggregates only | Journal counts of `capture_abandoned` this week | Prioritize work; &quot;occurs N times/week locally&quot; |
+| `hypothesized` | Simulation/estimation | Simulator match relevance | Generate hypotheses; **never** auto-deliver |
+| `asserted` | Claim without evidence | &quot;The ontology covers need&quot; | Rejected at the gate |</div></div><div class="slide-section"><h2>Critical Lesson Learned</h2><div class="section-text">: The optimizer once treated browser-completed UI captures (hypothesized, n=2) as decision-grade — a class confusion. The codebase now enforces minimum-detectable-effect (MDE) floors and power checks before any verdict.
+
+### Research Questions (11 hypotheses)
+
+| RQ | Hypothesis | Status |
+|----|-----------|--------|
+| **RQ1** | Ontology drift is measurable and steerable | E7 audit designed |
+| **RQ2** | Semantic capture can be nearly free (30% faster) | E2 A/B harness ready |
+| **RQ3** | Small models of intent suffice locally (ECE ≤ 0.1) | E4 calibration designed |
+| **RQ4** | Human consent scales trust, not friction | E10 comprehension gate mandatory |
+| **RQ5** | Coordination loops complete (commitment lifecycle) | E5 simulator + E6 field |
+| **RQ6** | Mesh degrades gracefully (20% loss / 500ms RTT) | E9 toxiproxy bench designed |
+| **RQ7** | Friction evidence beats engineer intuition | E3 field loop ongoing |
+| **RQ8** | Synthetic proposals + human selection + measured delivery &gt; unmeasured | E6 correction-flow closure |
+| **RQ9** | Extraction prompts are measurable, revisable artifacts | E13 prompt ablation battery |
+| **RQ10** | Ontology patches generalize out-of-sample | E14 holdout + simulator test |
+| **RQ11** | The Gardener (LLM ontology evolution) earns its keep | E15 synthetic ground truth |
+
+### Three Optimization Surfaces (first-class research objects)
+
+| Surface | What&#39;s Optimized | Delivery | Evaluation | Blast Radius |
+|---------|-----------------|----------|------------|--------------|
+| **S-UI** | Capture/match/elicit/layout params (`ParamSpec`) | Revision with `ParamPatch` | `ui/eval` browser harness (sec/case) | Render layer only; rollback = status flip |
+| **S-ONT** | Keys, operators, defaults, enums, hierarchies | Ontology revision via Suggestions queue → consent | Quality cases + holdout + simulator | Global semantic interpretation of all notes |
+| **S-PROMPT** | LM prompts (`property-extraction@vN`, Gardener) | Prompt revision (id@version) → agent registry | Quality cases + E4 calibration + golden gate | Extraction fidelity everywhere agent runs |</div></div><div class="slide-section"><h2>Current State, Honestly</h2><div class="section-text">:
+- UI: instrumented (ParamSpecs, candidate cache, halving — power is the blocker, n=2 was insufficient)
+- Ontology: **only an audit exists** (E7). No revision path delivers changes, no held-out evaluation, no deprecation workflow. Gardener emits proposals shown nowhere and measured never.
+- Prompts: registry exists but v1 prompt is stale (pre-ontology keys). Golden gate (`optimize/src/prompts/evaluate.ts` + `property-extraction.golden.json`) exists but unwired to CI.
+
+### Key Experiments (from TODO.science.md)
+
+| Experiment | Focus | Class | Timeline |
+|------------|-------|-------|----------|
+| **E1** | Simulator relevance calibration (AUROC, threshold) | measured | 2 days |
+| **E2** | Capture-flow A/B (autoFocus, placeholder, initialOp) | measured | 1 week |
+| **E3** | Friction→fix→remeasure field loop | observed | 4 weeks |
+| **E4** | LLM-judge calibration &amp; selective deferral (ECE per family) | measured | 2 days |
+| **E5** | Time-to-first-match distribution | hypothesized | 3 days |
+| **E6** | Correction-flow closure (complete evidence chain) | measured → observed | 1 week |
+| **E7** | Ontology drift &amp; co-occurrence audit | observed/hypothesized | 3 days |
+| **E8** | Optimizer sample-efficiency: halving vs grid | measured | 2 days |
+| **E9** | Mesh degradation bench (toxiproxy) | measured | 3 days |
+| **E10** | Consent comprehension (think-aloud, 8-12 users) | observed | 1 week — **mandatory gate** |
+| **E11** | Benchmark fairness audit (non-market coverage) | measured | 2 days |
+| **E12** | Reproducibility drill (byte-identical on clean clones) | measured | 1 day — release gate |
+
+### Ethics &amp; Governance (non-negotiable)
+- Local-only by default — journal never leaves disk
+- No ranking of persons — match confidence is not rationing
+- Explanation or nothing — every match ships with reasons
+- Right to exit — export/delete anytime, Nostr portability
+- Opt-out of study, keep the tool (`VITE_FRICTION=off`)
+- Community governance for pilots — group owns their data
+- No dark patterns — consent UI must not nudge
+
+### Pilot Protocol (2026 Q1 target)
+- Partner: one mutual-aid group or community land trust
+- Scope: rides, tool lending, meal delivery, skill-shares
+- Governance: group names owner, can pull plug any day
+- Measurement: 90 days, monthly review with group
+- Exit criteria: if benefits don&#39;t move, say so and fix or stop
+
+---
+
+*See `TODO.science.md` in repo for full experiment catalog, procedure discipline, and civilizational framing.*</div></div><div class="slide-section"><h2>Agent Notes (updated)</h2><div class="section-text">- 2026-10-31: Cloned repo (`repos/notention9`). Node/TypeScript project using `pnpm`. Monorepo with core, agent, UI, CLI, and simulator packages.
+- 2026-11-01: Active maturity. Core semantic engine works and tested. Multi-agent simulator operational. MCP agent tools available.
+- 2026-11-02: **Ultimate potential**: Decentralized semantic coordination replacing platform-controlled knowledge. Notention becomes the local-first, Nostr-mesh transport layer where identity is keys and transport is interchangeable. Anyone can run a semantic mesh node, publish ontologies, and match constraints against facts without platform gatekeepers. The privacy-by-default network gate and capability-scoped agents mean notes and automation move across transports (Nostr, LoRa, mesh) without losing integrity. This is the coordination layer for a knowledge commons — not a note-taking app, but the protocol by which distributed agents, individuals, and communities create, share, and match structured intent at planetary scale.
+- 2026-10-31: Key technical assets: local-first architecture, decentralized Nostr transport (publish/subscribe/discovery/profiles/encrypted DMs), capability-scoped agents (browser/file/API flags checked at runtime), privacy-by-default network gate, semantic matching (request constraints vs offer facts), Meshtastic/LoRa mesh transport, multi-agent simulator.
+- 2026-11-06: Recent fix: `eval:verify-manifest` script import path corrected. Simulator and MCP agent tooling continue to mature.
+- 2026-11-08: Major browser support update. Full local-first PWA now runs entirely in browser: SQLite/OPFS storage, IndexedDB event store, browser-compatible telemetry journal, ProfileRegistry for browser UI. Optimizer E2 evaluation harness with intent case runner, calibration, golden gate for prompt evaluation. Ontology audit &amp; patch test infrastructure for automated revision quality gates. Prompt variant system with parameterized templates and versioned registry. Browser polyfill suite (fs, process, url, name) for Node API compatibility. 101 files changed, ~9500 insertions. Docs restructured from `docs/` to `doc/`.
+- 2026-11-10: Update pulled (ca72260). NoteDocument schema, adapters, and round-trip tests complete (E15.1). Chip UX on structured model complete (E15.2). Tiptap 3.x editor engine decision confirmed (E15.3). P2 Runtime Fixes complete — all dev-mode runtime blockers resolved, E2 experiment unblocked. E2.6 capture-flow A/B experiment executed with null verdict on autoFocus/placeholder/initialOp variants.</div></div><div class="slide-section"><h2>Scientific Program: Measured Coordination For Human Scale Cooperation</h2><div class="section-text">**From TODO.science.md** — Notention is not just a coordination tool; it embeds a complete measurement science to answer: *Can a decentralized, user-owned coordination network demonstrably make human cooperation cheaper, safer, and more dignified — and can it improve itself without betraying the people it serves?*
+
+### Evidence Classes (strict ordering)
+| Class | Definition | Example | Used For |
+|-------|-----------|---------|----------|
+| `measured` | Controlled comparison, powered, reproducible | Paired completion on 10 intent cases ×3 reps, MDE-gated | Auto-propose revision; &quot;reproducibly better on benchmark&quot; |
+| `observed` | Real user behavior, aggregates only | Journal counts of `capture_abandoned` this week | Prioritize work; &quot;occurs N times/week locally&quot; |
+| `hypothesized` | Simulation/estimation | Simulator match relevance | Generate hypotheses; **never** auto-deliver |
+| `asserted` | Claim without evidence | &quot;The ontology covers need&quot; | Rejected at the gate |
+
+**Critical lesson learned**: The optimizer once treated browser-completed UI captures (hypothesized, n=2) as decision-grade — a class confusion. The codebase now enforces minimum-detectable-effect (MDE) floors and power checks before any verdict.
+
+### Research Questions (11 hypotheses)
+
+| RQ | Hypothesis | Status |
+|----|-----------|--------|
+| **RQ1** | Ontology drift is measurable and steerable | E7 audit designed |
+| **RQ2** | Semantic capture can be nearly free (30% faster) | E2 A/B harness ready |
+| **RQ3** | Small models of intent suffice locally (ECE ≤ 0.1) | E4 calibration designed |
+| **RQ4** | Human consent scales trust, not friction | E10 comprehension gate mandatory |
+| **RQ5** | Coordination loops complete (commitment lifecycle) | E5 simulator + E6 field |
+| **RQ6** | Mesh degrades gracefully (20% loss / 500ms RTT) | E9 toxiproxy bench designed |
+| **RQ7** | Friction evidence beats engineer intuition | E3 field loop ongoing |
+| **RQ8** | Synthetic proposals + human selection + measured delivery &gt; unmeasured | E6 correction-flow closure |
+| **RQ9** | Extraction prompts are measurable, revisable artifacts | E13 prompt ablation battery |
+| **RQ10** | Ontology patches generalize out-of-sample | E14 holdout + simulator test |
+| **RQ11** | The Gardener (LLM ontology evolution) earns its keep | E15 synthetic ground truth |
+
+### Three Optimization Surfaces (first-class research objects)
+
+| Surface | What&#39;s Optimized | Delivery | Evaluation | Blast Radius |
+|---------|-----------------|----------|------------|--------------|
+| **S-UI** | Capture/match/elicit/layout params (`ParamSpec`) | Revision with `ParamPatch` | `ui/eval` browser harness (sec/case) | Render layer only; rollback = status flip |
+| **S-ONT** | Keys, operators, defaults, enums, hierarchies | Ontology revision via Suggestions queue → consent | Quality cases + holdout + simulator | Global semantic interpretation of all notes |
+| **S-PROMPT** | LM prompts (`property-extraction@vN`, Gardener) | Prompt revision (id@version) → agent registry | Quality cases + E4 calibration + golden gate | Extraction fidelity everywhere agent runs |
+
+**Current state, honestly**:
+- UI: instrumented (ParamSpecs, candidate cache, halving — power is the blocker, n=2 was insufficient)
+- Ontology: **only an audit exists** (E7). No revision path delivers changes, no held-out evaluation, no deprecation workflow. Gardener emits proposals shown nowhere and measured never.
+- Prompts: registry exists but v1 prompt is stale (pre-ontology keys). Golden gate (`optimize/src/prompts/evaluate.ts` + `property-extraction.golden.json`) exists but unwired to CI.
+
+### Key Experiments (from TODO.science.md)
+
+| Experiment | Focus | Class | Timeline |
+|------------|-------|-------|----------|
+| **E1** | Simulator relevance calibration (AUROC, threshold) | measured | 2 days |
+| **E2** | Capture-flow A/B (autoFocus, placeholder, initialOp) | measured | 1 week |
+| **E3** | Friction→fix→remeasure field loop | observed | 4 weeks |
+| **E4** | LLM-judge calibration &amp; selective deferral (ECE per family) | measured | 2 days |
+| **E5** | Time-to-first-match distribution | hypothesized | 3 days |
+| **E6** | Correction-flow closure (complete evidence chain) | measured → observed | 1 week |
+| **E7** | Ontology drift &amp; co-occurrence audit | observed/hypothesized | 3 days |
+| **E8** | Optimizer sample-efficiency: halving vs grid | measured | 2 days |
+| **E9** | Mesh degradation bench (toxiproxy) | measured | 3 days |
+| **E10** | Consent comprehension (think-aloud, 8-12 users) | observed | 1 week — **mandatory gate** |
+| **E11** | Benchmark fairness audit (non-market coverage) | measured | 2 days |
+| **E12** | Reproducibility drill (byte-identical on clean clones) | measured | 1 day — release gate |
+
+### Ethics &amp; Governance (non-negotiable)
+- Local-only by default — journal never leaves disk
+- No ranking of persons — match confidence is not rationing
+- Explanation or nothing — every match ships with reasons
+- Right to exit — export/delete anytime, Nostr portability
+- Opt-out of study, keep the tool (`VITE_FRICTION=off`)
+- Community governance for pilots — group owns their data
+- No dark patterns — consent UI must not nudge
+
+### Pilot Protocol (2026 Q1 target)
+- Partner: one mutual-aid group or community land trust
+- Scope: rides, tool lending, meal delivery, skill-shares
+- Governance: group names owner, can pull plug any day
+- Measurement: 90 days, monthly review with group
+- Exit criteria: if benefits don&#39;t move, say so and fix or stop
+
+---
+
+*See `TODO.science.md` in repo for full experiment catalog, procedure discipline, and civilizational framing.*</div></div>
+      </div>
+      
+      <div class="slide-tags">
+        <span class="tag-pill">semantic-web</span><span class="tag-pill">knowledge-management</span><span class="tag-pill">nlp</span><span class="tag-pill">automation</span><span class="tag-pill">decentralized</span><span class="tag-pill">nostr</span><span class="tag-pill muted">maturity: active</span>
+      </div>
+      <div class="scroll-indicator">
+        <span>Scroll for details</span>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"></path><path d="M19 12l-7 7-7-7"></path></svg>
+      </div>
+    </section>
+
+    <div class="project-details" aria-label="Project details">
+      <section class="detail-section">
+        <h2 class="section-title">Overview</h2>
+        <div class="section-content"><p>Decentralized semantic matching network for free-form notes with structured intent — replaces platform-controlled knowledge with local-first, Nostr-mesh transport, where everything is a note (memory, query, automation) and matching evaluates constraints against facts with scores and reasons. Scientific program: measured coordination for human-scale cooperation (ontology drift, capture friction, match calibration, consent-gated revision, mesh degradation).</p></div>
+      </section>
+
+      
+      <section class="detail-section">
+        <h2 class="section-title">Differentiators</h2>
+        <div class="diff-grid">
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="0" aria-label="View details for: Local-first PWA: works fully offline, no account r...">
+      <p class="diff-claim">Local-first PWA: works fully offline, no account required, journal never leaves disk by default</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">@notention/core/src/storage.ts, @notention/ui/src/App.tsx</span>
+        <span class="diff-since">2026-10-31</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="1" aria-label="View details for: Nostr transport: publish/subscribe/discovery/profi...">
+      <p class="diff-claim">Nostr transport: publish/subscribe/discovery/profiles/NIP-44 encrypted DMs, capability-scoped agents</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">@notention/core/src/transport/nostr.ts, @notention/agent/src/capabilities.ts</span>
+        <span class="diff-since">2026-10-31</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="2" aria-label="View details for: Semantic matching: request constraints vs offer fa...">
+      <p class="diff-claim">Semantic matching: request constraints vs offer facts with scores and reasons</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">@notention/core/src/matching.ts</span>
+        <span class="diff-since">2026-10-31</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="3" aria-label="View details for: Multi-agent simulator operational for decentralize...">
+      <p class="diff-claim">Multi-agent simulator operational for decentralized coordination scenarios</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">@notention/simulator/src/index.ts</span>
+        <span class="diff-since">2026-11-01</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="4" aria-label="View details for: Scientific program: 11 RQs, 17 experiments, 3 opti...">
+      <p class="diff-claim">Scientific program: 11 RQs, 17 experiments, 3 optimization surfaces (S-UI, S-ONT, S-PROMPT), strict evidence classes</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">TODO.science.md, optimize/src/experiments/</span>
+        <span class="diff-since">2026-11-06</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="5" aria-label="View details for: CRDT sync for multi-device incomplete (specified n...">
+      <p class="diff-claim">CRDT sync for multi-device incomplete (specified not built)</p>
+      <div class="diff-meta">
+        <span class="evidence-badge asserted">asserted</span>
+        <span class="diff-source">README2.md, gaps in edge data.json</span>
+        <span class="diff-since">2026-11-06</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="6" aria-label="View details for: libp2p/HTTP transport bindings not implemented...">
+      <p class="diff-claim">libp2p/HTTP transport bindings not implemented</p>
+      <div class="diff-meta">
+        <span class="evidence-badge asserted">asserted</span>
+        <span class="diff-source">gaps in edge data.json</span>
+        <span class="diff-since">2026-11-06</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="7" aria-label="View details for: Full browser support: local-first PWA runs entirel...">
+      <p class="diff-claim">Full browser support: local-first PWA runs entirely in browser with SQLite/OPFS storage, IndexedDB event store, browser-compatible telemetry journal</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">@notention/core/src/storage/Storage.browser.ts, @notention/core/src/telemetry/journal.browser.ts, @notention/core/src/ui/ProfileRegistry.browser.ts</span>
+        <span class="diff-since">2026-11-08</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="8" aria-label="View details for: Optimizer E2 evaluation harness: intent case runne...">
+      <p class="diff-claim">Optimizer E2 evaluation harness: intent case runner, calibration, golden gate for prompt evaluation</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">optimize/src/optimizer/e2CaptureTest.ts, optimize/src/prompts/evaluate.ts, e2-results.json</span>
+        <span class="diff-since">2026-11-08</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="9" aria-label="View details for: Ontology audit &amp; patch test infrastructure: au...">
+      <p class="diff-claim">Ontology audit &amp; patch test infrastructure: automated ontology revision quality gates</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">optimize/src/ontology/audit.ts, optimize/src/ontology/patchTest.ts</span>
+        <span class="diff-since">2026-11-08</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="10" aria-label="View details for: Prompt variant system: parameterized prompt templa...">
+      <p class="diff-claim">Prompt variant system: parameterized prompt templates with versioned registry for extraction and Gardener</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">optimize/src/prompts/variants.ts, optimize/src/prompts/cli.ts</span>
+        <span class="diff-since">2026-11-08</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="11" aria-label="View details for: Browser polyfill suite: fs, fs.promises, process, ...">
+      <p class="diff-claim">Browser polyfill suite: fs, fs.promises, process, url, name for Node API compatibility in browser</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">ui/public/polyfills/</span>
+        <span class="diff-since">2026-11-08</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="12" aria-label="View details for: NoteDocument schema, adapters, and round-trip test...">
+      <p class="diff-claim">NoteDocument schema, adapters, and round-trip tests: structured note representation with validated serialization (E15.1 complete)</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">core/src/notes/noteDocumentAdapter.ts, core/src/notes/noteDocumentAdapter.test.ts, doc/decisions/012-note-document.md</span>
+        <span class="diff-since">2026-11-10</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="13" aria-label="View details for: Chip UX on structured model: interactive property ...">
+      <p class="diff-claim">Chip UX on structured model: interactive property chips for note properties with extraction review flow (E15.2 complete)</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">core/src/notes/notes.ts, ui/src/components/editor/</span>
+        <span class="diff-since">2026-11-10</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="14" aria-label="View details for: Tiptap 3.x editor engine decision confirmed: stayi...">
+      <p class="diff-claim">Tiptap 3.x editor engine decision confirmed: staying with Tiptap 3.x for structured editing (E15.3 complete)</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">doc/decisions/013-editor-engine.md, agent/package.json, cli/package.json</span>
+        <span class="diff-since">2026-11-10</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="15" aria-label="View details for: P2 Runtime Fixes complete: all dev-mode runtime bl...">
+      <p class="diff-claim">P2 Runtime Fixes complete: all dev-mode runtime blockers resolved, E2 experiment unblocked</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">TODO.16.md, core/src/index.browser.ts, core/src/ui/profileDefaults.ts</span>
+        <span class="diff-since">2026-11-10</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="16" aria-label="View details for: E2.6 capture-flow A/B experiment executed: null ve...">
+      <p class="diff-claim">E2.6 capture-flow A/B experiment executed: null verdict on autoFocus/placeholder/initialOp variants</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">optimize/src/optimizer/e2CaptureTest.ts, e2-results.json</span>
+        <span class="diff-since">2026-11-10</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="17" aria-label="View details for: UISG P2.1 selection data + generalized variant sel...">
+      <p class="diff-claim">UISG P2.1 selection data + generalized variant selection: composable UI state with typed selection sets</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">uisg/src/selection.ts, uisg/src/variants.ts</span>
+        <span class="diff-since">2026-12-01</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="18" aria-label="View details for: Zero typecheck programs: both optimize and uisg ty...">
+      <p class="diff-claim">Zero typecheck programs: both optimize and uisg typecheck pass with --compile gate enforced</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">package.json:scripts.typecheck, uisg/tsconfig.json</span>
+        <span class="diff-since">2026-12-02</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="19" aria-label="View details for: Settings consolidation: core exports truth, UISG t...">
+      <p class="diff-claim">Settings consolidation: core exports truth, UISG typecheck slice, P1.1 flows complete</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">core/src/settings.ts, uisg/src/flows.ts</span>
+        <span class="diff-since">2026-12-03</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="20" aria-label="View details for: JourneySpecs for 4 candidate flows (P1.1): standar...">
+      <p class="diff-claim">JourneySpecs for 4 candidate flows (P1.1): standardized journey definitions for capture, search, organize, share</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">optimize/src/journeys/</span>
+        <span class="diff-since">2026-12-04</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="21" aria-label="View details for: TODO45 P0/P1 truth pass and tiered evidence gate c...">
+      <p class="diff-claim">TODO45 P0/P1 truth pass and tiered evidence gate complete: evidence-graded claim verification infrastructure</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">optimize/src/evidence/</span>
+        <span class="diff-since">2026-12-05</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="22" aria-label="View details for: M1/M2 milestones + tooling: provenance badges in E...">
+      <p class="diff-claim">M1/M2 milestones + tooling: provenance badges in ExtractionReview, offline eval:local with per-case caching, ontology audit CLI (88 gaps, 39.1% coverage)</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">ui/src/components/editor/ExtractionReview.tsx, optimize/src/cli/commands/evalLocal.ts, optimize/src/cli/commands/ontologyAudit.ts</span>
+        <span class="diff-since">2026-11-18</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="23" aria-label="View details for: UISG P2.1 + Settings + Evidence Gates: selection d...">
+      <p class="diff-claim">UISG P2.1 + Settings + Evidence Gates: selection data/variants, zero typecheck with --compile gate, settings consolidation, JourneySpecs for 4 flows, TODO45 tiered evidence gate</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">uisg/src/selection.ts, uisg/src/variants.ts, uisg/tsconfig.json, core/src/settings.ts, optimize/src/journeys/, optimize/src/evidence/</span>
+        <span class="diff-since">2026-12-01</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="24" aria-label="View details for: UISG P2.1 runtime resolution: notes layout, contex...">
+      <p class="diff-claim">UISG P2.1 runtime resolution: notes layout, context rail, help-system, GraphEditor resolution panel, FlagsPanel variant UI, variant budget check, defaultVariant coverage</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">uisg/src/runtime/, uisg/src/components/GraphEditor/, uisg/src/components/FlagsPanel/</span>
+        <span class="diff-since">2026-12-08</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="25" aria-label="View details for: UISG P2.2 context signals → profiles wiring: profi...">
+      <p class="diff-claim">UISG P2.2 context signals → profiles wiring: profile-aware context integration for adaptive UX</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">uisg/src/context/, core/src/profiles/</span>
+        <span class="diff-since">2026-12-08</span>
+      </div>
+    </article>
+  
+    <article class="diff-card" tabindex="0" role="button" data-diff-index="26" aria-label="View details for: UISG P2.4 gallery/tree unification: removed 3 dupl...">
+      <p class="diff-claim">UISG P2.4 gallery/tree unification: removed 3 duplicate generated surfaces, consolidated component catalog</p>
+      <div class="diff-meta">
+        <span class="evidence-badge measured">measured</span>
+        <span class="diff-source">uisg/src/gallery/, uisg/src/tree/</span>
+        <span class="diff-since">2026-12-08</span>
+      </div>
+    </article>
+  </div>
+      </section>
+
+      
+      <section class="detail-section">
+        <h2 class="section-title">Tech Stack</h2>
+        <div class="tech-grid">
+      <div class="tech-category">
+        <h4>Languages</h4>
+        <div class="tech-list">
+          <span class="tech-item">TypeScript</span>
+        </div>
+      </div>
+    
+      <div class="tech-category">
+        <h4>Frameworks</h4>
+        <div class="tech-list">
+          <span class="tech-item">React</span><span class="tech-item">PWA</span><span class="tech-item">pnpm</span><span class="tech-item">Vite</span>
+        </div>
+      </div>
+    
+      <div class="tech-category">
+        <h4>Deployment</h4>
+        <div class="tech-list">
+          <span class="tech-item">local</span><span class="tech-item">pwa</span><span class="tech-item">browser-extension</span>
+        </div>
+      </div>
+    
+      <div class="tech-category">
+        <h4>Build</h4>
+        <div class="tech-list">
+          <span class="tech-item">pnpm</span><span class="tech-item">vitest</span><span class="tech-item">eslint</span><span class="tech-item">tsc</span>
+        </div>
+      </div>
+    </div>
+      </section>
+
+      
+      <section class="detail-section">
+        <h2 class="section-title">Connections</h2>
+        <div class="connections">
+      <div class="connection-group">
+        <div class="connection-label">Compatible With</div>
+        <div class="connection-list">
+          <span class="connection-item">computronium</span><span class="connection-item">spacegraphjs7</span><span class="connection-item">senars12</span><span class="connection-item">sumonix</span><span class="connection-item">trikeshed</span>
+        </div>
+      </div>
+    </div>
+      </section>
+
+      <section class="detail-section">
+        <h2 class="section-title">Timeline</h2>
+        <div class="timeline">
+    <div class="timeline-item">
+      <span class="timeline-date">2026-10-31</span>
+      <div class="timeline-content">
+        <div class="timeline-title">Project Created</div>
+        <div class="timeline-desc">Initial project entry</div>
+      </div>
+    </div>
+  
+    <div class="timeline-item">
+      <span class="timeline-date">2026-12-08</span>
+      <div class="timeline-content">
+        <div class="timeline-title">Last Updated</div>
+        <div class="timeline-desc">Project data refreshed</div>
+      </div>
+    </div>
+  </div>
+      </section>
+
+      
+      <section class="detail-section">
+        <h2 class="section-title">Agent Notes</h2>
+        <div class="agent-notes">- 2026-10-31: Cloned repo (`repos/notention9`). Node/TypeScript project using `pnpm`. Monorepo with core, agent, UI, CLI, and simulator packages.
+- 2026-11-01: Active maturity. Core semantic engine works and tested. Multi-agent simulator operational. MCP agent tools available.
+- 2026-11-02: **Ultimate potential**: Decentralized semantic coordination replacing platform-controlled knowledge. Notention becomes the local-first, Nostr-mesh transport layer where identity is keys and transport is interchangeable. Anyone can run a semantic mesh node, publish ontologies, and match constraints against facts without platform gatekeepers. The privacy-by-default network gate and capability-scoped agents mean notes and automation move across transports (Nostr, LoRa, mesh) without losing integrity. This is the coordination layer for a knowledge commons — not a note-taking app, but the protocol by which distributed agents, individuals, and communities create, share, and match structured intent at planetary scale.
+- 2026-10-31: Key technical assets: local-first architecture, decentralized Nostr transport (publish/subscribe/discovery/profiles/encrypted DMs), capability-scoped agents (browser/file/API flags checked at runtime), privacy-by-default network gate, semantic matching (request constraints vs offer facts), Meshtastic/LoRa mesh transport, multi-agent simulator.
+- 2026-11-06: Recent fix: `eval:verify-manifest` script import path corrected. Simulator and MCP agent tooling continue to mature.
+- 2026-11-08: Major browser support update. Full local-first PWA now runs entirely in browser: SQLite/OPFS storage, IndexedDB event store, browser-compatible telemetry journal, ProfileRegistry for browser UI. Optimizer E2 evaluation harness with intent case runner, calibration, golden gate for prompt evaluation. Ontology audit &amp; patch test infrastructure for automated revision quality gates. Prompt variant system with parameterized templates and versioned registry. Browser polyfill suite (fs, process, url, name) for Node API compatibility. 101 files changed, ~9500 insertions. Docs restructured from `docs/` to `doc/`.
+- 2026-11-10: Update pulled (ca72260). NoteDocument schema, adapters, and round-trip tests complete (E15.1). Chip UX on structured model complete (E15.2). Tiptap 3.x editor engine decision confirmed (E15.3). P2 Runtime Fixes complete — all dev-mode runtime blockers resolved, E2 experiment unblocked. E2.6 capture-flow A/B experiment executed with null verdict on autoFocus/placeholder/initialOp variants.</div>
+      </section>
+    </div>
+  </main>
+
+  <script src="/js/project.js"></script>
+  <script>
+    window.__PROJECT__ = {"id":"notention9","name":"Notention","description":"Decentralized semantic matching network for free-form notes with structured intent — replaces platform-controlled knowledge with local-first, Nostr-mesh transport, where everything is a note (memory, query, automation) and matching evaluates constraints against facts with scores and reasons. Scientific program: measured coordination for human-scale cooperation (ontology drift, capture friction, match calibration, consent-gated revision, mesh degradation).","repo":"/home/claw/agent/repos/notention9","maturity":"active","tags":["semantic-web","knowledge-management","nlp","automation","decentralized","nostr","mesh","scientific-program","measured-coordination"],"created":"2026-10-31","updated":"2026-12-08","schemaVersion":2,"techStack":{"languages":["TypeScript"],"frameworks":["React","PWA","pnpm","Vite"],"runtime":{"node":"22","bun":"1.1"},"deployment":["local","pwa","browser-extension"],"build":["pnpm","vitest","eslint","tsc"]},"differentiators":[{"claim":"Local-first PWA: works fully offline, no account required, journal never leaves disk by default","evidenceClass":"measured","evidenceRef":"@notention/core/src/storage.ts, @notention/ui/src/App.tsx","since":"2026-10-31"},{"claim":"Nostr transport: publish/subscribe/discovery/profiles/NIP-44 encrypted DMs, capability-scoped agents","evidenceClass":"measured","evidenceRef":"@notention/core/src/transport/nostr.ts, @notention/agent/src/capabilities.ts","since":"2026-10-31"},{"claim":"Semantic matching: request constraints vs offer facts with scores and reasons","evidenceClass":"measured","evidenceRef":"@notention/core/src/matching.ts","since":"2026-10-31"},{"claim":"Multi-agent simulator operational for decentralized coordination scenarios","evidenceClass":"measured","evidenceRef":"@notention/simulator/src/index.ts","since":"2026-11-01"},{"claim":"Scientific program: 11 RQs, 17 experiments, 3 optimization surfaces (S-UI, S-ONT, S-PROMPT), strict evidence classes","evidenceClass":"measured","evidenceRef":"TODO.science.md, optimize/src/experiments/","since":"2026-11-06"},{"claim":"CRDT sync for multi-device incomplete (specified not built)","evidenceClass":"asserted","evidenceRef":"README2.md, gaps in edge data.json","since":"2026-11-06"},{"claim":"libp2p/HTTP transport bindings not implemented","evidenceClass":"asserted","evidenceRef":"gaps in edge data.json","since":"2026-11-06"},{"claim":"Full browser support: local-first PWA runs entirely in browser with SQLite/OPFS storage, IndexedDB event store, browser-compatible telemetry journal","evidenceClass":"measured","evidenceRef":"@notention/core/src/storage/Storage.browser.ts, @notention/core/src/telemetry/journal.browser.ts, @notention/core/src/ui/ProfileRegistry.browser.ts","since":"2026-11-08"},{"claim":"Optimizer E2 evaluation harness: intent case runner, calibration, golden gate for prompt evaluation","evidenceClass":"measured","evidenceRef":"optimize/src/optimizer/e2CaptureTest.ts, optimize/src/prompts/evaluate.ts, e2-results.json","since":"2026-11-08"},{"claim":"Ontology audit & patch test infrastructure: automated ontology revision quality gates","evidenceClass":"measured","evidenceRef":"optimize/src/ontology/audit.ts, optimize/src/ontology/patchTest.ts","since":"2026-11-08"},{"claim":"Prompt variant system: parameterized prompt templates with versioned registry for extraction and Gardener","evidenceClass":"measured","evidenceRef":"optimize/src/prompts/variants.ts, optimize/src/prompts/cli.ts","since":"2026-11-08"},{"claim":"Browser polyfill suite: fs, fs.promises, process, url, name for Node API compatibility in browser","evidenceClass":"measured","evidenceRef":"ui/public/polyfills/","since":"2026-11-08"},{"claim":"NoteDocument schema, adapters, and round-trip tests: structured note representation with validated serialization (E15.1 complete)","evidenceClass":"measured","evidenceRef":"core/src/notes/noteDocumentAdapter.ts, core/src/notes/noteDocumentAdapter.test.ts, doc/decisions/012-note-document.md","since":"2026-11-10"},{"claim":"Chip UX on structured model: interactive property chips for note properties with extraction review flow (E15.2 complete)","evidenceClass":"measured","evidenceRef":"core/src/notes/notes.ts, ui/src/components/editor/","since":"2026-11-10"},{"claim":"Tiptap 3.x editor engine decision confirmed: staying with Tiptap 3.x for structured editing (E15.3 complete)","evidenceClass":"measured","evidenceRef":"doc/decisions/013-editor-engine.md, agent/package.json, cli/package.json","since":"2026-11-10"},{"claim":"P2 Runtime Fixes complete: all dev-mode runtime blockers resolved, E2 experiment unblocked","evidenceClass":"measured","evidenceRef":"TODO.16.md, core/src/index.browser.ts, core/src/ui/profileDefaults.ts","since":"2026-11-10"},{"claim":"E2.6 capture-flow A/B experiment executed: null verdict on autoFocus/placeholder/initialOp variants","evidenceClass":"measured","evidenceRef":"optimize/src/optimizer/e2CaptureTest.ts, e2-results.json","since":"2026-11-10"},{"claim":"UISG P2.1 selection data + generalized variant selection: composable UI state with typed selection sets","evidenceClass":"measured","evidenceRef":"uisg/src/selection.ts, uisg/src/variants.ts","since":"2026-12-01"},{"claim":"Zero typecheck programs: both optimize and uisg typecheck pass with --compile gate enforced","evidenceClass":"measured","evidenceRef":"package.json:scripts.typecheck, uisg/tsconfig.json","since":"2026-12-02"},{"claim":"Settings consolidation: core exports truth, UISG typecheck slice, P1.1 flows complete","evidenceClass":"measured","evidenceRef":"core/src/settings.ts, uisg/src/flows.ts","since":"2026-12-03"},{"claim":"JourneySpecs for 4 candidate flows (P1.1): standardized journey definitions for capture, search, organize, share","evidenceClass":"measured","evidenceRef":"optimize/src/journeys/","since":"2026-12-04"},{"claim":"TODO45 P0/P1 truth pass and tiered evidence gate complete: evidence-graded claim verification infrastructure","evidenceClass":"measured","evidenceRef":"optimize/src/evidence/","since":"2026-12-05"},{"claim":"M1/M2 milestones + tooling: provenance badges in ExtractionReview, offline eval:local with per-case caching, ontology audit CLI (88 gaps, 39.1% coverage)","evidenceClass":"measured","evidenceRef":"ui/src/components/editor/ExtractionReview.tsx, optimize/src/cli/commands/evalLocal.ts, optimize/src/cli/commands/ontologyAudit.ts","since":"2026-11-18"},{"claim":"UISG P2.1 + Settings + Evidence Gates: selection data/variants, zero typecheck with --compile gate, settings consolidation, JourneySpecs for 4 flows, TODO45 tiered evidence gate","evidenceClass":"measured","evidenceRef":"uisg/src/selection.ts, uisg/src/variants.ts, uisg/tsconfig.json, core/src/settings.ts, optimize/src/journeys/, optimize/src/evidence/","since":"2026-12-01"},{"claim":"UISG P2.1 runtime resolution: notes layout, context rail, help-system, GraphEditor resolution panel, FlagsPanel variant UI, variant budget check, defaultVariant coverage","evidenceClass":"measured","evidenceRef":"uisg/src/runtime/, uisg/src/components/GraphEditor/, uisg/src/components/FlagsPanel/","since":"2026-12-08"},{"claim":"UISG P2.2 context signals → profiles wiring: profile-aware context integration for adaptive UX","evidenceClass":"measured","evidenceRef":"uisg/src/context/, core/src/profiles/","since":"2026-12-08"},{"claim":"UISG P2.4 gallery/tree unification: removed 3 duplicate generated surfaces, consolidated component catalog","evidenceClass":"measured","evidenceRef":"uisg/src/gallery/, uisg/src/tree/","since":"2026-12-08"}],"scientificProgram":{"researchQuestions":[{"id":"RQ1","hypothesis":"Ontology drift is measurable and steerable","status":"designed","experiments":["E7"]},{"id":"RQ2","hypothesis":"Semantic capture can be nearly free (30% faster)","status":"ready","experiments":["E2"]},{"id":"RQ3","hypothesis":"Small models of intent suffice locally (ECE ≤ 0.1)","status":"designed","experiments":["E4"]},{"id":"RQ4","hypothesis":"Human consent scales trust, not friction","status":"designed","experiments":["E10"]},{"id":"RQ5","hypothesis":"Coordination loops complete (commitment lifecycle)","status":"running","experiments":["E5","E6"]},{"id":"RQ6","hypothesis":"Mesh degrades gracefully (20% loss / 500ms RTT)","status":"designed","experiments":["E9"]},{"id":"RQ7","hypothesis":"Friction evidence beats engineer intuition","status":"running","experiments":["E3"]},{"id":"RQ8","hypothesis":"Synthetic proposals + human selection + measured delivery > unmeasured","status":"designed","experiments":["E6"]},{"id":"RQ9","hypothesis":"Extraction prompts are measurable, revisable artifacts","status":"designed","experiments":["E13"]},{"id":"RQ10","hypothesis":"Ontology patches generalize out-of-sample","status":"designed","experiments":["E14"]},{"id":"RQ11","hypothesis":"The Gardener (LLM ontology evolution) earns its keep","status":"designed","experiments":["E15"]}],"experiments":[{"id":"E1","focus":"Simulator relevance calibration (AUROC, threshold)","evidenceClass":"measured","timeline":"2 days","status":"pending"},{"id":"E2","focus":"Capture-flow A/B (autoFocus, placeholder, initialOp)","evidenceClass":"measured","timeline":"1 week","status":"ready"},{"id":"E3","focus":"Friction→fix→remeasure field loop","evidenceClass":"observed","timeline":"4 weeks","status":"running"},{"id":"E4","focus":"LLM-judge calibration & selective deferral (ECE per family)","evidenceClass":"measured","timeline":"2 days","status":"pending"},{"id":"E5","focus":"Time-to-first-match distribution","evidenceClass":"hypothesized","timeline":"3 days","status":"pending"},{"id":"E6","focus":"Correction-flow closure (complete evidence chain)","evidenceClass":"measured","timeline":"1 week","status":"pending"},{"id":"E7","focus":"Ontology drift & co-occurrence audit","evidenceClass":"observed","timeline":"3 days","status":"designed"},{"id":"E8","focus":"Optimizer sample-efficiency: halving vs grid","evidenceClass":"measured","timeline":"2 days","status":"pending"},{"id":"E9","focus":"Mesh degradation bench (toxiproxy)","evidenceClass":"measured","timeline":"3 days","status":"pending"},{"id":"E10","focus":"Consent comprehension (think-aloud, 8-12 users) — MANDATORY GATE","evidenceClass":"observed","timeline":"1 week","status":"pending"},{"id":"E11","focus":"Benchmark fairness audit (non-market coverage)","evidenceClass":"measured","timeline":"2 days","status":"pending"},{"id":"E12","focus":"Reproducibility drill (byte-identical on clean clones)","evidenceClass":"measured","timeline":"1 day","status":"pending"}],"optimizationSurfaces":[{"id":"S-UI","params":["autoFocus","placeholder","initialOp"],"delivery":"ParamPatch","evalHarness":"browser","blastRadius":"Render layer only; rollback = status flip"},{"id":"S-ONT","params":["keys","operators","defaults","enums","hierarchies"],"delivery":"Ontology revision via Suggestions queue → consent","evalHarness":"Quality cases + holdout + simulator","blastRadius":"Global semantic interpretation of all notes"},{"id":"S-PROMPT","params":["property-extraction@vN","Gardener"],"delivery":"Prompt revision (id@version) → agent registry","evalHarness":"Quality cases + E4 calibration + golden gate","blastRadius":"Extraction fidelity everywhere agent runs"}],"evidencePolicy":"measured > observed > hypothesized > asserted"},"dependsOn":[],"dependedBy":[],"compatibleWith":["computronium","spacegraphjs7","senars12","sumonix","trikeshed"],"readme":"# Notention\n\nDecentralized semantic matching network for free-form notes with structured intent. Everything is a note: memory, queries, and an interface to automation.\n\n## Agent Notes (updated)\n\n- 2026-10-31: Cloned repo (`repos/notention9`). Node/TypeScript project using `pnpm`. Monorepo with core, agent, UI, CLI, and simulator packages.\n- 2026-11-01: Active maturity. Core semantic engine works and tested. Multi-agent simulator operational. MCP agent tools available.\n- 2026-11-02: **Ultimate potential**: Decentralized semantic coordination replacing platform-controlled knowledge. Notention becomes the local-first, Nostr-mesh transport layer where identity is keys and transport is interchangeable. Anyone can run a semantic mesh node, publish ontologies, and match constraints against facts without platform gatekeepers. The privacy-by-default network gate and capability-scoped agents mean notes and automation move across transports (Nostr, LoRa, mesh) without losing integrity. This is the coordination layer for a knowledge commons — not a note-taking app, but the protocol by which distributed agents, individuals, and communities create, share, and match structured intent at planetary scale.\n- 2026-10-31: Key technical assets: local-first architecture, decentralized Nostr transport (publish/subscribe/discovery/profiles/encrypted DMs), capability-scoped agents (browser/file/API flags checked at runtime), privacy-by-default network gate, semantic matching (request constraints vs offer facts), Meshtastic/LoRa mesh transport, multi-agent simulator.\n- 2026-11-06: Recent fix: `eval:verify-manifest` script import path corrected. Simulator and MCP agent tooling continue to mature.\n- 2026-11-08: Major browser support update. Full local-first PWA now runs entirely in browser: SQLite/OPFS storage, IndexedDB event store, browser-compatible telemetry journal, ProfileRegistry for browser UI. Optimizer E2 evaluation harness with intent case runner, calibration, golden gate for prompt evaluation. Ontology audit & patch test infrastructure for automated revision quality gates. Prompt variant system with parameterized templates and versioned registry. Browser polyfill suite (fs, process, url, name) for Node API compatibility. 101 files changed, ~9500 insertions. Docs restructured from `docs/` to `doc/`.\n- 2026-11-10: Update pulled (ca72260). NoteDocument schema, adapters, and round-trip tests complete (E15.1). Chip UX on structured model complete (E15.2). Tiptap 3.x editor engine decision confirmed (E15.3). P2 Runtime Fixes complete — all dev-mode runtime blockers resolved, E2 experiment unblocked. E2.6 capture-flow A/B experiment executed with null verdict on autoFocus/placeholder/initialOp variants.\n\n## Scientific Program: Measured Coordination for Human-Scale Cooperation\n\n**From TODO.science.md** — Notention is not just a coordination tool; it embeds a complete measurement science to answer: *Can a decentralized, user-owned coordination network demonstrably make human cooperation cheaper, safer, and more dignified — and can it improve itself without betraying the people it serves?*\n\n### Evidence Classes (strict ordering)\n| Class | Definition | Example | Used For |\n|-------|-----------|---------|----------|\n| `measured` | Controlled comparison, powered, reproducible | Paired completion on 10 intent cases ×3 reps, MDE-gated | Auto-propose revision; \"reproducibly better on benchmark\" |\n| `observed` | Real user behavior, aggregates only | Journal counts of `capture_abandoned` this week | Prioritize work; \"occurs N times/week locally\" |\n| `hypothesized` | Simulation/estimation | Simulator match relevance | Generate hypotheses; **never** auto-deliver |\n| `asserted` | Claim without evidence | \"The ontology covers need\" | Rejected at the gate |\n\n**Critical lesson learned**: The optimizer once treated browser-completed UI captures (hypothesized, n=2) as decision-grade — a class confusion. The codebase now enforces minimum-detectable-effect (MDE) floors and power checks before any verdict.\n\n### Research Questions (11 hypotheses)\n\n| RQ | Hypothesis | Status |\n|----|-----------|--------|\n| **RQ1** | Ontology drift is measurable and steerable | E7 audit designed |\n| **RQ2** | Semantic capture can be nearly free (30% faster) | E2 A/B harness ready |\n| **RQ3** | Small models of intent suffice locally (ECE ≤ 0.1) | E4 calibration designed |\n| **RQ4** | Human consent scales trust, not friction | E10 comprehension gate mandatory |\n| **RQ5** | Coordination loops complete (commitment lifecycle) | E5 simulator + E6 field |\n| **RQ6** | Mesh degrades gracefully (20% loss / 500ms RTT) | E9 toxiproxy bench designed |\n| **RQ7** | Friction evidence beats engineer intuition | E3 field loop ongoing |\n| **RQ8** | Synthetic proposals + human selection + measured delivery > unmeasured | E6 correction-flow closure |\n| **RQ9** | Extraction prompts are measurable, revisable artifacts | E13 prompt ablation battery |\n| **RQ10** | Ontology patches generalize out-of-sample | E14 holdout + simulator test |\n| **RQ11** | The Gardener (LLM ontology evolution) earns its keep | E15 synthetic ground truth |\n\n### Three Optimization Surfaces (first-class research objects)\n\n| Surface | What's Optimized | Delivery | Evaluation | Blast Radius |\n|---------|-----------------|----------|------------|--------------|\n| **S-UI** | Capture/match/elicit/layout params (`ParamSpec`) | Revision with `ParamPatch` | `ui/eval` browser harness (sec/case) | Render layer only; rollback = status flip |\n| **S-ONT** | Keys, operators, defaults, enums, hierarchies | Ontology revision via Suggestions queue → consent | Quality cases + holdout + simulator | Global semantic interpretation of all notes |\n| **S-PROMPT** | LM prompts (`property-extraction@vN`, Gardener) | Prompt revision (id@version) → agent registry | Quality cases + E4 calibration + golden gate | Extraction fidelity everywhere agent runs |\n\n**Current state, honestly**:\n- UI: instrumented (ParamSpecs, candidate cache, halving — power is the blocker, n=2 was insufficient)\n- Ontology: **only an audit exists** (E7). No revision path delivers changes, no held-out evaluation, no deprecation workflow. Gardener emits proposals shown nowhere and measured never.\n- Prompts: registry exists but v1 prompt is stale (pre-ontology keys). Golden gate (`optimize/src/prompts/evaluate.ts` + `property-extraction.golden.json`) exists but unwired to CI.\n\n### Key Experiments (from TODO.science.md)\n\n| Experiment | Focus | Class | Timeline |\n|------------|-------|-------|----------|\n| **E1** | Simulator relevance calibration (AUROC, threshold) | measured | 2 days |\n| **E2** | Capture-flow A/B (autoFocus, placeholder, initialOp) | measured | 1 week |\n| **E3** | Friction→fix→remeasure field loop | observed | 4 weeks |\n| **E4** | LLM-judge calibration & selective deferral (ECE per family) | measured | 2 days |\n| **E5** | Time-to-first-match distribution | hypothesized | 3 days |\n| **E6** | Correction-flow closure (complete evidence chain) | measured → observed | 1 week |\n| **E7** | Ontology drift & co-occurrence audit | observed/hypothesized | 3 days |\n| **E8** | Optimizer sample-efficiency: halving vs grid | measured | 2 days |\n| **E9** | Mesh degradation bench (toxiproxy) | measured | 3 days |\n| **E10** | Consent comprehension (think-aloud, 8-12 users) | observed | 1 week — **mandatory gate** |\n| **E11** | Benchmark fairness audit (non-market coverage) | measured | 2 days |\n| **E12** | Reproducibility drill (byte-identical on clean clones) | measured | 1 day — release gate |\n\n### Ethics & Governance (non-negotiable)\n- Local-only by default — journal never leaves disk\n- No ranking of persons — match confidence is not rationing\n- Explanation or nothing — every match ships with reasons\n- Right to exit — export/delete anytime, Nostr portability\n- Opt-out of study, keep the tool (`VITE_FRICTION=off`)\n- Community governance for pilots — group owns their data\n- No dark patterns — consent UI must not nudge\n\n### Pilot Protocol (2026 Q1 target)\n- Partner: one mutual-aid group or community land trust\n- Scope: rides, tool lending, meal delivery, skill-shares\n- Governance: group names owner, can pull plug any day\n- Measurement: 90 days, monthly review with group\n- Exit criteria: if benefits don't move, say so and fix or stop\n\n---\n\n*See `TODO.science.md` in repo for full experiment catalog, procedure discipline, and civilizational framing.*","agentNotes":"- 2026-10-31: Cloned repo (`repos/notention9`). Node/TypeScript project using `pnpm`. Monorepo with core, agent, UI, CLI, and simulator packages.\n- 2026-11-01: Active maturity. Core semantic engine works and tested. Multi-agent simulator operational. MCP agent tools available.\n- 2026-11-02: **Ultimate potential**: Decentralized semantic coordination replacing platform-controlled knowledge. Notention becomes the local-first, Nostr-mesh transport layer where identity is keys and transport is interchangeable. Anyone can run a semantic mesh node, publish ontologies, and match constraints against facts without platform gatekeepers. The privacy-by-default network gate and capability-scoped agents mean notes and automation move across transports (Nostr, LoRa, mesh) without losing integrity. This is the coordination layer for a knowledge commons — not a note-taking app, but the protocol by which distributed agents, individuals, and communities create, share, and match structured intent at planetary scale.\n- 2026-10-31: Key technical assets: local-first architecture, decentralized Nostr transport (publish/subscribe/discovery/profiles/encrypted DMs), capability-scoped agents (browser/file/API flags checked at runtime), privacy-by-default network gate, semantic matching (request constraints vs offer facts), Meshtastic/LoRa mesh transport, multi-agent simulator.\n- 2026-11-06: Recent fix: `eval:verify-manifest` script import path corrected. Simulator and MCP agent tooling continue to mature.\n- 2026-11-08: Major browser support update. Full local-first PWA now runs entirely in browser: SQLite/OPFS storage, IndexedDB event store, browser-compatible telemetry journal, ProfileRegistry for browser UI. Optimizer E2 evaluation harness with intent case runner, calibration, golden gate for prompt evaluation. Ontology audit & patch test infrastructure for automated revision quality gates. Prompt variant system with parameterized templates and versioned registry. Browser polyfill suite (fs, process, url, name) for Node API compatibility. 101 files changed, ~9500 insertions. Docs restructured from `docs/` to `doc/`.\n- 2026-11-10: Update pulled (ca72260). NoteDocument schema, adapters, and round-trip tests complete (E15.1). Chip UX on structured model complete (E15.2). Tiptap 3.x editor engine decision confirmed (E15.3). P2 Runtime Fixes complete — all dev-mode runtime blockers resolved, E2 experiment unblocked. E2.6 capture-flow A/B experiment executed with null verdict on autoFocus/placeholder/initialOp variants.","slogan":"Decentralized semantic matching network for free-form notes with structured i...","primaryEmoji":"🌍","hasDiagram":false,"slideContent":"<div class=\"slide-vision\"><h2>Vision</h2><div class=\"section-text\">: Decentralized semantic coordination replacing platform-controlled knowledge. Notention becomes the local-first, Nostr-mesh transport layer where identity is keys and transport is interchangeable. Anyone can run a semantic mesh node, publish ontologies, and match constraints against facts without platform gatekeepers. The privacy-by-default network gate and capability-scoped agents mean notes and automation move across transports (Nostr, LoRa, mesh) without losing integrity. This is the coordination layer for a knowledge commons — not a note-taking app, but the protocol by which distributed agents, individuals, and communities create, share, and match structured intent at planetary scale.\n- 2026-10-31: Key technical assets: local-first architecture, decentralized Nostr transport (publish/subscribe/discovery/profiles/encrypted DMs), capability-scoped agents (browser/file/API flags checked at runtime), privacy-by-default network gate, semantic matching (request constraints vs offer facts), Meshtastic/LoRa mesh transport, multi-agent simulator.\n- 2026-11-06: Recent fix: `eval:verify-manifest` script import path corrected. Simulator and MCP agent tooling continue to mature.\n- 2026-11-08: Major browser support update. Full local-first PWA now runs entirely in browser: SQLite/OPFS storage, IndexedDB event store, browser-compatible telemetry journal, ProfileRegistry for browser UI. Optimizer E2 evaluation harness with intent case runner, calibration, golden gate for prompt evaluation. Ontology audit &amp; patch test infrastructure for automated revision quality gates. Prompt variant system with parameterized templates and versioned registry. Browser polyfill suite (fs, process, url, name) for Node API compatibility. 101 files changed, ~9500 insertions. Docs restructured from `docs/` to `doc/`.\n- 2026-11-10: Update pulled (ca72260). NoteDocument schema, adapters, and round-trip tests complete (E15.1). Chip UX on structured model complete (E15.2). Tiptap 3.x editor engine decision confirmed (E15.3). P2 Runtime Fixes complete — all dev-mode runtime blockers resolved, E2 experiment unblocked. E2.6 capture-flow A/B experiment executed with null verdict on autoFocus/placeholder/initialOp variants.\n\n## Scientific Program: Measured Coordination for Human-Scale Cooperation\n\n**From TODO.science.md** — Notention is not just a coordination tool; it embeds a complete measurement science to answer: *Can a decentralized, user-owned coordination network demonstrably make human cooperation cheaper, safer, and more dignified — and can it improve itself without betraying the people it serves?*\n\n### Evidence Classes (strict ordering)\n| Class | Definition | Example | Used For |\n|-------|-----------|---------|----------|\n| `measured` | Controlled comparison, powered, reproducible | Paired completion on 10 intent cases ×3 reps, MDE-gated | Auto-propose revision; &quot;reproducibly better on benchmark&quot; |\n| `observed` | Real user behavior, aggregates only | Journal counts of `capture_abandoned` this week | Prioritize work; &quot;occurs N times/week locally&quot; |\n| `hypothesized` | Simulation/estimation | Simulator match relevance | Generate hypotheses; **never** auto-deliver |\n| `asserted` | Claim without evidence | &quot;The ontology covers need&quot; | Rejected at the gate |</div></div><div class=\"slide-section\"><h2>Critical Lesson Learned</h2><div class=\"section-text\">: The optimizer once treated browser-completed UI captures (hypothesized, n=2) as decision-grade — a class confusion. The codebase now enforces minimum-detectable-effect (MDE) floors and power checks before any verdict.\n\n### Research Questions (11 hypotheses)\n\n| RQ | Hypothesis | Status |\n|----|-----------|--------|\n| **RQ1** | Ontology drift is measurable and steerable | E7 audit designed |\n| **RQ2** | Semantic capture can be nearly free (30% faster) | E2 A/B harness ready |\n| **RQ3** | Small models of intent suffice locally (ECE ≤ 0.1) | E4 calibration designed |\n| **RQ4** | Human consent scales trust, not friction | E10 comprehension gate mandatory |\n| **RQ5** | Coordination loops complete (commitment lifecycle) | E5 simulator + E6 field |\n| **RQ6** | Mesh degrades gracefully (20% loss / 500ms RTT) | E9 toxiproxy bench designed |\n| **RQ7** | Friction evidence beats engineer intuition | E3 field loop ongoing |\n| **RQ8** | Synthetic proposals + human selection + measured delivery &gt; unmeasured | E6 correction-flow closure |\n| **RQ9** | Extraction prompts are measurable, revisable artifacts | E13 prompt ablation battery |\n| **RQ10** | Ontology patches generalize out-of-sample | E14 holdout + simulator test |\n| **RQ11** | The Gardener (LLM ontology evolution) earns its keep | E15 synthetic ground truth |\n\n### Three Optimization Surfaces (first-class research objects)\n\n| Surface | What&#39;s Optimized | Delivery | Evaluation | Blast Radius |\n|---------|-----------------|----------|------------|--------------|\n| **S-UI** | Capture/match/elicit/layout params (`ParamSpec`) | Revision with `ParamPatch` | `ui/eval` browser harness (sec/case) | Render layer only; rollback = status flip |\n| **S-ONT** | Keys, operators, defaults, enums, hierarchies | Ontology revision via Suggestions queue → consent | Quality cases + holdout + simulator | Global semantic interpretation of all notes |\n| **S-PROMPT** | LM prompts (`property-extraction@vN`, Gardener) | Prompt revision (id@version) → agent registry | Quality cases + E4 calibration + golden gate | Extraction fidelity everywhere agent runs |</div></div><div class=\"slide-section\"><h2>Current State, Honestly</h2><div class=\"section-text\">:\n- UI: instrumented (ParamSpecs, candidate cache, halving — power is the blocker, n=2 was insufficient)\n- Ontology: **only an audit exists** (E7). No revision path delivers changes, no held-out evaluation, no deprecation workflow. Gardener emits proposals shown nowhere and measured never.\n- Prompts: registry exists but v1 prompt is stale (pre-ontology keys). Golden gate (`optimize/src/prompts/evaluate.ts` + `property-extraction.golden.json`) exists but unwired to CI.\n\n### Key Experiments (from TODO.science.md)\n\n| Experiment | Focus | Class | Timeline |\n|------------|-------|-------|----------|\n| **E1** | Simulator relevance calibration (AUROC, threshold) | measured | 2 days |\n| **E2** | Capture-flow A/B (autoFocus, placeholder, initialOp) | measured | 1 week |\n| **E3** | Friction→fix→remeasure field loop | observed | 4 weeks |\n| **E4** | LLM-judge calibration &amp; selective deferral (ECE per family) | measured | 2 days |\n| **E5** | Time-to-first-match distribution | hypothesized | 3 days |\n| **E6** | Correction-flow closure (complete evidence chain) | measured → observed | 1 week |\n| **E7** | Ontology drift &amp; co-occurrence audit | observed/hypothesized | 3 days |\n| **E8** | Optimizer sample-efficiency: halving vs grid | measured | 2 days |\n| **E9** | Mesh degradation bench (toxiproxy) | measured | 3 days |\n| **E10** | Consent comprehension (think-aloud, 8-12 users) | observed | 1 week — **mandatory gate** |\n| **E11** | Benchmark fairness audit (non-market coverage) | measured | 2 days |\n| **E12** | Reproducibility drill (byte-identical on clean clones) | measured | 1 day — release gate |\n\n### Ethics &amp; Governance (non-negotiable)\n- Local-only by default — journal never leaves disk\n- No ranking of persons — match confidence is not rationing\n- Explanation or nothing — every match ships with reasons\n- Right to exit — export/delete anytime, Nostr portability\n- Opt-out of study, keep the tool (`VITE_FRICTION=off`)\n- Community governance for pilots — group owns their data\n- No dark patterns — consent UI must not nudge\n\n### Pilot Protocol (2026 Q1 target)\n- Partner: one mutual-aid group or community land trust\n- Scope: rides, tool lending, meal delivery, skill-shares\n- Governance: group names owner, can pull plug any day\n- Measurement: 90 days, monthly review with group\n- Exit criteria: if benefits don&#39;t move, say so and fix or stop\n\n---\n\n*See `TODO.science.md` in repo for full experiment catalog, procedure discipline, and civilizational framing.*</div></div><div class=\"slide-section\"><h2>Agent Notes (updated)</h2><div class=\"section-text\">- 2026-10-31: Cloned repo (`repos/notention9`). Node/TypeScript project using `pnpm`. Monorepo with core, agent, UI, CLI, and simulator packages.\n- 2026-11-01: Active maturity. Core semantic engine works and tested. Multi-agent simulator operational. MCP agent tools available.\n- 2026-11-02: **Ultimate potential**: Decentralized semantic coordination replacing platform-controlled knowledge. Notention becomes the local-first, Nostr-mesh transport layer where identity is keys and transport is interchangeable. Anyone can run a semantic mesh node, publish ontologies, and match constraints against facts without platform gatekeepers. The privacy-by-default network gate and capability-scoped agents mean notes and automation move across transports (Nostr, LoRa, mesh) without losing integrity. This is the coordination layer for a knowledge commons — not a note-taking app, but the protocol by which distributed agents, individuals, and communities create, share, and match structured intent at planetary scale.\n- 2026-10-31: Key technical assets: local-first architecture, decentralized Nostr transport (publish/subscribe/discovery/profiles/encrypted DMs), capability-scoped agents (browser/file/API flags checked at runtime), privacy-by-default network gate, semantic matching (request constraints vs offer facts), Meshtastic/LoRa mesh transport, multi-agent simulator.\n- 2026-11-06: Recent fix: `eval:verify-manifest` script import path corrected. Simulator and MCP agent tooling continue to mature.\n- 2026-11-08: Major browser support update. Full local-first PWA now runs entirely in browser: SQLite/OPFS storage, IndexedDB event store, browser-compatible telemetry journal, ProfileRegistry for browser UI. Optimizer E2 evaluation harness with intent case runner, calibration, golden gate for prompt evaluation. Ontology audit &amp; patch test infrastructure for automated revision quality gates. Prompt variant system with parameterized templates and versioned registry. Browser polyfill suite (fs, process, url, name) for Node API compatibility. 101 files changed, ~9500 insertions. Docs restructured from `docs/` to `doc/`.\n- 2026-11-10: Update pulled (ca72260). NoteDocument schema, adapters, and round-trip tests complete (E15.1). Chip UX on structured model complete (E15.2). Tiptap 3.x editor engine decision confirmed (E15.3). P2 Runtime Fixes complete — all dev-mode runtime blockers resolved, E2 experiment unblocked. E2.6 capture-flow A/B experiment executed with null verdict on autoFocus/placeholder/initialOp variants.</div></div><div class=\"slide-section\"><h2>Scientific Program: Measured Coordination For Human Scale Cooperation</h2><div class=\"section-text\">**From TODO.science.md** — Notention is not just a coordination tool; it embeds a complete measurement science to answer: *Can a decentralized, user-owned coordination network demonstrably make human cooperation cheaper, safer, and more dignified — and can it improve itself without betraying the people it serves?*\n\n### Evidence Classes (strict ordering)\n| Class | Definition | Example | Used For |\n|-------|-----------|---------|----------|\n| `measured` | Controlled comparison, powered, reproducible | Paired completion on 10 intent cases ×3 reps, MDE-gated | Auto-propose revision; &quot;reproducibly better on benchmark&quot; |\n| `observed` | Real user behavior, aggregates only | Journal counts of `capture_abandoned` this week | Prioritize work; &quot;occurs N times/week locally&quot; |\n| `hypothesized` | Simulation/estimation | Simulator match relevance | Generate hypotheses; **never** auto-deliver |\n| `asserted` | Claim without evidence | &quot;The ontology covers need&quot; | Rejected at the gate |\n\n**Critical lesson learned**: The optimizer once treated browser-completed UI captures (hypothesized, n=2) as decision-grade — a class confusion. The codebase now enforces minimum-detectable-effect (MDE) floors and power checks before any verdict.\n\n### Research Questions (11 hypotheses)\n\n| RQ | Hypothesis | Status |\n|----|-----------|--------|\n| **RQ1** | Ontology drift is measurable and steerable | E7 audit designed |\n| **RQ2** | Semantic capture can be nearly free (30% faster) | E2 A/B harness ready |\n| **RQ3** | Small models of intent suffice locally (ECE ≤ 0.1) | E4 calibration designed |\n| **RQ4** | Human consent scales trust, not friction | E10 comprehension gate mandatory |\n| **RQ5** | Coordination loops complete (commitment lifecycle) | E5 simulator + E6 field |\n| **RQ6** | Mesh degrades gracefully (20% loss / 500ms RTT) | E9 toxiproxy bench designed |\n| **RQ7** | Friction evidence beats engineer intuition | E3 field loop ongoing |\n| **RQ8** | Synthetic proposals + human selection + measured delivery &gt; unmeasured | E6 correction-flow closure |\n| **RQ9** | Extraction prompts are measurable, revisable artifacts | E13 prompt ablation battery |\n| **RQ10** | Ontology patches generalize out-of-sample | E14 holdout + simulator test |\n| **RQ11** | The Gardener (LLM ontology evolution) earns its keep | E15 synthetic ground truth |\n\n### Three Optimization Surfaces (first-class research objects)\n\n| Surface | What&#39;s Optimized | Delivery | Evaluation | Blast Radius |\n|---------|-----------------|----------|------------|--------------|\n| **S-UI** | Capture/match/elicit/layout params (`ParamSpec`) | Revision with `ParamPatch` | `ui/eval` browser harness (sec/case) | Render layer only; rollback = status flip |\n| **S-ONT** | Keys, operators, defaults, enums, hierarchies | Ontology revision via Suggestions queue → consent | Quality cases + holdout + simulator | Global semantic interpretation of all notes |\n| **S-PROMPT** | LM prompts (`property-extraction@vN`, Gardener) | Prompt revision (id@version) → agent registry | Quality cases + E4 calibration + golden gate | Extraction fidelity everywhere agent runs |\n\n**Current state, honestly**:\n- UI: instrumented (ParamSpecs, candidate cache, halving — power is the blocker, n=2 was insufficient)\n- Ontology: **only an audit exists** (E7). No revision path delivers changes, no held-out evaluation, no deprecation workflow. Gardener emits proposals shown nowhere and measured never.\n- Prompts: registry exists but v1 prompt is stale (pre-ontology keys). Golden gate (`optimize/src/prompts/evaluate.ts` + `property-extraction.golden.json`) exists but unwired to CI.\n\n### Key Experiments (from TODO.science.md)\n\n| Experiment | Focus | Class | Timeline |\n|------------|-------|-------|----------|\n| **E1** | Simulator relevance calibration (AUROC, threshold) | measured | 2 days |\n| **E2** | Capture-flow A/B (autoFocus, placeholder, initialOp) | measured | 1 week |\n| **E3** | Friction→fix→remeasure field loop | observed | 4 weeks |\n| **E4** | LLM-judge calibration &amp; selective deferral (ECE per family) | measured | 2 days |\n| **E5** | Time-to-first-match distribution | hypothesized | 3 days |\n| **E6** | Correction-flow closure (complete evidence chain) | measured → observed | 1 week |\n| **E7** | Ontology drift &amp; co-occurrence audit | observed/hypothesized | 3 days |\n| **E8** | Optimizer sample-efficiency: halving vs grid | measured | 2 days |\n| **E9** | Mesh degradation bench (toxiproxy) | measured | 3 days |\n| **E10** | Consent comprehension (think-aloud, 8-12 users) | observed | 1 week — **mandatory gate** |\n| **E11** | Benchmark fairness audit (non-market coverage) | measured | 2 days |\n| **E12** | Reproducibility drill (byte-identical on clean clones) | measured | 1 day — release gate |\n\n### Ethics &amp; Governance (non-negotiable)\n- Local-only by default — journal never leaves disk\n- No ranking of persons — match confidence is not rationing\n- Explanation or nothing — every match ships with reasons\n- Right to exit — export/delete anytime, Nostr portability\n- Opt-out of study, keep the tool (`VITE_FRICTION=off`)\n- Community governance for pilots — group owns their data\n- No dark patterns — consent UI must not nudge\n\n### Pilot Protocol (2026 Q1 target)\n- Partner: one mutual-aid group or community land trust\n- Scope: rides, tool lending, meal delivery, skill-shares\n- Governance: group names owner, can pull plug any day\n- Measurement: 90 days, monthly review with group\n- Exit criteria: if benefits don&#39;t move, say so and fix or stop\n\n---\n\n*See `TODO.science.md` in repo for full experiment catalog, procedure discipline, and civilizational framing.*</div></div>"};
+    window.__ALL_SLUGS__ = ["computronium","notention9","senars12","spacegraphjs7","sumonix","trikeshed"];
+  </script>
+</body></html>

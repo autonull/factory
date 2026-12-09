@@ -1,0 +1,1465 @@
+{
+  "generated": "2026-12-09T15:11:33.926Z",
+  "projects": [
+    {
+      "id": "computronium",
+      "name": "Computronium",
+      "description": "Composable laboratory for learning mechanisms — experimental protocol for discovering which combinations of dynamics, substrate, state dynamics, plasticity, credit assignment, and parameter update offer measurable benefits under physical constraints, bridging ML and physical computation with 6-axis composable ontology",
+      "repo": "/home/claw/agent/repos/computronium",
+      "maturity": "active",
+      "tags": [
+        "machine-learning",
+        "neuroscience",
+        "physics",
+        "hardware",
+        "experimental",
+        "substrate-native"
+      ],
+      "created": "2026-10-29",
+      "updated": "2026-12-08",
+      "schemaVersion": 2,
+      "techStack": {
+        "languages": [
+          "Python"
+        ],
+        "frameworks": [
+          "PyTorch",
+          "JAX",
+          "uv",
+          "Optuna"
+        ],
+        "runtime": {
+          "python": "3.14"
+        },
+        "deployment": [
+          "local",
+          "docker",
+          "hpc"
+        ],
+        "build": [
+          "uv",
+          "pytest",
+          "ruff",
+          "mypy"
+        ]
+      },
+      "differentiators": [
+        {
+          "claim": "6-axis composable ontology (Substrate×Geometry×StateDyn×Plasticity×Credit×Update)",
+          "evidenceClass": "measured",
+          "evidenceRef": "experiment/kernel.py:ExperimentKernel, ontology/axes.py",
+          "since": "2026-10-29"
+        },
+        {
+          "claim": "11-stage experiment kernel with Pareto promotion (seed → pilot → scale → verify → promote)",
+          "evidenceClass": "measured",
+          "evidenceRef": "experiment/kernel.py:ExperimentKernel.run_stages",
+          "since": "2026-10-29"
+        },
+        {
+          "claim": "5-level verification taxonomy (L1 analytical → L5 empirical) with CI enforcement and banned overclaim phrases",
+          "evidenceClass": "measured",
+          "evidenceRef": "verification/taxonomy.py, ci/verify.yml",
+          "since": "2026-10-29"
+        },
+        {
+          "claim": "CPU-first UX: worker-level CUDA disable, pre-import CUDA disable for --device cpu",
+          "evidenceClass": "measured",
+          "evidenceRef": "experiment/kernel.py:55-70, experiment/cuda_guard.py",
+          "since": "2026-11-02"
+        },
+        {
+          "claim": "Substrate models: digital, memristive, neuromorphic, photonic, quantum, noisy/sparse/ternary",
+          "evidenceClass": "measured",
+          "evidenceRef": "substrate/models.py",
+          "since": "2026-10-29"
+        },
+        {
+          "claim": "Zero climate-domain results published — framework is general, needs domain collaboration",
+          "evidenceClass": "asserted",
+          "evidenceRef": "README.md:Agent Notes",
+          "since": "2026-11-06"
+        },
+        {
+          "claim": "Experiment monitoring alerts: automated anomaly detection for training runs",
+          "evidenceClass": "measured",
+          "evidenceRef": "experiment/monitoring/alerts.py",
+          "since": "2026-11-08"
+        },
+        {
+          "claim": "Experiment validation generation: synthetic data generation for validation pipelines",
+          "evidenceClass": "measured",
+          "evidenceRef": "experiment/validation/generate.py",
+          "since": "2026-11-08"
+        },
+        {
+          "claim": "Wave experiment module: multi-stage campaigns with Pareto promotion and credit assignment",
+          "evidenceClass": "measured",
+          "evidenceRef": "experiment/wave.py",
+          "since": "2026-11-08"
+        },
+        {
+          "claim": "Gate calibration specification: formal calibration protocols for substrate gates",
+          "evidenceClass": "measured",
+          "evidenceRef": "docs/specs/gate_calibration.md",
+          "since": "2026-11-08"
+        },
+        {
+          "claim": "Handover guide for collaborative research: onboarding and knowledge transfer protocol",
+          "evidenceClass": "measured",
+          "evidenceRef": "docs/HANDOVER_GUIDE.md",
+          "since": "2026-11-08"
+        },
+        {
+          "claim": "Generated compatibility matrices: credit/update, geometry/dynamics, substrate/dynamics, availability predicates",
+          "evidenceClass": "measured",
+          "evidenceRef": "docs/generated/*.json",
+          "since": "2026-11-08"
+        },
+        {
+          "claim": "RLSystemTrainer and GraphSystemTrainer: dedicated trainers for Track B1/B2 (RL and graph classification)",
+          "evidenceClass": "measured",
+          "evidenceRef": "core/system_trainer/rl_trainer.py, core/system_trainer/graph_trainer.py",
+          "since": "2026-11-10"
+        },
+        {
+          "claim": "Unified experiment engine: single canonical entry point (survey_cli.py) with sequential execution path",
+          "evidenceClass": "measured",
+          "evidenceRef": "experiment/survey_cli.py, experiment/wave.py",
+          "since": "2026-11-10"
+        },
+        {
+          "claim": "Graph classification & CausalTransformer vision support: PHASE 1 & 2 complete for vision-enabled substrates",
+          "evidenceClass": "measured",
+          "evidenceRef": "TODO87.md, computronium/domains/graph.py, computronium/domains/rl.py",
+          "since": "2026-11-10"
+        },
+        {
+          "claim": "PHASE 3 baselines complete: fvcore dependency removed, full baseline suite operational",
+          "evidenceClass": "measured",
+          "evidenceRef": "TODO87.md",
+          "since": "2026-11-10"
+        },
+        {
+          "claim": "Experiment consolidation: one Python entry point, simplified sequential execution, improved harness reliability",
+          "evidenceClass": "measured",
+          "evidenceRef": "TODO87.md, experiment/survey_cli.py",
+          "since": "2026-11-18"
+        },
+        {
+          "claim": "Chunked compiled settle for EnergyMinimizationDynamics with early stopping",
+          "evidenceClass": "measured",
+          "evidenceRef": "TODO87.md",
+          "since": "2026-11-18"
+        },
+        {
+          "claim": "Flywheel experiment automation: 5-step command loop (FIND, VERIFY, RECORD) with per-step locks and health matrix",
+          "evidenceClass": "measured",
+          "evidenceRef": "experiment/flywheel.py, TODO126.md, TODO127.md",
+          "since": "2026-12-01"
+        },
+        {
+          "claim": "Axis knob ladder system: each ontology axis declares its tunable parameters with portable calibration",
+          "evidenceClass": "measured",
+          "evidenceRef": "ontology/axes.py:AxisKnob, experiment/knobs.py",
+          "since": "2026-12-03"
+        },
+        {
+          "claim": "Watchdog-priced cell execution: resource-aware scheduling with per-cell cost accounting",
+          "evidenceClass": "measured",
+          "evidenceRef": "experiment/watchdog.py, experiment/cell_pricing.py",
+          "since": "2026-12-02"
+        },
+        {
+          "claim": "Cascade-as-brake and clip-as-kernel primitives: new control-flow constructs for experiment orchestration",
+          "evidenceClass": "measured",
+          "evidenceRef": "experiment/control_flow.py",
+          "since": "2026-12-05"
+        },
+        {
+          "claim": "Experiment orchestration upgrades: flywheel 5-step loop (FIND/VERIFY/RECORD), axis knob ladders, watchdog-priced cells, cascade/clip control-flow primitives, import cleanup",
+          "evidenceClass": "measured",
+          "evidenceRef": "experiment/flywheel.py, ontology/axes.py:AxisKnob, experiment/watchdog.py, experiment/control_flow.py, experiment/imports.py",
+          "since": "2026-12-01"
+        },
+        {
+          "claim": "TODO127 experiment node served over HTTP: remote experiment execution endpoint with directed node scheduling",
+          "evidenceClass": "measured",
+          "evidenceRef": "experiment/node_server.py, TODO127.md",
+          "since": "2026-12-08"
+        },
+        {
+          "claim": "TODO127 defect queue + three-task sweep: prioritized defect tracking with in-flight sweep coordination",
+          "evidenceClass": "measured",
+          "evidenceRef": "experiment/defect_queue.py, TODO127.md",
+          "since": "2026-12-08"
+        }
+      ],
+      "scientificProgram": {
+        "researchQuestions": [
+          {
+            "id": "RQ1",
+            "hypothesis": "Substrate-aware learning mechanisms outperform substrate-agnostic baselines under energy constraints",
+            "status": "designed",
+            "experiments": [
+              "E1",
+              "E2"
+            ]
+          },
+          {
+            "id": "RQ2",
+            "hypothesis": "Pareto frontier of (accuracy, energy, latency) reveals distinct optimal mechanisms per substrate",
+            "status": "designed",
+            "experiments": [
+              "E3"
+            ]
+          }
+        ],
+        "experiments": [
+          {
+            "id": "E1",
+            "focus": "Grid stability control: digital vs neuromorphic substrates",
+            "evidenceClass": "measured",
+            "timeline": "8 weeks",
+            "status": "pending",
+            "blockers": [
+              "climate collaborator",
+              "grid dataset access"
+            ]
+          },
+          {
+            "id": "E2",
+            "focus": "Renewable forecasting: photonic vs digital substrates",
+            "evidenceClass": "measured",
+            "timeline": "10 weeks",
+            "status": "pending",
+            "blockers": [
+              "photonic simulator access"
+            ]
+          },
+          {
+            "id": "E3",
+            "focus": "Full Pareto sweep across 6 substrates × 5 plasticity rules × 4 credit assignments",
+            "evidenceClass": "measured",
+            "timeline": "12 weeks",
+            "status": "pending",
+            "blockers": [
+              "HPC allocation"
+            ]
+          }
+        ]
+      },
+      "dependsOn": [
+        "spacegraphjs7"
+      ],
+      "dependedBy": [
+        "opencode-spacegraph"
+      ],
+      "compatibleWith": [
+        "notention9",
+        "senars12",
+        "sumonix"
+      ],
+      "readme": "# Computronium\n\nComposable laboratory for learning mechanisms. Investigates when particular combinations of dynamics, substrate, state dynamics, plasticity, credit assignment, and parameter update offer measurable benefits.\n\n## Agent Notes (updated)\n\n- 2026-10-29: Cloned repo (`repos/computronium`). 1 commit in clone. Python 3.14+ required; uses `uv` and modern PEP 695 generics.\n- 2026-11-02: Active maturity. Status `v1.0.0`. Full ontology, experiment kernel, and scientific program defined.\n- 2026-11-02: **Ultimate potential**: A composable physical-computation co-design platform where every learning mechanism is benchmarked against energy-aware substrates (digital, memristive, neuromorphic, photonic, quantum). The 6-axis ontology (Substrate×Geometry×StateDyn×Plasticity×Credit×Update) becomes a searchable space for discovering learning rules that thrive under real physical constraints — not just abstract ideal conditions. The experiment kernel automates campaigns across this space, publishing results with verifiable power analysis and limitation tags. Research program: systematically map which combinations actually work, publishing the \"atlas of effective combinations.\"\n- 2026-11-01: Key technical assets: 6-axis composable ontology (Substrate×Geometry×StateDyn×Plasticity×Credit×Update), experiment kernel with policy-interchangeable runs, verification taxonomy (L1–L5) enforced by CI, energy-aware substrate models (digital, memristive, neuromorphic, photonic, quantum).\n- 2026-11-06: Recent CUDA/CPU hardening (TODO80): CPU-first UX hardening complete (P0/P1), worker-level CUDA disable for cpu mode, pre-import CUDA disable for `--device cpu`. Ongoing compatibility fixes.\n- 2026-11-08: Major update pulled (v1.1.0 release notes). New capabilities: experiment monitoring/alerts, validation generation, wave experiment module (multi-stage campaigns with Pareto promotion), gate calibration specs, handover guide for collaborative research, generated compatibility matrices (credit/update, geometry/dynamics, substrate/dynamics, availability predicates). CLI capabilities command added. 51 files changed, ~4400 insertions.- 2026-11-10: Update pulled (e3e701e). RLSystemTrainer & GraphSystemTrainer implemented for Track B1/B2. Survey CLI consolidated to single entry point (survey_cli.py). Experiment engine consolidated to one sequential path. Graph classification & CausalTransformer vision support (PHASE 1&2 complete). PHASE 3 baselines complete, fvcore dependency removed. 68 files changed, ~4500 insertions.\n",
+      "agentNotes": "- 2026-10-29: Cloned repo (`repos/computronium`). 1 commit in clone. Python 3.14+ required; uses `uv` and modern PEP 695 generics.\n- 2026-11-02: Active maturity. Status `v1.0.0`. Full ontology, experiment kernel, and scientific program defined.\n- 2026-11-02: **Ultimate potential**: A composable physical-computation co-design platform where every learning mechanism is benchmarked against energy-aware substrates (digital, memristive, neuromorphic, photonic, quantum). The 6-axis ontology (Substrate×Geometry×StateDyn×Plasticity×Credit×Update) becomes a searchable space for discovering learning rules that thrive under real physical constraints — not just abstract ideal conditions. The experiment kernel automates campaigns across this space, publishing results with verifiable power analysis and limitation tags. Research program: systematically map which combinations actually work, publishing the \"atlas of effective combinations.\"\n- 2026-11-01: Key technical assets: 6-axis composable ontology (Substrate×Geometry×StateDyn×Plasticity×Credit×Update), experiment kernel with policy-interchangeable runs, verification taxonomy (L1–L5) enforced by CI, energy-aware substrate models (digital, memristive, neuromorphic, photonic, quantum).\n- 2026-11-06: Recent CUDA/CPU hardening (TODO80): CPU-first UX hardening complete (P0/P1), worker-level CUDA disable for cpu mode, pre-import CUDA disable for `--device cpu`. Ongoing compatibility fixes.\n- 2026-11-08: Major update pulled (v1.1.0 release notes). New capabilities: experiment monitoring/alerts, validation generation, wave experiment module (multi-stage campaigns with Pareto promotion), gate calibration specs, handover guide for collaborative research, generated compatibility matrices (credit/update, geometry/dynamics, substrate/dynamics, availability predicates). CLI capabilities command added. 51 files changed, ~4400 insertions.- 2026-11-10: Update pulled (e3e701e). RLSystemTrainer & GraphSystemTrainer implemented for Track B1/B2. Survey CLI consolidated to single entry point (survey_cli.py). Experiment engine consolidated to one sequential path. Graph classification & CausalTransformer vision support (PHASE 1&2 complete). PHASE 3 baselines complete, fvcore dependency removed. 68 files changed, ~4500 insertions.",
+      "slogan": "Composable laboratory for learning mechanisms — experimental protocol for dis...",
+      "primaryEmoji": "🧠",
+      "hasDiagram": false
+    },
+    {
+      "id": "notention9",
+      "name": "Notention",
+      "description": "Decentralized semantic matching network for free-form notes with structured intent — replaces platform-controlled knowledge with local-first, Nostr-mesh transport, where everything is a note (memory, query, automation) and matching evaluates constraints against facts with scores and reasons. Scientific program: measured coordination for human-scale cooperation (ontology drift, capture friction, match calibration, consent-gated revision, mesh degradation).",
+      "repo": "/home/claw/agent/repos/notention9",
+      "maturity": "active",
+      "tags": [
+        "semantic-web",
+        "knowledge-management",
+        "nlp",
+        "automation",
+        "decentralized",
+        "nostr",
+        "mesh",
+        "scientific-program",
+        "measured-coordination"
+      ],
+      "created": "2026-10-31",
+      "updated": "2026-12-08",
+      "schemaVersion": 2,
+      "techStack": {
+        "languages": [
+          "TypeScript"
+        ],
+        "frameworks": [
+          "React",
+          "PWA",
+          "pnpm",
+          "Vite"
+        ],
+        "runtime": {
+          "node": "22",
+          "bun": "1.1"
+        },
+        "deployment": [
+          "local",
+          "pwa",
+          "browser-extension"
+        ],
+        "build": [
+          "pnpm",
+          "vitest",
+          "eslint",
+          "tsc"
+        ]
+      },
+      "differentiators": [
+        {
+          "claim": "Local-first PWA: works fully offline, no account required, journal never leaves disk by default",
+          "evidenceClass": "measured",
+          "evidenceRef": "@notention/core/src/storage.ts, @notention/ui/src/App.tsx",
+          "since": "2026-10-31"
+        },
+        {
+          "claim": "Nostr transport: publish/subscribe/discovery/profiles/NIP-44 encrypted DMs, capability-scoped agents",
+          "evidenceClass": "measured",
+          "evidenceRef": "@notention/core/src/transport/nostr.ts, @notention/agent/src/capabilities.ts",
+          "since": "2026-10-31"
+        },
+        {
+          "claim": "Semantic matching: request constraints vs offer facts with scores and reasons",
+          "evidenceClass": "measured",
+          "evidenceRef": "@notention/core/src/matching.ts",
+          "since": "2026-10-31"
+        },
+        {
+          "claim": "Multi-agent simulator operational for decentralized coordination scenarios",
+          "evidenceClass": "measured",
+          "evidenceRef": "@notention/simulator/src/index.ts",
+          "since": "2026-11-01"
+        },
+        {
+          "claim": "Scientific program: 11 RQs, 17 experiments, 3 optimization surfaces (S-UI, S-ONT, S-PROMPT), strict evidence classes",
+          "evidenceClass": "measured",
+          "evidenceRef": "TODO.science.md, optimize/src/experiments/",
+          "since": "2026-11-06"
+        },
+        {
+          "claim": "CRDT sync for multi-device incomplete (specified not built)",
+          "evidenceClass": "asserted",
+          "evidenceRef": "README2.md, gaps in edge data.json",
+          "since": "2026-11-06"
+        },
+        {
+          "claim": "libp2p/HTTP transport bindings not implemented",
+          "evidenceClass": "asserted",
+          "evidenceRef": "gaps in edge data.json",
+          "since": "2026-11-06"
+        },
+        {
+          "claim": "Full browser support: local-first PWA runs entirely in browser with SQLite/OPFS storage, IndexedDB event store, browser-compatible telemetry journal",
+          "evidenceClass": "measured",
+          "evidenceRef": "@notention/core/src/storage/Storage.browser.ts, @notention/core/src/telemetry/journal.browser.ts, @notention/core/src/ui/ProfileRegistry.browser.ts",
+          "since": "2026-11-08"
+        },
+        {
+          "claim": "Optimizer E2 evaluation harness: intent case runner, calibration, golden gate for prompt evaluation",
+          "evidenceClass": "measured",
+          "evidenceRef": "optimize/src/optimizer/e2CaptureTest.ts, optimize/src/prompts/evaluate.ts, e2-results.json",
+          "since": "2026-11-08"
+        },
+        {
+          "claim": "Ontology audit & patch test infrastructure: automated ontology revision quality gates",
+          "evidenceClass": "measured",
+          "evidenceRef": "optimize/src/ontology/audit.ts, optimize/src/ontology/patchTest.ts",
+          "since": "2026-11-08"
+        },
+        {
+          "claim": "Prompt variant system: parameterized prompt templates with versioned registry for extraction and Gardener",
+          "evidenceClass": "measured",
+          "evidenceRef": "optimize/src/prompts/variants.ts, optimize/src/prompts/cli.ts",
+          "since": "2026-11-08"
+        },
+        {
+          "claim": "Browser polyfill suite: fs, fs.promises, process, url, name for Node API compatibility in browser",
+          "evidenceClass": "measured",
+          "evidenceRef": "ui/public/polyfills/",
+          "since": "2026-11-08"
+        },
+        {
+          "claim": "NoteDocument schema, adapters, and round-trip tests: structured note representation with validated serialization (E15.1 complete)",
+          "evidenceClass": "measured",
+          "evidenceRef": "core/src/notes/noteDocumentAdapter.ts, core/src/notes/noteDocumentAdapter.test.ts, doc/decisions/012-note-document.md",
+          "since": "2026-11-10"
+        },
+        {
+          "claim": "Chip UX on structured model: interactive property chips for note properties with extraction review flow (E15.2 complete)",
+          "evidenceClass": "measured",
+          "evidenceRef": "core/src/notes/notes.ts, ui/src/components/editor/",
+          "since": "2026-11-10"
+        },
+        {
+          "claim": "Tiptap 3.x editor engine decision confirmed: staying with Tiptap 3.x for structured editing (E15.3 complete)",
+          "evidenceClass": "measured",
+          "evidenceRef": "doc/decisions/013-editor-engine.md, agent/package.json, cli/package.json",
+          "since": "2026-11-10"
+        },
+        {
+          "claim": "P2 Runtime Fixes complete: all dev-mode runtime blockers resolved, E2 experiment unblocked",
+          "evidenceClass": "measured",
+          "evidenceRef": "TODO.16.md, core/src/index.browser.ts, core/src/ui/profileDefaults.ts",
+          "since": "2026-11-10"
+        },
+        {
+          "claim": "E2.6 capture-flow A/B experiment executed: null verdict on autoFocus/placeholder/initialOp variants",
+          "evidenceClass": "measured",
+          "evidenceRef": "optimize/src/optimizer/e2CaptureTest.ts, e2-results.json",
+          "since": "2026-11-10"
+        },
+        {
+          "claim": "UISG P2.1 selection data + generalized variant selection: composable UI state with typed selection sets",
+          "evidenceClass": "measured",
+          "evidenceRef": "uisg/src/selection.ts, uisg/src/variants.ts",
+          "since": "2026-12-01"
+        },
+        {
+          "claim": "Zero typecheck programs: both optimize and uisg typecheck pass with --compile gate enforced",
+          "evidenceClass": "measured",
+          "evidenceRef": "package.json:scripts.typecheck, uisg/tsconfig.json",
+          "since": "2026-12-02"
+        },
+        {
+          "claim": "Settings consolidation: core exports truth, UISG typecheck slice, P1.1 flows complete",
+          "evidenceClass": "measured",
+          "evidenceRef": "core/src/settings.ts, uisg/src/flows.ts",
+          "since": "2026-12-03"
+        },
+        {
+          "claim": "JourneySpecs for 4 candidate flows (P1.1): standardized journey definitions for capture, search, organize, share",
+          "evidenceClass": "measured",
+          "evidenceRef": "optimize/src/journeys/",
+          "since": "2026-12-04"
+        },
+        {
+          "claim": "TODO45 P0/P1 truth pass and tiered evidence gate complete: evidence-graded claim verification infrastructure",
+          "evidenceClass": "measured",
+          "evidenceRef": "optimize/src/evidence/",
+          "since": "2026-12-05"
+        },
+        {
+          "claim": "M1/M2 milestones + tooling: provenance badges in ExtractionReview, offline eval:local with per-case caching, ontology audit CLI (88 gaps, 39.1% coverage)",
+          "evidenceClass": "measured",
+          "evidenceRef": "ui/src/components/editor/ExtractionReview.tsx, optimize/src/cli/commands/evalLocal.ts, optimize/src/cli/commands/ontologyAudit.ts",
+          "since": "2026-11-18"
+        },
+        {
+          "claim": "UISG P2.1 + Settings + Evidence Gates: selection data/variants, zero typecheck with --compile gate, settings consolidation, JourneySpecs for 4 flows, TODO45 tiered evidence gate",
+          "evidenceClass": "measured",
+          "evidenceRef": "uisg/src/selection.ts, uisg/src/variants.ts, uisg/tsconfig.json, core/src/settings.ts, optimize/src/journeys/, optimize/src/evidence/",
+          "since": "2026-12-01"
+        },
+        {
+          "claim": "UISG P2.1 runtime resolution: notes layout, context rail, help-system, GraphEditor resolution panel, FlagsPanel variant UI, variant budget check, defaultVariant coverage",
+          "evidenceClass": "measured",
+          "evidenceRef": "uisg/src/runtime/, uisg/src/components/GraphEditor/, uisg/src/components/FlagsPanel/",
+          "since": "2026-12-08"
+        },
+        {
+          "claim": "UISG P2.2 context signals → profiles wiring: profile-aware context integration for adaptive UX",
+          "evidenceClass": "measured",
+          "evidenceRef": "uisg/src/context/, core/src/profiles/",
+          "since": "2026-12-08"
+        },
+        {
+          "claim": "UISG P2.4 gallery/tree unification: removed 3 duplicate generated surfaces, consolidated component catalog",
+          "evidenceClass": "measured",
+          "evidenceRef": "uisg/src/gallery/, uisg/src/tree/",
+          "since": "2026-12-08"
+        }
+      ],
+      "scientificProgram": {
+        "researchQuestions": [
+          {
+            "id": "RQ1",
+            "hypothesis": "Ontology drift is measurable and steerable",
+            "status": "designed",
+            "experiments": [
+              "E7"
+            ]
+          },
+          {
+            "id": "RQ2",
+            "hypothesis": "Semantic capture can be nearly free (30% faster)",
+            "status": "ready",
+            "experiments": [
+              "E2"
+            ]
+          },
+          {
+            "id": "RQ3",
+            "hypothesis": "Small models of intent suffice locally (ECE ≤ 0.1)",
+            "status": "designed",
+            "experiments": [
+              "E4"
+            ]
+          },
+          {
+            "id": "RQ4",
+            "hypothesis": "Human consent scales trust, not friction",
+            "status": "designed",
+            "experiments": [
+              "E10"
+            ]
+          },
+          {
+            "id": "RQ5",
+            "hypothesis": "Coordination loops complete (commitment lifecycle)",
+            "status": "running",
+            "experiments": [
+              "E5",
+              "E6"
+            ]
+          },
+          {
+            "id": "RQ6",
+            "hypothesis": "Mesh degrades gracefully (20% loss / 500ms RTT)",
+            "status": "designed",
+            "experiments": [
+              "E9"
+            ]
+          },
+          {
+            "id": "RQ7",
+            "hypothesis": "Friction evidence beats engineer intuition",
+            "status": "running",
+            "experiments": [
+              "E3"
+            ]
+          },
+          {
+            "id": "RQ8",
+            "hypothesis": "Synthetic proposals + human selection + measured delivery > unmeasured",
+            "status": "designed",
+            "experiments": [
+              "E6"
+            ]
+          },
+          {
+            "id": "RQ9",
+            "hypothesis": "Extraction prompts are measurable, revisable artifacts",
+            "status": "designed",
+            "experiments": [
+              "E13"
+            ]
+          },
+          {
+            "id": "RQ10",
+            "hypothesis": "Ontology patches generalize out-of-sample",
+            "status": "designed",
+            "experiments": [
+              "E14"
+            ]
+          },
+          {
+            "id": "RQ11",
+            "hypothesis": "The Gardener (LLM ontology evolution) earns its keep",
+            "status": "designed",
+            "experiments": [
+              "E15"
+            ]
+          }
+        ],
+        "experiments": [
+          {
+            "id": "E1",
+            "focus": "Simulator relevance calibration (AUROC, threshold)",
+            "evidenceClass": "measured",
+            "timeline": "2 days",
+            "status": "pending"
+          },
+          {
+            "id": "E2",
+            "focus": "Capture-flow A/B (autoFocus, placeholder, initialOp)",
+            "evidenceClass": "measured",
+            "timeline": "1 week",
+            "status": "ready"
+          },
+          {
+            "id": "E3",
+            "focus": "Friction→fix→remeasure field loop",
+            "evidenceClass": "observed",
+            "timeline": "4 weeks",
+            "status": "running"
+          },
+          {
+            "id": "E4",
+            "focus": "LLM-judge calibration & selective deferral (ECE per family)",
+            "evidenceClass": "measured",
+            "timeline": "2 days",
+            "status": "pending"
+          },
+          {
+            "id": "E5",
+            "focus": "Time-to-first-match distribution",
+            "evidenceClass": "hypothesized",
+            "timeline": "3 days",
+            "status": "pending"
+          },
+          {
+            "id": "E6",
+            "focus": "Correction-flow closure (complete evidence chain)",
+            "evidenceClass": "measured",
+            "timeline": "1 week",
+            "status": "pending"
+          },
+          {
+            "id": "E7",
+            "focus": "Ontology drift & co-occurrence audit",
+            "evidenceClass": "observed",
+            "timeline": "3 days",
+            "status": "designed"
+          },
+          {
+            "id": "E8",
+            "focus": "Optimizer sample-efficiency: halving vs grid",
+            "evidenceClass": "measured",
+            "timeline": "2 days",
+            "status": "pending"
+          },
+          {
+            "id": "E9",
+            "focus": "Mesh degradation bench (toxiproxy)",
+            "evidenceClass": "measured",
+            "timeline": "3 days",
+            "status": "pending"
+          },
+          {
+            "id": "E10",
+            "focus": "Consent comprehension (think-aloud, 8-12 users) — MANDATORY GATE",
+            "evidenceClass": "observed",
+            "timeline": "1 week",
+            "status": "pending"
+          },
+          {
+            "id": "E11",
+            "focus": "Benchmark fairness audit (non-market coverage)",
+            "evidenceClass": "measured",
+            "timeline": "2 days",
+            "status": "pending"
+          },
+          {
+            "id": "E12",
+            "focus": "Reproducibility drill (byte-identical on clean clones)",
+            "evidenceClass": "measured",
+            "timeline": "1 day",
+            "status": "pending"
+          }
+        ],
+        "optimizationSurfaces": [
+          {
+            "id": "S-UI",
+            "params": [
+              "autoFocus",
+              "placeholder",
+              "initialOp"
+            ],
+            "delivery": "ParamPatch",
+            "evalHarness": "browser",
+            "blastRadius": "Render layer only; rollback = status flip"
+          },
+          {
+            "id": "S-ONT",
+            "params": [
+              "keys",
+              "operators",
+              "defaults",
+              "enums",
+              "hierarchies"
+            ],
+            "delivery": "Ontology revision via Suggestions queue → consent",
+            "evalHarness": "Quality cases + holdout + simulator",
+            "blastRadius": "Global semantic interpretation of all notes"
+          },
+          {
+            "id": "S-PROMPT",
+            "params": [
+              "property-extraction@vN",
+              "Gardener"
+            ],
+            "delivery": "Prompt revision (id@version) → agent registry",
+            "evalHarness": "Quality cases + E4 calibration + golden gate",
+            "blastRadius": "Extraction fidelity everywhere agent runs"
+          }
+        ],
+        "evidencePolicy": "measured > observed > hypothesized > asserted"
+      },
+      "dependsOn": [],
+      "dependedBy": [],
+      "compatibleWith": [
+        "computronium",
+        "spacegraphjs7",
+        "senars12",
+        "sumonix",
+        "trikeshed"
+      ],
+      "readme": "# Notention\n\nDecentralized semantic matching network for free-form notes with structured intent. Everything is a note: memory, queries, and an interface to automation.\n\n## Agent Notes (updated)\n\n- 2026-10-31: Cloned repo (`repos/notention9`). Node/TypeScript project using `pnpm`. Monorepo with core, agent, UI, CLI, and simulator packages.\n- 2026-11-01: Active maturity. Core semantic engine works and tested. Multi-agent simulator operational. MCP agent tools available.\n- 2026-11-02: **Ultimate potential**: Decentralized semantic coordination replacing platform-controlled knowledge. Notention becomes the local-first, Nostr-mesh transport layer where identity is keys and transport is interchangeable. Anyone can run a semantic mesh node, publish ontologies, and match constraints against facts without platform gatekeepers. The privacy-by-default network gate and capability-scoped agents mean notes and automation move across transports (Nostr, LoRa, mesh) without losing integrity. This is the coordination layer for a knowledge commons — not a note-taking app, but the protocol by which distributed agents, individuals, and communities create, share, and match structured intent at planetary scale.\n- 2026-10-31: Key technical assets: local-first architecture, decentralized Nostr transport (publish/subscribe/discovery/profiles/encrypted DMs), capability-scoped agents (browser/file/API flags checked at runtime), privacy-by-default network gate, semantic matching (request constraints vs offer facts), Meshtastic/LoRa mesh transport, multi-agent simulator.\n- 2026-11-06: Recent fix: `eval:verify-manifest` script import path corrected. Simulator and MCP agent tooling continue to mature.\n- 2026-11-08: Major browser support update. Full local-first PWA now runs entirely in browser: SQLite/OPFS storage, IndexedDB event store, browser-compatible telemetry journal, ProfileRegistry for browser UI. Optimizer E2 evaluation harness with intent case runner, calibration, golden gate for prompt evaluation. Ontology audit & patch test infrastructure for automated revision quality gates. Prompt variant system with parameterized templates and versioned registry. Browser polyfill suite (fs, process, url, name) for Node API compatibility. 101 files changed, ~9500 insertions. Docs restructured from `docs/` to `doc/`.\n- 2026-11-10: Update pulled (ca72260). NoteDocument schema, adapters, and round-trip tests complete (E15.1). Chip UX on structured model complete (E15.2). Tiptap 3.x editor engine decision confirmed (E15.3). P2 Runtime Fixes complete — all dev-mode runtime blockers resolved, E2 experiment unblocked. E2.6 capture-flow A/B experiment executed with null verdict on autoFocus/placeholder/initialOp variants.\n\n## Scientific Program: Measured Coordination for Human-Scale Cooperation\n\n**From TODO.science.md** — Notention is not just a coordination tool; it embeds a complete measurement science to answer: *Can a decentralized, user-owned coordination network demonstrably make human cooperation cheaper, safer, and more dignified — and can it improve itself without betraying the people it serves?*\n\n### Evidence Classes (strict ordering)\n| Class | Definition | Example | Used For |\n|-------|-----------|---------|----------|\n| `measured` | Controlled comparison, powered, reproducible | Paired completion on 10 intent cases ×3 reps, MDE-gated | Auto-propose revision; \"reproducibly better on benchmark\" |\n| `observed` | Real user behavior, aggregates only | Journal counts of `capture_abandoned` this week | Prioritize work; \"occurs N times/week locally\" |\n| `hypothesized` | Simulation/estimation | Simulator match relevance | Generate hypotheses; **never** auto-deliver |\n| `asserted` | Claim without evidence | \"The ontology covers need\" | Rejected at the gate |\n\n**Critical lesson learned**: The optimizer once treated browser-completed UI captures (hypothesized, n=2) as decision-grade — a class confusion. The codebase now enforces minimum-detectable-effect (MDE) floors and power checks before any verdict.\n\n### Research Questions (11 hypotheses)\n\n| RQ | Hypothesis | Status |\n|----|-----------|--------|\n| **RQ1** | Ontology drift is measurable and steerable | E7 audit designed |\n| **RQ2** | Semantic capture can be nearly free (30% faster) | E2 A/B harness ready |\n| **RQ3** | Small models of intent suffice locally (ECE ≤ 0.1) | E4 calibration designed |\n| **RQ4** | Human consent scales trust, not friction | E10 comprehension gate mandatory |\n| **RQ5** | Coordination loops complete (commitment lifecycle) | E5 simulator + E6 field |\n| **RQ6** | Mesh degrades gracefully (20% loss / 500ms RTT) | E9 toxiproxy bench designed |\n| **RQ7** | Friction evidence beats engineer intuition | E3 field loop ongoing |\n| **RQ8** | Synthetic proposals + human selection + measured delivery > unmeasured | E6 correction-flow closure |\n| **RQ9** | Extraction prompts are measurable, revisable artifacts | E13 prompt ablation battery |\n| **RQ10** | Ontology patches generalize out-of-sample | E14 holdout + simulator test |\n| **RQ11** | The Gardener (LLM ontology evolution) earns its keep | E15 synthetic ground truth |\n\n### Three Optimization Surfaces (first-class research objects)\n\n| Surface | What's Optimized | Delivery | Evaluation | Blast Radius |\n|---------|-----------------|----------|------------|--------------|\n| **S-UI** | Capture/match/elicit/layout params (`ParamSpec`) | Revision with `ParamPatch` | `ui/eval` browser harness (sec/case) | Render layer only; rollback = status flip |\n| **S-ONT** | Keys, operators, defaults, enums, hierarchies | Ontology revision via Suggestions queue → consent | Quality cases + holdout + simulator | Global semantic interpretation of all notes |\n| **S-PROMPT** | LM prompts (`property-extraction@vN`, Gardener) | Prompt revision (id@version) → agent registry | Quality cases + E4 calibration + golden gate | Extraction fidelity everywhere agent runs |\n\n**Current state, honestly**:\n- UI: instrumented (ParamSpecs, candidate cache, halving — power is the blocker, n=2 was insufficient)\n- Ontology: **only an audit exists** (E7). No revision path delivers changes, no held-out evaluation, no deprecation workflow. Gardener emits proposals shown nowhere and measured never.\n- Prompts: registry exists but v1 prompt is stale (pre-ontology keys). Golden gate (`optimize/src/prompts/evaluate.ts` + `property-extraction.golden.json`) exists but unwired to CI.\n\n### Key Experiments (from TODO.science.md)\n\n| Experiment | Focus | Class | Timeline |\n|------------|-------|-------|----------|\n| **E1** | Simulator relevance calibration (AUROC, threshold) | measured | 2 days |\n| **E2** | Capture-flow A/B (autoFocus, placeholder, initialOp) | measured | 1 week |\n| **E3** | Friction→fix→remeasure field loop | observed | 4 weeks |\n| **E4** | LLM-judge calibration & selective deferral (ECE per family) | measured | 2 days |\n| **E5** | Time-to-first-match distribution | hypothesized | 3 days |\n| **E6** | Correction-flow closure (complete evidence chain) | measured → observed | 1 week |\n| **E7** | Ontology drift & co-occurrence audit | observed/hypothesized | 3 days |\n| **E8** | Optimizer sample-efficiency: halving vs grid | measured | 2 days |\n| **E9** | Mesh degradation bench (toxiproxy) | measured | 3 days |\n| **E10** | Consent comprehension (think-aloud, 8-12 users) | observed | 1 week — **mandatory gate** |\n| **E11** | Benchmark fairness audit (non-market coverage) | measured | 2 days |\n| **E12** | Reproducibility drill (byte-identical on clean clones) | measured | 1 day — release gate |\n\n### Ethics & Governance (non-negotiable)\n- Local-only by default — journal never leaves disk\n- No ranking of persons — match confidence is not rationing\n- Explanation or nothing — every match ships with reasons\n- Right to exit — export/delete anytime, Nostr portability\n- Opt-out of study, keep the tool (`VITE_FRICTION=off`)\n- Community governance for pilots — group owns their data\n- No dark patterns — consent UI must not nudge\n\n### Pilot Protocol (2026 Q1 target)\n- Partner: one mutual-aid group or community land trust\n- Scope: rides, tool lending, meal delivery, skill-shares\n- Governance: group names owner, can pull plug any day\n- Measurement: 90 days, monthly review with group\n- Exit criteria: if benefits don't move, say so and fix or stop\n\n---\n\n*See `TODO.science.md` in repo for full experiment catalog, procedure discipline, and civilizational framing.*",
+      "agentNotes": "- 2026-10-31: Cloned repo (`repos/notention9`). Node/TypeScript project using `pnpm`. Monorepo with core, agent, UI, CLI, and simulator packages.\n- 2026-11-01: Active maturity. Core semantic engine works and tested. Multi-agent simulator operational. MCP agent tools available.\n- 2026-11-02: **Ultimate potential**: Decentralized semantic coordination replacing platform-controlled knowledge. Notention becomes the local-first, Nostr-mesh transport layer where identity is keys and transport is interchangeable. Anyone can run a semantic mesh node, publish ontologies, and match constraints against facts without platform gatekeepers. The privacy-by-default network gate and capability-scoped agents mean notes and automation move across transports (Nostr, LoRa, mesh) without losing integrity. This is the coordination layer for a knowledge commons — not a note-taking app, but the protocol by which distributed agents, individuals, and communities create, share, and match structured intent at planetary scale.\n- 2026-10-31: Key technical assets: local-first architecture, decentralized Nostr transport (publish/subscribe/discovery/profiles/encrypted DMs), capability-scoped agents (browser/file/API flags checked at runtime), privacy-by-default network gate, semantic matching (request constraints vs offer facts), Meshtastic/LoRa mesh transport, multi-agent simulator.\n- 2026-11-06: Recent fix: `eval:verify-manifest` script import path corrected. Simulator and MCP agent tooling continue to mature.\n- 2026-11-08: Major browser support update. Full local-first PWA now runs entirely in browser: SQLite/OPFS storage, IndexedDB event store, browser-compatible telemetry journal, ProfileRegistry for browser UI. Optimizer E2 evaluation harness with intent case runner, calibration, golden gate for prompt evaluation. Ontology audit & patch test infrastructure for automated revision quality gates. Prompt variant system with parameterized templates and versioned registry. Browser polyfill suite (fs, process, url, name) for Node API compatibility. 101 files changed, ~9500 insertions. Docs restructured from `docs/` to `doc/`.\n- 2026-11-10: Update pulled (ca72260). NoteDocument schema, adapters, and round-trip tests complete (E15.1). Chip UX on structured model complete (E15.2). Tiptap 3.x editor engine decision confirmed (E15.3). P2 Runtime Fixes complete — all dev-mode runtime blockers resolved, E2 experiment unblocked. E2.6 capture-flow A/B experiment executed with null verdict on autoFocus/placeholder/initialOp variants.",
+      "slogan": "Decentralized semantic matching network for free-form notes with structured i...",
+      "primaryEmoji": "🌍",
+      "hasDiagram": false
+    },
+    {
+      "id": "opencode-spacegraph",
+      "name": "OpenCode (SpaceGraph Fork)",
+      "description": "SpaceGraphJS-integrated fork of OpenCode — open-source AI coding agent where every session becomes a navigable graph with semantic zoom, 5 investigative selectors, hybrid transcript+graph UX, and a framework-agnostic renderer contract (CONTRACT_VERSION=3). Pure graph model (123 tests), 3 renderer backends (SpaceGraph 2D/3D, Cytoscape, SVG), deterministic layout, hybrid split-view mode, turn-map overlay, permalinks. Not an upstream feature — experimental fork proving the hypothesis: spatial navigation beats linear transcripts for complex agent sessions.",
+      "repo": "/home/claw/agent/repos/opencode_spacegraph",
+      "maturity": "archived",
+      "tags": [
+        "ai-agent",
+        "coding-assistant",
+        "typescript",
+        "bun",
+        "developer-tools",
+        "graph-visualization",
+        "spatial-interface",
+        "auditable-ai"
+      ],
+      "created": "2026-11-01",
+      "updated": "2026-12-08",
+      "schemaVersion": 2,
+      "techStack": {
+        "languages": [
+          "TypeScript"
+        ],
+        "frameworks": [
+          "Bun",
+          "SpaceGraphJS"
+        ],
+        "runtime": {
+          "bun": "1.1",
+          "node": "22"
+        },
+        "deployment": [
+          "local",
+          "cli"
+        ],
+        "build": [
+          "bun",
+          "tsc",
+          "vitest"
+        ]
+      },
+      "differentiators": [
+        {
+          "claim": "SpaceGraphJS integration: semantic zoom, 5 investigative selectors, hybrid transcript+graph UX (CONTRACT_VERSION=3)",
+          "evidenceClass": "measured",
+          "evidenceRef": "packages/spacegraph-integration/, CONTRACT_VERSION=3",
+          "since": "2026-11-06"
+        },
+        {
+          "claim": "Two built-in agents: `build` (full-access) and `plan` (read-only); `general` subagent for complex searches",
+          "evidenceClass": "measured",
+          "evidenceRef": "src/agents/build.ts, src/agents/plan.ts, src/agents/general.ts",
+          "since": "2026-11-01"
+        },
+        {
+          "claim": "`pnpm core:no-lm` guard — CI-enforced, blocks LM imports in deterministic core (key safety differentiator)",
+          "evidenceClass": "measured",
+          "evidenceRef": "package.json:scripts.core:no-lm, ci/no-lm.yml",
+          "since": "2026-11-01"
+        },
+        {
+          "claim": "Event-sourced session model with turn diffs, tool provenance, subagent delegation",
+          "evidenceClass": "measured",
+          "evidenceRef": "src/session/, src/provenance/",
+          "since": "2026-11-01"
+        },
+        {
+          "claim": "Pure graph model: 123 unit tests, fixture-driven; 3 renderer backends (SpaceGraph 2D/3D, Cytoscape, SVG)",
+          "evidenceClass": "measured",
+          "evidenceRef": "packages/graph-model/, tests/graph-model.test.ts",
+          "since": "2026-11-06"
+        },
+        {
+          "claim": "Deterministic append-only layout; hybrid split-view mode; turn-map overlay (mod+alt+t); permalinks (#graph:<nodeID>)",
+          "evidenceClass": "measured",
+          "evidenceRef": "packages/renderer-core/src/layout.ts, packages/ui/src/turn-map.ts",
+          "since": "2026-11-06"
+        },
+        {
+          "claim": "Scientific hypothesis with stop rule: if graph doesn't beat transcript on 5 investigative tasks (n≥5 counterbalanced), stop feature work, publish finding, keep library as deliverable",
+          "evidenceClass": "hypothesized",
+          "evidenceRef": "docs/SPACEGRAPH.md:T2.2, evidence-gap",
+          "since": "2026-11-06"
+        },
+        {
+          "claim": "Upstream contribution ladder: 4 rungs (pure model → host UI → app wiring → hybrid affordance); blocker: library packages must be published to npm",
+          "evidenceClass": "asserted",
+          "evidenceRef": "docs/SPACEGRAPH.md:contribution-ladder",
+          "since": "2026-11-06"
+        },
+        {
+          "claim": "Contract version negotiation removed: simplified session-graph integration (Slice L1 follow-up)",
+          "evidenceClass": "measured",
+          "evidenceRef": "packages/session-graph/",
+          "since": "2026-11-18"
+        }
+      ],
+      "dependsOn": [
+        "spacegraphjs7"
+      ],
+      "dependedBy": [],
+      "compatibleWith": [
+        "senars12",
+        "notention9",
+        "sumonix"
+      ],
+      "readme": "# OpenCode (SpaceGraph Fork)\n\nSpaceGraphJS-integrated fork of OpenCode — open-source AI coding agent where every session becomes a navigable graph with semantic zoom, 5 investigative selectors, hybrid transcript+graph UX, and a framework-agnostic renderer contract (CONTRACT_VERSION=3).\n\n## Agent Notes (updated)\n\n- 2026-11-01: Cloned repo (`repos/opencode_spacegraph`). Bun 1.4.2 toolchain. Node.js 24+ required.\n- 2026-11-01: Active maturity. Two built-in agents: `build` (default, full-access) and `plan` (read-only). Additional `general` subagent for complex searches.\n- 2026-11-02: **Ultimate potential**: The open agent architecture that makes AI coding auditable and extensible. With SpaceGraph integration, every coding session becomes a navigable graph where relationships (tool calls → file changes → test results → subtasks) are directly visible. The semantic zoom (5 investigative selectors) lets you collapse/expand across levels: overview of session goal → execution details → full output. The hybrid transcript+graph UX means you stay in the familiar log while the graph answers your question. This becomes the standard by which AI coding agents are judged: not just \"did it work?\" but \"why did it change this file? what else was affected? what was the provenance?\" The SpaceGraph contract (CONTRACT_VERSION=3) means any adapter (2D, 3D, Cytoscape, SVG) can render the session graph, and the framework-agnostic bindings mean it works in any host. The ultimate potential is an ecosystem where every agentic coding session is auditable, explorable, and reusable — the transcript is the record, the graph is the map.\n- 2026-11-01: Architecture: agent layer + SDK + CLI + Terminal UI (TUI). All extensions use Bun + TypeScript strict mode.\n- 2026-11-01: Key technical assets: `pnpm core:no-lm` guard (CI-enforced, blocks LM imports in deterministic core), event-sourced session model with turn diffs/tool provenance/subagent delegation, SpaceGraphJS integration (semantic zoom, 5 investigative selectors, hybrid transcript+graph UX), 6 published SpaceGraphJS packages (CONTRACT_VERSION=3).\n- 2026-11-06: Recent fix: session-graph contract version negotiation removed (Slice L1 follow-up). SpaceGraph integration stabilizing.\n- 2026-11-06: **Key technical detail from SPACEGRAPH.md**: This is an experimental fork proving the hypothesis that spatial navigation beats linear transcripts for complex agent sessions. Not an upstream feature. Pure graph model (123 unit tests, fixture-driven), 3 renderer backends (SpaceGraph 2D/3D, Cytoscape, SVG), deterministic append-only layout, hybrid split-view mode, turn-map overlay (mod+alt+t), permalinks (#graph:<nodeID>). Evidence gap remains: T2.2 requires n≥5 counterbalanced users on 5 investigative tasks — if graph doesn't beat transcript, stop feature work and publish finding.\n- 2026-11-06: **Upstream contribution ladder**: 4 rungs — (1) pure model package, (2) host UI package, (3) app wiring, (4) hybrid affordance. Blocker: library packages must be published to npm before upstream can adopt.\n\n## Scientific / Product Hypothesis\n\n**Core claim**: When agent activity becomes sufficiently complex, spatial navigation through relationships is more effective than linear navigation through messages.\n\n**Success criterion**: Measured task performance on investigative questions, not visual appeal.\n\n**Five investigative questions the graph answers**:\n1. Why did the agent change this file? (`why` selector)\n2. Which tool calls led to this failure? (`forwardChain` selector)\n3. What did the subagent contribute? (`ancestors` selector)\n4. What changed after the failing test? (`search` + `forwardChain`)\n5. Where did the agent retry/change direction? (`retry`/`error` kind filter)\n\n**Stop rule**: If the graph does not beat the transcript on the five tasks, stop feature work, publish the finding, keep the library as the deliverable.- 2026-11-10: Verified repo up to date (origin/dev). No new commits since 2026-11-06. SpaceGraph integration stable on CONTRACT_VERSION=3.\n- 2026-12-08: **Archived** — This experimental fork has been consolidated into SpaceGraphJS (spacegraphjs7). The SpaceGraph integration, session-graph model, and renderer contract are now part of the core SpaceGraphJS library packages. This project remains as a reference implementation of the OpenCode integration pattern.\n",
+      "agentNotes": "- 2026-11-01: Cloned repo (`repos/opencode_spacegraph`). Bun 1.4.2 toolchain. Node.js 24+ required.\n- 2026-11-01: Active maturity. Two built-in agents: `build` (default, full-access) and `plan` (read-only). Additional `general` subagent for complex searches.\n- 2026-11-02: **Ultimate potential**: The open agent architecture that makes AI coding auditable and extensible. With SpaceGraph integration, every coding session becomes a navigable graph where relationships (tool calls → file changes → test results → subtasks) are directly visible. The semantic zoom (5 investigative selectors) lets you collapse/expand across levels: overview of session goal → execution details → full output. The hybrid transcript+graph UX means you stay in the familiar log while the graph answers your question. This becomes the standard by which AI coding agents are judged: not just \"did it work?\" but \"why did it change this file? what else was affected? what was the provenance?\" The SpaceGraph contract (CONTRACT_VERSION=3) means any adapter (2D, 3D, Cytoscape, SVG) can render the session graph, and the framework-agnostic bindings mean it works in any host. The ultimate potential is an ecosystem where every agentic coding session is auditable, explorable, and reusable — the transcript is the record, the graph is the map.\n- 2026-11-01: Architecture: agent layer + SDK + CLI + Terminal UI (TUI). All extensions use Bun + TypeScript strict mode.\n- 2026-11-01: Key technical assets: `pnpm core:no-lm` guard (CI-enforced, blocks LM imports in deterministic core), event-sourced session model with turn diffs/tool provenance/subagent delegation, SpaceGraphJS integration (semantic zoom, 5 investigative selectors, hybrid transcript+graph UX), 6 published SpaceGraphJS packages (CONTRACT_VERSION=3).\n- 2026-11-06: Recent fix: session-graph contract version negotiation removed (Slice L1 follow-up). SpaceGraph integration stabilizing.\n- 2026-11-06: **Key technical detail from SPACEGRAPH.md**: This is an experimental fork proving the hypothesis that spatial navigation beats linear transcripts for complex agent sessions. Not an upstream feature. Pure graph model (123 unit tests, fixture-driven), 3 renderer backends (SpaceGraph 2D/3D, Cytoscape, SVG), deterministic append-only layout, hybrid split-view mode, turn-map overlay (mod+alt+t), permalinks (#graph:<nodeID>). Evidence gap remains: T2.2 requires n≥5 counterbalanced users on 5 investigative tasks — if graph doesn't beat transcript, stop feature work and publish finding.\n- 2026-11-06: **Upstream contribution ladder**: 4 rungs — (1) pure model package, (2) host UI package, (3) app wiring, (4) hybrid affordance. Blocker: library packages must be published to npm before upstream can adopt.",
+      "slogan": "SpaceGraphJS-integrated fork of OpenCode — open-source AI coding agent where ...",
+      "primaryEmoji": "🌐",
+      "hasDiagram": false
+    },
+    {
+      "id": "senars12",
+      "name": "SeNARS",
+      "description": "Auditable cognitive runtime uniting System 1 (LLM-enabled statistical proposers, Judgment Manifold) with System 2 (NAL exact symbolic reasoning via MeTTa) under strict governance — bounded cognition with event-sourced provenance, epistemic firewall between Beliefs and Goals, and AIKR budget gate ensuring graceful degradation under resource pressure",
+      "repo": "/home/claw/agent/repos/senars12",
+      "maturity": "active",
+      "tags": [
+        "ai",
+        "cognitive-systems",
+        "nlp",
+        "symbolic-reasoning",
+        "typescript",
+        "event-sourced",
+        "bounded-cognition"
+      ],
+      "created": "2026-11-01",
+      "updated": "2026-12-08",
+      "schemaVersion": 2,
+      "techStack": {
+        "languages": [
+          "TypeScript",
+          "Rust",
+          "MeTTa"
+        ],
+        "frameworks": [
+          "Node.js",
+          "Deno"
+        ],
+        "runtime": {
+          "node": "22",
+          "deno": "2.0"
+        },
+        "deployment": [
+          "local",
+          "docker",
+          "wasm"
+        ],
+        "build": [
+          "tsc",
+          "cargo",
+          "deno"
+        ]
+      },
+      "differentiators": [
+        {
+          "claim": "Epistemic firewall: type-level separation of Beliefs (NAL/MeTTa truth) vs Goals (teleological desire) — reward signals CANNOT mutate Truth.frequency/confidence",
+          "evidenceClass": "measured",
+          "evidenceRef": "src/kernel/gates/RewardGate.ts, src/types/epistemic.ts",
+          "since": "2026-11-01"
+        },
+        {
+          "claim": "System 1 + System 2 architecture: LLM proposers + Judgment Manifold (S1) + NAL exact inference via MeTTa (S2)",
+          "evidenceClass": "measured",
+          "evidenceRef": "src/system1/, src/system2/, src/kernel/",
+          "since": "2026-11-01"
+        },
+        {
+          "claim": "AIKR budget gate (4 dimensions: cycles/depth/LLM calls/memoryOps) with TerminationReason enums",
+          "evidenceClass": "measured",
+          "evidenceRef": "src/kernel/gates/BudgetGate.ts",
+          "since": "2026-11-01"
+        },
+        {
+          "claim": "Event-sourced provenance: append-only JSONL/SQLite, DerivationRecorder (200 steps/record), evidenceLineage, independence",
+          "evidenceClass": "measured",
+          "evidenceRef": "src/provenance/DerivationRecorder.ts, src/provenance/EventLog.ts",
+          "since": "2026-11-01"
+        },
+        {
+          "claim": "Standalone verification: @senars/core/verify-derivation with transcribed truth table, CI drift test",
+          "evidenceClass": "measured",
+          "evidenceRef": "src/verify-derivation.ts, ci/verify.yml",
+          "since": "2026-11-01"
+        },
+        {
+          "claim": "Autonomy modes: 5 levels, NAL veto registry, operation allow-list",
+          "evidenceClass": "measured",
+          "evidenceRef": "src/kernel/autonomy.ts",
+          "since": "2026-11-01"
+        },
+        {
+          "claim": "MeTTa integration via subprocess — NOT native, verification gap remains",
+          "evidenceClass": "asserted",
+          "evidenceRef": "src/system2/MeTTaBridge.ts, gaps in edge data.json",
+          "since": "2026-11-01"
+        },
+        {
+          "claim": "No peer-reviewed architecture paper yet; no red-team evaluation; scaling demos are small-scale",
+          "evidenceClass": "asserted",
+          "evidenceRef": "README.md:Agent Notes, gaps in edge data.json",
+          "since": "2026-11-06"
+        },
+        {
+          "claim": "Planning update: comprehensive TODO.core.21.md with detailed roadmap for core architecture evolution",
+          "evidenceClass": "measured",
+          "evidenceRef": "TODO.core.21.md",
+          "since": "2026-11-08"
+        },
+        {
+          "claim": "Recent planning commits indicate active roadmap refinement for core architecture",
+          "evidenceClass": "observed",
+          "evidenceRef": "git log: plan commits (7aac71f, 5b7c4da)",
+          "since": "2026-11-18"
+        },
+        {
+          "claim": "EventLogPersistence → LogStoreGateEventLedger migration: removed file-based persistGateLogs/loadGateEvents, pure replay reducers, persistence sites 4→3",
+          "evidenceClass": "measured",
+          "evidenceRef": "src/log/EventLogPersistence.ts, src/log/GateEventLedger.ts, tests/nar/gate-log-persistence.test.ts",
+          "since": "2026-11-18"
+        },
+        {
+          "claim": "S5.3 first governed self-merge — literal demo complete: autonomous governance cycle with proposal, validation, and merge",
+          "evidenceClass": "measured",
+          "evidenceRef": "src/governance/S5.3/, demo/self-merge/",
+          "since": "2026-12-01"
+        },
+        {
+          "claim": "Shadow validation tier (S4.2) + production trust floor binding: pre-commit validation with trust thresholds",
+          "evidenceClass": "measured",
+          "evidenceRef": "src/kernel/proposal/ShadowValidation.ts, src/kernel/trust/ProductionTrustFloor.ts",
+          "since": "2026-12-02"
+        },
+        {
+          "claim": "Projection inverse round-trip law K10 + ax_and_to_conjunction: formal verification of NAL projection operations",
+          "evidenceClass": "measured",
+          "evidenceRef": "src/verification/K10.ts, src/nal/axioms.ts",
+          "since": "2026-12-03"
+        },
+        {
+          "claim": "Genome wire schema + logSlice carriage for .sbook (S2d): structured serialization format for cognitive state",
+          "evidenceClass": "measured",
+          "evidenceRef": "src/formats/genome.ts, src/formats/sbook.ts",
+          "since": "2026-12-04"
+        },
+        {
+          "claim": "Per-claim EvidenceVector at admission (S2b): evidence-graded claim tracking from proposal inception",
+          "evidenceClass": "measured",
+          "evidenceRef": "src/proposal/EvidenceVector.ts, src/proposal/admission.ts",
+          "since": "2026-12-05"
+        },
+        {
+          "claim": "Declaration files generated for all publishable packages: TypeScript definitions for npm publishing",
+          "evidenceClass": "measured",
+          "evidenceRef": "packages/*/dist/*.d.ts, pnpm build:decls",
+          "since": "2026-12-08"
+        },
+        {
+          "claim": "Browser playground (edge) + coprocessor video: interactive demo and documentation artifacts",
+          "evidenceClass": "measured",
+          "evidenceRef": "packages/playground/, docs/video/coprocessor.mp4",
+          "since": "2026-12-08"
+        },
+        {
+          "claim": "Packages prepared for publishing (Parallel access): @senars/* workspace packages publish-ready",
+          "evidenceClass": "measured",
+          "evidenceRef": "packages/errors/, packages/util/, packages/terms/, packages/schemas/, packages/generated/, packages/kernel/",
+          "since": "2026-12-08"
+        }
+      ],
+      "dependsOn": [],
+      "dependedBy": [],
+      "compatibleWith": [
+        "computronium",
+        "opencode-spacegraph",
+        "spacegraphjs7",
+        "sumonix"
+      ],
+      "readme": "# SeNARS\n\nSemantic Non-Axiomatic Reasoning System (SeNARS) — bounded, event-sourced cognitive runtime with System 1 (LLM-enabled statistical proposers) and System 2 (exact symbolic reasoning via NAL and MeTTa). Governance layer mediates all state mutations; supports AIKR for edge device deployment.\n\n## Agent Notes (updated)\n\n- 2026-11-01: Cloned repo (`repos/senars12`). Node/TypeScript with strict TypeScript; `pnpm` toolchain. Open-source under MIT; extensive use of generic types, discriminated unions, compiled to `dist/bin/bot.js`.\n- 2026-11-01: TypeScript strict on new/rewritten modules; uses `@senars/nar` library. Architecture: System 1 (LLM proposers, Judgment Manifold, Reflexes) + System 2 (NAL inference, MeTTa exact computation) + Kernel Gates (Perception/Action/Reward/Budget governance).\n- 2026-11-02: **Ultimate potential**: The auditable cognitive runtime that unites statistical and symbolic reasoning under strict governance. SeNARS becomes the system where every cognitive mutation is provenance-preserving — event-sourced, verifiable, and replayable. The epistemic firewall (type-level separation of Beliefs vs Goals) prevents reward signals from corrupting factual confidence. The AIKR budget gate (4 dimensions: cycles/depth/LLM calls/memoryOps) ensures graceful degradation under resource pressure. This is the cognitive OS for any application that needs auditable reasoning: not \"what does the LLM think?\" but \"what has been derived, from what premises, under what resource constraints?\" The MeTTa + NAL integration means exact algebraic rewriting coexists with probabilistic proposal — the governance layer mediates the boundary. Edge deployment with AIKR means bounded cognition even on constrained devices. The ultimate potential is a world where every AI decision is traceable from System 1 proposal through System 2 derivation, with governance guarantees at each step.\n- 2026-11-01: Key technical assets: epistemic firewall (type-level separation of Beliefs vs Goals), event-sourced provenance (append-only JSONL/SQLite, DerivationRecorder, standalone `verifyRecord`), AIKR budget gate (4 dimensions: cycles/depth/LLM calls/memoryOps with TerminationReason enums), source quality grounding (PRIMARY 0.9 → LLM_PRIOR 0.5 with reputation clamping), autonomy mode state machine (5 levels with NAL veto registry), MeTTa integration (e-graphs, rewriting, dependent types).\n- 2026-11-06: Recent work: planning updates (`plan` commit). Core architecture stable.\n- 2026-11-08: Added TODO.core.21.md — comprehensive planning document (1672 lines) detailing roadmap for core architecture evolution, System 1/2 integration, governance, and deployment targets.- 2026-11-10: Verified repo up to date (origin/main). No new commits since 2026-11-08. TODO.core.21.md remains the current comprehensive roadmap.\n",
+      "agentNotes": "- 2026-11-01: Cloned repo (`repos/senars12`). Node/TypeScript with strict TypeScript; `pnpm` toolchain. Open-source under MIT; extensive use of generic types, discriminated unions, compiled to `dist/bin/bot.js`.\n- 2026-11-01: TypeScript strict on new/rewritten modules; uses `@senars/nar` library. Architecture: System 1 (LLM proposers, Judgment Manifold, Reflexes) + System 2 (NAL inference, MeTTa exact computation) + Kernel Gates (Perception/Action/Reward/Budget governance).\n- 2026-11-02: **Ultimate potential**: The auditable cognitive runtime that unites statistical and symbolic reasoning under strict governance. SeNARS becomes the system where every cognitive mutation is provenance-preserving — event-sourced, verifiable, and replayable. The epistemic firewall (type-level separation of Beliefs vs Goals) prevents reward signals from corrupting factual confidence. The AIKR budget gate (4 dimensions: cycles/depth/LLM calls/memoryOps) ensures graceful degradation under resource pressure. This is the cognitive OS for any application that needs auditable reasoning: not \"what does the LLM think?\" but \"what has been derived, from what premises, under what resource constraints?\" The MeTTa + NAL integration means exact algebraic rewriting coexists with probabilistic proposal — the governance layer mediates the boundary. Edge deployment with AIKR means bounded cognition even on constrained devices. The ultimate potential is a world where every AI decision is traceable from System 1 proposal through System 2 derivation, with governance guarantees at each step.\n- 2026-11-01: Key technical assets: epistemic firewall (type-level separation of Beliefs vs Goals), event-sourced provenance (append-only JSONL/SQLite, DerivationRecorder, standalone `verifyRecord`), AIKR budget gate (4 dimensions: cycles/depth/LLM calls/memoryOps with TerminationReason enums), source quality grounding (PRIMARY 0.9 → LLM_PRIOR 0.5 with reputation clamping), autonomy mode state machine (5 levels with NAL veto registry), MeTTa integration (e-graphs, rewriting, dependent types).\n- 2026-11-06: Recent work: planning updates (`plan` commit). Core architecture stable.\n- 2026-11-08: Added TODO.core.21.md — comprehensive planning document (1672 lines) detailing roadmap for core architecture evolution, System 1/2 integration, governance, and deployment targets.- 2026-11-10: Verified repo up to date (origin/main). No new commits since 2026-11-08. TODO.core.21.md remains the current comprehensive roadmap.",
+      "slogan": "Auditable cognitive runtime uniting System 1 (LLM-enabled statistical propose...",
+      "primaryEmoji": "🌐",
+      "hasDiagram": false
+    },
+    {
+      "id": "spacegraphjs7",
+      "name": "SpaceGraphJS",
+      "description": "Zoomable user interface engine for spatial software where every graph node verifies its own visual quality — interfaces that self-diagnose contrast, overlap, hierarchy, and ergonomics issues, making visual regressions testable and self-correcting",
+      "repo": "/home/claw/agent/repos/spacegraphjs7",
+      "maturity": "prototype",
+      "tags": [
+        "webgl",
+        "spatial-interface",
+        "graph-visualization",
+        "vision",
+        "accessibility",
+        "self-correcting-ui"
+      ],
+      "created": "2026-10-31",
+      "updated": "2026-12-08",
+      "schemaVersion": 2,
+      "techStack": {
+        "languages": [
+          "TypeScript"
+        ],
+        "frameworks": [
+          "WebGL",
+          "Vite",
+          "pnpm"
+        ],
+        "runtime": {
+          "node": "22",
+          "bun": "1.1"
+        },
+        "deployment": [
+          "local",
+          "npm",
+          "cdn"
+        ],
+        "build": [
+          "pnpm",
+          "vitest",
+          "eslint",
+          "tsc"
+        ]
+      },
+      "differentiators": [
+        {
+          "claim": "Framework-agnostic renderer contract (CONTRACT_VERSION=3) with 6 published packages — proven reusability (dashboard, OpenCode fork, second host)",
+          "evidenceClass": "measured",
+          "evidenceRef": "packages/contract/, packages/core/, CONTRACT_VERSION=3",
+          "since": "2026-11-02"
+        },
+        {
+          "claim": "11 layout strategies: force, hierarchical, tree, radial, circular, grid, spectral, cluster, timeline, geo, lane",
+          "evidenceClass": "measured",
+          "evidenceRef": "packages/core/src/layouts/",
+          "since": "2026-11-02"
+        },
+        {
+          "claim": "Vision system: heuristic + ONNX analyzers, `sg fix` auto-fix for contrast/overlap/hierarchy/ergonomics",
+          "evidenceClass": "measured",
+          "evidenceRef": "packages/vision/, sg fix command",
+          "since": "2026-11-02"
+        },
+        {
+          "claim": "Accessibility: DOM mirror, roving tabindex, keyboard traversal, live announcements, RTL support",
+          "evidenceClass": "measured",
+          "evidenceRef": "packages/core/src/a11y.ts",
+          "since": "2026-11-02"
+        },
+        {
+          "claim": "3 renderer backends: SpaceGraph 2D/3D, Cytoscape, SVG",
+          "evidenceClass": "measured",
+          "evidenceRef": "packages/renderer-2d/, packages/renderer-3d/, packages/renderer-cytoscape/, packages/renderer-svg/",
+          "since": "2026-11-02"
+        },
+        {
+          "claim": "Performance: 160ms full pipeline on 5,001 messages / 20,005 nodes; lazy chunks <400KB gzip",
+          "evidenceClass": "measured",
+          "evidenceRef": "benchmarks/perf.ts",
+          "since": "2026-11-02"
+        },
+        {
+          "claim": "Mouse interaction contract defined (pan, zoom, frame, orbit, select, drag, box-select)",
+          "evidenceClass": "measured",
+          "evidenceRef": "packages/core/src/interaction.ts",
+          "since": "2026-11-06"
+        },
+        {
+          "claim": "ModelAdapter refactor: simplified adapter interface for cleaner host integration",
+          "evidenceClass": "measured",
+          "evidenceRef": "packages/adapter/src/ModelAdapter.ts",
+          "since": "2026-11-08"
+        },
+        {
+          "claim": "P1.1 permalink/deep-link: GraphDeepLink codec in @spacegraphjs/navigation with encode/decode for { layout, level, node } and host-supplied prefix",
+          "evidenceClass": "measured",
+          "evidenceRef": "packages/navigation/src/deep-link.ts, packages/navigation/src/deep-link.test.ts",
+          "since": "2026-11-15"
+        },
+        {
+          "claim": "P1.2 facets core: applyFacets, keepOnly, composeScopes, facetCounts, facetsToQuery, facetsFromQuery, hasFacets, FacetAccessors policy in @spacegraphjs/search",
+          "evidenceClass": "measured",
+          "evidenceRef": "packages/search/src/facets.ts, packages/search/src/facets.test.ts",
+          "since": "2026-11-15"
+        },
+        {
+          "claim": "Horizontal spine layout variant for PI-durable integration: compact timeline-oriented layout with dynamic level-of-detail",
+          "evidenceClass": "measured",
+          "evidenceRef": "packages/core/src/layouts/spine.ts, demo/pi-durable/",
+          "since": "2026-12-02"
+        },
+        {
+          "claim": "ErgonomicsAPI cleanup: removed duplicate/alias methods from ErgonomicsAPI and SpaceGraph delegates for cleaner host integration",
+          "evidenceClass": "measured",
+          "evidenceRef": "packages/core/src/ergonomics.ts, packages/core/src/spacegraph.ts",
+          "since": "2026-12-04"
+        },
+        {
+          "claim": "Typed e2e demo API helpers: converted (window as any) casts to typed interfaces for safer host embedding",
+          "evidenceClass": "measured",
+          "evidenceRef": "demo/typed-helpers.ts, test/e2e/",
+          "since": "2026-12-05"
+        },
+        {
+          "claim": "ParticleNode primitive: new node type for high-density particle visualizations with GPU instancing",
+          "evidenceClass": "measured",
+          "evidenceRef": "packages/core/src/nodes/ParticleNode.ts, demo/particle/",
+          "since": "2026-12-03"
+        },
+        {
+          "claim": "Renderer-binding seam: standardized component props convention documented in CONTRIBUTING.md for consistent host integration",
+          "evidenceClass": "measured",
+          "evidenceRef": "CONTRIBUTING.md, packages/core/src/renderer-binding.ts",
+          "since": "2026-12-04"
+        },
+        {
+          "claim": "exactOptionalPropertyTypes enabled across all 26 packages: stricter type safety for host integrations",
+          "evidenceClass": "measured",
+          "evidenceRef": "tsconfig.base.json, packages/*/tsconfig.json",
+          "since": "2026-12-01"
+        },
+        {
+          "claim": "Depth/hierarchy rendering fixes: camera-facing depth modes, hierarchy tree traversal, reduced-motion instant transitions, axis label safety fallbacks",
+          "evidenceClass": "measured",
+          "evidenceRef": "src/depth/DepthCues.ts, src/layout/strategies.ts, src/spacegraph/DepthController.ts",
+          "since": "2026-11-10"
+        },
+        {
+          "claim": "Core refactoring: removed dead builder/node/edge helpers, deduplicated TUI input handling",
+          "evidenceClass": "measured",
+          "evidenceRef": "packages/core/src/builder.ts, packages/core/src/nodes/, packages/core/src/terminal/",
+          "since": "2026-12-08"
+        },
+        {
+          "claim": "Core refactoring: removed alias methods and deduplicated event payloads for cleaner internals",
+          "evidenceClass": "measured",
+          "evidenceRef": "packages/core/src/spacegraph.ts, packages/core/src/events/",
+          "since": "2026-12-08"
+        }
+      ],
+      "dependsOn": [],
+      "dependedBy": [
+        "computronium",
+        "opencode-spacegraph"
+      ],
+      "compatibleWith": [
+        "notention9",
+        "senars12",
+        "trikeshed"
+      ],
+      "readme": "# SpaceGraphJS\n\nZoomable user interface engine for spatial software. Renders graphs in 2D or 3D, treats every object as a node, and lets the interface verify its own visual quality. Built on WebGL and a dependency-free renderer contract.\n\n## Agent Notes (updated)\n\n- 2026-10-31: Cloned repo (`repos/spacegraphjs7`). Node/JavaScript project using `pnpm`. Component architecture with clear host/contract contract.\n- 2026-11-01: Alpha status. High modularity: contracts, adapters, plugins, vision analyzers. All visual quality metrics testable through vision system.\n- 2026-11-02: **Ultimate potential**: Interfaces that verify their own quality, making visual design testable and self-correcting. SpaceGraphJS becomes the engine where every graph node reports its own visual quality metrics — contrast, overlap, hierarchy, target size — and the system suggests or auto-applies patches. The vision system (heuristic + ONNX analyzers) means visual regressions are caught by CI before release. The renderer contract (CONTRACT_VERSION=3) with 6 published packages means any host can adopt the engine: framework-agnostic TS, React, Solid, Vue bindings. The 11 layout strategies (force, hierarchical, tree, radial, circular, grid, spectral, cluster, timeline, geo, lane) mean the same graph can be rendered optimally for any use case. The second host (framework-free TS) proves reusability. The ultimate potential is a world where UI = navigable graph + self-verifying visual quality — designers build interfaces that testify to their own legibility, and the system corrects issues automatically. This shifts UI development from \"does it look right?\" (subjective) to \"does it pass visual quality?\" (observable and testable).\n- 2026-10-31: Key technical assets: framework-agnostic renderer contract (CONTRACT_VERSION=3), 3 renderer adapters (SpaceGraph 2D+3D, Cytoscape 2D, SVG static), 11 layout strategies (force, hierarchical, tree, radial, circular, grid, spectral, cluster, timeline, geo, lane), vision system with heuristic+ONNX analyzers and `sg fix` auto-fix, accessibility (DOM mirror, roving tabindex, keyboard traversal, live announcements, RTL support), second host (framework-free TS) proves reusability.\n- 2026-11-06: Recent refactors: SpaceGraph simplified, DefaultInputConfig and LODPlugin streamlined, builder aliases consolidated, constants and TypeRegistry simplified, Graph and SpaceGraph delegation patterns simplified. Removed vue-spacegraph, cleaned up README and types. Removed duplicated VOCABULARY_KEYS from shared package. CONTRACT_VERSION=3 stable. Dogfooded by dashboard (grant workspace) and OpenCode fork.\n- 2026-11-08: ModelAdapter refactor in packages/adapter/src/ModelAdapter.ts — simplified adapter interface for cleaner host integration.- 2026-11-10: Update pulled (8e6a18e). Camera-facing depth modes for layered/depth-stack layouts — correct depth perception. Hierarchy layout tree traversal fix (parentOfFn) for proper tree structure rendering. Zero duration in reducedMotion for instant depth transitions when accessibility preference enabled. Safety fallback for axis labels in buildAxisLabel. Tests updated for depth modes and hierarchy layout.\n",
+      "agentNotes": "- 2026-10-31: Cloned repo (`repos/spacegraphjs7`). Node/JavaScript project using `pnpm`. Component architecture with clear host/contract contract.\n- 2026-11-01: Alpha status. High modularity: contracts, adapters, plugins, vision analyzers. All visual quality metrics testable through vision system.\n- 2026-11-02: **Ultimate potential**: Interfaces that verify their own quality, making visual design testable and self-correcting. SpaceGraphJS becomes the engine where every graph node reports its own visual quality metrics — contrast, overlap, hierarchy, target size — and the system suggests or auto-applies patches. The vision system (heuristic + ONNX analyzers) means visual regressions are caught by CI before release. The renderer contract (CONTRACT_VERSION=3) with 6 published packages means any host can adopt the engine: framework-agnostic TS, React, Solid, Vue bindings. The 11 layout strategies (force, hierarchical, tree, radial, circular, grid, spectral, cluster, timeline, geo, lane) mean the same graph can be rendered optimally for any use case. The second host (framework-free TS) proves reusability. The ultimate potential is a world where UI = navigable graph + self-verifying visual quality — designers build interfaces that testify to their own legibility, and the system corrects issues automatically. This shifts UI development from \"does it look right?\" (subjective) to \"does it pass visual quality?\" (observable and testable).\n- 2026-10-31: Key technical assets: framework-agnostic renderer contract (CONTRACT_VERSION=3), 3 renderer adapters (SpaceGraph 2D+3D, Cytoscape 2D, SVG static), 11 layout strategies (force, hierarchical, tree, radial, circular, grid, spectral, cluster, timeline, geo, lane), vision system with heuristic+ONNX analyzers and `sg fix` auto-fix, accessibility (DOM mirror, roving tabindex, keyboard traversal, live announcements, RTL support), second host (framework-free TS) proves reusability.\n- 2026-11-06: Recent refactors: SpaceGraph simplified, DefaultInputConfig and LODPlugin streamlined, builder aliases consolidated, constants and TypeRegistry simplified, Graph and SpaceGraph delegation patterns simplified. Removed vue-spacegraph, cleaned up README and types. Removed duplicated VOCABULARY_KEYS from shared package. CONTRACT_VERSION=3 stable. Dogfooded by dashboard (grant workspace) and OpenCode fork.\n- 2026-11-08: ModelAdapter refactor in packages/adapter/src/ModelAdapter.ts — simplified adapter interface for cleaner host integration.- 2026-11-10: Update pulled (8e6a18e). Camera-facing depth modes for layered/depth-stack layouts — correct depth perception. Hierarchy layout tree traversal fix (parentOfFn) for proper tree structure rendering. Zero duration in reducedMotion for instant depth transitions when accessibility preference enabled. Safety fallback for axis labels in buildAxisLabel. Tests updated for depth modes and hierarchy layout.",
+      "slogan": "Zoomable user interface engine for spatial software where every graph node ve...",
+      "primaryEmoji": "🎨",
+      "hasDiagram": false
+    },
+    {
+      "id": "sumonix",
+      "name": "Sumonix",
+      "description": "Semantic OS: NixOS configurations, nixpkgs derivations, CI pipelines, and runtime telemetry contribute facts to a SUMO-native knowledge base. Forward-chaining engine derives transitive closures (dependencies, vulnerabilities, capabilities). Policies are Horn rules; violations halt the build with an independently re-checkable proof. 26 application bootstraps (B1–B26) covering supply chain security, compliance, infrastructure, and AI governance. V3 shipping: policy gate with proof-of-violation + relaxation menu. Pure Nix, LGPL-2.1.",
+      "repo": "/home/claw/agent/repos/sumonix",
+      "maturity": "active",
+      "tags": [
+        "nix",
+        "nixos",
+        "knowledge-graph",
+        "reasoning",
+        "datalog",
+        "sumo",
+        "policy-engine",
+        "security",
+        "supply-chain",
+        "compliance",
+        "ai-governance",
+        "reproducible-builds"
+      ],
+      "created": "2026-11-06",
+      "updated": "2026-12-08",
+      "schemaVersion": 2,
+      "techStack": {
+        "languages": [
+          "Nix",
+          "KIF",
+          "Shell"
+        ],
+        "frameworks": [
+          "NixOS",
+          "nixpkgs",
+          "SUMO ontology"
+        ],
+        "runtime": {
+          "nix": "2.35.4",
+          "mlnix": "latest"
+        },
+        "deployment": [
+          "local",
+          "nixos",
+          "ci"
+        ],
+        "build": [
+          "nix",
+          "mlnix",
+          "shellcheck"
+        ]
+      },
+      "differentiators": [
+        {
+          "claim": "10-layer architecture: each layer independently verifiable, zero shared code between engine and proof checker",
+          "evidenceClass": "measured",
+          "evidenceRef": "org/check.nix, proof.nix, proof-check.nix",
+          "since": "2026-11-06"
+        },
+        {
+          "claim": "Policy gate with proof-of-violation: build fails with machine-checkable proof tree; independent re-checker (proof-check.nix) shares ZERO code",
+          "evidenceClass": "measured",
+          "evidenceRef": "build-gate.nix, proof-check.nix",
+          "since": "2026-11-06"
+        },
+        {
+          "claim": "Relaxation menu: single flips, size-2 flips, minimal supports for passing goals — transparent exception handling",
+          "evidenceClass": "measured",
+          "evidenceRef": "relax.nix",
+          "since": "2026-11-06"
+        },
+        {
+          "claim": "26 application bootstraps (B1–B26): supply chain, compliance, AI governance, research infrastructure",
+          "evidenceClass": "hypothesized",
+          "evidenceRef": "docs/pick-your-ai-os.md, applications/",
+          "since": "2026-11-06"
+        },
+        {
+          "claim": "NixOS equivalence table: every NixOS property mapped to Sumonix equivalent (configuration.nix→taxonomy, flake.lock→PINS, etc.)",
+          "evidenceClass": "measured",
+          "evidenceRef": "docs/pick-your-ai-os.md",
+          "since": "2026-11-06"
+        },
+        {
+          "claim": "SUMO synthesis: reads SUMO declarations → WRITES Horn rules (166 rules, no hand-curation)",
+          "evidenceClass": "measured",
+          "evidenceRef": "synthesize.nix",
+          "since": "2026-11-06"
+        },
+        {
+          "claim": "Stratifier: predicate dependency graph, rejects negative cycles with reasons, assigns strata",
+          "evidenceClass": "measured",
+          "evidenceRef": "stratify.nix",
+          "since": "2026-11-06"
+        },
+        {
+          "claim": "Byte-identical output on mlnix and Nix 2.35.4 — reproducible evaluation",
+          "evidenceClass": "measured",
+          "evidenceRef": "tests/org.nix",
+          "since": "2026-11-06"
+        },
+        {
+          "claim": "LGPL-2.1 license may limit some commercial/SBIR paths",
+          "evidenceClass": "observed",
+          "evidenceRef": "flake.nix, COPYING",
+          "since": "2026-11-06"
+        },
+        {
+          "claim": "Registry gate tool (check-registry.sh): automated validation of capability/invariant/requirement inventory with size budgets, schema enforcement, test references, reason codes, and hardening vectors",
+          "evidenceClass": "measured",
+          "evidenceRef": "tools/check-registry.sh, plan/registry.jsonl",
+          "since": "2026-12-07"
+        },
+        {
+          "claim": "TODO13 protocol and review artifacts: capability/invariant/requirement inventory with V14 gate readiness",
+          "evidenceClass": "measured",
+          "evidenceRef": "TODO13.md, TODO13.protocol.md, TODO13.review.md",
+          "since": "2026-12-08"
+        },
+        {
+          "claim": "TODO12 feedback synthesis: 202-line feedback integration for specification refinement",
+          "evidenceClass": "measured",
+          "evidenceRef": "TODO12.feedback.md",
+          "since": "2026-12-07"
+        },
+        {
+          "claim": "V3 demo delivery: host-native walkthrough (no VM), metavisor live tour with 3 proven scenes, sumo gate CLI, honest limits documented (postgres rootless socket attribution)",
+          "evidenceClass": "measured",
+          "evidenceRef": "demo/, tools/metavisor-tour.sh, bin/sumo, bin/_metavisor.nix, README.md, demo/transcripts/06-metavisor-live.txt",
+          "since": "2026-11-18"
+        }
+      ],
+      "dependsOn": [],
+      "dependedBy": [],
+      "compatibleWith": [
+        "computronium",
+        "notention9",
+        "senars12",
+        "trikeshed"
+      ],
+      "readme": "# Sumonix\n\nSemantic OS: where every package, vulnerability, capability, and policy is a fact in a shared knowledge graph, reasoned over by a capable, auditable engine — and the build fails with a proof when policy is violated.\n\nNixOS configurations, nixpkgs derivations, CI pipelines, and runtime telemetry all contribute facts to a single SUMO-native knowledge base. A forward-chaining engine derives transitive closures (dependencies, vulnerabilities, capabilities), subsumes through equivalences, and answers queries with full provenance. Policies are Horn rules; violations halt the build with an independently re-checkable proof. A relaxation menu shows exactly which overrides flip the verdict.\n\n## Agent Notes\n\n- 2026-11-06: Cloned repo (`repos/sumonix`). Pure Nix implementation with LGPL-2.1 license (same as Nix). Uses local store mechanism (`.nix-store/` for eval, `.nix-root/` for builds with substitution). No external dependencies for core engine.\n- 2026-11-06: V3 shipping: Horn ingestion, proof export + independent re-checker, build-time policy gate with proof-of-violation, relaxation menu (single flips, size-2 flips, minimal supports). Demo runs in ~30s offline (`./demo/run`), byte-identical output.\n- 2026-11-06: 26 application bootstraps designed (B1–B26): Nixpkgs ontology, Epistemic Flakes, json2kif/yaml2kif, Terraform Plan, K8s/Docker Compose, Lockfile+OSV/NVD, License Oracle, OpenAPI/JSON Schema, SQL/dbt Lineage, Git+CODEOWNERS, Firewall/SG Analyzer, RBAC/ABAC Explainer, CI Pipeline Optimizer, Env Validator, Git Hygiene, Semantic Grep, Ontology Task Runner, Change Impact, Compliance Receipt, Proof Badges, Semantic Package Select, Crypto Epistemology, API Evolution, Config Contradiction, Policy-as-Flakes, sumo flake check, sumo assert.\n- 2026-11-06: Extension architecture admits 14 capabilities by design (disjunction, well-founded negation, existentials, congruence closure, aggregates, soft rules/MaxSAT, temporal logic, etc.) — each an independent module behind a flag, never touching eval path unless enabled.\n- 2026-11-06: Strong alignment with NLnet PET (local-first, data sovereignty, policy-as-code), NGI Zero (decentralized data fusion, local-first architecture), Mozilla OSS (community health, supply chain security), Sloan Foundation (software sustainability), Open Philanthropy (AI safety via policy enforcement).\n- 2026-11-06: Key technical assets: SUO-KIF parser, SUMO ontology with equivalence union-find, declaration-driven rule synthesis (166 rules from SUMO's own declarations), stratifier (349 neg-cycle rejections with reasons), naive engine (~1.1s on 286 rules), proof certificate export + zero-shared-code checker, policy gate with relaxation menu.\n- 2026-11-10: Verified repo up to date (origin/master). No new commits since 2026-11-06. V3 policy gate with proof-of-violation and relaxation menu remains the shipping milestone.\n\n## Architecture (from docs/readme/40-architecture.md)\n\n```\nMerge.kif ──┐\nnix-domain  ├─► ingest.classify ──► { ontology │ horn-rules │ rejected(+reasons) }\nSEEDS       ┘       │                    │\n                    ▼                    ▼\n              sumo.nix (+equiv)    engine.run (naive; proven fast enough)\n                                        │\n                   ┌────────────────────┼────────────────────┐\n                   ▼                    ▼                    ▼\n             policy gate          relaxation menu        proof export\n             (build fails on      (flip-candidates,      (proof.kif →\n              violation)          min-drop set)           proof-check.nix)\n```\n\n**Interfaces are narrow and total; layers replace independently.**\n\n### Layer Details (from docs/readme/20-what-this-is.md)\n\n| Layer | What It Does |\n|-------|--------------|\n| 📖 **Parser** (`kif.nix`) | SUO-KIF text → S-expressions (atoms = strings, lists = lists) |\n| 🧠 **Ontology** (`sumo.nix`) | `subclass`/`instance`/`equivalent` → ancestors, classOf, `isSubclass`, `isInstance`, domains, well-typedness |\n| ⚙️ **Engine** (`datalog.nix`) | Naive forward chaining over Horn rules; every derived fact carries `{ rule, from, round, bindings }` |\n| 🔬 **Synthesis** (`reasoner/synthesize.nix`) | Reads SUMO's own declarations (`TransitiveRelation`, `SymmetricRelation`, `subrelation`, `inverse`, `subAttribute`…) and *writes* Horn rules — no hand-curation |\n| 🛡️ **Stratifier** (`reasoner/stratify.nix`) | Predicate dependency graph; rejects every rule on a negative cycle with a reason; assigns strata |\n| 📥 **Ingestion** (`reasoner/ingest.nix`) | Classifies all `=>`/`<=>`/`forall` forms from Merge.kif; strips quantifiers, splits `or`/`and`, drops ancestor-prop duplicates, applies stratifier cut |\n| 📜 **Proof Export** (`reasoner/proof.nix`) | Emits a KIF certificate: ontologies, rules (engine IDs), axioms, steps in round order, bindings, goal |\n| ✅ **Independent Checker** (`proof-check.nix`) | Zero shared code. Re-parses, re-derives subsumption, re-evaluates each step. Tamper → loud failure. |\n| 🚧 **Policy Gate** (`policy/build-gate.nix`) | `check { goal; passWhen }` → pass/fail with proof tree. `mkPolicyChecked` → derivation that fails the *build* with the proof when policy is violated. |\n| 🧭 **Relaxation Menu** (`policy/relax.nix`) | When a gate fails: lists every single toggle whose removal flips the verdict (with proof sketch), size-2 flips when no single does, and minimal supports for a passing goal. |\n\n## V3 — The Policy Product (Shipping Now)\n\n| Milestone | What You Get |\n|-----------|--------------|\n| **V1** ✅ | Horn ingestion runs; full test suite green |\n| **V2** ✅ | Every derived fact has an exported, independently re-checked proof |\n| **V3** ✅ | **Build-time enforcement with a proof-of-violation + a relaxation menu** — the demo that justifies this project |\n| **V4** ⏳ | Differential CI (Soufflé) — deferred |\n\n> **Benchmark:** ~1.1 s on 286 rules / 23–185 derived facts (ingestion scenario). Well under the 5 s gate. The naive engine ships; semi-naive is skipped.\n\n## Security & AI Governance Alignment (from docs/pick-your-ai-os.md)\n\n**What NixOS gives a computer, Sumonix gives a project:**\n\n| NixOS Property | Sumonix Equivalent | Status |\n|----------------|-------------------|--------|\n| `configuration.nix`: machine as declared value | Taxonomy, roles, process rules as files | Built: `org/taxonomy.kif`, `org/rules.kif`, `org/classify.nix` |\n| `flake.lock`: inputs pinned by hash | Every claim names exact bytes (commit, git blob SHA, SHA-256) | Built: `org/PINS`, `org/pages.json`, `sumo.full/PINS` |\n| Reproducible builds | Same pages → same answers on any machine / two Nix evaluators | Built: `tests/org.nix` on mlnix and Nix 2.35.4 |\n| Pure evaluation | Check reads pinned data only; fetching separate | Built: `org/check.nix` only reads |\n| Content-addressed store | Same bytes = same name; identical copies found by hash | Built for copies (`identicalCopy`) |\n| Generations and rollback | Each pin set is a generation; earlier `PINS` rebuilds earlier view | Partly: git keeps generations |\n| Atomic switch after build passes | New pin set takes effect when tests pass | Partly: tests exist; switch is a commit |\n| `nixos-rebuild test` / VM tests | Rules have tests; 13 mutations each caught by named assertion | Built |\n| Assertions and option types | Missing fact = `unclassified`/`unknown`, never a guess | Built |\n| `nix why-depends` | Every conclusion has a proof tree (`why [\"staleName\" page name]`) | Built: `why` in `org/check.nix` |\n| Module system | Teams add page kinds/rules as files, merged without editing each other | Not built: one rule table |\n| Overlays | Local exception overrides default for one repo, in plain view | Not built |\n| Closures (`nix-store -qR`) | \"What does this decision depend on?\" — links and transitive links | Not built: links not extracted yet |\n| Garbage collection | Pages nothing refers to = candidates to retire | Not built |\n| Multi-user store: trust the hash | Contributor doesn't need admin's word; anyone recomputes hash | Built for current data |\n\n### What It Does NOT Do\n- Does not say who wrote a page — \"says it was generated\" means page carries its own marker\n- Does not read meaning — rule table puts page in kind by path/name; person/model reads \"general\"/\"unknown\" pages\n- Does not replace review — removes mechanical part so reviewers keep time for judgment calls\n\n## 26 Application Bootstraps (B1–B26)\n\n| ID | Domain | Purpose |\n|----|--------|---------|\n| B1 | Nixpkgs Ontology | Core package taxonomy |\n| B2 | Epistemic Flakes | Flake metadata as knowledge |\n| B3 | json2kif / yaml2kif | Format bridging |\n| B4 | Terraform Plan | IaC policy enforcement |\n| B5 | K8s / Docker Compose | Container orchestration policy |\n| B6 | Lockfile + OSV/NVD | Supply chain vulnerability reasoning |\n| B7 | License Oracle | License compliance reasoning |\n| B8 | OpenAPI / JSON Schema | API contract as policy |\n| B9 | SQL / dbt Lineage | Data lineage as knowledge |\n| B10 | Git + CODEOWNERS | Ownership and review policy |\n| B11 | Firewall / SG Analyzer | Network policy as Horn rules |\n| B12 | RBAC / ABAC Explainer | Access control reasoning |\n| B13 | CI Pipeline Optimizer | Build pipeline as derivable graph |\n| B14 | Env Validator | Environment configuration policy |\n| B15 | Git Hygiene | Repository health as rules |\n| B16 | Semantic Grep | Code search as query |\n| B17 | Ontology Task Runner | Knowledge-graph-driven automation |\n| B18 | Change Impact | Dependency impact analysis |\n| B19 | Compliance Receipt | Audit-ready proof artifacts |\n| B20 | Proof Badges | Verifiable compliance badges |\n| B21 | Semantic Package Select | Policy-driven package selection |\n| B22 | Crypto Epistemology | Cryptographic assumption tracking |\n| B23 | API Evolution | Breaking change detection |\n| B24 | Config Contradiction | Configuration conflict detection |\n| B25 | Policy-as-Flakes | Flakes as policy modules |\n| B26 | sumo flake check / sumo assert | Native Nix integration |\n\n## Extension Architecture (14 Capabilities by Design)\n\nEach capability is an independent module behind a flag — never touches eval path unless enabled:\n1. Disjunction\n2. Well-founded negation\n3. Existentials\n4. Congruence closure\n5. Aggregates\n6. Soft rules / MaxSAT\n7. Temporal logic\n8. ...and 6 more (modular, opt-in)\n\n## Funder Alignment (Explicit)\n\n| Funder | Alignment Rationale |\n|--------|---------------------|\n| **NLnet PET** | Local-first, data sovereignty, policy-as-code; proof-of-violation = privacy-enforcing technology |\n| **NGI Zero PET** | Decentralized data fusion, local-first architecture; SUMO ontology as open standard |\n| **Mozilla MOSS** | Community health, supply chain security; Git/CI/ENV bootstraps directly useful for Mozilla workflows |\n| **Sloan Foundation** | Sustainable, interoperable research software; 26 bootstraps = broad research applicability |\n| **Open Philanthropy** | AI safety via architectural guarantees; Horn-rule policies with machine-checkable proofs = provable constraints |\n\n## Try It\n\n```bash\nmlnix eval --raw tests/org.nix                       # ok\nnix-instantiate --eval --strict tests/org.nix        # \"ok\" on Nix 2.35.4\njq -S -L org -f org/expected.jq org/pages.json       # second reading, no Nix\n./demo/run                                             # V3 demo in ~30s offline\n```",
+      "agentNotes": "- 2026-11-06: Cloned repo (`repos/sumonix`). Pure Nix implementation with LGPL-2.1 license (same as Nix). Uses local store mechanism (`.nix-store/` for eval, `.nix-root/` for builds with substitution). No external dependencies for core engine.\n- 2026-11-06: V3 shipping: Horn ingestion, proof export + independent re-checker, build-time policy gate with proof-of-violation, relaxation menu (single flips, size-2 flips, minimal supports). Demo runs in ~30s offline (`./demo/run`), byte-identical output.\n- 2026-11-06: 26 application bootstraps designed (B1–B26): Nixpkgs ontology, Epistemic Flakes, json2kif/yaml2kif, Terraform Plan, K8s/Docker Compose, Lockfile+OSV/NVD, License Oracle, OpenAPI/JSON Schema, SQL/dbt Lineage, Git+CODEOWNERS, Firewall/SG Analyzer, RBAC/ABAC Explainer, CI Pipeline Optimizer, Env Validator, Git Hygiene, Semantic Grep, Ontology Task Runner, Change Impact, Compliance Receipt, Proof Badges, Semantic Package Select, Crypto Epistemology, API Evolution, Config Contradiction, Policy-as-Flakes, sumo flake check, sumo assert.\n- 2026-11-06: Extension architecture admits 14 capabilities by design (disjunction, well-founded negation, existentials, congruence closure, aggregates, soft rules/MaxSAT, temporal logic, etc.) — each an independent module behind a flag, never touching eval path unless enabled.\n- 2026-11-06: Strong alignment with NLnet PET (local-first, data sovereignty, policy-as-code), NGI Zero (decentralized data fusion, local-first architecture), Mozilla OSS (community health, supply chain security), Sloan Foundation (software sustainability), Open Philanthropy (AI safety via policy enforcement).\n- 2026-11-06: Key technical assets: SUO-KIF parser, SUMO ontology with equivalence union-find, declaration-driven rule synthesis (166 rules from SUMO's own declarations), stratifier (349 neg-cycle rejections with reasons), naive engine (~1.1s on 286 rules), proof certificate export + zero-shared-code checker, policy gate with relaxation menu.\n- 2026-11-10: Verified repo up to date (origin/master). No new commits since 2026-11-06. V3 policy gate with proof-of-violation and relaxation menu remains the shipping milestone.",
+      "slogan": "Semantic OS: NixOS configurations, nixpkgs derivations, CI pipelines, and run...",
+      "primaryEmoji": "🛠️",
+      "hasDiagram": false
+    },
+    {
+      "id": "trikeshed",
+      "name": "TrikeShed",
+      "description": "Causal analytical text ingest with Rete rule engines, content-addressed storage, LCNC visual editor, and durable agent-isolation harness — a general-purpose platform for traceable reasoning over any document corpus, not limited to any single domain",
+      "repo": "/home/claw/agent/repos/trikeshed",
+      "maturity": "prototype",
+      "tags": [
+        "kotlin",
+        "text-analysis",
+        "rte",
+        "content-addressed",
+        "causal-reasoning",
+        "agent-isolation"
+      ],
+      "created": "2022-10-02",
+      "updated": "2026-12-08",
+      "schemaVersion": 2,
+      "techStack": {
+        "languages": [
+          "Kotlin"
+        ],
+        "frameworks": [
+          "Kotlin Multiplatform",
+          "Gradle",
+          "GraalVM"
+        ],
+        "runtime": {
+          "jdk": "25",
+          "graalvm": "23"
+        },
+        "deployment": [
+          "local",
+          "native",
+          "jvm"
+        ],
+        "build": [
+          "gradle",
+          "kotlinc",
+          "ktlint"
+        ]
+      },
+      "differentiators": [
+        {
+          "claim": "Kotlin Multiplatform (JDK 25, GraalVM), Rete production-rule engine, content-addressed storage (WAL + copy-on-write B+tree)",
+          "evidenceClass": "measured",
+          "evidenceRef": "build.gradle.kts, src/main/kotlin/storage/, src/main/kotlin/rete/",
+          "since": "2026-02-15"
+        },
+        {
+          "claim": "Agent isolation harness: revocable guest processes, model council seats with identity preservation/refusal tracking",
+          "evidenceClass": "measured",
+          "evidenceRef": "src/main/kotlin/agent/harness.kt, src/main/kotlin/agent/council.kt",
+          "since": "2026-06-10"
+        },
+        {
+          "claim": "Ouroboros daemon: content-addressed peer-replicable history, hot-swapping code while running",
+          "evidenceClass": "measured",
+          "evidenceRef": "src/main/kotlin/daemon/Ouroboros.kt",
+          "since": "2026-08-20"
+        },
+        {
+          "claim": "Test suite rebuilt: ~20 tests (Feb 2026) → ~4,400 tests (Oct 2026) — impressive rigor",
+          "evidenceClass": "measured",
+          "evidenceRef": "build.gradle.kts:test, src/test/",
+          "since": "2026-10-15"
+        },
+        {
+          "claim": "Userspace Btrfs operations, MLIR integration, QUIC 1.0 loss recovery (RFC 9002)",
+          "evidenceClass": "measured",
+          "evidenceRef": "src/main/kotlin/fs/btrfs.kt, src/main/kotlin/mlir/, src/main/kotlin/net/quic.kt",
+          "since": "2026-09-01"
+        },
+        {
+          "claim": "One edge: NLnet PET (0.75, discovered) — framed as local-first causal text analysis platform",
+          "evidenceClass": "observed",
+          "evidenceRef": "project_opportunity/trikeshed--nlnet-pet-2027/data.json",
+          "since": "2026-11-06"
+        },
+        {
+          "claim": "CurationIntake & LinkGrab server pipelines: 3-stage conflict resolution with comprehensive test suites",
+          "evidenceClass": "measured",
+          "evidenceRef": "src/jvmMain/kotlin/borg/trikeshed/forge/server/CurationIntake.kt.stage1-3, src/jvmMain/kotlin/borg/trikeshed/forge/server/LinkGrab.kt.stage1-3",
+          "since": "2026-11-08"
+        },
+        {
+          "claim": "Stanza UD frames over legal text: Universal Dependencies frames typed against pinned SUMO ontology",
+          "evidenceClass": "measured",
+          "evidenceRef": "utils/stanza/, src/main/kotlin/ontology/",
+          "since": "2026-11-10"
+        },
+        {
+          "claim": "Confix CBOR codec ownership: Cbor and Item moved out of collections.associative into dedicated codec module",
+          "evidenceClass": "measured",
+          "evidenceRef": "src/main/kotlin/codec/cbor.kt, src/main/kotlin/collections/associative.kt",
+          "since": "2026-11-10"
+        },
+        {
+          "claim": "Daemon export via single manifest and MCP server: unified routing with gated access control",
+          "evidenceClass": "measured",
+          "evidenceRef": "src/main/kotlin/daemon/Ouroboros.kt, src/main/kotlin/mcp/",
+          "since": "2026-11-10"
+        },
+        {
+          "claim": "ModelMetadata schemas: facts/listing/benchmarks with Kotlin C1-C5 checker for formal model verification",
+          "evidenceClass": "measured",
+          "evidenceRef": "src/main/kotlin/modelmetadata/, src/main/kotlin/checker/C1toC5.kt",
+          "since": "2026-12-07"
+        },
+        {
+          "claim": "Common map snapshots in council replay test: deterministic replay for agent council sessions",
+          "evidenceClass": "measured",
+          "evidenceRef": "src/test/kotlin/council/ReplayTest.kt",
+          "since": "2026-12-06"
+        },
+        {
+          "claim": "Resumable pieces with length pins and response bounds via HTX streaming: checkpoint/continuation for long-running analysis",
+          "evidenceClass": "measured",
+          "evidenceRef": "src/main/kotlin/htx/streaming.kt",
+          "since": "2026-12-05"
+        },
+        {
+          "claim": "D3M framework evolution: causal text ingest with structured evidence, checkpoint/continuation protocol, Stanza UD frames over legal text (SUMO-typed), 612+ refs merged, stanza-mlnix portable tensor backend",
+          "evidenceClass": "measured",
+          "evidenceRef": "docs/d3m/, src/main/kotlin/d3m/, utils/stanza/, src/main/kotlin/ontology/",
+          "since": "2026-11-08"
+        },
+        {
+          "claim": "Platform infrastructure: MLIR-native mlnix dialects (KifToNix, GuruMeditation, oroboros-launch), QUIC 1.0 loss recovery (RFC 9002), CRC32C CPU instructions (SSE4.2/ARM64), MinGW Windows native, LZ4/LZO columnar compression",
+          "evidenceClass": "measured",
+          "evidenceRef": "src/main/kotlin/mlir/, src/main/kotlin/net/quic.kt, storage/, build.gradle.kts",
+          "since": "2026-11-08"
+        },
+        {
+          "claim": "ModelMetadata + Council Replay: facts/listing/benchmarks schemas with Kotlin C1-C5 checker, deterministic council replay with common map snapshots, HTX streaming for resumable pieces",
+          "evidenceClass": "measured",
+          "evidenceRef": "src/main/kotlin/modelmetadata/, src/main/kotlin/checker/C1toC5.kt, src/test/kotlin/council/ReplayTest.kt, src/main/kotlin/htx/streaming.kt",
+          "since": "2026-12-05"
+        }
+      ],
+      "dependsOn": [],
+      "dependedBy": [],
+      "compatibleWith": [
+        "notention9",
+        "sumonix",
+        "spacegraphjs7"
+      ],
+      "readme": "# TrikeShed\n\nCausal analytical text ingest with Rete rule engines, content-addressed storage, LCNC visual editor, and durable agent-isolation harness — a general-purpose platform for traceable reasoning over any document corpus, not limited to any single domain.\n\n## Agent Notes (updated)\n\n- 2026-11-02: Added to workspace. Cloned repository to repos/trikeshed.\n- 2026-11-08: D3M (Domain 3 Modeling) framework documented: causal analytical text ingest with structured evidence, checkpoint/continuation protocol. CurationIntake & LinkGrab server pipelines with 3-stage conflict resolution and comprehensive test suites. MLIR-native executable (mlirMain) for mlnix dialects on macOS. QUIC 1.0 loss recovery (RFC 9002) implementation in SCTP transport. CRC32C CPU instruction integration (SSE4.2 x86_64 / CRC extension arm64). MinGW support for Windows native compilation. Native LZ4/LZO compression targets for columnar storage. Test suite grown from ~20 tests (Feb 2026) to ~4,400 tests (Oct 2026).\n- 2026-11-10: Update pulled (f0f6f22f4). D3M 2026-11-10: docs/d3m restored and tracked, 3 clean merges recorded in checkpoint/continuation protocol. Stanza UD frames over legal text typed against pinned SUMO ontology. Confix CBOR codec ownership: Cbor and Item moved out of collections.associative into dedicated codec module. Daemon export via single manifest and MCP server with gated access control.\n",
+      "agentNotes": "- 2026-11-02: Added to workspace. Cloned repository to repos/trikeshed.\n- 2026-11-08: D3M (Domain 3 Modeling) framework documented: causal analytical text ingest with structured evidence, checkpoint/continuation protocol. CurationIntake & LinkGrab server pipelines with 3-stage conflict resolution and comprehensive test suites. MLIR-native executable (mlirMain) for mlnix dialects on macOS. QUIC 1.0 loss recovery (RFC 9002) implementation in SCTP transport. CRC32C CPU instruction integration (SSE4.2 x86_64 / CRC extension arm64). MinGW support for Windows native compilation. Native LZ4/LZO compression targets for columnar storage. Test suite grown from ~20 tests (Feb 2026) to ~4,400 tests (Oct 2026).\n- 2026-11-10: Update pulled (f0f6f22f4). D3M 2026-11-10: docs/d3m restored and tracked, 3 clean merges recorded in checkpoint/continuation protocol. Stanza UD frames over legal text typed against pinned SUMO ontology. Confix CBOR codec ownership: Cbor and Item moved out of collections.associative into dedicated codec module. Daemon export via single manifest and MCP server with gated access control.",
+      "slogan": "Causal analytical text ingest with Rete rule engines, content-addressed stora...",
+      "primaryEmoji": "☕",
+      "hasDiagram": false
+    }
+  ]
+}

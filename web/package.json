@@ -1,0 +1,15 @@
+{
+  "name": "portfolio-web",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "node src/build/index.js",
+    "dev": "npm run build && npx http-server dist -p 8080 -s",
+    "clean": "rm -rf dist"
+  },
+  "devDependencies": {
+    "@mermaid-js/mermaid-cli": "^11.0.0",
+    "esbuild": "^0.28.2",
+    "http-server": "^14.1.1"
+  }
+}
