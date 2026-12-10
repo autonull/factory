@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Semantic OS: where every package, vulnerability, capability, and policy is a fact in a shared knowledge graph, reasoned over by a capable, auditable engine —…">
+  <meta name="description" content="Your configuration already declares the truth. sumonix makes it provable. Audit-grade reasoning over machines, packages, and organizations — every ground ver…">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Sumonix">
-  <meta property="og:description" content="Semantic OS: where every package, vulnerability, capability, and policy is a fact in a shared knowledge graph, reasoned over by a capable, auditable engine —…">
+  <meta property="og:description" content="Your configuration already declares the truth. sumonix makes it provable. Audit-grade reasoning over machines, packages, and organizations — every ground ver…">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafafa">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0d0d">
   <title>Sumonix</title>
@@ -18,412 +18,45 @@
 </head>
 <body class="project-page" data-prev="../project/spacegraphjs7.html" data-next="../project/trikeshed.html">
   <a class="skip-link" href="#main">Skip to content</a>
-  <header class="topbar">
-    <a class="topbar-home" href="../index.html">← All projects</a>
+
+  <div class="chrome">
+    <a class="chrome-btn back-btn" href="../index.html" aria-label="Back to all projects">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+    </a>
     
-    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle colour theme">
+    <button class="chrome-btn theme-toggle" type="button" data-theme-toggle aria-label="Toggle colour theme">
       <svg class="icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line></svg>
       <svg class="icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
     </button>
-  </header>
+  </div>
 
   <main id="main">
     <section class="hero" style="view-transition-name: card-sumonix;" aria-label="Sumonix overview">
-      <p class="kicker"><span aria-hidden="true">05</span> · Active</p>
+      <p class="kicker"><span class="hero-emoji" aria-hidden="true">❄️</span><span aria-hidden="true">05</span> · Active</p>
       <h1>Sumonix</h1>
-      <p class="tagline">Semantic OS: where every package, vulnerability, capability, and policy is a fact in a shared knowledge graph, reasoned over by a capable, auditable engine — and the build fails with a proof when policy is violated.</p>
+      <p class="tagline">Your configuration already declares the truth. sumonix makes it provable. Audit-grade reasoning over machines, packages, and organizations — every ground verdict carries a proof that a separate checker can re-run.</p>
       <ul class="chips" aria-label="Tags"><li class="chip">nix</li><li class="chip">nixos</li><li class="chip">knowledge-graph</li><li class="chip">reasoning</li><li class="chip">datalog</li><li class="chip">sumo</li></ul>
-      
-      <nav class="toc" aria-label="Contents">
+      <p class="hero-meta">Full README below · 9 sections · 1,276 lines</p>
+      <nav class="toc" id="toc" aria-label="Contents" hidden>
         <h2 class="toc-title">Contents</h2>
-        <ol class="toc-list">
-          <li class="toc-item toc-item--2"><a href="#architecture-from-docsreadme40-architecturemd">Architecture (from docs/readme/40-architecture.md)</a></li><li class="toc-item toc-item--3"><a href="#layer-details-from-docsreadme20-what-this-ismd">Layer Details (from docs/readme/20-what-this-is.md)</a></li><li class="toc-item toc-item--2"><a href="#v3-the-policy-product-shipping-now">V3 — The Policy Product (Shipping Now)</a></li><li class="toc-item toc-item--2"><a href="#security-ai-governance-alignment-from-docspick-your-ai-osmd">Security &amp; AI Governance Alignment (from docs/pick-your-ai-os.md)</a></li><li class="toc-item toc-item--3"><a href="#what-it-does-not-do">What It Does NOT Do</a></li><li class="toc-item toc-item--2"><a href="#26-application-bootstraps-b1b26">26 Application Bootstraps (B1–B26)</a></li><li class="toc-item toc-item--2"><a href="#extension-architecture-14-capabilities-by-design">Extension Architecture (14 Capabilities by Design)</a></li><li class="toc-item toc-item--2"><a href="#funder-alignment-explicit">Funder Alignment (Explicit)</a></li><li class="toc-item toc-item--2"><a href="#try-it">Try It</a></li>
-        </ol>
+        <ol class="toc-list" id="toc-list"></ol>
       </nav>
-      <a class="scroll-cue" href="#content">Scroll to read <span aria-hidden="true">↓</span></a>
+      <a class="scroll-cue" href="#readme">Scroll to read <span aria-hidden="true">↓</span></a>
     </section>
-    
-  <article id="content" class="prose" aria-label="Sumonix details">
-    <p>NixOS configurations, nixpkgs derivations, CI pipelines, and runtime telemetry all contribute facts to a single SUMO-native knowledge base. A forward-chaining engine derives transitive closures (dependencies, vulnerabilities, capabilities), subsumes through equivalences, and answers queries with full provenance. Policies are Horn rules; violations halt the build with an independently re-checkable proof. A relaxation menu shows exactly which overrides flip the verdict.</p>
-<h2 id="architecture-from-docsreadme40-architecturemd">Architecture (from docs/readme/40-architecture.md)</h2>
-<pre><code>Merge.kif ──┐
-nix-domain  ├─► ingest.classify ──► { ontology │ horn-rules │ rejected(+reasons) }
-SEEDS       ┘       │                    │
-                    ▼                    ▼
-              sumo.nix (+equiv)    engine.run (naive; proven fast enough)
-                                        │
-                   ┌────────────────────┼────────────────────┐
-                   ▼                    ▼                    ▼
-             policy gate          relaxation menu        proof export
-             (build fails on      (flip-candidates,      (proof.kif →
-              violation)          min-drop set)           proof-check.nix)
-</code></pre>
-<p><strong>Interfaces are narrow and total; layers replace independently.</strong></p>
-<h3 id="layer-details-from-docsreadme20-what-this-ismd">Layer Details (from docs/readme/20-what-this-is.md)</h3>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Layer</th>
-<th>What It Does</th>
-</tr>
-</thead>
-<tbody><tr>
-<td>📖 <strong>Parser</strong> (<code>kif.nix</code>)</td>
-<td>SUO-KIF text → S-expressions (atoms = strings, lists = lists)</td>
-</tr>
-<tr>
-<td>🧠 <strong>Ontology</strong> (<code>sumo.nix</code>)</td>
-<td><code>subclass</code>/<code>instance</code>/<code>equivalent</code> → ancestors, classOf, <code>isSubclass</code>, <code>isInstance</code>, domains, well-typedness</td>
-</tr>
-<tr>
-<td>⚙️ <strong>Engine</strong> (<code>datalog.nix</code>)</td>
-<td>Naive forward chaining over Horn rules; every derived fact carries <code>{ rule, from, round, bindings }</code></td>
-</tr>
-<tr>
-<td>🔬 <strong>Synthesis</strong> (<code>reasoner/synthesize.nix</code>)</td>
-<td>Reads SUMO&#39;s own declarations (<code>TransitiveRelation</code>, <code>SymmetricRelation</code>, <code>subrelation</code>, <code>inverse</code>, <code>subAttribute</code>…) and <em>writes</em> Horn rules — no hand-curation</td>
-</tr>
-<tr>
-<td>🛡️ <strong>Stratifier</strong> (<code>reasoner/stratify.nix</code>)</td>
-<td>Predicate dependency graph; rejects every rule on a negative cycle with a reason; assigns strata</td>
-</tr>
-<tr>
-<td>📥 <strong>Ingestion</strong> (<code>reasoner/ingest.nix</code>)</td>
-<td>Classifies all <code>=&gt;</code>/<code>&lt;=&gt;</code>/<code>forall</code> forms from Merge.kif; strips quantifiers, splits <code>or</code>/<code>and</code>, drops ancestor-prop duplicates, applies stratifier cut</td>
-</tr>
-<tr>
-<td>📜 <strong>Proof Export</strong> (<code>reasoner/proof.nix</code>)</td>
-<td>Emits a KIF certificate: ontologies, rules (engine IDs), axioms, steps in round order, bindings, goal</td>
-</tr>
-<tr>
-<td>✅ <strong>Independent Checker</strong> (<code>proof-check.nix</code>)</td>
-<td>Zero shared code. Re-parses, re-derives subsumption, re-evaluates each step. Tamper → loud failure.</td>
-</tr>
-<tr>
-<td>🚧 <strong>Policy Gate</strong> (<code>policy/build-gate.nix</code>)</td>
-<td><code>check { goal; passWhen }</code> → pass/fail with proof tree. <code>mkPolicyChecked</code> → derivation that fails the <em>build</em> with the proof when policy is violated.</td>
-</tr>
-<tr>
-<td>🧭 <strong>Relaxation Menu</strong> (<code>policy/relax.nix</code>)</td>
-<td>When a gate fails: lists every single toggle whose removal flips the verdict (with proof sketch), size-2 flips when no single does, and minimal supports for a passing goal.</td>
-</tr>
-</tbody></table></div>
-<h2 id="v3-the-policy-product-shipping-now">V3 — The Policy Product (Shipping Now)</h2>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Milestone</th>
-<th>What You Get</th>
-</tr>
-</thead>
-<tbody><tr>
-<td><strong>V1</strong> ✅</td>
-<td>Horn ingestion runs; full test suite green</td>
-</tr>
-<tr>
-<td><strong>V2</strong> ✅</td>
-<td>Every derived fact has an exported, independently re-checked proof</td>
-</tr>
-<tr>
-<td><strong>V3</strong> ✅</td>
-<td><strong>Build-time enforcement with a proof-of-violation + a relaxation menu</strong> — the demo that justifies this project</td>
-</tr>
-<tr>
-<td><strong>V4</strong> ⏳</td>
-<td>Differential CI (Soufflé) — deferred</td>
-</tr>
-</tbody></table></div>
-<blockquote>
-<p><strong>Benchmark:</strong> ~1.1 s on 286 rules / 23–185 derived facts (ingestion scenario). Well under the 5 s gate. The naive engine ships; semi-naive is skipped.</p>
-</blockquote>
-<h2 id="security-ai-governance-alignment-from-docspick-your-ai-osmd">Security &amp; AI Governance Alignment (from docs/pick-your-ai-os.md)</h2>
-<p><strong>What NixOS gives a computer, Sumonix gives a project:</strong></p>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>NixOS Property</th>
-<th>Sumonix Equivalent</th>
-<th>Status</th>
-</tr>
-</thead>
-<tbody><tr>
-<td><code>configuration.nix</code>: machine as declared value</td>
-<td>Taxonomy, roles, process rules as files</td>
-<td>Built: <code>org/taxonomy.kif</code>, <code>org/rules.kif</code>, <code>org/classify.nix</code></td>
-</tr>
-<tr>
-<td><code>flake.lock</code>: inputs pinned by hash</td>
-<td>Every claim names exact bytes (commit, git blob SHA, SHA-256)</td>
-<td>Built: <code>org/PINS</code>, <code>org/pages.json</code>, <code>sumo.full/PINS</code></td>
-</tr>
-<tr>
-<td>Reproducible builds</td>
-<td>Same pages → same answers on any machine / two Nix evaluators</td>
-<td>Built: <code>tests/org.nix</code> on mlnix and Nix 2.35.4</td>
-</tr>
-<tr>
-<td>Pure evaluation</td>
-<td>Check reads pinned data only; fetching separate</td>
-<td>Built: <code>org/check.nix</code> only reads</td>
-</tr>
-<tr>
-<td>Content-addressed store</td>
-<td>Same bytes = same name; identical copies found by hash</td>
-<td>Built for copies (<code>identicalCopy</code>)</td>
-</tr>
-<tr>
-<td>Generations and rollback</td>
-<td>Each pin set is a generation; earlier <code>PINS</code> rebuilds earlier view</td>
-<td>Partly: git keeps generations</td>
-</tr>
-<tr>
-<td>Atomic switch after build passes</td>
-<td>New pin set takes effect when tests pass</td>
-<td>Partly: tests exist; switch is a commit</td>
-</tr>
-<tr>
-<td><code>nixos-rebuild test</code> / VM tests</td>
-<td>Rules have tests; 13 mutations each caught by named assertion</td>
-<td>Built</td>
-</tr>
-<tr>
-<td>Assertions and option types</td>
-<td>Missing fact = <code>unclassified</code>/<code>unknown</code>, never a guess</td>
-<td>Built</td>
-</tr>
-<tr>
-<td><code>nix why-depends</code></td>
-<td>Every conclusion has a proof tree (<code>why [&quot;staleName&quot; page name]</code>)</td>
-<td>Built: <code>why</code> in <code>org/check.nix</code></td>
-</tr>
-<tr>
-<td>Module system</td>
-<td>Teams add page kinds/rules as files, merged without editing each other</td>
-<td>Not built: one rule table</td>
-</tr>
-<tr>
-<td>Overlays</td>
-<td>Local exception overrides default for one repo, in plain view</td>
-<td>Not built</td>
-</tr>
-<tr>
-<td>Closures (<code>nix-store -qR</code>)</td>
-<td>&quot;What does this decision depend on?&quot; — links and transitive links</td>
-<td>Not built: links not extracted yet</td>
-</tr>
-<tr>
-<td>Garbage collection</td>
-<td>Pages nothing refers to = candidates to retire</td>
-<td>Not built</td>
-</tr>
-<tr>
-<td>Multi-user store: trust the hash</td>
-<td>Contributor doesn&#39;t need admin&#39;s word; anyone recomputes hash</td>
-<td>Built for current data</td>
-</tr>
-</tbody></table></div>
-<h3 id="what-it-does-not-do">What It Does NOT Do</h3>
-<ul>
-<li>Does not say who wrote a page — &quot;says it was generated&quot; means page carries its own marker</li>
-<li>Does not read meaning — rule table puts page in kind by path/name; person/model reads &quot;general&quot;/&quot;unknown&quot; pages</li>
-<li>Does not replace review — removes mechanical part so reviewers keep time for judgment calls</li>
-</ul>
-<h2 id="26-application-bootstraps-b1b26">26 Application Bootstraps (B1–B26)</h2>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>ID</th>
-<th>Domain</th>
-<th>Purpose</th>
-</tr>
-</thead>
-<tbody><tr>
-<td>B1</td>
-<td>Nixpkgs Ontology</td>
-<td>Core package taxonomy</td>
-</tr>
-<tr>
-<td>B2</td>
-<td>Epistemic Flakes</td>
-<td>Flake metadata as knowledge</td>
-</tr>
-<tr>
-<td>B3</td>
-<td>json2kif / yaml2kif</td>
-<td>Format bridging</td>
-</tr>
-<tr>
-<td>B4</td>
-<td>Terraform Plan</td>
-<td>IaC policy enforcement</td>
-</tr>
-<tr>
-<td>B5</td>
-<td>K8s / Docker Compose</td>
-<td>Container orchestration policy</td>
-</tr>
-<tr>
-<td>B6</td>
-<td>Lockfile + OSV/NVD</td>
-<td>Supply chain vulnerability reasoning</td>
-</tr>
-<tr>
-<td>B7</td>
-<td>License Oracle</td>
-<td>License compliance reasoning</td>
-</tr>
-<tr>
-<td>B8</td>
-<td>OpenAPI / JSON Schema</td>
-<td>API contract as policy</td>
-</tr>
-<tr>
-<td>B9</td>
-<td>SQL / dbt Lineage</td>
-<td>Data lineage as knowledge</td>
-</tr>
-<tr>
-<td>B10</td>
-<td>Git + CODEOWNERS</td>
-<td>Ownership and review policy</td>
-</tr>
-<tr>
-<td>B11</td>
-<td>Firewall / SG Analyzer</td>
-<td>Network policy as Horn rules</td>
-</tr>
-<tr>
-<td>B12</td>
-<td>RBAC / ABAC Explainer</td>
-<td>Access control reasoning</td>
-</tr>
-<tr>
-<td>B13</td>
-<td>CI Pipeline Optimizer</td>
-<td>Build pipeline as derivable graph</td>
-</tr>
-<tr>
-<td>B14</td>
-<td>Env Validator</td>
-<td>Environment configuration policy</td>
-</tr>
-<tr>
-<td>B15</td>
-<td>Git Hygiene</td>
-<td>Repository health as rules</td>
-</tr>
-<tr>
-<td>B16</td>
-<td>Semantic Grep</td>
-<td>Code search as query</td>
-</tr>
-<tr>
-<td>B17</td>
-<td>Ontology Task Runner</td>
-<td>Knowledge-graph-driven automation</td>
-</tr>
-<tr>
-<td>B18</td>
-<td>Change Impact</td>
-<td>Dependency impact analysis</td>
-</tr>
-<tr>
-<td>B19</td>
-<td>Compliance Receipt</td>
-<td>Audit-ready proof artifacts</td>
-</tr>
-<tr>
-<td>B20</td>
-<td>Proof Badges</td>
-<td>Verifiable compliance badges</td>
-</tr>
-<tr>
-<td>B21</td>
-<td>Semantic Package Select</td>
-<td>Policy-driven package selection</td>
-</tr>
-<tr>
-<td>B22</td>
-<td>Crypto Epistemology</td>
-<td>Cryptographic assumption tracking</td>
-</tr>
-<tr>
-<td>B23</td>
-<td>API Evolution</td>
-<td>Breaking change detection</td>
-</tr>
-<tr>
-<td>B24</td>
-<td>Config Contradiction</td>
-<td>Configuration conflict detection</td>
-</tr>
-<tr>
-<td>B25</td>
-<td>Policy-as-Flakes</td>
-<td>Flakes as policy modules</td>
-</tr>
-<tr>
-<td>B26</td>
-<td>sumo flake check / sumo assert</td>
-<td>Native Nix integration</td>
-</tr>
-</tbody></table></div>
-<h2 id="extension-architecture-14-capabilities-by-design">Extension Architecture (14 Capabilities by Design)</h2>
-<p>Each capability is an independent module behind a flag — never touches eval path unless enabled:</p>
-<ol>
-<li>Disjunction</li>
-<li>Well-founded negation</li>
-<li>Existentials</li>
-<li>Congruence closure</li>
-<li>Aggregates</li>
-<li>Soft rules / MaxSAT</li>
-<li>Temporal logic</li>
-<li>...and 6 more (modular, opt-in)</li>
-</ol>
-<h2 id="funder-alignment-explicit">Funder Alignment (Explicit)</h2>
-<div class="table-wrap"><table>
-<thead>
-<tr>
-<th>Funder</th>
-<th>Alignment Rationale</th>
-</tr>
-</thead>
-<tbody><tr>
-<td><strong>NLnet PET</strong></td>
-<td>Local-first, data sovereignty, policy-as-code; proof-of-violation = privacy-enforcing technology</td>
-</tr>
-<tr>
-<td><strong>NGI Zero PET</strong></td>
-<td>Decentralized data fusion, local-first architecture; SUMO ontology as open standard</td>
-</tr>
-<tr>
-<td><strong>Mozilla MOSS</strong></td>
-<td>Community health, supply chain security; Git/CI/ENV bootstraps directly useful for Mozilla workflows</td>
-</tr>
-<tr>
-<td><strong>Sloan Foundation</strong></td>
-<td>Sustainable, interoperable research software; 26 bootstraps = broad research applicability</td>
-</tr>
-<tr>
-<td><strong>Open Philanthropy</strong></td>
-<td>AI safety via architectural guarantees; Horn-rule policies with machine-checkable proofs = provable constraints</td>
-</tr>
-</tbody></table></div>
-<h2 id="try-it">Try It</h2>
-<pre><code class="language-bash">mlnix eval --raw tests/org.nix                       # ok
-nix-instantiate --eval --strict tests/org.nix        # &quot;ok&quot; on Nix 2.35.4
-jq -S -L org -f org/expected.jq org/pages.json       # second reading, no Nix
-./demo/run                                             # V3 demo in ~30s offline
-</code></pre>
 
-  </article>
+    <article class="prose" id="readme" aria-label="Sumonix README">
+      <p class="readme-loading">Loading the full README…</p>
+      <noscript><p>This page renders the project README with JavaScript. <a href="../readme/sumonix.md">Read the raw Markdown file</a>.</p></noscript>
+    </article>
   </main>
 
   <footer class="pagefoot">
     <a class="foot-link foot-prev" href="../project/spacegraphjs7.html">← SpaceGraphJS</a>
-    <a class="foot-link foot-home" href="../index.html">All projects</a>
     <a class="foot-link foot-next" href="../project/trikeshed.html">TrikeShed →</a>
   </footer>
+  <script>window.__README__ = {"mdUrl":"../readme/sumonix.md","rawBase":"https://raw.githubusercontent.com/autonull/sumonix/master/","blobBase":"https://github.com/autonull/sumonix/blob/master/"};</script>
+  <script src="../js/marked.js"></script>
+  <script src="../js/readme.js"></script>
   <script src="../js/theme.js"></script>
 </body>
 </html>

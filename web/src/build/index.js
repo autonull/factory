@@ -1,30 +1,35 @@
 /**
- * Static site generator — README.md is the content, data.json is display metadata.
+ * Static site generator — the repo README is the content page.
  *
- * Each project page:
- *   1. hero slide  — name, tagline (README first paragraph), tags/status
- *                    (data.json-lite), contents list generated from README headings
- *   2. article     — the rest of README.md rendered to HTML, on scroll
+ * Each project's repos/<slug>/README.md is copied verbatim to
+ * dist/readme/<slug>.md as a static asset. The project page loads it
+ * dynamically in the browser (marked, see src/readme.js), rendering it
+ * below the first slide and generating the slide's Contents list from
+ * its headings. Relative image/link URLs are rewritten at runtime to
+ * the upstream GitHub repo (computed here per project).
  *
- * "## Agent Notes" sections are internal and never rendered.
- * All URLs are relative, so dist/ works from file://, any subpath, or any host.
- *
- * To publish project changes: edit projects/<slug>/README.md (and name/tags/
- * maturity in data.json if needed), then run `npm run build` in web/.
+ * The first slide (hero) is generated at build time from data.json-lite
+ * metadata (name, tags, maturity) plus the repo README's opening
+ * paragraph as tagline. Serve over HTTP (`npm run dev`): fetch() of the
+ * .md asset is blocked under file://, where the page shows a link to
+ * the raw Markdown instead. No JS at all shows the same raw-Markdown link.
  */
 
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, copyFileSync } from 'fs';
 import { dirname, join, resolve } from 'path';
 import { fileURLToPath } from 'url';
+import { execFileSync } from 'child_process';
 import { Marked } from 'marked';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+const WEB = resolve(ROOT, 'web');
 const PROJECTS_DIR = join(ROOT, 'projects');
-const SRC = resolve(ROOT, 'web/src');
-const DIST = resolve(ROOT, 'web/dist');
-const PUBLIC = resolve(ROOT, 'web/public');
+const REPOS_DIR = join(ROOT, 'repos');
+const SRC = join(WEB, 'src');
+const DIST = join(WEB, 'dist');
+const PUBLIC = join(WEB, 'public');
 
-const EXCLUDE_MATURITY = ['archived']; // underscores: opencode-spacegraph excluded
+const EXCLUDE_MATURITY = ['archived']; // opencode-spacegraph excluded
 const MAX_TAGS = 6;
 
 const marked = new Marked({ gfm: true, breaks: false });
@@ -32,15 +37,38 @@ const marked = new Marked({ gfm: true, breaks: false });
 const THEME_INIT = `<script>try{var t=localStorage.getItem('theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;}catch(e){}</script>`;
 const FAVICON = `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%230066cc'/%3E%3Ctext x='50' y='70' font-size='58' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'%3EP%3C/text%3E%3C/svg%3E`;
 
+// Restored from the pre-rebuild site (tag → emoji), extended for current tags.
+const EMOJI_MAP = {
+  'machine-learning': '🧠', 'neuroscience': '🧠', 'ai': '🧠', 'physics': '⚛️', 'hardware': '⚡',
+  'experimental': '🧪', 'substrate-native': '🔬', 'scientific-program': '🔬', 'webgl': '🎨', 'spatial-interface': '🌐',
+  'semantic-web': '🌐', 'graph-visualization': '📊', 'vision': '👁️', 'accessibility': '♿', 'self-correcting-ui': '🔧',
+  'kotlin': '☕', 'text-analysis': '📝', 'nlp': '💬', 'rte': '⚙️', 'content-addressed': '🔗',
+  'causal-reasoning': '🔗', 'agent-isolation': '🤖', 'ai-agent': '🤖', 'automation': '🤖', 'typescript': '🌐',
+  'rust': '🦀', 'python': '🐍', 'webgpu': '🎮', 'wasm': '⚡', 'local-first': '🏠', 'privacy': '🔒',
+  'decentralized': '🌍', 'open-source': '📦', 'knowledge-management': '📚', 'knowledge-graph': '🕸️',
+  'mesh': '🕸️', 'nostr': '📡', 'measured-coordination': '📏', 'cognitive-systems': '🧠', 'symbolic-reasoning': '🔩',
+  'event-sourced': '📜', 'bounded-cognition': '🎚️', 'nix': '❄️', 'nixos': '❄️', 'reasoning': '🧩',
+  'datalog': '🗃️', 'sumo': '🦙', 'policy-engine': '⚖️', 'security': '🔒', 'supply-chain': '⛓️',
+  'compliance': '📋', 'ai-governance': '⚖️', 'reproducible-builds': '🔁', 'coding-assistant': '⌨️',
+  'developer-tools': '🛠️', 'auditable-ai': '🔍', 'bun': '🥟',
+};
+const EMOJI_FALLBACK = ['🧠', '🌐', '⚡', '🔬', '📊', '🛠️', '🔒', '📱', '☁️', '🎨'];
+
+function primaryEmoji(tags) {
+  for (const t of tags || []) if (EMOJI_MAP[t]) return EMOJI_MAP[t];
+  const h = (tags || []).join('').split('').reduce((a, c) => a + c.charCodeAt(0), 0);
+  return EMOJI_FALLBACK[h % EMOJI_FALLBACK.length];
+}
+
 function esc(s) {
   return String(s ?? '')
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
-/** Strip inline Markdown/HTML to plain text (metadata, ToC labels). */
 function plainText(md) {
   return String(md)
+    .replace(/^\s*>\s?/gm, '')
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/<[^>]+>/g, '')
@@ -49,19 +77,33 @@ function plainText(md) {
     .trim();
 }
 
-function slugify(text, seen) {
-  let slug = plainText(text).toLowerCase()
-    .replace(/[^\p{L}\p{N} -]/gu, '')
-    .trim().replace(/\s+/g, '-').replace(/-+/g, '-');
-  if (!slug) slug = 'section';
-  let candidate = slug;
-  let n = 1;
-  while (seen.has(candidate)) candidate = `${slug}-${n++}`;
-  seen.add(candidate);
-  return candidate;
+/** Fence-aware scan of a repo README: H1 title, intro block, heading counts. */
+function scanReadme(md) {
+  const lines = md.split('\n');
+  let inFence = false;
+  let seenH1 = false;
+  let intro = [];
+  let introDone = false;
+  let h2Count = 0;
+  for (const line of lines) {
+    if (/^\s*(```|~~~)/.test(line)) inFence = !inFence;
+    if (!inFence && /^##\s+/.test(line)) h2Count++;
+    if (inFence) continue;
+    if (!seenH1) {
+      if (/^#\s+/.test(line)) seenH1 = true;
+      continue;
+    }
+    if (introDone) continue;
+    if (/^#{1,6}\s+/.test(line)) { introDone = true; continue; }
+    const t = line.trim();
+    if (!t) { if (intro.length) introDone = true; continue; }
+    if (/^!\[/.test(t) || /^<img\b/i.test(t) || /^<!--/.test(t)) continue; // skip badges/heroes/comments
+    intro.push(line);
+  }
+  return { introMd: intro.join('\n').trim(), h2Count, lineCount: lines.length };
 }
 
-/** Remove every "## Agent Notes …" section (up to the next ## heading). */
+/** Remove "## Agent Notes …" sections (fallback workspace READMEs only). */
 function stripAgentNotes(md) {
   const out = [];
   let skipping = false;
@@ -73,59 +115,47 @@ function stripAgentNotes(md) {
   return out.join('\n');
 }
 
-/** ## / ### headings outside code fences, in document order. */
-function extractToc(bodyMd) {
-  const toc = [];
-  const seen = new Set();
-  let inFence = false;
-  for (const line of bodyMd.split('\n')) {
-    if (/^\s*(```|~~~)/.test(line)) { inFence = !inFence; continue; }
-    if (inFence) continue;
-    const m = line.match(/^(#{2,3})\s+(.+?)\s*#*\s*$/);
-    if (m) toc.push({ level: m[1].length, text: plainText(m[2]), id: slugify(m[2], seen) });
-  }
-  return toc;
+function parseGitHub(url) {
+  const m = String(url).match(/github\.com[:/]([^/]+)\/([^/]+?)(?:\.git)?\/?$/);
+  return m ? { owner: m[1], repo: m[2] } : null;
 }
 
 /**
- * Render Markdown, then post-process: heading ids from the ToC,
- * scrollable table wrappers, safe external links, lazy images.
+ * Upstream GitHub bases used to rewrite the README's relative URLs.
+ * Clone with .git → its origin + current branch. Plain directory →
+ * most-cited github.com/<owner>/<repo> in the README via /HEAD/ URLs
+ * (redirect to the default branch, no branch guessing).
  */
-function renderMd(md, toc = null) {
-  let html = marked.parse(md);
-  let i = 0;
-  html = html.replace(/<h([23])>([\s\S]*?)<\/h\1>/g, (_m, lvl, inner) => {
-    const id = toc && toc[i] ? toc[i++].id : slugify(plainText(inner.replace(/<[^>]+>/g, '')), new Set());
-    return `<h${lvl} id="${id}">${inner}</h${lvl}>`;
-  });
-  html = html
-    .replace(/<table>/g, '<div class="table-wrap"><table>')
-    .replace(/<\/table>/g, '</table></div>')
-    .replace(/<a href="(https?:[^"]*)"/g, '<a href="$1" target="_blank" rel="noopener"')
-    .replace(/<img(?![^>]*loading=)/g, '<img loading="lazy"')
-    .replace(/<script[\s\S]*?<\/script>/gi, '')
-    .replace(/<iframe[\s\S]*?<\/iframe>/gi, '')
-    .replace(/\son\w+="[^"]*"/gi, '')
-    .replace(/\son\w+='[^']*'/gi, '');
-  return html;
-}
+function upstreamBases(slug, repoDir, md) {
+  try {
+    if (existsSync(join(repoDir, '.git'))) {
+      const remote = execFileSync('git', ['-C', repoDir, 'remote', 'get-url', 'origin'], { encoding: 'utf-8' }).trim();
+      const gh = parseGitHub(remote);
+      if (!gh) return null;
+      let branch = 'main';
+      try {
+        branch = execFileSync('git', ['-C', repoDir, 'rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf-8' }).trim() || 'main';
+        if (branch === 'HEAD') branch = 'main';
+      } catch { /* keep main */ }
+      return {
+        rawBase: `https://raw.githubusercontent.com/${gh.owner}/${gh.repo}/${branch}/`,
+        blobBase: `https://github.com/${gh.owner}/${gh.repo}/blob/${branch}/`,
+      };
+    }
+  } catch { /* fall through to README scrape */ }
 
-/** Split README into H1 title, intro paragraphs (before first ##), and body. */
-function splitReadme(md) {
-  const lines = md.split('\n');
-  const h1 = (md.match(/^#\s+(.+)$/m) || [])[1];
-  const firstH2 = lines.findIndex(l => /^##\s+/.test(l));
-  const pre = firstH2 === -1 ? lines : lines.slice(0, firstH2);
-  const body = firstH2 === -1 ? '' : lines.slice(firstH2).join('\n');
-  const blocks = [];
-  let current = [];
-  for (const line of pre) {
-    if (/^#\s+/.test(line)) continue;
-    if (!line.trim()) { if (current.length) blocks.push(current.join('\n')); current = []; }
-    else current.push(line);
+  const counts = new Map();
+  for (const m of md.matchAll(/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)/g)) {
+    if (m[1] === 'user-attachments') continue;
+    const key = `${m[1]}/${m[2].replace(/\.git$/, '')}`;
+    counts.set(key, (counts.get(key) || 0) + 1);
   }
-  if (current.length) blocks.push(current.join('\n'));
-  return { title: h1 ? plainText(h1) : '', taglineMd: blocks[0] || '', leadMd: blocks.slice(1).join('\n\n'), bodyMd: body };
+  const best = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+  if (!best) return null;
+  return {
+    rawBase: `https://github.com/${best[0]}/raw/HEAD/`,
+    blobBase: `https://github.com/${best[0]}/blob/HEAD/`,
+  };
 }
 
 function loadProjects() {
@@ -136,41 +166,51 @@ function loadProjects() {
   for (const slug of slugs) {
     const dir = join(PROJECTS_DIR, slug);
     const dataPath = join(dir, 'data.json');
-    const readmePath = join(dir, 'README.md');
-    if (!existsSync(dataPath) || !existsSync(readmePath)) continue;
+    if (!existsSync(dataPath)) continue;
     const data = JSON.parse(readFileSync(dataPath, 'utf-8'));
     if (EXCLUDE_MATURITY.includes(data.maturity)) continue;
 
-    const readme = stripAgentNotes(readFileSync(readmePath, 'utf-8'));
-    const { title, taglineMd, leadMd, bodyMd } = splitReadme(readme);
-    const toc = extractToc(bodyMd);
+    const repoDir = join(REPOS_DIR, slug);
+    const repoReadme = join(repoDir, 'README.md');
+    let assetMd;
+    let source = 'repos';
+    let bases = null;
+    if (existsSync(repoReadme)) {
+      assetMd = readFileSync(repoReadme, 'utf-8'); // copied verbatim
+      bases = upstreamBases(slug, repoDir, assetMd);
+    } else {
+      source = 'workspace';
+      const ws = join(dir, 'README.md');
+      assetMd = existsSync(ws) ? stripAgentNotes(readFileSync(ws, 'utf-8')) : '';
+    }
 
-    const taglinePlain = plainText(taglineMd)
+    const scan = scanReadme(assetMd);
+    const taglinePlain = plainText(scan.introMd)
       || plainText((data.description || '').split(/[.!?]/)[0]);
-    const taglineHtml = taglineMd
-      ? marked.parse(taglineMd).replace(/^\s*<p>/, '').replace(/<\/p>\s*$/, '')
+    const taglineHtml = scan.introMd && !/^\s*(>|<img)/.test(scan.introMd)
+      ? marked.parse(scan.introMd).replace(/^\s*<p>/, '').replace(/<\/p>\s*$/, '')
       : esc(taglinePlain);
-    const leadHtml = leadMd.trim() ? renderMd(leadMd) : '';
-    const bodyHtml = bodyMd.trim() ? renderMd(bodyMd, toc) : '';
 
     projects.push({
       id: slug,
-      name: data.name || title || slug,
+      name: data.name || slug,
       maturity: data.maturity || '',
       tags: Array.isArray(data.tags) ? data.tags : [],
+      emoji: primaryEmoji(data.tags),
       taglinePlain,
       taglineHtml,
-      leadHtml,
-      bodyHtml,
-      toc,
-      hasBody: Boolean(leadHtml || bodyHtml),
+      assetMd,
+      source,
+      bases,
+      sections: scan.h2Count,
+      lines: scan.lineCount,
     });
   }
   return projects;
 }
 
 const themeToggle = `
-    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle colour theme">
+    <button class="chrome-btn theme-toggle" type="button" data-theme-toggle aria-label="Toggle colour theme">
       <svg class="icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line></svg>
       <svg class="icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
     </button>`;
@@ -203,6 +243,7 @@ const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 function renderIndex(projects) {
   const cards = projects.map((p, i) => `
     <a class="card" href="project/${p.id}.html" style="view-transition-name: card-${p.id};">
+      <span class="card-icon" aria-hidden="true">${p.emoji}</span>
       <span class="card-num" aria-hidden="true">${num(i)}</span>
       <span class="card-name">${esc(p.name)}</span>
       <span class="card-tagline">${esc(p.taglinePlain)}</span>
@@ -226,46 +267,53 @@ function renderProject(p, i, projects) {
   const next = projects[i + 1];
   const tags = p.tags.slice(0, MAX_TAGS)
     .map(t => `<li class="chip">${esc(t)}</li>`).join('');
-  const toc = p.toc.length ? `
-      <nav class="toc" aria-label="Contents">
-        <h2 class="toc-title">Contents</h2>
-        <ol class="toc-list">
-          ${p.toc.map(t => `<li class="toc-item toc-item--${t.level}"><a href="#${t.id}">${esc(t.text)}</a></li>`).join('')}
-        </ol>
-      </nav>` : '';
-  const article = p.hasBody ? `
-  <article id="content" class="prose" aria-label="${esc(p.name)} details">
-    ${p.leadHtml}${p.bodyHtml}
-  </article>` : '';
   const footLink = (target, label, cls) => target
     ? `<a class="foot-link ${cls}" href="../project/${target.id}.html">${label}</a>`
     : `<span class="foot-link ${cls} is-disabled" aria-hidden="true">${label}</span>`;
+  const config = JSON.stringify({
+    mdUrl: `../readme/${p.id}.md`,
+    rawBase: p.bases?.rawBase || '',
+    blobBase: p.bases?.blobBase || '',
+  });
 
   return `${head({ prefix: '../', title: p.name, description: p.taglinePlain })}
 <body class="project-page" data-prev="${prev ? `../project/${prev.id}.html` : ''}" data-next="${next ? `../project/${next.id}.html` : ''}">
   <a class="skip-link" href="#main">Skip to content</a>
-  <header class="topbar">
-    <a class="topbar-home" href="../index.html">← All projects</a>
+
+  <div class="chrome">
+    <a class="chrome-btn back-btn" href="../index.html" aria-label="Back to all projects">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+    </a>
     ${themeToggle}
-  </header>
+  </div>
 
   <main id="main">
     <section class="hero" style="view-transition-name: card-${p.id};" aria-label="${esc(p.name)} overview">
-      <p class="kicker"><span aria-hidden="true">${num(i)}</span>${p.maturity ? ` · ${esc(cap(p.maturity))}` : ''}</p>
+      <p class="kicker"><span class="hero-emoji" aria-hidden="true">${p.emoji}</span><span aria-hidden="true">${num(i)}</span>${p.maturity ? ` · ${esc(cap(p.maturity))}` : ''}</p>
       <h1>${esc(p.name)}</h1>
       <p class="tagline">${p.taglineHtml}</p>
       ${tags ? `<ul class="chips" aria-label="Tags">${tags}</ul>` : ''}
-      ${toc}
-      ${p.hasBody ? `<a class="scroll-cue" href="#content">Scroll to read <span aria-hidden="true">↓</span></a>` : ''}
+      <p class="hero-meta">Full README below${p.sections ? ` · ${p.sections} sections` : ''}${p.lines ? ` · ${p.lines.toLocaleString('en-GB')} lines` : ''}</p>
+      <nav class="toc" id="toc" aria-label="Contents" hidden>
+        <h2 class="toc-title">Contents</h2>
+        <ol class="toc-list" id="toc-list"></ol>
+      </nav>
+      <a class="scroll-cue" href="#readme">Scroll to read <span aria-hidden="true">↓</span></a>
     </section>
-    ${article}
+
+    <article class="prose" id="readme" aria-label="${esc(p.name)} README">
+      <p class="readme-loading">Loading the full README…</p>
+      <noscript><p>This page renders the project README with JavaScript. <a href="../readme/${p.id}.md">Read the raw Markdown file</a>.</p></noscript>
+    </article>
   </main>
 
   <footer class="pagefoot">
     ${footLink(prev, prev ? `← ${esc(prev.name)}` : '← Previous', 'foot-prev')}
-    <a class="foot-link foot-home" href="../index.html">All projects</a>
     ${footLink(next, next ? `${esc(next.name)} →` : 'Next →', 'foot-next')}
   </footer>
+  <script>window.__README__ = ${config};</script>
+  <script src="../js/marked.js"></script>
+  <script src="../js/readme.js"></script>
   <script src="../js/theme.js"></script>
 </body>
 </html>`;
@@ -286,22 +334,33 @@ function main() {
   const projects = loadProjects();
 
   rmSync(DIST, { recursive: true, force: true });
-  for (const dir of ['project', 'styles', 'js']) mkdirSync(join(DIST, dir), { recursive: true });
+  for (const dir of ['project', 'styles', 'js', 'readme']) mkdirSync(join(DIST, dir), { recursive: true });
 
   for (const f of ['tokens.css', 'reset.css', 'main.css']) {
     copyFileSync(join(SRC, 'styles', f), join(DIST, 'styles', f));
   }
   copyFileSync(join(SRC, 'theme.js'), join(DIST, 'js', 'theme.js'));
+  copyFileSync(join(SRC, 'readme.js'), join(DIST, 'js', 'readme.js'));
+  const markedUmd = join(WEB, 'node_modules/marked/lib/marked.umd.js');
+  if (!existsSync(markedUmd)) {
+    console.error('marked UMD build not found — run `npm install` in web/ first.');
+    process.exit(1);
+  }
+  copyFileSync(markedUmd, join(DIST, 'js', 'marked.js'));
   copyDir(PUBLIC, DIST);
+
+  for (const p of projects) {
+    writeFileSync(join(DIST, 'readme', `${p.id}.md`), p.assetMd);
+  }
 
   writeFileSync(join(DIST, 'index.html'), renderIndex(projects));
   projects.forEach((p, i) => writeFileSync(join(DIST, 'project', `${p.id}.html`), renderProject(p, i, projects)));
 
-  console.log(`Built ${projects.length} projects to web/dist/`);
+  console.log(`Built ${projects.length} projects to web/dist/ (READMEs copied to dist/readme/)`);
   for (const p of projects) {
-    console.log(`  ${p.id}: toc=${p.toc.length} body=${p.hasBody ? 'yes' : 'intro only'}`);
+    console.log(`  ${p.id}: source=${p.source} sections=${p.sections} lines=${p.lines} upstream=${p.bases ? 'github' : 'none'} emoji=${p.emoji}`);
   }
-  console.log('Open web/dist/index.html, or run: cd web && npm run dev');
+  console.log('Serve over HTTP: cd web && npm run dev  (fetch() is blocked under file://)');
 }
 
 main();
