@@ -10,6 +10,7 @@
   --color-accent: #0066cc;
   --color-accent-hover: #0052a3;
   --color-accent-bg: #e8f0fe;
+  --color-code-bg: #eef1f4;
   --color-measured: #007a33;
   --color-observed: #0066cc;
   --color-hypothesized: #b36b00;
@@ -43,8 +44,10 @@
 
   /* Layout */
   --max-width: 72rem;
+  --measure: 46rem; /* reading column for rendered README */
   --header-height: 4rem;
-  --slide-min-height: 100vh;
+  --radius: 0.75rem;
+  --shadow: 0 8px 24px rgb(0 0 0 / 0.08);
 
   /* Transitions */
   --transition-fast: 120ms ease-out;
@@ -66,6 +69,7 @@
   --color-accent: #66a3ff;
   --color-accent-hover: #8cc0ff;
   --color-accent-bg: #1a2a4a;
+  --color-code-bg: #16181d;
   --color-measured: #4ade80;
   --color-observed: #60a5fa;
   --color-hypothesized: #fbbf24;

@@ -3,322 +3,47 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Zoomable user interface engine for spatial software where every graph node verifies its own visual quality — interfaces that self-diagnose contrast, overlap, hierarchy, and ergonomics issues, making visual regressions testable and self-correcting">
+  <meta name="description" content="Zoomable user interface engine for spatial software. Renders graphs in 2D or 3D, treats every object as a node, and lets the interface verify its own visual…">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="SpaceGraphJS">
+  <meta property="og:description" content="Zoomable user interface engine for spatial software. Renders graphs in 2D or 3D, treats every object as a node, and lets the interface verify its own visual…">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafafa">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0d0d">
   <title>SpaceGraphJS</title>
-  <link rel="stylesheet" href="/styles/main.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%230066cc'/%3E%3Ctext x='50' y='70' font-size='58' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'%3EP%3C/text%3E%3C/svg%3E">
+  <script>try{var t=localStorage.getItem('theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;}catch(e){}</script>
+  <link rel="stylesheet" href="../styles/tokens.css">
+  <link rel="stylesheet" href="../styles/reset.css">
+  <link rel="stylesheet" href="../styles/main.css">
 </head>
-<body class="project-page">
-  <a href="#main" class="skip-link">Skip to main content</a>
-
-  <header class="project-header" role="banner">
-    <nav class="project-nav" data-project-nav aria-label="Project navigation">
-      <a class="nav-btn prev" href="project/senars12.html" aria-label="Previous project" style="view-transition-name: project-slide-senars12;">‹</a>
-      <a class="nav-btn next" href="project/sumonix.html" aria-label="Next project" style="view-transition-name: project-slide-sumonix;">›</a>
-    </nav>
-    <button class="theme-toggle" data-theme-toggle aria-label="Toggle theme">
-      <svg class="sun-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
-      <svg class="moon-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+<body class="project-page" data-prev="../project/senars12.html" data-next="../project/sumonix.html">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar">
+    <a class="topbar-home" href="../index.html">← All projects</a>
+    
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle colour theme">
+      <svg class="icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line></svg>
+      <svg class="icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
     </button>
   </header>
 
-  <main id="main" class="project-main" role="main">
-    <section class="project-slide" style="view-transition-name: project-slide-spacegraphjs7;" aria-label="Project overview">
-      <h1 class="slide-name">SpaceGraphJS</h1>
-      <div class="slide-content">
-        <div class="slide-vision"><h2>Vision</h2><div class="section-text">: Interfaces that verify their own quality, making visual design testable and self-correcting. SpaceGraphJS becomes the engine where every graph node reports its own visual quality metrics — contrast, overlap, hierarchy, target size — and the system suggests or auto-applies patches. The vision system (heuristic + ONNX analyzers) means visual regressions are caught by CI before release. The renderer contract (CONTRACT_VERSION=3) with 6 published packages means any host can adopt the engine: framework-agnostic TS, React, Solid, Vue bindings. The 11 layout strategies (force, hierarchical, tree, radial, circular, grid, spectral, cluster, timeline, geo, lane) mean the same graph can be rendered optimally for any use case. The second host (framework-free TS) proves reusability. The ultimate potential is a world where UI = navigable graph + self-verifying visual quality — designers build interfaces that testify to their own legibility, and the system corrects issues automatically. This shifts UI development from &quot;does it look right?&quot; (subjective) to &quot;does it pass visual quality?&quot; (observable and testable).
-- 2026-10-31: Key technical assets: framework-agnostic renderer contract (CONTRACT_VERSION=3), 3 renderer adapters (SpaceGraph 2D+3D, Cytoscape 2D, SVG static), 11 layout strategies (force, hierarchical, tree, radial, circular, grid, spectral, cluster, timeline, geo, lane), vision system with heuristic+ONNX analyzers and `sg fix` auto-fix, accessibility (DOM mirror, roving tabindex, keyboard traversal, live announcements, RTL support), second host (framework-free TS) proves reusability.
-- 2026-11-06: Recent refactors: SpaceGraph simplified, DefaultInputConfig and LODPlugin streamlined, builder aliases consolidated, constants and TypeRegistry simplified, Graph and SpaceGraph delegation patterns simplified. Removed vue-spacegraph, cleaned up README and types. Removed duplicated VOCABULARY_KEYS from shared package. CONTRACT_VERSION=3 stable. Dogfooded by dashboard (grant workspace) and OpenCode fork.
-- 2026-11-08: ModelAdapter refactor in packages/adapter/src/ModelAdapter.ts — simplified adapter interface for cleaner host integration.- 2026-11-10: Update pulled (8e6a18e). Camera-facing depth modes for layered/depth-stack layouts — correct depth perception. Hierarchy layout tree traversal fix (parentOfFn) for proper tree structure rendering. Zero duration in reducedMotion for instant depth transitions when accessibility preference enabled. Safety fallback for axis labels in buildAxisLabel. Tests updated for depth modes and hierarchy layout.</div></div><div class="slide-section"><h2>Agent Notes (updated)</h2><div class="section-text">- 2026-10-31: Cloned repo (`repos/spacegraphjs7`). Node/JavaScript project using `pnpm`. Component architecture with clear host/contract contract.
-- 2026-11-01: Alpha status. High modularity: contracts, adapters, plugins, vision analyzers. All visual quality metrics testable through vision system.
-- 2026-11-02: **Ultimate potential**: Interfaces that verify their own quality, making visual design testable and self-correcting. SpaceGraphJS becomes the engine where every graph node reports its own visual quality metrics — contrast, overlap, hierarchy, target size — and the system suggests or auto-applies patches. The vision system (heuristic + ONNX analyzers) means visual regressions are caught by CI before release. The renderer contract (CONTRACT_VERSION=3) with 6 published packages means any host can adopt the engine: framework-agnostic TS, React, Solid, Vue bindings. The 11 layout strategies (force, hierarchical, tree, radial, circular, grid, spectral, cluster, timeline, geo, lane) mean the same graph can be rendered optimally for any use case. The second host (framework-free TS) proves reusability. The ultimate potential is a world where UI = navigable graph + self-verifying visual quality — designers build interfaces that testify to their own legibility, and the system corrects issues automatically. This shifts UI development from &quot;does it look right?&quot; (subjective) to &quot;does it pass visual quality?&quot; (observable and testable).
-- 2026-10-31: Key technical assets: framework-agnostic renderer contract (CONTRACT_VERSION=3), 3 renderer adapters (SpaceGraph 2D+3D, Cytoscape 2D, SVG static), 11 layout strategies (force, hierarchical, tree, radial, circular, grid, spectral, cluster, timeline, geo, lane), vision system with heuristic+ONNX analyzers and `sg fix` auto-fix, accessibility (DOM mirror, roving tabindex, keyboard traversal, live announcements, RTL support), second host (framework-free TS) proves reusability.
-- 2026-11-06: Recent refactors: SpaceGraph simplified, DefaultInputConfig and LODPlugin streamlined, builder aliases consolidated, constants and TypeRegistry simplified, Graph and SpaceGraph delegation patterns simplified. Removed vue-spacegraph, cleaned up README and types. Removed duplicated VOCABULARY_KEYS from shared package. CONTRACT_VERSION=3 stable. Dogfooded by dashboard (grant workspace) and OpenCode fork.
-- 2026-11-08: ModelAdapter refactor in packages/adapter/src/ModelAdapter.ts — simplified adapter interface for cleaner host integration.- 2026-11-10: Update pulled (8e6a18e). Camera-facing depth modes for layered/depth-stack layouts — correct depth perception. Hierarchy layout tree traversal fix (parentOfFn) for proper tree structure rendering. Zero duration in reducedMotion for instant depth transitions when accessibility preference enabled. Safety fallback for axis labels in buildAxisLabel. Tests updated for depth modes and hierarchy layout.</div></div>
-      </div>
+  <main id="main">
+    <section class="hero" style="view-transition-name: card-spacegraphjs7;" aria-label="SpaceGraphJS overview">
+      <p class="kicker"><span aria-hidden="true">04</span> · Prototype</p>
+      <h1>SpaceGraphJS</h1>
+      <p class="tagline">Zoomable user interface engine for spatial software. Renders graphs in 2D or 3D, treats every object as a node, and lets the interface verify its own visual quality. Built on WebGL and a dependency-free renderer contract.</p>
+      <ul class="chips" aria-label="Tags"><li class="chip">webgl</li><li class="chip">spatial-interface</li><li class="chip">graph-visualization</li><li class="chip">vision</li><li class="chip">accessibility</li><li class="chip">self-correcting-ui</li></ul>
       
-      <div class="slide-tags">
-        <span class="tag-pill">webgl</span><span class="tag-pill">spatial-interface</span><span class="tag-pill">graph-visualization</span><span class="tag-pill">vision</span><span class="tag-pill">accessibility</span><span class="tag-pill">self-correcting-ui</span><span class="tag-pill muted">maturity: prototype</span>
-      </div>
-      <div class="scroll-indicator">
-        <span>Scroll for details</span>
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"></path><path d="M19 12l-7 7-7-7"></path></svg>
-      </div>
+      
     </section>
-
-    <div class="project-details" aria-label="Project details">
-      <section class="detail-section">
-        <h2 class="section-title">Overview</h2>
-        <div class="section-content"><p>Zoomable user interface engine for spatial software where every graph node verifies its own visual quality — interfaces that self-diagnose contrast, overlap, hierarchy, and ergonomics issues, making visual regressions testable and self-correcting</p></div>
-      </section>
-
-      
-      <section class="detail-section">
-        <h2 class="section-title">Differentiators</h2>
-        <div class="diff-grid">
-    <article class="diff-card" tabindex="0" role="button" data-diff-index="0" aria-label="View details for: Framework-agnostic renderer contract (CONTRACT_VER...">
-      <p class="diff-claim">Framework-agnostic renderer contract (CONTRACT_VERSION=3) with 6 published packages — proven reusability (dashboard, OpenCode fork, second host)</p>
-      <div class="diff-meta">
-        <span class="evidence-badge measured">measured</span>
-        <span class="diff-source">packages/contract/, packages/core/, CONTRACT_VERSION=3</span>
-        <span class="diff-since">2026-11-02</span>
-      </div>
-    </article>
-  
-    <article class="diff-card" tabindex="0" role="button" data-diff-index="1" aria-label="View details for: 11 layout strategies: force, hierarchical, tree, r...">
-      <p class="diff-claim">11 layout strategies: force, hierarchical, tree, radial, circular, grid, spectral, cluster, timeline, geo, lane</p>
-      <div class="diff-meta">
-        <span class="evidence-badge measured">measured</span>
-        <span class="diff-source">packages/core/src/layouts/</span>
-        <span class="diff-since">2026-11-02</span>
-      </div>
-    </article>
-  
-    <article class="diff-card" tabindex="0" role="button" data-diff-index="2" aria-label="View details for: Vision system: heuristic + ONNX analyzers, `sg fix...">
-      <p class="diff-claim">Vision system: heuristic + ONNX analyzers, `sg fix` auto-fix for contrast/overlap/hierarchy/ergonomics</p>
-      <div class="diff-meta">
-        <span class="evidence-badge measured">measured</span>
-        <span class="diff-source">packages/vision/, sg fix command</span>
-        <span class="diff-since">2026-11-02</span>
-      </div>
-    </article>
-  
-    <article class="diff-card" tabindex="0" role="button" data-diff-index="3" aria-label="View details for: Accessibility: DOM mirror, roving tabindex, keyboa...">
-      <p class="diff-claim">Accessibility: DOM mirror, roving tabindex, keyboard traversal, live announcements, RTL support</p>
-      <div class="diff-meta">
-        <span class="evidence-badge measured">measured</span>
-        <span class="diff-source">packages/core/src/a11y.ts</span>
-        <span class="diff-since">2026-11-02</span>
-      </div>
-    </article>
-  
-    <article class="diff-card" tabindex="0" role="button" data-diff-index="4" aria-label="View details for: 3 renderer backends: SpaceGraph 2D/3D, Cytoscape, ...">
-      <p class="diff-claim">3 renderer backends: SpaceGraph 2D/3D, Cytoscape, SVG</p>
-      <div class="diff-meta">
-        <span class="evidence-badge measured">measured</span>
-        <span class="diff-source">packages/renderer-2d/, packages/renderer-3d/, packages/renderer-cytoscape/, packages/renderer-svg/</span>
-        <span class="diff-since">2026-11-02</span>
-      </div>
-    </article>
-  
-    <article class="diff-card" tabindex="0" role="button" data-diff-index="5" aria-label="View details for: Performance: 160ms full pipeline on 5,001 messages...">
-      <p class="diff-claim">Performance: 160ms full pipeline on 5,001 messages / 20,005 nodes; lazy chunks &lt;400KB gzip</p>
-      <div class="diff-meta">
-        <span class="evidence-badge measured">measured</span>
-        <span class="diff-source">benchmarks/perf.ts</span>
-        <span class="diff-since">2026-11-02</span>
-      </div>
-    </article>
-  
-    <article class="diff-card" tabindex="0" role="button" data-diff-index="6" aria-label="View details for: Mouse interaction contract defined (pan, zoom, fra...">
-      <p class="diff-claim">Mouse interaction contract defined (pan, zoom, frame, orbit, select, drag, box-select)</p>
-      <div class="diff-meta">
-        <span class="evidence-badge measured">measured</span>
-        <span class="diff-source">packages/core/src/interaction.ts</span>
-        <span class="diff-since">2026-11-06</span>
-      </div>
-    </article>
-  
-    <article class="diff-card" tabindex="0" role="button" data-diff-index="7" aria-label="View details for: ModelAdapter refactor: simplified adapter interfac...">
-      <p class="diff-claim">ModelAdapter refactor: simplified adapter interface for cleaner host integration</p>
-      <div class="diff-meta">
-        <span class="evidence-badge measured">measured</span>
-        <span class="diff-source">packages/adapter/src/ModelAdapter.ts</span>
-        <span class="diff-since">2026-11-08</span>
-      </div>
-    </article>
-  
-    <article class="diff-card" tabindex="0" role="button" data-diff-index="8" aria-label="View details for: P1.1 permalink/deep-link: GraphDeepLink codec in @...">
-      <p class="diff-claim">P1.1 permalink/deep-link: GraphDeepLink codec in @spacegraphjs/navigation with encode/decode for { layout, level, node } and host-supplied prefix</p>
-      <div class="diff-meta">
-        <span class="evidence-badge measured">measured</span>
-        <span class="diff-source">packages/navigation/src/deep-link.ts, packages/navigation/src/deep-link.test.ts</span>
-        <span class="diff-since">2026-11-15</span>
-      </div>
-    </article>
-  
-    <article class="diff-card" tabindex="0" role="button" data-diff-index="9" aria-label="View details for: P1.2 facets core: applyFacets, keepOnly, composeSc...">
-      <p class="diff-claim">P1.2 facets core: applyFacets, keepOnly, composeScopes, facetCounts, facetsToQuery, facetsFromQuery, hasFacets, FacetAccessors policy in @spacegraphjs/search</p>
-      <div class="diff-meta">
-        <span class="evidence-badge measured">measured</span>
-        <span class="diff-source">packages/search/src/facets.ts, packages/search/src/facets.test.ts</span>
-        <span class="diff-since">2026-11-15</span>
-      </div>
-    </article>
-  
-    <article class="diff-card" tabindex="0" role="button" data-diff-index="10" aria-label="View details for: Horizontal spine layout variant for PI-durable int...">
-      <p class="diff-claim">Horizontal spine layout variant for PI-durable integration: compact timeline-oriented layout with dynamic level-of-detail</p>
-      <div class="diff-meta">
-        <span class="evidence-badge measured">measured</span>
-        <span class="diff-source">packages/core/src/layouts/spine.ts, demo/pi-durable/</span>
-        <span class="diff-since">2026-12-02</span>
-      </div>
-    </article>
-  
-    <article class="diff-card" tabindex="0" role="button" data-diff-index="11" aria-label="View details for: ErgonomicsAPI cleanup: removed duplicate/alias met...">
-      <p class="diff-claim">ErgonomicsAPI cleanup: removed duplicate/alias methods from ErgonomicsAPI and SpaceGraph delegates for cleaner host integration</p>
-      <div class="diff-meta">
-        <span class="evidence-badge measured">measured</span>
-        <span class="diff-source">packages/core/src/ergonomics.ts, packages/core/src/spacegraph.ts</span>
-        <span class="diff-since">2026-12-04</span>
-      </div>
-    </article>
-  
-    <article class="diff-card" tabindex="0" role="button" data-diff-index="12" aria-label="View details for: Typed e2e demo API helpers: converted (window as a...">
-      <p class="diff-claim">Typed e2e demo API helpers: converted (window as any) casts to typed interfaces for safer host embedding</p>
-      <div class="diff-meta">
-        <span class="evidence-badge measured">measured</span>
-        <span class="diff-source">demo/typed-helpers.ts, test/e2e/</span>
-        <span class="diff-since">2026-12-05</span>
-      </div>
-    </article>
-  
-    <article class="diff-card" tabindex="0" role="button" data-diff-index="13" aria-label="View details for: ParticleNode primitive: new node type for high-den...">
-      <p class="diff-claim">ParticleNode primitive: new node type for high-density particle visualizations with GPU instancing</p>
-      <div class="diff-meta">
-        <span class="evidence-badge measured">measured</span>
-        <span class="diff-source">packages/core/src/nodes/ParticleNode.ts, demo/particle/</span>
-        <span class="diff-since">2026-12-03</span>
-      </div>
-    </article>
-  
-    <article class="diff-card" tabindex="0" role="button" data-diff-index="14" aria-label="View details for: Renderer-binding seam: standardized component prop...">
-      <p class="diff-claim">Renderer-binding seam: standardized component props convention documented in CONTRIBUTING.md for consistent host integration</p>
-      <div class="diff-meta">
-        <span class="evidence-badge measured">measured</span>
-        <span class="diff-source">CONTRIBUTING.md, packages/core/src/renderer-binding.ts</span>
-        <span class="diff-since">2026-12-04</span>
-      </div>
-    </article>
-  
-    <article class="diff-card" tabindex="0" role="button" data-diff-index="15" aria-label="View details for: exactOptionalPropertyTypes enabled across all 26 p...">
-      <p class="diff-claim">exactOptionalPropertyTypes enabled across all 26 packages: stricter type safety for host integrations</p>
-      <div class="diff-meta">
-        <span class="evidence-badge measured">measured</span>
-        <span class="diff-source">tsconfig.base.json, packages/*/tsconfig.json</span>
-        <span class="diff-since">2026-12-01</span>
-      </div>
-    </article>
-  
-    <article class="diff-card" tabindex="0" role="button" data-diff-index="16" aria-label="View details for: Depth/hierarchy rendering fixes: camera-facing dep...">
-      <p class="diff-claim">Depth/hierarchy rendering fixes: camera-facing depth modes, hierarchy tree traversal, reduced-motion instant transitions, axis label safety fallbacks</p>
-      <div class="diff-meta">
-        <span class="evidence-badge measured">measured</span>
-        <span class="diff-source">src/depth/DepthCues.ts, src/layout/strategies.ts, src/spacegraph/DepthController.ts</span>
-        <span class="diff-since">2026-11-10</span>
-      </div>
-    </article>
-  
-    <article class="diff-card" tabindex="0" role="button" data-diff-index="17" aria-label="View details for: Core refactoring: removed dead builder/node/edge h...">
-      <p class="diff-claim">Core refactoring: removed dead builder/node/edge helpers, deduplicated TUI input handling</p>
-      <div class="diff-meta">
-        <span class="evidence-badge measured">measured</span>
-        <span class="diff-source">packages/core/src/builder.ts, packages/core/src/nodes/, packages/core/src/terminal/</span>
-        <span class="diff-since">2026-12-08</span>
-      </div>
-    </article>
-  
-    <article class="diff-card" tabindex="0" role="button" data-diff-index="18" aria-label="View details for: Core refactoring: removed alias methods and dedupl...">
-      <p class="diff-claim">Core refactoring: removed alias methods and deduplicated event payloads for cleaner internals</p>
-      <div class="diff-meta">
-        <span class="evidence-badge measured">measured</span>
-        <span class="diff-source">packages/core/src/spacegraph.ts, packages/core/src/events/</span>
-        <span class="diff-since">2026-12-08</span>
-      </div>
-    </article>
-  </div>
-      </section>
-
-      
-      <section class="detail-section">
-        <h2 class="section-title">Tech Stack</h2>
-        <div class="tech-grid">
-      <div class="tech-category">
-        <h4>Languages</h4>
-        <div class="tech-list">
-          <span class="tech-item">TypeScript</span>
-        </div>
-      </div>
     
-      <div class="tech-category">
-        <h4>Frameworks</h4>
-        <div class="tech-list">
-          <span class="tech-item">WebGL</span><span class="tech-item">Vite</span><span class="tech-item">pnpm</span>
-        </div>
-      </div>
-    
-      <div class="tech-category">
-        <h4>Deployment</h4>
-        <div class="tech-list">
-          <span class="tech-item">local</span><span class="tech-item">npm</span><span class="tech-item">cdn</span>
-        </div>
-      </div>
-    
-      <div class="tech-category">
-        <h4>Build</h4>
-        <div class="tech-list">
-          <span class="tech-item">pnpm</span><span class="tech-item">vitest</span><span class="tech-item">eslint</span><span class="tech-item">tsc</span>
-        </div>
-      </div>
-    </div>
-      </section>
-
-      
-      <section class="detail-section">
-        <h2 class="section-title">Connections</h2>
-        <div class="connections">
-      <div class="connection-group">
-        <div class="connection-label">Depended By</div>
-        <div class="connection-list">
-          <span class="connection-item">computronium</span><span class="connection-item">opencode-spacegraph</span>
-        </div>
-      </div>
-    
-      <div class="connection-group">
-        <div class="connection-label">Compatible With</div>
-        <div class="connection-list">
-          <span class="connection-item">notention9</span><span class="connection-item">senars12</span><span class="connection-item">trikeshed</span>
-        </div>
-      </div>
-    </div>
-      </section>
-
-      <section class="detail-section">
-        <h2 class="section-title">Timeline</h2>
-        <div class="timeline">
-    <div class="timeline-item">
-      <span class="timeline-date">2026-10-31</span>
-      <div class="timeline-content">
-        <div class="timeline-title">Project Created</div>
-        <div class="timeline-desc">Initial project entry</div>
-      </div>
-    </div>
-  
-    <div class="timeline-item">
-      <span class="timeline-date">2026-12-08</span>
-      <div class="timeline-content">
-        <div class="timeline-title">Last Updated</div>
-        <div class="timeline-desc">Project data refreshed</div>
-      </div>
-    </div>
-  </div>
-      </section>
-
-      
-      <section class="detail-section">
-        <h2 class="section-title">Agent Notes</h2>
-        <div class="agent-notes">- 2026-10-31: Cloned repo (`repos/spacegraphjs7`). Node/JavaScript project using `pnpm`. Component architecture with clear host/contract contract.
-- 2026-11-01: Alpha status. High modularity: contracts, adapters, plugins, vision analyzers. All visual quality metrics testable through vision system.
-- 2026-11-02: **Ultimate potential**: Interfaces that verify their own quality, making visual design testable and self-correcting. SpaceGraphJS becomes the engine where every graph node reports its own visual quality metrics — contrast, overlap, hierarchy, target size — and the system suggests or auto-applies patches. The vision system (heuristic + ONNX analyzers) means visual regressions are caught by CI before release. The renderer contract (CONTRACT_VERSION=3) with 6 published packages means any host can adopt the engine: framework-agnostic TS, React, Solid, Vue bindings. The 11 layout strategies (force, hierarchical, tree, radial, circular, grid, spectral, cluster, timeline, geo, lane) mean the same graph can be rendered optimally for any use case. The second host (framework-free TS) proves reusability. The ultimate potential is a world where UI = navigable graph + self-verifying visual quality — designers build interfaces that testify to their own legibility, and the system corrects issues automatically. This shifts UI development from &quot;does it look right?&quot; (subjective) to &quot;does it pass visual quality?&quot; (observable and testable).
-- 2026-10-31: Key technical assets: framework-agnostic renderer contract (CONTRACT_VERSION=3), 3 renderer adapters (SpaceGraph 2D+3D, Cytoscape 2D, SVG static), 11 layout strategies (force, hierarchical, tree, radial, circular, grid, spectral, cluster, timeline, geo, lane), vision system with heuristic+ONNX analyzers and `sg fix` auto-fix, accessibility (DOM mirror, roving tabindex, keyboard traversal, live announcements, RTL support), second host (framework-free TS) proves reusability.
-- 2026-11-06: Recent refactors: SpaceGraph simplified, DefaultInputConfig and LODPlugin streamlined, builder aliases consolidated, constants and TypeRegistry simplified, Graph and SpaceGraph delegation patterns simplified. Removed vue-spacegraph, cleaned up README and types. Removed duplicated VOCABULARY_KEYS from shared package. CONTRACT_VERSION=3 stable. Dogfooded by dashboard (grant workspace) and OpenCode fork.
-- 2026-11-08: ModelAdapter refactor in packages/adapter/src/ModelAdapter.ts — simplified adapter interface for cleaner host integration.- 2026-11-10: Update pulled (8e6a18e). Camera-facing depth modes for layered/depth-stack layouts — correct depth perception. Hierarchy layout tree traversal fix (parentOfFn) for proper tree structure rendering. Zero duration in reducedMotion for instant depth transitions when accessibility preference enabled. Safety fallback for axis labels in buildAxisLabel. Tests updated for depth modes and hierarchy layout.</div>
-      </section>
-    </div>
   </main>
 
-  <script src="/js/project.js"></script>
-  <script>
-    window.__PROJECT__ = {"id":"spacegraphjs7","name":"SpaceGraphJS","description":"Zoomable user interface engine for spatial software where every graph node verifies its own visual quality — interfaces that self-diagnose contrast, overlap, hierarchy, and ergonomics issues, making visual regressions testable and self-correcting","repo":"/home/claw/agent/repos/spacegraphjs7","maturity":"prototype","tags":["webgl","spatial-interface","graph-visualization","vision","accessibility","self-correcting-ui"],"created":"2026-10-31","updated":"2026-12-08","schemaVersion":2,"techStack":{"languages":["TypeScript"],"frameworks":["WebGL","Vite","pnpm"],"runtime":{"node":"22","bun":"1.1"},"deployment":["local","npm","cdn"],"build":["pnpm","vitest","eslint","tsc"]},"differentiators":[{"claim":"Framework-agnostic renderer contract (CONTRACT_VERSION=3) with 6 published packages — proven reusability (dashboard, OpenCode fork, second host)","evidenceClass":"measured","evidenceRef":"packages/contract/, packages/core/, CONTRACT_VERSION=3","since":"2026-11-02"},{"claim":"11 layout strategies: force, hierarchical, tree, radial, circular, grid, spectral, cluster, timeline, geo, lane","evidenceClass":"measured","evidenceRef":"packages/core/src/layouts/","since":"2026-11-02"},{"claim":"Vision system: heuristic + ONNX analyzers, `sg fix` auto-fix for contrast/overlap/hierarchy/ergonomics","evidenceClass":"measured","evidenceRef":"packages/vision/, sg fix command","since":"2026-11-02"},{"claim":"Accessibility: DOM mirror, roving tabindex, keyboard traversal, live announcements, RTL support","evidenceClass":"measured","evidenceRef":"packages/core/src/a11y.ts","since":"2026-11-02"},{"claim":"3 renderer backends: SpaceGraph 2D/3D, Cytoscape, SVG","evidenceClass":"measured","evidenceRef":"packages/renderer-2d/, packages/renderer-3d/, packages/renderer-cytoscape/, packages/renderer-svg/","since":"2026-11-02"},{"claim":"Performance: 160ms full pipeline on 5,001 messages / 20,005 nodes; lazy chunks <400KB gzip","evidenceClass":"measured","evidenceRef":"benchmarks/perf.ts","since":"2026-11-02"},{"claim":"Mouse interaction contract defined (pan, zoom, frame, orbit, select, drag, box-select)","evidenceClass":"measured","evidenceRef":"packages/core/src/interaction.ts","since":"2026-11-06"},{"claim":"ModelAdapter refactor: simplified adapter interface for cleaner host integration","evidenceClass":"measured","evidenceRef":"packages/adapter/src/ModelAdapter.ts","since":"2026-11-08"},{"claim":"P1.1 permalink/deep-link: GraphDeepLink codec in @spacegraphjs/navigation with encode/decode for { layout, level, node } and host-supplied prefix","evidenceClass":"measured","evidenceRef":"packages/navigation/src/deep-link.ts, packages/navigation/src/deep-link.test.ts","since":"2026-11-15"},{"claim":"P1.2 facets core: applyFacets, keepOnly, composeScopes, facetCounts, facetsToQuery, facetsFromQuery, hasFacets, FacetAccessors policy in @spacegraphjs/search","evidenceClass":"measured","evidenceRef":"packages/search/src/facets.ts, packages/search/src/facets.test.ts","since":"2026-11-15"},{"claim":"Horizontal spine layout variant for PI-durable integration: compact timeline-oriented layout with dynamic level-of-detail","evidenceClass":"measured","evidenceRef":"packages/core/src/layouts/spine.ts, demo/pi-durable/","since":"2026-12-02"},{"claim":"ErgonomicsAPI cleanup: removed duplicate/alias methods from ErgonomicsAPI and SpaceGraph delegates for cleaner host integration","evidenceClass":"measured","evidenceRef":"packages/core/src/ergonomics.ts, packages/core/src/spacegraph.ts","since":"2026-12-04"},{"claim":"Typed e2e demo API helpers: converted (window as any) casts to typed interfaces for safer host embedding","evidenceClass":"measured","evidenceRef":"demo/typed-helpers.ts, test/e2e/","since":"2026-12-05"},{"claim":"ParticleNode primitive: new node type for high-density particle visualizations with GPU instancing","evidenceClass":"measured","evidenceRef":"packages/core/src/nodes/ParticleNode.ts, demo/particle/","since":"2026-12-03"},{"claim":"Renderer-binding seam: standardized component props convention documented in CONTRIBUTING.md for consistent host integration","evidenceClass":"measured","evidenceRef":"CONTRIBUTING.md, packages/core/src/renderer-binding.ts","since":"2026-12-04"},{"claim":"exactOptionalPropertyTypes enabled across all 26 packages: stricter type safety for host integrations","evidenceClass":"measured","evidenceRef":"tsconfig.base.json, packages/*/tsconfig.json","since":"2026-12-01"},{"claim":"Depth/hierarchy rendering fixes: camera-facing depth modes, hierarchy tree traversal, reduced-motion instant transitions, axis label safety fallbacks","evidenceClass":"measured","evidenceRef":"src/depth/DepthCues.ts, src/layout/strategies.ts, src/spacegraph/DepthController.ts","since":"2026-11-10"},{"claim":"Core refactoring: removed dead builder/node/edge helpers, deduplicated TUI input handling","evidenceClass":"measured","evidenceRef":"packages/core/src/builder.ts, packages/core/src/nodes/, packages/core/src/terminal/","since":"2026-12-08"},{"claim":"Core refactoring: removed alias methods and deduplicated event payloads for cleaner internals","evidenceClass":"measured","evidenceRef":"packages/core/src/spacegraph.ts, packages/core/src/events/","since":"2026-12-08"}],"dependsOn":[],"dependedBy":["computronium","opencode-spacegraph"],"compatibleWith":["notention9","senars12","trikeshed"],"readme":"# SpaceGraphJS\n\nZoomable user interface engine for spatial software. Renders graphs in 2D or 3D, treats every object as a node, and lets the interface verify its own visual quality. Built on WebGL and a dependency-free renderer contract.\n\n## Agent Notes (updated)\n\n- 2026-10-31: Cloned repo (`repos/spacegraphjs7`). Node/JavaScript project using `pnpm`. Component architecture with clear host/contract contract.\n- 2026-11-01: Alpha status. High modularity: contracts, adapters, plugins, vision analyzers. All visual quality metrics testable through vision system.\n- 2026-11-02: **Ultimate potential**: Interfaces that verify their own quality, making visual design testable and self-correcting. SpaceGraphJS becomes the engine where every graph node reports its own visual quality metrics — contrast, overlap, hierarchy, target size — and the system suggests or auto-applies patches. The vision system (heuristic + ONNX analyzers) means visual regressions are caught by CI before release. The renderer contract (CONTRACT_VERSION=3) with 6 published packages means any host can adopt the engine: framework-agnostic TS, React, Solid, Vue bindings. The 11 layout strategies (force, hierarchical, tree, radial, circular, grid, spectral, cluster, timeline, geo, lane) mean the same graph can be rendered optimally for any use case. The second host (framework-free TS) proves reusability. The ultimate potential is a world where UI = navigable graph + self-verifying visual quality — designers build interfaces that testify to their own legibility, and the system corrects issues automatically. This shifts UI development from \"does it look right?\" (subjective) to \"does it pass visual quality?\" (observable and testable).\n- 2026-10-31: Key technical assets: framework-agnostic renderer contract (CONTRACT_VERSION=3), 3 renderer adapters (SpaceGraph 2D+3D, Cytoscape 2D, SVG static), 11 layout strategies (force, hierarchical, tree, radial, circular, grid, spectral, cluster, timeline, geo, lane), vision system with heuristic+ONNX analyzers and `sg fix` auto-fix, accessibility (DOM mirror, roving tabindex, keyboard traversal, live announcements, RTL support), second host (framework-free TS) proves reusability.\n- 2026-11-06: Recent refactors: SpaceGraph simplified, DefaultInputConfig and LODPlugin streamlined, builder aliases consolidated, constants and TypeRegistry simplified, Graph and SpaceGraph delegation patterns simplified. Removed vue-spacegraph, cleaned up README and types. Removed duplicated VOCABULARY_KEYS from shared package. CONTRACT_VERSION=3 stable. Dogfooded by dashboard (grant workspace) and OpenCode fork.\n- 2026-11-08: ModelAdapter refactor in packages/adapter/src/ModelAdapter.ts — simplified adapter interface for cleaner host integration.- 2026-11-10: Update pulled (8e6a18e). Camera-facing depth modes for layered/depth-stack layouts — correct depth perception. Hierarchy layout tree traversal fix (parentOfFn) for proper tree structure rendering. Zero duration in reducedMotion for instant depth transitions when accessibility preference enabled. Safety fallback for axis labels in buildAxisLabel. Tests updated for depth modes and hierarchy layout.\n","agentNotes":"- 2026-10-31: Cloned repo (`repos/spacegraphjs7`). Node/JavaScript project using `pnpm`. Component architecture with clear host/contract contract.\n- 2026-11-01: Alpha status. High modularity: contracts, adapters, plugins, vision analyzers. All visual quality metrics testable through vision system.\n- 2026-11-02: **Ultimate potential**: Interfaces that verify their own quality, making visual design testable and self-correcting. SpaceGraphJS becomes the engine where every graph node reports its own visual quality metrics — contrast, overlap, hierarchy, target size — and the system suggests or auto-applies patches. The vision system (heuristic + ONNX analyzers) means visual regressions are caught by CI before release. The renderer contract (CONTRACT_VERSION=3) with 6 published packages means any host can adopt the engine: framework-agnostic TS, React, Solid, Vue bindings. The 11 layout strategies (force, hierarchical, tree, radial, circular, grid, spectral, cluster, timeline, geo, lane) mean the same graph can be rendered optimally for any use case. The second host (framework-free TS) proves reusability. The ultimate potential is a world where UI = navigable graph + self-verifying visual quality — designers build interfaces that testify to their own legibility, and the system corrects issues automatically. This shifts UI development from \"does it look right?\" (subjective) to \"does it pass visual quality?\" (observable and testable).\n- 2026-10-31: Key technical assets: framework-agnostic renderer contract (CONTRACT_VERSION=3), 3 renderer adapters (SpaceGraph 2D+3D, Cytoscape 2D, SVG static), 11 layout strategies (force, hierarchical, tree, radial, circular, grid, spectral, cluster, timeline, geo, lane), vision system with heuristic+ONNX analyzers and `sg fix` auto-fix, accessibility (DOM mirror, roving tabindex, keyboard traversal, live announcements, RTL support), second host (framework-free TS) proves reusability.\n- 2026-11-06: Recent refactors: SpaceGraph simplified, DefaultInputConfig and LODPlugin streamlined, builder aliases consolidated, constants and TypeRegistry simplified, Graph and SpaceGraph delegation patterns simplified. Removed vue-spacegraph, cleaned up README and types. Removed duplicated VOCABULARY_KEYS from shared package. CONTRACT_VERSION=3 stable. Dogfooded by dashboard (grant workspace) and OpenCode fork.\n- 2026-11-08: ModelAdapter refactor in packages/adapter/src/ModelAdapter.ts — simplified adapter interface for cleaner host integration.- 2026-11-10: Update pulled (8e6a18e). Camera-facing depth modes for layered/depth-stack layouts — correct depth perception. Hierarchy layout tree traversal fix (parentOfFn) for proper tree structure rendering. Zero duration in reducedMotion for instant depth transitions when accessibility preference enabled. Safety fallback for axis labels in buildAxisLabel. Tests updated for depth modes and hierarchy layout.","slogan":"Zoomable user interface engine for spatial software where every graph node ve...","primaryEmoji":"🎨","hasDiagram":false,"slideContent":"<div class=\"slide-vision\"><h2>Vision</h2><div class=\"section-text\">: Interfaces that verify their own quality, making visual design testable and self-correcting. SpaceGraphJS becomes the engine where every graph node reports its own visual quality metrics — contrast, overlap, hierarchy, target size — and the system suggests or auto-applies patches. The vision system (heuristic + ONNX analyzers) means visual regressions are caught by CI before release. The renderer contract (CONTRACT_VERSION=3) with 6 published packages means any host can adopt the engine: framework-agnostic TS, React, Solid, Vue bindings. The 11 layout strategies (force, hierarchical, tree, radial, circular, grid, spectral, cluster, timeline, geo, lane) mean the same graph can be rendered optimally for any use case. The second host (framework-free TS) proves reusability. The ultimate potential is a world where UI = navigable graph + self-verifying visual quality — designers build interfaces that testify to their own legibility, and the system corrects issues automatically. This shifts UI development from &quot;does it look right?&quot; (subjective) to &quot;does it pass visual quality?&quot; (observable and testable).\n- 2026-10-31: Key technical assets: framework-agnostic renderer contract (CONTRACT_VERSION=3), 3 renderer adapters (SpaceGraph 2D+3D, Cytoscape 2D, SVG static), 11 layout strategies (force, hierarchical, tree, radial, circular, grid, spectral, cluster, timeline, geo, lane), vision system with heuristic+ONNX analyzers and `sg fix` auto-fix, accessibility (DOM mirror, roving tabindex, keyboard traversal, live announcements, RTL support), second host (framework-free TS) proves reusability.\n- 2026-11-06: Recent refactors: SpaceGraph simplified, DefaultInputConfig and LODPlugin streamlined, builder aliases consolidated, constants and TypeRegistry simplified, Graph and SpaceGraph delegation patterns simplified. Removed vue-spacegraph, cleaned up README and types. Removed duplicated VOCABULARY_KEYS from shared package. CONTRACT_VERSION=3 stable. Dogfooded by dashboard (grant workspace) and OpenCode fork.\n- 2026-11-08: ModelAdapter refactor in packages/adapter/src/ModelAdapter.ts — simplified adapter interface for cleaner host integration.- 2026-11-10: Update pulled (8e6a18e). Camera-facing depth modes for layered/depth-stack layouts — correct depth perception. Hierarchy layout tree traversal fix (parentOfFn) for proper tree structure rendering. Zero duration in reducedMotion for instant depth transitions when accessibility preference enabled. Safety fallback for axis labels in buildAxisLabel. Tests updated for depth modes and hierarchy layout.</div></div><div class=\"slide-section\"><h2>Agent Notes (updated)</h2><div class=\"section-text\">- 2026-10-31: Cloned repo (`repos/spacegraphjs7`). Node/JavaScript project using `pnpm`. Component architecture with clear host/contract contract.\n- 2026-11-01: Alpha status. High modularity: contracts, adapters, plugins, vision analyzers. All visual quality metrics testable through vision system.\n- 2026-11-02: **Ultimate potential**: Interfaces that verify their own quality, making visual design testable and self-correcting. SpaceGraphJS becomes the engine where every graph node reports its own visual quality metrics — contrast, overlap, hierarchy, target size — and the system suggests or auto-applies patches. The vision system (heuristic + ONNX analyzers) means visual regressions are caught by CI before release. The renderer contract (CONTRACT_VERSION=3) with 6 published packages means any host can adopt the engine: framework-agnostic TS, React, Solid, Vue bindings. The 11 layout strategies (force, hierarchical, tree, radial, circular, grid, spectral, cluster, timeline, geo, lane) mean the same graph can be rendered optimally for any use case. The second host (framework-free TS) proves reusability. The ultimate potential is a world where UI = navigable graph + self-verifying visual quality — designers build interfaces that testify to their own legibility, and the system corrects issues automatically. This shifts UI development from &quot;does it look right?&quot; (subjective) to &quot;does it pass visual quality?&quot; (observable and testable).\n- 2026-10-31: Key technical assets: framework-agnostic renderer contract (CONTRACT_VERSION=3), 3 renderer adapters (SpaceGraph 2D+3D, Cytoscape 2D, SVG static), 11 layout strategies (force, hierarchical, tree, radial, circular, grid, spectral, cluster, timeline, geo, lane), vision system with heuristic+ONNX analyzers and `sg fix` auto-fix, accessibility (DOM mirror, roving tabindex, keyboard traversal, live announcements, RTL support), second host (framework-free TS) proves reusability.\n- 2026-11-06: Recent refactors: SpaceGraph simplified, DefaultInputConfig and LODPlugin streamlined, builder aliases consolidated, constants and TypeRegistry simplified, Graph and SpaceGraph delegation patterns simplified. Removed vue-spacegraph, cleaned up README and types. Removed duplicated VOCABULARY_KEYS from shared package. CONTRACT_VERSION=3 stable. Dogfooded by dashboard (grant workspace) and OpenCode fork.\n- 2026-11-08: ModelAdapter refactor in packages/adapter/src/ModelAdapter.ts — simplified adapter interface for cleaner host integration.- 2026-11-10: Update pulled (8e6a18e). Camera-facing depth modes for layered/depth-stack layouts — correct depth perception. Hierarchy layout tree traversal fix (parentOfFn) for proper tree structure rendering. Zero duration in reducedMotion for instant depth transitions when accessibility preference enabled. Safety fallback for axis labels in buildAxisLabel. Tests updated for depth modes and hierarchy layout.</div></div>"};
-    window.__ALL_SLUGS__ = ["computronium","notention9","senars12","spacegraphjs7","sumonix","trikeshed"];
-  </script>
-</body></html>
+  <footer class="pagefoot">
+    <a class="foot-link foot-prev" href="../project/senars12.html">← SeNARS</a>
+    <a class="foot-link foot-home" href="../index.html">All projects</a>
+    <a class="foot-link foot-next" href="../project/sumonix.html">Sumonix →</a>
+  </footer>
+  <script src="../js/theme.js"></script>
+</body>
+</html>

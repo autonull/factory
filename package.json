@@ -7,6 +7,8 @@
     "start": "cd dashboard && node server.cjs",
     "dashboard:build": "cd dashboard && npm run build",
     "dashboard:dev": "cd dashboard && npm run dev",
+    "web:build": "cd web && npm run build",
+    "web:dev": "cd web && npm run dev",
     "verify": "node bin/verify.js",
     "report": "node bin/report.js",
     "report:summary": "node bin/report.js --summary",
