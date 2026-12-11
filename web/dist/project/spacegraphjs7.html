@@ -9,6 +9,7 @@
   <meta property="og:description" content="A zoomable user interface engine for spatial software. Render graphs in 2D or 3D, treat every object as a node, and let the interface verify its own visual q…">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafafa">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0d0d">
+  <meta name="color-scheme" content="light dark">
   <title>SpaceGraphJS</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%230066cc'/%3E%3Ctext x='50' y='70' font-size='58' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'%3EP%3C/text%3E%3C/svg%3E">
   <script>try{var t=localStorage.getItem('theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;}catch(e){}</script>
@@ -17,11 +18,13 @@
   <link rel="stylesheet" href="../styles/main.css">
 </head>
 <body class="project-page" data-prev="../project/senars12.html" data-next="../project/sumonix.html">
-  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="progress" aria-hidden="true"></div>
+  <a class="skip-link" href="#readme">Skip to README</a>
 
   <div class="chrome">
-    <a class="chrome-btn back-btn" href="../index.html" aria-label="Back to all projects">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+    <a class="chrome-btn back-btn" href="../index.html" aria-label="All projects">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+      <span>All projects</span>
     </a>
     
     <button class="chrome-btn theme-toggle" type="button" data-theme-toggle aria-label="Toggle colour theme">
@@ -32,16 +35,59 @@
 
   <main id="main">
     <section class="hero" style="view-transition-name: card-spacegraphjs7;" aria-label="SpaceGraphJS overview">
-      <p class="kicker"><span class="hero-emoji" aria-hidden="true">🎨</span><span aria-hidden="true">04</span> · Prototype</p>
-      <h1>SpaceGraphJS</h1>
-      <p class="tagline"><strong>A zoomable user interface engine for spatial software.</strong><br>Render graphs in 2D or 3D, treat every object as a node, and let the interface verify its own visual quality.</p>
-      <ul class="chips" aria-label="Tags"><li class="chip">webgl</li><li class="chip">spatial-interface</li><li class="chip">graph-visualization</li><li class="chip">vision</li><li class="chip">accessibility</li><li class="chip">self-correcting-ui</li></ul>
-      <p class="hero-meta">Full README below · 24 sections · 760 lines</p>
-      <nav class="toc" id="toc" aria-label="Contents" hidden>
-        <h2 class="toc-title">Contents</h2>
-        <ol class="toc-list" id="toc-list"></ol>
-      </nav>
-      <a class="scroll-cue" href="#readme">Scroll to read <span aria-hidden="true">↓</span></a>
+      <div class="hero-grid">
+        <div class="hero-main">
+          <p class="kicker"><span class="hero-emoji" aria-hidden="true">🎨</span><span aria-hidden="true">04</span> · Prototype</p>
+          <h1>SpaceGraphJS</h1>
+          <p class="tagline"><strong>A zoomable user interface engine for spatial software.</strong><br>Render graphs in 2D or 3D, treat every object as a node, and let the interface verify its own visual quality.</p>
+          <ul class="chips" aria-label="Tags"><li class="chip">webgl</li><li class="chip">spatial-interface</li><li class="chip">graph-visualization</li><li class="chip">vision</li><li class="chip">accessibility</li><li class="chip">self-correcting-ui</li></ul>
+        </div>
+        <aside class="hero-side" aria-label="Project details">
+          <div class="hero-facts">
+            <h2 class="side-title">Details</h2>
+            <ul class="facts">
+            <li><span class="fact-key">Source</span><a class="fact-val" href="https://github.com/autonull/spacegraphjs" target="_blank" rel="noopener" title="github.com/autonull/spacegraphjs">autonull/spacegraphjs ↗</a></li>
+            <li><span class="fact-key">Updated</span><span class="fact-val"><time datetime="2026-12-08">8 Dec 2026</time></span></li>
+            <li><span class="fact-key">Stack</span><span class="fact-val">TypeScript · WebGL · Vite · pnpm</span></li>
+            <li><span class="fact-key">Evidence</span><span class="fact-val">19 measured of 19 claims</span></li>
+            <li><span class="fact-key">Scope</span><span class="fact-val">24 sections · 760 lines</span></li>
+            <li><span class="fact-key">Used by</span><a class="fact-val" href="../project/computronium.html">Computronium</a></li>
+            <li><span class="fact-key">Markdown</span><a class="fact-val" href="../readme/spacegraphjs7.md">Raw README ↗</a></li>
+            </ul>
+          </div>
+        </aside>
+      </div>
+      
+        <nav class="toc" aria-labelledby="toc-title">
+          <h2 class="toc-title" id="toc-title">On this page</h2>
+          <ol class="toc-list" id="toc-list">
+            <li class="toc-item toc-item--2"><a href="#what-it-is">🌌 What It Is</a></li>
+            <li class="toc-item toc-item--2"><a href="#project-status">📊 Project Status</a></li>
+            <li class="toc-item toc-item--2"><a href="#why-it-exists">🎯 Why It Exists</a></li>
+            <li class="toc-item toc-item--2"><a href="#architecture">🏗️ Architecture</a></li>
+            <li class="toc-item toc-item--2"><a href="#package-map">📦 Package Map</a></li>
+            <li class="toc-item toc-item--2"><a href="#getting-started">🚀 Getting Started</a></li>
+            <li class="toc-item toc-item--2"><a href="#core-data-model">🧱 Core Data Model</a></li>
+            <li class="toc-item toc-item--2"><a href="#node-library">🧩 Node Library</a></li>
+            <li class="toc-item toc-item--2"><a href="#edge-library">🔗 Edge Library</a></li>
+            <li class="toc-item toc-item--2"><a href="#layout">🧠 Layout</a></li>
+            <li class="toc-item toc-item--2"><a href="#vision">👁️ Vision</a></li>
+            <li class="toc-item toc-item--2"><a href="#interaction-and-state">🎮 Interaction and State</a></li>
+            <li class="toc-item toc-item--2"><a href="#accessibility">♿ Accessibility</a></li>
+            <li class="toc-item toc-item--2"><a href="#zoom-depth-and-projection">🔍 Zoom, Depth, and Projection</a></li>
+            <li class="toc-item toc-item--2"><a href="#theming">🎨 Theming</a></li>
+            <li class="toc-item toc-item--2"><a href="#developer-experience">🛠️ Developer Experience</a></li>
+            <li class="toc-item toc-item--2"><a href="#plugins">🔌 Plugins</a></li>
+            <li class="toc-item toc-item--2"><a href="#testing-and-quality-gates">🧪 Testing and Quality Gates</a></li>
+            <li class="toc-item toc-item--2"><a href="#performance-design">⚡ Performance Design</a></li>
+            <li class="toc-item toc-item--2"><a href="#project-layout">🗂️ Project Layout</a></li>
+            <li class="toc-item toc-item--2"><a href="#documentation-map">📚 Documentation Map</a></li>
+            <li class="toc-item toc-item--2"><a href="#contributing-and-community">🤝 Contributing and Community</a></li>
+            <li class="toc-item toc-item--2"><a href="#long-term-vision">🔭 Long-Term Vision</a></li>
+            <li class="toc-item toc-item--2"><a href="#license">📄 License</a></li>
+          </ol>
+        </nav>
+      <a class="scroll-cue" href="#readme">Read the full README <span aria-hidden="true">↓</span></a>
     </section>
 
     <article class="prose" id="readme" aria-label="SpaceGraphJS README">
@@ -52,6 +98,7 @@
 
   <footer class="pagefoot">
     <a class="foot-link foot-prev" href="../project/senars12.html">← SeNARS</a>
+    <a class="foot-link foot-top" href="#main">Top ↑</a>
     <a class="foot-link foot-next" href="../project/sumonix.html">Sumonix →</a>
   </footer>
   <script>window.__README__ = {"mdUrl":"../readme/spacegraphjs7.md","rawBase":"https://github.com/autonull/spacegraphjs/raw/HEAD/","blobBase":"https://github.com/autonull/spacegraphjs/blob/HEAD/"};</script>

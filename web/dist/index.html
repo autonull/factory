@@ -3,13 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Project portfolio">
+  <meta name="description" content="Research systems that make computation legible: reasoning, verification, and interfaces that explain themselves.">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Projects">
-  <meta property="og:description" content="Project portfolio">
+  <meta property="og:title" content="Portfolio">
+  <meta property="og:description" content="Research systems that make computation legible: reasoning, verification, and interfaces that explain themselves.">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafafa">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0d0d">
-  <title>Projects</title>
+  <meta name="color-scheme" content="light dark">
+  <title>Portfolio</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%230066cc'/%3E%3Ctext x='50' y='70' font-size='58' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'%3EP%3C/text%3E%3C/svg%3E">
   <script>try{var t=localStorage.getItem('theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;}catch(e){}</script>
   <link rel="stylesheet" href="styles/tokens.css">
@@ -17,55 +18,97 @@
   <link rel="stylesheet" href="styles/main.css">
 </head>
 <body class="index-page">
-  <h1 class="visually-hidden">Projects</h1>
-  <div class="index-top">
+  <a class="skip-link" href="#projects">Skip to projects</a>
+  <header class="index-head">
+    <div class="index-brand">
+      <h1>Portfolio</h1>
+      <p class="index-lede">6 research systems that make computation legible — reasoning, verification, and interfaces that explain themselves.</p>
+    </div>
+    
     <button class="chrome-btn theme-toggle" type="button" data-theme-toggle aria-label="Toggle colour theme">
       <svg class="icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line></svg>
       <svg class="icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
-    </button></div>
-  <main class="index-grid" aria-label="Projects">
+    </button>
+  </header>
+  <main class="index-grid" id="projects" aria-label="Projects">
     
     <a class="card" href="project/computronium.html" style="view-transition-name: card-computronium;">
-      <span class="card-icon" aria-hidden="true">🧠</span>
-      <span class="card-num" aria-hidden="true">01</span>
+      <span class="card-head">
+        <span class="card-icon" aria-hidden="true">🧠</span>
+        <span class="card-num" aria-hidden="true">01</span>
+      </span>
       <span class="card-name">Computronium</span>
       <span class="card-tagline">Computronium is a composable laboratory for learning mechanisms. Watch algorithms battle it out under a neutral, pre-registered evaluation protocol.</span>
-      <span class="card-meta">Active · machine-learning · neuroscience · physics</span>
+      <span class="card-claim"><span class="card-flag card-flag--measured">Measured</span>6-axis composable ontology (Substrate×Geometry×StateDyn×Plasticity×Credit×Update)</span>
+      <span class="card-foot">
+        <span class="card-status">Active</span>
+        <span class="card-proof" title="Differentiators graded measured by evidence class">24/25 measured</span>
+      </span>
     </a>
     <a class="card" href="project/notention9.html" style="view-transition-name: card-notention9;">
-      <span class="card-icon" aria-hidden="true">🌐</span>
-      <span class="card-num" aria-hidden="true">02</span>
+      <span class="card-head">
+        <span class="card-icon" aria-hidden="true">🌐</span>
+        <span class="card-num" aria-hidden="true">02</span>
+      </span>
       <span class="card-name">Notention</span>
       <span class="card-tagline">Notention is a semantic matching network for free-form notes with structured intent.</span>
-      <span class="card-meta">Active · semantic-web · knowledge-management · nlp</span>
+      <span class="card-claim"><span class="card-flag card-flag--measured">Measured</span>Local-first PWA: works fully offline, no account required, journal never leaves disk by default</span>
+      <span class="card-foot">
+        <span class="card-status">Active</span>
+        <span class="card-proof" title="Differentiators graded measured by evidence class">25/27 measured</span>
+      </span>
     </a>
     <a class="card" href="project/senars12.html" style="view-transition-name: card-senars12;">
-      <span class="card-icon" aria-hidden="true">🧠</span>
-      <span class="card-num" aria-hidden="true">03</span>
+      <span class="card-head">
+        <span class="card-icon" aria-hidden="true">🧠</span>
+        <span class="card-num" aria-hidden="true">03</span>
+      </span>
       <span class="card-name">SeNARS</span>
       <span class="card-tagline">SeNARS is a bounded, event-sourced cognitive runtime designed for auditable, continuous operation. It provides a hardened execution kernel that synthesizes uncertain symbolic inference (Non-Axiomatic Logic), exact algebraic rewriting (MeTTa), and optional neural-assisted formalization into a unified, provenance-preserving state machine.</span>
-      <span class="card-meta">Active · ai · cognitive-systems · nlp</span>
+      <span class="card-claim"><span class="card-flag card-flag--measured">Measured</span>Epistemic firewall: type-level separation of Beliefs (NAL/MeTTa truth) vs Goals (teleological desire) — reward signals CANNOT mutate Truth.frequency/confidence</span>
+      <span class="card-foot">
+        <span class="card-status">Active</span>
+        <span class="card-proof" title="Differentiators graded measured by evidence class">16/19 measured</span>
+      </span>
     </a>
     <a class="card" href="project/spacegraphjs7.html" style="view-transition-name: card-spacegraphjs7;">
-      <span class="card-icon" aria-hidden="true">🎨</span>
-      <span class="card-num" aria-hidden="true">04</span>
+      <span class="card-head">
+        <span class="card-icon" aria-hidden="true">🎨</span>
+        <span class="card-num" aria-hidden="true">04</span>
+      </span>
       <span class="card-name">SpaceGraphJS</span>
       <span class="card-tagline">A zoomable user interface engine for spatial software. Render graphs in 2D or 3D, treat every object as a node, and let the interface verify its own visual quality.</span>
-      <span class="card-meta">Prototype · webgl · spatial-interface · graph-visualization</span>
+      <span class="card-claim"><span class="card-flag card-flag--measured">Measured</span>Framework-agnostic renderer contract (CONTRACT_VERSION=3) with 6 published packages — proven reusability (dashboard, OpenCode fork, second host)</span>
+      <span class="card-foot">
+        <span class="card-status">Prototype</span>
+        <span class="card-proof" title="Differentiators graded measured by evidence class">19/19 measured</span>
+      </span>
     </a>
     <a class="card" href="project/sumonix.html" style="view-transition-name: card-sumonix;">
-      <span class="card-icon" aria-hidden="true">❄️</span>
-      <span class="card-num" aria-hidden="true">05</span>
+      <span class="card-head">
+        <span class="card-icon" aria-hidden="true">❄️</span>
+        <span class="card-num" aria-hidden="true">05</span>
+      </span>
       <span class="card-name">Sumonix</span>
       <span class="card-tagline">Your configuration already declares the truth. sumonix makes it provable. Audit-grade reasoning over machines, packages, and organizations — every ground verdict carries a proof that a separate checker can re-run.</span>
-      <span class="card-meta">Active · nix · nixos · knowledge-graph</span>
+      <span class="card-claim"><span class="card-flag card-flag--measured">Measured</span>10-layer architecture: each layer independently verifiable, zero shared code between engine and proof checker</span>
+      <span class="card-foot">
+        <span class="card-status">Active</span>
+        <span class="card-proof" title="Differentiators graded measured by evidence class">11/13 measured</span>
+      </span>
     </a>
     <a class="card" href="project/trikeshed.html" style="view-transition-name: card-trikeshed;">
-      <span class="card-icon" aria-hidden="true">☕</span>
-      <span class="card-num" aria-hidden="true">06</span>
+      <span class="card-head">
+        <span class="card-icon" aria-hidden="true">☕</span>
+        <span class="card-num" aria-hidden="true">06</span>
+      </span>
       <span class="card-name">TrikeShed</span>
       <span class="card-tagline">Ontology integration: TrikeShed&#39;s SUMO workflows use the upstream Suggested Upper Merged Ontology (official repository). See SUMO attribution and terms for the pinned corpus and citation.</span>
-      <span class="card-meta">Prototype · kotlin · text-analysis · rte</span>
+      <span class="card-claim"><span class="card-flag card-flag--measured">Measured</span>Kotlin Multiplatform (JDK 25, GraalVM), Rete production-rule engine, content-addressed storage (WAL + copy-on-write B+tree)</span>
+      <span class="card-foot">
+        <span class="card-status">Prototype</span>
+        <span class="card-proof" title="Differentiators graded measured by evidence class">15/16 measured</span>
+      </span>
     </a>
   </main>
   <script src="js/theme.js"></script>

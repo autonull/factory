@@ -9,6 +9,7 @@
   <meta property="og:description" content="Notention is a semantic matching network for free-form notes with structured intent.">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafafa">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0d0d">
+  <meta name="color-scheme" content="light dark">
   <title>Notention</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%230066cc'/%3E%3Ctext x='50' y='70' font-size='58' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'%3EP%3C/text%3E%3C/svg%3E">
   <script>try{var t=localStorage.getItem('theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;}catch(e){}</script>
@@ -17,11 +18,13 @@
   <link rel="stylesheet" href="../styles/main.css">
 </head>
 <body class="project-page" data-prev="../project/computronium.html" data-next="../project/senars12.html">
-  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="progress" aria-hidden="true"></div>
+  <a class="skip-link" href="#readme">Skip to README</a>
 
   <div class="chrome">
-    <a class="chrome-btn back-btn" href="../index.html" aria-label="Back to all projects">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+    <a class="chrome-btn back-btn" href="../index.html" aria-label="All projects">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+      <span>All projects</span>
     </a>
     
     <button class="chrome-btn theme-toggle" type="button" data-theme-toggle aria-label="Toggle colour theme">
@@ -32,16 +35,48 @@
 
   <main id="main">
     <section class="hero" style="view-transition-name: card-notention9;" aria-label="Notention overview">
-      <p class="kicker"><span class="hero-emoji" aria-hidden="true">🌐</span><span aria-hidden="true">02</span> · Active</p>
-      <h1>Notention</h1>
-      <p class="tagline">Notention is a semantic matching network for free-form notes with structured intent.</p>
-      <ul class="chips" aria-label="Tags"><li class="chip">semantic-web</li><li class="chip">knowledge-management</li><li class="chip">nlp</li><li class="chip">automation</li><li class="chip">decentralized</li><li class="chip">nostr</li></ul>
-      <p class="hero-meta">Full README below · 14 sections · 391 lines</p>
-      <nav class="toc" id="toc" aria-label="Contents" hidden>
-        <h2 class="toc-title">Contents</h2>
-        <ol class="toc-list" id="toc-list"></ol>
-      </nav>
-      <a class="scroll-cue" href="#readme">Scroll to read <span aria-hidden="true">↓</span></a>
+      <div class="hero-grid">
+        <div class="hero-main">
+          <p class="kicker"><span class="hero-emoji" aria-hidden="true">🌐</span><span aria-hidden="true">02</span> · Active</p>
+          <h1>Notention</h1>
+          <p class="tagline">Notention is a semantic matching network for free-form notes with structured intent.</p>
+          <ul class="chips" aria-label="Tags"><li class="chip">semantic-web</li><li class="chip">knowledge-management</li><li class="chip">nlp</li><li class="chip">automation</li><li class="chip">decentralized</li><li class="chip">nostr</li></ul>
+        </div>
+        <aside class="hero-side" aria-label="Project details">
+          <div class="hero-facts">
+            <h2 class="side-title">Details</h2>
+            <ul class="facts">
+            <li><span class="fact-key">Source</span><a class="fact-val" href="https://github.com/autonull/notention9" target="_blank" rel="noopener" title="github.com/autonull/notention9">autonull/notention9 ↗</a></li>
+            <li><span class="fact-key">Updated</span><span class="fact-val"><time datetime="2026-12-08">8 Dec 2026</time></span></li>
+            <li><span class="fact-key">Stack</span><span class="fact-val">TypeScript · React · PWA · pnpm · Vite</span></li>
+            <li><span class="fact-key">Evidence</span><span class="fact-val">25 measured of 27 claims</span></li>
+            <li><span class="fact-key">Scope</span><span class="fact-val">14 sections · 391 lines</span></li>
+            <li><span class="fact-key">Markdown</span><a class="fact-val" href="../readme/notention9.md">Raw README ↗</a></li>
+            </ul>
+          </div>
+        </aside>
+      </div>
+      
+        <nav class="toc" aria-labelledby="toc-title">
+          <h2 class="toc-title" id="toc-title">On this page</h2>
+          <ol class="toc-list" id="toc-list">
+            <li class="toc-item toc-item--2"><a href="#a-look-inside">📸 A look inside</a></li>
+            <li class="toc-item toc-item--2"><a href="#why">🎯 Why?</a></li>
+            <li class="toc-item toc-item--2"><a href="#architecture">🧩 Architecture</a></li>
+            <li class="toc-item toc-item--2"><a href="#capabilities">✨ Capabilities</a></li>
+            <li class="toc-item toc-item--2"><a href="#system-design">🧱 System design</a></li>
+            <li class="toc-item toc-item--2"><a href="#status">🔍 Status</a></li>
+            <li class="toc-item toc-item--2"><a href="#privacy-trust-and-boundaries">🔐 Privacy, trust, and boundaries</a></li>
+            <li class="toc-item toc-item--2"><a href="#quick-start">🚀 Quick start</a></li>
+            <li class="toc-item toc-item--2"><a href="#library-usage">📚 Library usage</a></li>
+            <li class="toc-item toc-item--2"><a href="#extending-the-system">🛠️ Extending the system</a></li>
+            <li class="toc-item toc-item--2"><a href="#possibilities">🧭 Possibilities</a></li>
+            <li class="toc-item toc-item--2"><a href="#repository-map">🗺️ Repository map</a></li>
+            <li class="toc-item toc-item--2"><a href="#contributing">🤝 Contributing</a></li>
+            <li class="toc-item toc-item--2"><a href="#further-reading">📖 Further reading</a></li>
+          </ol>
+        </nav>
+      <a class="scroll-cue" href="#readme">Read the full README <span aria-hidden="true">↓</span></a>
     </section>
 
     <article class="prose" id="readme" aria-label="Notention README">
@@ -52,6 +87,7 @@
 
   <footer class="pagefoot">
     <a class="foot-link foot-prev" href="../project/computronium.html">← Computronium</a>
+    <a class="foot-link foot-top" href="#main">Top ↑</a>
     <a class="foot-link foot-next" href="../project/senars12.html">SeNARS →</a>
   </footer>
   <script>window.__README__ = {"mdUrl":"../readme/notention9.md","rawBase":"https://raw.githubusercontent.com/autonull/notention9/main/","blobBase":"https://github.com/autonull/notention9/blob/main/"};</script>

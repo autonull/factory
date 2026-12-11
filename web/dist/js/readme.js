@@ -1,6 +1,7 @@
 /* Load the copied README.md asset, render it below the hero slide with
-   marked, rewrite relative URLs to the upstream GitHub repo, assign
-   heading ids, and build the hero Contents list from its ## headings.
+   marked, rewrite relative URLs to the upstream GitHub repo, and wire the
+   prebuilt Contents list (stable ids, anchor links, scrollspy). The ToC is
+   generated at build time so it is visible before the README loads.
    Progressive enhancement: without JS the page links to the raw .md. */
 (function () {
   var cfg = window.__README__;
@@ -37,6 +38,7 @@
       var seen = new Set();
       el.querySelectorAll('h1, h2, h3, h4').forEach(function (h) {
         if (!h.id) h.id = slugify(h.textContent, seen);
+        else seen.add(h.id);
       });
 
       el.querySelectorAll('img').forEach(function (img) {
@@ -66,22 +68,49 @@
         wrap.appendChild(table);
       });
 
-      var toc = document.getElementById('toc');
-      var list = document.getElementById('toc-list');
-      var heads = el.querySelectorAll('h2');
-      var fallback = false;
-      if (!heads.length) { heads = el.querySelectorAll('h3'); fallback = true; }
-      if (toc && list && heads.length) {
-        heads.forEach(function (h) {
-          var li = document.createElement('li');
-          li.className = 'toc-item ' + (fallback ? 'toc-item--3 toc-item--plain' : 'toc-item--2');
-          var a = document.createElement('a');
-          a.href = '#' + h.id;
-          a.textContent = h.textContent.trim();
-          li.appendChild(a);
-          list.appendChild(li);
+      // The ToC is prebuilt; repair any anchor whose build id did not land.
+      var tocLinks = document.querySelectorAll('#toc-list a');
+      tocLinks.forEach(function (a) {
+        var id = (a.getAttribute('href') || '').replace(/^#/, '');
+        if (id && document.getElementById(id)) return;
+        var text = a.textContent.trim();
+        var match = null;
+        el.querySelectorAll('h2, h3').forEach(function (h) {
+          if (!match && h.textContent.trim() === text) match = h;
         });
-        toc.hidden = false;
+        if (match) a.setAttribute('href', '#' + match.id);
+      });
+
+      el.querySelectorAll('h2, h3').forEach(function (h) {
+        if (!h.id) return;
+        var a = document.createElement('a');
+        a.className = 'anchor';
+        a.href = '#' + h.id;
+        a.setAttribute('aria-label', 'Link to ' + h.textContent.trim());
+        a.textContent = '#';
+        h.appendChild(a);
+      });
+
+      var spy = [];
+      tocLinks.forEach(function (a) {
+        var id = (a.getAttribute('href') || '').replace(/^#/, '');
+        var h = id && document.getElementById(id);
+        if (h) spy.push({ a: a, h: h });
+      });
+      if (spy.length && 'IntersectionObserver' in window) {
+        var active = null;
+        var io = new IntersectionObserver(function (entries) {
+          var visible = entries.filter(function (e) { return e.isIntersecting; });
+          if (!visible.length) return;
+          visible.sort(function (a, b) { return a.boundingClientRect.top - b.boundingClientRect.top; });
+          var item = null;
+          spy.forEach(function (s) { if (!item && s.h === visible[0].target) item = s; });
+          if (!item || item.a === active) return;
+          if (active) active.removeAttribute('aria-current');
+          active = item.a;
+          active.setAttribute('aria-current', 'true');
+        }, { rootMargin: '-15% 0px -75% 0px' });
+        spy.forEach(function (s) { io.observe(s.h); });
       }
     })
     .catch(function () {

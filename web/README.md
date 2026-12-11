@@ -3,7 +3,15 @@
 Professional static site for showing the projects in `../projects/`.
 Each project's content page is its real repo README: `../repos/<slug>/README.md`,
 copied verbatim to `dist/readme/<slug>.md` and rendered dynamically in the
-browser below an informative first slide. No framework.
+browser below a compact first screen. No framework.
+
+The index is a single-screen card grid: six projects fit one viewport at
+common desktop sizes, with no page scroll. Each card gives the name, a
+one-line purpose, the top measured claim, maturity, and evidence ratio.
+Project pages open with a compact hero (title, tagline, tags), the full
+Contents list, and clickable details (source, updated, stack, evidence,
+related projects, raw README). The README transclusion starts directly
+below that hero.
 
 ## Update a project page
 
@@ -29,18 +37,21 @@ the README is fetched with `fetch()`, which browsers block on `file://`
 
 | Part | Source |
 |---|---|
-| Hero slide: emoji, name, `01 · Active` kicker | `data.json` + tag→emoji map in `src/build/index.js` |
+| Hero: emoji, name, `01 · Active` kicker | `data.json` + tag→emoji map in `src/build/index.js` |
 | Hero tagline | Repo README's opening paragraph (falls back to `data.json` description) |
-| Hero chips + `32 sections · 1,689 lines` | `data.json` tags; README stats counted at build |
-| Hero Contents list | Generated in the browser from the loaded README's `##` headings |
-| Article below the fold | Full repo README, fetched from `../readme/<slug>.md`, rendered with marked (`src/readme.js`) |
-| Index cards | Emoji + name + tagline + status/tags |
+| Hero chips | `data.json` tags |
+| Contents list | `##` headings, slugged and prebuilt at build time (`src/build/index.js`), repaired and scroll-spy'd in the browser (`src/readme.js`) |
+| Clickable details | GitHub source, update date, tech stack, evidence ratio, related portfolio projects, raw Markdown |
+| Article below the hero | Full repo README, fetched from `../readme/<slug>.md`, rendered with marked |
+| Index cards | Emoji, name, tagline, top measured claim, maturity, evidence ratio |
 
 Relative image/link URLs inside a README are rewritten at runtime to the
 upstream GitHub repo (raw URLs for images, blob URLs for links; images that
-404 upstream are hidden). Navigation: floating translucent back button,
-theme toggle, prev/next footer, `←/→` arrow keys. Print stylesheet renders
-the article. Without JavaScript, each page links to the raw Markdown asset.
+404 upstream are hidden). Navigation: floating back button, theme toggle,
+prev/next footer, `←/→` arrow keys, anchored section headings, and a
+reading-progress line. Print stylesheet renders the article. Without
+JavaScript, each page still shows the full Contents list and links to the
+raw Markdown asset.
 
 ## Notes / limits
 

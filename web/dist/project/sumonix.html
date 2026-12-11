@@ -9,6 +9,7 @@
   <meta property="og:description" content="Your configuration already declares the truth. sumonix makes it provable. Audit-grade reasoning over machines, packages, and organizations — every ground ver…">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafafa">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0d0d">
+  <meta name="color-scheme" content="light dark">
   <title>Sumonix</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%230066cc'/%3E%3Ctext x='50' y='70' font-size='58' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'%3EP%3C/text%3E%3C/svg%3E">
   <script>try{var t=localStorage.getItem('theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;}catch(e){}</script>
@@ -17,11 +18,13 @@
   <link rel="stylesheet" href="../styles/main.css">
 </head>
 <body class="project-page" data-prev="../project/spacegraphjs7.html" data-next="../project/trikeshed.html">
-  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="progress" aria-hidden="true"></div>
+  <a class="skip-link" href="#readme">Skip to README</a>
 
   <div class="chrome">
-    <a class="chrome-btn back-btn" href="../index.html" aria-label="Back to all projects">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+    <a class="chrome-btn back-btn" href="../index.html" aria-label="All projects">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+      <span>All projects</span>
     </a>
     
     <button class="chrome-btn theme-toggle" type="button" data-theme-toggle aria-label="Toggle colour theme">
@@ -32,16 +35,43 @@
 
   <main id="main">
     <section class="hero" style="view-transition-name: card-sumonix;" aria-label="Sumonix overview">
-      <p class="kicker"><span class="hero-emoji" aria-hidden="true">❄️</span><span aria-hidden="true">05</span> · Active</p>
-      <h1>Sumonix</h1>
-      <p class="tagline">Your configuration already declares the truth. sumonix makes it provable. Audit-grade reasoning over machines, packages, and organizations — every ground verdict carries a proof that a separate checker can re-run.</p>
-      <ul class="chips" aria-label="Tags"><li class="chip">nix</li><li class="chip">nixos</li><li class="chip">knowledge-graph</li><li class="chip">reasoning</li><li class="chip">datalog</li><li class="chip">sumo</li></ul>
-      <p class="hero-meta">Full README below · 9 sections · 1,276 lines</p>
-      <nav class="toc" id="toc" aria-label="Contents" hidden>
-        <h2 class="toc-title">Contents</h2>
-        <ol class="toc-list" id="toc-list"></ol>
-      </nav>
-      <a class="scroll-cue" href="#readme">Scroll to read <span aria-hidden="true">↓</span></a>
+      <div class="hero-grid">
+        <div class="hero-main">
+          <p class="kicker"><span class="hero-emoji" aria-hidden="true">❄️</span><span aria-hidden="true">05</span> · Active</p>
+          <h1>Sumonix</h1>
+          <p class="tagline">Your configuration already declares the truth. sumonix makes it provable. Audit-grade reasoning over machines, packages, and organizations — every ground verdict carries a proof that a separate checker can re-run.</p>
+          <ul class="chips" aria-label="Tags"><li class="chip">nix</li><li class="chip">nixos</li><li class="chip">knowledge-graph</li><li class="chip">reasoning</li><li class="chip">datalog</li><li class="chip">sumo</li></ul>
+        </div>
+        <aside class="hero-side" aria-label="Project details">
+          <div class="hero-facts">
+            <h2 class="side-title">Details</h2>
+            <ul class="facts">
+            <li><span class="fact-key">Source</span><a class="fact-val" href="https://github.com/autonull/sumonix" target="_blank" rel="noopener" title="github.com/autonull/sumonix">autonull/sumonix ↗</a></li>
+            <li><span class="fact-key">Updated</span><span class="fact-val"><time datetime="2026-12-08">8 Dec 2026</time></span></li>
+            <li><span class="fact-key">Stack</span><span class="fact-val">Nix · KIF · Shell · NixOS · nixpkgs</span></li>
+            <li><span class="fact-key">Evidence</span><span class="fact-val">11 measured of 13 claims</span></li>
+            <li><span class="fact-key">Scope</span><span class="fact-val">9 sections · 1,276 lines</span></li>
+            <li><span class="fact-key">Markdown</span><a class="fact-val" href="../readme/sumonix.md">Raw README ↗</a></li>
+            </ul>
+          </div>
+        </aside>
+      </div>
+      
+        <nav class="toc" aria-labelledby="toc-title">
+          <h2 class="toc-title" id="toc-title">On this page</h2>
+          <ol class="toc-list" id="toc-list">
+            <li class="toc-item toc-item--2"><a href="#what-it-is">What it is</a></li>
+            <li class="toc-item toc-item--2"><a href="#quick-start">Quick start</a></li>
+            <li class="toc-item toc-item--2"><a href="#the-demo">The demo</a></li>
+            <li class="toc-item toc-item--2"><a href="#status">Status</a></li>
+            <li class="toc-item toc-item--2"><a href="#architecture">Architecture</a></li>
+            <li class="toc-item toc-item--2"><a href="#cli-cheatsheet">CLI cheatsheet</a></li>
+            <li class="toc-item toc-item--2"><a href="#extending-sumonix">Extending sumonix</a></li>
+            <li class="toc-item toc-item--2"><a href="#operating-sumonix">Operating sumonix</a></li>
+            <li class="toc-item toc-item--2"><a href="#reference">Reference</a></li>
+          </ol>
+        </nav>
+      <a class="scroll-cue" href="#readme">Read the full README <span aria-hidden="true">↓</span></a>
     </section>
 
     <article class="prose" id="readme" aria-label="Sumonix README">
@@ -52,6 +82,7 @@
 
   <footer class="pagefoot">
     <a class="foot-link foot-prev" href="../project/spacegraphjs7.html">← SpaceGraphJS</a>
+    <a class="foot-link foot-top" href="#main">Top ↑</a>
     <a class="foot-link foot-next" href="../project/trikeshed.html">TrikeShed →</a>
   </footer>
   <script>window.__README__ = {"mdUrl":"../readme/sumonix.md","rawBase":"https://raw.githubusercontent.com/autonull/sumonix/master/","blobBase":"https://github.com/autonull/sumonix/blob/master/"};</script>

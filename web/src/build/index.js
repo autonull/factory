@@ -77,18 +77,35 @@ function plainText(md) {
     .trim();
 }
 
-/** Fence-aware scan of a repo README: H1 title, intro block, heading counts. */
+/** Stable heading slug — must match readme.js so prebuilt ToC anchors resolve. */
+function headingId(text, seen) {
+  let slug = String(text).toLowerCase()
+    .replace(/[^\p{L}\p{N} -]/gu, '')
+    .trim().replace(/\s+/g, '-').replace(/-+/g, '-');
+  if (!slug) slug = 'section';
+  let candidate = slug, n = 1;
+  while (seen.has(candidate)) candidate = slug + '-' + (n++);
+  seen.add(candidate);
+  return candidate;
+}
+
+/**
+ * Fence-aware scan of a repo README: H1 title, intro block, heading list,
+ * heading counts. Headings are slugged in document order (h1–h4) so the
+ * generated Contents list matches the ids readme.js assigns in the browser.
+ */
 function scanReadme(md) {
   const lines = md.split('\n');
   let inFence = false;
   let seenH1 = false;
   let intro = [];
   let introDone = false;
-  let h2Count = 0;
+  const headings = [];
   for (const line of lines) {
     if (/^\s*(```|~~~)/.test(line)) inFence = !inFence;
-    if (!inFence && /^##\s+/.test(line)) h2Count++;
     if (inFence) continue;
+    const hm = line.match(/^(#{1,4})\s+(.+?)\s*$/);
+    if (hm) headings.push({ level: hm[1].length, text: plainText(hm[2]) });
     if (!seenH1) {
       if (/^#\s+/.test(line)) seenH1 = true;
       continue;
@@ -100,7 +117,18 @@ function scanReadme(md) {
     if (/^!\[/.test(t) || /^<img\b/i.test(t) || /^<!--/.test(t)) continue; // skip badges/heroes/comments
     intro.push(line);
   }
-  return { introMd: intro.join('\n').trim(), h2Count, lineCount: lines.length };
+
+  const seen = new Set();
+  for (const h of headings) h.id = headingId(h.text, seen);
+  const h2 = headings.filter(h => h.level === 2);
+  const toc = h2.length ? h2 : headings.filter(h => h.level === 3);
+
+  return {
+    introMd: intro.join('\n').trim(),
+    toc,
+    h2Count: h2.length,
+    lineCount: lines.length,
+  };
 }
 
 /** Remove "## Agent Notes …" sections (fallback workspace READMEs only). */
@@ -138,6 +166,7 @@ function upstreamBases(slug, repoDir, md) {
         if (branch === 'HEAD') branch = 'main';
       } catch { /* keep main */ }
       return {
+        repoUrl: `https://github.com/${gh.owner}/${gh.repo}`,
         rawBase: `https://raw.githubusercontent.com/${gh.owner}/${gh.repo}/${branch}/`,
         blobBase: `https://github.com/${gh.owner}/${gh.repo}/blob/${branch}/`,
       };
@@ -153,6 +182,7 @@ function upstreamBases(slug, repoDir, md) {
   const best = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
   if (!best) return null;
   return {
+    repoUrl: `https://github.com/${best[0]}`,
     rawBase: `https://github.com/${best[0]}/raw/HEAD/`,
     blobBase: `https://github.com/${best[0]}/blob/HEAD/`,
   };
@@ -191,6 +221,10 @@ function loadProjects() {
       ? marked.parse(scan.introMd).replace(/^\s*<p>/, '').replace(/<\/p>\s*$/, '')
       : esc(taglinePlain);
 
+    const diff = Array.isArray(data.differentiators) ? data.differentiators : [];
+    const tech = data.techStack || {};
+    const lead = diff.find(d => d.evidenceClass === 'measured') || diff[0];
+
     projects.push({
       id: slug,
       name: data.name || slug,
@@ -202,9 +236,32 @@ function loadProjects() {
       assetMd,
       source,
       bases,
+      toc: scan.toc,
       sections: scan.h2Count,
       lines: scan.lineCount,
+      claims: diff.length,
+      measured: diff.filter(d => d.evidenceClass === 'measured').length,
+      leadClaim: lead?.claim || '',
+      leadEvidence: lead?.evidenceClass || '',
+      languages: Array.isArray(tech.languages) ? tech.languages : [],
+      frameworks: Array.isArray(tech.frameworks) ? tech.frameworks : [],
+      updated: data.updated || '',
+      githubUrl: bases?.repoUrl || null,
+      rel: {
+        on: Array.isArray(data.dependsOn) ? data.dependsOn : [],
+        by: Array.isArray(data.dependedBy) ? data.dependedBy : [],
+      },
     });
+  }
+
+  // Resolve cross-project relationships to links inside this portfolio.
+  const byId = new Map(projects.map(p => [p.id, p]));
+  for (const p of projects) {
+    const link = (ids, label) => ids
+      .map(id => byId.get(id))
+      .filter(t => t && t.id !== p.id)
+      .map(t => ({ label, target: t }));
+    p.related = [...link(p.rel.on, 'Built on'), ...link(p.rel.by, 'Used by')].slice(0, 4);
   }
   return projects;
 }
@@ -228,6 +285,7 @@ function head({ prefix, title, description }) {
   <meta property="og:description" content="${desc}">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafafa">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0d0d">
+  <meta name="color-scheme" content="light dark">
   <title>${esc(title)}</title>
   <link rel="icon" href="${FAVICON}">
   ${THEME_INIT}
@@ -239,22 +297,41 @@ function head({ prefix, title, description }) {
 
 const num = i => String(i + 1).padStart(2, '0');
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+const stripScheme = url => String(url).replace(/^https?:\/\//, '');
+const dateLabel = iso => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime())
+    ? iso
+    : new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(d);
+};
 
 function renderIndex(projects) {
   const cards = projects.map((p, i) => `
     <a class="card" href="project/${p.id}.html" style="view-transition-name: card-${p.id};">
-      <span class="card-icon" aria-hidden="true">${p.emoji}</span>
-      <span class="card-num" aria-hidden="true">${num(i)}</span>
+      <span class="card-head">
+        <span class="card-icon" aria-hidden="true">${p.emoji}</span>
+        <span class="card-num" aria-hidden="true">${num(i)}</span>
+      </span>
       <span class="card-name">${esc(p.name)}</span>
       <span class="card-tagline">${esc(p.taglinePlain)}</span>
-      <span class="card-meta">${esc([cap(p.maturity), ...p.tags.slice(0, 3)].filter(Boolean).join(' · '))}</span>
+      ${p.leadClaim ? `<span class="card-claim"><span class="card-flag card-flag--${esc(p.leadEvidence || 'asserted')}">${esc(cap(p.leadEvidence))}</span>${esc(p.leadClaim)}</span>` : ''}
+      <span class="card-foot">
+        <span class="card-status">${esc(cap(p.maturity))}</span>
+        ${p.claims ? `<span class="card-proof" title="Differentiators graded measured by evidence class">${p.measured}/${p.claims} measured</span>` : ''}
+      </span>
     </a>`).join('');
 
-  return `${head({ prefix: '', title: 'Projects', description: 'Project portfolio' })}
+  return `${head({ prefix: '', title: 'Portfolio', description: 'Research systems that make computation legible: reasoning, verification, and interfaces that explain themselves.' })}
 <body class="index-page">
-  <h1 class="visually-hidden">Projects</h1>
-  <div class="index-top">${themeToggle}</div>
-  <main class="index-grid" aria-label="Projects">
+  <a class="skip-link" href="#projects">Skip to projects</a>
+  <header class="index-head">
+    <div class="index-brand">
+      <h1>Portfolio</h1>
+      <p class="index-lede">${projects.length} research systems that make computation legible — reasoning, verification, and interfaces that explain themselves.</p>
+    </div>
+    ${themeToggle}
+  </header>
+  <main class="index-grid" id="projects" aria-label="Projects">
     ${cards}
   </main>
   <script src="js/theme.js"></script>
@@ -276,29 +353,58 @@ function renderProject(p, i, projects) {
     blobBase: p.bases?.blobBase || '',
   });
 
+  const tocHtml = p.toc.length ? `
+        <nav class="toc" aria-labelledby="toc-title">
+          <h2 class="toc-title" id="toc-title">On this page</h2>
+          <ol class="toc-list" id="toc-list">
+            ${p.toc.map(h => `<li class="toc-item toc-item--${h.level}"><a href="#${esc(h.id)}">${esc(h.text)}</a></li>`).join('\n            ')}
+          </ol>
+        </nav>` : '';
+
+  const stack = [...new Set([...p.languages, ...p.frameworks])].slice(0, 5);
+  const facts = [
+    p.githubUrl ? `<li><span class="fact-key">Source</span><a class="fact-val" href="${esc(p.githubUrl)}" target="_blank" rel="noopener" title="${esc(stripScheme(p.githubUrl))}">${esc(stripScheme(p.githubUrl).replace(/^github\.com\//, ''))} ↗</a></li>` : '',
+    p.updated ? `<li><span class="fact-key">Updated</span><span class="fact-val"><time datetime="${esc(p.updated)}">${esc(dateLabel(p.updated))}</time></span></li>` : '',
+    stack.length ? `<li><span class="fact-key">Stack</span><span class="fact-val">${esc(stack.join(' · '))}</span></li>` : '',
+    p.claims ? `<li><span class="fact-key">Evidence</span><span class="fact-val">${p.measured} measured of ${p.claims} claims</span></li>` : '',
+    p.sections ? `<li><span class="fact-key">Scope</span><span class="fact-val">${p.sections} sections · ${p.lines.toLocaleString('en-GB')} lines</span></li>` : '',
+    ...p.related.map(r => `<li><span class="fact-key">${esc(r.label)}</span><a class="fact-val" href="../project/${r.target.id}.html">${esc(r.target.name)}</a></li>`),
+    `<li><span class="fact-key">Markdown</span><a class="fact-val" href="../readme/${p.id}.md">Raw README ↗</a></li>`,
+  ].filter(Boolean).join('\n            ');
+
   return `${head({ prefix: '../', title: p.name, description: p.taglinePlain })}
 <body class="project-page" data-prev="${prev ? `../project/${prev.id}.html` : ''}" data-next="${next ? `../project/${next.id}.html` : ''}">
-  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="progress" aria-hidden="true"></div>
+  <a class="skip-link" href="#readme">Skip to README</a>
 
   <div class="chrome">
-    <a class="chrome-btn back-btn" href="../index.html" aria-label="Back to all projects">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+    <a class="chrome-btn back-btn" href="../index.html" aria-label="All projects">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+      <span>All projects</span>
     </a>
     ${themeToggle}
   </div>
 
   <main id="main">
     <section class="hero" style="view-transition-name: card-${p.id};" aria-label="${esc(p.name)} overview">
-      <p class="kicker"><span class="hero-emoji" aria-hidden="true">${p.emoji}</span><span aria-hidden="true">${num(i)}</span>${p.maturity ? ` · ${esc(cap(p.maturity))}` : ''}</p>
-      <h1>${esc(p.name)}</h1>
-      <p class="tagline">${p.taglineHtml}</p>
-      ${tags ? `<ul class="chips" aria-label="Tags">${tags}</ul>` : ''}
-      <p class="hero-meta">Full README below${p.sections ? ` · ${p.sections} sections` : ''}${p.lines ? ` · ${p.lines.toLocaleString('en-GB')} lines` : ''}</p>
-      <nav class="toc" id="toc" aria-label="Contents" hidden>
-        <h2 class="toc-title">Contents</h2>
-        <ol class="toc-list" id="toc-list"></ol>
-      </nav>
-      <a class="scroll-cue" href="#readme">Scroll to read <span aria-hidden="true">↓</span></a>
+      <div class="hero-grid">
+        <div class="hero-main">
+          <p class="kicker"><span class="hero-emoji" aria-hidden="true">${p.emoji}</span><span aria-hidden="true">${num(i)}</span>${p.maturity ? ` · ${esc(cap(p.maturity))}` : ''}</p>
+          <h1>${esc(p.name)}</h1>
+          <p class="tagline">${p.taglineHtml}</p>
+          ${tags ? `<ul class="chips" aria-label="Tags">${tags}</ul>` : ''}
+        </div>
+        <aside class="hero-side" aria-label="Project details">
+          <div class="hero-facts">
+            <h2 class="side-title">Details</h2>
+            <ul class="facts">
+            ${facts}
+            </ul>
+          </div>
+        </aside>
+      </div>
+      ${tocHtml}
+      <a class="scroll-cue" href="#readme">Read the full README <span aria-hidden="true">↓</span></a>
     </section>
 
     <article class="prose" id="readme" aria-label="${esc(p.name)} README">
@@ -309,6 +415,7 @@ function renderProject(p, i, projects) {
 
   <footer class="pagefoot">
     ${footLink(prev, prev ? `← ${esc(prev.name)}` : '← Previous', 'foot-prev')}
+    <a class="foot-link foot-top" href="#main">Top ↑</a>
     ${footLink(next, next ? `${esc(next.name)} →` : 'Next →', 'foot-next')}
   </footer>
   <script>window.__README__ = ${config};</script>
