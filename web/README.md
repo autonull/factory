@@ -6,12 +6,10 @@ copied verbatim to `dist/readme/<slug>.md` and rendered dynamically in the
 browser below a compact first screen. No framework.
 
 The index is a single-screen card grid: six projects fit one viewport at
-common desktop sizes, with no page scroll. Each card gives the name, a
-one-line purpose, the top measured claim, maturity, and evidence ratio.
-Project pages open with a compact hero (title, tagline, tags), the full
-Contents list, and clickable details (source, updated, stack, evidence,
-related projects, raw README). The README transclusion starts directly
-below that hero.
+common desktop sizes, with no page scroll. Each card gives the emoji,
+number, name, and one-line purpose. Project pages open with a compact hero
+(title, tagline) and the full Contents list. The README transclusion
+starts directly below that.
 
 ## Update a project page
 
@@ -37,13 +35,11 @@ the README is fetched with `fetch()`, which browsers block on `file://`
 
 | Part | Source |
 |---|---|
-| Hero: emoji, name, `01 · Active` kicker | `data.json` + tag→emoji map in `src/build/index.js` |
+| Hero: emoji, name, `01` kicker | `data.json` + tag→emoji map in `src/build/index.js` |
 | Hero tagline | Repo README's opening paragraph (falls back to `data.json` description) |
-| Hero chips | `data.json` tags |
 | Contents list | `##` headings, slugged and prebuilt at build time (`src/build/index.js`), repaired and scroll-spy'd in the browser (`src/readme.js`) |
-| Clickable details | GitHub source, update date, tech stack, evidence ratio, related portfolio projects, raw Markdown |
 | Article below the hero | Full repo README, fetched from `../readme/<slug>.md`, rendered with marked |
-| Index cards | Emoji, name, tagline, top measured claim, maturity, evidence ratio |
+| Index cards | Emoji, number, name, tagline |
 
 Relative image/link URLs inside a README are rewritten at runtime to the
 upstream GitHub repo (raw URLs for images, blob URLs for links; images that

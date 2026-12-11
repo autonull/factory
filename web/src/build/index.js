@@ -30,7 +30,6 @@ const DIST = join(WEB, 'dist');
 const PUBLIC = join(WEB, 'public');
 
 const EXCLUDE_MATURITY = ['archived']; // opencode-spacegraph excluded
-const MAX_TAGS = 6;
 
 const marked = new Marked({ gfm: true, breaks: false });
 
@@ -166,7 +165,6 @@ function upstreamBases(slug, repoDir, md) {
         if (branch === 'HEAD') branch = 'main';
       } catch { /* keep main */ }
       return {
-        repoUrl: `https://github.com/${gh.owner}/${gh.repo}`,
         rawBase: `https://raw.githubusercontent.com/${gh.owner}/${gh.repo}/${branch}/`,
         blobBase: `https://github.com/${gh.owner}/${gh.repo}/blob/${branch}/`,
       };
@@ -182,7 +180,6 @@ function upstreamBases(slug, repoDir, md) {
   const best = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
   if (!best) return null;
   return {
-    repoUrl: `https://github.com/${best[0]}`,
     rawBase: `https://github.com/${best[0]}/raw/HEAD/`,
     blobBase: `https://github.com/${best[0]}/blob/HEAD/`,
   };
@@ -221,15 +218,9 @@ function loadProjects() {
       ? marked.parse(scan.introMd).replace(/^\s*<p>/, '').replace(/<\/p>\s*$/, '')
       : esc(taglinePlain);
 
-    const diff = Array.isArray(data.differentiators) ? data.differentiators : [];
-    const tech = data.techStack || {};
-    const lead = diff.find(d => d.evidenceClass === 'measured') || diff[0];
-
     projects.push({
       id: slug,
       name: data.name || slug,
-      maturity: data.maturity || '',
-      tags: Array.isArray(data.tags) ? data.tags : [],
       emoji: primaryEmoji(data.tags),
       taglinePlain,
       taglineHtml,
@@ -239,29 +230,7 @@ function loadProjects() {
       toc: scan.toc,
       sections: scan.h2Count,
       lines: scan.lineCount,
-      claims: diff.length,
-      measured: diff.filter(d => d.evidenceClass === 'measured').length,
-      leadClaim: lead?.claim || '',
-      leadEvidence: lead?.evidenceClass || '',
-      languages: Array.isArray(tech.languages) ? tech.languages : [],
-      frameworks: Array.isArray(tech.frameworks) ? tech.frameworks : [],
-      updated: data.updated || '',
-      githubUrl: bases?.repoUrl || null,
-      rel: {
-        on: Array.isArray(data.dependsOn) ? data.dependsOn : [],
-        by: Array.isArray(data.dependedBy) ? data.dependedBy : [],
-      },
     });
-  }
-
-  // Resolve cross-project relationships to links inside this portfolio.
-  const byId = new Map(projects.map(p => [p.id, p]));
-  for (const p of projects) {
-    const link = (ids, label) => ids
-      .map(id => byId.get(id))
-      .filter(t => t && t.id !== p.id)
-      .map(t => ({ label, target: t }));
-    p.related = [...link(p.rel.on, 'Built on'), ...link(p.rel.by, 'Used by')].slice(0, 4);
   }
   return projects;
 }
@@ -296,14 +265,6 @@ function head({ prefix, title, description }) {
 }
 
 const num = i => String(i + 1).padStart(2, '0');
-const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
-const stripScheme = url => String(url).replace(/^https?:\/\//, '');
-const dateLabel = iso => {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime())
-    ? iso
-    : new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(d);
-};
 
 function renderIndex(projects) {
   const cards = projects.map((p, i) => `
@@ -314,23 +275,12 @@ function renderIndex(projects) {
       </span>
       <span class="card-name">${esc(p.name)}</span>
       <span class="card-tagline">${esc(p.taglinePlain)}</span>
-      ${p.leadClaim ? `<span class="card-claim"><span class="card-flag card-flag--${esc(p.leadEvidence || 'asserted')}">${esc(cap(p.leadEvidence))}</span>${esc(p.leadClaim)}</span>` : ''}
-      <span class="card-foot">
-        <span class="card-status">${esc(cap(p.maturity))}</span>
-        ${p.claims ? `<span class="card-proof" title="Differentiators graded measured by evidence class">${p.measured}/${p.claims} measured</span>` : ''}
-      </span>
     </a>`).join('');
 
-  return `${head({ prefix: '', title: 'Portfolio', description: 'Research systems that make computation legible: reasoning, verification, and interfaces that explain themselves.' })}
+  return `${head({ prefix: '', title: '', description: '' })}
 <body class="index-page">
   <a class="skip-link" href="#projects">Skip to projects</a>
-  <header class="index-head">
-    <div class="index-brand">
-      <h1>Portfolio</h1>
-      <p class="index-lede">${projects.length} research systems that make computation legible — reasoning, verification, and interfaces that explain themselves.</p>
-    </div>
-    ${themeToggle}
-  </header>
+  <div class="index-top">${themeToggle}</div>
   <main class="index-grid" id="projects" aria-label="Projects">
     ${cards}
   </main>
@@ -342,8 +292,6 @@ function renderIndex(projects) {
 function renderProject(p, i, projects) {
   const prev = projects[i - 1];
   const next = projects[i + 1];
-  const tags = p.tags.slice(0, MAX_TAGS)
-    .map(t => `<li class="chip">${esc(t)}</li>`).join('');
   const footLink = (target, label, cls) => target
     ? `<a class="foot-link ${cls}" href="../project/${target.id}.html">${label}</a>`
     : `<span class="foot-link ${cls} is-disabled" aria-hidden="true">${label}</span>`;
@@ -354,23 +302,11 @@ function renderProject(p, i, projects) {
   });
 
   const tocHtml = p.toc.length ? `
-        <nav class="toc" aria-labelledby="toc-title">
-          <h2 class="toc-title" id="toc-title">On this page</h2>
-          <ol class="toc-list" id="toc-list">
-            ${p.toc.map(h => `<li class="toc-item toc-item--${h.level}"><a href="#${esc(h.id)}">${esc(h.text)}</a></li>`).join('\n            ')}
-          </ol>
-        </nav>` : '';
-
-  const stack = [...new Set([...p.languages, ...p.frameworks])].slice(0, 5);
-  const facts = [
-    p.githubUrl ? `<li><span class="fact-key">Source</span><a class="fact-val" href="${esc(p.githubUrl)}" target="_blank" rel="noopener" title="${esc(stripScheme(p.githubUrl))}">${esc(stripScheme(p.githubUrl).replace(/^github\.com\//, ''))} ↗</a></li>` : '',
-    p.updated ? `<li><span class="fact-key">Updated</span><span class="fact-val"><time datetime="${esc(p.updated)}">${esc(dateLabel(p.updated))}</time></span></li>` : '',
-    stack.length ? `<li><span class="fact-key">Stack</span><span class="fact-val">${esc(stack.join(' · '))}</span></li>` : '',
-    p.claims ? `<li><span class="fact-key">Evidence</span><span class="fact-val">${p.measured} measured of ${p.claims} claims</span></li>` : '',
-    p.sections ? `<li><span class="fact-key">Scope</span><span class="fact-val">${p.sections} sections · ${p.lines.toLocaleString('en-GB')} lines</span></li>` : '',
-    ...p.related.map(r => `<li><span class="fact-key">${esc(r.label)}</span><a class="fact-val" href="../project/${r.target.id}.html">${esc(r.target.name)}</a></li>`),
-    `<li><span class="fact-key">Markdown</span><a class="fact-val" href="../readme/${p.id}.md">Raw README ↗</a></li>`,
-  ].filter(Boolean).join('\n            ');
+      <nav class="toc" aria-label="Contents">
+        <ol class="toc-list" id="toc-list">
+          ${p.toc.map(h => `<li class="toc-item toc-item--${h.level}"><a href="#${esc(h.id)}">${esc(h.text)}</a></li>`).join('\n          ')}
+        </ol>
+      </nav>` : '';
 
   return `${head({ prefix: '../', title: p.name, description: p.taglinePlain })}
 <body class="project-page" data-prev="${prev ? `../project/${prev.id}.html` : ''}" data-next="${next ? `../project/${next.id}.html` : ''}">
@@ -378,31 +314,17 @@ function renderProject(p, i, projects) {
   <a class="skip-link" href="#readme">Skip to README</a>
 
   <div class="chrome">
-    <a class="chrome-btn back-btn" href="../index.html" aria-label="All projects">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
-      <span>All projects</span>
+    <a class="chrome-btn back-btn" href="../index.html" aria-label="Back to all projects">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
     </a>
     ${themeToggle}
   </div>
 
   <main id="main">
     <section class="hero" style="view-transition-name: card-${p.id};" aria-label="${esc(p.name)} overview">
-      <div class="hero-grid">
-        <div class="hero-main">
-          <p class="kicker"><span class="hero-emoji" aria-hidden="true">${p.emoji}</span><span aria-hidden="true">${num(i)}</span>${p.maturity ? ` · ${esc(cap(p.maturity))}` : ''}</p>
-          <h1>${esc(p.name)}</h1>
-          <p class="tagline">${p.taglineHtml}</p>
-          ${tags ? `<ul class="chips" aria-label="Tags">${tags}</ul>` : ''}
-        </div>
-        <aside class="hero-side" aria-label="Project details">
-          <div class="hero-facts">
-            <h2 class="side-title">Details</h2>
-            <ul class="facts">
-            ${facts}
-            </ul>
-          </div>
-        </aside>
-      </div>
+      <p class="kicker"><span class="hero-emoji" aria-hidden="true">${p.emoji}</span><span aria-hidden="true">${num(i)}</span></p>
+      <h1>${esc(p.name)}</h1>
+      <p class="tagline">${p.taglineHtml}</p>
       ${tocHtml}
       <a class="scroll-cue" href="#readme">Read the full README <span aria-hidden="true">↓</span></a>
     </section>
