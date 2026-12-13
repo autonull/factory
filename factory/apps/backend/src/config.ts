@@ -1,0 +1,44 @@
+import { existsSync, mkdirSync } from 'node:fs';
+import { dirname, isAbsolute, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { z } from 'zod';
+
+export const factoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+const envFile = resolve(factoryRoot, '.env');
+if (existsSync(envFile)) process.loadEnvFile(envFile);
+
+const envSchema = z.object({
+  HOST: z.string().default('127.0.0.1'),
+  PORT: z.coerce.number().int().positive().default(8091),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
+  DB_PATH: z.string().default('./data/factory.db'),
+  OPENCODE_BIN: z.string().default('opencode'),
+  PROMPT_MODE: z.enum(['argv', 'stdin']).default('argv'),
+  FACTORY_MODELS: z.string().default('kilo/~deepseek/deepseek-v4-flash-latest'),
+  FACTORY_MODEL_CONCURRENCY: z.coerce.number().int().positive().default(1),
+  WS_TOKEN: z.string().optional(),
+  EVENT_RETENTION_DAYS: z.coerce.number().int().positive().default(14),
+  MAX_EVENTS_PER_PROJECT: z.coerce.number().int().positive().default(100_000),
+});
+
+export const env = envSchema.parse(process.env);
+
+export const paths = {
+  root: factoryRoot,
+  db: isAbsolute(env.DB_PATH) ? env.DB_PATH : resolve(factoryRoot, env.DB_PATH),
+  drizzle: resolve(factoryRoot, 'apps/backend/drizzle'),
+  logs: resolve(factoryRoot, 'data/logs'),
+  dashboardDist: resolve(factoryRoot, 'apps/dashboard/dist'),
+};
+
+mkdirSync(dirname(paths.db), { recursive: true });
+mkdirSync(paths.logs, { recursive: true });
+
+export const modelSeeds = env.FACTORY_MODELS.split(',')
+  .map((value) => value.trim())
+  .filter(Boolean)
+  .map((identifier) => ({
+    providerName: identifier.includes('/') ? identifier.slice(0, identifier.indexOf('/')) : 'opencode',
+    identifier,
+    displayName: identifier.slice(identifier.lastIndexOf('/') + 1),
+  }));

@@ -3,8 +3,59 @@
 **Focus:** fastest path to a working autonomous loop, with an interactive WebSocket control plane, a flexible hybrid schema, and explicit deferral of non-critical work.
 
 **Derived from:** `TODO.factory.md` (specification v1.0)\
-**Repo constraints:** Node 26, npm, existing `dashboard/` (3D portfolio viz) and `web/` (static site)\
-**Status:** Implementation blueprint
+**Repo constraints:** Node 26, pnpm, existing `dashboard/` (3D portfolio viz) and `web/` (static site)\
+**Status:** Milestone A complete; Milestone B next
+
+---
+
+## Implementation progress (2026-12-13)
+
+### A — Walking skeleton — COMPLETE
+
+- [x] `factory/` workspace with pnpm, backend, dashboard, shared types.
+- [x] 10-table Drizzle schema, generated migration, WAL/FK/busy-timeout.
+- [x] Project registration/inspection: absolute git work tree, language, package manager, suites, TODO files, remote, branch.
+- [x] Queue and task CRUD, reorder, retry, skip.
+- [x] Transition table and reconciler: `idle → selecting → preparing → executing → checking → committing → advancing`.
+- [x] CLI adapter (`opencode run`, argv/stdin), allowlisted env, process-group kill, timeout.
+- [x] Continue prompt with `{{var}}` override, completion marker/checkbox detection.
+- [x] Commit association: base/head SHAs, policy checks, intervention on missing commit.
+- [x] Append-only `events` log, WebSocket hello/replay/subscribe/command RPC, heartbeats, backpressure.
+- [x] Recovery: orphan PID kill, stale executions `crashed`, transient projects `idle`, slot recomputation.
+- [x] REST snapshot, projects, tasks, executions, models, interventions, maintenance, commits.
+- [x] Minimal dashboard: Overview, Project (queue/executions/commits/verification tabs, live output), Models.
+- [x] Tests: 9 passing — unit, walking-skeleton orchestration, selector/recovery/events.
+- [x] Verified: `pnpm exec tsc`, dashboard build, HTTP `/`, SPA fallback, WS `hello`.
+
+**Deviations (intentional, documented):**
+
+| Area | Plan | Current | Follow-up |
+|------|------|---------|-----------|
+| Dashboard styling | Tailwind 3 | Plain CSS | Add Tailwind only if UI work needs it |
+| Review | `disabled`/`always` | Handler passes through; no review execution | Milestone D |
+| Verification | detect/run/hash/gate | `POST /verification/run` returns 501; handler passes through | Milestone C |
+| Maintenance | `on_idle` scheduler | CRUD only; no scheduler and no task creation | Milestone D |
+| `factory_managed` commit timing | after verification | after completion (A has no verification) | Revisit in C/D |
+| Model discovery | best-effort later | 501; manual add + `FACTORY_MODELS` seed | Milestone E |
+| Retention | daily prune | not wired | Milestone E |
+
+**Remaining work (ordered):**
+
+1. **B — Reliability**: start/pause/resume/stop commands are wired; next add failover tests across provider outage, concurrency leaks, duplicate-start guard, and overnight restart simulation.
+2. **C — Verification**: detector suites are already inspected; implement `verification_runs` runner, input hash, reuse, summary, gate, and the Verification tab.
+3. **D — Review/maintenance**: review execution with `STATUS: approved|changes_requested`; `on_idle` maintenance task creation; `factory_managed` commit after verification.
+4. **E — Hardening**: retention pruning, WS output drop/close tests, dashboard settings, model discovery, overnight scenario G.
+5. **UI**: decide whether to add Tailwind or keep plain CSS; add settings modal only when a real setting is exposed.
+
+**Known gaps to close before B acceptance:**
+
+- No test yet for a provider outage during an active execution.
+- `project.pause` bypasses the transition table by writing `paused` directly; keep or replace with a guarded human-control transition.
+- Watchdog timeout is checked only while the reconciler polls; a long tick delay can exceed it.
+- `maintenance_jobs` has no prompt builder path yet.
+- `factory_managed` dirty-tree check runs only in `preparing`, not before every execution resume.
+
+---
 
 ---
 
@@ -1665,7 +1716,7 @@ function applyEvent(qc: QueryClient, live: LiveStore, msg: WsServerMessage & { k
 
 `dashboard/` is a 3D portfolio viz with a different domain. v3 retires its operational role:
 
-1. Build the new dashboard; add `npm run factory` alongside the existing `npm start`.
+1. Build the new dashboard; add `pnpm factory` alongside the existing `npm start`.
 2. Switch `npm start` to the factory in one commit; document the one-line revert.
 3. `git mv dashboard archive/dashboard-3d/` (history preserved) and record it in `STRATEGY.md`.
 4. Keep `web/` untouched.
@@ -1747,7 +1798,7 @@ The UI is under active development. Tests must not lock down markup, CSS, copy, 
 - `tests/unit/*.test.ts` for pure functions.
 - `tests/ui/*.test.tsx` opt-in (`UI_TESTS=1`), Testing Library, roles/labels, no snapshots.
 - `waitForState(projectId, state)` and `waitFor(predicate)` poll the DB with a 5 s timeout.
-- Manual: `npm run factory`, scratch repo, two TODOs, watch the dashboard. This is the primary acceptance signal while the UI is in flux.
+- Manual: `pnpm factory`, scratch repo, two TODOs, watch the dashboard. This is the primary acceptance signal while the UI is in flux.
 
 ### 11.5 Test budget
 
@@ -1758,7 +1809,7 @@ The UI is under active development. Tests must not lock down markup, CSS, copy, 
 
 ## 12. Milestones (5, vertical slice first)
 
-### A — Walking skeleton (week 1)
+### A — Walking skeleton (week 1) — DONE (2026-12-13)
 
 - 10-table schema, migrations, shared types.
 - Project registration/inspection + task queue.
@@ -1793,7 +1844,7 @@ The UI is under active development. Tests must not lock down markup, CSS, copy, 
 - Retention, security, audit via events, all tabs/controls, overnight simulation.
 - **Acceptance:** scenario G + all scenarios.
 
-Each milestone ends with a runnable `npm run factory`, green `npm run factory:test`, and a commit.
+Each milestone ends with a runnable `pnpm factory`, green `pnpm factory:test`, and a commit.
 
 **Acceptance is functional, not pixel-level:** verify state transitions, queue advancement, failover, verification reuse, and recovery through the API/DB/WS. UI checks are manual or opt-in smoke tests; do not encode layout or copy into acceptance.
 
@@ -1818,19 +1869,21 @@ Each milestone ends with a runnable `npm run factory`, green `npm run factory:te
 
 ## 14. Immediate Next Steps
 
-1. Create `factory/` with npm workspaces; add `@factory/shared`.
-2. Implement the 10-table schema, migration, and seed (`settings.schemaVersion=3`, `features`).
-3. Implement `eventLog`, WS hub/handler, and the snapshot endpoint.
-4. Implement registration/inspection and task CRUD.
-5. Implement the transition table, reconciler, and `idle/selecting/preparing/executing/checking/advancing`.
-6. Wire the CLI adapter and continue prompt; pass scenario A.
-7. Add the minimal dashboard (snapshot + WS) and verify interactivity.
+1. [x] Create `factory/` with pnpm workspaces; add `@factory/shared`.
+2. [x] Implement the 10-table schema, migration, and seed (`settings.schemaVersion=3`, `features`).
+3. [x] Implement `eventLog`, WS hub/handler, and the snapshot endpoint.
+4. [x] Implement registration/inspection and task CRUD.
+5. [x] Implement the transition table, reconciler, and `idle/selecting/preparing/executing/checking/advancing`.
+6. [x] Wire the CLI adapter and continue prompt; pass scenario A.
+7. [x] Add the minimal dashboard (snapshot + WS) and verify interactivity.
+
+**A status:** complete. Scenario A passes with the scripted adapter (`tests/orchestration.test.ts`). Next: Milestone B.
 
 Start:
 
 ```bash
 cd /home/me/bizagent
 mkdir -p factory/apps/backend factory/apps/dashboard factory/packages/shared
-cd factory && npm init -y
+cd factory && pnpm init
 # add workspaces and dependencies, then implement Phase A
 ```

@@ -1,0 +1,51 @@
+import { and, desc, eq, sql } from 'drizzle-orm';
+import type { Execution, Project, Task, TaskMeta } from '@factory/shared';
+import { db } from './client';
+import * as t from './schema';
+
+export function loadProject(id: string): Project | undefined {
+  return db.select().from(t.projects).where(eq(t.projects.id, id)).get() as Project | undefined;
+}
+
+export function loadTask(id: string | null | undefined): Task | undefined {
+  if (!id) return undefined;
+  return db.select().from(t.tasks).where(eq(t.tasks.id, id)).get() as Task | undefined;
+}
+
+export function loadExecution(id: string | null | undefined): Execution | undefined {
+  if (!id) return undefined;
+  return db.select().from(t.executions).where(eq(t.executions.id, id)).get() as Execution | undefined;
+}
+
+export function loadModel(id: string) {
+  return db.select().from(t.models).where(eq(t.models.id, id)).get();
+}
+
+export function findActiveExecution(projectId: string): Execution | undefined {
+  return db.select().from(t.executions)
+    .where(and(
+      eq(t.executions.projectId, projectId),
+      sql`${t.executions.status} in ('starting','running')`,
+    ))
+    .get() as Execution | undefined;
+}
+
+export function latestContinueExecution(projectId: string, taskId?: string | null): Execution | undefined {
+  return db.select().from(t.executions)
+    .where(and(
+      eq(t.executions.projectId, projectId),
+      taskId ? eq(t.executions.taskId, taskId) : sql`1 = 1`,
+      eq(t.executions.template, 'continue'),
+    ))
+    .orderBy(desc(t.executions.startedAt))
+    .get() as Execution | undefined;
+}
+
+export function patchTaskMeta(taskId: string, patch: Partial<TaskMeta>) {
+  const task = loadTask(taskId);
+  if (!task) return;
+  db.update(t.tasks)
+    .set({ meta: { ...task.meta, ...patch }, updatedAt: new Date() })
+    .where(eq(t.tasks.id, taskId))
+    .run();
+}

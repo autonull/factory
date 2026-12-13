@@ -1,0 +1,371 @@
+import { existsSync } from 'node:fs';
+import { isAbsolute, resolve } from 'node:path';
+import { and, asc, eq, sql } from 'drizzle-orm';
+import { ulid } from 'ulid';
+import type {
+  Execution, Project, Task, TaskStatus,
+} from '@factory/shared';
+import { db } from '../db/client';
+import * as t from '../db/schema';
+import {
+  findActiveExecution, latestContinueExecution, loadExecution, loadProject,
+  loadTask, patchTaskMeta,
+} from '../db/queries';
+import { eventLog } from '../events/log';
+import { executions } from '../executions/service';
+import { associateCommits } from '../git/associate';
+import { headSha, statusPorcelain } from '../git/ops';
+import { selector } from '../models/selector';
+import { detectCompletion } from './completion';
+import { transition } from './transitions';
+
+type Work = { taskId: string; kind: 'todo' | 'maintenance' };
+
+export async function onIdle(project: Project) {
+  const work = selectNextWork(project);
+  if (!work) return transition(project.id, 'idle', 'finished');
+  setCurrentTask(project.id, work.taskId);
+  transition(project.id, 'idle', 'selecting');
+}
+
+export async function onSelecting(project: Project) {
+  const task = loadTask(project.currentTaskId);
+  const work = task && ['pending', 'active', 'checking', 'reviewing', 'verifying'].includes(task.status)
+    ? { taskId: task.id, kind: task.kind }
+    : selectNextWork(project);
+  if (!work) {
+    clearCurrent(project);
+    return transition(project.id, 'selecting', 'finished');
+  }
+  if (project.currentTaskId !== work.taskId) setCurrentTask(project.id, work.taskId);
+  transition(project.id, 'selecting', 'preparing');
+}
+
+export async function onPreparing(project: Project) {
+  const active = findActiveExecution(project.id);
+  if (active) {
+    setCurrentExecution(project.id, active.id);
+    return transition(project.id, 'preparing', 'executing');
+  }
+
+  const task = loadTask(project.currentTaskId);
+  if (!task || !['pending', 'active', 'checking', 'reviewing', 'verifying'].includes(task.status)) {
+    clearCurrent(project);
+    return transition(project.id, 'preparing', 'selecting');
+  }
+
+  if (task.kind === 'todo' && !existsSync(resolveTaskPath(project, task))) {
+    await blockTask(project, task.id, 'todo_missing');
+    return transition(project.id, 'preparing', 'blocked');
+  }
+  if (task.continuationCount >= project.config.maxContinuations
+      || task.failureCount >= project.config.maxExecutionFailures) {
+    await blockTask(project, task.id, 'retry_limit');
+    return transition(project.id, 'preparing', 'blocked');
+  }
+  if (project.config.gitPolicy === 'factory_managed' && statusPorcelain(project.repoPath)) {
+    await blockTask(project, task.id, 'dirty_worktree');
+    return transition(project.id, 'preparing', 'blocked');
+  }
+
+  const selection = selector.select(project);
+  if (!selection) {
+    await blockTask(project, task.id, 'no_available_model');
+    return transition(project.id, 'preparing', 'blocked');
+  }
+
+  let execution: Execution;
+  try {
+    execution = await executions.create({
+      projectId: project.id,
+      taskId: task.id,
+      modelId: selection.modelId,
+      providerId: selection.providerId,
+      template: 'continue',
+      baseSha: headSha(project.repoPath),
+    });
+  } catch (error) {
+    selector.releaseReservation(selection.providerId);
+    throw error;
+  }
+
+  db.update(t.tasks)
+    .set({
+      executionCount: sql`${t.tasks.executionCount} + 1`,
+      currentExecutionId: execution.id,
+      status: 'active',
+      updatedAt: new Date(),
+    })
+    .where(eq(t.tasks.id, task.id))
+    .run();
+  setCurrentExecution(project.id, execution.id);
+  transition(project.id, 'preparing', 'executing');
+  void executions.start(execution.id);
+}
+
+export async function onExecuting(project: Project) {
+  if (!project.currentExecutionId) return transition(project.id, 'executing', 'preparing');
+  const execution = loadExecution(project.currentExecutionId);
+  if (!execution) {
+    clearCurrent(project);
+    return transition(project.id, 'executing', 'preparing');
+  }
+  if (execution.status === 'completed') return transition(project.id, 'executing', 'checking');
+
+  if (execution.status === 'stopped') {
+    selector.releaseForExecution(execution.id);
+    if (execution.taskId) {
+      setTaskStatus(execution.taskId, 'pending');
+      db.update(t.tasks).set({ currentExecutionId: null }).where(eq(t.tasks.id, execution.taskId)).run();
+    }
+    db.update(t.projects).set({ currentExecutionId: null }).where(eq(t.projects.id, project.id)).run();
+    return transition(project.id, 'executing', 'preparing');
+  }
+
+  if (execution.status === 'failed' || execution.status === 'crashed') {
+    return executionFailure(project, execution);
+  }
+
+  if (Date.now() - (execution.startedAt?.getTime() ?? Date.now())
+      > project.config.executionTimeoutMs + 60_000) {
+    await executions.stop(execution.id, 'watchdog timeout');
+    return executionFailure(project, { ...execution, status: 'crashed', error: 'watchdog timeout' });
+  }
+}
+
+async function executionFailure(project: Project, execution: Execution) {
+  selector.releaseForExecution(execution.id);
+  const task = loadTask(execution.taskId ?? project.currentTaskId);
+  if (!task) {
+    clearCurrent(project);
+    return transition(project.id, 'executing', 'preparing');
+  }
+
+  const failureCount = task.failureCount + 1;
+  setTaskStatus(task.id, 'pending');
+  db.update(t.tasks).set({
+    currentExecutionId: null,
+    failureCount,
+    updatedAt: new Date(),
+  }).where(eq(t.tasks.id, task.id)).run();
+  patchTaskMeta(task.id, {
+    error: { message: execution.error ?? 'execution failed', at: new Date().toISOString() },
+  });
+  db.update(t.projects).set({
+    currentExecutionId: null,
+    lastError: execution.error ?? null,
+    updatedAt: new Date(),
+  }).where(eq(t.projects.id, project.id)).run();
+
+  if (failureCount >= project.config.maxExecutionFailures) {
+    await blockTask(project, task.id, 'execution_failure_limit');
+    return transition(project.id, 'executing', 'blocked');
+  }
+  transition(project.id, 'executing', 'preparing');
+}
+
+export async function onChecking(project: Project) {
+  const execution = loadExecution(project.currentExecutionId);
+  const task = loadTask(execution?.taskId ?? project.currentTaskId);
+  if (!task) {
+    clearCurrent(project);
+    return transition(project.id, 'checking', 'advancing');
+  }
+
+  selector.releaseForExecution(execution?.id);
+  const result = detectCompletion(project.repoPath, task);
+  patchTaskMeta(task.id, { lastProgress: result.summary });
+
+  if (!result.complete) {
+    const continuationCount = task.continuationCount + 1;
+    setTaskStatus(task.id, 'pending');
+    db.update(t.tasks).set({
+      currentExecutionId: null,
+      continuationCount,
+      updatedAt: new Date(),
+    }).where(eq(t.tasks.id, task.id)).run();
+    db.update(t.projects)
+      .set({ currentExecutionId: null, updatedAt: new Date() })
+      .where(eq(t.projects.id, project.id))
+      .run();
+
+    if (continuationCount >= project.config.maxContinuations) {
+      await blockTask(project, task.id, 'continuation_limit');
+      return transition(project.id, 'checking', 'blocked');
+    }
+    return transition(project.id, 'checking', 'preparing');
+  }
+
+  db.update(t.tasks).set({ failureCount: 0 }).where(eq(t.tasks.id, task.id)).run();
+  transition(project.id, 'checking', 'committing');
+}
+
+export async function onCommitting(project: Project) {
+  const task = loadTask(project.currentTaskId);
+  if (!task) return transition(project.id, 'committing', 'advancing');
+
+  const execution = latestContinueExecution(project.id, task.id);
+  const result = associateCommits(project, task, execution);
+  if (result.kind === 'intervention') {
+    await createIntervention(project, {
+      reason: result.reason ?? 'commit_intervention',
+      taskId: task.id,
+      ...result.details,
+    });
+    return transition(project.id, 'committing', 'blocked');
+  }
+
+  patchTaskMeta(task.id, { commits: result.shas });
+  if (execution && result.shas.length > 0) {
+    db.update(t.executions).set({
+      meta: { ...execution.meta, commits: result.shas },
+    }).where(eq(t.executions.id, execution.id)).run();
+  }
+  db.update(t.projects)
+    .set({ currentExecutionId: null, updatedAt: new Date() })
+    .where(eq(t.projects.id, project.id))
+    .run();
+  transition(project.id, 'committing', 'advancing');
+}
+
+export async function onAdvancing(project: Project) {
+  const task = loadTask(project.currentTaskId);
+  if (task) {
+    setTaskStatus(task.id, 'completed');
+    db.update(t.tasks).set({
+      currentExecutionId: null,
+      updatedAt: new Date(),
+    }).where(eq(t.tasks.id, task.id)).run();
+    if (task.maintenanceJobId) {
+      db.update(t.maintenanceJobs).set({
+        lastRunAt: new Date(),
+        executionCount: sql`${t.maintenanceJobs.executionCount} + 1`,
+      }).where(eq(t.maintenanceJobs.id, task.maintenanceJobId)).run();
+    }
+  }
+  db.update(t.projects).set({
+    currentTaskId: null,
+    currentExecutionId: null,
+    currentVerificationRunId: null,
+    updatedAt: new Date(),
+  }).where(eq(t.projects.id, project.id)).run();
+
+  const more = selectNextWork({
+    ...project,
+    currentTaskId: null,
+    currentExecutionId: null,
+  }) !== null;
+  transition(project.id, 'advancing', more ? 'selecting' : 'finished');
+}
+
+export async function onReviewing(project: Project) {
+  transition(project.id, 'reviewing', 'committing');
+}
+
+export async function onVerifying(project: Project) {
+  transition(project.id, 'verifying', 'committing');
+}
+
+export function selectNextWork(project: Project): Work | null {
+  const todo = db.select().from(t.tasks)
+    .where(and(
+      eq(t.tasks.projectId, project.id),
+      eq(t.tasks.kind, 'todo'),
+      eq(t.tasks.status, 'pending'),
+    ))
+    .orderBy(asc(t.tasks.queuePosition))
+    .get();
+  if (todo) return { taskId: todo.id, kind: 'todo' };
+
+  const maintenance = db.select().from(t.tasks)
+    .where(and(
+      eq(t.tasks.projectId, project.id),
+      eq(t.tasks.kind, 'maintenance'),
+      eq(t.tasks.status, 'pending'),
+    ))
+    .orderBy(asc(t.tasks.queuePosition))
+    .get();
+  return maintenance ? { taskId: maintenance.id, kind: 'maintenance' } : null;
+}
+
+export function hasEligibleWork(project: Project): boolean {
+  return selectNextWork(project) !== null;
+}
+
+export async function wakeProject(projectId: string, kick: () => void) {
+  const project = loadProject(projectId);
+  if (!project) return;
+  if (project.state === 'finished') transition(project.id, 'finished', 'idle');
+  if (project.state === 'idle') kick();
+}
+
+export async function createIntervention(
+  project: Project,
+  details: Record<string, unknown> & { reason: string; taskId?: string },
+): Promise<string> {
+  const taskId = details.taskId ?? null;
+  const existing = db.select({ id: t.interventions.id }).from(t.interventions)
+    .where(and(
+      eq(t.interventions.projectId, project.id),
+      eq(t.interventions.status, 'open'),
+      eq(t.interventions.reason, details.reason),
+      taskId ? eq(t.interventions.taskId, taskId) : sql`1 = 1`,
+    ))
+    .get();
+  if (existing) return existing.id;
+
+  const id = ulid();
+  db.insert(t.interventions).values({
+    id,
+    projectId: project.id,
+    taskId,
+    executionId: project.currentExecutionId ?? null,
+    reason: details.reason,
+    details,
+  }).run();
+  eventLog.append({
+    projectId: project.id,
+    type: 'intervention.created',
+    payload: { interventionId: id, reason: details.reason },
+  });
+  return id;
+}
+
+async function blockTask(project: Project, taskId: string, reason: string) {
+  setTaskStatus(taskId, 'blocked');
+  await createIntervention(project, { reason, taskId });
+}
+
+export function setTaskStatus(taskId: string, status: TaskStatus) {
+  const task = loadTask(taskId);
+  if (!task || task.status === status) return;
+  db.update(t.tasks).set({ status, updatedAt: new Date() }).where(eq(t.tasks.id, taskId)).run();
+  eventLog.append({
+    projectId: task.projectId,
+    type: 'task.state.changed',
+    payload: { taskId, from: task.status, to: status },
+  });
+}
+
+function setCurrentTask(projectId: string, taskId: string) {
+  db.update(t.projects).set({ currentTaskId: taskId, updatedAt: new Date() })
+    .where(eq(t.projects.id, projectId)).run();
+}
+
+function setCurrentExecution(projectId: string, executionId: string) {
+  db.update(t.projects).set({ currentExecutionId: executionId, updatedAt: new Date() })
+    .where(eq(t.projects.id, projectId)).run();
+}
+
+function clearCurrent(project: Project) {
+  db.update(t.projects).set({
+    currentTaskId: null,
+    currentExecutionId: null,
+    currentVerificationRunId: null,
+    updatedAt: new Date(),
+  }).where(eq(t.projects.id, project.id)).run();
+}
+
+function resolveTaskPath(project: Project, task: Task): string {
+  return isAbsolute(task.path) ? task.path : resolve(project.repoPath, task.path);
+}

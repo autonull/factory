@@ -5,6 +5,10 @@
   "version": "0.1.0",
   "scripts": {
     "start": "cd dashboard && node server.cjs",
+    "factory": "pnpm --dir factory factory",
+    "factory:server": "pnpm --dir factory factory:server",
+    "factory:dev": "pnpm --dir factory factory:dev",
+    "factory:test": "pnpm --dir factory factory:test",
     "dashboard:build": "cd dashboard && npm run build",
     "dashboard:dev": "cd dashboard && npm run dev",
     "web:build": "cd web && npm run build",
