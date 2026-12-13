@@ -1,0 +1,81 @@
+import { existsSync, readFileSync } from 'node:fs';
+import type { Execution, Project, Task } from '@factory/shared';
+import { findActiveExecution, latestContinueExecution, patchTaskMeta } from '../db/queries';
+import { executions } from '../executions/service';
+import { headSha } from '../git/ops';
+import { selector } from '../models/selector';
+
+export interface ReviewVerdict {
+  outcome: 'approved' | 'changes_requested' | 'missing';
+  feedback?: string;
+}
+
+export async function beginReview(
+  project: Project,
+  task: Task,
+): Promise<Execution | null> {
+  const active = findActiveExecution(project.id);
+  if (active && active.template === 'review') return active;
+
+  const selection = selector.select(project);
+  if (!selection) return null;
+
+  try {
+    const previous = latestContinueExecution(project.id, task.id);
+    const execution = await executions.create({
+      projectId: project.id,
+      taskId: task.id,
+      modelId: selection.modelId,
+      providerId: selection.providerId,
+      template: 'review',
+      baseSha: headSha(project.repoPath),
+      reviewOfExecutionId: previous?.id ?? null,
+    });
+    patchTaskMeta(task.id, {
+      review: {
+        outcome: 'pending',
+        cycle: task.reviewCount + 1,
+        executionId: execution.id,
+        ...(task.meta.review?.feedback ? { feedback: task.meta.review.feedback } : {}),
+      },
+    });
+    return execution;
+  } catch (error) {
+    selector.releaseReservation(selection.providerId);
+    throw error;
+  }
+}
+
+export function readVerdict(execution: Execution): ReviewVerdict {
+  const path = execution.outputRef;
+  if (!path || !existsSync(path)) return { outcome: 'missing' };
+  let text = '';
+  try {
+    text = readFileSync(path, 'utf8').slice(-200_000);
+  } catch {
+    return { outcome: 'missing' };
+  }
+
+  const match = /STATUS:\s*(approved|changes[_ ]requested)/i.exec(text);
+  if (!match) return { outcome: 'missing' };
+  const outcome = match[1]!.toLowerCase().includes('approved')
+    ? 'approved'
+    : 'changes_requested';
+  const feedback = text.slice(match.index + match[0].length).trim().slice(0, 4_000);
+  return { outcome, feedback: feedback || undefined };
+}
+
+export function markReviewOutcome(
+  taskId: string,
+  outcome: 'approved' | 'changes_requested' | 'error',
+  cycle: number,
+  feedback?: string,
+) {
+  patchTaskMeta(taskId, {
+    review: {
+      outcome,
+      cycle,
+      ...(feedback ? { feedback } : {}),
+    },
+  });
+}

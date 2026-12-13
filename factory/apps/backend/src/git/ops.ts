@@ -83,6 +83,10 @@ export function recentCommits(repoPath: string, limit = 20): string[] {
   return result.status === 0 && result.stdout ? result.stdout.split('\n').filter(Boolean) : [];
 }
 
+export function recentLog(repoPath: string, limit = 10): string {
+  return git(repoPath, ['log', `-${limit}`, '--stat', '--format=%h %s']).stdout;
+}
+
 export function isAncestor(repoPath: string, ancestor: string, descendant: string): boolean {
   return git(repoPath, ['merge-base', '--is-ancestor', ancestor, descendant]).status === 0;
 }

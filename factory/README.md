@@ -91,6 +91,8 @@ See `.env.example`. Important values:
 - `apps/backend/src/ws` — hub, hello/replay, subscriptions, request methods.
 - `apps/backend/src/projects` — registration, inspection, controls.
 - `apps/backend/src/verification` — suite detection input hash, async runner, reuse, gate.
+- `apps/backend/src/review` — review execution and `STATUS:` verdict parsing.
+- `apps/backend/src/maintenance` — CRUD and lazy `on_idle` task creation.
 - `apps/backend/src/system` — recovery, shutdown, snapshot.
 - `apps/dashboard` — React 18 + Vite + Zustand; no HTTP client.
 - `packages/shared` — enums, types, defaults, WS protocol.
@@ -99,7 +101,7 @@ The `events` table is the sequence, replay, and audit source. The reconciler is 
 
 ## Milestone status
 
-Milestones A (walking skeleton), B (reliability), and C (verification) are complete.
+Milestones A (walking skeleton), B (reliability), C (verification), and D (review/maintenance) are complete.
 
 - Registration and inspection: complete.
 - Queue and reconciler: complete.
@@ -107,10 +109,13 @@ Milestones A (walking skeleton), B (reliability), and C (verification) are compl
 - Event log and WebSocket-only control plane: complete.
 - Model selection, failover, duplicate-start guard, recovery, pause transitions: complete.
 - Verification: detection, input-hash reuse, async suite runner, summary, required/advisory gate, Verification tab.
+- Review: `STATUS:` verdict, feedback into the next prompt, `maxReviews` cap, block on failure.
+- Maintenance: lazy `on_idle` creation with cooldown, execution cap, one active task, todo priority.
+- Git policies: `opencode_managed`, `factory_managed` commit after verification, `human_approval`.
 - Dashboard: Overview with inline registration, Project (queue/executions/commits/verification, live output), Models.
-- Tests: 21 passing (`unit`, `orchestration`, `reliability`, `verification`, `ws`).
+- Tests: 27 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `ws`).
 
-Deferred: review execution (D), maintenance scheduler (D), model discovery, retention pruning, WS backpressure/close tests (E).
+Deferred: retention pruning, WS backpressure/close tests, settings UI, model discovery, overnight scenario G (E).
 
 ## Tests
 
@@ -118,7 +123,7 @@ Deferred: review execution (D), maintenance scheduler (D), model discovery, rete
 pnpm factory:test
 ```
 
-Integration tests use a temporary SQLite database and a real git repository with a scripted adapter. They assert state, queue advancement, completion, commit association, model failover, duplicate-start protection, restart recovery, verification reuse and gating, events, and WS request/reply. No UI snapshots.
+Integration tests use a temporary SQLite database and a real git repository with a scripted adapter. They assert state, queue advancement, completion, commit association, model failover, duplicate-start protection, restart recovery, verification reuse and gating, review feedback/caps, maintenance, events, and WS request/reply. No UI snapshots.
 
 ## Safety
 

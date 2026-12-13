@@ -37,6 +37,13 @@ function openLogFile(executionId: string): LogFile {
   return { path, stream: createWriteStream(path, { flags: 'a' }) };
 }
 
+function endLog(stream: WriteStream): Promise<void> {
+  return new Promise((resolve) => {
+    if (stream.closed) resolve();
+    else stream.end(resolve);
+  });
+}
+
 export interface CreateExecutionInput {
   projectId: string;
   taskId: string;
@@ -135,7 +142,7 @@ export const executions = {
       const status = result.status === 'completed' ? 'completed'
         : result.status === 'stopped' ? 'stopped'
         : result.status === 'timeout' ? 'crashed' : 'failed';
-      log.stream.end();
+      await endLog(log.stream);
       db.update(t.executions).set({
         status,
         exitCode: result.exitCode,
@@ -158,7 +165,7 @@ export const executions = {
       });
       kick();
     }).catch(async (error: Error) => {
-      log.stream.end();
+      await endLog(log.stream);
       await executions.fail(executionId, error.message);
     });
   },

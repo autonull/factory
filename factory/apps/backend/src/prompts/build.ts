@@ -1,6 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
+import { eq } from 'drizzle-orm';
 import type { Execution, Project, Task } from '@factory/shared';
+import { db } from '../db/client';
+import * as t from '../db/schema';
+import { recentLog } from '../git/ops';
 import { render } from './render';
 
 export interface PromptContext {
@@ -46,8 +50,8 @@ const REVIEW = `Review the work for {{task.path}} in {{project.name}}.
 Task:
 {{task.content}}
 
-Git summary:
-{{task.commits}}
+Recent commits:
+{{git.recent}}
 
 End with exactly one line:
 STATUS: approved
@@ -55,11 +59,29 @@ or
 STATUS: changes_requested
 Then give concrete feedback.`;
 
+const MAINTENANCE = `You are running a scheduled maintenance job for {{project.name}}.
+
+Repository: {{project.repoPath}}
+Job: {{maintenance.name}}
+Description: {{maintenance.description}}
+
+Instructions from the job:
+--- BEGIN MAINTENANCE ---
+{{maintenance.prompt}}
+--- END MAINTENANCE ---
+
+Work only inside the repository. Do not amend, reset, or force-push. Commit logical changes with clear messages if you change files. End with a short summary.`;
+
 export function buildPrompt({ project, task, execution }: PromptContext): string {
   const taskPath = task ? (isAbsolute(task.path) ? task.path : resolve(project.repoPath, task.path)) : '';
   const content = taskPath && existsSync(taskPath)
     ? readFileSync(taskPath, 'utf8').slice(0, 100_000)
     : '';
+  const maintenance = task?.maintenanceJobId
+    ? db.select().from(t.maintenanceJobs)
+      .where(eq(t.maintenanceJobs.id, task.maintenanceJobId))
+      .get()
+    : undefined;
   const vars: Record<string, string> = {
     'project.name': project.name,
     'project.repoPath': project.repoPath,
@@ -71,9 +93,18 @@ export function buildPrompt({ project, task, execution }: PromptContext): string
     'task.lastProgress': task?.meta.lastProgress ?? '',
     'task.commits': (task?.meta.commits ?? []).join(', '),
     'task.feedback': task?.meta.review?.feedback ?? '',
+    'git.recent': execution.template === 'review'
+      ? recentLog(project.repoPath, 10).slice(0, 40_000)
+      : '',
+    'maintenance.name': maintenance?.name ?? '',
+    'maintenance.description': maintenance?.description ?? '',
+    'maintenance.prompt': maintenance?.prompt ?? '',
   };
 
   const override = project.config.continuationPrompt;
   if (override && execution.template === 'continue') return render(override, vars);
-  return render(execution.template === 'review' ? REVIEW : BUILT_IN, vars);
+  const template = execution.template === 'review' ? REVIEW
+    : execution.template === 'maintenance' ? MAINTENANCE
+    : BUILT_IN;
+  return render(template, vars);
 }

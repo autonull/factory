@@ -15,7 +15,9 @@ import { eventLog } from '../events/log';
 import { executions } from '../executions/service';
 import { associateCommits } from '../git/associate';
 import { headSha, statusPorcelain } from '../git/ops';
+import { ensureMaintenanceTask } from '../maintenance/service';
 import { selector } from '../models/selector';
+import { beginReview, markReviewOutcome, readVerdict } from '../review/service';
 import {
   beginVerification, getVerification, requiredSatisfied,
 } from '../verification/service';
@@ -87,7 +89,7 @@ export async function onPreparing(project: Project) {
       taskId: task.id,
       modelId: selection.modelId,
       providerId: selection.providerId,
-      template: 'continue',
+      template: task.kind === 'maintenance' ? 'maintenance' : 'continue',
       baseSha: headSha(project.repoPath),
     });
   } catch (error) {
@@ -179,6 +181,17 @@ export async function onChecking(project: Project) {
   }
 
   selector.releaseForExecution(execution?.id);
+
+  if (task.kind === 'maintenance') {
+    db.update(t.tasks).set({ failureCount: 0, currentExecutionId: null }).where(eq(t.tasks.id, task.id)).run();
+    db.update(t.projects)
+      .set({ currentExecutionId: null, updatedAt: new Date() })
+      .where(eq(t.projects.id, project.id))
+      .run();
+    patchTaskMeta(task.id, { lastProgress: 'maintenance execution completed' });
+    return startVerification(project, task);
+  }
+
   const result = detectCompletion(project.repoPath, task);
   patchTaskMeta(task.id, { lastProgress: result.summary });
 
@@ -204,22 +217,57 @@ export async function onChecking(project: Project) {
 
   db.update(t.tasks).set({ failureCount: 0 }).where(eq(t.tasks.id, task.id)).run();
 
-  if (project.config.verificationPolicy !== 'none') {
-    const verification = beginVerification(project.id, 'gate');
-    if (verification.run.status === 'running' || verification.reused) {
-      if (verification.run.status === 'running') {
-        setTaskStatus(task.id, 'verifying');
-        return transition(project.id, 'checking', 'verifying');
-      }
-      if (!requiredSatisfied(project, verification.run)) {
-        return verificationFailure(project, task, verification.run);
-      }
-    } else if (verification.run.status !== 'skipped') {
-      return transition(project.id, 'checking', 'verifying');
+  if (project.config.reviewPolicy === 'always'
+      && task.meta.review?.outcome !== 'approved') {
+    if (task.meta.review?.outcome === 'changes_requested'
+        && task.reviewCount >= project.config.maxReviews) {
+      await blockTask(project, task.id, 'review_limit');
+      return transition(project.id, 'checking', 'blocked');
     }
+
+    const review = await beginReview(project, task);
+    if (!review) {
+      await blockTask(project, task.id, 'no_available_model');
+      return transition(project.id, 'checking', 'blocked');
+    }
+    setTaskStatus(task.id, 'reviewing');
+    db.update(t.projects)
+      .set({ currentExecutionId: review.id, updatedAt: new Date() })
+      .where(eq(t.projects.id, project.id))
+      .run();
+    if (transition(project.id, 'checking', 'reviewing')) {
+      void executions.start(review.id);
+    } else {
+      await executions.stop(review.id, 'review state changed');
+    }
+    return;
   }
 
-  transition(project.id, 'checking', 'committing');
+  return startVerification(project, task);
+}
+
+function needsVerification(project: Project, task: Task): boolean {
+  if (project.config.verificationPolicy === 'none') return false;
+  if (project.config.verificationPolicy === 'advisory' && task.kind === 'maintenance') return false;
+  return true;
+}
+
+async function startVerification(project: Project, task: Task) {
+  if (!needsVerification(project, task)) {
+    transition(project.id, project.state, 'committing');
+    return;
+  }
+
+  const verification = beginVerification(project.id, 'gate');
+  if (verification.run.status === 'running') {
+    setTaskStatus(task.id, 'verifying');
+    transition(project.id, project.state, 'verifying');
+    return;
+  }
+  if (!requiredSatisfied(project, verification.run)) {
+    return verificationFailure(project, task, verification.run);
+  }
+  transition(project.id, project.state, 'committing');
 }
 
 async function verificationFailure(
@@ -306,7 +354,54 @@ export async function onAdvancing(project: Project) {
 }
 
 export async function onReviewing(project: Project) {
-  transition(project.id, 'reviewing', 'committing');
+  const execution = loadExecution(project.currentExecutionId);
+  const task = loadTask(execution?.taskId ?? project.currentTaskId);
+  if (!task || !execution) {
+    clearCurrent(project);
+    return transition(project.id, 'reviewing', 'preparing');
+  }
+  if (!['completed', 'failed', 'crashed', 'stopped'].includes(execution.status)) return;
+
+  selector.releaseForExecution(execution.id);
+  const cycle = task.reviewCount + 1;
+
+  if (execution.status !== 'completed') {
+    markReviewOutcome(task.id, 'error', cycle);
+    await blockTask(project, task.id, 'review_failed');
+    return transition(project.id, 'reviewing', 'blocked');
+  }
+
+  const verdict = readVerdict(execution);
+  if (verdict.outcome === 'missing') {
+    markReviewOutcome(task.id, 'error', cycle);
+    await blockTask(project, task.id, 'review_missing_status');
+    return transition(project.id, 'reviewing', 'blocked');
+  }
+
+  db.update(t.projects)
+    .set({ currentExecutionId: null, updatedAt: new Date() })
+    .where(eq(t.projects.id, project.id))
+    .run();
+
+  if (verdict.outcome === 'approved') {
+    markReviewOutcome(task.id, 'approved', cycle, task.meta.review?.feedback);
+    return startVerification(project, task);
+  }
+
+  const reviewCount = task.reviewCount + 1;
+  markReviewOutcome(task.id, 'changes_requested', cycle, verdict.feedback);
+  setTaskStatus(task.id, 'pending');
+  db.update(t.tasks).set({
+    reviewCount,
+    currentExecutionId: null,
+    updatedAt: new Date(),
+  }).where(eq(t.tasks.id, task.id)).run();
+
+  if (reviewCount >= project.config.maxReviews) {
+    await blockTask(project, task.id, 'review_limit');
+    return transition(project.id, 'reviewing', 'blocked');
+  }
+  transition(project.id, 'reviewing', 'preparing');
 }
 
 export async function onVerifying(project: Project) {
@@ -344,14 +439,7 @@ export function selectNextWork(project: Project): Work | null {
     .get();
   if (todo) return { taskId: todo.id, kind: 'todo' };
 
-  const maintenance = db.select().from(t.tasks)
-    .where(and(
-      eq(t.tasks.projectId, project.id),
-      eq(t.tasks.kind, 'maintenance'),
-      eq(t.tasks.status, 'pending'),
-    ))
-    .orderBy(asc(t.tasks.queuePosition))
-    .get();
+  const maintenance = ensureMaintenanceTask(project);
   return maintenance ? { taskId: maintenance.id, kind: 'maintenance' } : null;
 }
 

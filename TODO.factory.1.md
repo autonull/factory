@@ -4,7 +4,7 @@
 
 **Derived from:** `TODO.factory.md` (specification v1.0)\
 **Repo constraints:** Node 26, pnpm, existing `dashboard/` (3D portfolio viz) and `web/` (static site)\
-**Status:** Milestones A, B, C complete; Milestone D next
+**Status:** Milestones A, B, C, D complete; Milestone E next
 
 ---
 
@@ -58,7 +58,17 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 - [x] Verification tab: latest run, suite table, manual force run.
 - [x] Tests: reuse/invalidation, no-suite skip, required failure blocks, passing gate finishes, advisory continues, TS/Python detection.
 
-**Tests:** 21 passing across `unit`, `orchestration`, `reliability`, `verification`, `ws`.
+### D — Review, git policies, maintenance — COMPLETE (2026-12-13)
+
+- [x] Review execution: `template:'review'`, `reviewOfExecutionId`, built-in prompt with recent git log.
+- [x] Parse `STATUS: approved|changes_requested`; approved → verification/commit; changes → feedback into the next continue prompt.
+- [x] `reviewCount` increments on changes; `maxReviews` blocks with `review_limit`; missing status blocks with `review_missing_status`; failed review blocks with `review_failed`.
+- [x] `on_idle` maintenance: creates one task per eligible job, respects `cooldownMinutes`, `maxExecutions`, and an existing active task; todo work always wins.
+- [x] Maintenance prompt template and execution template.
+- [x] `factory_managed` stages and commits after the verification gate; `human_approval` and `opencode_managed` unchanged.
+- [x] Tests: changes→feedback→approval, review limit, missing status, maintenance creation/completion, implementation priority, factory-managed commit after verification.
+
+**Tests:** 27 passing across `unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `ws`.
 
 **Deviations (intentional, documented):**
 
@@ -67,10 +77,10 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 | Bind address | `127.0.0.1` | `0.0.0.0`, no token (dev) | Trusted LAN only; restore auth before any shared deployment |
 | Control plane | REST + WS | WS-only, protocol 2 | Keep REST only if external ops tooling needs it |
 | Dashboard styling | Tailwind 3 | Plain CSS; no TanStack Query | Add Tailwind only if UI work needs it |
-| Review | `disabled`/`always` | Handler passes through; no review execution | Milestone D |
+| Review | `disabled`/`always` | review execution, feedback, cap, block on missing status | Add label/risk-based policies later if needed |
 | Verification | detect/run/hash/gate | detect, hash, async runner, reuse, gate, Verification tab | Real-suite parsing is heuristic; add exact framework parsers if needed |
-| Maintenance | `on_idle` scheduler | CRUD only; no scheduler and no task creation | Milestone D |
-| `factory_managed` commit timing | after verification | verification gate runs before commit association; auto-commit still deferred | Milestone D |
+| Maintenance | `on_idle` scheduler | lazy `on_idle` creation with cooldown, max, and one active task | Add cron/interval schedules later |
+| `factory_managed` commit timing | after verification | stages and commits in `committing`, after the verification gate | Keep; no pre-commit hook yet |
 | Model discovery | best-effort later | 501; manual add + `FACTORY_MODELS` seed | Milestone E |
 | Retention | daily prune | not wired | Milestone E |
 
@@ -78,19 +88,20 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 
 1. **B — Reliability**: complete. Failover, duplicate-start, restart recovery, and pause-transition tests are green.
 2. **C — Verification**: complete. Runner, hash, reuse, gate, summary, and Verification tab are green.
-3. **D — Review/maintenance (next)**: review execution with `STATUS: approved|changes_requested`; `on_idle` maintenance task creation; `factory_managed` auto-commit after verification.
-4. **E — Hardening**: retention pruning, WS output drop/close tests, dashboard settings, model discovery, overnight scenario G.
+3. **D — Review/maintenance**: complete. Review feedback/caps, `on_idle` maintenance, and factory-managed commit after verification are green.
+4. **E — Hardening (next)**: retention pruning, WS output drop/close tests, dashboard settings, model discovery, overnight scenario G.
 5. **UI**: decide whether to add Tailwind or keep plain CSS; add settings modal only when a real setting is exposed.
 
-**Known gaps after B/C:**
+**Known gaps after B/C/D:**
 
 - Every non-output event coalesces into a full snapshot request. Fine for small portfolios; add delta patches if snapshots grow.
 - Watchdog timeout is checked only while the reconciler polls; a long tick delay can exceed it.
-- `maintenance_jobs` has no prompt builder path yet.
-- `factory_managed` dirty-tree checks run in `preparing` before each execution; `factory_managed` auto-commit is still deferred.
+- `factory_managed` dirty-tree checks run in `preparing`; pre-execution hooks are not wired.
 - Verification counts are parsed heuristically from suite output; a suite that prints no counts reports pass/fail as 1.
 - `partial` means some suites ran and some errored; the gate treats it as a failure.
-- The suite runner test uses Node scripts as fixtures; real TS/Python execution is covered only by detection tests.
+- The suite runner uses Node scripts as fixtures; real TS/Python execution is covered only by detection tests.
+- Review verdicts depend on an output log line; a missing `STATUS:` blocks rather than guessing.
+- Maintenance runs lazily when the queue would otherwise be idle; there is no wall-clock scheduler or cron.
 
 ---
 
@@ -1857,14 +1868,14 @@ The UI is under active development. Tests must not lock down markup, CSS, copy, 
 - Dashboard Verification tab.
 - **Acceptance:** scenario D (TS + Python fixtures). Detection covers both; runner and gate are covered with Node fixtures.
 
-### D — Review, git policies, maintenance (week 4) — NEXT
+### D — Review, git policies, maintenance (week 4) — COMPLETE (2026-12-13)
 
 - Review execution + feedback + caps; `tasks.meta.review`.
 - `opencode_managed` default, `factory_managed` clean-tree, `human_approval`.
 - `on_idle` maintenance; implementation priority.
-- **Acceptance:** scenarios B and F.
+- **Acceptance:** scenario B (review changes → feedback → approval) and scenario F (maintenance starts, implementation wins). Covered by `tests/review-maintenance.test.ts`.
 
-### E — Hardening and dashboard completion (week 5)
+### E — Hardening and dashboard completion (week 5) — NEXT
 
 - Retention, security, audit via events, all tabs/controls, overnight simulation.
 - **Acceptance:** scenario G + all scenarios.
@@ -1903,8 +1914,9 @@ Each milestone ends with a runnable `pnpm factory`, green `pnpm factory:test`, a
 7. [x] Add the minimal dashboard (snapshot + WS) and verify interactivity.
 8. [x] B: failover test, duplicate-start guard, restart recovery, pause transitions.
 9. [x] C: verification hash, async runner, reuse, gate, summary, Verification tab.
+10. [x] D: review feedback/caps, `on_idle` maintenance, implementation priority, factory-managed commit after verification.
 
-**A/B/C status:** complete. 21 tests pass. Next: Milestone D (review execution, `on_idle` maintenance, `factory_managed` commit after verification).
+**A/B/C/D status:** complete. 27 tests pass. Next: Milestone E (retention, WS backpressure/close tests, settings, model discovery, overnight scenario G).
 
 Start:
 
