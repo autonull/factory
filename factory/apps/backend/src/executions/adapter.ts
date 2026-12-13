@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { ensureGitShim } from '../git/shim';
 
 export interface AdapterEvent {
   kind: 'stdout' | 'stderr' | 'json' | 'started' | 'finished';
@@ -37,6 +38,10 @@ export function childEnv(extra?: Record<string, string>): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { CI: '1' };
   for (const key of ALLOWED_ENV) {
     if (process.env[key]) env[key] = process.env[key];
+  }
+  const shim = ensureGitShim();
+  if (shim) {
+    env.PATH = `${shim}:${env.PATH ?? ''}`;
   }
   return { ...env, ...(extra ?? {}) };
 }

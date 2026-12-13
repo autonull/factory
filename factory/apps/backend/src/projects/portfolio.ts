@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { factoryRoot } from '../config';
-import { isWorkTree } from '../git/ops';
+import { isRepoRoot } from '../git/ops';
 import { registerProject } from './service';
 
 interface PortfolioEntry {
@@ -49,8 +49,8 @@ export function syncPortfolioProjects(
 
     const local = resolve(repos, slug);
     const repoPath = existsSync(local) ? local : data.repo;
-    if (!repoPath || !existsSync(repoPath) || !isWorkTree(repoPath)) {
-      result.skipped.push(`${slug}: no git work tree`);
+    if (!repoPath || !existsSync(repoPath) || !isRepoRoot(repoPath)) {
+      result.skipped.push(`${slug}: no git repository root`);
       continue;
     }
 

@@ -1,0 +1,97 @@
+import { execFileSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { eq } from 'drizzle-orm';
+import { describe, expect, it } from 'vitest';
+import { createRepo, loadModules, testDbPath } from './harness';
+
+process.env.DB_PATH = testDbPath();
+
+describe('git shim', () => {
+  it('blocks destructive commands and allows normal ones', async () => {
+    const { isBlockedGitArgs } = await import('../apps/backend/src/git/shim');
+    expect(isBlockedGitArgs(['push'])).toBe(true);
+    expect(isBlockedGitArgs(['-C', '/repo', 'push', 'origin', 'main'])).toBe(true);
+    expect(isBlockedGitArgs(['reset', '--hard'])).toBe(true);
+    expect(isBlockedGitArgs(['clean', '-fd'])).toBe(true);
+    expect(isBlockedGitArgs(['rebase', 'main'])).toBe(true);
+    expect(isBlockedGitArgs(['remote', 'set-url', 'origin', 'x'])).toBe(true);
+    expect(isBlockedGitArgs(['branch', '-D', 'main'])).toBe(true);
+    expect(isBlockedGitArgs(['gc', '--prune'])).toBe(true);
+
+    expect(isBlockedGitArgs(['status'])).toBe(false);
+    expect(isBlockedGitArgs(['commit', '-m', 'ok'])).toBe(false);
+    expect(isBlockedGitArgs(['log', '--oneline'])).toBe(false);
+  });
+});
+
+describe('start state', () => {
+  it('starts paused', async () => {
+    const { systemState } = await import('../apps/backend/src/system/state');
+    expect(systemState.isPaused()).toBe(true);
+    systemState.resume();
+    expect(systemState.isPaused()).toBe(false);
+    systemState.start();
+    expect(systemState.isPaused()).toBe(true);
+  });
+});
+
+describe('execution guards', () => {
+  it('blocks a dirty work tree', async () => {
+    const harness = await loadModules();
+    const repo = createRepo({ 'TODO.md': '# Task\n- [ ] do\n' });
+    writeFileSync(join(repo, 'dirty.txt'), 'uncommitted\n');
+    const projectId = harness.projects.registerProject({ repoPath: repo }).id;
+    const blocked = await driveToBlocked(harness, projectId);
+    expect(blocked.state).toBe('blocked');
+    expect(harness.db.select().from(harness.schema.interventions)
+      .where(eq(harness.schema.interventions.projectId, projectId))
+      .all().map((row) => row.reason)).toContain('dirty_worktree');
+  });
+
+  it('blocks the default branch', async () => {
+    const harness = await loadModules();
+    const repo = createRepo({ 'TODO.md': '# Task\n- [ ] do\n' });
+    const heads = execFileSync('git', [
+      '-C', repo, 'for-each-ref', '--format=%(refname:short)', 'refs/heads',
+    ], { encoding: 'utf8' }).trim().split('\n');
+    const base = heads.find((branch) => ['main', 'master'].includes(branch));
+    expect(base).toBeTruthy();
+    execFileSync('git', ['-C', repo, 'checkout', '--quiet', base!]);
+
+    const projectId = harness.projects.registerProject({ repoPath: repo }).id;
+    const blocked = await driveToBlocked(harness, projectId);
+    expect(blocked.state).toBe('blocked');
+    expect(harness.db.select().from(harness.schema.interventions)
+      .where(eq(harness.schema.interventions.projectId, projectId))
+      .all().map((row) => row.reason)).toContain('default_branch');
+  });
+});
+
+async function driveToBlocked(
+  harness: Awaited<ReturnType<typeof loadModules>>,
+  projectId: string,
+) {
+  const { handlers } = harness;
+  for (let step = 0; step < 20; step += 1) {
+    const project = harness.db.select().from(harness.schema.projects)
+      .where(eq(harness.schema.projects.id, projectId))
+      .get();
+    if (!project) throw new Error('project disappeared');
+    if (project.state === 'blocked') return project;
+    switch (project.state) {
+      case 'idle':
+        await handlers.onIdle(project);
+        break;
+      case 'selecting':
+        await handlers.onSelecting(project);
+        break;
+      case 'preparing':
+        await handlers.onPreparing(project);
+        break;
+      default:
+        throw new Error(`unexpected state ${project.state}`);
+    }
+  }
+  throw new Error('project did not block');
+}

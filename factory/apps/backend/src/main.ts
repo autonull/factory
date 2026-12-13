@@ -12,6 +12,7 @@ import { setBroadcaster } from './events/log';
 import { reconciler } from './orchestration/reconciler';
 import { syncPortfolioProjects } from './projects/portfolio';
 import { recover, shutdown } from './system/recovery';
+import { runPreflight } from './system/preflight';
 import { startRetention } from './system/retention';
 import { systemState } from './system/state';
 import { startHeartbeat, wsHub } from './ws/hub';
@@ -65,9 +66,15 @@ export async function start() {
   if (portfolio.registered.length > 0) {
     console.log({ registered: portfolio.registered }, 'portfolio projects registered');
   }
+  const preflight = runPreflight();
+  if (!preflight.ok) {
+    console.warn({
+      failed: preflight.checks.filter((check) => check.critical && !check.ok),
+    }, 'preflight failed; starting paused');
+  }
   setBroadcaster(wsHub.broadcast);
   startHeartbeat();
-  systemState.start();
+  systemState.start(!preflight.ok);
   startRetention();
   reconciler.start();
 

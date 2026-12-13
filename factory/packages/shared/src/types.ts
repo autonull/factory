@@ -14,6 +14,8 @@ export interface ProjectConfig {
   verificationPolicy: 'required' | 'advisory' | 'none';
   verificationRequiredSuites: string[];
   gitPolicy: 'opencode_managed' | 'factory_managed' | 'human_approval';
+  requireCleanWorktree: boolean;
+  allowDefaultBranch: boolean;
   streamingEnabled: boolean;
   executionTimeoutMs: number;
   verificationTimeoutMs: number;

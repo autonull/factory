@@ -24,6 +24,7 @@ import {
 } from '../projects/service';
 import { kick } from '../runtime';
 import { buildSnapshot } from '../system/snapshot';
+import { preflightSnapshot, runPreflight } from '../system/preflight';
 import { systemState } from '../system/state';
 import {
   createTask, reorderTasks, retryTask, skipTask, updateTask,
@@ -64,6 +65,9 @@ const methods: Record<string, Handler> = {
     ...systemState.snapshot(),
   }),
   'system.state': () => systemState.snapshot(),
+  'system.preflight': (params) => (
+    record(params).run === true ? runPreflight() : preflightSnapshot()
+  ),
   'system.pause': () => {
     systemState.pause();
     return systemState.snapshot();

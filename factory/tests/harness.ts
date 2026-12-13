@@ -44,6 +44,7 @@ export function createRepo(files: Record<string, string>) {
   }
   execFileSync('git', ['-C', repo, 'add', '-A']);
   execFileSync('git', ['-C', repo, 'commit', '--quiet', '-m', 'initial']);
+  execFileSync('git', ['-C', repo, 'checkout', '--quiet', '-b', 'factory-test']);
   return repo;
 }
 

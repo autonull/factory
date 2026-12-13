@@ -10,6 +10,8 @@ export const DEFAULT_PROJECT_CONFIG: ProjectConfig = {
   verificationPolicy: 'none',
   verificationRequiredSuites: [],
   gitPolicy: 'opencode_managed',
+  requireCleanWorktree: true,
+  allowDefaultBranch: false,
   streamingEnabled: true,
   executionTimeoutMs: 1_800_000,
   verificationTimeoutMs: 600_000,

@@ -94,6 +94,20 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 
 **Tests:** 35 passing.
 
+### Operational — Safety gate (2026-12-13)
+
+- [x] Starts paused by default (`START_PAUSED=true`); resume is deliberate.
+- [x] Preflight: `git`, `opencode`, disk, models, repository root/clean/branch, and auth; shown in the dashboard Preflight panel.
+- [x] One execution at a time globally (`MAX_EXECUTIONS=1`).
+- [x] Refuses dirty work trees and default branches unless `allowDefaultBranch` is set.
+- [x] Destructive-command PATH shim: blocks push, `reset --hard`, clean, rebase, remote set-url, branch deletion.
+- [x] Requires `repos/<slug>` to be the repository root, not a subdirectory of another repo.
+- [x] Initialized the two missing repos (SpaceGraphJS, TrikeShed) and created a `factory` branch in all 6.
+- [x] Added `SECURITY.md` with the threat model and required isolation/network/secret checks.
+- [x] Tests: preflight-independent safety tests for paused start, dirty tree, default branch, and the git shim.
+
+**Tests:** 39 passing.
+
 **Deviations (intentional, documented):**
 
 | Area | Plan | Current | Follow-up |
@@ -109,6 +123,7 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 | Retention | daily prune | daily prune by age plus per-project cap; start-time prune | Add log-file pruning |
 | Overnight validation | wall-clock run | accelerated multi-task test covers failover, restart, maintenance | Run a multi-hour process when deploying |
 | Project registration | dashboard form + WS | startup sync from `projects/`, archived skipped; WS method remains | Add per-project config overrides if needed |
+| Agent isolation | not in plan | guarded same-user process; `factory` branches; no container | Add dedicated user/container and egress policy before unattended runs |
 
 **Remaining work (ordered):**
 
@@ -116,8 +131,9 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 2. **C — Verification**: complete. Runner, hash, reuse, gate, summary, and Verification tab are green.
 3. **D — Review/maintenance**: complete. Review feedback/caps, `on_idle` maintenance, and factory-managed commit after verification are green.
 4. **E — Hardening**: complete. Retention, WS drop/close tests, settings, model discovery, token auth, and accelerated overnight simulation are green.
-5. **Remaining optional**: wall-clock overnight deployment run, log-file pruning, delta snapshot patches.
-6. **UI**: Tailwind stays deferred; the settings form ships in plain CSS.
+5. **Safety gate**: paused start, preflight, one execution, clean-tree/branch guards, and the git shim are done.
+6. **Remaining optional**: OS/container isolation, network egress policy, secret-free isolation, CPU/memory/disk quotas, OpenCode deny rules, wall-clock overnight run.
+7. **UI**: Tailwind stays deferred; the settings form ships in plain CSS.
 
 **Known gaps after A–E:**
 
@@ -131,6 +147,9 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 - Maintenance runs lazily when the queue would otherwise be idle; there is no wall-clock scheduler or cron.
 - Server binds `0.0.0.0`; set `FACTORY_TOKEN` on any shared network.
 - Log files are not pruned; only `events` rows are.
+- Agents run with the factory user's permissions; container/user isolation, egress control, secret-free environments, and resource quotas are still manual.
+- The git shim is a PATH defense; absolute-path or library-level git bypasses it.
+- The dashboard is not a hardened remote console; keep it on loopback or behind TLS/token.
 
 ---
 
@@ -1949,9 +1968,10 @@ Each milestone ends with a runnable `pnpm factory`, green `pnpm factory:test`, a
 11. [x] E: retention prune, WS drop/close tests, settings tab, model discovery.
 12. [x] E: optional `FACTORY_TOKEN` auth and accelerated overnight simulation.
 13. [x] Register the 6 active portfolio projects and remove the dashboard registration form.
-14. [ ] Optional: multi-hour wall-clock run, log-file pruning.
+14. [x] Safety gate: start paused, preflight, single execution, clean-tree/branch guards, destructive git shim, `SECURITY.md`.
+15. [ ] Optional: multi-hour wall-clock run, log-file pruning, container/egress isolation.
 
-**A–E status:** complete. 35 tests pass. 6 portfolio projects registered. Only optional deployment checks remain.
+**A–E status:** complete. 39 tests pass. 6 portfolio projects registered on `factory` branches. The system starts paused; unattended runs still need isolation and egress control.
 
 Start:
 

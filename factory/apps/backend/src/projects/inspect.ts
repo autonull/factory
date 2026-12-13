@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { isAbsolute, relative, resolve } from 'node:path';
 import type { ProjectConfig, Suite } from '@factory/shared';
 import { AppError } from '../errors';
-import { currentBranch, isWorkTree, remoteUrl } from '../git/ops';
+import { isRepoRoot, remoteDefaultBranch, remoteUrl } from '../git/ops';
 
 export interface InspectedProject {
   language: string | null;
@@ -133,8 +133,8 @@ export function inspectProject(repoPathInput: string, config: ProjectConfig): In
     throw new AppError(400, 'repoPath must be absolute', 'invalid_repo_path');
   }
   const repoPath = resolve(repoPathInput);
-  if (!existsSync(repoPath) || !isWorkTree(repoPath)) {
-    throw new AppError(400, 'repoPath must be a git work tree', 'not_git_worktree');
+  if (!existsSync(repoPath) || !isRepoRoot(repoPath)) {
+    throw new AppError(400, 'repoPath must be a git repository root', 'not_git_repository');
   }
 
   const pkg = readJson(resolve(repoPath, 'package.json'));
@@ -156,7 +156,7 @@ export function inspectProject(repoPathInput: string, config: ProjectConfig): In
     language,
     packageManager: pm,
     remoteUrl: remoteUrl(repoPath),
-    defaultBranch: currentBranch(repoPath) ?? 'main',
+    defaultBranch: remoteDefaultBranch(repoPath) ?? 'main',
     todoFiles: todoFiles(repoPath, config),
     detected: {
       suites,

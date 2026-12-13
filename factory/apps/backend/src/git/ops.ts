@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { resolve } from 'node:path';
 
 export class GitError extends Error {
   constructor(message: string, readonly args: string[]) {
@@ -30,6 +31,13 @@ export function isWorkTree(repoPath: string): boolean {
   return result.status === 0 && result.stdout === 'true';
 }
 
+export function isRepoRoot(repoPath: string): boolean {
+  const result = git(repoPath, ['rev-parse', '--show-toplevel']);
+  return result.status === 0
+    && !!result.stdout
+    && resolve(result.stdout) === resolve(repoPath);
+}
+
 export function headSha(repoPath: string): string | null {
   const result = git(repoPath, ['rev-parse', 'HEAD']);
   return result.status === 0 && result.stdout ? result.stdout : null;
@@ -38,6 +46,12 @@ export function headSha(repoPath: string): string | null {
 export function currentBranch(repoPath: string): string | null {
   const result = git(repoPath, ['rev-parse', '--abbrev-ref', 'HEAD']);
   return result.status === 0 && result.stdout && result.stdout !== 'HEAD' ? result.stdout : null;
+}
+
+export function remoteDefaultBranch(repoPath: string): string | null {
+  const result = git(repoPath, ['symbolic-ref', 'refs/remotes/origin/HEAD']);
+  if (result.status !== 0 || !result.stdout) return null;
+  return result.stdout.replace('refs/remotes/origin/', '') || null;
 }
 
 export function remoteUrl(repoPath: string): string | null {

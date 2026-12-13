@@ -16,6 +16,7 @@ function repo(path: string) {
   writeFileSync(join(path, 'TODO.md'), '# Task\n- [ ] do\n');
   execFileSync('git', ['-C', path, 'add', '-A']);
   execFileSync('git', ['-C', path, 'commit', '--quiet', '-m', 'initial']);
+  execFileSync('git', ['-C', path, 'checkout', '--quiet', '-b', 'factory-test']);
 }
 
 function entry(root: string, slug: string, data: Record<string, unknown>) {

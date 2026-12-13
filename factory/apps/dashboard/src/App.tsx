@@ -234,15 +234,42 @@ function Interventions({
 }
 
 function Overview({ snapshot }: { snapshot: Snapshot }) {
+  const preflight = useRequest<{
+    ok: boolean;
+    checks: Array<{ name: string; ok: boolean; critical: boolean; detail: string }>;
+  }>('system.preflight', {});
   return (
     <div className="stack">
       <header className="page-head">
         <div>
           <h1>Overview</h1>
-          <p className="muted">Queue, execution, and intervention state from the live socket.</p>
+          <p className="muted">
+            Queue, execution, and intervention state from the live socket.
+            {snapshot.system.paused ? ' System is paused.' : ''}
+          </p>
         </div>
       </header>
       <Stats snapshot={snapshot} />
+      {preflight.data ? (
+        <section className="panel">
+          <div className="spread">
+            <h2>Preflight</h2>
+            <Badge value={preflight.data.ok ? 'passed' : 'blocked'} />
+          </div>
+          <table>
+            <thead><tr><th>Check</th><th>Result</th><th>Detail</th></tr></thead>
+            <tbody>
+              {preflight.data.checks.map((check) => (
+                <tr key={check.name}>
+                  <td>{check.name}</td>
+                  <td><Badge value={check.ok ? 'passed' : check.critical ? 'failed' : 'warn'} /></td>
+                  <td className="small muted">{check.detail}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      ) : null}
       {snapshot.projects.length === 0 ? (
         <div className="hero">
           <div>

@@ -13,6 +13,8 @@ pnpm factory          # builds the dashboard, migrates, recovers, serves
 
 Open `http://<host>:8091`. At startup the factory registers every active project in `../projects/` (skip `maturity: archived`), resolves its `repos/<slug>` work tree, and queues `TODO*.md` files. Registration is automatic; there is no registration form.
 
+The system starts **paused**. Review the dashboard Preflight panel, then resume deliberately. See `SECURITY.md` before unattended runs.
+
 ## Control plane
 
 There is no REST API. The dashboard and any client use one WebSocket at `/ws`.
@@ -92,6 +94,9 @@ See `.env.example`. Important values:
 | `FACTORY_MODELS` | `kilo/~deepseek/deepseek-v4-flash-latest` | Comma-separated seeded models |
 | `FACTORY_MODEL_CONCURRENCY` | `1` | Provider slots for a newly seeded provider |
 | `FACTORY_TOKEN` | empty | Optional shared secret for `/ws`; empty disables auth |
+| `START_PAUSED` | `true` | Start the reconciler paused for safety |
+| `MAX_EXECUTIONS` | `1` | Global concurrent execution cap |
+| `MIN_DISK_MB` | `2048` | Preflight disk threshold |
 
 ## Architecture
 
@@ -103,7 +108,8 @@ See `.env.example`. Important values:
 - `apps/backend/src/verification` — suite detection input hash, async runner, reuse, gate.
 - `apps/backend/src/review` — review execution and `STATUS:` verdict parsing.
 - `apps/backend/src/maintenance` — CRUD and lazy `on_idle` task creation.
-- `apps/backend/src/system` — recovery, shutdown, snapshot.
+- `apps/backend/src/system` — recovery, shutdown, snapshot, preflight, retention.
+- `apps/backend/src/git` — commit association, repo checks, destructive-command shim.
 - `apps/dashboard` — React 18 + Vite + Zustand; no HTTP client.
 - `packages/shared` — enums, types, defaults, WS protocol.
 
@@ -123,9 +129,10 @@ Milestones A (walking skeleton), B (reliability), C (verification), D (review/ma
 - Maintenance: lazy `on_idle` creation with cooldown, execution cap, one active task, todo priority.
 - Git policies: `opencode_managed`, `factory_managed` commit after verification, `human_approval`.
 - Hardening: retention prune, WS drop/close limits, settings tab, model discovery, optional `FACTORY_TOKEN` auth.
+- Safety: starts paused, preflight report, one execution at a time, clean-tree and default-branch guards, destructive git shim.
 - Overnight simulation: todos, failover, restart, maintenance, no leaked slots.
-- Dashboard: Overview with inline registration, Project (queue/executions/commits/verification/settings, live output), Models.
-- Tests: 35 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`, `auth`, `overnight`, `portfolio`).
+- Dashboard: Overview with Preflight, Project (queue/executions/commits/verification/settings, live output), Models.
+- Tests: 39 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`, `auth`, `overnight`, `portfolio`, `safety`).
 
 Deferred: multi-hour wall-clock run, log-file pruning, delta snapshot patches.
 
@@ -139,9 +146,15 @@ Integration tests use a temporary SQLite database and a real git repository with
 
 ## Safety
 
+- Starts paused; inspect Preflight in the dashboard before resuming.
+- One execution at a time by default; preflight checks `git`, `opencode`, disk, models, repos, and auth.
+- Refuses dirty work trees and `main`/`master` unless explicitly allowed.
+- PATH shim blocks `git push`, `reset --hard`, `clean`, `rebase`, `remote set-url`, and branch deletion.
 - Child processes receive an allowlisted environment; provider keys are never forwarded.
 - Git commands are argv arrays, never shell strings.
 - No automatic amend, reset, or force-push.
 - Destructive git happens only under `factory_managed`; `opencode_managed` never auto-commits.
 - The server binds `0.0.0.0`. Set `FACTORY_TOKEN` to require a query or `Bearer` token on `/ws`; without it, use only on a trusted network.
 - The dashboard reads `?token=` once and keeps it in localStorage for reconnects.
+
+Read `SECURITY.md` for the threat model and the isolation, network, and secret checks required before unattended runs.

@@ -7,14 +7,16 @@ import type {
 } from '@factory/shared';
 import { db } from '../db/client';
 import * as t from '../db/schema';
+import { env } from '../config';
 import {
   findActiveExecution, latestContinueExecution, loadExecution, loadProject,
   loadTask, patchTaskMeta,
 } from '../db/queries';
 import { eventLog } from '../events/log';
+import { activeExecutions } from '../executions/repository';
 import { executions } from '../executions/service';
 import { associateCommits } from '../git/associate';
-import { headSha, statusPorcelain } from '../git/ops';
+import { currentBranch, headSha, statusPorcelain } from '../git/ops';
 import { ensureMaintenanceTask } from '../maintenance/service';
 import { selector } from '../models/selector';
 import { beginReview, markReviewOutcome, readVerdict } from '../review/service';
@@ -56,6 +58,8 @@ export async function onPreparing(project: Project) {
     return transition(project.id, 'preparing', 'executing');
   }
 
+  if (activeExecutions().length >= env.MAX_EXECUTIONS) return;
+
   const task = loadTask(project.currentTaskId);
   if (!task || !['pending', 'active', 'checking', 'reviewing', 'verifying'].includes(task.status)) {
     clearCurrent(project);
@@ -71,9 +75,16 @@ export async function onPreparing(project: Project) {
     await blockTask(project, task.id, 'retry_limit');
     return transition(project.id, 'preparing', 'blocked');
   }
-  if (project.config.gitPolicy === 'factory_managed' && statusPorcelain(project.repoPath)) {
+  if (project.config.requireCleanWorktree !== false && statusPorcelain(project.repoPath)) {
     await blockTask(project, task.id, 'dirty_worktree');
     return transition(project.id, 'preparing', 'blocked');
+  }
+  if (project.config.allowDefaultBranch !== true) {
+    const branch = currentBranch(project.repoPath);
+    if (!branch || branch === project.defaultBranch || ['main', 'master'].includes(branch)) {
+      await blockTask(project, task.id, 'default_branch');
+      return transition(project.id, 'preparing', 'blocked');
+    }
   }
 
   const selection = selector.select(project);

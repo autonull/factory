@@ -1,12 +1,14 @@
+import { env } from '../config';
+
 let running = true;
-let paused = false;
+let paused = env.START_PAUSED;
 
 export const systemState = {
   isRunning: () => running,
   isPaused: () => paused,
-  start() {
+  start(pausedForSafety = false) {
     running = true;
-    paused = false;
+    paused = env.START_PAUSED || pausedForSafety;
   },
   pause() {
     paused = true;

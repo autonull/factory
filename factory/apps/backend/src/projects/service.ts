@@ -23,6 +23,8 @@ export const projectConfigSchema = z.object({
   verificationPolicy: z.enum(['required', 'advisory', 'none']).optional(),
   verificationRequiredSuites: z.array(z.string()).optional(),
   gitPolicy: z.enum(['opencode_managed', 'factory_managed', 'human_approval']).optional(),
+  requireCleanWorktree: z.boolean().optional(),
+  allowDefaultBranch: z.boolean().optional(),
   streamingEnabled: z.boolean().optional(),
   executionTimeoutMs: z.number().int().positive().optional(),
   verificationTimeoutMs: z.number().int().positive().optional(),

@@ -20,6 +20,9 @@ const envSchema = z.object({
   MAX_EVENTS_PER_PROJECT: z.coerce.number().int().positive().default(100_000),
   VERIFICATION_REUSE_DAYS: z.coerce.number().int().positive().default(30),
   FACTORY_TOKEN: z.string().default(''),
+  START_PAUSED: z.enum(['true', 'false']).default('true').transform((value) => value === 'true'),
+  MAX_EXECUTIONS: z.coerce.number().int().positive().default(1),
+  MIN_DISK_MB: z.coerce.number().int().positive().default(2048),
 });
 
 export const env = envSchema.parse(process.env);
