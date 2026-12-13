@@ -1,0 +1,191 @@
+import { z } from 'zod';
+import { AppError } from '../errors';
+import { eventLog } from '../events/log';
+import { executions } from '../executions/service';
+import {
+  activeExecutions, executionEvents, executionOutput, getExecution, listExecutions,
+} from '../executions/repository';
+import {
+  listInterventions, listProjectInterventions, resolveIntervention,
+} from '../interventions/service';
+import {
+  createMaintenance, listMaintenance, updateMaintenance,
+} from '../maintenance/service';
+import {
+  addModel, deleteModel, discoverModels, listCatalog, listProviders, updateModel,
+} from '../models/service';
+import {
+  pauseProject, resumeProject, startProject, stopExecution, stopProjectExecution,
+} from '../projects/control';
+import {
+  deleteProject, getProject, inspectProjectById, listProjectTasks, listProjects,
+  projectCommits, projectVerification, registerProject, runProjectVerification,
+  updateProject,
+} from '../projects/service';
+import { kick } from '../runtime';
+import { buildSnapshot } from '../system/snapshot';
+import { systemState } from '../system/state';
+import {
+  createTask, reorderTasks, retryTask, skipTask, updateTask,
+} from '../tasks/service';
+import { parse } from '../validation';
+import { getVerification, listVerification, runVerification } from '../verification/service';
+
+type Handler = (params: unknown) => unknown | Promise<unknown>;
+
+function record(params: unknown): Record<string, unknown> {
+  return params && typeof params === 'object' ? params as Record<string, unknown> : {};
+}
+
+function id(params: unknown): string {
+  const value = record(params).id;
+  if (typeof value !== 'string' || !value) {
+    throw new AppError(400, 'id is required', 'validation_error');
+  }
+  return value;
+}
+
+const reorderSchema = z.object({
+  projectId: z.string().min(1),
+  taskId: z.string().min(1),
+  position: z.number().int().nonnegative(),
+});
+
+const resolveSchema = z.object({
+  id: z.string().min(1),
+  status: z.enum(['resolved', 'dismissed']).default('resolved'),
+  resolution: z.string().optional(),
+});
+
+const methods: Record<string, Handler> = {
+  'system.health': () => ({
+    ok: true,
+    seq: eventLog.maxSeq(),
+    ...systemState.snapshot(),
+  }),
+  'system.state': () => systemState.snapshot(),
+  'system.pause': () => {
+    systemState.pause();
+    return systemState.snapshot();
+  },
+  'system.resume': () => {
+    systemState.resume();
+    kick();
+    return systemState.snapshot();
+  },
+  'system.stopExecutions': async () => {
+    const active = activeExecutions();
+    for (const execution of active) await executions.stop(execution.id, 'system stop');
+    executions.stopAll('system stop');
+    return { stopped: active.length };
+  },
+  'snapshot.get': () => buildSnapshot(),
+
+  'project.list': () => listProjects(),
+  'project.get': (params) => getProject(id(params)),
+  'project.register': (params) => registerProject(params),
+  'project.update': (params) => updateProject(id(params), params),
+  'project.delete': (params) => {
+    deleteProject(id(params));
+    return true;
+  },
+  'project.inspect': (params) => inspectProjectById(id(params)),
+  'project.tasks': (params) => listProjectTasks(id(params)),
+  'project.commits': (params) => projectCommits(id(params)),
+  'project.verification': (params) => projectVerification(id(params)),
+  'project.verification.run': (params) => runProjectVerification(
+    id(params),
+    record(params).force === true,
+  ),
+  'project.start': (params) => startProject(id(params)),
+  'project.pause': (params) => pauseProject(
+    id(params),
+    String(record(params).reason ?? 'human pause'),
+  ),
+  'project.resume': (params) => resumeProject(id(params)),
+  'project.stopExecution': (params) => stopProjectExecution(
+    id(params),
+    String(record(params).reason ?? 'human stop'),
+  ),
+
+  'task.create': (params) => {
+    const projectId = record(params).projectId;
+    if (typeof projectId !== 'string' || !projectId) {
+      throw new AppError(400, 'projectId is required', 'validation_error');
+    }
+    return createTask(projectId, params);
+  },
+  'task.update': (params) => updateTask(id(params), params),
+  'task.retry': (params) => retryTask(id(params)),
+  'task.skip': (params) => skipTask(id(params)),
+  'task.reorder': (params) => reorderTasks(parse(reorderSchema, params)),
+
+  'execution.list': (params) => {
+    const limit = Number(record(params).limit ?? 100);
+    return listExecutions(Number.isFinite(limit) ? limit : 100);
+  },
+  'execution.get': (params) => getExecution(id(params)),
+  'execution.active': () => activeExecutions(),
+  'execution.events': (params) => {
+    const after = Number(record(params).after ?? 0);
+    return executionEvents(id(params), Number.isFinite(after) ? after : 0);
+  },
+  'execution.output': (params) => executionOutput(id(params)),
+  'execution.stop': (params) => stopExecution(
+    id(params),
+    String(record(params).reason ?? 'human stop'),
+  ),
+
+  'model.list': () => listCatalog(),
+  'model.add': (params) => addModel(params),
+  'model.update': (params) => updateModel(id(params), params),
+  'model.delete': (params) => {
+    deleteModel(id(params));
+    return true;
+  },
+  'model.discover': () => discoverModels(),
+  'provider.list': () => listProviders(),
+
+  'intervention.list': (params) => {
+    const status = record(params).status;
+    return listInterventions(
+      status === 'open' || status === 'resolved' || status === 'dismissed'
+        ? status
+        : undefined,
+    );
+  },
+  'intervention.project': (params) => listProjectInterventions(
+    String(record(params).projectId ?? ''),
+  ),
+  'intervention.resolve': (params) => {
+    const input = parse(resolveSchema, params);
+    return resolveIntervention(input.id, input.status ?? 'resolved', input.resolution);
+  },
+
+  'maintenance.list': (params) => {
+    const projectId = record(params).projectId;
+    return listMaintenance(typeof projectId === 'string' ? projectId : undefined);
+  },
+  'maintenance.create': (params) => createMaintenance(params),
+  'maintenance.update': (params) => updateMaintenance(id(params), params),
+
+  'verification.list': (params) => {
+    const projectId = record(params).projectId;
+    return listVerification(typeof projectId === 'string' ? projectId : undefined);
+  },
+  'verification.get': (params) => getVerification(id(params)),
+  'verification.run': (params) => runVerification(
+    String(record(params).projectId ?? id(params)),
+    record(params).force === true,
+  ),
+};
+
+export function hasMethod(method: string) {
+  return method in methods;
+}
+
+export function callMethod(method: string, params: unknown): unknown | Promise<unknown> {
+  const handler = methods[method];
+  if (!handler) throw new AppError(404, `unknown method: ${method}`, 'unknown_method');
+  return handler(params);
+}

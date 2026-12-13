@@ -5,19 +5,19 @@ import * as t from '../db/schema';
 import { eventLog } from '../events/log';
 
 export const ALLOWED: Record<ProjectState, ProjectState[]> = {
-  idle: ['selecting', 'paused'],
+  idle: ['selecting', 'finished', 'paused'],
   selecting: ['preparing', 'finished', 'paused', 'blocked'],
   preparing: ['executing', 'blocked', 'error', 'paused'],
   executing: ['checking', 'preparing', 'blocked', 'error', 'paused'],
-  checking: ['preparing', 'reviewing', 'verifying', 'committing', 'advancing', 'blocked', 'error'],
-  reviewing: ['verifying', 'preparing', 'committing', 'advancing', 'blocked', 'error'],
-  verifying: ['committing', 'advancing', 'preparing', 'blocked', 'error'],
-  committing: ['advancing', 'blocked', 'error'],
-  advancing: ['selecting', 'finished'],
+  checking: ['preparing', 'reviewing', 'verifying', 'committing', 'advancing', 'blocked', 'error', 'paused'],
+  reviewing: ['verifying', 'preparing', 'committing', 'advancing', 'blocked', 'error', 'paused'],
+  verifying: ['committing', 'advancing', 'preparing', 'blocked', 'error', 'paused'],
+  committing: ['advancing', 'blocked', 'error', 'paused'],
+  advancing: ['selecting', 'finished', 'paused'],
   blocked: ['idle', 'selecting', 'paused'],
   paused: ['idle', 'selecting'],
   finished: ['idle'],
-  error: ['idle', 'blocked'],
+  error: ['idle', 'blocked', 'paused'],
 };
 
 export function transition(projectId: string, from: ProjectState, to: ProjectState): boolean {

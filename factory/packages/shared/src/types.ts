@@ -169,10 +169,12 @@ export interface VerificationSummary {
     name: string;
     tool: string;
     type: Suite['type'];
+    status?: 'passed' | 'failed' | 'skipped' | 'error';
     passed: number;
     failed: number;
     skipped: number;
     durationMs: number;
+    note?: string;
   }>;
   note?: string;
 }

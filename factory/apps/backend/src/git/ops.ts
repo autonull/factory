@@ -49,6 +49,25 @@ export function statusPorcelain(repoPath: string): string {
   return git(repoPath, ['status', '--porcelain']).stdout;
 }
 
+export function diff(repoPath: string, cached = false): string {
+  return git(repoPath, cached ? ['diff', '--cached'] : ['diff']).stdout;
+}
+
+export function untrackedFiles(repoPath: string): string[] {
+  const result = git(repoPath, ['ls-files', '--others', '--exclude-standard']);
+  return result.status === 0 && result.stdout ? result.stdout.split('\n').filter(Boolean) : [];
+}
+
+export function changedFiles(repoPath: string, fromSha: string | null): string[] {
+  if (fromSha) {
+    const result = git(repoPath, ['diff', '--name-only', fromSha]);
+    if (result.status === 0) return result.stdout.split('\n').filter(Boolean);
+  }
+  return statusPorcelain(repoPath).split('\n').filter(Boolean)
+    .map((line) => line.slice(3).trim())
+    .filter(Boolean);
+}
+
 export function revList(repoPath: string, baseSha: string, head: string): string[] {
   const result = git(repoPath, ['rev-list', `${baseSha}..${head}`]);
   return result.status === 0 && result.stdout ? result.stdout.split('\n').filter(Boolean) : [];

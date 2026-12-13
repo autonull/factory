@@ -4,12 +4,12 @@ import { ulid } from 'ulid';
 import {
   PROJECT_TOPICS, type Topic, type WsClientMessage, type WsServerMessage,
 } from '@factory/shared';
-import { env } from '../config';
 import { db } from '../db/client';
 import * as t from '../db/schema';
 import { eventLog } from '../events/log';
-import { executeCommand } from './commands';
+import { buildSnapshot } from '../system/snapshot';
 import { wsHub, type Client } from './hub';
+import { callMethod } from './methods';
 
 const topics = new Set<string>(PROJECT_TOPICS);
 
@@ -37,13 +37,29 @@ export function createWsHandler() {
       }
 
       switch (message.kind) {
-        case 'hello':
-          if (env.WS_TOKEN && message.token !== env.WS_TOKEN) {
-            socket.close(1008, 'unauthorized');
-            return;
-          }
-          send({ kind: 'hello', serverSeq: eventLog.maxSeq(), protocol: 1 });
+        case 'hello': {
+          send({
+            kind: 'hello',
+            serverSeq: eventLog.maxSeq(),
+            protocol: 2,
+            snapshot: buildSnapshot(),
+          });
           if (message.lastSeq != null) await replay(socket, message.lastSeq);
+          break;
+        }
+        case 'request':
+          try {
+            const result = await callMethod(message.method, message.params);
+            send({ kind: 'response', id: message.id, ok: true, result });
+          } catch (error) {
+            const failure = error as Error & { code?: string };
+            send({
+              kind: 'response',
+              id: message.id,
+              ok: false,
+              error: { code: failure.code ?? 'request_failed', message: failure.message },
+            });
+          }
           break;
         case 'subscribe':
           for (const topic of message.topics ?? []) {
@@ -59,20 +75,6 @@ export function createWsHandler() {
           }
           if (message.executionId && message.executionId === client.executionId) {
             client.executionId = undefined;
-          }
-          break;
-        case 'command':
-          try {
-            const result = await executeCommand(message.command, message.payload ?? {});
-            send({ kind: 'reply', requestId: message.requestId, ok: true, result });
-          } catch (error) {
-            const failure = error as Error & { code?: string };
-            send({
-              kind: 'reply',
-              requestId: message.requestId,
-              ok: false,
-              error: { code: failure.code ?? 'command_failed', message: failure.message },
-            });
           }
           break;
         case 'pong':
@@ -97,8 +99,8 @@ async function replay(socket: WebSocket, lastSeq: number) {
     .all();
   if (rows.length > 1000) {
     socket.send(JSON.stringify({
-      kind: 'resync',
-      snapshotUrl: '/api/v1/snapshot',
+      kind: 'snapshot',
+      snapshot: buildSnapshot(),
       reason: 'backlog',
     }));
     return;

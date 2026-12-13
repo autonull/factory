@@ -3,7 +3,7 @@ import { isAbsolute, resolve } from 'node:path';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import type {
-  Execution, Project, Task, TaskStatus,
+  Execution, Project, Task, TaskStatus, VerificationRun,
 } from '@factory/shared';
 import { db } from '../db/client';
 import * as t from '../db/schema';
@@ -16,6 +16,9 @@ import { executions } from '../executions/service';
 import { associateCommits } from '../git/associate';
 import { headSha, statusPorcelain } from '../git/ops';
 import { selector } from '../models/selector';
+import {
+  beginVerification, getVerification, requiredSatisfied,
+} from '../verification/service';
 import { detectCompletion } from './completion';
 import { transition } from './transitions';
 
@@ -23,7 +26,10 @@ type Work = { taskId: string; kind: 'todo' | 'maintenance' };
 
 export async function onIdle(project: Project) {
   const work = selectNextWork(project);
-  if (!work) return transition(project.id, 'idle', 'finished');
+  if (!work) {
+    clearCurrent(project);
+    return transition(project.id, 'idle', 'finished');
+  }
   setCurrentTask(project.id, work.taskId);
   transition(project.id, 'idle', 'selecting');
 }
@@ -197,7 +203,49 @@ export async function onChecking(project: Project) {
   }
 
   db.update(t.tasks).set({ failureCount: 0 }).where(eq(t.tasks.id, task.id)).run();
+
+  if (project.config.verificationPolicy !== 'none') {
+    const verification = beginVerification(project.id, 'gate');
+    if (verification.run.status === 'running' || verification.reused) {
+      if (verification.run.status === 'running') {
+        setTaskStatus(task.id, 'verifying');
+        return transition(project.id, 'checking', 'verifying');
+      }
+      if (!requiredSatisfied(project, verification.run)) {
+        return verificationFailure(project, task, verification.run);
+      }
+    } else if (verification.run.status !== 'skipped') {
+      return transition(project.id, 'checking', 'verifying');
+    }
+  }
+
   transition(project.id, 'checking', 'committing');
+}
+
+async function verificationFailure(
+  project: Project,
+  task: Task,
+  run: VerificationRun,
+) {
+  setTaskStatus(task.id, 'blocked');
+  if (project.config.verificationPolicy === 'advisory') {
+    eventLog.append({
+      projectId: project.id,
+      type: 'verification.warning',
+      payload: { runId: run.id, status: run.status, advisory: true },
+    });
+    return transition(project.id, 'checking', 'committing');
+  }
+
+  const reason = run.status === 'error' ? 'verification_unavailable' : 'verification_failed';
+  await createIntervention(project, {
+    reason,
+    taskId: task.id,
+    runId: run.id,
+    status: run.status,
+  });
+  const from = project.state === 'checking' ? 'checking' : 'verifying';
+  transition(project.id, from, 'blocked');
 }
 
 export async function onCommitting(project: Project) {
@@ -263,7 +311,27 @@ export async function onReviewing(project: Project) {
 }
 
 export async function onVerifying(project: Project) {
-  transition(project.id, 'verifying', 'committing');
+  let run: VerificationRun | null = null;
+  try {
+    run = project.currentVerificationRunId ? getVerification(project.currentVerificationRunId) : null;
+  } catch {
+    run = null;
+  }
+  const task = loadTask(project.currentTaskId);
+  if (!run || run.status === 'running') return;
+
+  if (!task) {
+    clearCurrent(project);
+    return transition(project.id, 'verifying', 'preparing');
+  }
+  if (requiredSatisfied(project, run)) {
+    db.update(t.projects)
+      .set({ currentVerificationRunId: null, updatedAt: new Date() })
+      .where(eq(t.projects.id, project.id))
+      .run();
+    return transition(project.id, 'verifying', 'committing');
+  }
+  return verificationFailure(project, task, run);
 }
 
 export function selectNextWork(project: Project): Work | null {

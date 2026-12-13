@@ -1,99 +1,132 @@
-import type { WsServerMessage } from '@factory/shared';
+import type { Snapshot, WsClientMessage, WsServerMessage } from '@factory/shared';
+import { useFactoryStore } from './store';
 
-type EventMessage = Extract<WsServerMessage, { kind: 'event' }>;
-type Status = 'connecting' | 'connected' | 'disconnected';
-
-const eventListeners = new Set<(event: EventMessage) => void>();
-const statusListeners = new Set<(status: Status) => void>();
-const pending = new Map<string, {
+interface Pending {
   resolve: (value: unknown) => void;
   reject: (error: Error) => void;
   timer: number;
-}>();
-
-let socket: WebSocket | null = null;
-let lastSeq = 0;
-let liveExecutionId: string | undefined;
-let reconnectTimer: number | undefined;
-
-function status(value: Status) {
-  for (const listener of statusListeners) listener(value);
 }
 
-function resync() {
-  window.dispatchEvent(new CustomEvent('factory:resync'));
+let socket: WebSocket | null = null;
+let reconnectTimer: number | undefined;
+let snapshotTimer: number | undefined;
+let lastSeq = 0;
+let liveExecutionId: string | undefined;
+const pending = new Map<string, Pending>();
+
+function store() {
+  return useFactoryStore.getState();
+}
+
+function send(message: WsClientMessage) {
+  if (!socket || socket.readyState !== WebSocket.OPEN) {
+    throw new Error('websocket is not connected');
+  }
+  socket.send(JSON.stringify(message));
+}
+
+function applySnapshot(snapshot: Snapshot) {
+  lastSeq = snapshot.seq;
+  store().setSnapshot(snapshot);
+}
+
+function scheduleSnapshot() {
+  clearTimeout(snapshotTimer);
+  snapshotTimer = window.setTimeout(() => {
+    void refresh().catch((error: Error) => store().setError(error.message));
+  }, 120);
 }
 
 function connect() {
   if (socket && socket.readyState <= WebSocket.OPEN) return;
-  status('connecting');
+  store().setConnection('connecting');
   const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
   socket = new WebSocket(`${protocol}//${location.host}/ws`);
 
   socket.onopen = () => {
-    status('connected');
-    socket?.send(JSON.stringify({ kind: 'hello', lastSeq }));
-    socket?.send(JSON.stringify({
-      kind: 'subscribe',
-      topics: ['projects', 'executions', 'verification', 'models', 'interventions', 'system'],
-    }));
+    send({ kind: 'hello', lastSeq });
+    if (liveExecutionId) send({ kind: 'subscribe', executionId: liveExecutionId });
   };
 
   socket.onmessage = (message) => {
     const parsed = JSON.parse(message.data) as WsServerMessage;
     switch (parsed.kind) {
+      case 'hello':
+        applySnapshot(parsed.snapshot);
+        store().setConnection('connected');
+        break;
+      case 'snapshot':
+        applySnapshot(parsed.snapshot);
+        store().setConnection('connected');
+        break;
       case 'event':
         if (parsed.seq <= lastSeq) return;
         if (parsed.seq !== lastSeq + 1) {
-          resync();
+          scheduleSnapshot();
           return;
         }
         lastSeq = parsed.seq;
-        for (const listener of eventListeners) listener(parsed);
+        if (parsed.type === 'execution.output') {
+          const chunk = (parsed.payload as { chunk?: string } | null)?.chunk;
+          if (chunk && parsed.entityId) store().appendOutput(parsed.entityId, chunk);
+        } else {
+          scheduleSnapshot();
+        }
         break;
       case 'ping':
-        socket?.send(JSON.stringify({ kind: 'pong', ts: parsed.ts }));
+        send({ kind: 'pong', ts: parsed.ts });
         break;
-      case 'resync':
-        resync();
-        break;
-      case 'reply': {
-        const entry = pending.get(parsed.requestId);
+      case 'response': {
+        const entry = pending.get(parsed.id);
         if (!entry) return;
-        pending.delete(parsed.requestId);
+        pending.delete(parsed.id);
         clearTimeout(entry.timer);
         if (parsed.ok) entry.resolve(parsed.result);
         else entry.reject(new Error(`${parsed.error.code}: ${parsed.error.message}`));
         break;
       }
-      default:
-        break;
     }
   };
 
-  const disconnect = () => {
-    status('disconnected');
+  socket.onclose = () => {
     socket = null;
+    store().setConnection('disconnected');
     clearTimeout(reconnectTimer);
     reconnectTimer = window.setTimeout(connect, 1_500);
   };
-  socket.onclose = disconnect;
   socket.onerror = () => socket?.close();
+}
+
+export function call<T>(method: string, params: unknown = {}): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    if (!socket || socket.readyState !== WebSocket.OPEN) {
+      reject(new Error('websocket is not connected'));
+      return;
+    }
+    const id = crypto.randomUUID();
+    const timer = window.setTimeout(() => {
+      pending.delete(id);
+      reject(new Error(`request timed out: ${method}`));
+    }, 15_000);
+    pending.set(id, {
+      resolve: (value) => resolve(value as T),
+      reject,
+      timer,
+    });
+    socket.send(JSON.stringify({ kind: 'request', id, method, params }));
+  });
+}
+
+export async function refresh() {
+  const snapshot = await call<Snapshot>('snapshot.get');
+  applySnapshot(snapshot);
+  return snapshot;
 }
 
 export const realtime = {
   connect,
-  setLastSeq(seq: number) {
-    if (seq > lastSeq) lastSeq = seq;
-  },
-  onEvent(listener: (event: EventMessage) => void) {
-    eventListeners.add(listener);
-    return () => eventListeners.delete(listener);
-  },
-  onStatus(listener: (status: Status) => void) {
-    statusListeners.add(listener);
-    return () => statusListeners.delete(listener);
-  },
+  call,
+  refresh,
   subscribeExecution(executionId?: string) {
     if (executionId === liveExecutionId) return;
     if (socket?.readyState === WebSocket.OPEN) {
@@ -105,23 +138,5 @@ export const realtime = {
       }
     }
     liveExecutionId = executionId;
-  },
-  command<T>(command: string, payload: unknown = {}): Promise<T> {
-    if (!socket || socket.readyState !== WebSocket.OPEN) {
-      return Promise.reject(new Error('websocket is not connected'));
-    }
-    const requestId = crypto.randomUUID();
-    return new Promise<T>((resolve, reject) => {
-      const timer = window.setTimeout(() => {
-        pending.delete(requestId);
-        reject(new Error('command timed out'));
-      }, 15_000);
-      pending.set(requestId, {
-        resolve: (value) => resolve(value as T),
-        reject,
-        timer,
-      });
-      socket?.send(JSON.stringify({ kind: 'command', requestId, command, payload }));
-    });
   },
 };

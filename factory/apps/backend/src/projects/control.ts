@@ -2,7 +2,6 @@ import { eq } from 'drizzle-orm';
 import { db } from '../db/client';
 import * as t from '../db/schema';
 import { AppError } from '../errors';
-import { eventLog } from '../events/log';
 import { executions } from '../executions/service';
 import { kick } from '../runtime';
 import { transition } from '../orchestration/transitions';
@@ -16,18 +15,12 @@ function loadProject(id: string) {
 export async function pauseProject(id: string, reason = 'human pause') {
   const project = loadProject(id);
   if (project.currentExecutionId) await executions.stop(project.currentExecutionId, reason);
-  if (project.state !== 'paused') {
-    db.update(t.projects).set({
-      state: 'paused',
-      currentExecutionId: null,
-      stateEnteredAt: new Date(),
-      updatedAt: new Date(),
-    }).where(eq(t.projects.id, id)).run();
-    eventLog.append({
-      projectId: id,
-      type: 'project.state.changed',
-      payload: { from: project.state, to: 'paused' },
-    });
+  if (['paused', 'finished'].includes(project.state)) return loadProject(id);
+  if (transition(id, project.state, 'paused')) {
+    db.update(t.projects)
+      .set({ currentExecutionId: null, updatedAt: new Date() })
+      .where(eq(t.projects.id, id))
+      .run();
   }
   return loadProject(id);
 }

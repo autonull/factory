@@ -4,7 +4,7 @@
 
 **Derived from:** `TODO.factory.md` (specification v1.0)\
 **Repo constraints:** Node 26, pnpm, existing `dashboard/` (3D portfolio viz) and `web/` (static site)\
-**Status:** Milestone A complete; Milestone B next
+**Status:** Milestones A, B, C complete; Milestone D next
 
 ---
 
@@ -20,42 +20,77 @@
 - [x] CLI adapter (`opencode run`, argv/stdin), allowlisted env, process-group kill, timeout.
 - [x] Continue prompt with `{{var}}` override, completion marker/checkbox detection.
 - [x] Commit association: base/head SHAs, policy checks, intervention on missing commit.
-- [x] Append-only `events` log, WebSocket hello/replay/subscribe/command RPC, heartbeats, backpressure.
+- [x] Append-only `events` log; WebSocket-only control plane: hello + snapshot, request/reply methods, replay, subscriptions, heartbeats, backpressure.
 - [x] Recovery: orphan PID kill, stale executions `crashed`, transient projects `idle`, slot recomputation.
-- [x] REST snapshot, projects, tasks, executions, models, interventions, maintenance, commits.
-- [x] Minimal dashboard: Overview, Project (queue/executions/commits/verification tabs, live output), Models.
-- [x] Tests: 9 passing — unit, walking-skeleton orchestration, selector/recovery/events.
-- [x] Verified: `pnpm exec tsc`, dashboard build, HTTP `/`, SPA fallback, WS `hello`.
+- [x] WS methods for snapshot, projects, tasks, executions, models, interventions, maintenance, verification, commits, and system control.
+- [x] Dashboard: Overview with inline registration, Project (queue/executions/commits/verification, live output), Models. React + Zustand; no HTTP client.
+- [x] Tests: 11 passing — unit, walking-skeleton orchestration, empty-project finish, selector/recovery/events, WS request/reply.
+- [x] Verified: `pnpm exec tsc`, dashboard build, HTTP static `/`, WS protocol 2, and dashboard registration through headless Chromium.
+
+### Architecture change — WebSocket-only (2026-12-13)
+
+The REST API was removed after the first run. All state and control now use one socket at `/ws`:
+
+- `hello` returns the server sequence plus the full snapshot.
+- `request { id, method, params }` calls a server method; `response { id, ok, result|error }` replies.
+- State events trigger a coalesced `snapshot.get`; output streams as `execution.output`.
+- `snapshot` messages replace REST snapshots and the old resync message.
+- Static HTTP remains only to serve the dashboard assets. There are no JSON HTTP endpoints.
+
+Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the control-plane contract with protocol v2, and §9.1 as deferred.
+
+### B — Reliability — COMPLETE (2026-12-13)
+
+- [x] Provider outage during an active execution fails over to the next model; a coding error does not penalize the model.
+- [x] Duplicate-start guard: an active execution in `preparing` is adopted, never duplicated.
+- [x] Restart recovery: stale executions `crashed`, transient projects `idle`, tasks `pending`, concurrency recomputed; the project then finishes without concurrent executions.
+- [x] `project.pause` runs through the transition table from every active state.
+- [x] Tests: provider failover, duplicate-start guard, interrupted-project recovery, pause transitions.
+
+### C — Verification — COMPLETE (2026-12-13)
+
+- [x] Detection: TypeScript (vitest/jest/playwright/tsc/eslint/build) and Python (pytest/ruff); config files added to `filePatterns`; no suites → `skipped`.
+- [x] `inputHash`: base SHA, working diff, cached diff, untracked contents, suite config files; relevant edits invalidate reuse.
+- [x] Async suite runner: argv arrays, two at a time, per-suite timeout with process-group kill, per-suite pass/fail/skip/duration.
+- [x] Reuse: identical `projectId + inputHash` within `VERIFICATION_REUSE_DAYS` (default 30) reuses the run; `force` bypasses.
+- [x] Gate: `required | advisory | none`; `requiredSatisfied` checks configured suites; failure blocks with `verification_failed` / `verification_unavailable`; advisory emits a warning and continues.
+- [x] `verificationSummary` returns commit, per-suite PASS/FAIL/SKIP, and stale-suite hints.
+- [x] Verification tab: latest run, suite table, manual force run.
+- [x] Tests: reuse/invalidation, no-suite skip, required failure blocks, passing gate finishes, TS/Python detection.
+
+**Tests:** 20 passing across `unit`, `orchestration`, `reliability`, `verification`, `ws`.
 
 **Deviations (intentional, documented):**
 
 | Area | Plan | Current | Follow-up |
 |------|------|---------|-----------|
-| Dashboard styling | Tailwind 3 | Plain CSS | Add Tailwind only if UI work needs it |
+| Bind address | `127.0.0.1` | `0.0.0.0`, no token (dev) | Trusted LAN only; restore auth before any shared deployment |
+| Control plane | REST + WS | WS-only, protocol 2 | Keep REST only if external ops tooling needs it |
+| Dashboard styling | Tailwind 3 | Plain CSS; no TanStack Query | Add Tailwind only if UI work needs it |
 | Review | `disabled`/`always` | Handler passes through; no review execution | Milestone D |
-| Verification | detect/run/hash/gate | `POST /verification/run` returns 501; handler passes through | Milestone C |
+| Verification | detect/run/hash/gate | detect, hash, async runner, reuse, gate, Verification tab | Real-suite parsing is heuristic; add exact framework parsers if needed |
 | Maintenance | `on_idle` scheduler | CRUD only; no scheduler and no task creation | Milestone D |
-| `factory_managed` commit timing | after verification | after completion (A has no verification) | Revisit in C/D |
+| `factory_managed` commit timing | after verification | verification gate runs before commit association; auto-commit still deferred | Milestone D |
 | Model discovery | best-effort later | 501; manual add + `FACTORY_MODELS` seed | Milestone E |
 | Retention | daily prune | not wired | Milestone E |
 
 **Remaining work (ordered):**
 
-1. **B — Reliability**: start/pause/resume/stop commands are wired; next add failover tests across provider outage, concurrency leaks, duplicate-start guard, and overnight restart simulation.
-2. **C — Verification**: detector suites are already inspected; implement `verification_runs` runner, input hash, reuse, summary, gate, and the Verification tab.
-3. **D — Review/maintenance**: review execution with `STATUS: approved|changes_requested`; `on_idle` maintenance task creation; `factory_managed` commit after verification.
+1. **B — Reliability**: complete. Failover, duplicate-start, restart recovery, and pause-transition tests are green.
+2. **C — Verification**: complete. Runner, hash, reuse, gate, summary, and Verification tab are green.
+3. **D — Review/maintenance (next)**: review execution with `STATUS: approved|changes_requested`; `on_idle` maintenance task creation; `factory_managed` auto-commit after verification.
 4. **E — Hardening**: retention pruning, WS output drop/close tests, dashboard settings, model discovery, overnight scenario G.
 5. **UI**: decide whether to add Tailwind or keep plain CSS; add settings modal only when a real setting is exposed.
 
-**Known gaps to close before B acceptance:**
+**Known gaps after B/C:**
 
-- No test yet for a provider outage during an active execution.
-- `project.pause` bypasses the transition table by writing `paused` directly; keep or replace with a guarded human-control transition.
+- Every non-output event coalesces into a full snapshot request. Fine for small portfolios; add delta patches if snapshots grow.
 - Watchdog timeout is checked only while the reconciler polls; a long tick delay can exceed it.
 - `maintenance_jobs` has no prompt builder path yet.
-- `factory_managed` dirty-tree check runs only in `preparing`, not before every execution resume.
-
----
+- `factory_managed` dirty-tree checks run in `preparing` before each execution; `factory_managed` auto-commit is still deferred.
+- Verification counts are parsed heuristically from suite output; a suite that prints no counts reports pass/fail as 1.
+- `partial` means some suites ran and some errored; the gate treats it as a failure.
+- The suite runner test uses Node scripts as fixtures; real TS/Python execution is covered only by detection tests.
 
 ---
 
@@ -563,7 +598,7 @@ Registration is idempotent per `repoPath`. Re-inspection adds only new TODO file
 
 ```ts
 export const ALLOWED: Record<ProjectState, ProjectState[]> = {
-  idle:        ['selecting','paused'],
+  idle:        ['selecting','finished','paused'],
   selecting:   ['preparing','finished','paused','blocked'],
   preparing:   ['executing','blocked','error','paused'],
   executing:   ['checking','preparing','blocked','error','paused'],
@@ -994,17 +1029,17 @@ export async function wakeProject(projectId: string) {
 
 ### 4.1 Protocol
 
-`/ws` is the interactive channel: live events, replay, subscriptions, and commands. REST remains for snapshot, CRUD, and history.
+`/ws` is the only control plane: snapshot, state, live output, replay, subscriptions, and every mutation. Static HTTP serves dashboard assets only. Protocol version is 2.
 
 **Server → client**
 
 ```ts
 type WsServerMessage =
+  | { kind: 'hello'; serverSeq: number; protocol: 2; snapshot: Snapshot }
+  | { kind: 'snapshot'; snapshot: Snapshot; reason?: string }
   | { kind: 'event'; seq: number; type: string; ts: number; projectId?: string; entityId?: string; payload: unknown }
-  | { kind: 'hello'; serverSeq: number; protocol: 1 }
-  | { kind: 'reply'; requestId: string; ok: true; result?: unknown }
-  | { kind: 'reply'; requestId: string; ok: false; error: { code: string; message: string } }
-  | { kind: 'resync'; snapshotUrl: string; reason: string }
+  | { kind: 'response'; id: string; ok: true; result?: unknown }
+  | { kind: 'response'; id: string; ok: false; error: { code: string; message: string } }
   | { kind: 'ping'; ts: number };
 ```
 
@@ -1012,26 +1047,26 @@ type WsServerMessage =
 
 ```ts
 type WsClientMessage =
-  | { kind: 'hello'; lastSeq?: number; token?: string }
+  | { kind: 'hello'; lastSeq?: number }
+  | { kind: 'request'; id: string; method: string; params?: unknown }
   | { kind: 'subscribe'; topics?: string[]; projectId?: string; executionId?: string }
   | { kind: 'unsubscribe'; topics?: string[]; projectId?: string; executionId?: string }
-  | { kind: 'command'; requestId: string; command: string; payload?: unknown }
   | { kind: 'pong'; ts: number };
 ```
 
 **Topics:** `projects`, `executions`, `verification`, `models`, `interventions`, `system`. Output requires a subscription to the specific `executionId`.
 
-**Commands:** `project.start|pause|resume|stopExecution`, `task.retry|skip|reorder`, `intervention.resolve`, `execution.stop`, `system.pause|resume|stopExecutions`. Commands are thin, Zod-validated wrappers over the same services used by REST.
+**Methods:** `snapshot.get`, `project.*`, `task.*`, `execution.*`, `model.*`, `intervention.*`, `maintenance.*`, `verification.*`, `system.*`. Methods are Zod-validated wrappers over services; see `apps/backend/src/ws/methods.ts`.
 
 ### 4.2 Connection flow
 
-1. Dashboard fetches `GET /api/v1/snapshot` → `lastSeq = snapshot.seq`.
-2. Opens `/ws`, sends `hello { lastSeq }`.
-3. Server replies `hello { serverSeq }` and replays `events` with `id > lastSeq` (limit 1000).
-4. Dashboard sends `subscribe { topics }` (and `executionId` for live output).
-5. Live events arrive with `seq`; client ignores `seq <= lastSeq`, and on a gap fetches snapshot and reconnects.
-6. On reconnect, repeat with the latest `lastSeq`.
-7. If the backlog exceeds 1000, the server sends `resync`; the client refetches the snapshot.
+1. Dashboard opens `/ws` and sends `hello { lastSeq }`.
+2. Server replies `hello { serverSeq, protocol: 2, snapshot }`; client sets `lastSeq = snapshot.seq`.
+3. Server replays `events` with `id > lastSeq` (limit 1000); the client ignores `seq <= snapshot.seq`.
+4. Client sends `subscribe { executionId }` for live output; topics default to all.
+5. Output events append to the live buffer. Other events trigger a coalesced `snapshot.get`.
+6. A sequence gap triggers `snapshot.get` instead of reconnect.
+7. If the backlog exceeds 1000, the server sends a `snapshot` message with reason `backlog`.
 
 ### 4.3 Hub and handler
 
@@ -1606,7 +1641,7 @@ Signals in priority order:
 
 ## 9. API and Dashboard
 
-### 9.1 REST (minimal)
+### 9.1 REST (minimal) — DEFERRED; WS-ONLY SHIPPED
 
 ```
 GET    /api/v1/health
@@ -1654,6 +1689,8 @@ GET    /api/v1/projects/:id/commits      # git log, read-only
 
 Controls (`start`, `pause`, `resume`, `stopExecution`, `retry`, `skip`, `resolve`) are available over WS; REST duplicates are optional. CRUD and history stay REST.
 
+The REST surface below was removed after the first run. It remains as a possible external-ops interface, not part of the running app. The equivalent snapshot is delivered in `hello`/`snapshot` messages.
+
 `GET /api/v1/snapshot` (sync better-sqlite3 reads, atomic with event capture):
 
 ```ts
@@ -1670,48 +1707,36 @@ Controls (`start`, `pause`, `resume`, `stopExecution`, `retry`, `skip`, `resolve
 }
 ```
 
-### 9.2 Dashboard — 3 routes + tabs
+### 9.2 Dashboard — 3 hash routes + tabs
 
-- `/` Overview: totals, provider/model availability, interventions, recent activity.
-- `/projects/:id` Project: tabs for Queue, Executions (live output), Verification, Commits, Maintenance. Controls: start/pause/resume/stop, retry/skip/reorder, approve/retry/skip/abandon interventions.
-- `/models` Models: providers/models, enable/priority/concurrency, discover (best-effort), manual edit.
-- Settings as a modal, not a page.
+- `#/` Overview: totals, provider/model availability, inline repository registration, interventions.
+- `#/projects/:id` Project: Queue, Executions (live output), Commits, Verification. Controls: start/pause/resume/stop, retry/skip/reorder, resolve interventions.
+- `#/models` Models: providers/models, enable/priority, manual add/delete.
+
+Implemented with React 18, Vite, and Zustand. No TanStack Query, no HTTP client.
 
 Data flow:
 
-1. Fetch snapshot → seed TanStack Query caches, `lastSeq = snapshot.seq`.
-2. Open WS → `hello { lastSeq }` → server replays after `lastSeq` → `subscribe`.
-3. On `event`: update `lastSeq`; `execution.output` appends to the live store; other events invalidate relevant queries.
+1. Open `/ws`; send `hello { lastSeq }`.
+2. Server replies `hello { protocol: 2, snapshot }`; seed the store and set `lastSeq = snapshot.seq`.
+3. `execution.output` appends to the live buffer. Other events trigger a coalesced `snapshot.get`.
 4. For live output, `subscribe { executionId }`; on switch, `unsubscribe`.
-5. On `resync` or gap: refetch snapshot, reconnect with new `lastSeq`.
-6. Commands send `{ kind:'command', requestId, command, payload }` and await `reply`; show errors inline.
+5. A sequence gap triggers `snapshot.get`; a `snapshot` message replaces state and advances `lastSeq`.
+6. Mutations send `{ kind:'request', id, method, params }` and await `response`; errors render inline.
+7. After every mutation, request `snapshot.get` once for immediate UI consistency.
 
 ```ts
-function applyEvent(qc: QueryClient, live: LiveStore, msg: WsServerMessage & { kind:'event' }) {
-  if (msg.seq <= lastSeq) return;
-  if (msg.seq !== lastSeq + 1) { void resync(); return; }
-  lastSeq = msg.seq;
-  switch (msg.type) {
-    case 'execution.output': live.append(msg.entityId!, (msg.payload as any).chunk); break;
-    case 'execution.started':
-    case 'execution.finished':
-      qc.invalidateQueries({ queryKey: ['executions'] });
-      qc.invalidateQueries({ queryKey: ['project', msg.projectId] }); break;
-    case 'project.state.changed':
-    case 'task.state.changed':
-      qc.invalidateQueries({ queryKey: ['projects'] });
-      qc.invalidateQueries({ queryKey: ['project', msg.projectId] }); break;
-    case 'verification.finished':
-      qc.invalidateQueries({ queryKey: ['verification', msg.projectId] }); break;
-    case 'intervention.created':
-      qc.invalidateQueries({ queryKey: ['interventions'] }); break;
-    case 'model.status.changed':
-    case 'provider.status.changed':
-      qc.invalidateQueries({ queryKey: ['models'] }); break;
+function applyEvent(message: WsServerMessage & { kind: 'event' }) {
+  if (message.seq <= lastSeq) return;
+  if (message.seq !== lastSeq + 1) return scheduleSnapshot();
+  lastSeq = message.seq;
+  if (message.type === 'execution.output') {
+    live.append(message.entityId!, (message.payload as { chunk?: string }).chunk ?? '');
+  } else {
+    scheduleSnapshot();
   }
 }
 ```
-
 ### 9.3 Legacy dashboard
 
 `dashboard/` is a 3D portfolio viz with a different domain. v3 retires its operational role:
@@ -1740,7 +1765,7 @@ function applyEvent(qc: QueryClient, live: LiveStore, msg: WsServerMessage & { k
 
 ### 10.2 Security
 
-- Bind `127.0.0.1` by default; `WS_TOKEN` required if bound wider. No auth in v1 beyond localhost.
+- Bind `0.0.0.0` for development so another host can reach it. There is no token or auth. Trusted networks only; add auth before wider exposure.
 - Child env allowlist (`PATH`, `HOME`, `LANG`, `TERM`, `SHELL`, `TMPDIR`, XDG, `OPENCODE_CONFIG`). No provider keys forwarded; OpenCode owns auth.
 - Project `config.env` rejects secret-like keys; logs redact `*_API_KEY`, `*_TOKEN`, `*_SECRET`, `Authorization:`.
 - `providers.config`/`meta` scrubbed of secrets; DB stores none.
@@ -1819,20 +1844,20 @@ The UI is under active development. Tests must not lock down markup, CSS, copy, 
 - Minimal dashboard: Overview + Project (queue, state, live output).
 - **Acceptance:** scenario A on a scratch repo; dashboard shows the queue advance.
 
-### B — Reliability (week 2)
+### B — Reliability (week 2) — COMPLETE (2026-12-13)
 
 - Providers/models, selector, concurrency, classification, failover.
 - Restart recovery, orphan PID cleanup, signals, retry/block, interventions.
 - WS command surface: start/pause/resume/stop, retry/skip, resolve, system controls.
-- **Acceptance:** scenarios C and E.
+- **Acceptance:** scenario C (failover during an active execution) and scenario E (restart recovery). Covered by `tests/reliability.test.ts`; the full overnight wall-clock run remains under E.
 
-### C — Verification (week 3)
+### C — Verification (week 3) — COMPLETE (2026-12-13)
 
 - TS/Python detector, async runner, input hash, reuse via `verification_runs`, summary, gate.
 - Dashboard Verification tab.
-- **Acceptance:** scenario D (TS + Python fixtures).
+- **Acceptance:** scenario D (TS + Python fixtures). Detection covers both; runner and gate are covered with Node fixtures.
 
-### D — Review, git policies, maintenance (week 4)
+### D — Review, git policies, maintenance (week 4) — NEXT
 
 - Review execution + feedback + caps; `tasks.meta.review`.
 - `opencode_managed` default, `factory_managed` clean-tree, `human_approval`.
@@ -1876,8 +1901,10 @@ Each milestone ends with a runnable `pnpm factory`, green `pnpm factory:test`, a
 5. [x] Implement the transition table, reconciler, and `idle/selecting/preparing/executing/checking/advancing`.
 6. [x] Wire the CLI adapter and continue prompt; pass scenario A.
 7. [x] Add the minimal dashboard (snapshot + WS) and verify interactivity.
+8. [x] B: failover test, duplicate-start guard, restart recovery, pause transitions.
+9. [x] C: verification hash, async runner, reuse, gate, summary, Verification tab.
 
-**A status:** complete. Scenario A passes with the scripted adapter (`tests/orchestration.test.ts`). Next: Milestone B.
+**A/B/C status:** complete. 20 tests pass. Next: Milestone D (review execution, `on_idle` maintenance, `factory_managed` commit after verification).
 
 Start:
 

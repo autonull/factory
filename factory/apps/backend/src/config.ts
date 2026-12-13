@@ -8,7 +8,7 @@ const envFile = resolve(factoryRoot, '.env');
 if (existsSync(envFile)) process.loadEnvFile(envFile);
 
 const envSchema = z.object({
-  HOST: z.string().default('127.0.0.1'),
+  HOST: z.string().default('0.0.0.0'),
   PORT: z.coerce.number().int().positive().default(8091),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
   DB_PATH: z.string().default('./data/factory.db'),
@@ -16,9 +16,9 @@ const envSchema = z.object({
   PROMPT_MODE: z.enum(['argv', 'stdin']).default('argv'),
   FACTORY_MODELS: z.string().default('kilo/~deepseek/deepseek-v4-flash-latest'),
   FACTORY_MODEL_CONCURRENCY: z.coerce.number().int().positive().default(1),
-  WS_TOKEN: z.string().optional(),
   EVENT_RETENTION_DAYS: z.coerce.number().int().positive().default(14),
   MAX_EVENTS_PER_PROJECT: z.coerce.number().int().positive().default(100_000),
+  VERIFICATION_REUSE_DAYS: z.coerce.number().int().positive().default(30),
 });
 
 export const env = envSchema.parse(process.env);

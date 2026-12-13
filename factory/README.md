@@ -1,6 +1,6 @@
 # Software Factory
 
-Autonomous TODO execution loop for git repositories. Single Node process, SQLite WAL, Fastify HTTP/WS, React dashboard.
+Autonomous TODO execution loop for git repositories. One Node process, SQLite WAL, Fastify static hosting, React dashboard, and a WebSocket-only control plane.
 
 ## Quick start
 
@@ -11,17 +11,50 @@ cp .env.example .env
 pnpm factory          # builds the dashboard, migrates, recovers, serves
 ```
 
-Open `http://127.0.0.1:8091`. API health: `GET /api/v1/health`.
+Open `http://<host>:8091`, register a repository in the dashboard, and watch the queue advance.
 
-Register a repository:
+The factory scans `TODO*.md` files, runs `opencode run --model <model>`, streams output over the socket, detects completion markers, associates commits, and advances the queue.
 
-```bash
-curl -s http://127.0.0.1:8091/api/v1/projects \
-  -H 'content-type: application/json' \
-  -d '{"repoPath":"/absolute/path/to/repo"}'
+## Control plane
+
+There is no REST API. The dashboard and any client use one WebSocket at `/ws`.
+
+Client messages:
+
+```ts
+{ kind: 'hello', lastSeq?: number }
+{ kind: 'request', id: string, method: string, params?: unknown }
+{ kind: 'subscribe', topics?: string[], projectId?: string, executionId?: string }
+{ kind: 'unsubscribe', topics?: string[], projectId?: string, executionId?: string }
+{ kind: 'pong', ts: number }
 ```
 
-The factory scans `TODO*.md` files, runs `opencode run --model <model>`, streams output over WebSocket, detects completion markers, associates commits, and advances the queue.
+Server messages:
+
+```ts
+{ kind: 'hello', serverSeq: number, protocol: 2, snapshot: Snapshot }
+{ kind: 'snapshot', snapshot: Snapshot, reason?: string }
+{ kind: 'event', seq: number, type: string, ts: number, payload: unknown }
+{ kind: 'response', id: string, ok: true, result?: unknown }
+{ kind: 'response', id: string, ok: false, error: { code: string, message: string } }
+{ kind: 'ping', ts: number }
+```
+
+A client sends `hello`, receives the full snapshot plus any replay after `lastSeq`, then requests or watches events. State changes are delivered as a fresh snapshot; output is streamed as `execution.output`.
+
+Example registration:
+
+```js
+const socket = new WebSocket('ws://host:8091/ws');
+socket.onopen = () => socket.send(JSON.stringify({
+  kind: 'request',
+  id: 'register',
+  method: 'project.register',
+  params: { repoPath: '/absolute/path/to/repo' },
+}));
+```
+
+Useful methods: `snapshot.get`, `project.*`, `task.*`, `execution.*`, `model.*`, `intervention.*`, `maintenance.*`, `verification.*`, `system.*`. See `apps/backend/src/ws/methods.ts`.
 
 ## Commands
 
@@ -42,39 +75,42 @@ See `.env.example`. Important values:
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `HOST` | `127.0.0.1` | Bind address |
+| `HOST` | `0.0.0.0` | Bind address (dev: reachable on LAN) |
 | `PORT` | `8091` | HTTP/WS port |
 | `DB_PATH` | `./data/factory.db` | SQLite database |
 | `OPENCODE_BIN` | `opencode` | CLI executable |
 | `PROMPT_MODE` | `argv` | `argv` or `stdin` prompt delivery |
 | `FACTORY_MODELS` | `kilo/~deepseek/deepseek-v4-flash-latest` | Comma-separated seeded models |
-| `WS_TOKEN` | unset | Required when binding beyond localhost |
+| `FACTORY_MODEL_CONCURRENCY` | `1` | Provider slots for a newly seeded provider |
 
 ## Architecture
 
 - `apps/backend/src/db` — 10-table schema, migrations, queries.
 - `apps/backend/src/orchestration` — transition table, reconciler, handlers, completion detection.
-- `apps/backend/src/executions` — OpenCode CLI adapter and execution service.
-- `apps/backend/src/ws` — event hub, hello/replay, subscriptions, command RPC.
+- `apps/backend/src/executions` — OpenCode CLI adapter, execution service, read side.
+- `apps/backend/src/ws` — hub, hello/replay, subscriptions, request methods.
 - `apps/backend/src/projects` — registration, inspection, controls.
+- `apps/backend/src/verification` — suite detection input hash, async runner, reuse, gate.
 - `apps/backend/src/system` — recovery, shutdown, snapshot.
-- `apps/dashboard` — React 18 + Vite, TanStack Query, Zustand.
+- `apps/dashboard` — React 18 + Vite + Zustand; no HTTP client.
 - `packages/shared` — enums, types, defaults, WS protocol.
 
 The `events` table is the sequence, replay, and audit source. The reconciler is idempotent, locked per project, and driven by event kicks plus a safety poll.
 
 ## Milestone status
 
-Milestone A (walking skeleton) is complete.
+Milestones A (walking skeleton), B (reliability), and C (verification) are complete.
 
 - Registration and inspection: complete.
 - Queue and reconciler: complete.
 - CLI adapter, prompt, completion, commit association: complete.
-- Event log and WebSocket control plane: complete.
-- Minimal dashboard (Overview, Project, Models): complete.
-- Tests: 9 passing (`unit`, `orchestration`, `reliability`).
+- Event log and WebSocket-only control plane: complete.
+- Model selection, failover, duplicate-start guard, recovery, pause transitions: complete.
+- Verification: detection, input-hash reuse, async suite runner, summary, required/advisory gate, Verification tab.
+- Dashboard: Overview with inline registration, Project (queue/executions/commits/verification, live output), Models.
+- Tests: 20 passing (`unit`, `orchestration`, `reliability`, `verification`, `ws`).
 
-Deferred: verification runner (C), review execution (D), maintenance scheduler (D), model discovery, retention pruning (E).
+Deferred: review execution (D), maintenance scheduler (D), model discovery, retention pruning, WS backpressure/close tests (E).
 
 ## Tests
 
@@ -82,7 +118,7 @@ Deferred: verification runner (C), review execution (D), maintenance scheduler (
 pnpm factory:test
 ```
 
-Integration tests use a temporary SQLite database and a real git repository with a scripted adapter. They assert state, queue advancement, completion, commit association, selection, recovery, and events. No UI snapshots.
+Integration tests use a temporary SQLite database and a real git repository with a scripted adapter. They assert state, queue advancement, completion, commit association, model failover, duplicate-start protection, restart recovery, verification reuse and gating, events, and WS request/reply. No UI snapshots.
 
 ## Safety
 
@@ -90,4 +126,4 @@ Integration tests use a temporary SQLite database and a real git repository with
 - Git commands are argv arrays, never shell strings.
 - No automatic amend, reset, or force-push.
 - Destructive git happens only under `factory_managed`; `opencode_managed` never auto-commits.
-- The API binds localhost by default.
+- The server binds `0.0.0.0` by default with no auth. Use only on a trusted network.

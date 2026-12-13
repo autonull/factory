@@ -18,13 +18,18 @@ export async function loadModules() {
   const { recover } = await import('../apps/backend/src/system/recovery');
   const { setAdapter } = await import('../apps/backend/src/executions/service');
   const { eventLog, setBroadcaster } = await import('../apps/backend/src/events/log');
+  const projects = await import('../apps/backend/src/projects/service');
+  const methods = await import('../apps/backend/src/ws/methods');
   const { selector } = await import('../apps/backend/src/models/selector');
   const { buildServer } = await import('../apps/backend/src/main');
 
   runMigrations();
   recover();
 
-  return { db, schema, handlers, recover, setAdapter, eventLog, setBroadcaster, selector, buildServer };
+  return {
+    db, schema, handlers, recover, setAdapter, eventLog, setBroadcaster,
+    selector, buildServer, projects, methods,
+  };
 }
 
 export function createRepo(files: Record<string, string>) {

@@ -15,16 +15,7 @@ describe('walking skeleton', () => {
       'TODO-b.md': '# B\n- [ ] second\n',
     });
 
-    const app = await harness.buildServer();
-    await app.ready();
-
-    const response = await app.inject({
-      method: 'POST',
-      url: '/api/v1/projects',
-      payload: { repoPath: repo },
-    });
-    expect(response.statusCode).toBe(201);
-    const project = response.json<{ id: string; state: string }>();
+    const project = harness.projects.registerProject({ repoPath: repo });
 
     const tasks = harness.db.select().from(t.tasks)
       .where(eq(t.tasks.projectId, project.id))
@@ -51,8 +42,21 @@ describe('walking skeleton', () => {
     expect(executions.every((execution) => execution.status === 'completed')).toBe(true);
     expect(executions[0]?.slotReleased).toBe(true);
 
-    await app.close();
   }, 20_000);
+
+  it('finishes a project with no TODO work', async () => {
+    const harness = await loadModules();
+    const project = harness.projects.registerProject({
+      repoPath: createRepo({ 'README.md': '# No TODOs\n' }),
+    });
+    const loaded = harness.db.select().from(harness.schema.projects)
+      .where(eq(harness.schema.projects.id, project.id))
+      .get()!;
+    await harness.handlers.onIdle(loaded);
+    expect(harness.db.select().from(harness.schema.projects)
+      .where(eq(harness.schema.projects.id, project.id))
+      .get()?.state).toBe('finished');
+  });
 });
 
 async function drive(

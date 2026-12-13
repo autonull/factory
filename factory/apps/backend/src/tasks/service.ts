@@ -1,8 +1,23 @@
 import { and, asc, eq } from 'drizzle-orm';
+import { ulid } from 'ulid';
+import { z } from 'zod';
+import { TASK_STATUSES } from '@factory/shared';
 import { db } from '../db/client';
 import * as t from '../db/schema';
 import { AppError } from '../errors';
 import { kick } from '../runtime';
+import { parse } from '../validation';
+
+const createTaskSchema = z.object({
+  path: z.string().min(1),
+  kind: z.enum(['todo', 'maintenance']).default('todo'),
+  queuePosition: z.number().int().nonnegative().optional(),
+});
+
+const patchTaskSchema = z.object({
+  status: z.enum(TASK_STATUSES).optional(),
+  queuePosition: z.number().int().nonnegative().optional(),
+});
 
 function loadTask(id: string) {
   const task = db.select().from(t.tasks).where(eq(t.tasks.id, id)).get();
@@ -18,6 +33,38 @@ function wakeAfterProjectChange(projectId: string) {
     db.update(t.projects).set({ state: 'idle' }).where(eq(t.projects.id, projectId)).run();
   }
   kick();
+}
+
+export function createTask(projectId: string, value: unknown) {
+  const input = parse(createTaskSchema, value);
+  const max = db.select({ value: t.tasks.queuePosition }).from(t.tasks)
+    .where(eq(t.tasks.projectId, projectId))
+    .orderBy(asc(t.tasks.queuePosition))
+    .all()
+    .at(-1)?.value ?? -1;
+  const id = ulid();
+  db.insert(t.tasks).values({
+    id,
+    projectId,
+    kind: input.kind,
+    path: input.path,
+    queuePosition: input.queuePosition ?? max + 1,
+    status: 'pending',
+  }).run();
+  wakeAfterProjectChange(projectId);
+  return loadTask(id);
+}
+
+export function updateTask(id: string, value: unknown) {
+  const input = parse(patchTaskSchema, value);
+  const task = loadTask(id);
+  db.update(t.tasks).set({
+    ...(input.status ? { status: input.status } : {}),
+    ...(input.queuePosition !== undefined ? { queuePosition: input.queuePosition } : {}),
+    updatedAt: new Date(),
+  }).where(eq(t.tasks.id, task.id)).run();
+  wakeAfterProjectChange(task.projectId);
+  return loadTask(task.id);
 }
 
 export function retryTask(id: string) {

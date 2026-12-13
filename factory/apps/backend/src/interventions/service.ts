@@ -1,8 +1,22 @@
-import { and, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import { db } from '../db/client';
 import * as t from '../db/schema';
 import { AppError } from '../errors';
 import { kick } from '../runtime';
+
+export function listInterventions(status?: 'open' | 'resolved' | 'dismissed') {
+  const query = db.select().from(t.interventions);
+  return (status ? query.where(eq(t.interventions.status, status)) : query)
+    .orderBy(desc(t.interventions.createdAt))
+    .all();
+}
+
+export function listProjectInterventions(projectId: string) {
+  return db.select().from(t.interventions)
+    .where(eq(t.interventions.projectId, projectId))
+    .orderBy(desc(t.interventions.createdAt))
+    .all();
+}
 
 export function resolveIntervention(
   id: string,

@@ -1,20 +1,33 @@
 import { create } from 'zustand';
+import type { Snapshot } from '@factory/shared';
 
-interface LiveState {
+export type Connection = 'connecting' | 'connected' | 'disconnected';
+
+interface FactoryState {
+  connection: Connection;
+  snapshot?: Snapshot;
+  error?: string;
   outputs: Record<string, string>;
-  append: (executionId: string, chunk: string) => void;
-  clear: (executionId: string) => void;
+  setConnection: (connection: Connection) => void;
+  setSnapshot: (snapshot: Snapshot) => void;
+  setError: (error?: string) => void;
+  appendOutput: (executionId: string, chunk: string) => void;
+  clearOutput: (executionId: string) => void;
 }
 
-export const useLiveStore = create<LiveState>((set) => ({
+export const useFactoryStore = create<FactoryState>((set) => ({
+  connection: 'connecting',
   outputs: {},
-  append: (executionId, chunk) => set((state) => ({
+  setConnection: (connection) => set({ connection }),
+  setSnapshot: (snapshot) => set({ snapshot }),
+  setError: (error) => set({ error }),
+  appendOutput: (executionId, chunk) => set((state) => ({
     outputs: {
       ...state.outputs,
       [executionId]: `${state.outputs[executionId] ?? ''}${chunk}`.slice(-500_000),
     },
   })),
-  clear: (executionId) => set((state) => {
+  clearOutput: (executionId) => set((state) => {
     const outputs = { ...state.outputs };
     delete outputs[executionId];
     return { outputs };
