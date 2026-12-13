@@ -60,12 +60,17 @@ pnpm factory
 
 ## Container and soak
 
-`sandbox/run.sh` builds a dedicated image and runs it as a non-root user with a
-read-only root filesystem, dropped capabilities, `no-new-privileges`, memory/CPU/PID
-limits, and only `projects/`, `repos/`, and `factory/data/container` mounted. It
-does not create a network allowlist; set `FACTORY_EGRESS_POLICY=allowlist` after
-the host firewall or proxy enforces it. `REQUIRE_ISOLATION=true` makes the
-container, egress, and secret-name checks blocking in preflight.
+The container recipe is **optional and disabled by default**. The factory never
+installs, starts, or assumes Docker. `sandbox/run.sh` exits unless
+`FACTORY_ENGINE=docker` or `FACTORY_ENGINE=podman` is set explicitly.
+
+When enabled, the script builds a dedicated image and runs it as a non-root user
+with a read-only root filesystem, dropped capabilities, `no-new-privileges`,
+memory/CPU/PID limits, and only `projects/`, `repos/`, and
+`factory/data/container` mounted. It does not create a network allowlist; set
+`FACTORY_EGRESS_POLICY=allowlist` after the host firewall or proxy enforces it.
+`REQUIRE_ISOLATION=true` makes the container, egress, and secret-name checks
+blocking in preflight.
 
 `pnpm factory:soak` runs the orchestrator for a wall-clock duration on a scratch
 repository and database, then drains and checks for failed work, active
@@ -82,7 +87,7 @@ executions, leaked slots, and open interventions.
 | Destructive git shim | done |
 | Optional WS token | done |
 | Isolation preflight | done |
-| Container recipe | **provided** (`sandbox/run.sh`); not enforced until `REQUIRE_ISOLATION=true` |
+| Container recipe | **optional** (`sandbox/run.sh`), disabled by default; explicit `FACTORY_ENGINE` required |
 | OS/container isolation | **partial** — read-only root, non-root, dropped capabilities, resource limits |
 | Network egress policy | **partial** — `FACTORY_EGRESS_POLICY` gate; allowlist remains host-managed |
 | Secret-free environment | **partial** — secret-name preflight; dedicated mount still manual |

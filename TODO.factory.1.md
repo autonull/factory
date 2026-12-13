@@ -158,7 +158,8 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 
 - [x] Security preflight: non-root user, container marker, egress policy, secret-like env names.
 - [x] `REQUIRE_ISOLATION=true` makes container, egress, and secret checks blocking.
-- [x] `sandbox/Dockerfile` and `run.sh`: non-root, read-only root, dropped capabilities, `no-new-privileges`, memory/CPU/PID limits, selected mounts.
+- [x] `sandbox/Dockerfile` and `run.sh`: optional, disabled by default, explicit `FACTORY_ENGINE`, non-root, read-only root, dropped capabilities, `no-new-privileges`, memory/CPU/PID limits, selected mounts.
+- [x] No container dependency in `pnpm factory`, tests, or preflight defaults; Docker is never installed, started, or assumed.
 - [x] `pnpm factory:soak`: scratch repository and database, local adapter, wall-clock duration, pause and drain, leak/failure checks.
 - [x] 30-second soak smoke: zero active executions, leaked slots, failures, and interventions.
 - [x] Tests: security checks and preflight inclusion.
@@ -189,7 +190,7 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 | Model order | per-project `modelPreferences` + priority | global Models queue order; per-project override removed | Add per-project overrides only if needed |
 | Agent isolation | not in plan | guarded same-user process; `factory` branches; no container | Add dedicated user/container and egress policy before unattended runs |
 | Isolation gate | not in plan | non-root, container, egress, and secret-name preflight; `REQUIRE_ISOLATION` makes them blocking | Enforce on every unattended host |
-| Container recipe | not in plan | `sandbox/run.sh` with read-only root, caps drop, resource limits, selected mounts | Add image signing and network allowlist |
+| Container recipe | not in plan | optional `sandbox/run.sh`, disabled by default, explicit `FACTORY_ENGINE`; read-only root, caps drop, limits | Add image signing and network allowlist |
 | Wall-clock validation | multi-hour run | `pnpm factory:soak` with a scratch repo; 30-second smoke green | Run multi-hour against a provider before deployment |
 
 **Remaining work (ordered):**

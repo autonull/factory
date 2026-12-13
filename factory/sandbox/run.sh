@@ -8,14 +8,13 @@ data="${FACTORY_CONTAINER_DATA:-$root/data/container}"
 engine="${FACTORY_ENGINE:-}"
 
 if [ -z "$engine" ]; then
-  if command -v docker >/dev/null 2>&1; then
-    engine=docker
-  elif command -v podman >/dev/null 2>&1; then
-    engine=podman
-  else
-    echo "docker or podman is required" >&2
-    exit 1
-  fi
+  echo "container run is optional and disabled by default" >&2
+  echo "set FACTORY_ENGINE=docker or FACTORY_ENGINE=podman to enable it" >&2
+  exit 1
+fi
+if ! command -v "$engine" >/dev/null 2>&1; then
+  echo "FACTORY_ENGINE=$engine is not installed" >&2
+  exit 1
 fi
 
 mkdir -p "$data" "$data/home"

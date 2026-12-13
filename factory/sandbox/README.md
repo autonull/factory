@@ -5,12 +5,18 @@ network egress, provider credentials, and repository backups.
 
 ## Run
 
+Docker is **not** required, assumed, installed, or started by the factory. The
+container recipe is opt-in and disabled by default. There is no engine
+auto-detection: set `FACTORY_ENGINE` explicitly.
+
 ```bash
 cd factory
-FACTORY_EGRESS_POLICY=open ./sandbox/run.sh
+FACTORY_ENGINE=docker FACTORY_EGRESS_POLICY=open ./sandbox/run.sh
+# or
+FACTORY_ENGINE=podman FACTORY_EGRESS_POLICY=open ./sandbox/run.sh
 ```
 
-The script uses `docker`, then `podman`, or `FACTORY_ENGINE=<binary>`. It builds
+Without `FACTORY_ENGINE`, the script exits with instructions. The script builds
 `software-factory:local` and runs it as uid `10001` with:
 
 - read-only root filesystem and a tmpfs `/tmp`;

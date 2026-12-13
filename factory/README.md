@@ -141,7 +141,7 @@ See `.env.example`. Important values:
 - `apps/dashboard` — React 18 + Vite + Zustand; no HTTP client.
 - `packages/shared` — enums, types, defaults, WS protocol.
 - `scripts/soak.ts` — wall-clock soak runner with a scratch repository.
-- `sandbox/` — optional container recipe for OS isolation.
+- `sandbox/` — optional container recipe, disabled by default; requires `FACTORY_ENGINE`.
 
 The `events` table is the sequence, replay, and audit source. The reconciler is idempotent, locked per project, and driven by event kicks plus a safety poll.
 
@@ -187,7 +187,7 @@ Integration tests use a temporary SQLite database and a real git repository with
 - Destructive git happens only under `factory_managed`; `opencode_managed` never auto-commits.
 - The server binds `0.0.0.0`. Set `FACTORY_TOKEN` to require a query or `Bearer` token on `/ws`; without it, use only on a trusted network.
 - Preflight reports **non-root user**, **container**, **egress**, and **secrets** checks. `REQUIRE_ISOLATION=true` makes the container, egress, and secret checks blocking.
-- `sandbox/run.sh` builds a container with a read-only root, dropped capabilities, resource limits, and only portfolio mounts. Egress allowlisting remains host-managed.
+- `sandbox/run.sh` is an opt-in container recipe, disabled by default. It requires `FACTORY_ENGINE=docker|podman`; the factory does not install, start, or assume Docker.
 - `pnpm factory:soak` runs the loop for a wall-clock duration and exits non-zero on leaks or failures.
 - The dashboard reads `?token=` once and keeps it in localStorage for reconnects.
 
