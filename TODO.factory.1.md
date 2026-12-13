@@ -132,6 +132,18 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 
 **Tests:** 43 passing.
 
+### Operational — Provider management and log retention (2026-12-13)
+
+- [x] `provider.add` / `provider.update` / `provider.delete` with duplicate-name guards.
+- [x] Provider removal blocks while models or an active execution reference it.
+- [x] Models page: add provider, edit name/type/max concurrency, remove provider, per-provider model count.
+- [x] `pruneLogs`: age prune by `LOG_RETENTION_DAYS` and per-project size cap by `MAX_LOG_MB_PER_PROJECT`.
+- [x] Log prune runs at startup and daily; skips active executions; removes orphan files.
+- [x] Execution output falls back to streamed events when its log file was pruned.
+- [x] Tests: provider add/update/delete guards, log age and size pruning.
+
+**Tests:** 45 passing.
+
 **Deviations (intentional, documented):**
 
 | Area | Plan | Current | Follow-up |
@@ -144,7 +156,8 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 | Maintenance | `on_idle` scheduler | lazy `on_idle` creation with cooldown, max, and one active task | Add cron/interval schedules later |
 | `factory_managed` commit timing | after verification | stages and commits in `committing`, after the verification gate | Keep; no pre-commit hook yet |
 | Model discovery | best-effort later | `opencode models` discovery with allowlisted env; manual models preserved | Add provider-specific probes if the CLI format changes |
-| Retention | daily prune | daily prune by age plus per-project cap; start-time prune | Add log-file pruning |
+| Retention | daily prune | daily prune by age plus per-project cap; start-time prune; log prune by age and project size | Add log rotation for active executions if needed |
+| Provider management | not in plan | Models page add/edit/remove providers; removal blocked by models or active executions | Add provider probes and health refresh |
 | Overnight validation | wall-clock run | accelerated multi-task test covers failover, restart, maintenance | Run a multi-hour process when deploying |
 | Project registration | dashboard form + WS | startup sync from `projects/`, archived skipped; WS method remains | Add per-project config overrides if needed |
 | Queue population | scan and enqueue all TODO files | empty at start; candidates shown; manual add and **Add all** | Bulk import from external manifests if needed |
@@ -163,8 +176,9 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 5. **Safety gate**: paused start, preflight, one execution, clean-tree/branch guards, and the git shim are done.
 6. **Manual queue and model order**: empty queue, manual task add/remove/reorder, model reorder/add/remove, global priority.
 7. **Operational batch**: bulk task add, project unregister UI, activity search, and database backups are done.
-8. **Remaining optional**: provider management UI, approval gates, container/egress isolation, wall-clock overnight run, and log-file pruning.
-9. **UI**: Tailwind stays deferred; controls ship in plain CSS.
+8. **Provider and log batch**: provider add/edit/remove UI and log-file pruning are done.
+9. **Remaining optional**: approval gates, container/egress isolation, and a wall-clock overnight run.
+10. **UI**: Tailwind stays deferred; controls ship in plain CSS.
 
 **Known gaps after A–E:**
 
@@ -177,7 +191,7 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 - Review verdicts depend on an output log line; a missing `STATUS:` blocks rather than guessing.
 - Maintenance runs lazily when the queue would otherwise be idle; there is no wall-clock scheduler or cron.
 - Server binds `0.0.0.0`; set `FACTORY_TOKEN` on any shared network.
-- Log files are not pruned; only `events` rows are.
+- Log pruning runs at startup and daily; a log for an active execution is never removed.
 - Agents run with the factory user's permissions; container/user isolation, egress control, secret-free environments, and resource quotas are still manual.
 - The git shim is a PATH defense; absolute-path or library-level git bypasses it.
 - The dashboard is not a hardened remote console; keep it on loopback or behind TLS/token.
@@ -186,7 +200,7 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 - Backups are manual; there is no schedule, off-machine copy, or restore command yet.
 - Activity search scans a bounded page of 200 events; add a cursor for deep history.
 - Models are ordered globally; there is no per-project model override anymore.
-- Provider creation/editing is not in the UI; use the seeded provider or `model.discover`.
+- Provider add/edit/remove is in the UI; provider health is not probed or refreshed automatically.
 
 ---
 
@@ -2009,9 +2023,10 @@ Each milestone ends with a runnable `pnpm factory`, green `pnpm factory:test`, a
 15. [x] Manual queue: empty at start, add/remove/reorder tasks from detected TODO candidates.
 16. [x] Model queue: reorder, add, remove, global priority; selector follows it.
 17. [x] Optional: bulk task add, project unregister UI, activity search, and database backups.
-18. [ ] Optional: provider management UI, approval gates, container/egress isolation, wall-clock run, log-file pruning.
+18. [x] Optional: provider add/edit/remove UI and log-file pruning.
+19. [ ] Optional: approval gates, container/egress isolation, and a wall-clock overnight run.
 
-**A–E status:** complete. 43 tests pass. 6 portfolio projects registered on `factory` branches with empty queues. The system starts paused; unattended runs still need isolation and egress control.
+**A–E status:** complete. 45 tests pass. 6 portfolio projects registered on `factory` branches with empty queues. The system starts paused; unattended runs still need isolation and egress control.
 
 Start:
 

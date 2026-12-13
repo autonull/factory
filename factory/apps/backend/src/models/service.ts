@@ -1,7 +1,8 @@
 import { spawnSync } from 'node:child_process';
-import { eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import { z } from 'zod';
+import { PROVIDER_HEALTH } from '@factory/shared';
 import { db } from '../db/client';
 import * as t from '../db/schema';
 import { env } from '../config';
@@ -24,6 +25,17 @@ const patchModelSchema = z.object({
   availability: z.enum(['unknown', 'available', 'degraded', 'unavailable', 'cooldown']).optional(),
 });
 
+const createProviderSchema = z.object({
+  name: z.string().min(1),
+  connection: z.string().min(1).default('default'),
+  type: z.enum(['api', 'local', 'openrouter', 'custom']).default('api'),
+  maxConcurrency: z.number().int().positive().default(1),
+  health: z.enum(PROVIDER_HEALTH).optional(),
+  meta: z.record(z.unknown()).optional(),
+});
+
+const patchProviderSchema = createProviderSchema.partial();
+
 export function listCatalog() {
   return {
     providers: db.select().from(t.providers).all(),
@@ -35,6 +47,72 @@ export function listCatalog() {
 
 export function listProviders() {
   return db.select().from(t.providers).all();
+}
+
+export function addProvider(value: unknown) {
+  const input = parse(createProviderSchema, value);
+  const connection = input.connection ?? 'default';
+  const existing = db.select({ id: t.providers.id }).from(t.providers)
+    .where(and(
+      eq(t.providers.name, input.name),
+      eq(t.providers.connection, connection),
+    ))
+    .get();
+  if (existing) throw new AppError(409, 'provider already exists', 'provider_exists');
+  const id = ulid();
+  db.insert(t.providers).values({
+    id,
+    name: input.name,
+    connection,
+    type: input.type ?? 'api',
+    maxConcurrency: input.maxConcurrency ?? 1,
+    health: input.health ?? 'unknown',
+    meta: input.meta ?? {},
+  }).run();
+  return db.select().from(t.providers).where(eq(t.providers.id, id)).get();
+}
+
+export function updateProvider(id: string, value: unknown) {
+  const input = parse(patchProviderSchema, value);
+  const provider = db.select().from(t.providers).where(eq(t.providers.id, id)).get();
+  if (!provider) throw new AppError(404, 'provider not found', 'not_found');
+  if (input.name || input.connection) {
+    const name = input.name ?? provider.name;
+    const connection = input.connection ?? provider.connection;
+    const duplicate = db.select({ id: t.providers.id }).from(t.providers)
+      .where(and(
+        eq(t.providers.name, name),
+        eq(t.providers.connection, connection),
+        sql`${t.providers.id} <> ${id}`,
+      ))
+      .get();
+    if (duplicate) throw new AppError(409, 'provider already exists', 'provider_exists');
+  }
+  db.update(t.providers).set({
+    ...input,
+    updatedAt: new Date(),
+  }).where(eq(t.providers.id, id)).run();
+  return db.select().from(t.providers).where(eq(t.providers.id, id)).get();
+}
+
+export function deleteProvider(id: string) {
+  const provider = db.select({ id: t.providers.id }).from(t.providers)
+    .where(eq(t.providers.id, id))
+    .get();
+  if (!provider) throw new AppError(404, 'provider not found', 'not_found');
+  const model = db.select({ id: t.models.id }).from(t.models)
+    .where(eq(t.models.providerId, id))
+    .get();
+  if (model) throw new AppError(409, 'provider has models', 'provider_has_models');
+  const active = db.select({ id: t.executions.id }).from(t.executions)
+    .where(and(
+      eq(t.executions.providerId, id),
+      sql`${t.executions.status} in ('starting','running')`,
+    ))
+    .get();
+  if (active) throw new AppError(409, 'provider has an active execution', 'execution_active');
+  db.delete(t.providers).where(eq(t.providers.id, id)).run();
+  return true;
 }
 
 export function addModel(value: unknown) {

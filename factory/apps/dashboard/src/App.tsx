@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type {
-  BackupInfo, EventRecord, Intervention, Model, Project, Snapshot, Task,
+  BackupInfo, EventRecord, Intervention, Model, Project, Provider, Snapshot, Task,
 } from '@factory/shared';
 import { call, realtime } from './realtime';
 import { useFactoryStore } from './store';
@@ -810,6 +810,157 @@ function Settings({ project }: { project: Project }) {
   );
 }
 
+function ProvidersPanel({
+  providers,
+  models,
+}: {
+  providers: Provider[];
+  models: Model[];
+}) {
+  const action = useAction();
+  const [form, setForm] = useState({
+    name: '',
+    connection: 'default',
+    type: 'api' as Provider['type'],
+    maxConcurrency: 1,
+  });
+  const update = (id: string, value: Record<string, unknown>) => {
+    void action.run(() => call('provider.update', { id, ...value }));
+  };
+
+  return (
+    <section className="panel">
+      <h2>Providers</h2>
+      {providers.length === 0 ? (
+        <div className="empty">No providers.</div>
+      ) : (
+        <table>
+          <thead>
+            <tr><th>Name</th><th>Connection</th><th>Type</th><th>Slots</th><th>Health</th><th>Models</th><th /></tr>
+          </thead>
+          <tbody>
+            {providers.map((provider) => {
+              const count = models.filter((model) => model.providerId === provider.id).length;
+              return (
+                <tr key={provider.id}>
+                  <td>
+                    <input
+                      defaultValue={provider.name}
+                      onBlur={(event) => {
+                        const name = event.target.value.trim();
+                        if (name && name !== provider.name) update(provider.id, { name });
+                      }}
+                    />
+                  </td>
+                  <td className="small muted">{provider.connection}</td>
+                  <td>
+                    <select
+                      value={provider.type}
+                      onChange={(event) => update(provider.id, {
+                        type: event.target.value as Provider['type'],
+                      })}
+                    >
+                      <option value="api">api</option>
+                      <option value="local">local</option>
+                      <option value="openrouter">openrouter</option>
+                      <option value="custom">custom</option>
+                    </select>
+                  </td>
+                  <td>
+                    <input
+                      type="number"
+                      min={1}
+                      defaultValue={provider.maxConcurrency}
+                      onBlur={(event) => {
+                        const maxConcurrency = Number(event.target.value);
+                        if (maxConcurrency !== provider.maxConcurrency) {
+                          update(provider.id, { maxConcurrency });
+                        }
+                      }}
+                    />
+                  </td>
+                  <td><Badge value={provider.health} /></td>
+                  <td>{count}</td>
+                  <td>
+                    <button
+                      disabled={action.busy}
+                      onClick={() => {
+                        if (!confirm(`Remove provider ${provider.name}?`)) return;
+                        void action.run(() => call('provider.delete', { id: provider.id }));
+                      }}
+                    >
+                      Remove
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+      <form
+        className="form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void action.run(async () => {
+            await call('provider.add', form);
+            setForm({ ...form, name: '' });
+          });
+        }}
+      >
+        <h2>Add provider</h2>
+        <label>
+          Name
+          <input
+            value={form.name}
+            onChange={(event) => setForm({ ...form, name: event.target.value })}
+            required
+          />
+        </label>
+        <label>
+          Connection
+          <input
+            value={form.connection}
+            onChange={(event) => setForm({ ...form, connection: event.target.value })}
+            required
+          />
+        </label>
+        <label>
+          Type
+          <select
+            value={form.type}
+            onChange={(event) => setForm({
+              ...form,
+              type: event.target.value as Provider['type'],
+            })}
+          >
+            <option value="api">api</option>
+            <option value="local">local</option>
+            <option value="openrouter">openrouter</option>
+            <option value="custom">custom</option>
+          </select>
+        </label>
+        <label>
+          Max concurrency
+          <input
+            type="number"
+            min={1}
+            value={form.maxConcurrency}
+            onChange={(event) => setForm({
+              ...form,
+              maxConcurrency: Number(event.target.value),
+            })}
+          />
+        </label>
+        <button disabled={action.busy || !form.name.trim() || !form.connection.trim()}>
+          Add provider
+        </button>
+      </form>
+      {action.error ? <div className="error small">{action.error}</div> : null}
+    </section>
+  );
+}
+
 function AddModel({ providers }: { providers: Snapshot['providers'] }) {
   const action = useAction();
   const [providerId, setProviderId] = useState(providers[0]?.id ?? '');
@@ -999,22 +1150,7 @@ function ModelsPage({ snapshot }: { snapshot: Snapshot }) {
         </div>
       </header>
       <div className="overview-grid">
-        <section className="panel">
-          <h2>Providers</h2>
-          <table>
-            <thead><tr><th>Name</th><th>Type</th><th>Health</th><th>Slots</th></tr></thead>
-            <tbody>
-              {snapshot.providers.map((provider) => (
-                <tr key={provider.id}>
-                  <td>{provider.name}</td>
-                  <td>{provider.type}</td>
-                  <td><Badge value={provider.health} /></td>
-                  <td>{provider.currentConcurrency}/{provider.maxConcurrency}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
+        <ProvidersPanel providers={snapshot.providers} models={snapshot.models} />
         <AddModel providers={snapshot.providers} />
       </div>
       <section className="panel">

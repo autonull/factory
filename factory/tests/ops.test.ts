@@ -1,14 +1,17 @@
-import { existsSync, mkdtempSync, readdirSync } from 'node:fs';
+import {
+  existsSync, mkdtempSync, readdirSync, utimesSync, writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
-import type { BackupInfo, EventRecord } from '@factory/shared';
+import type { BackupInfo, EventRecord, Model, Provider } from '@factory/shared';
 import { createRepo, loadModules, testDbPath } from './harness';
 
 process.env.DB_PATH = testDbPath();
 process.env.BACKUP_DIR = mkdtempSync(join(tmpdir(), 'factory-backups-'));
 process.env.BACKUP_KEEP = '1';
+process.env.MAX_LOG_MB_PER_PROJECT = '1';
 
 describe('activity history', () => {
   it('filters events by project, level, type, and search', async () => {
@@ -79,6 +82,68 @@ describe('bulk task add', () => {
       { path: 'TODO-a.md', reason: 'already_queued' },
       { path: 'TODO-b.md', reason: 'already_queued' },
     ]);
+  });
+});
+
+describe('provider management', () => {
+  it('adds, updates, blocks removal with models, then deletes', async () => {
+    const harness = await loadModules();
+    const provider = harness.methods.callMethod('provider.add', {
+      name: 'test-provider',
+      connection: 'test',
+      type: 'api',
+      maxConcurrency: 2,
+    }) as Provider;
+    expect(provider.name).toBe('test-provider');
+    expect(provider.maxConcurrency).toBe(2);
+
+    const updated = harness.methods.callMethod('provider.update', {
+      id: provider.id,
+      maxConcurrency: 3,
+    }) as Provider;
+    expect(updated.maxConcurrency).toBe(3);
+
+    expect(() => harness.methods.callMethod('provider.add', {
+      name: 'test-provider',
+      connection: 'test',
+    })).toThrow();
+
+    const model = harness.methods.callMethod('model.add', {
+      providerId: provider.id,
+      identifier: 'test/model',
+    }) as Model;
+    expect(() => harness.methods.callMethod('provider.delete', {
+      id: provider.id,
+    })).toThrow();
+
+    harness.methods.callMethod('model.delete', { id: model.id });
+    expect(harness.methods.callMethod('provider.delete', { id: provider.id })).toBe(true);
+  });
+});
+
+describe('log retention', () => {
+  it('removes expired files and caps each project group by size', async () => {
+    await loadModules();
+    const { pruneLogs } = await import('../apps/backend/src/system/retention');
+    const dir = mkdtempSync(join(tmpdir(), 'factory-logs-'));
+    const old = join(dir, 'old.log');
+    writeFileSync(old, 'old');
+    const oldDate = new Date(Date.now() - 15 * 24 * 60 * 60 * 1000);
+    utimesSync(old, oldDate, oldDate);
+
+    const older = join(dir, 'older.log');
+    writeFileSync(older, 'x'.repeat(800 * 1024));
+    const olderDate = new Date(Date.now() - 10 * 60 * 1000);
+    utimesSync(older, olderDate, olderDate);
+
+    const newer = join(dir, 'newer.log');
+    writeFileSync(newer, 'y'.repeat(800 * 1024));
+
+    const result = pruneLogs(new Date(), dir);
+    expect(result.deleted).toBe(2);
+    expect(existsSync(old)).toBe(false);
+    expect(existsSync(older)).toBe(false);
+    expect(existsSync(newer)).toBe(true);
   });
 });
 

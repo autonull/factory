@@ -40,7 +40,7 @@ export function executionOutput(id: string) {
     try {
       return { output: readFileSync(execution.outputRef, 'utf8').slice(0, 2_000_000) };
     } catch {
-      return { output: '' };
+      // The log file was pruned; fall back to streamed output events.
     }
   }
   const rows = db.select({ payload: t.events.payload }).from(t.events)

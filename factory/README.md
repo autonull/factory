@@ -69,8 +69,10 @@ Current portfolio: Computronium, Notention, SeNARS, SpaceGraphJS, Sumonix, Trike
 
 ## Models
 
-The Models page defines the model queue:
+The Models page defines providers and the model queue:
 
+- Add, rename, retype, resize slots, or remove a provider.
+- Provider removal is blocked while models or an active execution reference it.
 - Top to bottom is the order jobs try models.
 - Move a model up or down to change its priority.
 - Add a model to the selected provider.
@@ -109,6 +111,8 @@ See `.env.example`. Important values:
 | `START_PAUSED` | `true` | Start the reconciler paused for safety |
 | `MAX_EXECUTIONS` | `1` | Global concurrent execution cap |
 | `MIN_DISK_MB` | `2048` | Preflight disk threshold |
+| `LOG_RETENTION_DAYS` | `14` | Delete execution logs older than this |
+| `MAX_LOG_MB_PER_PROJECT` | `2048` | Per-project execution log size cap |
 
 ## Architecture
 
@@ -143,11 +147,11 @@ Milestones A (walking skeleton), B (reliability), C (verification), D (review/ma
 - Hardening: retention prune, WS drop/close limits, settings tab, model discovery, optional `FACTORY_TOKEN` auth.
 - Safety: starts paused, preflight report, one execution at a time, clean-tree and default-branch guards, destructive git shim.
 - Overnight simulation: todos, failover, restart, maintenance, no leaked slots.
-- Operations: activity history and search, online SQLite backups with retention, bulk task add, project unregister.
+- Operations: activity history and search, online SQLite backups with retention, bulk task add, project unregister, provider management, log pruning.
 - Dashboard: Overview with Preflight and Backups, Activity, Project (queue/executions/commits/verification/settings, live output), Models.
-- Tests: 43 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`, `auth`, `overnight`, `portfolio`, `safety`, `ops`).
+- Tests: 45 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`, `auth`, `overnight`, `portfolio`, `safety`, `ops`).
 
-Deferred: multi-hour wall-clock run, log-file pruning, delta snapshot patches, provider management UI, approval gates, container/egress isolation.
+Deferred: multi-hour wall-clock run, delta snapshot patches, approval gates, container/egress isolation.
 
 ## Tests
 
