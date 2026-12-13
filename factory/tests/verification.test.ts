@@ -125,6 +125,26 @@ describe('verification', () => {
       .all().at(-1)!;
     expect(run.status).toBe('passed');
   }, 20_000);
+
+  it('continues past a failing suite in advisory mode', async () => {
+    const harness = await loadModules();
+    harness.setAdapter(completionAdapter());
+    const project = harness.projects.registerProject({
+      repoPath: createRepo({ 'package.json': '{}', 'TODO.md': '# Task\n- [ ] do\n' }),
+      config: { verificationPolicy: 'advisory' },
+    });
+    setSuites(harness, project.id, [suite('console.log("Tests: 1 failed"); process.exit(1)')]);
+
+    const finished = await driveToState(harness, project.id, 'finished');
+    expect(finished.state).toBe('finished');
+    const run = harness.db.select().from(harness.schema.verificationRuns)
+      .where(eq(harness.schema.verificationRuns.projectId, project.id))
+      .all().at(-1)!;
+    expect(run.status).toBe('failed');
+    expect(harness.db.select().from(harness.schema.interventions)
+      .where(eq(harness.schema.interventions.projectId, project.id))
+      .all()).toHaveLength(0);
+  }, 20_000);
 });
 
 describe('verification detection', () => {

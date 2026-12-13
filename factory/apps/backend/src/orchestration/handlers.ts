@@ -227,16 +227,16 @@ async function verificationFailure(
   task: Task,
   run: VerificationRun,
 ) {
-  setTaskStatus(task.id, 'blocked');
   if (project.config.verificationPolicy === 'advisory') {
     eventLog.append({
       projectId: project.id,
       type: 'verification.warning',
       payload: { runId: run.id, status: run.status, advisory: true },
     });
-    return transition(project.id, 'checking', 'committing');
+    return transition(project.id, project.state, 'committing');
   }
 
+  setTaskStatus(task.id, 'blocked');
   const reason = run.status === 'error' ? 'verification_unavailable' : 'verification_failed';
   await createIntervention(project, {
     reason,
@@ -244,8 +244,7 @@ async function verificationFailure(
     runId: run.id,
     status: run.status,
   });
-  const from = project.state === 'checking' ? 'checking' : 'verifying';
-  transition(project.id, from, 'blocked');
+  transition(project.id, project.state, 'blocked');
 }
 
 export async function onCommitting(project: Project) {

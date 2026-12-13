@@ -108,7 +108,7 @@ Milestones A (walking skeleton), B (reliability), and C (verification) are compl
 - Model selection, failover, duplicate-start guard, recovery, pause transitions: complete.
 - Verification: detection, input-hash reuse, async suite runner, summary, required/advisory gate, Verification tab.
 - Dashboard: Overview with inline registration, Project (queue/executions/commits/verification, live output), Models.
-- Tests: 20 passing (`unit`, `orchestration`, `reliability`, `verification`, `ws`).
+- Tests: 21 passing (`unit`, `orchestration`, `reliability`, `verification`, `ws`).
 
 Deferred: review execution (D), maintenance scheduler (D), model discovery, retention pruning, WS backpressure/close tests (E).
 

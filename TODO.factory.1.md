@@ -56,9 +56,9 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 - [x] Gate: `required | advisory | none`; `requiredSatisfied` checks configured suites; failure blocks with `verification_failed` / `verification_unavailable`; advisory emits a warning and continues.
 - [x] `verificationSummary` returns commit, per-suite PASS/FAIL/SKIP, and stale-suite hints.
 - [x] Verification tab: latest run, suite table, manual force run.
-- [x] Tests: reuse/invalidation, no-suite skip, required failure blocks, passing gate finishes, TS/Python detection.
+- [x] Tests: reuse/invalidation, no-suite skip, required failure blocks, passing gate finishes, advisory continues, TS/Python detection.
 
-**Tests:** 20 passing across `unit`, `orchestration`, `reliability`, `verification`, `ws`.
+**Tests:** 21 passing across `unit`, `orchestration`, `reliability`, `verification`, `ws`.
 
 **Deviations (intentional, documented):**
 
@@ -1904,7 +1904,7 @@ Each milestone ends with a runnable `pnpm factory`, green `pnpm factory:test`, a
 8. [x] B: failover test, duplicate-start guard, restart recovery, pause transitions.
 9. [x] C: verification hash, async runner, reuse, gate, summary, Verification tab.
 
-**A/B/C status:** complete. 20 tests pass. Next: Milestone D (review execution, `on_idle` maintenance, `factory_managed` commit after verification).
+**A/B/C status:** complete. 21 tests pass. Next: Milestone D (review execution, `on_idle` maintenance, `factory_managed` commit after verification).
 
 Start:
 
