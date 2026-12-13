@@ -33,7 +33,7 @@ const ALLOWED_ENV = [
   'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_CACHE_HOME', 'OPENCODE_CONFIG',
 ];
 
-function childEnv(extra?: Record<string, string>): NodeJS.ProcessEnv {
+export function childEnv(extra?: Record<string, string>): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { CI: '1' };
   for (const key of ALLOWED_ENV) {
     if (process.env[key]) env[key] = process.env[key];

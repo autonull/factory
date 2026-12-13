@@ -1,9 +1,12 @@
+import { spawnSync } from 'node:child_process';
 import { eq } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import { z } from 'zod';
 import { db } from '../db/client';
 import * as t from '../db/schema';
+import { env } from '../config';
 import { AppError } from '../errors';
+import { childEnv } from '../executions/adapter';
 import { parse } from '../validation';
 
 const createModelSchema = z.object({
@@ -69,6 +72,60 @@ export function deleteModel(id: string) {
   db.delete(t.models).where(eq(t.models.id, id)).run();
 }
 
-export function discoverModels(): never {
-  throw new AppError(501, 'automatic discovery is deferred; add models manually', 'not_implemented');
+export function discoverModels(): { discovered: number; added: number } {
+  const result = spawnSync(env.OPENCODE_BIN, ['models'], {
+    encoding: 'utf8',
+    env: childEnv(),
+    timeout: 15_000,
+    maxBuffer: 4 * 1024 * 1024,
+  });
+  if (result.status !== 0) {
+    throw new AppError(
+      502,
+      (result.stderr || result.error?.message || 'model discovery failed').trim(),
+      'discovery_failed',
+    );
+  }
+
+  let added = 0;
+  const identifiers = [...new Set(parseModelList(result.stdout ?? ''))];
+  for (const identifier of identifiers) {
+    const providerName = identifier.slice(0, identifier.indexOf('/'));
+    let provider = db.select().from(t.providers)
+      .where(eq(t.providers.name, providerName))
+      .get();
+    if (!provider) {
+      const providerId = ulid();
+      db.insert(t.providers).values({
+        id: providerId,
+        name: providerName,
+        connection: 'default',
+        type: 'custom',
+        maxConcurrency: env.FACTORY_MODEL_CONCURRENCY,
+        health: 'unknown',
+      }).run();
+      provider = db.select().from(t.providers).where(eq(t.providers.id, providerId)).get();
+    }
+    if (!provider) continue;
+    const existing = db.select({ id: t.models.id }).from(t.models)
+      .where(eq(t.models.identifier, identifier))
+      .get();
+    if (existing) continue;
+    db.insert(t.models).values({
+      id: ulid(),
+      providerId: provider.id,
+      identifier,
+      displayName: identifier.slice(identifier.lastIndexOf('/') + 1),
+      priority: 100,
+      availability: 'unknown',
+    }).run();
+    added += 1;
+  }
+  return { discovered: identifiers.length, added };
+}
+
+export function parseModelList(output: string): string[] {
+  return output.split('\n')
+    .map((line) => line.trim())
+    .filter((line) => /^[\w.@~-]+\/[\w./@:~-]+$/.test(line));
 }

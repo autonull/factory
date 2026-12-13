@@ -101,7 +101,7 @@ The `events` table is the sequence, replay, and audit source. The reconciler is 
 
 ## Milestone status
 
-Milestones A (walking skeleton), B (reliability), C (verification), and D (review/maintenance) are complete.
+Milestones A (walking skeleton), B (reliability), C (verification), and D (review/maintenance) are complete. E (hardening) is complete except the overnight wall-clock run and auth.
 
 - Registration and inspection: complete.
 - Queue and reconciler: complete.
@@ -112,10 +112,11 @@ Milestones A (walking skeleton), B (reliability), C (verification), and D (revie
 - Review: `STATUS:` verdict, feedback into the next prompt, `maxReviews` cap, block on failure.
 - Maintenance: lazy `on_idle` creation with cooldown, execution cap, one active task, todo priority.
 - Git policies: `opencode_managed`, `factory_managed` commit after verification, `human_approval`.
-- Dashboard: Overview with inline registration, Project (queue/executions/commits/verification, live output), Models.
-- Tests: 27 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `ws`).
+- Hardening: retention prune, WS drop/close limits, settings tab, model discovery.
+- Dashboard: Overview with inline registration, Project (queue/executions/commits/verification/settings, live output), Models.
+- Tests: 30 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`).
 
-Deferred: retention pruning, WS backpressure/close tests, settings UI, model discovery, overnight scenario G (E).
+Deferred: overnight wall-clock run, auth token, log-file pruning.
 
 ## Tests
 

@@ -413,7 +413,9 @@ function Queue({ project, tasks }: { project: Project; tasks: Task[] }) {
 function ProjectPage({ projectId }: { projectId: string }) {
   const snapshot = useFactoryStore((state) => state.snapshot);
   const action = useAction();
-  const [tab, setTab] = useState<'queue' | 'executions' | 'commits' | 'verification'>('queue');
+  const [tab, setTab] = useState<
+    'queue' | 'executions' | 'commits' | 'verification' | 'settings'
+  >('queue');
   const [selectedExecutionId, setSelectedExecutionId] = useState<string>();
   const project = snapshot?.projects.find((candidate) => candidate.id === projectId);
 
@@ -476,7 +478,7 @@ function ProjectPage({ projectId }: { projectId: string }) {
       {action.error ? <div className="error small">{action.error}</div> : null}
 
       <div className="tabs">
-        {(['queue', 'executions', 'commits', 'verification'] as const).map((value) => (
+        {(['queue', 'executions', 'commits', 'verification', 'settings'] as const).map((value) => (
           <button
             key={value}
             className={`tab ${tab === value ? 'active' : ''}`}
@@ -568,9 +570,127 @@ function ProjectPage({ projectId }: { projectId: string }) {
           ) : <div className="empty">No verification has run.</div>}
         </section>
       ) : null}
+      {tab === 'settings' ? <Settings project={project} /> : null}
 
       <Interventions items={projectInterventions} />
     </div>
+  );
+}
+
+function Settings({ project }: { project: Project }) {
+  const action = useAction();
+  const [form, setForm] = useState({
+    reviewPolicy: project.config.reviewPolicy,
+    verificationPolicy: project.config.verificationPolicy,
+    gitPolicy: project.config.gitPolicy,
+    maxContinuations: project.config.maxContinuations,
+    maxReviews: project.config.maxReviews,
+    maxExecutionFailures: project.config.maxExecutionFailures,
+  });
+
+  useEffect(() => {
+    setForm({
+      reviewPolicy: project.config.reviewPolicy,
+      verificationPolicy: project.config.verificationPolicy,
+      gitPolicy: project.config.gitPolicy,
+      maxContinuations: project.config.maxContinuations,
+      maxReviews: project.config.maxReviews,
+      maxExecutionFailures: project.config.maxExecutionFailures,
+    });
+  }, [project.id]);
+
+  return (
+    <form
+      className="panel form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void action.run(() => call('project.update', {
+          id: project.id,
+          config: form,
+        }));
+      }}
+    >
+      <h2>Settings</h2>
+      <label>
+        Review
+        <select
+          value={form.reviewPolicy}
+          onChange={(event) => setForm({
+            ...form,
+            reviewPolicy: event.target.value as typeof form.reviewPolicy,
+          })}
+        >
+          <option value="disabled">disabled</option>
+          <option value="always">always</option>
+        </select>
+      </label>
+      <label>
+        Verification
+        <select
+          value={form.verificationPolicy}
+          onChange={(event) => setForm({
+            ...form,
+            verificationPolicy: event.target.value as typeof form.verificationPolicy,
+          })}
+        >
+          <option value="none">none</option>
+          <option value="advisory">advisory</option>
+          <option value="required">required</option>
+        </select>
+      </label>
+      <label>
+        Git policy
+        <select
+          value={form.gitPolicy}
+          onChange={(event) => setForm({
+            ...form,
+            gitPolicy: event.target.value as typeof form.gitPolicy,
+          })}
+        >
+          <option value="opencode_managed">opencode_managed</option>
+          <option value="factory_managed">factory_managed</option>
+          <option value="human_approval">human_approval</option>
+        </select>
+      </label>
+      <label>
+        Max continuations
+        <input
+          type="number"
+          min={1}
+          value={form.maxContinuations}
+          onChange={(event) => setForm({
+            ...form,
+            maxContinuations: Number(event.target.value),
+          })}
+        />
+      </label>
+      <label>
+        Max reviews
+        <input
+          type="number"
+          min={0}
+          value={form.maxReviews}
+          onChange={(event) => setForm({
+            ...form,
+            maxReviews: Number(event.target.value),
+          })}
+        />
+      </label>
+      <label>
+        Max execution failures
+        <input
+          type="number"
+          min={1}
+          value={form.maxExecutionFailures}
+          onChange={(event) => setForm({
+            ...form,
+            maxExecutionFailures: Number(event.target.value),
+          })}
+        />
+      </label>
+      {action.error ? <div className="error small">{action.error}</div> : null}
+      <button type="submit" disabled={action.busy}>Save settings</button>
+    </form>
   );
 }
 

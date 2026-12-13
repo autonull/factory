@@ -10,6 +10,7 @@ import { AppError } from './errors';
 import { setBroadcaster } from './events/log';
 import { reconciler } from './orchestration/reconciler';
 import { recover, shutdown } from './system/recovery';
+import { startRetention } from './system/retention';
 import { systemState } from './system/state';
 import { startHeartbeat, wsHub } from './ws/hub';
 import { createWsHandler } from './ws/handler';
@@ -56,6 +57,7 @@ export async function start() {
   setBroadcaster(wsHub.broadcast);
   startHeartbeat();
   systemState.start();
+  startRetention();
   reconciler.start();
 
   const app = await buildServer();
