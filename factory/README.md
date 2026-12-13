@@ -147,11 +147,11 @@ Milestones A (walking skeleton), B (reliability), C (verification), D (review/ma
 - Hardening: retention prune, WS drop/close limits, settings tab, model discovery, optional `FACTORY_TOKEN` auth.
 - Safety: starts paused, preflight report, one execution at a time, clean-tree and default-branch guards, destructive git shim.
 - Overnight simulation: todos, failover, restart, maintenance, no leaked slots.
-- Operations: activity history and search, online SQLite backups with retention, bulk task add, project unregister, provider management, log pruning.
+- Operations: activity history and search, online SQLite backups with retention, bulk task add, project unregister, provider management, log pruning, human commit approval.
 - Dashboard: Overview with Preflight and Backups, Activity, Project (queue/executions/commits/verification/settings, live output), Models.
-- Tests: 45 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`, `auth`, `overnight`, `portfolio`, `safety`, `ops`).
+- Tests: 46 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`, `auth`, `overnight`, `portfolio`, `safety`, `ops`).
 
-Deferred: multi-hour wall-clock run, delta snapshot patches, approval gates, container/egress isolation.
+Deferred: multi-hour wall-clock run, delta snapshot patches, container/egress isolation.
 
 ## Tests
 

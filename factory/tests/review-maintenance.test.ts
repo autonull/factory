@@ -164,6 +164,42 @@ describe('git policies', () => {
     }).trim();
     expect(subject).toBe('factory: complete TODO.md');
   }, 20_000);
+
+  it('waits for human approval, then records the commit and completes', async () => {
+    const harness = await loadModules();
+    harness.setAdapter(completionAdapter());
+
+    const project = harness.projects.registerProject({
+      repoPath: createRepo({ 'TODO.md': '# Task\n- [ ] do\n' }),
+      config: { gitPolicy: 'human_approval', verificationPolicy: 'none' },
+    });
+    enqueue(harness, project.id, ['TODO.md']);
+
+    const blocked = await driveToState(harness, project.id, 'blocked');
+    expect(blocked.state).toBe('blocked');
+    const intervention = harness.db.select().from(harness.schema.interventions)
+      .where(eq(harness.schema.interventions.projectId, project.id))
+      .get()!;
+    expect(intervention.reason).toBe('commit_approval_required');
+
+    const resolved = harness.methods.callMethod('intervention.resolve', {
+      id: intervention.id,
+      status: 'resolved',
+    }) as { status: string };
+    expect(resolved.status).toBe('resolved');
+
+    const task = harness.db.select().from(harness.schema.tasks)
+      .where(eq(harness.schema.tasks.projectId, project.id))
+      .get()!;
+    expect(task.status).toBe('completed');
+    expect(task.meta.commits?.length).toBeGreaterThan(0);
+
+    const after = harness.db.select().from(harness.schema.projects)
+      .where(eq(harness.schema.projects.id, project.id))
+      .get()!;
+    expect(after.state).toBe('idle');
+    expect(after.currentTaskId).toBeNull();
+  }, 20_000);
 });
 
 describe('maintenance on idle', () => {

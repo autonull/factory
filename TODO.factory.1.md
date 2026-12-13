@@ -144,6 +144,16 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 
 **Tests:** 45 passing.
 
+### Operational — Human approval gate (2026-12-13)
+
+- [x] `human_approval` commit policy blocks in `committing` with `commit_approval_required`.
+- [x] **Resolve** on that intervention records commits since the execution base or commits pending changes after approval.
+- [x] Approval marks the task completed, records commit SHAs on the task and execution, and returns the project to `idle`.
+- [x] **Dismiss** keeps the existing abandon path.
+- [x] Test: blocked → approval → recorded commits → completed task and idle project.
+
+**Tests:** 46 passing.
+
 **Deviations (intentional, documented):**
 
 | Area | Plan | Current | Follow-up |
@@ -177,8 +187,9 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 6. **Manual queue and model order**: empty queue, manual task add/remove/reorder, model reorder/add/remove, global priority.
 7. **Operational batch**: bulk task add, project unregister UI, activity search, and database backups are done.
 8. **Provider and log batch**: provider add/edit/remove UI and log-file pruning are done.
-9. **Remaining optional**: approval gates, container/egress isolation, and a wall-clock overnight run.
-10. **UI**: Tailwind stays deferred; controls ship in plain CSS.
+9. **Approval gate**: `human_approval` commit approval records commits and completes the task.
+10. **Remaining optional**: container/egress isolation and a wall-clock overnight run.
+11. **UI**: Tailwind stays deferred; controls ship in plain CSS.
 
 **Known gaps after A–E:**
 
@@ -2024,9 +2035,10 @@ Each milestone ends with a runnable `pnpm factory`, green `pnpm factory:test`, a
 16. [x] Model queue: reorder, add, remove, global priority; selector follows it.
 17. [x] Optional: bulk task add, project unregister UI, activity search, and database backups.
 18. [x] Optional: provider add/edit/remove UI and log-file pruning.
-19. [ ] Optional: approval gates, container/egress isolation, and a wall-clock overnight run.
+19. [x] Optional: `human_approval` commit approval gate.
+20. [ ] Optional: container/egress isolation and a wall-clock overnight run.
 
-**A–E status:** complete. 45 tests pass. 6 portfolio projects registered on `factory` branches with empty queues. The system starts paused; unattended runs still need isolation and egress control.
+**A–E status:** complete. 46 tests pass. 6 portfolio projects registered on `factory` branches with empty queues. The system starts paused; unattended runs still need isolation and egress control.
 
 Start:
 
