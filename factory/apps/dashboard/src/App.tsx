@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { Intervention, Model, Project, Snapshot, Task } from '@factory/shared';
+import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from 'react';
+import type {
+  BackupInfo, EventRecord, Intervention, Model, Project, Snapshot, Task,
+} from '@factory/shared';
 import { call, realtime } from './realtime';
 import { useFactoryStore } from './store';
 
@@ -41,14 +43,17 @@ function useAction() {
   const run = async (action: () => Promise<unknown>) => {
     setBusy(true);
     setError(undefined);
+    let ok = false;
     try {
       await action();
       await realtime.refresh();
+      ok = true;
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
     } finally {
       setBusy(false);
     }
+    return ok;
   };
 
   return { run, busy, error };
@@ -101,6 +106,7 @@ function Shell({
         <div className="brand">FACTORY</div>
         <nav className="side-nav">
           <a href="#/" className={route === '/' ? 'active' : ''}>Overview</a>
+          <a href="#/activity" className={route === '/activity' ? 'active' : ''}>Activity</a>
           <a href="#/models" className={route === '/models' ? 'active' : ''}>Models</a>
           {snapshot?.projects.map((project) => (
             <a
@@ -233,6 +239,56 @@ function Interventions({
   );
 }
 
+function Backups() {
+  const action = useAction();
+  const [tick, setTick] = useState(0);
+  const [last, setLast] = useState<{ name: string; bytes: number }>();
+  const backups = useRequest<BackupInfo[]>('system.backups', { v: tick });
+  const latest = backups.data?.slice(0, 5) ?? [];
+
+  return (
+    <section className="panel">
+      <div className="spread">
+        <h2>Backups</h2>
+        <button
+          disabled={action.busy}
+          onClick={() => {
+            void action.run(async () => {
+              const result = await call<{ name: string; bytes: number }>('system.backup');
+              setLast(result);
+              setTick((value) => value + 1);
+            });
+          }}
+        >
+          Back up now
+        </button>
+      </div>
+      {last ? (
+        <p className="muted small">
+          Created {last.name} ({Math.round(last.bytes / 1024)} KB).
+        </p>
+      ) : null}
+      {latest.length === 0 ? (
+        <div className="empty">No backups yet.</div>
+      ) : (
+        <table>
+          <thead><tr><th>File</th><th>Size</th><th>Created</th></tr></thead>
+          <tbody>
+            {latest.map((backup) => (
+              <tr key={backup.name}>
+                <td className="small">{backup.name}</td>
+                <td>{Math.round(backup.bytes / 1024)} KB</td>
+                <td className="small muted">{formatTime(backup.createdAt)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {action.error ? <div className="error small">{action.error}</div> : null}
+    </section>
+  );
+}
+
 function Overview({ snapshot }: { snapshot: Snapshot }) {
   const preflight = useRequest<{
     ok: boolean;
@@ -270,6 +326,7 @@ function Overview({ snapshot }: { snapshot: Snapshot }) {
           </table>
         </section>
       ) : null}
+      <Backups />
       {snapshot.projects.length === 0 ? (
         <div className="hero">
           <div>
@@ -339,6 +396,12 @@ function Queue({ project, tasks }: { project: Project; tasks: Task[] }) {
       setPath('');
     });
   };
+  const addMany = (values: string[]) => {
+    void action.run(() => call('task.createMany', {
+      projectId: project.id,
+      paths: values,
+    }));
+  };
 
   return (
     <section className="panel">
@@ -370,6 +433,11 @@ function Queue({ project, tasks }: { project: Project; tasks: Task[] }) {
               {file}
             </button>
           ))}
+          {candidates.length > 1 ? (
+            <button disabled={action.busy} onClick={() => addMany(candidates)}>
+              Add all {candidates.length}
+            </button>
+          ) : null}
         </div>
       ) : null}
       {tasks.length === 0 ? <div className="empty">Queue is empty. Add a TODO file above.</div> : (
@@ -626,16 +694,17 @@ function Settings({ project }: { project: Project }) {
   }, [project.id]);
 
   return (
-    <form
-      className="panel form"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void action.run(() => call('project.update', {
-          id: project.id,
-          config: form,
-        }));
-      }}
-    >
+    <div className="stack">
+      <form
+        className="panel form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void action.run(() => call('project.update', {
+            id: project.id,
+            config: form,
+          }));
+        }}
+      >
       <h2>Settings</h2>
       <label>
         Review
@@ -716,7 +785,28 @@ function Settings({ project }: { project: Project }) {
       </label>
       {action.error ? <div className="error small">{action.error}</div> : null}
       <button type="submit" disabled={action.busy}>Save settings</button>
-    </form>
+      </form>
+      <section className="panel">
+        <h2>Unregister</h2>
+        <p className="muted small">
+          Remove this project from the factory. Tasks, executions, and history are deleted.
+          The repository and its branches are not touched.
+        </p>
+        <button
+          className="danger"
+          disabled={action.busy}
+          onClick={() => {
+            if (!confirm(`Unregister ${project.name} from the factory?`)) return;
+            void action.run(() => call('project.delete', { id: project.id }))
+              .then((ok) => {
+                if (ok) window.location.hash = '#/';
+              });
+          }}
+        >
+          Unregister project
+        </button>
+      </section>
+    </div>
   );
 }
 
@@ -826,6 +916,79 @@ function ModelRow({ model, index, ids }: {
   );
 }
 
+function formatPayload(payload: unknown) {
+  if (payload == null) return '—';
+  const text = typeof payload === 'string' ? payload : JSON.stringify(payload);
+  return text.length > 220 ? `${text.slice(0, 220)}…` : text;
+}
+
+function ActivityPage() {
+  const [search, setSearch] = useState('');
+  const [level, setLevel] = useState('');
+  const [type, setType] = useState('');
+  const deferred = useDeferredValue(search.trim());
+  const request = useRequest<EventRecord[]>('event.list', {
+    ...(deferred ? { search: deferred } : {}),
+    ...(level ? { level } : {}),
+    ...(type.trim() ? { type: type.trim() } : {}),
+    limit: 200,
+  });
+  const events = request.data ?? [];
+
+  return (
+    <div className="stack">
+      <header className="page-head">
+        <div>
+          <h1>Activity</h1>
+          <p className="muted">Append-only event history, newest first.</p>
+        </div>
+      </header>
+      <section className="panel">
+        <div className="queue-add">
+          <input
+            placeholder="Search type or payload"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+          <input
+            placeholder="Event type"
+            value={type}
+            onChange={(event) => setType(event.target.value)}
+          />
+          <select value={level} onChange={(event) => setLevel(event.target.value)}>
+            <option value="">all levels</option>
+            <option value="debug">debug</option>
+            <option value="info">info</option>
+            <option value="warn">warn</option>
+            <option value="error">error</option>
+          </select>
+        </div>
+        {request.error ? <div className="error small">{request.error}</div> : null}
+        {events.length === 0 ? (
+          <div className="empty">No events match.</div>
+        ) : (
+          <table>
+            <thead>
+              <tr><th>Time</th><th>Level</th><th>Type</th><th>Project</th><th>Payload</th></tr>
+            </thead>
+            <tbody>
+              {events.map((event) => (
+                <tr key={event.id}>
+                  <td className="small muted">{formatTime(event.ts)}</td>
+                  <td><Badge value={event.level} /></td>
+                  <td className="small">{event.type}</td>
+                  <td className="small muted">{event.projectId ?? '—'}</td>
+                  <td className="small activity-payload">{formatPayload(event.payload)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+    </div>
+  );
+}
+
 function ModelsPage({ snapshot }: { snapshot: Snapshot }) {
   return (
     <div className="stack">
@@ -903,6 +1066,8 @@ export function App() {
     page = <Loading />;
   } else if (projectMatch?.[1]) {
     page = <ProjectPage projectId={decodeURIComponent(projectMatch[1])} />;
+  } else if (route === '/activity') {
+    page = <ActivityPage />;
   } else if (route === '/models') {
     page = <ModelsPage snapshot={snapshot} />;
   } else {

@@ -117,7 +117,20 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 - [x] Selector uses the global model priority order; per-project preference override removed.
 - [x] Tests: model reorder and manual queue behavior.
 
-**Tests:** 40 passing.
+**Tests:** 43 passing.
+
+### Operational — Activity, backups, bulk add, unregister (2026-12-13)
+
+- [x] `task.createMany`: bulk add detected TODO candidates, skip queued paths, keep queue order.
+- [x] Queue tab: **Add all N** for the detected candidates.
+- [x] `event.list`: filter events by project, execution, level, type, and text; newest first, `limit` ≤ 500.
+- [x] Activity page: search, level filter, event type filter, payload preview.
+- [x] Database backups: `system.backup` uses SQLite online backup; `system.backups` lists files; `BACKUP_KEEP` prunes old files and their WAL/SHM sidecars.
+- [x] Overview backups panel: manual backup, latest five files, size, and timestamp.
+- [x] Project Settings: **Unregister project** removes factory state without touching the repository.
+- [x] Tests: bulk add/skip/order, event filters, readable backup, retention prune.
+
+**Tests:** 43 passing.
 
 **Deviations (intentional, documented):**
 
@@ -134,7 +147,10 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 | Retention | daily prune | daily prune by age plus per-project cap; start-time prune | Add log-file pruning |
 | Overnight validation | wall-clock run | accelerated multi-task test covers failover, restart, maintenance | Run a multi-hour process when deploying |
 | Project registration | dashboard form + WS | startup sync from `projects/`, archived skipped; WS method remains | Add per-project config overrides if needed |
-| Queue population | scan and enqueue all TODO files | empty at start; candidates shown; manual add only | Add bulk add if needed |
+| Queue population | scan and enqueue all TODO files | empty at start; candidates shown; manual add and **Add all** | Bulk import from external manifests if needed |
+| Activity history | not in plan | `event.list` filters plus Activity page; newest first | Add cursor paging for deep history |
+| Backups | not in plan | SQLite online backup with `BACKUP_KEEP` retention and WAL/SHM cleanup | Add scheduled backups and off-machine copies |
+| Project removal | `DELETE /api/v1/projects/:id` | Settings **Unregister project**; WS `project.delete`; active executions block | Add archived-project cleanup policy |
 | Model order | per-project `modelPreferences` + priority | global Models queue order; per-project override removed | Add per-project overrides only if needed |
 | Agent isolation | not in plan | guarded same-user process; `factory` branches; no container | Add dedicated user/container and egress policy before unattended runs |
 
@@ -146,8 +162,9 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 4. **E — Hardening**: complete. Retention, WS drop/close tests, settings, model discovery, token auth, and accelerated overnight simulation are green.
 5. **Safety gate**: paused start, preflight, one execution, clean-tree/branch guards, and the git shim are done.
 6. **Manual queue and model order**: empty queue, manual task add/remove/reorder, model reorder/add/remove, global priority.
-7. **Remaining optional**: provider management UI, bulk task add, project delete UI, log history/search, backups, approval gates, container/egress isolation, wall-clock overnight run.
-8. **UI**: Tailwind stays deferred; controls ship in plain CSS.
+7. **Operational batch**: bulk task add, project unregister UI, activity search, and database backups are done.
+8. **Remaining optional**: provider management UI, approval gates, container/egress isolation, wall-clock overnight run, and log-file pruning.
+9. **UI**: Tailwind stays deferred; controls ship in plain CSS.
 
 **Known gaps after A–E:**
 
@@ -164,7 +181,10 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 - Agents run with the factory user's permissions; container/user isolation, egress control, secret-free environments, and resource quotas are still manual.
 - The git shim is a PATH defense; absolute-path or library-level git bypasses it.
 - The dashboard is not a hardened remote console; keep it on loopback or behind TLS/token.
-- Task add is one path at a time; there is no bulk import or project-delete UI.
+- Task add accepts one path or all detected candidates; there is no external manifest import.
+- Project unregister deletes factory state but does not remove the repository or its `factory` branch.
+- Backups are manual; there is no schedule, off-machine copy, or restore command yet.
+- Activity search scans a bounded page of 200 events; add a cursor for deep history.
 - Models are ordered globally; there is no per-project model override anymore.
 - Provider creation/editing is not in the UI; use the seeded provider or `model.discover`.
 
@@ -1988,9 +2008,10 @@ Each milestone ends with a runnable `pnpm factory`, green `pnpm factory:test`, a
 14. [x] Safety gate: start paused, preflight, single execution, clean-tree/branch guards, destructive git shim, `SECURITY.md`.
 15. [x] Manual queue: empty at start, add/remove/reorder tasks from detected TODO candidates.
 16. [x] Model queue: reorder, add, remove, global priority; selector follows it.
-17. [ ] Optional: provider UI, bulk task add, project delete UI, log history/search, backups, approval gates, container/egress isolation, wall-clock run.
+17. [x] Optional: bulk task add, project unregister UI, activity search, and database backups.
+18. [ ] Optional: provider management UI, approval gates, container/egress isolation, wall-clock run, log-file pruning.
 
-**A–E status:** complete. 40 tests pass. 6 portfolio projects registered on `factory` branches with empty queues. The system starts paused; unattended runs still need isolation and egress control.
+**A–E status:** complete. 43 tests pass. 6 portfolio projects registered on `factory` branches with empty queues. The system starts paused; unattended runs still need isolation and egress control.
 
 Start:
 

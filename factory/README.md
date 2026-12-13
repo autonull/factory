@@ -13,7 +13,7 @@ pnpm factory          # builds the dashboard, migrates, recovers, serves
 
 Open `http://<host>:8091`. At startup the factory registers every active project in `../projects/` (skip `maturity: archived`) and resolves its `repos/<slug>` work tree. Registration is automatic; there is no registration form.
 
-The queue starts **empty**. Open a project, pick a detected TODO file, and add it manually. The system also starts **paused**; review Preflight, then resume deliberately. See `SECURITY.md` before unattended runs.
+The queue starts **empty**. Open a project, pick a detected TODO file, or use **Add all** to queue every candidate. The system also starts **paused**; review Preflight, then resume deliberately. See `SECURITY.md` before unattended runs.
 
 ## Control plane
 
@@ -54,7 +54,7 @@ socket.onopen = () => socket.send(JSON.stringify({
 }));
 ```
 
-Useful methods: `snapshot.get`, `project.*`, `task.*`, `execution.*`, `model.*`, `intervention.*`, `maintenance.*`, `verification.*`, `system.*`. See `apps/backend/src/ws/methods.ts`.
+Useful methods: `snapshot.get`, `event.list`, `project.*`, `task.*`, `execution.*`, `model.*`, `intervention.*`, `maintenance.*`, `verification.*`, `system.*`. See `apps/backend/src/ws/methods.ts`.
 
 ## Portfolio registration
 
@@ -99,6 +99,8 @@ See `.env.example`. Important values:
 | `HOST` | `0.0.0.0` | Bind address (dev: reachable on LAN) |
 | `PORT` | `8091` | HTTP/WS port |
 | `DB_PATH` | `./data/factory.db` | SQLite database |
+| `BACKUP_DIR` | `./data/backups` | SQLite backup directory |
+| `BACKUP_KEEP` | `7` | Number of backups to keep |
 | `OPENCODE_BIN` | `opencode` | CLI executable |
 | `PROMPT_MODE` | `argv` | `argv` or `stdin` prompt delivery |
 | `FACTORY_MODELS` | `kilo/~deepseek/deepseek-v4-flash-latest` | Comma-separated seeded models |
@@ -118,7 +120,7 @@ See `.env.example`. Important values:
 - `apps/backend/src/verification` — suite detection input hash, async runner, reuse, gate.
 - `apps/backend/src/review` — review execution and `STATUS:` verdict parsing.
 - `apps/backend/src/maintenance` — CRUD and lazy `on_idle` task creation.
-- `apps/backend/src/system` — recovery, shutdown, snapshot, preflight, retention.
+- `apps/backend/src/system` — recovery, shutdown, snapshot, preflight, retention, backups.
 - `apps/backend/src/git` — commit association, repo checks, destructive-command shim.
 - `apps/dashboard` — React 18 + Vite + Zustand; no HTTP client.
 - `packages/shared` — enums, types, defaults, WS protocol.
@@ -141,10 +143,11 @@ Milestones A (walking skeleton), B (reliability), C (verification), D (review/ma
 - Hardening: retention prune, WS drop/close limits, settings tab, model discovery, optional `FACTORY_TOKEN` auth.
 - Safety: starts paused, preflight report, one execution at a time, clean-tree and default-branch guards, destructive git shim.
 - Overnight simulation: todos, failover, restart, maintenance, no leaked slots.
-- Dashboard: Overview with Preflight, Project (queue/executions/commits/verification/settings, live output), Models.
-- Tests: 40 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`, `auth`, `overnight`, `portfolio`, `safety`).
+- Operations: activity history and search, online SQLite backups with retention, bulk task add, project unregister.
+- Dashboard: Overview with Preflight and Backups, Activity, Project (queue/executions/commits/verification/settings, live output), Models.
+- Tests: 43 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`, `auth`, `overnight`, `portfolio`, `safety`, `ops`).
 
-Deferred: multi-hour wall-clock run, log-file pruning, delta snapshot patches.
+Deferred: multi-hour wall-clock run, log-file pruning, delta snapshot patches, provider management UI, approval gates, container/egress isolation.
 
 ## Tests
 

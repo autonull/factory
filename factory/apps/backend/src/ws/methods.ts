@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { AppError } from '../errors';
 import { eventLog } from '../events/log';
+import { queryEvents } from '../events/query';
 import { executions } from '../executions/service';
 import {
   activeExecutions, executionEvents, executionOutput, getExecution, listExecutions,
@@ -25,10 +26,11 @@ import {
 } from '../projects/service';
 import { kick } from '../runtime';
 import { buildSnapshot } from '../system/snapshot';
+import { createBackup, listBackups } from '../system/backup';
 import { preflightSnapshot, runPreflight } from '../system/preflight';
 import { systemState } from '../system/state';
 import {
-  createTask, deleteTask, reorderTasks, retryTask, skipTask, updateTask,
+  createTask, createTasks, deleteTask, reorderTasks, retryTask, skipTask, updateTask,
 } from '../tasks/service';
 import { parse } from '../validation';
 import { getVerification, listVerification, runVerification } from '../verification/service';
@@ -84,7 +86,10 @@ const methods: Record<string, Handler> = {
     executions.stopAll('system stop');
     return { stopped: active.length };
   },
+  'system.backup': () => createBackup(),
+  'system.backups': () => listBackups(),
   'snapshot.get': () => buildSnapshot(),
+  'event.list': (params) => queryEvents(params),
 
   'project.list': () => listProjects(),
   'project.get': (params) => getProject(id(params)),
@@ -119,6 +124,13 @@ const methods: Record<string, Handler> = {
       throw new AppError(400, 'projectId is required', 'validation_error');
     }
     return createTask(projectId, params);
+  },
+  'task.createMany': (params) => {
+    const projectId = record(params).projectId;
+    if (typeof projectId !== 'string' || !projectId) {
+      throw new AppError(400, 'projectId is required', 'validation_error');
+    }
+    return createTasks(projectId, params);
   },
   'task.update': (params) => updateTask(id(params), params),
   'task.retry': (params) => retryTask(id(params)),

@@ -14,6 +14,10 @@ const createTaskSchema = z.object({
   queuePosition: z.number().int().nonnegative().optional(),
 });
 
+const createTasksSchema = z.object({
+  paths: z.array(z.string().min(1)).min(1).max(200),
+});
+
 const patchTaskSchema = z.object({
   status: z.enum(TASK_STATUSES).optional(),
   queuePosition: z.number().int().nonnegative().optional(),
@@ -66,6 +70,51 @@ export function createTask(projectId: string, value: unknown) {
   }).run();
   wakeAfterProjectChange(projectId);
   return loadTask(id);
+}
+
+export function createTasks(projectId: string, value: unknown) {
+  const input = parse(createTasksSchema, value);
+  const project = db.select({ id: t.projects.id }).from(t.projects)
+    .where(eq(t.projects.id, projectId))
+    .get();
+  if (!project) throw new AppError(404, 'project not found', 'not_found');
+  const activePaths = new Set(db.select({ path: t.tasks.path }).from(t.tasks)
+    .where(and(
+      eq(t.tasks.projectId, projectId),
+      sql`${t.tasks.status} not in ('completed','skipped','failed')`,
+    ))
+    .all()
+    .map((row) => row.path));
+  let max = db.select({ value: t.tasks.queuePosition }).from(t.tasks)
+    .where(eq(t.tasks.projectId, projectId))
+    .orderBy(asc(t.tasks.queuePosition))
+    .all()
+    .at(-1)?.value ?? -1;
+  const created: string[] = [];
+  const skipped: Array<{ path: string; reason: string }> = [];
+  for (const path of input.paths) {
+    if (activePaths.has(path)) {
+      skipped.push({ path, reason: 'already_queued' });
+      continue;
+    }
+    activePaths.add(path);
+    const id = ulid();
+    max += 1;
+    db.insert(t.tasks).values({
+      id,
+      projectId,
+      kind: 'todo',
+      path,
+      queuePosition: max,
+      status: 'pending',
+    }).run();
+    created.push(id);
+  }
+  wakeAfterProjectChange(projectId);
+  return {
+    created: created.map((id) => loadTask(id)),
+    skipped,
+  };
 }
 
 export function deleteTask(id: string) {

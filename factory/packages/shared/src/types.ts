@@ -221,6 +221,13 @@ export interface EventRecord {
   ts: Date | null;
 }
 
+export interface BackupInfo {
+  name: string;
+  path: string;
+  bytes: number;
+  createdAt: number;
+}
+
 export interface Snapshot {
   seq: number;
   system: { running: boolean; paused: boolean };

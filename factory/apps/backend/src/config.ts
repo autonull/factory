@@ -12,6 +12,8 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(8091),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
   DB_PATH: z.string().default('./data/factory.db'),
+  BACKUP_DIR: z.string().default('./data/backups'),
+  BACKUP_KEEP: z.coerce.number().int().positive().default(7),
   OPENCODE_BIN: z.string().default('opencode'),
   PROMPT_MODE: z.enum(['argv', 'stdin']).default('argv'),
   FACTORY_MODELS: z.string().default('kilo/~deepseek/deepseek-v4-flash-latest'),
@@ -32,11 +34,13 @@ export const paths = {
   db: isAbsolute(env.DB_PATH) ? env.DB_PATH : resolve(factoryRoot, env.DB_PATH),
   drizzle: resolve(factoryRoot, 'apps/backend/drizzle'),
   logs: resolve(factoryRoot, 'data/logs'),
+  backups: isAbsolute(env.BACKUP_DIR) ? env.BACKUP_DIR : resolve(factoryRoot, env.BACKUP_DIR),
   dashboardDist: resolve(factoryRoot, 'apps/dashboard/dist'),
 };
 
 mkdirSync(dirname(paths.db), { recursive: true });
 mkdirSync(paths.logs, { recursive: true });
+mkdirSync(paths.backups, { recursive: true });
 
 export const modelSeeds = env.FACTORY_MODELS.split(',')
   .map((value) => value.trim())
