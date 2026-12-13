@@ -7,7 +7,7 @@ import type {
   AdapterRunOptions, AdapterRunResult,
 } from '../apps/backend/src/executions/adapter';
 import {
-  completionAdapter, createRepo, loadModules, testDbPath, waitFor,
+  completionAdapter, createRepo, enqueue, loadModules, testDbPath, waitFor,
 } from './harness';
 
 process.env.DB_PATH = testDbPath();
@@ -53,6 +53,7 @@ describe('review stage', () => {
       repoPath: createRepo({ 'TODO.md': '# Task\n- [ ] do\n' }),
       config: { reviewPolicy: 'always', maxReviews: 3, verificationPolicy: 'none' },
     });
+    enqueue(harness, project.id, ['TODO.md']);
 
     const finished = await driveToState(harness, project.id, 'finished');
     expect(finished.state).toBe('finished');
@@ -75,6 +76,7 @@ describe('review stage', () => {
       repoPath: createRepo({ 'TODO.md': '# Task\n- [ ] do\n' }),
       config: { reviewPolicy: 'always', maxReviews: 1, verificationPolicy: 'none' },
     });
+    enqueue(harness, project.id, ['TODO.md']);
 
     const blocked = await driveToState(harness, project.id, 'blocked');
     expect(blocked.state).toBe('blocked');
@@ -101,6 +103,7 @@ describe('review stage', () => {
       repoPath: createRepo({ 'TODO.md': '# Task\n- [ ] do\n' }),
       config: { reviewPolicy: 'always', maxReviews: 2, verificationPolicy: 'none' },
     });
+    enqueue(harness, project.id, ['TODO.md']);
 
     const blocked = await driveToState(harness, project.id, 'blocked');
     expect(blocked.state).toBe('blocked');
@@ -136,6 +139,7 @@ describe('git policies', () => {
         verificationRequiredSuites: ['unit'],
       },
     });
+    enqueue(harness, project.id, ['TODO.md']);
     const loaded = harness.db.select().from(harness.schema.projects)
       .where(eq(harness.schema.projects.id, project.id))
       .get()!;

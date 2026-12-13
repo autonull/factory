@@ -86,11 +86,11 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 ### Operational — Portfolio registration (2026-12-13)
 
 - [x] Auto-sync at startup: scan `projects/*/data.json`, skip `maturity: archived`, resolve `repos/<slug>`, register git work trees.
-- [x] Registered 6 active projects: Computronium (89 tasks), Notention (58), SeNARS (6), SpaceGraphJS (2), Sumonix (23), TrikeShed (0).
+- [x] Registered 6 active projects: Computronium, Notention, SeNARS, SpaceGraphJS, Sumonix, TrikeShed.
 - [x] Skipped `opencode-spacegraph` as archived.
-- [x] Sync is idempotent; re-running adds only new TODO files.
+- [x] Registration records `TODO*.md` candidates but does **not** queue them.
 - [x] Removed the dashboard **Register a repository** form. Registration happens behind the scenes; the WS method remains for tooling.
-- [x] Tests: portfolio sync registers active, skips archived, and does not duplicate tasks.
+- [x] Tests: portfolio sync registers active, skips archived, and leaves the queue empty.
 
 **Tests:** 35 passing.
 
@@ -108,6 +108,17 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 
 **Tests:** 39 passing.
 
+### Operational — Manual queue and model order (2026-12-13)
+
+- [x] Queue starts empty; registration no longer enqueues TODO files.
+- [x] Project Queue tab: detected TODO candidates, manual add, remove, reorder, retry, skip.
+- [x] `task.delete` and duplicate-task guards.
+- [x] Models page: top-to-bottom order, move up/down, priority edit, add, remove.
+- [x] Selector uses the global model priority order; per-project preference override removed.
+- [x] Tests: model reorder and manual queue behavior.
+
+**Tests:** 40 passing.
+
 **Deviations (intentional, documented):**
 
 | Area | Plan | Current | Follow-up |
@@ -123,6 +134,8 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 | Retention | daily prune | daily prune by age plus per-project cap; start-time prune | Add log-file pruning |
 | Overnight validation | wall-clock run | accelerated multi-task test covers failover, restart, maintenance | Run a multi-hour process when deploying |
 | Project registration | dashboard form + WS | startup sync from `projects/`, archived skipped; WS method remains | Add per-project config overrides if needed |
+| Queue population | scan and enqueue all TODO files | empty at start; candidates shown; manual add only | Add bulk add if needed |
+| Model order | per-project `modelPreferences` + priority | global Models queue order; per-project override removed | Add per-project overrides only if needed |
 | Agent isolation | not in plan | guarded same-user process; `factory` branches; no container | Add dedicated user/container and egress policy before unattended runs |
 
 **Remaining work (ordered):**
@@ -132,8 +145,9 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 3. **D — Review/maintenance**: complete. Review feedback/caps, `on_idle` maintenance, and factory-managed commit after verification are green.
 4. **E — Hardening**: complete. Retention, WS drop/close tests, settings, model discovery, token auth, and accelerated overnight simulation are green.
 5. **Safety gate**: paused start, preflight, one execution, clean-tree/branch guards, and the git shim are done.
-6. **Remaining optional**: OS/container isolation, network egress policy, secret-free isolation, CPU/memory/disk quotas, OpenCode deny rules, wall-clock overnight run.
-7. **UI**: Tailwind stays deferred; the settings form ships in plain CSS.
+6. **Manual queue and model order**: empty queue, manual task add/remove/reorder, model reorder/add/remove, global priority.
+7. **Remaining optional**: provider management UI, bulk task add, project delete UI, log history/search, backups, approval gates, container/egress isolation, wall-clock overnight run.
+8. **UI**: Tailwind stays deferred; controls ship in plain CSS.
 
 **Known gaps after A–E:**
 
@@ -150,6 +164,9 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 - Agents run with the factory user's permissions; container/user isolation, egress control, secret-free environments, and resource quotas are still manual.
 - The git shim is a PATH defense; absolute-path or library-level git bypasses it.
 - The dashboard is not a hardened remote console; keep it on loopback or behind TLS/token.
+- Task add is one path at a time; there is no bulk import or project-delete UI.
+- Models are ordered globally; there is no per-project model override anymore.
+- Provider creation/editing is not in the UI; use the seeded provider or `model.discover`.
 
 ---
 
@@ -1969,9 +1986,11 @@ Each milestone ends with a runnable `pnpm factory`, green `pnpm factory:test`, a
 12. [x] E: optional `FACTORY_TOKEN` auth and accelerated overnight simulation.
 13. [x] Register the 6 active portfolio projects and remove the dashboard registration form.
 14. [x] Safety gate: start paused, preflight, single execution, clean-tree/branch guards, destructive git shim, `SECURITY.md`.
-15. [ ] Optional: multi-hour wall-clock run, log-file pruning, container/egress isolation.
+15. [x] Manual queue: empty at start, add/remove/reorder tasks from detected TODO candidates.
+16. [x] Model queue: reorder, add, remove, global priority; selector follows it.
+17. [ ] Optional: provider UI, bulk task add, project delete UI, log history/search, backups, approval gates, container/egress isolation, wall-clock run.
 
-**A–E status:** complete. 39 tests pass. 6 portfolio projects registered on `factory` branches. The system starts paused; unattended runs still need isolation and egress control.
+**A–E status:** complete. 40 tests pass. 6 portfolio projects registered on `factory` branches with empty queues. The system starts paused; unattended runs still need isolation and egress control.
 
 Start:
 

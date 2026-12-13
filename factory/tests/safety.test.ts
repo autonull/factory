@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { createRepo, loadModules, testDbPath } from './harness';
+import { createRepo, enqueue, loadModules, testDbPath } from './harness';
 
 process.env.DB_PATH = testDbPath();
 
@@ -42,6 +42,7 @@ describe('execution guards', () => {
     const repo = createRepo({ 'TODO.md': '# Task\n- [ ] do\n' });
     writeFileSync(join(repo, 'dirty.txt'), 'uncommitted\n');
     const projectId = harness.projects.registerProject({ repoPath: repo }).id;
+    enqueue(harness, projectId, ['TODO.md']);
     const blocked = await driveToBlocked(harness, projectId);
     expect(blocked.state).toBe('blocked');
     expect(harness.db.select().from(harness.schema.interventions)
@@ -60,6 +61,7 @@ describe('execution guards', () => {
     execFileSync('git', ['-C', repo, 'checkout', '--quiet', base!]);
 
     const projectId = harness.projects.registerProject({ repoPath: repo }).id;
+    enqueue(harness, projectId, ['TODO.md']);
     const blocked = await driveToBlocked(harness, projectId);
     expect(blocked.state).toBe('blocked');
     expect(harness.db.select().from(harness.schema.interventions)

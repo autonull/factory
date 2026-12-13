@@ -11,9 +11,9 @@ cp .env.example .env
 pnpm factory          # builds the dashboard, migrates, recovers, serves
 ```
 
-Open `http://<host>:8091`. At startup the factory registers every active project in `../projects/` (skip `maturity: archived`), resolves its `repos/<slug>` work tree, and queues `TODO*.md` files. Registration is automatic; there is no registration form.
+Open `http://<host>:8091`. At startup the factory registers every active project in `../projects/` (skip `maturity: archived`) and resolves its `repos/<slug>` work tree. Registration is automatic; there is no registration form.
 
-The system starts **paused**. Review the dashboard Preflight panel, then resume deliberately. See `SECURITY.md` before unattended runs.
+The queue starts **empty**. Open a project, pick a detected TODO file, and add it manually. The system also starts **paused**; review Preflight, then resume deliberately. See `SECURITY.md` before unattended runs.
 
 ## Control plane
 
@@ -62,10 +62,20 @@ At startup the factory scans `../projects/*/data.json`:
 
 - `maturity: archived` is skipped.
 - The repo is `../repos/<slug>` when present, else the `repo` field.
-- A valid git work tree is registered; `TODO*.md` files become queued tasks.
-- Re-running sync adds only new TODO files; existing tasks stay intact.
+- A valid git work tree is registered; `TODO*.md` files are recorded as candidates, not queued.
+- The queue is empty until a task is added manually from the project Queue tab.
 
 Current portfolio: Computronium, Notention, SeNARS, SpaceGraphJS, Sumonix, TrikeShed. `opencode-spacegraph` is archived and skipped. The dashboard no longer has a registration form; `project.register` remains a WS method for tooling.
+
+## Models
+
+The Models page defines the model queue:
+
+- Top to bottom is the order jobs try models.
+- Move a model up or down to change its priority.
+- Add a model to the selected provider.
+- Remove a model.
+- Disabled, cooling-down, unavailable, and down-provider models are skipped.
 
 ## Commands
 
@@ -132,7 +142,7 @@ Milestones A (walking skeleton), B (reliability), C (verification), D (review/ma
 - Safety: starts paused, preflight report, one execution at a time, clean-tree and default-branch guards, destructive git shim.
 - Overnight simulation: todos, failover, restart, maintenance, no leaked slots.
 - Dashboard: Overview with Preflight, Project (queue/executions/commits/verification/settings, live output), Models.
-- Tests: 39 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`, `auth`, `overnight`, `portfolio`, `safety`).
+- Tests: 40 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`, `auth`, `overnight`, `portfolio`, `safety`).
 
 Deferred: multi-hour wall-clock run, log-file pruning, delta snapshot patches.
 
@@ -142,7 +152,7 @@ Deferred: multi-hour wall-clock run, log-file pruning, delta snapshot patches.
 pnpm factory:test
 ```
 
-Integration tests use a temporary SQLite database and a real git repository with a scripted adapter. They assert state, queue advancement, completion, commit association, model failover, duplicate-start protection, restart recovery, verification reuse and gating, review feedback/caps, maintenance, events, and WS request/reply. No UI snapshots.
+Integration tests use a temporary SQLite database and a real git repository with a scripted adapter. They assert state, manual queue advancement, completion, commit association, model failover and reorder, duplicate-start protection, restart recovery, verification reuse and gating, review feedback/caps, maintenance, events, and WS request/reply. No UI snapshots.
 
 ## Safety
 

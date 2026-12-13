@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import { describe, expect, it } from 'vitest';
-import { completionAdapter, createRepo, loadModules, testDbPath, waitFor } from './harness';
+import { completionAdapter, createRepo, enqueue, loadModules, testDbPath, waitFor } from './harness';
 
 process.env.DB_PATH = testDbPath();
 
@@ -52,6 +52,7 @@ describe('overnight simulation', () => {
       }),
       config: { gitPolicy: 'factory_managed' },
     });
+    enqueue(harness, project.id, ['TODO-a.md', 'TODO-b.md', 'TODO-c.md']);
     const { createMaintenance } = await import('../apps/backend/src/maintenance/service');
     createMaintenance({
       projectId: project.id,

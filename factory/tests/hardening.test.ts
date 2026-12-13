@@ -50,4 +50,20 @@ describe('model discovery parsing', () => {
       'opencode/model-a',
     ]);
   });
+
+  it('reorders the model queue by ids', async () => {
+    const harness = await loadModules();
+    const provider = harness.db.select().from(harness.schema.providers).get()!;
+    const first = harness.db.select().from(harness.schema.models).get()!;
+    const second = harness.methods.callMethod('model.add', {
+      providerId: provider.id,
+      identifier: 'backup/model',
+    }) as { id: string };
+
+    harness.methods.callMethod('model.reorder', { ids: [second.id, first.id] });
+    const models = harness.db.select().from(harness.schema.models)
+      .all().toSorted((left, right) => left.priority - right.priority);
+    expect(models.map((model) => model.id)).toEqual([second.id, first.id]);
+    expect(models[0]?.priority).toBeLessThan(models[1]?.priority ?? 0);
+  });
 });

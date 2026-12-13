@@ -32,6 +32,16 @@ export async function loadModules() {
   };
 }
 
+export function enqueue(
+  harness: Awaited<ReturnType<typeof loadModules>>,
+  projectId: string,
+  paths: string[],
+) {
+  for (const path of paths) {
+    harness.methods.callMethod('task.create', { projectId, path });
+  }
+}
+
 export function createRepo(files: Record<string, string>) {
   const repo = mkdtempSync(join(tmpdir(), 'factory-repo-'));
   execFileSync('git', ['init', '--quiet', repo]);

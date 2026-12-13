@@ -24,16 +24,7 @@ export const selector = {
       .orderBy(asc(t.models.priority))
       .all();
 
-    const preferences = project.config.modelPreferences ?? [];
-    const ordered = rows.toSorted((left, right) => {
-      const leftIndex = preferences.indexOf(left.model.identifier);
-      const rightIndex = preferences.indexOf(right.model.identifier);
-      if (leftIndex !== -1 || rightIndex !== -1) {
-        return (leftIndex === -1 ? Number.MAX_SAFE_INTEGER : leftIndex)
-          - (rightIndex === -1 ? Number.MAX_SAFE_INTEGER : rightIndex);
-      }
-      return left.model.priority - right.model.priority;
-    });
+    const ordered = rows.toSorted((left, right) => left.model.priority - right.model.priority);
 
     for (const { model, provider } of ordered) {
       const reserved = db.update(t.providers)

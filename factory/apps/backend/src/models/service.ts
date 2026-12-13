@@ -27,7 +27,9 @@ const patchModelSchema = z.object({
 export function listCatalog() {
   return {
     providers: db.select().from(t.providers).all(),
-    models: db.select().from(t.models).all(),
+    models: db.select().from(t.models)
+      .orderBy(t.models.priority)
+      .all(),
   };
 }
 
@@ -70,6 +72,20 @@ export function deleteModel(id: string) {
     .get();
   if (!model) throw new AppError(404, 'model not found', 'not_found');
   db.delete(t.models).where(eq(t.models.id, id)).run();
+}
+
+export function reorderModels(ids: string[]) {
+  const known = new Set(db.select({ id: t.models.id }).from(t.models).all().map((row) => row.id));
+  if (ids.some((id) => !known.has(id))) {
+    throw new AppError(400, 'model list contains an unknown id', 'unknown_model');
+  }
+  ids.forEach((id, index) => {
+    db.update(t.models).set({
+      priority: (index + 1) * 10,
+      updatedAt: new Date(),
+    }).where(eq(t.models.id, id)).run();
+  });
+  return listCatalog();
 }
 
 export function discoverModels(): { discovered: number; added: number } {

@@ -52,11 +52,11 @@ describe('portfolio sync', () => {
     expect(project.repoPath).toBe(join(root, 'repos', 'active'));
     expect(harness.db.select().from(harness.schema.tasks)
       .where(eq(harness.schema.tasks.projectId, project.id))
-      .all()).toHaveLength(1);
+      .all()).toHaveLength(0);
 
     syncPortfolioProjects(root);
     expect(harness.db.select().from(harness.schema.tasks)
       .where(eq(harness.schema.tasks.projectId, project.id))
-      .all()).toHaveLength(1);
+      .all()).toHaveLength(0);
   });
 });

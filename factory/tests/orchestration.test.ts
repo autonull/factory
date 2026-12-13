@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { testDbPath, createRepo, completionAdapter, loadModules, waitFor } from './harness';
+import { testDbPath, createRepo, completionAdapter, enqueue, loadModules, waitFor } from './harness';
 
 process.env.DB_PATH = testDbPath();
 
@@ -16,6 +16,12 @@ describe('walking skeleton', () => {
     });
 
     const project = harness.projects.registerProject({ repoPath: repo });
+
+    const before = harness.db.select().from(t.tasks)
+      .where(eq(t.tasks.projectId, project.id))
+      .all();
+    expect(before).toHaveLength(0);
+    enqueue(harness, project.id, ['TODO-a.md', 'TODO-b.md']);
 
     const tasks = harness.db.select().from(t.tasks)
       .where(eq(t.tasks.projectId, project.id))

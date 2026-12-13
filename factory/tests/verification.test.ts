@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { mergeProjectConfig } from '@factory/shared';
-import { createRepo, completionAdapter, loadModules, testDbPath, waitFor } from './harness';
+import { createRepo, completionAdapter, enqueue, loadModules, testDbPath, waitFor } from './harness';
 
 process.env.DB_PATH = testDbPath();
 
@@ -97,6 +97,7 @@ describe('verification', () => {
       config: { verificationPolicy: 'required', verificationRequiredSuites: ['unit'] },
     });
     setSuites(harness, project.id, [suite('console.log("Tests: 1 failed"); process.exit(1)')]);
+    enqueue(harness, project.id, ['TODO.md']);
 
     const blocked = await driveToState(harness, project.id, 'blocked');
     expect(blocked.state).toBe('blocked');
@@ -117,6 +118,7 @@ describe('verification', () => {
       config: { verificationPolicy: 'required', verificationRequiredSuites: ['unit'] },
     });
     setSuites(harness, project.id, [suite('console.log("Tests: 1 passed")')]);
+    enqueue(harness, project.id, ['TODO.md']);
 
     const finished = await driveToState(harness, project.id, 'finished');
     expect(finished.state).toBe('finished');
@@ -134,6 +136,7 @@ describe('verification', () => {
       config: { verificationPolicy: 'advisory' },
     });
     setSuites(harness, project.id, [suite('console.log("Tests: 1 failed"); process.exit(1)')]);
+    enqueue(harness, project.id, ['TODO.md']);
 
     const finished = await driveToState(harness, project.id, 'finished');
     expect(finished.state).toBe('finished');

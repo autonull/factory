@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import { describe, expect, it } from 'vitest';
 import {
-  completionAdapter, createRepo, loadModules, testDbPath, waitFor,
+  completionAdapter, createRepo, enqueue, loadModules, testDbPath, waitFor,
 } from './harness';
 
 process.env.DB_PATH = testDbPath();
@@ -61,6 +61,7 @@ describe('model selection and recovery', () => {
     const projectId = harness.projects.registerProject({
       repoPath: createRepo({ 'TODO.md': '# Task\n- [ ] do\n' }),
     }).id;
+    enqueue(harness, projectId, ['TODO.md']);
     const task = db.select().from(t.tasks).where(eq(t.tasks.projectId, projectId)).get()!;
     const provider = db.select().from(t.providers).get()!;
     const model = db.select().from(t.models).get()!;
@@ -157,6 +158,7 @@ describe('model selection and recovery', () => {
     const project = harness.projects.registerProject({
       repoPath: createRepo({ 'TODO.md': '# Task\n- [ ] do\n' }),
     });
+    enqueue(harness, project.id, ['TODO.md']);
     const finished = await driveToState(harness, project.id, 'finished');
     expect(finished.state).toBe('finished');
 
@@ -179,6 +181,7 @@ describe('model selection and recovery', () => {
     const projectId = harness.projects.registerProject({
       repoPath: createRepo({ 'TODO.md': '# Task\n- [ ] do\n' }),
     }).id;
+    enqueue(harness, projectId, ['TODO.md']);
     const task = db.select().from(t.tasks).where(eq(t.tasks.projectId, projectId)).get()!;
     const provider = db.select().from(t.providers).get()!;
     const model = db.select().from(t.models).get()!;
@@ -222,6 +225,7 @@ describe('model selection and recovery', () => {
         'TODO-b.md': '# B\n- [ ] second\n',
       }),
     }).id;
+    enqueue(harness, projectId, ['TODO-a.md', 'TODO-b.md']);
     const task = db.select().from(t.tasks).where(eq(t.tasks.projectId, projectId)).get()!;
     const provider = db.select().from(t.providers).get()!;
     const model = db.select().from(t.models).get()!;
@@ -268,6 +272,7 @@ describe('model selection and recovery', () => {
     const projectId = harness.projects.registerProject({
       repoPath: createRepo({ 'TODO.md': '# Task\n- [ ] do\n' }),
     }).id;
+    enqueue(harness, projectId, ['TODO.md']);
     const task = db.select().from(t.tasks).where(eq(t.tasks.projectId, projectId)).get()!;
     const provider = db.select().from(t.providers).get()!;
     const model = db.select().from(t.models).get()!;

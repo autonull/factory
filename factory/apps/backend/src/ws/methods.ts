@@ -12,7 +12,8 @@ import {
   createMaintenance, listMaintenance, updateMaintenance,
 } from '../maintenance/service';
 import {
-  addModel, deleteModel, discoverModels, listCatalog, listProviders, updateModel,
+  addModel, deleteModel, discoverModels, listCatalog, listProviders, reorderModels,
+  updateModel,
 } from '../models/service';
 import {
   pauseProject, resumeProject, startProject, stopExecution, stopProjectExecution,
@@ -27,7 +28,7 @@ import { buildSnapshot } from '../system/snapshot';
 import { preflightSnapshot, runPreflight } from '../system/preflight';
 import { systemState } from '../system/state';
 import {
-  createTask, reorderTasks, retryTask, skipTask, updateTask,
+  createTask, deleteTask, reorderTasks, retryTask, skipTask, updateTask,
 } from '../tasks/service';
 import { parse } from '../validation';
 import { getVerification, listVerification, runVerification } from '../verification/service';
@@ -122,6 +123,7 @@ const methods: Record<string, Handler> = {
   'task.update': (params) => updateTask(id(params), params),
   'task.retry': (params) => retryTask(id(params)),
   'task.skip': (params) => skipTask(id(params)),
+  'task.delete': (params) => deleteTask(id(params)),
   'task.reorder': (params) => reorderTasks(parse(reorderSchema, params)),
 
   'execution.list': (params) => {
@@ -147,6 +149,9 @@ const methods: Record<string, Handler> = {
     deleteModel(id(params));
     return true;
   },
+  'model.reorder': (params) => reorderModels(
+    Array.isArray(record(params).ids) ? record(params).ids as string[] : [],
+  ),
   'model.discover': () => discoverModels(),
   'provider.list': () => listProviders(),
 

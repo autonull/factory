@@ -45,29 +45,6 @@ const patchProjectSchema = z.object({
   config: projectConfigSchema.optional(),
 });
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
-function nextPositions(projectId: string, count: number): number {
-  const row = db.select({ max: sql<number>`coalesce(max(${t.tasks.queuePosition}), -1)` })
-    .from(t.tasks)
-    .where(eq(t.tasks.projectId, projectId))
-    .get();
-  return Number(row?.max ?? -1) + 1 + count;
-}
-
-function insertTasks(tx: Tx, projectId: string, paths: string[], startPosition: number) {
-  paths.forEach((path, index) => {
-    tx.insert(t.tasks).values({
-      id: ulid(),
-      projectId,
-      kind: 'todo',
-      path,
-      queuePosition: startPosition + index,
-      status: 'pending',
-    }).run();
-  });
-}
-
 export function listProjects() {
   return db.select().from(t.projects).all();
 }
@@ -86,55 +63,38 @@ export function registerProject(value: unknown) {
     .get();
   const config = mergeProjectConfig({ ...existing?.config, ...input.config });
   const inspected = inspectProject(repoPath, config);
+  const detected = { ...inspected.detected, todoFiles: inspected.todoFiles };
 
   if (!existing) {
     const id = ulid();
     const name = input.name ?? repoPath.split('/').filter(Boolean).at(-1) ?? 'project';
-    db.transaction((tx) => {
-      tx.insert(t.projects).values({
-        id,
-        name,
-        description: input.description ?? null,
-        repoPath,
-        remoteUrl: inspected.remoteUrl,
-        defaultBranch: inspected.defaultBranch,
-        language: inspected.language,
-        packageManager: inspected.packageManager,
-        config,
-        meta: { detected: inspected.detected },
-        state: 'idle',
-      }).run();
-      insertTasks(tx, id, inspected.todoFiles, 0);
-    });
-    kick();
-    return getProject(id);
-  }
-
-  const known = new Set(
-    db.select({ path: t.tasks.path }).from(t.tasks)
-      .where(eq(t.tasks.projectId, existing.id))
-      .all()
-      .map((task) => task.path),
-  );
-  const added = inspected.todoFiles.filter((path) => !known.has(path));
-  db.transaction((tx) => {
-    tx.update(t.projects).set({
-      name: input.name ?? existing.name,
-      description: input.description ?? existing.description,
+    db.insert(t.projects).values({
+      id,
+      name,
+      description: input.description ?? null,
+      repoPath,
       remoteUrl: inspected.remoteUrl,
       defaultBranch: inspected.defaultBranch,
       language: inspected.language,
       packageManager: inspected.packageManager,
-      config: input.config ? mergeProjectConfig({ ...existing.config, ...input.config }) : existing.config,
-      meta: { ...existing.meta, detected: inspected.detected },
-      updatedAt: new Date(),
-    }).where(eq(t.projects.id, existing.id)).run();
-    if (added.length > 0) insertTasks(tx, existing.id, added, nextPositions(existing.id, 0));
-  });
-  if (existing.state === 'finished' && added.length > 0) {
-    db.update(t.projects).set({ state: 'idle' }).where(eq(t.projects.id, existing.id)).run();
+      config,
+      meta: { detected },
+      state: 'idle',
+    }).run();
+    return getProject(id);
   }
-  kick();
+
+  db.update(t.projects).set({
+    name: input.name ?? existing.name,
+    description: input.description ?? existing.description,
+    remoteUrl: inspected.remoteUrl,
+    defaultBranch: inspected.defaultBranch,
+    language: inspected.language,
+    packageManager: inspected.packageManager,
+    config: input.config ? mergeProjectConfig({ ...existing.config, ...input.config }) : existing.config,
+    meta: { ...existing.meta, detected },
+    updatedAt: new Date(),
+  }).where(eq(t.projects.id, existing.id)).run();
   return getProject(existing.id);
 }
 
@@ -168,29 +128,16 @@ export function deleteProject(id: string) {
 export function inspectProjectById(id: string) {
   const project = getProject(id);
   const inspected = inspectProject(project.repoPath, project.config);
-  const known = new Set(
-    db.select({ path: t.tasks.path }).from(t.tasks)
-      .where(eq(t.tasks.projectId, project.id))
-      .all()
-      .map((task) => task.path),
-  );
-  const added = inspected.todoFiles.filter((path) => !known.has(path));
-  db.transaction((tx) => {
-    tx.update(t.projects).set({
-      remoteUrl: inspected.remoteUrl,
-      defaultBranch: inspected.defaultBranch,
-      language: inspected.language,
-      packageManager: inspected.packageManager,
-      meta: { ...project.meta, detected: inspected.detected },
-      updatedAt: new Date(),
-    }).where(eq(t.projects.id, project.id)).run();
-    if (added.length > 0) insertTasks(tx, project.id, added, nextPositions(project.id, 0));
-  });
-  if (added.length > 0 && project.state === 'finished') {
-    db.update(t.projects).set({ state: 'idle' }).where(eq(t.projects.id, project.id)).run();
-  }
-  if (added.length > 0) kick();
-  return { projectId: project.id, added, inspected };
+  const detected = { ...inspected.detected, todoFiles: inspected.todoFiles };
+  db.update(t.projects).set({
+    remoteUrl: inspected.remoteUrl,
+    defaultBranch: inspected.defaultBranch,
+    language: inspected.language,
+    packageManager: inspected.packageManager,
+    meta: { ...project.meta, detected },
+    updatedAt: new Date(),
+  }).where(eq(t.projects.id, project.id)).run();
+  return { projectId: project.id, todoFiles: inspected.todoFiles, inspected };
 }
 
 export function listProjectTasks(id: string) {

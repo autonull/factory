@@ -325,15 +325,54 @@ function OutputPanel({ executionId }: { executionId?: string }) {
 
 function Queue({ project, tasks }: { project: Project; tasks: Task[] }) {
   const action = useAction();
+  const [path, setPath] = useState('');
+  const inspect = useRequest<{ todoFiles: string[] }>('project.inspect', { id: project.id });
   const pending = tasks.filter((task) => task.status === 'pending');
+  const known = new Set(tasks.map((task) => task.path));
+  const candidates = (inspect.data?.todoFiles ?? []).filter((file) => !known.has(file));
   const control = (method: string, params: Record<string, unknown>) => {
     void action.run(() => call(method, { id: project.id, ...params }));
+  };
+  const add = (value: string) => {
+    void action.run(async () => {
+      await call('task.create', { projectId: project.id, path: value });
+      setPath('');
+    });
   };
 
   return (
     <section className="panel">
       <h2>Queue</h2>
-      {tasks.length === 0 ? <div className="empty">No TODO files detected.</div> : (
+      <form
+        className="queue-add"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (path.trim()) add(path.trim());
+        }}
+      >
+        <input
+          list="todo-candidates"
+          value={path}
+          onChange={(event) => setPath(event.target.value)}
+          placeholder="TODO.md"
+          required
+        />
+        <datalist id="todo-candidates">
+          {candidates.map((file) => <option key={file} value={file} />)}
+        </datalist>
+        <button disabled={action.busy || !path.trim()}>Add task</button>
+      </form>
+      {candidates.length > 0 ? (
+        <div className="row small">
+          <span className="muted">Detected:</span>
+          {candidates.slice(0, 12).map((file) => (
+            <button key={file} disabled={action.busy} onClick={() => add(file)}>
+              {file}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {tasks.length === 0 ? <div className="empty">Queue is empty. Add a TODO file above.</div> : (
         <table>
           <thead>
             <tr><th>#</th><th>Task</th><th>Status</th><th>Attempts</th><th>Progress</th><th /></tr>
@@ -373,9 +412,14 @@ function Queue({ project, tasks }: { project: Project; tasks: Task[] }) {
                           Retry
                         </button>
                       ) : null}
-                      {!['completed', 'skipped'].includes(task.status) ? (
+                      {!['completed', 'skipped', 'active'].includes(task.status) ? (
                         <button disabled={action.busy} onClick={() => control('task.skip', { taskId: task.id })}>
                           Skip
+                        </button>
+                      ) : null}
+                      {!['active'].includes(task.status) ? (
+                        <button disabled={action.busy} onClick={() => control('task.delete', { taskId: task.id })}>
+                          Remove
                         </button>
                       ) : null}
                     </div>
@@ -387,6 +431,7 @@ function Queue({ project, tasks }: { project: Project; tasks: Task[] }) {
         </table>
       )}
       {action.error ? <div className="error small">{action.error}</div> : null}
+      {inspect.error ? <div className="error small">{inspect.error}</div> : null}
     </section>
   );
 }
@@ -719,11 +764,29 @@ function AddModel({ providers }: { providers: Snapshot['providers'] }) {
   );
 }
 
-function ModelRow({ model }: { model: Model }) {
+function ModelRow({ model, index, ids }: {
+  model: Model;
+  index: number;
+  ids: string[];
+}) {
   const action = useAction();
+  const move = (delta: number) => {
+    const target = index + delta;
+    if (target < 0 || target >= ids.length) return;
+    const next = [...ids];
+    [next[index], next[target]] = [next[target]!, next[index]!];
+    void action.run(() => call('model.reorder', { ids: next }));
+  };
 
   return (
     <tr>
+      <td>
+        <div className="row">
+          <span className="muted small">{index + 1}</span>
+          <button disabled={action.busy || index === 0} onClick={() => move(-1)}>↑</button>
+          <button disabled={action.busy || index === ids.length - 1} onClick={() => move(1)}>↓</button>
+        </div>
+      </td>
       <td>{model.identifier}</td>
       <td>
         <input
@@ -748,8 +811,15 @@ function ModelRow({ model }: { model: Model }) {
       <td><Badge value={model.availability} /></td>
       <td className="muted small">{formatTime(model.cooldownUntil)}</td>
       <td>
-        <button disabled={action.busy} onClick={() => void action.run(() => call('model.delete', { id: model.id }))}>
-          Delete
+        <button
+          disabled={action.busy}
+          onClick={() => {
+            if (confirm(`Remove ${model.identifier} from the model queue?`)) {
+              void action.run(() => call('model.delete', { id: model.id }));
+            }
+          }}
+        >
+          Remove
         </button>
       </td>
     </tr>
@@ -786,12 +856,22 @@ function ModelsPage({ snapshot }: { snapshot: Snapshot }) {
       </div>
       <section className="panel">
         <h2>Models</h2>
+        <p className="muted small">Top to bottom is the model queue. Jobs use the first available model.</p>
         <table>
           <thead>
-            <tr><th>Identifier</th><th>Enabled</th><th>Priority</th><th>Availability</th><th>Cooldown</th><th /></tr>
+            <tr><th>Order</th><th>Identifier</th><th>Enabled</th><th>Priority</th><th>Availability</th><th>Cooldown</th><th /></tr>
           </thead>
           <tbody>
-            {snapshot.models.map((model) => <ModelRow key={model.id} model={model} />)}
+            {snapshot.models
+              .toSorted((left, right) => left.priority - right.priority)
+              .map((model, index, models) => (
+                <ModelRow
+                  key={model.id}
+                  model={model}
+                  index={index}
+                  ids={models.map((row) => row.id)}
+                />
+              ))}
           </tbody>
         </table>
       </section>

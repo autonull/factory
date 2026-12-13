@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import { z } from 'zod';
 import { TASK_STATUSES } from '@factory/shared';
@@ -37,6 +37,19 @@ function wakeAfterProjectChange(projectId: string) {
 
 export function createTask(projectId: string, value: unknown) {
   const input = parse(createTaskSchema, value);
+  const project = db.select({ id: t.projects.id }).from(t.projects)
+    .where(eq(t.projects.id, projectId))
+    .get();
+  if (!project) throw new AppError(404, 'project not found', 'not_found');
+  const existing = db.select({ id: t.tasks.id }).from(t.tasks)
+    .where(and(
+      eq(t.tasks.projectId, projectId),
+      eq(t.tasks.path, input.path),
+      sql`${t.tasks.status} not in ('completed','skipped','failed')`,
+    ))
+    .get();
+  if (existing) throw new AppError(409, 'task is already queued', 'task_exists');
+
   const max = db.select({ value: t.tasks.queuePosition }).from(t.tasks)
     .where(eq(t.tasks.projectId, projectId))
     .orderBy(asc(t.tasks.queuePosition))
@@ -53,6 +66,24 @@ export function createTask(projectId: string, value: unknown) {
   }).run();
   wakeAfterProjectChange(projectId);
   return loadTask(id);
+}
+
+export function deleteTask(id: string) {
+  const task = loadTask(id);
+  if (task.status === 'active' || task.currentExecutionId) {
+    throw new AppError(409, 'task has an active execution', 'task_active');
+  }
+  db.delete(t.tasks).where(eq(t.tasks.id, task.id)).run();
+  const project = db.select().from(t.projects).where(eq(t.projects.id, task.projectId)).get();
+  if (project?.currentTaskId === task.id) {
+    db.update(t.projects).set({
+      currentTaskId: null,
+      currentExecutionId: null,
+      updatedAt: new Date(),
+    }).where(eq(t.projects.id, project.id)).run();
+  }
+  wakeAfterProjectChange(task.projectId);
+  return true;
 }
 
 export function updateTask(id: string, value: unknown) {
