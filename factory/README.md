@@ -11,9 +11,7 @@ cp .env.example .env
 pnpm factory          # builds the dashboard, migrates, recovers, serves
 ```
 
-Open `http://<host>:8091`, register a repository in the dashboard, and watch the queue advance.
-
-The factory scans `TODO*.md` files, runs `opencode run --model <model>`, streams output over the socket, detects completion markers, associates commits, and advances the queue.
+Open `http://<host>:8091`. At startup the factory registers every active project in `../projects/` (skip `maturity: archived`), resolves its `repos/<slug>` work tree, and queues `TODO*.md` files. Registration is automatic; there is no registration form.
 
 ## Control plane
 
@@ -55,6 +53,17 @@ socket.onopen = () => socket.send(JSON.stringify({
 ```
 
 Useful methods: `snapshot.get`, `project.*`, `task.*`, `execution.*`, `model.*`, `intervention.*`, `maintenance.*`, `verification.*`, `system.*`. See `apps/backend/src/ws/methods.ts`.
+
+## Portfolio registration
+
+At startup the factory scans `../projects/*/data.json`:
+
+- `maturity: archived` is skipped.
+- The repo is `../repos/<slug>` when present, else the `repo` field.
+- A valid git work tree is registered; `TODO*.md` files become queued tasks.
+- Re-running sync adds only new TODO files; existing tasks stay intact.
+
+Current portfolio: Computronium, Notention, SeNARS, SpaceGraphJS, Sumonix, TrikeShed. `opencode-spacegraph` is archived and skipped. The dashboard no longer has a registration form; `project.register` remains a WS method for tooling.
 
 ## Commands
 
@@ -116,7 +125,7 @@ Milestones A (walking skeleton), B (reliability), C (verification), D (review/ma
 - Hardening: retention prune, WS drop/close limits, settings tab, model discovery, optional `FACTORY_TOKEN` auth.
 - Overnight simulation: todos, failover, restart, maintenance, no leaked slots.
 - Dashboard: Overview with inline registration, Project (queue/executions/commits/verification/settings, live output), Models.
-- Tests: 34 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`, `auth`, `overnight`).
+- Tests: 35 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`, `auth`, `overnight`, `portfolio`).
 
 Deferred: multi-hour wall-clock run, log-file pruning, delta snapshot patches.
 

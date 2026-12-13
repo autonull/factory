@@ -10,6 +10,7 @@ import { runMigrations } from './db/migrate';
 import { AppError } from './errors';
 import { setBroadcaster } from './events/log';
 import { reconciler } from './orchestration/reconciler';
+import { syncPortfolioProjects } from './projects/portfolio';
 import { recover, shutdown } from './system/recovery';
 import { startRetention } from './system/retention';
 import { systemState } from './system/state';
@@ -60,6 +61,10 @@ export async function buildServer(): Promise<FastifyInstance> {
 export async function start() {
   runMigrations();
   recover();
+  const portfolio = syncPortfolioProjects();
+  if (portfolio.registered.length > 0) {
+    console.log({ registered: portfolio.registered }, 'portfolio projects registered');
+  }
   setBroadcaster(wsHub.broadcast);
   startHeartbeat();
   systemState.start();

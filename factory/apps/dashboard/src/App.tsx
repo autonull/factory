@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Intervention, Model, Project, Snapshot, Task } from '@factory/shared';
 import { call, realtime } from './realtime';
 import { useFactoryStore } from './store';
@@ -165,50 +165,6 @@ function Progress({ done, total }: { done: number; total: number }) {
   );
 }
 
-function RegisterProject() {
-  const action = useAction();
-  const [repoPath, setRepoPath] = useState('');
-  const [name, setName] = useState('');
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    void action.run(async () => {
-      await call('project.register', {
-        repoPath: repoPath.trim(),
-        ...(name.trim() ? { name: name.trim() } : {}),
-      });
-      setRepoPath('');
-      setName('');
-    });
-  };
-
-  return (
-    <form className="panel form" onSubmit={submit}>
-      <h2>Register a repository</h2>
-      <label>
-        Absolute git work tree path
-        <input
-          value={repoPath}
-          onChange={(event) => setRepoPath(event.target.value)}
-          placeholder="/home/me/project"
-          required
-        />
-      </label>
-      <label>
-        Display name <span className="muted">(optional)</span>
-        <input value={name} onChange={(event) => setName(event.target.value)} placeholder="project" />
-      </label>
-      <button disabled={action.busy || !repoPath.trim()}>
-        {action.busy ? 'Registering…' : 'Register project'}
-      </button>
-      {action.error ? <div className="error small">{action.error}</div> : null}
-      <p className="muted small">
-        The factory scans `TODO*.md`, queues tasks, and starts the loop immediately.
-      </p>
-    </form>
-  );
-}
-
 function ProjectRows({ snapshot }: { snapshot: Snapshot }) {
   if (snapshot.projects.length === 0) {
     return <div className="empty">No projects registered yet.</div>;
@@ -290,13 +246,12 @@ function Overview({ snapshot }: { snapshot: Snapshot }) {
       {snapshot.projects.length === 0 ? (
         <div className="hero">
           <div>
-            <h2>Start with a repository</h2>
+            <h2>No projects registered yet</h2>
             <p className="muted">
-              Point the factory at a git work tree with a TODO file. It will infer the project,
-              queue the work, run OpenCode, and advance the queue.
+              The factory registers active projects from the portfolio at startup.
+              Add a project directory with a data.json and a local git work tree.
             </p>
           </div>
-          <RegisterProject />
         </div>
       ) : (
         <div className="overview-grid">
@@ -304,7 +259,6 @@ function Overview({ snapshot }: { snapshot: Snapshot }) {
             <h2>Projects</h2>
             <ProjectRows snapshot={snapshot} />
           </section>
-          <RegisterProject />
         </div>
       )}
       <Interventions items={snapshot.interventions} />

@@ -83,6 +83,17 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 
 **Tests:** 34 passing across `unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`, `auth`, `overnight`.
 
+### Operational — Portfolio registration (2026-12-13)
+
+- [x] Auto-sync at startup: scan `projects/*/data.json`, skip `maturity: archived`, resolve `repos/<slug>`, register git work trees.
+- [x] Registered 6 active projects: Computronium (89 tasks), Notention (58), SeNARS (6), SpaceGraphJS (2), Sumonix (23), TrikeShed (0).
+- [x] Skipped `opencode-spacegraph` as archived.
+- [x] Sync is idempotent; re-running adds only new TODO files.
+- [x] Removed the dashboard **Register a repository** form. Registration happens behind the scenes; the WS method remains for tooling.
+- [x] Tests: portfolio sync registers active, skips archived, and does not duplicate tasks.
+
+**Tests:** 35 passing.
+
 **Deviations (intentional, documented):**
 
 | Area | Plan | Current | Follow-up |
@@ -97,6 +108,7 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 | Model discovery | best-effort later | `opencode models` discovery with allowlisted env; manual models preserved | Add provider-specific probes if the CLI format changes |
 | Retention | daily prune | daily prune by age plus per-project cap; start-time prune | Add log-file pruning |
 | Overnight validation | wall-clock run | accelerated multi-task test covers failover, restart, maintenance | Run a multi-hour process when deploying |
+| Project registration | dashboard form + WS | startup sync from `projects/`, archived skipped; WS method remains | Add per-project config overrides if needed |
 
 **Remaining work (ordered):**
 
@@ -1936,9 +1948,10 @@ Each milestone ends with a runnable `pnpm factory`, green `pnpm factory:test`, a
 10. [x] D: review feedback/caps, `on_idle` maintenance, implementation priority, factory-managed commit after verification.
 11. [x] E: retention prune, WS drop/close tests, settings tab, model discovery.
 12. [x] E: optional `FACTORY_TOKEN` auth and accelerated overnight simulation.
-13. [ ] Optional: multi-hour wall-clock run, log-file pruning.
+13. [x] Register the 6 active portfolio projects and remove the dashboard registration form.
+14. [ ] Optional: multi-hour wall-clock run, log-file pruning.
 
-**A–E status:** complete. 34 tests pass. Only optional deployment checks remain.
+**A–E status:** complete. 35 tests pass. 6 portfolio projects registered. Only optional deployment checks remain.
 
 Start:
 
