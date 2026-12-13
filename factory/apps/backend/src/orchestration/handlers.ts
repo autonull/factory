@@ -439,6 +439,16 @@ export function selectNextWork(project: Project): Work | null {
     .get();
   if (todo) return { taskId: todo.id, kind: 'todo' };
 
+  const pending = db.select().from(t.tasks)
+    .where(and(
+      eq(t.tasks.projectId, project.id),
+      eq(t.tasks.kind, 'maintenance'),
+      eq(t.tasks.status, 'pending'),
+    ))
+    .orderBy(asc(t.tasks.queuePosition))
+    .get();
+  if (pending) return { taskId: pending.id, kind: 'maintenance' };
+
   const maintenance = ensureMaintenanceTask(project);
   return maintenance ? { taskId: maintenance.id, kind: 'maintenance' } : null;
 }

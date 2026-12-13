@@ -4,7 +4,7 @@
 
 **Derived from:** `TODO.factory.md` (specification v1.0)\
 **Repo constraints:** Node 26, pnpm, existing `dashboard/` (3D portfolio viz) and `web/` (static site)\
-**Status:** Milestones A–D complete; E mostly complete (overnight wall-clock run and auth remain)
+**Status:** Milestones A–E complete (accelerated overnight simulation; wall-clock run remains optional)
 
 ---
 
@@ -70,23 +70,24 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 
 **Tests:** 27 passing across `unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `ws`.
 
-### E — Hardening — MOSTLY COMPLETE (2026-12-13)
+### E — Hardening — COMPLETE (2026-12-13)
 
 - [x] Retention: daily prune by `EVENT_RETENTION_DAYS` and per-project cap by `MAX_EVENTS_PER_PROJECT`; start-time prune and 24h interval.
 - [x] WS backpressure tests: output dropped above 2 MB; clients closed above 8 MB.
 - [x] Model discovery: `opencode models` parsed, providers/models upserted, manual entries preserved; parse helper tested.
 - [x] Dashboard settings tab: review, verification, git policy, continuations, reviews, failure limits.
+- [x] Auth: optional `FACTORY_TOKEN` query/`Bearer` token on `/ws`; dashboard persists it in localStorage.
+- [x] Overnight scenario: accelerated test covers todos, provider failover, restart, maintenance, and no leaked slots.
 - [x] Audit remains the append-only `events` table.
-- [ ] Overnight wall-clock run: the restart/failover/recovery paths are simulated; a multi-hour process run remains manual.
-- [ ] Auth: still trusted-LAN only with no token.
+- [ ] Optional: a multi-hour wall-clock run outside the dev watchdog.
 
-**Tests:** 30 passing across `unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`.
+**Tests:** 34 passing across `unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`, `auth`, `overnight`.
 
 **Deviations (intentional, documented):**
 
 | Area | Plan | Current | Follow-up |
 |------|------|---------|-----------|
-| Bind address | `127.0.0.1` | `0.0.0.0`, no token (dev) | Trusted LAN only; restore auth before any shared deployment |
+| Bind address | `127.0.0.1` | `0.0.0.0`; optional `FACTORY_TOKEN` guards `/ws` | Set a token on any shared network |
 | Control plane | REST + WS | WS-only, protocol 2 | Keep REST only if external ops tooling needs it |
 | Dashboard styling | Tailwind 3 | Plain CSS; no TanStack Query | Add Tailwind only if UI work needs it |
 | Review | `disabled`/`always` | review execution, feedback, cap, block on missing status | Add label/risk-based policies later if needed |
@@ -95,17 +96,18 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 | `factory_managed` commit timing | after verification | stages and commits in `committing`, after the verification gate | Keep; no pre-commit hook yet |
 | Model discovery | best-effort later | `opencode models` discovery with allowlisted env; manual models preserved | Add provider-specific probes if the CLI format changes |
 | Retention | daily prune | daily prune by age plus per-project cap; start-time prune | Add log-file pruning |
-| Overnight validation | wall-clock run | restart/failover/recovery simulated in tests | Run a multi-hour process outside the dev watchdog |
+| Overnight validation | wall-clock run | accelerated multi-task test covers failover, restart, maintenance | Run a multi-hour process when deploying |
 
 **Remaining work (ordered):**
 
 1. **B — Reliability**: complete. Failover, duplicate-start, restart recovery, and pause-transition tests are green.
 2. **C — Verification**: complete. Runner, hash, reuse, gate, summary, and Verification tab are green.
 3. **D — Review/maintenance**: complete. Review feedback/caps, `on_idle` maintenance, and factory-managed commit after verification are green.
-4. **E — Hardening (mostly complete)**: retention, WS drop/close tests, dashboard settings, and model discovery are green. Remaining: overnight wall-clock run and auth.
-5. **UI**: Tailwind stays deferred; the settings form ships in plain CSS.
+4. **E — Hardening**: complete. Retention, WS drop/close tests, settings, model discovery, token auth, and accelerated overnight simulation are green.
+5. **Remaining optional**: wall-clock overnight deployment run, log-file pruning, delta snapshot patches.
+6. **UI**: Tailwind stays deferred; the settings form ships in plain CSS.
 
-**Known gaps after B/C/D/E:**
+**Known gaps after A–E:**
 
 - Every non-output event coalesces into a full snapshot request. Fine for small portfolios; add delta patches if snapshots grow.
 - Watchdog timeout is checked only while the reconciler polls; a long tick delay can exceed it.
@@ -115,7 +117,7 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 - The suite runner uses Node scripts as fixtures; real TS/Python execution is covered only by detection tests.
 - Review verdicts depend on an output log line; a missing `STATUS:` blocks rather than guessing.
 - Maintenance runs lazily when the queue would otherwise be idle; there is no wall-clock scheduler or cron.
-- Server binds `0.0.0.0` without a token; keep it on a trusted network.
+- Server binds `0.0.0.0`; set `FACTORY_TOKEN` on any shared network.
 - Log files are not pruned; only `events` rows are.
 
 ---
@@ -1890,12 +1892,12 @@ The UI is under active development. Tests must not lock down markup, CSS, copy, 
 - `on_idle` maintenance; implementation priority.
 - **Acceptance:** scenario B (review changes → feedback → approval) and scenario F (maintenance starts, implementation wins). Covered by `tests/review-maintenance.test.ts`.
 
-### E — Hardening and dashboard completion (week 5) — MOSTLY COMPLETE (2026-12-13)
+### E — Hardening and dashboard completion (week 5) — COMPLETE (2026-12-13)
 
 - Retention, security, audit via events, all tabs/controls, overnight simulation.
 - **Acceptance:** scenario G + all scenarios.
-- Shipped: retention prune (age + per-project cap), WS backpressure tests, settings tab, model discovery, audit via events.
-- Remaining: overnight wall-clock run and auth.
+- Shipped: retention prune (age + per-project cap), WS backpressure tests, settings tab, model discovery, token auth, audit via events, accelerated overnight simulation.
+- Optional: a multi-hour wall-clock run outside the dev watchdog.
 
 Each milestone ends with a runnable `pnpm factory`, green `pnpm factory:test`, and a commit.
 
@@ -1933,9 +1935,10 @@ Each milestone ends with a runnable `pnpm factory`, green `pnpm factory:test`, a
 9. [x] C: verification hash, async runner, reuse, gate, summary, Verification tab.
 10. [x] D: review feedback/caps, `on_idle` maintenance, implementation priority, factory-managed commit after verification.
 11. [x] E: retention prune, WS drop/close tests, settings tab, model discovery.
-12. [ ] E remaining: multi-hour overnight run and auth.
+12. [x] E: optional `FACTORY_TOKEN` auth and accelerated overnight simulation.
+13. [ ] Optional: multi-hour wall-clock run, log-file pruning.
 
-**A/B/C/D/E status:** complete except the overnight wall-clock run and auth. 30 tests pass.
+**A–E status:** complete. 34 tests pass. Only optional deployment checks remain.
 
 Start:
 

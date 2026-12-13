@@ -37,11 +37,20 @@ function scheduleSnapshot() {
   }, 120);
 }
 
+function authToken(): string {
+  const query = new URLSearchParams(location.search).get('token');
+  if (query) localStorage.setItem('factory.token', query);
+  return query ?? localStorage.getItem('factory.token') ?? '';
+}
+
 function connect() {
   if (socket && socket.readyState <= WebSocket.OPEN) return;
   store().setConnection('connecting');
   const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  socket = new WebSocket(`${protocol}//${location.host}/ws`);
+  const token = authToken();
+  socket = new WebSocket(
+    `${protocol}//${location.host}/ws${token ? `?token=${encodeURIComponent(token)}` : ''}`,
+  );
 
   socket.onopen = () => {
     send({ kind: 'hello', lastSeq });

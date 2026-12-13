@@ -82,6 +82,7 @@ See `.env.example`. Important values:
 | `PROMPT_MODE` | `argv` | `argv` or `stdin` prompt delivery |
 | `FACTORY_MODELS` | `kilo/~deepseek/deepseek-v4-flash-latest` | Comma-separated seeded models |
 | `FACTORY_MODEL_CONCURRENCY` | `1` | Provider slots for a newly seeded provider |
+| `FACTORY_TOKEN` | empty | Optional shared secret for `/ws`; empty disables auth |
 
 ## Architecture
 
@@ -101,7 +102,7 @@ The `events` table is the sequence, replay, and audit source. The reconciler is 
 
 ## Milestone status
 
-Milestones A (walking skeleton), B (reliability), C (verification), and D (review/maintenance) are complete. E (hardening) is complete except the overnight wall-clock run and auth.
+Milestones A (walking skeleton), B (reliability), C (verification), D (review/maintenance), and E (hardening) are complete. A multi-hour wall-clock run remains optional.
 
 - Registration and inspection: complete.
 - Queue and reconciler: complete.
@@ -112,11 +113,12 @@ Milestones A (walking skeleton), B (reliability), C (verification), and D (revie
 - Review: `STATUS:` verdict, feedback into the next prompt, `maxReviews` cap, block on failure.
 - Maintenance: lazy `on_idle` creation with cooldown, execution cap, one active task, todo priority.
 - Git policies: `opencode_managed`, `factory_managed` commit after verification, `human_approval`.
-- Hardening: retention prune, WS drop/close limits, settings tab, model discovery.
+- Hardening: retention prune, WS drop/close limits, settings tab, model discovery, optional `FACTORY_TOKEN` auth.
+- Overnight simulation: todos, failover, restart, maintenance, no leaked slots.
 - Dashboard: Overview with inline registration, Project (queue/executions/commits/verification/settings, live output), Models.
-- Tests: 30 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`).
+- Tests: 34 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`, `auth`, `overnight`).
 
-Deferred: overnight wall-clock run, auth token, log-file pruning.
+Deferred: multi-hour wall-clock run, log-file pruning, delta snapshot patches.
 
 ## Tests
 
@@ -132,4 +134,5 @@ Integration tests use a temporary SQLite database and a real git repository with
 - Git commands are argv arrays, never shell strings.
 - No automatic amend, reset, or force-push.
 - Destructive git happens only under `factory_managed`; `opencode_managed` never auto-commits.
-- The server binds `0.0.0.0` by default with no auth. Use only on a trusted network.
+- The server binds `0.0.0.0`. Set `FACTORY_TOKEN` to require a query or `Bearer` token on `/ws`; without it, use only on a trusted network.
+- The dashboard reads `?token=` once and keeps it in localStorage for reconnects.

@@ -19,6 +19,7 @@ const envSchema = z.object({
   EVENT_RETENTION_DAYS: z.coerce.number().int().positive().default(14),
   MAX_EVENTS_PER_PROJECT: z.coerce.number().int().positive().default(100_000),
   VERIFICATION_REUSE_DAYS: z.coerce.number().int().positive().default(30),
+  FACTORY_TOKEN: z.string().default(''),
 });
 
 export const env = envSchema.parse(process.env);

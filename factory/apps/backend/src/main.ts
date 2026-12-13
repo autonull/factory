@@ -3,8 +3,9 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import fastifyStatic from '@fastify/static';
 import websocket from '@fastify/websocket';
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { env, paths } from './config';
+import { authorized } from './auth';
 import { runMigrations } from './db/migrate';
 import { AppError } from './errors';
 import { setBroadcaster } from './events/log';
@@ -25,7 +26,12 @@ export async function buildServer(): Promise<FastifyInstance> {
   });
 
   await app.register(websocket, { options: { maxPayload: 1_000_000 } });
-  app.get('/ws', { websocket: true }, createWsHandler());
+  const guard = async (request: FastifyRequest, reply: FastifyReply) => {
+    if (!authorized(request.raw.url, request.headers, env.FACTORY_TOKEN)) {
+      await reply.code(401).send({ error: 'unauthorized' });
+    }
+  };
+  app.get('/ws', { websocket: true, preValidation: guard }, createWsHandler());
 
   const dashboard = resolve(paths.dashboardDist, 'index.html');
   if (existsSync(dashboard)) {
