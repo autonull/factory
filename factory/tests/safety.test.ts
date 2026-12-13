@@ -36,6 +36,27 @@ describe('start state', () => {
   });
 });
 
+describe('security preflight', () => {
+  it('reports non-root, container, egress, and secret checks', async () => {
+    const { securitySnapshot } = await import('../apps/backend/src/system/security');
+    const checks = securitySnapshot();
+    expect(checks.map((check) => check.name)).toEqual([
+      'non-root user', 'container', 'egress', 'secrets',
+    ]);
+    expect(checks.every((check) => typeof check.ok === 'boolean')).toBe(true);
+  });
+
+  it('includes security checks in the preflight result', async () => {
+    await loadModules();
+    const { runPreflight } = await import('../apps/backend/src/system/preflight');
+    const result = runPreflight();
+    const names = result.checks.map((check) => check.name);
+    expect(names).toContain('non-root user');
+    expect(names).toContain('egress');
+    expect(names).toContain('secrets');
+  });
+});
+
 describe('execution guards', () => {
   it('blocks a dirty work tree', async () => {
     const harness = await loadModules();

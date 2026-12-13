@@ -86,11 +86,20 @@ pnpm factory              # dashboard build + backend
 pnpm factory:server       # backend only
 pnpm factory:dev          # backend watch
 pnpm factory:test         # unit + integration tests
+pnpm factory:soak         # wall-clock soak run
 pnpm dashboard:build      # dashboard assets
 pnpm dashboard:dev        # Vite dev server on :5173
 pnpm db:generate          # generate Drizzle migration
 pnpm db:migrate           # apply migrations
 ```
+
+## Soak run
+
+```bash
+SOAK_MINUTES=60 pnpm factory:soak
+```
+
+The soak driver creates a scratch repository and database under `factory/data/soak`, runs the reconciler with a local adapter for the requested wall-clock duration, then pauses, drains active executions, and exits non-zero on failed work, an active execution, a leaked slot, or an open intervention. It does not call a model provider.
 
 ## Environment
 
@@ -108,6 +117,9 @@ See `.env.example`. Important values:
 | `FACTORY_MODELS` | `kilo/~deepseek/deepseek-v4-flash-latest` | Comma-separated seeded models |
 | `FACTORY_MODEL_CONCURRENCY` | `1` | Provider slots for a newly seeded provider |
 | `FACTORY_TOKEN` | empty | Optional shared secret for `/ws`; empty disables auth |
+| `REQUIRE_ISOLATION` | `false` | Fail preflight unless container, non-root, and non-open egress |
+| `FACTORY_CONTAINER` | `false` | Mark the process as containerized |
+| `FACTORY_EGRESS_POLICY` | `open` | `open`, `allowlist`, or `deny` |
 | `START_PAUSED` | `true` | Start the reconciler paused for safety |
 | `MAX_EXECUTIONS` | `1` | Global concurrent execution cap |
 | `MIN_DISK_MB` | `2048` | Preflight disk threshold |
@@ -128,6 +140,8 @@ See `.env.example`. Important values:
 - `apps/backend/src/git` — commit association, repo checks, destructive-command shim.
 - `apps/dashboard` — React 18 + Vite + Zustand; no HTTP client.
 - `packages/shared` — enums, types, defaults, WS protocol.
+- `scripts/soak.ts` — wall-clock soak runner with a scratch repository.
+- `sandbox/` — optional container recipe for OS isolation.
 
 The `events` table is the sequence, replay, and audit source. The reconciler is idempotent, locked per project, and driven by event kicks plus a safety poll.
 
@@ -147,11 +161,11 @@ Milestones A (walking skeleton), B (reliability), C (verification), D (review/ma
 - Hardening: retention prune, WS drop/close limits, settings tab, model discovery, optional `FACTORY_TOKEN` auth.
 - Safety: starts paused, preflight report, one execution at a time, clean-tree and default-branch guards, destructive git shim.
 - Overnight simulation: todos, failover, restart, maintenance, no leaked slots.
-- Operations: activity history and search, online SQLite backups with retention, bulk task add, project unregister, provider management, log pruning, human commit approval.
+- Operations: activity history and search, online SQLite backups with retention, bulk task add, project unregister, provider management, log pruning, human commit approval, isolation preflight, wall-clock soak.
 - Dashboard: Overview with Preflight and Backups, Activity, Project (queue/executions/commits/verification/settings, live output), Models.
-- Tests: 46 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`, `auth`, `overnight`, `portfolio`, `safety`, `ops`).
+- Tests: 48 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`, `auth`, `overnight`, `portfolio`, `safety`, `ops`).
 
-Deferred: multi-hour wall-clock run, delta snapshot patches, container/egress isolation.
+Deferred: multi-hour soak validation, delta snapshot patches, host-managed egress allowlist.
 
 ## Tests
 
@@ -172,6 +186,9 @@ Integration tests use a temporary SQLite database and a real git repository with
 - No automatic amend, reset, or force-push.
 - Destructive git happens only under `factory_managed`; `opencode_managed` never auto-commits.
 - The server binds `0.0.0.0`. Set `FACTORY_TOKEN` to require a query or `Bearer` token on `/ws`; without it, use only on a trusted network.
+- Preflight reports **non-root user**, **container**, **egress**, and **secrets** checks. `REQUIRE_ISOLATION=true` makes the container, egress, and secret checks blocking.
+- `sandbox/run.sh` builds a container with a read-only root, dropped capabilities, resource limits, and only portfolio mounts. Egress allowlisting remains host-managed.
+- `pnpm factory:soak` runs the loop for a wall-clock duration and exits non-zero on leaks or failures.
 - The dashboard reads `?token=` once and keeps it in localStorage for reconnects.
 
 Read `SECURITY.md` for the threat model and the isolation, network, and secret checks required before unattended runs.

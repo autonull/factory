@@ -154,6 +154,18 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 
 **Tests:** 46 passing.
 
+### Operational — Isolation gate, container recipe, wall-clock soak (2026-12-13)
+
+- [x] Security preflight: non-root user, container marker, egress policy, secret-like env names.
+- [x] `REQUIRE_ISOLATION=true` makes container, egress, and secret checks blocking.
+- [x] `sandbox/Dockerfile` and `run.sh`: non-root, read-only root, dropped capabilities, `no-new-privileges`, memory/CPU/PID limits, selected mounts.
+- [x] `pnpm factory:soak`: scratch repository and database, local adapter, wall-clock duration, pause and drain, leak/failure checks.
+- [x] 30-second soak smoke: zero active executions, leaked slots, failures, and interventions.
+- [x] Tests: security checks and preflight inclusion.
+- [ ] Multi-hour soak validation and host-managed egress allowlist remain deployment work.
+
+**Tests:** 48 passing.
+
 **Deviations (intentional, documented):**
 
 | Area | Plan | Current | Follow-up |
@@ -176,6 +188,9 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 | Project removal | `DELETE /api/v1/projects/:id` | Settings **Unregister project**; WS `project.delete`; active executions block | Add archived-project cleanup policy |
 | Model order | per-project `modelPreferences` + priority | global Models queue order; per-project override removed | Add per-project overrides only if needed |
 | Agent isolation | not in plan | guarded same-user process; `factory` branches; no container | Add dedicated user/container and egress policy before unattended runs |
+| Isolation gate | not in plan | non-root, container, egress, and secret-name preflight; `REQUIRE_ISOLATION` makes them blocking | Enforce on every unattended host |
+| Container recipe | not in plan | `sandbox/run.sh` with read-only root, caps drop, resource limits, selected mounts | Add image signing and network allowlist |
+| Wall-clock validation | multi-hour run | `pnpm factory:soak` with a scratch repo; 30-second smoke green | Run multi-hour against a provider before deployment |
 
 **Remaining work (ordered):**
 
@@ -188,8 +203,9 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 7. **Operational batch**: bulk task add, project unregister UI, activity search, and database backups are done.
 8. **Provider and log batch**: provider add/edit/remove UI and log-file pruning are done.
 9. **Approval gate**: `human_approval` commit approval records commits and completes the task.
-10. **Remaining optional**: container/egress isolation and a wall-clock overnight run.
-11. **UI**: Tailwind stays deferred; controls ship in plain CSS.
+10. **Isolation and soak**: security preflight, container recipe, and wall-clock soak runner are done.
+11. **Remaining optional**: multi-hour soak validation and a host-managed egress allowlist.
+12. **UI**: Tailwind stays deferred; controls ship in plain CSS.
 
 **Known gaps after A–E:**
 
@@ -203,7 +219,9 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 - Maintenance runs lazily when the queue would otherwise be idle; there is no wall-clock scheduler or cron.
 - Server binds `0.0.0.0`; set `FACTORY_TOKEN` on any shared network.
 - Log pruning runs at startup and daily; a log for an active execution is never removed.
-- Agents run with the factory user's permissions; container/user isolation, egress control, secret-free environments, and resource quotas are still manual.
+- Agents run with the factory user's permissions unless launched through the container recipe; preflight only blocks isolation gaps when `REQUIRE_ISOLATION=true`.
+- Egress allowlisting is host-managed; `FACTORY_EGRESS_POLICY` records the intended policy but does not filter packets.
+- The soak runner uses a local adapter; a multi-hour provider-backed run is still deployment validation.
 - The git shim is a PATH defense; absolute-path or library-level git bypasses it.
 - The dashboard is not a hardened remote console; keep it on loopback or behind TLS/token.
 - Task add accepts one path or all detected candidates; there is no external manifest import.
@@ -2036,9 +2054,10 @@ Each milestone ends with a runnable `pnpm factory`, green `pnpm factory:test`, a
 17. [x] Optional: bulk task add, project unregister UI, activity search, and database backups.
 18. [x] Optional: provider add/edit/remove UI and log-file pruning.
 19. [x] Optional: `human_approval` commit approval gate.
-20. [ ] Optional: container/egress isolation and a wall-clock overnight run.
+20. [x] Optional: isolation preflight, container recipe, and wall-clock soak runner.
+21. [ ] Optional: multi-hour soak validation and host-managed egress allowlist.
 
-**A–E status:** complete. 46 tests pass. 6 portfolio projects registered on `factory` branches with empty queues. The system starts paused; unattended runs still need isolation and egress control.
+**A–E status:** complete. 48 tests pass. 6 portfolio projects registered on `factory` branches with empty queues. The system starts paused; unattended runs still need an enforced egress allowlist.
 
 Start:
 

@@ -12,5 +12,5 @@
     "noEmit": true,
     "types": ["node", "better-sqlite3"]
   },
-  "include": ["apps/backend/src/**/*.ts", "packages/shared/**/*.ts", "tests/**/*.ts"]
+  "include": ["apps/backend/src/**/*.ts", "scripts/**/*.ts", "packages/shared/**/*.ts", "tests/**/*.ts"]
 }

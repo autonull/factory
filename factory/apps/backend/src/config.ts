@@ -24,6 +24,11 @@ const envSchema = z.object({
   MAX_LOG_MB_PER_PROJECT: z.coerce.number().int().positive().default(2048),
   VERIFICATION_REUSE_DAYS: z.coerce.number().int().positive().default(30),
   FACTORY_TOKEN: z.string().default(''),
+  FACTORY_CONTAINER: z.enum(['true', 'false']).default('false')
+    .transform((value) => value === 'true'),
+  REQUIRE_ISOLATION: z.enum(['true', 'false']).default('false')
+    .transform((value) => value === 'true'),
+  FACTORY_EGRESS_POLICY: z.enum(['open', 'allowlist', 'deny']).default('open'),
   START_PAUSED: z.enum(['true', 'false']).default('true').transform((value) => value === 'true'),
   MAX_EXECUTIONS: z.coerce.number().int().positive().default(1),
   MIN_DISK_MB: z.coerce.number().int().positive().default(2048),

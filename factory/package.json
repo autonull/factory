@@ -14,6 +14,7 @@
     "factory:dev": "tsx watch apps/backend/src/main.ts",
     "factory:test": "vitest run",
     "factory:test:watch": "vitest",
+    "factory:soak": "tsx scripts/soak.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "dashboard:build": "pnpm --filter @factory/dashboard build",

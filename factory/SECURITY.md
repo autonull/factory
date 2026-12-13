@@ -58,6 +58,19 @@ pnpm factory
 # 3. Run one task, inspect the diff and commits, then continue.
 ```
 
+## Container and soak
+
+`sandbox/run.sh` builds a dedicated image and runs it as a non-root user with a
+read-only root filesystem, dropped capabilities, `no-new-privileges`, memory/CPU/PID
+limits, and only `projects/`, `repos/`, and `factory/data/container` mounted. It
+does not create a network allowlist; set `FACTORY_EGRESS_POLICY=allowlist` after
+the host firewall or proxy enforces it. `REQUIRE_ISOLATION=true` makes the
+container, egress, and secret-name checks blocking in preflight.
+
+`pnpm factory:soak` runs the orchestrator for a wall-clock duration on a scratch
+repository and database, then drains and checks for failed work, active
+executions, leaked slots, and open interventions.
+
 ## Status
 
 | Area | Status |
@@ -68,9 +81,12 @@ pnpm factory
 | Clean tree + branch guard | done |
 | Destructive git shim | done |
 | Optional WS token | done |
-| OS/container isolation | **not done** |
-| Network egress policy | **not done** |
-| Secret-free environment | **not done** |
-| CPU/memory/disk quotas | **not done** |
+| Isolation preflight | done |
+| Container recipe | **provided** (`sandbox/run.sh`); not enforced until `REQUIRE_ISOLATION=true` |
+| OS/container isolation | **partial** — read-only root, non-root, dropped capabilities, resource limits |
+| Network egress policy | **partial** — `FACTORY_EGRESS_POLICY` gate; allowlist remains host-managed |
+| Secret-free environment | **partial** — secret-name preflight; dedicated mount still manual |
+| CPU/memory/disk quotas | **partial** — container memory, CPU, PID, and disk mounts |
 | OpenCode deny rules | **not done** |
 | Branch protection / no push creds | **manual** |
+| Wall-clock soak | **done** — `pnpm factory:soak` |

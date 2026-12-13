@@ -6,6 +6,7 @@ import { db } from '../db/client';
 import * as t from '../db/schema';
 import { childEnv } from '../executions/adapter';
 import { currentBranch, isRepoRoot, statusPorcelain } from '../git/ops';
+import { securitySnapshot } from './security';
 
 export interface PreflightCheck {
   name: string;
@@ -98,6 +99,16 @@ export function runPreflight(): PreflightResult {
       : env.FACTORY_TOKEN ? 'token set' : 'FACTORY_TOKEN is empty on a shared bind',
     false,
   );
+
+  for (const item of securitySnapshot()) {
+    check(
+      checks,
+      item.name,
+      item.ok,
+      item.detail,
+      env.REQUIRE_ISOLATION || item.name === 'non-root user',
+    );
+  }
 
   const result: PreflightResult = {
     ok: checks.every((item) => item.ok || !item.critical),
