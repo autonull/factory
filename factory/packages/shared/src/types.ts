@@ -77,6 +77,7 @@ export interface Project {
   config: ProjectConfig;
   meta: ProjectMeta;
   state: ProjectState;
+  enabled: boolean;
   currentTaskId: string | null;
   currentExecutionId: string | null;
   currentVerificationRunId: string | null;

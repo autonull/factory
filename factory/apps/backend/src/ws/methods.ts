@@ -20,7 +20,7 @@ import {
 import { defaultPrompts, previewPrompt } from '../prompts/build';
 import { BUILT_IN_PROMPT_JOBS, QUICK_PROMPTS } from '../prompts/seeds';
 import {
-  pauseProject, resumeProject, startProject, stopExecution, stopProjectExecution,
+  pauseProject, resumeProject, setProjectEnabled, startProject, stopExecution, stopProjectExecution,
 } from '../projects/control';
 import {
   deleteProject, getProject, inspectProjectById, listProjectTasks, listProjects,
@@ -121,6 +121,13 @@ const methods: Record<string, Handler> = {
     id(params),
     String(record(params).reason ?? 'human stop'),
   ),
+  'project.setEnabled': (params) => {
+    const enabled = record(params).enabled;
+    if (typeof enabled !== 'boolean') {
+      throw new AppError(400, 'enabled (boolean) is required', 'validation_error');
+    }
+    return setProjectEnabled(id(params), enabled);
+  },
 
   'task.create': (params) => {
     const projectId = record(params).projectId;

@@ -63,7 +63,11 @@ export async function onPreparing(project: Project) {
     return transition(project.id, 'preparing', 'executing');
   }
 
-  if (activeExecutions().length >= env.MAX_EXECUTIONS) return;
+  // Per-project parallelism: lanes are independent (one active execution
+  // per lane, enforced by the state machine above); breadth across lanes
+  // is bounded by per-provider concurrency slots in the selector, and
+  // each lane has a master enable switch honoured here and in the tick.
+  if (!project.enabled) return;
 
   const task = loadTask(project.currentTaskId);
   if (!task || !['pending', 'active', 'checking', 'reviewing', 'verifying'].includes(task.status)) {

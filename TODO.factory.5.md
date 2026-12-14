@@ -15,7 +15,7 @@ WS-only control plane, React dashboard, plain CSS, ~15.3k LOC).
 
 ## Current state (2026-12-14)
 
-- Milestones A–E + passes #1–#6 shipped. **84 tests passing**,
+- Milestones A–E + passes #1–#6 shipped. **85 tests passing**,
   `tsc` clean (backend + dashboard + scripts), `factory:toy` green,
   `factory:pilot` green (22 checks), live-browser checks green.
 - Proven end-to-end on disposable data: verification-gated
@@ -27,8 +27,13 @@ WS-only control plane, React dashboard, plain CSS, ~15.3k LOC).
   `@fastify/static`, `ws`, `better-sqlite3` + Drizzle, `pino`, `zod`,
   `ulid`; dashboard React + zustand + vite. No UI-test harness (by
   design — see pass #6; live checks stay ad-hoc and loose).
-- Safety posture: starts paused, loopback bind by default, one global
-  execution (`MAX_EXECUTIONS=1`), clean-tree gate on first dispatch,
+- Per-project parallelism (operator decision, supersedes the old
+  global cap): lanes run in parallel, each lane serial internally
+  (one active execution, one in-process control thread), each with a
+  master ⏻ Lane on/off switch; breadth is bounded by per-provider
+  concurrency slots. `MAX_EXECUTIONS` is removed.
+- Safety posture: starts paused, loopback bind by default,
+  clean-tree gate on first dispatch,
   destructive-git shim, agents run on the checked-out branch.
 
 ## 1. Target operating picture
@@ -65,7 +70,7 @@ support. **Gap** = work still needed before/at cutover.
 | 11 | Server restart / crash / power loss | Recovery tested incl. SIGKILL mid-run; orphan agents killed or lane blocked for a human | Backup-before-crash is the only loss window (WAL). B2 restore drill script. |
 | 12 | Backup / restore | Manual backup button + scheduled; restore is a documented manual copy procedure | **No restore command.** B2 adds `factory:restore` + drill on disposable DB. |
 | 13 | Upgrade factory | Stop → back up → pull → install → start; migrations auto-apply | Fine; runbook sequence (B1). Never upgrade mid-run. |
-| 14 | Repo #2…#N | Add lanes freely; global serial execution: other lanes wait in `preparing` (by design, pass #6) | `MAX_EXECUTIONS>1` is a post-pilot decision (D4), not a transition default. |
+| 14 | Repo #2…#N | Lanes run in parallel (one execution per lane); breadth bounded by provider slots — raise `FACTORY_MODEL_CONCURRENCY` / provider `maxConcurrency` to actually parallelize same-provider lanes | Sync git calls can briefly stall all lanes (worst case one 30s timeout); per-lane `preparing` waits now mean provider-slot waits, which is honest. |
 | 15 | **Two writers, one repo** | Scoped commits + dirty-remainder warnings mitigate; attribution external-vs-agent is fundamentally ambiguous (`.4` deferred list) | **Biggest transition risk.** Mitigation is procedural: one-writer rule per repo (factory lane XOR manual opencode process), enforced at cutover gates (§3), not by code. No repo file-watching in v1 of the transition. |
 | 16 | Rollback a lane | Pause system → lane paused; commits factory made stay | Operator reverts by hand (`git revert` per factory commit). Documented per-gate in B1; factory cannot un-commit safely by itself. |
 | 17 | Remove repo / delete factory | Tombstone prevents portfolio resurrection; DB backup retained | Deleting `factory/data` is always safe for repos. |
@@ -97,7 +102,7 @@ performs it. Any gate can stop the transition for that repo.
   repo; morning/evening routine from B1. *Exit:* ≥1 week or ≥10 tasks
   with no surprise beyond known intervention classes.
 - **G5 Scale-out**: repeat G1–G3 per repo. Only now consider
-  `MAX_EXECUTIONS>1` (D4), LAN access (D6), unattended runs (D5).
+  LAN access (D6) and unattended runs (D5).
 
 **Rollback (any gate):** Pause system → confirm lane paused → inspect
 `git log`/`git status` in the repo → revert factory commits by hand if
@@ -192,11 +197,12 @@ is queued non-interactive runs).
   runs only). Revisit only if the queued model proves insufficient
   during G4; xterm + node-pty remain the candidate stack then.
 - **B7 Pilot profile:** `.env.pilot.example` (loopback, token unset,
-  `DISABLE_PORTFOLIO_SYNC=true`, `MAX_EXECUTIONS=1`, retention caps,
+  `DISABLE_PORTFOLIO_SYNC=true`, provider concurrency sized to the
+  lane count, retention caps,
   `START_PAUSED=true`) + expected-preflight notes.
 - **B8 HUMAN pilot:** G1–G3 on the smallest repo, operator present;
   go/no-go notes dated in this file. Then G4.
-- **B9 Post-pilot:** D4 concurrency trial, D6 LAN, Activity/output
+- **B9 Post-pilot:** D6 LAN reconsideration, Activity/output
   perf measurement (virtualize only if measured), soak still gated
   behind D5.
 
@@ -225,8 +231,20 @@ is queued non-interactive runs).
   check.
 - **D3 — Branch policy: current checked-out branch.** No branches
   created by factory, as today.
-- **D4 — Concurrency: conservative.** `MAX_EXECUTIONS=1` through
-  the pilot and G4; revisit only after real-work proof.
+- **D4 — Concurrency: per-project parallel (operator clarified,
+  supersedes “conservative”).** Every project runs in parallel, but
+  each project has exactly one control thread: one active execution
+  per lane, serial inside the lane. Isolation is in-process (lane
+  state machine + per-project reconciler lock), not an OS process
+  per project. Each lane has a master ⏻ Lane on/off switch:
+  disabling stops the current run and parks the lane (dispatch is
+  gated in both the tick and `onPreparing`); re-enabling lifts the
+  gate but a paused lane still needs explicit Resume. Breadth is
+  bounded only by per-provider concurrency slots — there is no
+  global cap any more (`MAX_EXECUTIONS` removed). Implemented and
+  verified: `tests/concurrency.test.ts` (parallel lanes, per-lane
+  serial, switch stops/parks only its lane) + in-browser toggle
+  probe; 85 tests green.
 - **D5 — Unattended: attended until G4.** No unattended runs during
   transition; revisit after G4 with the `SECURITY.md` isolation
   recipe + soak as prerequisites.

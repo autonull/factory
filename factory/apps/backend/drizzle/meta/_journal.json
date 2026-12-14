@@ -8,6 +8,13 @@
       "when": 1797189509890,
       "tag": "0000_silly_black_tom",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1797261790315,
+      "tag": "0001_wooden_katie_power",
+      "breakpoints": true
     }
   ]
 }

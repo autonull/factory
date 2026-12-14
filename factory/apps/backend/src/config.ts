@@ -40,7 +40,6 @@ const envSchema = z.object({
   FACTORY_EGRESS_PROXY: z.string().default(''),
   DISABLE_PORTFOLIO_SYNC: boolEnv(false),
   START_PAUSED: boolEnv(true),
-  MAX_EXECUTIONS: z.coerce.number().int().positive().default(1),
   MIN_DISK_MB: z.coerce.number().int().positive().default(2048),
 });
 

@@ -1081,6 +1081,7 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
               {git.data.dirty ? `${git.data.dirtyFiles.length} dirty` : 'clean'}
             </span>
           ) : null}
+          {!project.enabled ? <span className="badge warn">disabled</span> : null}
           {verification ? (
             <span className={`badge ${statusTone(verification.status)}`}>
               tests {verification.status}
@@ -1118,6 +1119,15 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
           {['idle', 'finished', 'error'].includes(project.state) ? (
             <button disabled={action.busy} title="Start the lane (also resumes a paused or finished lane)" onClick={() => control('project.start')}>▷ Start</button>
           ) : null}
+          <button
+            aria-pressed={project.enabled}
+            title={project.enabled
+              ? 'Disable this lane (master switch): stops its current run and parks it until re-enabled'
+              : 'Enable this lane (master switch): allows runs again once the lane is resumed/started'}
+            onClick={() => control('project.setEnabled', { enabled: !project.enabled })}
+          >
+            {project.enabled ? '⏻ Lane on' : '⏻ Lane off'}
+          </button>
           {project.state === 'paused' ? (
             <button disabled={action.busy} title="Resume this lane" onClick={() => control('project.resume')}>▶ Resume</button>
           ) : ['idle', 'finished', 'blocked', 'error'].includes(project.state) ? null : (

@@ -62,6 +62,7 @@ export const projects = sqliteTable('projects', {
     'idle', 'selecting', 'preparing', 'executing', 'checking', 'reviewing',
     'verifying', 'committing', 'advancing', 'blocked', 'paused', 'finished', 'error',
   ] }).notNull().default('idle'),
+  enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
   currentTaskId: text('current_task_id'),
   currentExecutionId: text('current_execution_id'),
   currentVerificationRunId: text('current_verification_run_id'),

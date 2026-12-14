@@ -16,7 +16,7 @@ if (!Number.isFinite(checkSeconds) || checkSeconds <= 0) {
 }
 const durationMs = Math.round(minutes * 60_000);
 const checkMs = Math.round(checkSeconds * 1_000);
-const maxActive = Number(process.env.MAX_EXECUTIONS ?? '1');
+const maxActive = 1; // per-project cap: one active execution per lane (soak drives one lane)
 const scratch = join(root, 'data', 'soak');
 const repo = join(scratch, 'repo');
 
@@ -26,7 +26,7 @@ mkdirSync(repo, { recursive: true });
 process.env.DB_PATH = join(scratch, 'factory.db');
 process.env.BACKUP_DIR = join(scratch, 'backups');
 process.env.START_PAUSED = 'false';
-process.env.MAX_EXECUTIONS = process.env.SOAK_MAX_EXECUTIONS ?? '1';
+// No global execution cap any more: lanes run in parallel, one execution per project.
 process.env.LOG_RETENTION_DAYS = '1';
 process.env.MAX_LOG_MB_PER_PROJECT = '64';
 

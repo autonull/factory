@@ -181,7 +181,6 @@ See `.env.example`. Important values (changes require a restart; booleans accept
 | `FACTORY_EGRESS_ALLOWLIST` | empty | Host[:port] entries for `allowlist`; `*.domain` matches subdomains |
 | `FACTORY_EGRESS_PROXY` | empty | Host HTTP proxy the container must use with `allowlist` |
 | `START_PAUSED` | `true` | Start the reconciler paused for safety |
-| `MAX_EXECUTIONS` | `1` | Global concurrent execution cap |
 | `MIN_DISK_MB` | `2048` | Preflight disk threshold |
 | `LOG_RETENTION_DAYS` | `14` | Delete execution logs older than this |
 | `MAX_LOG_MB_PER_PROJECT` | `2048` | Per-project execution log size cap |
@@ -285,7 +284,7 @@ Integration tests use a temporary SQLite database and a real git repository with
 ## Safety
 
 - Starts paused; inspect Preflight in the dashboard before resuming.
-- One execution at a time by default; preflight checks `git`, `opencode`, disk, models, repos, and auth.
+- One execution per project at a time; projects run in parallel, bounded by per-provider concurrency slots. Each lane has a master enable switch (⏻ Lane on/off). Preflight checks `git`, `opencode`, disk, models, repos, and auth.
 - Refuses dirty work trees at a task's first dispatch (internal continuations and failover retries inherit the previous attempt's edits). Works on whatever branch is checked out.
 - PATH shim blocks `git push`, `reset --hard`, `clean`, `rebase`, `remote set-url`, and branch deletion.
 - Child processes receive an allowlisted environment; provider keys are never forwarded.

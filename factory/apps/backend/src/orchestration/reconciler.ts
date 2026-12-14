@@ -1,4 +1,4 @@
-import { eq, notInArray } from 'drizzle-orm';
+import { and, eq, notInArray } from 'drizzle-orm';
 import { db } from '../db/client';
 import * as t from '../db/schema';
 import { loadProject } from '../db/queries';
@@ -68,7 +68,10 @@ class Reconciler {
     if (this.running || this.stopped || systemState.isPaused()) return;
     this.running = true;
     const projects = db.select({ id: t.projects.id }).from(t.projects)
-      .where(notInArray(t.projects.state, ['paused', 'blocked', 'error', 'finished']))
+      .where(and(
+        notInArray(t.projects.state, ['paused', 'blocked', 'error', 'finished']),
+        eq(t.projects.enabled, true),
+      ))
       .all();
     for (const { id } of projects) {
       await this.withLock(id, async () => {

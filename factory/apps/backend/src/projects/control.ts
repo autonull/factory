@@ -3,6 +3,7 @@ import { db } from '../db/client';
 import * as t from '../db/schema';
 import { AppError } from '../errors';
 import { executions } from '../executions/service';
+import { eventLog } from '../events/log';
 import { kick } from '../runtime';
 import { transition } from '../orchestration/transitions';
 import { abortVerificationForProject } from '../verification/service';
@@ -52,6 +53,31 @@ export async function pauseProject(id: string, reason = 'human pause') {
   return loadProject(id);
 }
 
+/**
+ * Master per-lane switch. Disabling parks the lane: the reconciler skips
+ * disabled lanes entirely and the dispatch gate honours the flag, so no
+ * new run can start. A lane disabled mid-run is paused first (current
+ * execution stopped, task back to pending) — master off means off.
+ * Re-enabling only lifts the gate; a paused lane still needs Resume.
+ */
+export async function setProjectEnabled(id: string, enabled: boolean) {
+  const project = loadProject(id);
+  if (project.enabled === enabled) return project;
+  db.update(t.projects)
+    .set({ enabled, updatedAt: new Date() })
+    .where(eq(t.projects.id, id))
+    .run();
+  eventLog.append({
+    projectId: id,
+    type: enabled ? 'project.enabled' : 'project.disabled',
+    level: enabled ? 'info' : 'warn',
+    payload: {},
+  });
+  if (!enabled && !['paused', 'finished', 'blocked', 'error'].includes(project.state)) {
+    await pauseProject(id, 'lane disabled (master switch)');
+  }
+  return loadProject(id);
+}
 function resumeFromInactive(id: string, verb: string) {
   const project = loadProject(id);
   if (project.state === 'blocked') {

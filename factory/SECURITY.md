@@ -6,7 +6,7 @@ The factory runs coding agents with the same OS permissions as the factory proce
 
 - Starts **paused** by default (`START_PAUSED=true`).
 - Startup preflight checks `git`, `opencode`, disk, models, repositories, and auth.
-- One execution at a time by default (`MAX_EXECUTIONS=1`).
+- One execution per project at a time; projects run in parallel, bounded by per-provider concurrency slots. Each lane has a master enable switch.
 - Refuses a dirty work tree before an execution.
 - Works on the currently checked-out branch, like a terminal tab. There is no required working branch.
 - PATH shim blocks `git push`, `reset --hard`, `clean`, `rebase`, `remote set-url`, and branch deletion.
