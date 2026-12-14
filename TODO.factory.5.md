@@ -226,7 +226,10 @@ is queued non-interactive runs).
   ignored; forced only on hello/reconnect resync) with coalesced
   `refresh()` + bounded trailing resync. Regression tests in
   `tests/ws.test.ts` + `tests/realtime-seq.test.ts`; suite 90/90,
-  toy 17/17, pilot 23/23, tsc clean, dashboard builds.
+  toy 17/17, pilot 23/23, tsc clean, dashboard builds. Live two-tab
+  browser check 2026-12-14 (scratch, toy): silent `provider.add` +
+  `project.register` and a 9-mutation burst appeared in already-open
+  tabs with no reload; pause banner live both ways — 11/11.
 
 ## 5. Dependency evaluation (summary of §4)
 
