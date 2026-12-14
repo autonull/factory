@@ -51,12 +51,17 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const projectMatch = route.match(/^\/projects\/([^/]+)$/);
+  const projectMatch = route.match(/^\/projects\/([^/?]+)(?:\?execution=([^&]+))?$/);
   let page: ReactNode;
   if (!snapshot) {
     page = <Loading />;
   } else if (projectMatch?.[1]) {
-    page = <ProjectPage projectId={decodeURIComponent(projectMatch[1])} />;
+    page = (
+      <ProjectPage
+        projectId={decodeURIComponent(projectMatch[1])}
+        initialExecutionId={projectMatch[2] ? decodeURIComponent(projectMatch[2]) : undefined}
+      />
+    );
   } else if (route === '/prompts') {
     page = <PromptsPage snapshot={snapshot} />;
   } else if (route === '/activity') {

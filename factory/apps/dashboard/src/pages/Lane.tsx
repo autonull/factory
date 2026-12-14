@@ -436,10 +436,10 @@ function loadLaneOrder(): LanePanelId[] {
   return [...LANE_PANEL_IDS];
 }
 
-export function ProjectPage({ projectId }: { projectId: string }) {
+export function ProjectPage({ projectId, initialExecutionId }: { projectId: string; initialExecutionId?: string }) {
   const snapshot = useFactoryStore((state) => state.snapshot);
   const action = useAction();
-  const [selectedExecutionId, setSelectedExecutionId] = useState<string>();
+  const [selectedExecutionId, setSelectedExecutionId] = useState<string | undefined>(initialExecutionId);
   const [panelOrder, setPanelOrder] = useState<LanePanelId[]>(loadLaneOrder);
   const [layoutMode, setLayoutMode] = useState(false);
   const [dragPanel, setDragPanel] = useState<LanePanelId>();
@@ -478,10 +478,22 @@ export function ProjectPage({ projectId }: { projectId: string }) {
   ));
   const runningExecutionId = runningExecution?.id;
   // A newly running execution beats a previously viewed one; a manual
-  // pick made while it runs still sticks until the next run starts.
+  // pick made while it runs still sticks until the next run starts. The
+  // execution running at mount does not count as "newly" — otherwise an
+  // Activity deep link (?execution=) to an older execution would be
+  // overridden by whatever happens to be running when the lane opens.
+  const prevRunningRef = useRef(runningExecutionId);
   useEffect(() => {
-    if (runningExecutionId) setSelectedExecutionId(runningExecutionId);
+    const previous = prevRunningRef.current;
+    prevRunningRef.current = runningExecutionId;
+    if (runningExecutionId && runningExecutionId !== previous) {
+      setSelectedExecutionId(runningExecutionId);
+    }
   }, [runningExecutionId]);
+  // In-place navigation (already on the lane when a deep link changes).
+  useEffect(() => {
+    if (initialExecutionId) setSelectedExecutionId(initialExecutionId);
+  }, [initialExecutionId]);
   const currentExecution = runningExecution
     ?? executions.find((execution) => execution.id === project?.currentExecutionId)
     ?? executions[0];

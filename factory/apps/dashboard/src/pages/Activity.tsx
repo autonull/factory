@@ -129,7 +129,7 @@ export function ActivityPage() {
               {events.map((event) => {
                 const projectName = event.projectId ? projectNames.get(event.projectId) : undefined;
                 const laneHref = event.projectId && projectName
-                  ? `#/projects/${encodeURIComponent(event.projectId)}`
+                  ? `#/projects/${encodeURIComponent(event.projectId)}${event.executionId ? `?execution=${encodeURIComponent(event.executionId)}` : ''}`
                   : undefined;
                 return (
                   <tr

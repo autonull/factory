@@ -52,9 +52,10 @@ Shipped 2026-12-14:
 - **Activity links** — project filter dropdown by name (value is still the
   project id; backend `event.list projectId` already existed), project cell
   links to its lane, and clicking a row (without selecting text) opens the
-  lane. The lane opens on its current/last execution, not the event's exact
-  execution — an `?execution=` deep link is a possible follow-up if the
-  pilot wants it.
+  lane. Shipped later on 2026-12-14: events carrying an execution link to
+  `#/projects/<id>?execution=<id>` and the lane opens on that exact
+  execution (the running-follow effect no longer overrides a deep link
+  with whatever is running at mount; a *newly* started run still wins).
 
 Evaluated, not shipped:
 
@@ -70,8 +71,8 @@ Still gated / conditional:
   post-pilot, only if wanted (see deferred list).
 
 Recently shipped (do not redo): queue drag-to-reorder + Activity project
-filter/lane links (2026-12-14, incl. the QueuePanel param-contract fix
-above), terminal-first lane with dockable panels
+filter/lane links + Activity execution deep links (2026-12-14, incl. the
+QueuePanel param-contract fix above), terminal-first lane with dockable panels
 (`⛶ Layout`, persisted per device), proportional responsive CSS, keyboard
 workflow (`/`, `⌘↵`, `Alt+1-9`, `?` help), terminal wrap/elapsed/session
 bridge, in-UI repository registration, brand-free chrome (no “Factory”
@@ -123,3 +124,13 @@ committed); mobile Activity filters wrap 2×2. Note for future harnesses:
 register/create emit no events — seed Activity by running a toy execution;
 and separate synthetic dragstart/dragover/drop with delays so React state
 flushes between events.
+
+2026-12-14 verification (execution deep links): `tsc` + `dashboard:build`
+pass; no backend change. Same seeded CDP harness, 19/19 checks: Activity
+hrefs carry `?execution=` when the event has one, navigating to
+`#/projects/<id>?execution=<id>` selects that execution in the picker, and
+the QueuePanel Skip/Remove buttons (fixed previous iteration) now work
+end-to-end against the server. Observed, deferred: at 390px the Activity
+table's payload column wraps per-letter — pre-existing for all tables at
+that width, not introduced by these changes; revisit if mobile table use
+matters to the pilot.
