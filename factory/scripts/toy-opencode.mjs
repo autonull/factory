@@ -3,7 +3,9 @@
 // Mimics an agent finishing one slice: checks a box in the plan file,
 // appends progress, and commits. Usage: toy-opencode.mjs run --model X "<prompt>"
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 if (!process.argv.includes('run')) {
@@ -12,6 +14,23 @@ if (!process.argv.includes('run')) {
 }
 
 const prompt = process.argv.at(-1) ?? '';
+// Pilot-rehearsal behaviours keyed by model identifier (factory:pilot):
+// `fail503` = provider outage, `slow` = sleep 15s on first run per repo
+// (stop/restart stages), `nocommit` = edit but leave committing to the
+// factory (factory_managed stage). Plain toy models are unaffected.
+const modelIndex = process.argv.indexOf('--model');
+const model = modelIndex >= 0 ? (process.argv[modelIndex + 1] ?? '') : '';
+if (model.includes('fail503')) {
+  console.error('503 service unavailable');
+  process.exit(1);
+}
+if (model.includes('slow') && !/do not edit any files/i.test(prompt)) {
+  const marker = join(tmpdir(), `factory-pilot-slow-${createHash('sha1').update(process.cwd()).digest('hex').slice(0, 12)}`);
+  if (!existsSync(marker)) {
+    writeFileSync(marker, 'slept once\n');
+    await new Promise((resolvePromise) => setTimeout(resolvePromise, 15_000));
+  }
+}
 const pick = (label) => {
   const match = prompt.match(new RegExp(`${label}: (.+)`));
   return match?.[1]?.trim().replace(/\s+$/, '') ?? '';
@@ -57,6 +76,10 @@ if (/- \[ \]/.test(content)) {
 }
 content += `- toy: completed at ${new Date().toISOString()}\n`;
 writeFileSync(path, content);
+if (model.includes('nocommit')) {
+  console.log(`toy agent updated ${target} (nocommit: factory commits)`);
+  process.exit(0);
+}
 
 execFileSync('git', ['add', '-A'], { cwd, stdio: 'ignore' });
 const status = execFileSync('git', ['status', '--porcelain'], { cwd, encoding: 'utf8' });

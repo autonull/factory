@@ -19,8 +19,9 @@ WS-only control plane, React dashboard, plain CSS).
   auth, verification rehash/abort, git timeouts and scoped commits,
   recovery orphan identity, timer/disk-full survival, URL-synced view
   state, keyboard/ARIA, mobile layout.
-- **83 tests passing** (`pnpm factory:test`), `tsc` clean (backend +
-  dashboard), `pnpm factory:toy` green (fake agent + dashboard HTTP 200).
+- **84 tests passing** (`pnpm factory:test`), `tsc` clean (backend +
+  dashboard + scripts), `pnpm factory:toy` green (fake agent + dashboard
+  HTTP 200), `pnpm factory:pilot` green (22 checks, Simulation pass #5).
 - Safety posture: starts paused, loopback bind by default, one global
   execution (`MAX_EXECUTIONS=1`), clean-tree gate on first dispatch,
   destructive-git shim, no branch requirements (current branch, like a
@@ -30,6 +31,8 @@ WS-only control plane, React dashboard, plain CSS).
 ## Remaining work (genuine)
 
 1. **Operator pilot on one real project — the only open gate.**
+   Step 0 is `pnpm factory:pilot` (disposable rehearsal, pass #5 below);
+   the pilot itself is the same checklist on a real repo, by a human.
    Smallest repo, clean tree, current branch. Suggested first click:
    ▶ Summarize status. Pilot is ready when a fresh operator can, from
    the lane alone: (a) see what the tab is doing, (b) paste/run a prompt
@@ -69,6 +72,38 @@ settings conflicts, and numeric-field editing.
   while typing, disable submit while invalid, and revert/clamp on blur
   (were snapping to 1 mid-edit or submitting 0/NaN).
 
+## Simulation pass #5 (2026-12-14) — shipped
+Pilot rehearsal on disposable data: everything in the checklist below
+that a machine can check without a human eyeball, run against a real
+server subprocess over the WS API the dashboard itself uses
+(`pnpm factory:pilot`, `factory/scripts/pilot-rehearsal.ts`).
+- **Detected `build` suite was broken** (`projects/inspect.ts`): the
+  suite ran `<pm> exec run build`, which fails for npm and pnpm even
+  when the build passes — a `required` gate on a build-only repo would
+  block forever. Now invokes `<pm> run build` directly; regression
+  test runs the detected suite for real.
+- **Pilot rehearsal** (22 checks): fresh-start paused + plain-words
+  preflight; verification-gated `factory_managed` commit (factory
+  commits only after the build suite passes); provider 503 failover to
+  a second provider with timed cooldown and exactly one commit;
+  dirty-tree block naming the files, Dismiss abandons + Retry revives,
+  Resolve requeues and completes; Lane Stop halts + pauses (task
+  pending, no commit), Resume finishes the *same* task; SIGKILL
+  restart mid-run — orphan agent pid killed by recovery, no duplicate
+  execution, restarted server starts paused, exactly one commit.
+  Toy agent gained model-keyed behaviours (`fail503`/`slow`/`nocommit`)
+  for rehearsal only; plain toy models unchanged.
+- **Root scripts**: `factory:toy` (and `pilot`/`soak`) were documented
+  but missing at repo root — `pnpm factory:toy` failed. All three now
+  proxy into `factory/`.
+- **UI screenshots** (seeded temp instance, CDP): desktop 1600×1100 and
+  true-390px Overview + Lane. No horizontal overflow, no JS
+  exceptions. Paused banner, preflight details, ▶ Summarize status,
+  queue-up-next, and composer all usable from the lane alone at both
+  sizes. Not eyeballed: a *live* run's scroll-pin behaviour (shots
+  were idle lanes) and the mobile preflight table below the fold
+  (document width verified, table not read).
+
 ## Explicitly deferred (unchanged unless the pilot says otherwise)
 
 - **Multi-hour soak** — operator-gated. Never run unprompted.
@@ -94,20 +129,24 @@ settings conflicts, and numeric-field editing.
 
 ## Pilot acceptance checklist
 
-Run on disposable data first (`pnpm factory:toy`), then the real pilot:
-
+Run on disposable data first (`pnpm factory:toy`, then
+`pnpm factory:pilot`), then the real pilot. `✓toy` = verified
+2026-12-14 on disposable data (Simulation pass #5); the unchecked
+human half is the same step on the real repo with fresh eyes.
 - [ ] Fresh start: dashboard loads, system paused banner shows why,
-      preflight panel explains any failure in plain words.
-- [ ] Register/select the pilot repo; queue TODO + one-off prompt.
+      preflight panel explains any failure in plain words. ✓toy
+- [ ] Register/select the pilot repo; queue TODO + one-off prompt. ✓toy
 - [ ] Watch a run live, scroll up (pin releases), jump back (↓ live).
-- [ ] Provider failure mid-run fails over without losing progress.
-- [ ] Stop halts + pauses; Resume continues the same task.
+      (Not yet toy-verified live — pass #5 screenshots were idle lanes.)
+- [ ] Provider failure mid-run fails over without losing progress. ✓toy
+- [ ] Stop halts + pauses; Resume continues the same task. ✓toy
 - [ ] Block (e.g. dirty tree) → intervention explains the fix;
-      Resolve requeues, Dismiss abandons (two-step).
-- [ ] Verification gate result visible on the lane; commit recorded.
+      Resolve requeues, Dismiss abandons (two-step). ✓toy (API)
+- [ ] Verification gate result visible on the lane; commit recorded. ✓toy
 - [ ] Restart the server mid-run: no duplicate execution, no double
-      commit, lane recovers to a sane state.
+      commit, lane recovers to a sane state. ✓toy (SIGKILL)
 - [ ] Mobile 390px: lane usable, nav scrollable, queue actions usable.
+      ✓toy layout (live-run feel is the pilot's to judge)
 
 ## Hard constraints (do not violate)
 

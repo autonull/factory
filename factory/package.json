@@ -16,6 +16,7 @@
     "factory:test:watch": "vitest",
     "factory:soak": "tsx scripts/soak.ts",
     "factory:toy": "tsx scripts/toy-smoke.ts",
+    "factory:pilot": "tsx scripts/pilot-rehearsal.ts",
     "factory:egress": "tsx scripts/egress-proxy.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",

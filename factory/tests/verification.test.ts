@@ -189,6 +189,22 @@ describe('verification detection', () => {
     expect(inspected.detected.suites.map((item) => item.name))
       .toEqual(expect.arrayContaining(['unit', 'typecheck', 'build', 'pytest']));
   });
+
+  it('detected build suite actually runs the package script', async () => {
+    const { inspectProject } = await import('../apps/backend/src/projects/inspect');
+    const { runSuites } = await import('../apps/backend/src/verification/runner');
+    const repo = createRepo({
+      'package.json': JSON.stringify({
+        name: 'build-only', private: true, scripts: { build: 'node check.js' },
+      }),
+      'check.js': "console.log('build ok');\n",
+    });
+    const inspected = inspectProject(repo, mergeProjectConfig());
+    const build = inspected.detected.suites.find((suite) => suite.name === 'build');
+    expect(build).toBeTruthy();
+    const { status } = await runSuites(repo, [build!], {});
+    expect(status).toBe('passed');
+  });
 });
 
 async function driveToState(

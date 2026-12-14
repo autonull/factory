@@ -83,7 +83,14 @@ function detectTypescriptSuites(pkg: Record<string, unknown> | null, pm: string 
   }
   const scripts = pkg?.scripts;
   if (scripts && typeof scripts === 'object' && 'build' in scripts) {
-    add('build', 'script', 'build', ['run', 'build'], ['package.json']);
+    // `run` is a package-manager script command, not a binary: going
+    // through `exec` (`npm exec run build`) fails even when the build
+    // itself passes. Invoke the script directly.
+    suites.push({
+      name: 'build', tool: 'script', type: 'build',
+      command: command!, args: ['run', 'build'],
+      filePatterns: ['package.json'], timeoutMs: 600_000,
+    });
   }
   return suites;
 }

@@ -274,7 +274,10 @@ Deferred: multi-hour soak validation, delta snapshot patches, off-machine backup
 ## Tests
 
 ```bash
-pnpm factory:test
+pnpm factory:test   # unit/integration suite (temp DB + scripted adapter)
+pnpm factory:toy    # real server + fake agent smoke (dashboard HTTP 200)
+pnpm factory:pilot  # pilot rehearsal: failover, verification gate, dirty
+                    # block, stop/resume, SIGKILL restart — disposable data
 ```
 
 Integration tests use a temporary SQLite database and a real git repository with a scripted adapter. They assert state, manual queue advancement, completion, commit association, model failover and reorder, duplicate-start protection, restart recovery, verification reuse and gating, review feedback/caps, maintenance, events, and WS request/reply. No UI snapshots.
