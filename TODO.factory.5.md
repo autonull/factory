@@ -15,7 +15,7 @@ WS-only control plane, React dashboard, plain CSS, ~15.3k LOC).
 
 ## Current state (2026-12-14)
 
-- Milestones A–E + passes #1–#6 shipped. **91 tests passing**,
+- Milestones A–E + passes #1–#6 shipped. **92 tests passing**,
   `tsc` clean (backend + dashboard + scripts), `factory:toy` green,
   `factory:pilot` green (23 checks, 2026-12-14), live-browser checks green.
 - **Stage A shipped 2026-12-14:** B3+B7 pilot install kit (`factory/run.sh`
@@ -81,6 +81,15 @@ WS-only control plane, React dashboard, plain CSS, ~15.3k LOC).
   `system.stopExecutions` 120s), with the budget named in timeout
   errors. Live toy browser check 7/7; `callTimeoutMs` unit test;
   G0 green (91/91, toy 17/17, pilot 23/23, rehearsals 15/15 + 9/9).
+- **Log file + upgrade-order fix 2026-12-14 (operator-directed
+  robustness pass):** opt-in `FACTORY_LOG_FILE` sends Fastify/pino
+  logs to a file instead of only the `run.sh` terminal (diagnostics
+  survive a closed terminal; one startup rotation to `.1` over
+  50MB; token redaction unchanged; unset = stdout exactly as
+  before), boot-tested in `tests/log-file.test.ts`. README Upgrade
+  sequence corrected (Back up now BEFORE Stop — the backup step
+  previously sat after it). G0 green (92/92, toy 17/17, pilot
+  23/23, tsc clean both configs).
 - Proven end-to-end on disposable data: verification-gated
   `factory_managed` commits, provider failover + cooldowns, Lane
   Stop/Resume on the same task, dirty-tree interventions
@@ -414,7 +423,10 @@ and the pilot itself needs only a small install kit. Revised flow:
   Stage-A prerequisites done 2026-12-14; this is the next step and is
   HUMAN-only. Agent-side prep is complete (install kit, gate sheet +
   pilot-notes template, B4/B5/B9 evidence, §4 split, stale-snapshot
-  caveat closed) — nothing agent-doable remains before Stage B.
+  caveat closed) — nothing agent-doable remains before Stage B. Operator deferred
+  Stage B on 2026-12-14 after a read-only inventory (six workspace
+  clones all clean; smallest `sumonix`, 453 tracked files) — pilot
+  starts when the operator names the repo; no repo was touched.
 - **B9 Post-pilot:** Activity/output perf measurement (virtualize
   only if measured); unattended runs still gated behind D5 + soak.
   No LAN/security project (R5).

@@ -16,6 +16,8 @@ const envSchema = z.object({
   HOST: z.string().default('127.0.0.1'),
   PORT: z.coerce.number().int().min(1).max(65_535).default(8091),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
+  // Unset: Fastify logs go to stdout (the run.sh terminal) only.
+  FACTORY_LOG_FILE: z.string().default(''),
   DB_PATH: z.string().default('./data/factory.db'),
   BACKUP_DIR: z.string().default('./data/backups'),
   BACKUP_KEEP: z.coerce.number().int().positive().max(1_000).default(7),
@@ -60,6 +62,9 @@ export const paths = {
   drizzle: resolve(factoryRoot, 'apps/backend/drizzle'),
   logs: resolve(factoryRoot, 'data/logs'),
   backups: isAbsolute(env.BACKUP_DIR) ? env.BACKUP_DIR : resolve(factoryRoot, env.BACKUP_DIR),
+  logFile: env.FACTORY_LOG_FILE
+    ? (isAbsolute(env.FACTORY_LOG_FILE) ? env.FACTORY_LOG_FILE : resolve(factoryRoot, env.FACTORY_LOG_FILE))
+    : null,
   dashboardDist: resolve(factoryRoot, 'apps/dashboard/dist'),
 };
 

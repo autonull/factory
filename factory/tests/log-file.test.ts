@@ -1,0 +1,32 @@
+import { existsSync, mkdtempSync, readFileSync, statSync, truncateSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { loadModules, testDbPath, waitFor } from './harness';
+
+const logDir = mkdtempSync(join(tmpdir(), 'factory-log-'));
+const logFile = join(logDir, 'factory.log');
+process.env.DB_PATH = testDbPath();
+process.env.FACTORY_LOG_FILE = logFile;
+
+describe('FACTORY_LOG_FILE', () => {
+  it('writes Fastify logs to the configured file and rotates oversized logs at startup', async () => {
+    // Oversized sparse file: startup must rotate it to .1 before appending.
+    writeFileSync(logFile, 'x');
+    truncateSync(logFile, 51 * 1024 * 1024);
+
+    const harness = await loadModules();
+    const app = await harness.buildServer();
+    await app.ready();
+    expect(existsSync(`${logFile}.1`)).toBe(true);
+
+    await app.inject({ method: 'GET', url: '/' });
+    const text = await waitFor(() => {
+      const content = readFileSync(logFile, 'utf8');
+      return content.includes('request completed') ? content : null;
+    });
+    expect(text).toContain('incoming request');
+    expect(statSync(logFile).size).toBeLessThan(51 * 1024 * 1024);
+    await app.close();
+  }, 15_000);
+});

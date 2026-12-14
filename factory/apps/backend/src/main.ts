@@ -1,9 +1,10 @@
-import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, mkdirSync, renameSync, statSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import fastifyStatic from '@fastify/static';
 import websocket from '@fastify/websocket';
-import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
+import Fastify, { type FastifyBaseLogger, type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
+import pino from 'pino';
 import { env, paths } from './config';
 import { authorized } from './auth';
 import { runMigrations } from './db/migrate';
@@ -20,23 +21,36 @@ import { systemState } from './system/state';
 import { startHeartbeat, wsHub } from './ws/hub';
 import { createWsHandler } from './ws/handler';
 
-export async function buildServer(): Promise<FastifyInstance> {
-  const app = Fastify({
-    logger: {
-      level: env.LOG_LEVEL,
-      redact: ['req.headers.authorization', 'req.headers.cookie', '*.token', '*.apiKey'],
-      serializers: {
-        // The WS upgrade URL carries ?token=… — never write the
-        // credential into access logs on disk.
-        req: (req: { method?: string; url?: string; host?: string }) => ({
-          method: req.method,
-          url: req.url?.replace(/([?&]token=)[^&\s]*/g, '$1REDACTED'),
-          host: req.host,
-        }),
-      },
+const LOG_FILE_MAX_BYTES = 50 * 1024 * 1024;
+
+// Fastify/pino logs go to stdout by default (the run.sh terminal). With
+// FACTORY_LOG_FILE set they append to that file instead, so diagnostics
+// survive a closed terminal. One startup rotation caps growth across
+// restarts: over the cap, the old file becomes "<file>.1" first.
+function createLogger(): FastifyBaseLogger {
+  const options = {
+    level: env.LOG_LEVEL,
+    redact: ['req.headers.authorization', 'req.headers.cookie', '*.token', '*.apiKey'],
+    serializers: {
+      // The WS upgrade URL carries ?token=… — never write the
+      // credential into access logs on disk.
+      req: (req: { method?: string; url?: string; host?: string }) => ({
+        method: req.method,
+        url: req.url?.replace(/([?&]token=)[^&\s]*/g, '$1REDACTED'),
+        host: req.host,
+      }),
     },
-    bodyLimit: 1_000_000,
-  });
+  };
+  if (!paths.logFile) return pino(options);
+  mkdirSync(dirname(paths.logFile), { recursive: true });
+  if (existsSync(paths.logFile) && statSync(paths.logFile).size > LOG_FILE_MAX_BYTES) {
+    renameSync(paths.logFile, `${paths.logFile}.1`);
+  }
+  return pino(options, pino.destination({ dest: paths.logFile, append: true, mkdir: true }));
+}
+
+export async function buildServer(): Promise<FastifyInstance> {
+  const app = Fastify({ loggerInstance: createLogger(), bodyLimit: 1_000_000 });
 
   await app.register(websocket, { options: { maxPayload: 1_000_000 } });
   const guard = async (request: FastifyRequest, reply: FastifyReply) => {
