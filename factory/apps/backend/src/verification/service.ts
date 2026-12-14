@@ -9,7 +9,7 @@ import { env } from '../config';
 import { findActiveExecution, loadProject, patchTaskMeta } from '../db/queries';
 import { AppError } from '../errors';
 import { eventLog } from '../events/log';
-import { changedFiles, headSha } from '../git/ops';
+import { headSha } from '../git/ops';
 import { kick } from '../runtime';
 import { inputHash } from './hash';
 import { runSuites } from './runner';
@@ -256,48 +256,6 @@ export function requiredSatisfied(project: Project, run: VerificationRun | null)
   });
 }
 
-export function verificationSummary(projectId: string): string {
-  const project = loadProject(projectId);
-  if (!project) return '';
-  const run = db.select().from(t.verificationRuns)
-    .where(eq(t.verificationRuns.projectId, projectId))
-    .orderBy(desc(t.verificationRuns.startedAt))
-    .get() as VerificationRun | undefined;
-  if (!run) return 'No verification has run.';
-
-  const lines = [
-    `Verification ${run.status} (${run.trigger}) at ${run.endedAt?.toISOString() ?? 'unknown'}.`,
-    `Base commit: ${run.baseSha ?? 'none'}.`,
-  ];
-  for (const suite of run.summary?.suites ?? []) {
-    const state = suite.status ?? (suite.failed > 0 ? 'failed' : 'passed');
-    lines.push(
-      `${suite.name}: ${state.toUpperCase()} — ${suite.passed} passed, `
-      + `${suite.failed} failed, ${suite.skipped} skipped (${suite.durationMs}ms)`,
-    );
-  }
-
-  const changed = changedFiles(project.repoPath, run.baseSha);
-  const stale = (run.summary?.suites ?? []).filter((suite) => {
-    const patterns = (loadProject(projectId)?.meta.detected as { suites?: Suite[] } | undefined)
-      ?.suites?.find((candidate) => candidate.name === suite.name)?.filePatterns ?? [];
-    return patterns.some((pattern) => changed.some((file) => matches(pattern, file)));
-  });
-  if (stale.length > 0) {
-    lines.push(`Stale suites since the last run: ${stale.map((suite) => suite.name).join(', ')}.`);
-  }
-  return lines.join('\n');
-}
-
-function matches(pattern: string, file: string): boolean {
-  if (pattern === file) return true;
-  const escaped = pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&')
-    .replace(/\*\*/g, '\u0000')
-    .replace(/\*/g, '.*')
-    .replace(/\u0000/g, '.*');
-  return new RegExp(`^${escaped}$`).test(file);
-}
-
 export function listVerification(projectId?: string) {
   const query = db.select().from(t.verificationRuns);
   return (projectId ? query.where(eq(t.verificationRuns.projectId, projectId)) : query)
@@ -316,11 +274,4 @@ export function getVerification(id: string) {
 
 export function runVerification(projectId: string, force = false) {
   return beginVerification(projectId, 'manual', force).run;
-}
-
-export function currentRun(projectId: string): VerificationRun | null {
-  return db.select().from(t.verificationRuns)
-    .where(eq(t.verificationRuns.projectId, projectId))
-    .orderBy(desc(t.verificationRuns.startedAt))
-    .get() as VerificationRun | null;
 }

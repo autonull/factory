@@ -29,7 +29,9 @@ export const VERIFICATION_STATUS = ['running', 'passed', 'failed', 'partial', 's
 export type VerificationStatus = (typeof VERIFICATION_STATUS)[number];
 
 export const INTERVENTION_STATUS = ['open', 'resolved', 'dismissed'] as const;
-export type InterventionStatus = (typeof INTERVENTION_STATUS)[number];
+
+/** Task statuses with an execution in flight (not pending/terminal). */
+export const ACTIVE_TASK_STATUSES: readonly TaskStatus[] = ['active', 'checking', 'reviewing', 'verifying'];
 
 export const EVENT_LEVELS = ['debug', 'info', 'warn', 'error'] as const;
 export type EventLevel = (typeof EVENT_LEVELS)[number];

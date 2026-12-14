@@ -1,8 +1,9 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import { z } from 'zod';
-import { TASK_STATUSES, type Task } from '@factory/shared';
+import { ACTIVE_TASK_STATUSES, TASK_STATUSES, type Task } from '@factory/shared';
 import { db } from '../db/client';
+import { requireTask } from '../db/queries';
 import * as t from '../db/schema';
 import { AppError } from '../errors';
 import { kick } from '../runtime';
@@ -33,15 +34,7 @@ const createPromptTaskSchema = z.object({
   front: z.boolean().default(false),
 });
 
-function loadTask(id: string) {
-  const task = db.select().from(t.tasks).where(eq(t.tasks.id, id)).get();
-  if (!task) throw new AppError(404, 'task not found', 'not_found');
-  return task;
-}
-
-const ACTIVE_TASK_STATUSES = ['active', 'checking', 'reviewing', 'verifying'];
-
-function assertNotRunning(task: ReturnType<typeof loadTask>) {
+function assertNotRunning(task: Task) {
   const running = task.currentExecutionId
     || ACTIVE_TASK_STATUSES.includes(task.status)
     || db.select({ id: t.executions.id }).from(t.executions)
@@ -164,7 +157,7 @@ export function createTask(projectId: string, value: unknown) {
     status: 'pending',
   }).run();
   wakeAfterProjectChange(projectId);
-  return loadTask(id);
+  return requireTask(id);
 }
 
 export function createPromptTask(projectId: string, value: unknown) {
@@ -177,7 +170,7 @@ export function createPromptTask(projectId: string, value: unknown) {
   const name = (input.name?.trim() || 'One-off prompt').slice(0, 120);
   const promptPreview = input.prompt.split('\n').map((line) => line.trim())
     .find(Boolean)?.slice(0, 80);
-  const created: ReturnType<typeof loadTask>[] = [];
+  const created: Task[] = [];
   db.transaction((tx) => {
     const repeat = input.repeat ?? 1;
     let position = input.front
@@ -239,13 +232,13 @@ export function createTasks(projectId: string, value: unknown) {
   }
   wakeAfterProjectChange(projectId);
   return {
-    created: created.map((id) => loadTask(id)),
+    created: created.map((id) => requireTask(id)),
     skipped,
   };
 }
 
 export function deleteTask(id: string) {
-  const task = loadTask(id);
+  const task = requireTask(id);
   if (ACTIVE_TASK_STATUSES.includes(task.status) || task.currentExecutionId) {
     throw new AppError(409, 'task has an active execution', 'task_active');
   }
@@ -266,18 +259,18 @@ export function deleteTask(id: string) {
 
 export function updateTask(id: string, value: unknown) {
   const input = parse(patchTaskSchema, value);
-  const task = loadTask(id);
+  const task = requireTask(id);
   db.update(t.tasks).set({
     ...(input.status ? { status: input.status } : {}),
     ...(input.queuePosition !== undefined ? { queuePosition: input.queuePosition } : {}),
     updatedAt: new Date(),
   }).where(eq(t.tasks.id, task.id)).run();
   wakeAfterProjectChange(task.projectId);
-  return loadTask(task.id);
+  return requireTask(task.id);
 }
 
 export function retryTask(id: string) {
-  const task = loadTask(id);
+  const task = requireTask(id);
   assertNotRunning(task);
   const { review: _review, error: _error, ...meta } = task.meta;
   db.update(t.tasks).set({
@@ -303,11 +296,11 @@ export function retryTask(id: string) {
   // wakeAfterProjectChange also un-finishes a finished lane, so a retried
   // task on a finished project actually runs instead of sitting pending.
   wakeAfterProjectChange(task.projectId);
-  return loadTask(task.id);
+  return requireTask(task.id);
 }
 
 export function skipTask(id: string) {
-  const task = loadTask(id);
+  const task = requireTask(id);
   assertNotRunning(task);
   dismissTaskInterventions(task.id);
   db.update(t.tasks).set({
@@ -325,7 +318,7 @@ export function skipTask(id: string) {
     }).where(eq(t.projects.id, project.id)).run();
   }
   wakeAfterProjectChange(task.projectId);
-  return loadTask(task.id);
+  return requireTask(task.id);
 }
 
 export function reorderTasks(input: { projectId: string; taskId: string; position: number }) {

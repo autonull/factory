@@ -4,7 +4,7 @@ import { useFactoryStore } from './store';
 import { useHashRoute } from './hooks';
 import { Shell } from './components/Shell';
 import { Overview } from './pages/Overview';
-import { ProjectPage } from './pages/Lane';
+import { ProjectPage } from './pages/lane/ProjectPage';
 import { ActivityPage } from './pages/Activity';
 import { ModelsPage } from './pages/Models';
 

@@ -1,0 +1,146 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { call, realtime } from '../../realtime';
+import { useFactoryStore } from '../../store';
+import { formatDurationMs } from '../../lib';
+
+export function OutputPanel({
+  executionId,
+  title = 'Live output',
+  modelLabel,
+  picker,
+  startedAt,
+  running = false,
+  durationMs,
+}: {
+  executionId?: string;
+  title?: string;
+  modelLabel?: string;
+  picker?: ReactNode;
+  startedAt?: Date | string | null;
+  running?: boolean;
+  durationMs?: number | null;
+}) {
+  const preRef = useRef<HTMLPreElement>(null);
+  const [wrap, setWrap] = useState(true);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!running) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [running]);
+  const elapsedLabel = running && startedAt
+    ? `⏱ ${formatDurationMs(now - new Date(startedAt).getTime())}`
+    : durationMs != null
+      ? `⏱ ${formatDurationMs(durationMs)}`
+      : '';
+  const output = useFactoryStore((state) => (
+    executionId ? state.outputs[executionId] ?? '' : ''
+  ));
+  const clear = useFactoryStore((state) => state.clearOutput);
+  const append = useFactoryStore((state) => state.appendOutput);
+  const connection = useFactoryStore((state) => state.connection);
+  const [pinned, setPinned] = useState(true);
+  const [hydrateError, setHydrateError] = useState<string>();
+  const [hydrateRetry, setHydrateRetry] = useState(0);
+
+  // Switching executions starts pinned to the tail (terminal-like).
+  useEffect(() => {
+    setPinned(true);
+    setHydrateError(undefined);
+  }, [executionId]);
+
+  // Hydrate by fetching first, subscribing after: live chunks then append
+  // after the fetched text instead of interleaving/duplicating. Re-running
+  // on reconnect backfills output emitted while disconnected (replayed
+  // events at/below the snapshot seq are dropped by the realtime client).
+  useEffect(() => {
+    if (!executionId) {
+      realtime.subscribeExecution(undefined);
+      return;
+    }
+    if (connection !== 'connected') return;
+    let cancelled = false;
+    void call<{ output: string; truncated?: boolean }>('execution.output', { id: executionId })
+      .then((result) => {
+        if (cancelled) return;
+        setHydrateError(undefined);
+        clear(executionId);
+        append(executionId, (result.truncated ? '… earlier output omitted …\n' : '') + result.output);
+        realtime.subscribeExecution(executionId);
+      })
+      .catch((failure: Error) => {
+        if (!cancelled) setHydrateError(failure.message);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [executionId, connection, clear, append, hydrateRetry]);
+
+  // Follow the tail only while pinned to the bottom; scrolling up to read
+  // history unpins instead of being yanked back on every chunk.
+  useEffect(() => {
+    if (pinned && preRef.current) {
+      preRef.current.scrollTop = preRef.current.scrollHeight;
+    }
+  }, [output, pinned]);
+
+  const onScrollOutput = () => {
+    const pre = preRef.current;
+    if (!pre) return;
+    setPinned(pre.scrollHeight - pre.scrollTop - pre.clientHeight < 48);
+  };
+  const jumpToLive = () => {
+    setPinned(true);
+    requestAnimationFrame(() => {
+      if (preRef.current) preRef.current.scrollTop = preRef.current.scrollHeight;
+    });
+  };
+
+  return (
+    <section className="panel output-panel">
+      <div className="spread terminal-head">
+        <div className="row">
+          <h2 style={{ margin: 0, textTransform: 'none' }}>{title}</h2>
+          {modelLabel ? <span className="muted small">{modelLabel}</span> : null}
+          {elapsedLabel ? <span className="muted small elapsed">{elapsedLabel}</span> : null}
+        </div>
+        <div className="row terminal-tools">
+          {hydrateError ? (
+            <span className="row" role="alert">
+              <span className="error small">Output failed to load: {hydrateError}</span>
+              <button type="button" className="small-btn" onClick={() => setHydrateRetry((value) => value + 1)}>
+                Retry
+              </button>
+            </span>
+          ) : null}
+          <button
+            type="button"
+            className="small-btn"
+            aria-pressed={wrap}
+            title={wrap ? 'Wrapped lines — click for horizontal scroll' : 'Horizontal scroll — click to wrap'}
+            onClick={() => setWrap((value) => !value)}
+          >
+            {wrap ? '↩ wrap' : '↔ scroll'}
+          </button>
+          {picker ?? <span className="muted small">{executionId ?? 'no execution'}</span>}
+        </div>
+      </div>
+      <pre
+        ref={preRef}
+        onScroll={onScrollOutput}
+        tabIndex={0}
+        aria-label="Execution output"
+        className={`output${wrap ? '' : ' nowrap'}`}
+      >
+        {output || (!executionId
+          ? 'No execution yet — queue work in the composer; live output streams here.'
+          : running ? 'Waiting for output…' : 'No output yet.')}
+      </pre>
+      {!pinned ? (
+        <button type="button" className="small-btn jump-live" onClick={jumpToLive}>
+          ↓ live
+        </button>
+      ) : null}
+    </section>
+  );
+}

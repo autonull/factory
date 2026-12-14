@@ -1,4 +1,4 @@
-import { closeSync, openSync, readSync, statSync } from 'node:fs';
+import { closeSync, fstatSync, openSync, readSync, statSync } from 'node:fs';
 
 // Bounded file reads for operator/agent-controlled files (TODOs, logs):
 // reading a whole file that an agent may have grown to gigabytes would
@@ -12,15 +12,15 @@ export function isFile(path: string): boolean {
   }
 }
 
-export function readHead(path: string, maxBytes: number): string | null {
+function readRange(path: string, fromEnd: boolean, maxBytes: number): Buffer | null {
   let fd: number | undefined;
   try {
     fd = openSync(path, 'r');
-    const size = statSync(path).size;
-    const length = Math.min(size, maxBytes);
+    const size = fstatSync(fd).size;
+    const length = Math.min(size, Math.max(0, maxBytes));
     const buffer = Buffer.alloc(length);
-    readSync(fd, buffer, 0, length, 0);
-    return buffer.toString('utf8');
+    readSync(fd, buffer, 0, length, fromEnd ? size - length : 0);
+    return buffer;
   } catch {
     return null;
   } finally {
@@ -28,16 +28,14 @@ export function readHead(path: string, maxBytes: number): string | null {
   }
 }
 
+export function readHead(path: string, maxBytes: number): string | null {
+  return readRange(path, false, maxBytes)?.toString('utf8') ?? null;
+}
+
+export function readHeadBytes(path: string, maxBytes: number): Buffer | null {
+  return readRange(path, false, maxBytes);
+}
+
 export function readTail(path: string, maxBytes: number): string | null {
-  let fd: number | undefined;
-  try {
-    fd = openSync(path, 'r');
-    const size = statSync(path).size;
-    const length = Math.min(size, maxBytes);
-    const buffer = Buffer.alloc(length);
-    readSync(fd, buffer, 0, length, size - length);
-    return buffer.toString('utf8');
-  } finally {
-    if (fd !== undefined) closeSync(fd);
-  }
+  return readRange(path, true, maxBytes)?.toString('utf8') ?? null;
 }

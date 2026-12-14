@@ -10,7 +10,6 @@ import { AppError } from '../errors';
 import {
   canonicalPath, currentBranch, expandHome, headInfo, recentCommits, statusPorcelain,
 } from '../git/ops';
-import { kick } from '../runtime';
 import { seedPromptJobs } from '../maintenance/service';
 import { parse } from '../validation';
 import { runVerification as runVerificationNow } from '../verification/service';

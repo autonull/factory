@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { call, realtime } from './realtime';
 import { useFactoryStore } from './store';
 
@@ -42,6 +42,28 @@ export function useAction() {
   };
 
   return { run, busy, error };
+}
+
+/**
+ * Two-step confirm for destructive actions (house convention: armed
+ * states never time out). `arm(action, key)` runs `action` only when
+ * the same key is already armed — the first click arms it (and disarms
+ * any other key), the second confirms and disarms. Single-button
+ * components omit the key.
+ */
+export function useArmed() {
+  const [armedKey, setArmedKey] = useState<string>();
+  const isArmed = (key = '') => armedKey === key;
+  const arm = (action: () => void, key = '') => {
+    if (armedKey === key) {
+      setArmedKey(undefined);
+      action();
+    } else {
+      setArmedKey(key);
+    }
+  };
+  const disarm = useCallback(() => setArmedKey(undefined), []);
+  return { isArmed, arm, disarm };
 }
 
 export function useRequest<T>(

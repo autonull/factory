@@ -254,10 +254,6 @@ const methods: Record<string, Handler> = {
   ),
 };
 
-export function hasMethod(method: string) {
-  return method in methods;
-}
-
 // Read-only methods never append a snapshot.changed event (below). A
 // method missing from this list defaults to mutating — the failure mode
 // is one harmless extra refetch, not a silently stale dashboard.

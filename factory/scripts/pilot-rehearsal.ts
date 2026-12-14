@@ -5,43 +5,25 @@
 // dirty-tree block (Resolve + Dismiss), Lane Stop/Resume on the same
 // task, and a SIGKILL restart mid-run. No real models, no real repos.
 // Usage: pnpm factory:pilot   (PILOT_KEEP=1 keeps the scratch dir)
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer, request as httpRequest } from 'node:http';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import WebSocket from 'ws';
+import { join } from 'node:path';
+import {
+  connectWsClient, createChecks, ensureDashboardBuilt, factoryRoot as root, freePort,
+  gitIn, makeRepo as scratchRepo, sleep, spawnFactoryServer, toyBinPath, waitForServer,
+  type AnyRec, type ServerHandle, type WsClient,
+} from './harness';
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const keep = process.env.PILOT_KEEP === '1';
 const scratch = mkdtempSync(join(tmpdir(), 'factory-pilot-'));
-const toyBin = join(root, 'scripts', 'toy-opencode.mjs');
-chmodSync(toyBin, 0o755);
+const toyBin = toyBinPath(root);
 
-type AnyRec = Record<string, any>;
-const checks: Array<{ name: string; ok: boolean; detail?: string }> = [];
-const check = (name: string, ok: boolean, detail?: string) => {
-  checks.push({ name, ok, detail });
-  console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ` — ${detail}` : ''}`);
-};
+const { checks, check } = createChecks();
 
-function git(repo: string, args: string[]): string {
-  return execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8' }).trim();
-}
-function makeRepo(name: string, files: Record<string, string>): string {
-  const repo = join(scratch, name);
-  mkdirSync(repo, { recursive: true });
-  git(repo, ['init', '--quiet', '-b', 'pilot']);
-  git(repo, ['config', 'user.email', 'pilot@factory.test']);
-  git(repo, ['config', 'user.name', 'Factory Pilot']);
-  for (const [file, content] of Object.entries(files)) {
-    writeFileSync(join(repo, file), content);
-  }
-  git(repo, ['add', '-A']);
-  git(repo, ['commit', '--quiet', '-m', 'pilot: initial']);
-  return repo;
-}
+const git = gitIn;
+const PILOT_REPO = { branch: 'pilot', email: 'pilot@factory.test', user: 'Factory Pilot', message: 'pilot: initial' };
+const makeRepo = (name: string, files: Record<string, string>) =>
+  scratchRepo(scratch, name, files, PILOT_REPO);
 function commitsSince(repo: string): string[] {
   return git(repo, ['log', '--format=%s']).split('\n').filter((line) => line && line !== 'pilot: initial');
 }
@@ -54,21 +36,8 @@ function alive(pid: unknown): boolean {
     return false;
   }
 }
-async function freePort(): Promise<number> {
-  return new Promise((ready, reject) => {
-    const server = createServer();
-    server.listen(0, '127.0.0.1', () => {
-      const address = server.address();
-      server.close(() => ready(typeof address === 'object' && address ? address.port : 0));
-    });
-    server.on('error', reject);
-  });
-}
-
 const port = await freePort();
-if (!existsSync(join(root, 'apps/dashboard/dist/index.html'))) {
-  execFileSync('pnpm', ['dashboard:build'], { cwd: root, stdio: 'inherit' });
-}
+ensureDashboardBuilt(root);
 const serverEnv = {
   ...process.env,
   DB_PATH: join(scratch, 'factory.db'),
@@ -83,97 +52,16 @@ const serverEnv = {
   FACTORY_MODELS: 'pilotfail/fail503,pilot/toy,pilot/slow,pilot/nocommit',
 };
 
-let server: ChildProcess | null = null;
-let serverLog = '';
+let server: ServerHandle | null = null;
 async function startServer(): Promise<void> {
-  serverLog = '';
-  server = spawn('pnpm', ['exec', 'tsx', join(root, 'apps/backend/src/main.ts')], {
-    cwd: root, env: serverEnv, stdio: ['ignore', 'pipe', 'pipe'], detached: true,
-  });
-  server.stdout?.on('data', (chunk) => { serverLog += chunk; });
-  server.stderr?.on('data', (chunk) => { serverLog += chunk; });
-  const deadline = Date.now() + 30_000;
-  while (Date.now() < deadline) {
-    if (server.exitCode !== null) throw new Error(`server exited early (${server.exitCode})`);
-    try {
-      const status = await new Promise<number>((resolvePromise, reject) => {
-        httpRequest({ host: '127.0.0.1', port, path: '/' }, (response) => {
-          response.resume();
-          resolvePromise(response.statusCode ?? 0);
-        }).on('error', reject).end();
-      });
-      if (status === 200) return;
-    } catch { /* not up yet */ }
-    await new Promise((resolvePromise) => setTimeout(resolvePromise, 400));
-  }
-  throw new Error(`server did not come up within 30s\n${serverLog.slice(-1500)}`);
+  server = spawnFactoryServer(serverEnv, { detached: true });
+  await waitForServer(port, server, (status) => status === 200);
 }
 async function killServer(signal: NodeJS.Signals): Promise<void> {
-  if (!server || server.exitCode !== null) return;
-  try {
-    process.kill(-server.pid!, signal);
-  } catch {
-    server.kill(signal);
-  }
-  await Promise.race([
-    new Promise((resolvePromise) => server!.once('exit', resolvePromise)),
-    new Promise((resolvePromise) => setTimeout(resolvePromise, 10_000)),
-  ]);
-  if (server.exitCode === null) {
-    try {
-      process.kill(-server.pid!, 'SIGKILL');
-    } catch {
-      server.kill('SIGKILL');
-    }
-    await new Promise((resolvePromise) => setTimeout(resolvePromise, 500));
-  }
-  server = null;
+  if (!server) return;
+  await server.stop(signal);
 }
-
-interface WsClient { socket: WebSocket; call: (method: string, params?: AnyRec) => Promise<any>; close: () => void }
-async function connect(): Promise<WsClient> {
-  const socket = new WebSocket(`ws://127.0.0.1:${port}/ws`);
-  await new Promise<void>((ready, reject) => {
-    socket.once('open', ready);
-    socket.once('error', reject);
-  });
-  const responses = new Map<string, AnyRec>();
-  const waiters = new Map<string, (value: never) => void>();
-  socket.on('message', (raw) => {
-    const message = JSON.parse(raw.toString()) as AnyRec;
-    if (message.kind === 'ping') {
-      socket.send(JSON.stringify({ kind: 'pong', ts: message.ts }));
-      return;
-    }
-    if (message.kind === 'response' && message.id) {
-      const waiter = waiters.get(message.id);
-      if (waiter) waiter(message as never);
-      else responses.set(message.id, message);
-    }
-  });
-  let sequence = 0;
-  const call = async (method: string, params: AnyRec = {}) => {
-    const id = `r${sequence += 1}`;
-    const existing = responses.get(id);
-    const pending = existing
-      ? Promise.resolve(existing)
-      : new Promise<never>((ready) => waiters.set(id, ready));
-    socket.send(JSON.stringify({ kind: 'request', id, method, params }));
-    const response = await Promise.race([
-      pending,
-      new Promise<never>((_, reject) => {
-        setTimeout(() => reject(new Error(`${method}: no response within 20s`)), 20_000).unref();
-      }),
-    ]) as AnyRec;
-    if (!response.ok) throw new Error(`${method}: ${response.error?.message ?? 'failed'}`);
-    return response.result;
-  };
-  socket.send(JSON.stringify({ kind: 'hello', lastSeq: 0 }));
-  await new Promise((resolvePromise) => setTimeout(resolvePromise, 300));
-  return { socket, call, close: () => socket.close() };
-}
-
-const sleep = (ms: number) => new Promise((resolvePromise) => setTimeout(resolvePromise, ms));
+const serverLogTail = () => server?.log().slice(-2500) ?? '';
 
 async function waitFor<T>(
   label: string,
@@ -201,7 +89,7 @@ const executionsOf = (snap: AnyRec, taskId: string) =>
 let client: WsClient | null = null;
 try {
   await startServer();
-  client = await connect();
+  client = await connectWsClient(port);
   const call = (method: string, params?: AnyRec) => client!.call(method, params);
 
   // -- Stage 1: fresh start posture (checklist item 1) -------------------
@@ -411,7 +299,7 @@ try {
     await sleep(500);
 
     await startServer();
-    client = await connect();
+    client = await connectWsClient(port);
     const snapAfter = await waitFor('lane to recover after restart', (s) => {
       const state = projectOf(s, project.id)?.state;
       return state && !['executing', 'preparing', 'selecting'].includes(state) ? s : null;
@@ -457,5 +345,5 @@ try {
 
 const ok = checks.every((entry) => entry.ok);
 console.log(JSON.stringify({ ok, scratch: keep ? scratch : '(removed)', checks }, null, 2));
-if (!ok) console.log(`server log tail:\n${serverLog.slice(-2500)}`);
+if (!ok) console.log(`server log tail:\n${serverLogTail()}`);
 process.exit(ok ? 0 : 1);

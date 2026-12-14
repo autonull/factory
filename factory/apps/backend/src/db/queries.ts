@@ -1,15 +1,28 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 import type { Execution, Project, Task, TaskMeta } from '@factory/shared';
 import { db } from './client';
+import { AppError } from '../errors';
 import * as t from './schema';
 
 export function loadProject(id: string): Project | undefined {
   return db.select().from(t.projects).where(eq(t.projects.id, id)).get() as Project | undefined;
 }
 
+export function requireProject(id: string): Project {
+  const project = loadProject(id);
+  if (!project) throw new AppError(404, 'project not found', 'not_found');
+  return project;
+}
+
 export function loadTask(id: string | null | undefined): Task | undefined {
   if (!id) return undefined;
   return db.select().from(t.tasks).where(eq(t.tasks.id, id)).get() as Task | undefined;
+}
+
+export function requireTask(id: string): Task {
+  const task = loadTask(id);
+  if (!task) throw new AppError(404, 'task not found', 'not_found');
+  return task;
 }
 
 export function loadExecution(id: string | null | undefined): Execution | undefined {

@@ -1,0 +1,197 @@
+// Shared scaffolding for the disposable-data smoke scripts
+// (toy-smoke.ts, pilot-rehearsal.ts): both boot a real factory server
+// subprocess on a scratch DB/repo and drive it over the WS API.
+// The browser live rigs under scripts/live/ have their own .mjs harness.
+
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { createServer, request as httpRequest } from 'node:http';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import WebSocket from 'ws';
+
+export const factoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+export type AnyRec = Record<string, any>;
+
+export const sleep = (ms: number) => new Promise((resolvePromise) => setTimeout(resolvePromise, ms));
+
+export interface Check { name: string; ok: boolean; detail?: string }
+
+export function createChecks() {
+  const checks: Check[] = [];
+  const check = (name: string, ok: boolean, detail?: string) => {
+    checks.push({ name, ok, detail });
+    console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ` — ${detail}` : ''}`);
+  };
+  return { checks, check };
+}
+
+export function gitIn(repo: string, args: string[]): string {
+  return execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8' }).trim();
+}
+
+export function makeRepo(
+  scratch: string,
+  name: string,
+  files: Record<string, string>,
+  identity: { branch: string; email: string; user: string; message: string },
+): string {
+  const repo = join(scratch, name);
+  mkdirSync(repo, { recursive: true });
+  gitIn(repo, ['init', '--quiet', '-b', identity.branch]);
+  gitIn(repo, ['config', 'user.email', identity.email]);
+  gitIn(repo, ['config', 'user.name', identity.user]);
+  for (const [file, content] of Object.entries(files)) {
+    writeFileSync(join(repo, file), content);
+  }
+  gitIn(repo, ['add', '-A']);
+  gitIn(repo, ['commit', '--quiet', '-m', identity.message]);
+  return repo;
+}
+
+export async function freePort(): Promise<number> {
+  return new Promise((ready, reject) => {
+    const server = createServer();
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      server.close(() => ready(typeof address === 'object' && address ? address.port : 0));
+    });
+    server.on('error', reject);
+  });
+}
+
+export function ensureDashboardBuilt(root: string = factoryRoot): void {
+  // The toy/pilot drivers serve a real dashboard: build it if this
+  // clone never has.
+  if (!existsSync(join(root, 'apps/dashboard/dist/index.html'))) {
+    execFileSync('pnpm', ['dashboard:build'], { cwd: root, stdio: 'inherit' });
+  }
+}
+
+export function toyBinPath(root: string = factoryRoot): string {
+  const bin = join(root, 'scripts', 'toy-opencode.mjs');
+  chmodSync(bin, 0o755);
+  return bin;
+}
+
+export interface ServerHandle {
+  proc: ChildProcess;
+  log: () => string;
+  stop: (signal?: NodeJS.Signals) => Promise<void>;
+}
+
+export function spawnFactoryServer(
+  env: Record<string, string | undefined>,
+  opts: { detached?: boolean } = {},
+): ServerHandle {
+  const proc = spawn(
+    'pnpm',
+    ['exec', 'tsx', join(factoryRoot, 'apps/backend/src/main.ts')],
+    { cwd: factoryRoot, env, stdio: ['ignore', 'pipe', 'pipe'], detached: opts.detached ?? false },
+  );
+  let text = '';
+  proc.stdout?.on('data', (chunk) => { text += chunk; });
+  proc.stderr?.on('data', (chunk) => { text += chunk; });
+  const signalGroup = (signal: NodeJS.Signals) => {
+    try {
+      process.kill(-proc.pid!, signal);
+    } catch {
+      proc.kill(signal);
+    }
+  };
+  return {
+    proc,
+    log: () => text,
+    stop: async (signal: NodeJS.Signals = 'SIGTERM') => {
+      if (proc.exitCode !== null) return;
+      signalGroup(signal);
+      await Promise.race([
+        new Promise((resolvePromise) => proc.once('exit', resolvePromise)),
+        sleep(10_000),
+      ]);
+      if (proc.exitCode === null) {
+        signalGroup('SIGKILL');
+        await sleep(500);
+      }
+    },
+  };
+}
+
+function fetchRoot(port: number): Promise<{ status: number; body: string }> {
+  return new Promise((resolvePromise, reject) => {
+    httpRequest({ host: '127.0.0.1', port, path: '/' }, (response) => {
+      let body = '';
+      response.on('data', (chunk) => { body += chunk; });
+      response.on('end', () => resolvePromise({ status: response.statusCode ?? 0, body }));
+    }).on('error', reject).end();
+  });
+}
+
+export async function waitForServer(
+  port: number,
+  server: ServerHandle,
+  accept: (status: number, body: string) => boolean,
+  timeoutMs = 30_000,
+): Promise<{ status: number; body: string }> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (server.proc.exitCode !== null) {
+      throw new Error(`server exited early (${server.proc.exitCode})\n${server.log().slice(-1500)}`);
+    }
+    try {
+      const result = await fetchRoot(port);
+      if (accept(result.status, result.body)) return result;
+    } catch { /* not up yet */ }
+    await sleep(400);
+  }
+  throw new Error(`server did not come up within ${timeoutMs / 1000}s\n${server.log().slice(-1500)}`);
+}
+
+export interface WsClient {
+  socket: WebSocket;
+  call: (method: string, params?: AnyRec) => Promise<any>;
+  close: () => void;
+}
+
+export async function connectWsClient(port: number, timeoutMs = 20_000): Promise<WsClient> {
+  const socket = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+  await new Promise<void>((ready, reject) => {
+    socket.once('open', ready);
+    socket.once('error', reject);
+  });
+  const responses = new Map<string, AnyRec>();
+  const waiters = new Map<string, (value: never) => void>();
+  socket.on('message', (raw) => {
+    const message = JSON.parse(raw.toString()) as AnyRec;
+    if (message.kind === 'ping') {
+      socket.send(JSON.stringify({ kind: 'pong', ts: message.ts }));
+      return;
+    }
+    if (message.kind === 'response' && message.id) {
+      const waiter = waiters.get(message.id);
+      if (waiter) waiter(message as never);
+      else responses.set(message.id, message);
+    }
+  });
+  let sequence = 0;
+  const call = async (method: string, params: AnyRec = {}) => {
+    const id = `r${sequence += 1}`;
+    const existing = responses.get(id);
+    const pending = existing
+      ? Promise.resolve(existing)
+      : new Promise<never>((ready) => waiters.set(id, ready));
+    socket.send(JSON.stringify({ kind: 'request', id, method, params }));
+    const response = await Promise.race([
+      pending,
+      new Promise<never>((_, reject) => {
+        setTimeout(() => reject(new Error(`${method}: no response within ${timeoutMs / 1000}s`)), timeoutMs).unref();
+      }),
+    ]) as AnyRec;
+    if (!response.ok) throw new Error(`${method}: ${response.error?.message ?? 'failed'}`);
+    return response.result;
+  };
+  socket.send(JSON.stringify({ kind: 'hello', lastSeq: 0 }));
+  await sleep(300);
+  return { socket, call, close: () => socket.close() };
+}

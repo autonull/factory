@@ -1,5 +1,7 @@
 import { eq } from 'drizzle-orm';
+import { ACTIVE_TASK_STATUSES, type Project } from '@factory/shared';
 import { db } from '../db/client';
+import { requireProject } from '../db/queries';
 import * as t from '../db/schema';
 import { AppError } from '../errors';
 import { executions } from '../executions/service';
@@ -8,15 +10,7 @@ import { kick } from '../runtime';
 import { transition } from '../orchestration/transitions';
 import { abortVerificationForProject } from '../verification/service';
 
-const ACTIVE_TASK_STATUSES = ['active', 'checking', 'reviewing', 'verifying'];
-
-function loadProject(id: string) {
-  const project = db.select().from(t.projects).where(eq(t.projects.id, id)).get();
-  if (!project) throw new AppError(404, 'project not found', 'not_found');
-  return project;
-}
-
-function resetCurrentTaskToPending(project: ReturnType<typeof loadProject>) {
+function resetCurrentTaskToPending(project: Project) {
   if (!project.currentTaskId) return;
   const task = db.select().from(t.tasks).where(eq(t.tasks.id, project.currentTaskId)).get();
   if (task && ACTIVE_TASK_STATUSES.includes(task.status)) {
@@ -28,7 +22,7 @@ function resetCurrentTaskToPending(project: ReturnType<typeof loadProject>) {
 }
 
 export async function pauseProject(id: string, reason = 'human pause') {
-  let project = loadProject(id);
+  let project = requireProject(id);
   if (['paused', 'finished'].includes(project.state)) return project;
   abortVerificationForProject(id);
   // Transition first: once paused, the reconciler stops touching this lane,
@@ -37,7 +31,7 @@ export async function pauseProject(id: string, reason = 'human pause') {
   // the operator asked for a pause and must get one (or a clear error).
   let paused = false;
   for (let attempt = 0; attempt < 3 && !paused; attempt += 1) {
-    project = loadProject(id);
+    project = requireProject(id);
     if (['paused', 'finished'].includes(project.state)) return project;
     paused = transition(id, project.state, 'paused');
   }
@@ -50,7 +44,7 @@ export async function pauseProject(id: string, reason = 'human pause') {
     .where(eq(t.projects.id, id))
     .run();
   if (project.currentExecutionId) await executions.stop(project.currentExecutionId, reason);
-  return loadProject(id);
+  return requireProject(id);
 }
 
 /**
@@ -61,7 +55,7 @@ export async function pauseProject(id: string, reason = 'human pause') {
  * Re-enabling only lifts the gate; a paused lane still needs Resume.
  */
 export async function setProjectEnabled(id: string, enabled: boolean) {
-  const project = loadProject(id);
+  const project = requireProject(id);
   if (project.enabled === enabled) return project;
   db.update(t.projects)
     .set({ enabled, updatedAt: new Date() })
@@ -76,10 +70,10 @@ export async function setProjectEnabled(id: string, enabled: boolean) {
   if (!enabled && !['paused', 'finished', 'blocked', 'error'].includes(project.state)) {
     await pauseProject(id, 'lane disabled (master switch)');
   }
-  return loadProject(id);
+  return requireProject(id);
 }
 function resumeFromInactive(id: string, verb: string) {
-  const project = loadProject(id);
+  const project = requireProject(id);
   if (project.state === 'blocked') {
     throw new AppError(
       409,
@@ -90,16 +84,16 @@ function resumeFromInactive(id: string, verb: string) {
   if (['paused', 'finished', 'error'].includes(project.state)) {
     let moved = false;
     for (let attempt = 0; attempt < 3 && !moved; attempt += 1) {
-      const fresh = loadProject(id);
+      const fresh = requireProject(id);
       if (!['paused', 'finished', 'error'].includes(fresh.state)) break;
       moved = transition(id, fresh.state, 'idle');
     }
-    if (!moved && ['paused', 'finished', 'error'].includes(loadProject(id).state)) {
+    if (!moved && ['paused', 'finished', 'error'].includes(requireProject(id).state)) {
       throw new AppError(409, 'project keeps changing state — try resuming again', 'resume_conflict');
     }
   }
   kick();
-  return loadProject(id);
+  return requireProject(id);
 }
 
 export function resumeProject(id: string) {

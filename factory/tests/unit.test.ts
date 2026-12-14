@@ -7,7 +7,8 @@ import { classifyError } from '../apps/backend/src/models/classify';
 import { promptTemplate } from '../apps/backend/src/prompts/build';
 import { render } from '../apps/backend/src/prompts/render';
 import { mergeProjectConfig, type Task } from '@factory/shared';
-import { isFile, readHead, readTail } from '../apps/backend/src/files';
+import { isFile, readHead, readHeadBytes, readTail } from '../apps/backend/src/files';
+import { pidAlive, processGroupAlive } from '../apps/backend/src/system/process';
 import { runGit } from '../apps/backend/src/git/ops';
 import { runSuites } from '../apps/backend/src/verification/runner';
 
@@ -92,7 +93,12 @@ describe('bounded file reads', () => {
     expect(readHead(path, 100)).toHaveLength(100);
     expect(readHead(path, 100)).toMatch(/^a+$/);
     expect(readTail(path, 4)).toBe('TAIL');
+    expect(readHeadBytes(path, 3)?.toString('utf8')).toBe('aaa');
     expect(readHead(join(repo, 'missing.txt'), 100)).toBeNull();
+    // readTail used to throw here while readHead returned null; callers
+    // rely on the null (review verdicts, execution output fallback).
+    expect(readTail(join(repo, 'missing.txt'), 100)).toBeNull();
+    expect(readTail(repo, 100)).toBeNull();
     expect(isFile(repo)).toBe(false);
     expect(readHead(repo, 100)).toBeNull();
   });
@@ -101,6 +107,15 @@ describe('bounded file reads', () => {
     const repo = createRepo({ 'TODO.md': '# t\n' });
     mkdirSync(join(repo, 'adir'));
     expect(detectCompletion(repo, task('adir'))).toMatchObject({ complete: false });
+  });
+});
+
+describe('process liveness', () => {
+  it('reports self alive and invalid pids dead', () => {
+    expect(pidAlive(process.pid)).toBe(true);
+    expect(processGroupAlive(process.pid)).toBe(false);
+    expect(pidAlive(0)).toBe(false);
+    expect(pidAlive(-1)).toBe(false);
   });
 });
 

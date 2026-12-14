@@ -73,7 +73,6 @@ export function reasonLabel(reason: string): string {
   return labels[reason] ?? reason.replace(/_/g, ' ');
 }
 
-export type BuiltInTemplate = { name: string; description: string; prompt: string };
 export type QuickPrompt = { name: string; prompt: string; requireCommit: boolean };
 
 export const PROMPT_VARIABLE_LIST = [

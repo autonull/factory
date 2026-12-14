@@ -1,6 +1,7 @@
-import { closeSync, fstatSync, openSync, readSync, statSync } from 'node:fs';
+import { statSync } from 'node:fs';
 import { and, desc, eq, gt, sql } from 'drizzle-orm';
 import { db } from '../db/client';
+import { readTail } from '../files';
 import * as t from '../db/schema';
 import { AppError } from '../errors';
 
@@ -40,29 +41,15 @@ export function executionEvents(id: string, after = 0) {
 
 const OUTPUT_LIMIT = 2_000_000;
 
-// Read only the tail of the log file: loading a whole (up to cap-sized)
-// log into memory just to slice it blocks the event loop for every lane.
-function readTail(path: string): string {
-  const fd = openSync(path, 'r');
-  try {
-    const size = fstatSync(fd).size;
-    const start = Math.max(0, size - OUTPUT_LIMIT);
-    const length = size - start;
-    const buffer = Buffer.alloc(length);
-    readSync(fd, buffer, 0, length, start);
-    return buffer.toString('utf8');
-  } finally {
-    closeSync(fd);
-  }
-}
-
 export function executionOutput(id: string) {
   const execution = getExecution(id);
   if (execution.outputRef) {
     try {
       const { size } = statSync(execution.outputRef);
-      const output = readTail(execution.outputRef);
-      return { output, truncated: size > OUTPUT_LIMIT };
+      // Read only the tail: loading a whole (up to cap-sized) log into
+      // memory just to slice it blocks the event loop for every lane.
+      const output = readTail(execution.outputRef, OUTPUT_LIMIT);
+      if (output !== null) return { output, truncated: size > OUTPUT_LIMIT };
     } catch {
       // The log file was pruned; fall back to streamed output events.
     }

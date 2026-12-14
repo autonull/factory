@@ -14,31 +14,13 @@ import { seedPromptJobs } from '../maintenance/service';
 import { reconciler } from '../orchestration/reconciler';
 import { systemState } from './state';
 import { stopBackups } from './backup';
+import { stopRetention } from './retention';
+import { pidAlive, procCmdline, processGroupAlive } from './process';
 
-function pidAlive(pid: number): boolean {
-  try {
-    process.kill(-pid, 0);
-    return true;
-  } catch {
-    try {
-      process.kill(pid, 0);
-      return true;
-    } catch {
-      return false;
-    }
-  }
-}
+const pidOrGroupAlive = (pid: number) => pidAlive(pid) || processGroupAlive(pid);
 
 function sleepSync(ms: number) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-}
-
-function procCmdline(pid: number): string {
-  try {
-    return readFileSync(`/proc/${pid}/cmdline`, 'utf8').replace(/\0/g, ' ');
-  } catch {
-    return '';
-  }
 }
 
 // The recorded pid may have been recycled while the factory was down.
@@ -48,7 +30,7 @@ function procCmdline(pid: number): string {
 export function processLooksLikeAgent(pid: number): boolean {
   const markers = new Set(['opencode', basename(env.OPENCODE_BIN)]);
   const matches = (text: string) => [...markers].some((marker) => marker && text.includes(marker));
-  if (matches(procCmdline(pid))) return true;
+  if (matches(procCmdline(pid) ?? '')) return true;
   // The leader may already be gone while group members remain.
   try {
     for (const entry of readdirSync('/proc')) {
@@ -61,7 +43,7 @@ export function processLooksLikeAgent(pid: number): boolean {
       }
       const rest = stat.slice(stat.lastIndexOf(')') + 1).trim().split(/\s+/);
       if (Number(rest[2]) !== pid) continue; // pgrp field
-      if (matches(procCmdline(Number(entry)))) return true;
+      if (matches(procCmdline(Number(entry)) ?? '')) return true;
     }
   } catch {
     // /proc unavailable: fall through to the leader check above.
@@ -72,7 +54,7 @@ export function processLooksLikeAgent(pid: number): boolean {
 type OrphanOutcome = 'dead' | 'killed' | 'not-agent' | 'survived';
 
 function killOrphan(pid: number | null): OrphanOutcome {
-  if (!pid || !pidAlive(pid)) return 'dead';
+  if (!pid || !pidOrGroupAlive(pid)) return 'dead';
   if (!processLooksLikeAgent(pid)) return 'not-agent';
   const signal = (sig: NodeJS.Signals) => {
     try {
@@ -89,13 +71,13 @@ function killOrphan(pid: number | null): OrphanOutcome {
   // Wait (bounded) so a restarted reconciler cannot dispatch into the same
   // worktree while the orphan agent is still dying.
   const deadline = Date.now() + 5_000;
-  while (pidAlive(pid) && Date.now() < deadline) sleepSync(100);
-  if (pidAlive(pid)) {
+  while (pidOrGroupAlive(pid) && Date.now() < deadline) sleepSync(100);
+  if (pidOrGroupAlive(pid)) {
     signal('SIGKILL');
     const killDeadline = Date.now() + 3_000;
-    while (pidAlive(pid) && Date.now() < killDeadline) sleepSync(100);
+    while (pidOrGroupAlive(pid) && Date.now() < killDeadline) sleepSync(100);
   }
-  return pidAlive(pid) ? 'survived' : 'killed';
+  return pidOrGroupAlive(pid) ? 'survived' : 'killed';
 }
 
 export function recover(): { crashed: number } {
@@ -193,6 +175,7 @@ export async function shutdown(signal: string) {
   systemState.stop();
   reconciler.stop();
   stopBackups();
+  stopRetention();
   await executions.stopAll(signal);
   flushAllOutput();
   const running = db.select().from(t.executions)

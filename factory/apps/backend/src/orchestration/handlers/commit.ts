@@ -5,7 +5,6 @@ import { eq, sql } from 'drizzle-orm';
 import { db } from '../../db/client';
 import { latestContinueExecution, loadTask, patchTaskMeta } from '../../db/queries';
 import { eventLog } from '../../events/log';
-import { executions } from '../../executions/service';
 import { associateCommits } from '../../git/associate';
 import { transition } from '../transitions';
 import * as t from '../../db/schema';

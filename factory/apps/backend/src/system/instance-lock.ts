@@ -1,19 +1,10 @@
 import {
   existsSync, readFileSync, unlinkSync, writeFileSync,
 } from 'node:fs';
+import { pidAlive, procCmdline } from './process';
 
 export interface InstanceLock {
   release: () => void;
-}
-
-function pidAlive(pid: number): boolean {
-  if (!Number.isInteger(pid) || pid <= 0) return false;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'EPERM';
-  }
 }
 
 // A pid alone lies: it may have been recycled by an unrelated process
@@ -23,13 +14,10 @@ function pidAlive(pid: number): boolean {
 function pidLooksLikeFactory(pid: number): boolean {
   if (!pidAlive(pid)) return false;
   if (pid === process.pid) return true;
-  try {
-    const cmdline = readFileSync(`/proc/${pid}/cmdline`, 'utf8');
-    return cmdline.includes('main.ts') || cmdline.includes('factory');
-  } catch {
-    // /proc unavailable (non-Linux): assume the holder is real.
-    return true;
-  }
+  const cmdline = procCmdline(pid);
+  // Null means /proc is unavailable (non-Linux): assume the holder is
+  // real rather than stealing a live instance's lock.
+  return cmdline === null || cmdline.includes('main.ts') || cmdline.includes('factory');
 }
 
 /**

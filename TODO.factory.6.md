@@ -19,7 +19,8 @@ warns in preflight), `HOST=127.0.0.1` pins loopback.
 
 ## Current state (2026-12-14)
 
-- **100 tests passing**, `tsc` clean (backend + dashboard + scripts),
+- **101 tests passing**, `tsc` clean (backend + dashboard + scripts,
+  `noUnusedLocals`/`noUnusedParameters` now enforced in both tsconfigs),
   `factory:toy` 17/17, `factory:pilot` 23/23. Branch is ahead of
   origin (not pushed).
 - Shipped 2026-12-14 (this session, oldest→newest): provider-slot
@@ -342,3 +343,27 @@ warns in preflight), `HOST=127.0.0.1` pins loopback.
   Remaining work is P0 (pilot revival, HUMAN-gated) and P2
   (trigger-gated; do not build early). G0: 100 tests, toy 17/17,
   pilot 23/23, tsc ×2 clean; live `verify-models-bulk` 9/9.
+- 2026-12-14 (refactor/cleanup session): survey-ranked sweep, no
+  behavior change intended. Backend: deduped the throwing
+  `loadProject`/`loadTask` locals into `requireProject`/`requireTask`
+  (`db/queries.ts`), unified bounded reads in `files.ts`
+  (`readHead`/`readTail`/`readHeadBytes` over one range reader —
+  `readTail` now returns null on error like `readHead` instead of
+  throwing, which its `?? ''` caller already assumed; repository and
+  verification hash share it), unified `pidAlive`/`procCmdline` in
+  `system/process.ts` (EPERM now counts as alive in orphan checks),
+  wired the previously dead `stopRetention` into shutdown, deleted
+  dead exports (`verificationSummary`+`matches`, `currentRun`,
+  `hasMethod`, `isWorkTree`, `EventQuery`, `BuiltInTemplate`,
+  `InterventionStatus`) and unused imports, moved
+  `ACTIVE_TASK_STATUSES` to shared enums. Dashboard: split
+  `pages/Lane.tsx` (1251 lines) into `pages/lane/` (OutputPanel,
+  Composer, QueuePanel, panels, ProjectPage), extracted one
+  `useArmed` hook for all six two-step-confirm sites (Models ×3,
+  Settings, Lane queue, Interventions). Scripts: extracted
+  `scripts/harness.ts` (server spawn, WS client, repo maker, checks)
+  shared by toy-smoke and pilot-rehearsal. Guardrail:
+  `noUnusedLocals`/`noUnusedParameters` enabled in both tsconfigs.
+  G0: 101 tests, toy 17/17, pilot 23/23, tsc ×2 clean; live rigs
+  p1batch 14/14, laneoff 7/7, glance2 9/9, stale 11/11,
+  models-bulk 9/9. P0/P2 unchanged.

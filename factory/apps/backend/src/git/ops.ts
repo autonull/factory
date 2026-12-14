@@ -71,13 +71,6 @@ function probe<T>(fallback: T, run: () => T): T {
   }
 }
 
-export function isWorkTree(repoPath: string): boolean {
-  return probe(false, () => {
-    const result = git(repoPath, ['rev-parse', '--is-inside-work-tree']);
-    return result.status === 0 && result.stdout === 'true';
-  });
-}
-
 export function repoRoot(repoPath: string): string | null {
   return probe<string | null>(null, () => {
     const result = git(repoPath, ['rev-parse', '--show-toplevel']);

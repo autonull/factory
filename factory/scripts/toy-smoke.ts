@@ -1,50 +1,24 @@
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:net';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { request as httpRequest } from 'node:http';
-import WebSocket from 'ws';
+import { join } from 'node:path';
+import {
+  connectWsClient, createChecks, ensureDashboardBuilt, factoryRoot as root, freePort,
+  gitIn, makeRepo, spawnFactoryServer, toyBinPath, waitForServer,
+} from './harness';
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const keep = process.env.TOY_KEEP === '1';
 const scratch = mkdtempSync(join(tmpdir(), 'factory-toy-'));
-const repo = join(scratch, 'repo');
-const toyBin = join(root, 'scripts', 'toy-opencode.mjs');
-chmodSync(toyBin, 0o755);
+const toyBin = toyBinPath(root);
 
-function git(args: string[]) {
-  return execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8' }).trim();
-}
-
-import { mkdirSync } from 'node:fs';
-mkdirSync(repo, { recursive: true });
-git(['init', '--quiet', '-b', 'factory']);
-git(['config', 'user.email', 'toy@factory.test']);
-git(['config', 'user.name', 'Factory Toy']);
-writeFileSync(join(repo, 'TODO.md'), '# Toy plan\n- [ ] implement the toy slice\n');
-writeFileSync(join(repo, 'package.json'), '{"name":"toy","private":true}\n');
-git(['add', '-A']);
-git(['commit', '--quiet', '-m', 'toy: initial']);
-
-async function freePort() {
-  return new Promise<number>((ready, reject) => {
-    const server = createServer();
-    server.listen(0, '127.0.0.1', () => {
-      const address = server.address();
-      server.close(() => ready(typeof address === 'object' && address ? address.port : 0));
-    });
-    server.on('error', reject);
-  });
-}
+const repo = makeRepo(scratch, 'repo', {
+  'TODO.md': '# Toy plan\n- [ ] implement the toy slice\n',
+  'package.json': '{"name":"toy","private":true}\n',
+}, { branch: 'factory', email: 'toy@factory.test', user: 'Factory Toy', message: 'toy: initial' });
+const git = (args: string[]) => gitIn(repo, args);
 
 const port = await freePort();
 const realModel = process.env.TOY_MODEL;
-// The toy must serve a real dashboard: build it if this clone never has.
-if (!existsSync(join(root, 'apps/dashboard/dist/index.html'))) {
-  execFileSync('pnpm', ['dashboard:build'], { cwd: root, stdio: 'inherit' });
-}
+ensureDashboardBuilt(root);
 const env = {
   ...process.env,
   DB_PATH: join(scratch, 'factory.db'),
@@ -58,85 +32,20 @@ const env = {
   OPENCODE_BIN: realModel ? (process.env.TOY_OPENCODE_BIN ?? 'opencode') : toyBin,
   FACTORY_MODELS: realModel ?? 'toy/toy-model',
 };
-const server: ChildProcess = spawn(
-  'pnpm',
-  ['exec', 'tsx', join(root, 'apps/backend/src/main.ts')],
-  { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] },
-);
-let serverLog = '';
-server.stdout?.on('data', (chunk) => { serverLog += chunk; });
-server.stderr?.on('data', (chunk) => { serverLog += chunk; });
+const server = spawnFactoryServer(env, { detached: true });
 
-const checks: Array<{ name: string; ok: boolean; detail?: string }> = [];
-const check = (name: string, ok: boolean, detail?: string) => {
-  checks.push({ name, ok, detail });
-  console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ` — ${detail}` : ''}`);
-};
+const { checks, check } = createChecks();
 
 try {
-  const deadline = Date.now() + 30_000;
-  let html = '';
-  let httpStatus = 0;
-  while (Date.now() < deadline) {
-    try {
-      html = await new Promise<string>((resolvePromise, reject) => {
-        httpRequest({ host: '127.0.0.1', port, path: '/' }, (response) => {
-          httpStatus = response.statusCode ?? 0;
-          let body = '';
-          response.on('data', (chunk) => { body += chunk; });
-          response.on('end', () => resolvePromise(body));
-        }).on('error', reject).end();
-      });
-      break;
-    } catch {
-      await new Promise((resolvePromise) => setTimeout(resolvePromise, 500));
-    }
-  }
+  const { status: httpStatus, body: html } = await waitForServer(port, server, () => true);
   check(
     'dashboard serves on HTTP',
     httpStatus === 200 && html.includes('id="root"'),
     `port ${port} status ${httpStatus}`,
   );
 
-  const socket = new WebSocket(`ws://127.0.0.1:${port}/ws`);
-  await new Promise<void>((ready, reject) => {
-    socket.once('open', ready);
-    socket.once('error', reject);
-  });
-  const responses = new Map<string, { ok: boolean; result?: unknown; error?: { message: string } }>();
-  const waiters = new Map<string, (value: never) => void>();
-  socket.on('message', (raw) => {
-    const message = JSON.parse(raw.toString()) as { kind: string; id?: string; ts?: number };
-    if (message.kind === 'ping') {
-      socket.send(JSON.stringify({ kind: 'pong', ts: message.ts }));
-      return;
-    }
-    if (message.kind === 'response' && message.id) {
-      const waiter = waiters.get(message.id);
-      if (waiter) waiter(message as never);
-      else responses.set(message.id, message as never);
-    }
-  });
-  let sequence = 0;
-  const call = async (method: string, params: Record<string, unknown> = {}) => {
-    const id = `r${sequence += 1}`;
-    const existing = responses.get(id);
-    const pending = existing
-      ? Promise.resolve(existing)
-      : new Promise<never>((ready) => waiters.set(id, ready));
-    socket.send(JSON.stringify({ kind: 'request', id, method, params }));
-    const response = await Promise.race([
-      pending,
-      new Promise<never>((_, reject) => {
-        setTimeout(() => reject(new Error(`${method}: no response within 15s`)), 15_000).unref();
-      }),
-    ]) as { ok: boolean; result?: unknown; error?: { message: string } };
-    if (!response.ok) throw new Error(`${method}: ${response.error?.message ?? 'failed'}`);
-    return response.result;
-  };
-
-  socket.send(JSON.stringify({ kind: 'hello', lastSeq: 0 }));
-  await new Promise((resolvePromise) => setTimeout(resolvePromise, 300));
+  const { call, close } = await connectWsClient(port, 15_000);
+  let polls = 0;
 
   const project = await call('project.register', {
     repoPath: repo,
@@ -173,7 +82,7 @@ try {
   while (Date.now() < end) {
     snapshot = await call('snapshot.get') as SnapshotLike;
     const tasks = snapshot?.tasksByProject[project.id] ?? [];
-    if (sequence % 10 === 0) {
+    if (polls++ % 10 === 0) {
       console.log('poll:', JSON.stringify({
         state: snapshot?.projects.find((p) => p.id === project.id)?.state,
         tasks: tasks.map((t) => `${t.kind}:${t.status}`),
@@ -245,17 +154,15 @@ try {
     check('quick prompt tree stays clean', git(['status', '--porcelain']) === '');
   }
 
-  socket.close();
+  close();
 } catch (error) {
   check('toy smoke completed without errors', false, error instanceof Error ? error.message : String(error));
 } finally {
-  server.kill('SIGTERM');
-  await new Promise((resolvePromise) => setTimeout(resolvePromise, 800));
-  if (server.exitCode === null) server.kill('SIGKILL');
+  await server.stop();
   if (!keep) rmSync(scratch, { recursive: true, force: true });
 }
 
 const ok = checks.every((entry) => entry.ok);
 console.log(JSON.stringify({ ok, scratch: keep ? scratch : '(removed)', checks }, null, 2));
-if (!ok) console.log(`server log tail:\n${serverLog.slice(-2000)}`);
+if (!ok) console.log(`server log tail:\n${server.log().slice(-2000)}`);
 process.exit(ok ? 0 : 1);

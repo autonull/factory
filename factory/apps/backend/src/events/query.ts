@@ -16,8 +16,6 @@ const querySchema = z.object({
   limit: z.coerce.number().int().positive().max(500).default(100),
 });
 
-export type EventQuery = z.infer<typeof querySchema>;
-
 export function queryEvents(value: unknown) {
   const input = parse(querySchema, value ?? {});
   const conditions: SQL[] = [];

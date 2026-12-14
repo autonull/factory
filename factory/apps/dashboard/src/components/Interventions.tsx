@@ -1,6 +1,5 @@
-import { useState } from 'react';
 import type { Intervention } from '@factory/shared';
-import { useAction } from '../hooks';
+import { useAction, useArmed } from '../hooks';
 import { call } from '../realtime';
 import { useFactoryStore } from '../store';
 import { formatTime, reasonLabel, taskLabel } from '../lib';
@@ -29,12 +28,10 @@ export function Interventions({
 }) {
   const action = useAction();
   const snapshot = useFactoryStore((state) => state.snapshot);
-  const [confirmDismissId, setConfirmDismissId] = useState<string>();
-  const [confirmResolveId, setConfirmResolveId] = useState<string>();
+  const { isArmed, arm, disarm } = useArmed();
   if (items.length === 0) return null;
   const resolve = (id: string, status: 'resolved' | 'dismissed') => {
-    setConfirmDismissId(undefined);
-    setConfirmResolveId(undefined);
+    disarm();
     void action.run(() => call('intervention.resolve', { id, status }));
   };
   return (
@@ -97,7 +94,7 @@ export function Interventions({
                 <td className="small muted">{formatTime(intervention.createdAt)}</td>
                 <td>
                   <div className="row">
-                    {confirmResolveId === intervention.id ? (
+                    {isArmed(`resolve:${intervention.id}`) ? (
                       <button
                         className="danger"
                         disabled={action.busy}
@@ -108,15 +105,12 @@ export function Interventions({
                     ) : (
                       <button
                         disabled={action.busy}
-                        onClick={() => {
-                          setConfirmDismissId(undefined);
-                          setConfirmResolveId(intervention.id);
-                        }}
+                        onClick={() => arm(() => resolve(intervention.id, 'resolved'), `resolve:${intervention.id}`)}
                       >
                         {isCommitApproval ? 'Approve & commit' : 'Resolve & requeue'}
                       </button>
                     )}
-                    {confirmDismissId === intervention.id ? (
+                    {isArmed(`dismiss:${intervention.id}`) ? (
                       <button
                         disabled={action.busy}
                         className="danger"
@@ -127,7 +121,7 @@ export function Interventions({
                     ) : (
                       <button
                         disabled={action.busy}
-                        onClick={() => { setConfirmResolveId(undefined); setConfirmDismissId(intervention.id); }}
+                        onClick={() => arm(() => resolve(intervention.id, 'dismissed'), `dismiss:${intervention.id}`)}
                       >
                         Dismiss
                       </button>
