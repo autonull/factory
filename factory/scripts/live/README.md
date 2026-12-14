@@ -1,0 +1,55 @@
+# Live-check rigs (manual, toy only)
+
+Browser-level checks against a throwaway factory server (temp DB +
+temp git repos + scripted opencode stand-ins — never a real repo).
+These are the UI regression evidence for dashboard behavior that the
+vitest suite intentionally does not cover (loose, behavior-level
+assertions only; `TODO.factory.6.md` §1).
+
+## Run
+
+```bash
+cd factory
+pnpm install            # provides playwright-core (devDependency) + ws
+pnpm dashboard:build    # rigs serve the built dashboard from dist/
+node scripts/live/verify-p1batch.mjs
+node scripts/live/verify-laneoff.mjs
+node scripts/live/verify-stale.mjs
+node scripts/live/verify-glance2.mjs
+```
+
+Requires a Chromium binary at `/usr/bin/chromium` (override with
+`FACTORY_LIVE_CHROMIUM=/path/to/chromium`). Each rig prints PASS/FAIL
+per check, a `SUMMARY n/m passed` line, and exits 0/1. They are
+**not** part of `factory:test` and not CI — brittle-UI gravity is the
+known cost; run them after UI changes, port faithfully when behavior
+intentionally changes, and relax an assertion only when the behavior
+is covered elsewhere (say so in the rig header).
+
+## Committed rigs
+
+| Rig | Covers |
+|---|---|
+| `verify-p1batch.mjs` | Quick-prompt notices per lane state (P1-1), inline dirty-file list (P1-5), segmented/queue a11y (P1-7), Activity payload expand (P1-4) |
+| `verify-laneoff.mjs` | ⏻-off lane composer + quick-prompt hints, header switch |
+| `verify-stale.mjs` | Two-tab stale-snapshot immunity (silent mutations, burst, no reload) |
+| `verify-glance2.mjs` | Blocked-lane ⚠ (sidebar/tab title), fresh/running terminal guidance, labelled Activity filters, Models save notice |
+
+`harness.mjs` holds the shared scaffolding (server boot, WS caller,
+repo maker, scripted bins, browser pages, checker). New UI checks go
+here on the harness — do not add new scratch rigs.
+
+## Still scratch-only (not ported)
+
+Older rigs remain in `/tmp/opencode/b4-verify/` on the dev machine
+(uncommitted; will be lost on machine rebuild — port on demand, in
+this order of regression value): `verify-lane-slotwait` /
+`verify-slotwait` (provider-slot waits), `verify-armed` /
+`verify-confirms` (armed two-step confirms), `verify-fleet` /
+`verify-redesign` (fleet-glance #1, lane redesign), `verify` (B4
+baseline), `verify-probe` (model probe counts), `verify-bind`
+(0.0.0.0 bind/preflight), `rehearse-g1g3` (Stage-B G1→G3 rehearsal —
+superseded by `factory:pilot` for the server half; its UI half is
+the pilot-gate evidence shape when the pilot revives),
+`measure-output` / `big-opencode` / `hang-opencode` (fixtures and
+perf measurement, not checks).

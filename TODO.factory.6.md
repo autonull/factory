@@ -46,7 +46,10 @@ warns in preflight), `HOST=127.0.0.1` pins loopback.
   dead code removed (`query` in `App.tsx`, `follow` on `OutputPanel`,
   P1-6) · segmented control is a `role=group` toggle group, queue
   add-plan input labelled (P1-7). Live: `verify-p1batch.mjs` 14/14 +
-  `verify-laneoff.mjs` 7/7 regression; G0 99 tests / toy 17 / pilot 23.
+  `verify-laneoff.mjs` 7/7 regression; G0 99 tests / toy 17 / pilot 23 ·
+  live rigs committed under `factory/scripts/live/` (P1-9: shared
+  harness + p1batch/laneoff/stale/glance2 ported, 14/14·7/7·11/11·9/9;
+  `playwright-core` devDependency).
 - **Prompt jobs:** built-ins are seeded per project from backend
   config (`apps/backend/src/prompts/seeds.ts`) at registration and
   healed at boot (`recover()` → `seedPromptJobs`). They run from the
@@ -69,14 +72,17 @@ warns in preflight), `HOST=127.0.0.1` pins loopback.
   Dismiss/Retry, armed confirms), SIGKILL restart mid-run with
   orphan recovery, live terminal scroll-pinning, mobile layout,
   two-tab stale-snapshot immunity, disconnect banner + reconnect.
-- **Live browser evidence** for UI passes lives in uncommitted
-  scratch rigs (`/tmp/opencode/b4-verify/verify-*.mjs`, 18 scripts
-  incl. the two adapter fixtures);
-  committed suites stay loose/behavior-level by design (`.5`
-  constraint 5). See §2 P1-9 for the commit-or-keep decision.
-- Deps lean and mature (unchanged): Fastify + WS + static, `ws`,
+- **Live browser evidence** for UI passes: curated rigs committed
+  under `factory/scripts/live/` (manual-run, shared `harness.mjs`;
+  p1batch/laneoff/stale/glance2 ported and passing, P1-9); the older
+  remainder stays scratch-only in `/tmp/opencode/b4-verify/`
+  (inventory + port order in `scripts/live/README.md`).
+  Committed suites stay loose/behavior-level by design (`.5`
+  constraint 5).
+- Deps lean and mature: Fastify + WS + static, `ws`,
   better-sqlite3 + Drizzle, `pino`, `zod`, `ulid`; dashboard React +
-  zustand + vite. No UI-test harness (by design).
+  zustand + vite; `playwright-core` devDependency for the live rigs
+  only. No UI-test harness in the vitest run (by design).
 
 ## 1. Session protocol (how future sessions should work this plan)
 
@@ -85,9 +91,10 @@ warns in preflight), `HOST=127.0.0.1` pins loopback.
    scratch browser rigs). Batch test executions; run the full G0 set
    (`factory:test`, `factory:toy`, `factory:pilot`, `tsc` ×2) once
    per slice, not per tweak.
-3. UI changes get a live browser check (adapt a
-   `/tmp/opencode/b4-verify/verify-*.mjs` rig; uncommitted scratch is
-   the house pattern until P1-9 decides otherwise).
+3. UI changes get a live browser check (a rig in
+   `factory/scripts/live/`, manual-run; add new checks there on the
+   shared harness — scratch rigs in `/tmp/opencode/b4-verify/` are
+   the unported remainder, see `scripts/live/README.md`).
 4. Update this file's Progress log + the relevant item when shipping;
    commit per slice with G0 numbers in the message. Never push
    unprompted; never touch a real repo (hard constraint 1 below).
@@ -176,16 +183,20 @@ warns in preflight), `HOST=127.0.0.1` pins loopback.
    Interventions): deliberate Confirm is misclick-safe and a
    surprise disarm mid-thought is worse. Revisit only on evidence
    of armed-state confusion during daily driving.
-9. **Commit live-check rigs? OPEN — sharpened.** 18 scratch scripts
-   (`verify-*.mjs` + 2 adapter fixtures) in
-   `/tmp/opencode/b4-verify/` are the only UI regression evidence;
-   each duplicates ~70 lines of boot/WS-snapshot scaffolding. If
-   committing: extract that scaffolding once, port a curated subset
-   (laneoff, p1batch, stale, glance2/fleet, slotwait, armed) under
-   `factory/scripts/live/` as manual-run scripts (not vitest, not
-   CI — brittle-UI gravity is the known cost, `.5` §5). Until
-   decided, rigs stay scratch; new UI work keeps adding them there
-   (`verify-p1batch.mjs` this session).
+9. **Commit live-check rigs? DONE 2026-12-14 — committed.**
+   Decision: commit (rigs are the only UI regression evidence;
+   machine-rebuild loss outweighs brittle-UI gravity, mitigated by
+   manual-run placement — not vitest, not CI). Shared scaffolding
+   extracted once to `factory/scripts/live/harness.mjs` (server boot,
+   WS caller, repo maker, scripted bins, browser, checker);
+   `playwright-core` added as a devDependency so the committed rigs
+   actually run. Ported + passing: `verify-p1batch` (14/14),
+   `verify-laneoff` (7/7), `verify-stale` (11/11), `verify-glance2`
+   (9/9). Remainder stays scratch-only in `/tmp/opencode/b4-verify/`
+   (slotwait, armed/confirms, fleet/redesign, probe, bind,
+   rehearse-g1g3, fixtures) — inventoried with port order in
+   `factory/scripts/live/README.md`; port on demand. New UI checks
+   go in `scripts/live/` on the harness from now on.
 10. **API surface tidy. DECIDED 2026-12-14: keep.** `model.discover`
     and `promptJob.create/update/delete/run` have no dashboard
     callers (composer uses `task.createPrompt`; Import uses
@@ -275,8 +286,8 @@ warns in preflight), `HOST=127.0.0.1` pins loopback.
    same-origin WS are the ceiling).
 5. **Validate on toy data only** until the pilot is revived.
    Loose behaviour-level tests; batch test executions; live-check
-   UI with scratch rigs (P1-9 may change the rigs' home, not the
-   loose-assertion rule).
+   UI with the `scripts/live/` rigs (manual-run; porting did not
+   change the loose-assertion rule).
 6. **One writer per repo** during and after transition.
 7. Symlinked repos supported; agents run on the checked-out branch
    unless D3 changes.
@@ -301,3 +312,12 @@ warns in preflight), `HOST=127.0.0.1` pins loopback.
   P1-11 (bulk enable, only on operator ask). G0: 99 tests, toy
   17/17, pilot 23/23, tsc ×2 clean; live `verify-p1batch` 14/14,
   `verify-laneoff` 7/7. P0 still gated on operator revival.
+- 2026-12-14 (P1-9 session): decided + shipped — live rigs committed
+  under `factory/scripts/live/` (shared `harness.mjs` extracted from
+  the duplicated scratch scaffolding; `playwright-core` devDependency
+  so they run). Ported and passing: p1batch 14/14, laneoff 7/7,
+  stale 11/11, glance2 9/9. Remaining scratch rigs inventoried in
+  `scripts/live/README.md` (port on demand); new UI checks go in
+  `scripts/live/` from now on. Remaining P1: P1-3 (operator
+  decision), P1-11 (only on ask). G0: 99 tests, toy 17/17,
+  pilot 23/23, tsc ×2 clean. P0 still gated on operator revival.
