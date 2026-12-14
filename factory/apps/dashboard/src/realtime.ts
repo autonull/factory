@@ -48,10 +48,17 @@ function send(message: WsClientMessage) {
   socket.send(JSON.stringify(message));
 }
 
-function applySnapshot(snapshot: Snapshot) {
+export function applySnapshot(snapshot: Snapshot, force = false): boolean {
+  // A snapshot built before newer events were applied must not regress
+  // state: events at/below lastSeq are dropped, so a regressed snapshot
+  // would sit stale until some later event triggered a refetch (B4
+  // caveat). Reconnect passes force: the hello snapshot is authoritative
+  // even when the server DB was restored to an older backup (lower seq).
+  if (!force && snapshot.seq < lastSeq) return false;
   lastSeq = snapshot.seq;
   store().setError(undefined);
   store().setSnapshot(snapshot);
+  return true;
 }
 
 function scheduleSnapshot() {
@@ -118,7 +125,7 @@ function connect() {
       case 'hello':
         reconnectAttempts = 0;
         store().setAuthFailed(false);
-        applySnapshot(parsed.snapshot);
+        applySnapshot(parsed.snapshot, true);
         store().setConnection('connected');
         break;
       case 'snapshot':
@@ -214,10 +221,34 @@ export function call<T>(method: string, params: unknown = {}): Promise<T> {
   });
 }
 
-export async function refresh() {
-  const snapshot = await call<Snapshot>('snapshot.get');
-  applySnapshot(snapshot);
-  return snapshot;
+let refreshInFlight: Promise<Snapshot> | undefined;
+let staleRefreshes = 0;
+
+// Coalesce overlapping refreshes (scheduled on events + after actions):
+// one snapshot.get in flight at a time per client. If events advanced
+// lastSeq past the in-flight snapshot while it was outstanding, the
+// seq guard in applySnapshot ignores it and we fetch the trailing
+// state — bounded, so a server DB restored behind our seq cannot loop
+// here (the hello snapshot on reconnect resyncs that case).
+export function refresh(): Promise<Snapshot> {
+  refreshInFlight ??= (async () => {
+    try {
+      const snapshot = await call<Snapshot>('snapshot.get');
+      if (applySnapshot(snapshot)) {
+        staleRefreshes = 0;
+      } else if (staleRefreshes < 3) {
+        staleRefreshes += 1;
+        scheduleSnapshot();
+      } else {
+        staleRefreshes = 0;
+        applySnapshot(snapshot, true);
+      }
+      return snapshot;
+    } finally {
+      refreshInFlight = undefined;
+    }
+  })();
+  return refreshInFlight;
 }
 
 export const realtime = {

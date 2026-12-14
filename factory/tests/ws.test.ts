@@ -103,4 +103,30 @@ describe('websocket control plane', () => {
     socket.close();
     await app.close();
   }, 15_000);
+
+  it('emits snapshot.changed for silent mutations, without duplicating evented ones', async () => {
+    const harness = await loadModules();
+    const broadcast: WsServerMessage[] = [];
+    harness.setBroadcaster((message) => broadcast.push(message));
+    const types = () => broadcast
+      .filter((entry) => entry.kind === 'event')
+      .map((entry) => entry.type);
+    const changed = () => types().filter((type) => type === 'snapshot.changed').length;
+
+    // provider.add appends no event of its own: other dashboards would
+    // never refresh without the fallback (B4 class, generalized).
+    await harness.methods.callMethod('provider.add', { name: 'snapshot-changed-test' });
+    expect(types()).toContain('snapshot.changed');
+    const afterAdd = changed();
+
+    // Read-only methods stay silent.
+    await harness.methods.callMethod('snapshot.get', {});
+    expect(changed()).toBe(afterAdd);
+
+    // system.pause already appends system.paused: no duplicate fallback.
+    await harness.methods.callMethod('system.pause', {});
+    expect(types()).toContain('system.paused');
+    expect(changed()).toBe(afterAdd);
+    await harness.methods.callMethod('system.resume', {});
+  }, 15_000);
 });

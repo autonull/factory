@@ -257,8 +257,40 @@ export function hasMethod(method: string) {
   return method in methods;
 }
 
+// Read-only methods never append a snapshot.changed event (below). A
+// method missing from this list defaults to mutating — the failure mode
+// is one harmless extra refetch, not a silently stale dashboard.
+const READ_ONLY_METHODS = new Set([
+  'system.health', 'system.state', 'system.preflight', 'system.backups',
+  'snapshot.get', 'event.list',
+  'project.list', 'project.get', 'project.inspect', 'project.tasks',
+  'project.commits', 'project.git', 'project.verification',
+  'execution.list', 'execution.get', 'execution.active', 'execution.events',
+  'execution.output',
+  'model.list', 'provider.list',
+  'intervention.list', 'intervention.project',
+  'maintenance.list',
+  'promptJob.list', 'promptJob.builtins', 'promptJobs.builtins',
+  'prompt.defaults', 'prompt.preview', 'prompt.quickList', 'quickPrompt.list',
+  'verification.list', 'verification.get',
+]);
+
 export function callMethod(method: string, params: unknown): unknown | Promise<unknown> {
   const handler = methods[method];
   if (!handler) throw new AppError(404, `unknown method: ${method}`, 'unknown_method');
-  return handler(params);
+  const before = READ_ONLY_METHODS.has(method) ? -1 : eventLog.maxSeq();
+  // A mutation that appended no event leaves other dashboards stale until
+  // some unrelated event arrives (the B4 system.pause bug, generalized:
+  // project/model/task edits on a paused lane emit nothing downstream).
+  // Append one generic event so every client refetches its snapshot;
+  // handlers that already appended (system.paused, transitions, ...) are
+  // untouched. Sync handlers stay sync: only promise results defer this.
+  const finish = (result: unknown) => {
+    if (before >= 0 && eventLog.maxSeq() === before) {
+      eventLog.append({ type: 'snapshot.changed', payload: { method } });
+    }
+    return result;
+  };
+  const result = handler(params);
+  return result instanceof Promise ? result.then(finish) : finish(result);
 }

@@ -15,7 +15,7 @@ WS-only control plane, React dashboard, plain CSS, ~15.3k LOC).
 
 ## Current state (2026-12-14)
 
-- Milestones A–E + passes #1–#6 shipped. **88 tests passing**,
+- Milestones A–E + passes #1–#6 shipped. **90 tests passing**,
   `tsc` clean (backend + dashboard + scripts), `factory:toy` green,
   `factory:pilot` green (23 checks, 2026-12-14), live-browser checks green.
 - **Stage A shipped 2026-12-14:** B3+B7 pilot install kit (`factory/run.sh`
@@ -97,8 +97,8 @@ support. **Gap** = work still needed before/at cutover.
 | 5 | Queue plan / prompt | Composer (plan / prompt-job / custom), quick prompts, drag-reorder | None known; custom-prompt queue notice is state-aware (pass #6). |
 | 6 | Watch a run | Live terminal, pin/↓live verified mid-stream | Real-model output pace untested (pilot G2/G3). |
 | 7 | Stop / pause / resume | Lane Stop halts + pauses; Resume continues same task (rehearsed) | None known. |
-| 8 | Blocked lane | Intervention explains cause; Resolve requeues, Dismiss abandons, Retry revives | Resolved 2026-12-14: browser-verified on toy (11/11); `system.pause` live-refresh bug found & fixed (see B4). |
-| 9 | Verification fails | Required gate blocks with suite detail; advisory continues | Operator fixing code by hand mid-block: manual edits are fine while blocked/paused — document in runbook (B1). |
+| 8 | Blocked lane | Intervention explains cause; Resolve requeues, Dismiss abandons, Retry revives | Resolved 2026-12-14: browser-verified on toy (11/11); `system.pause` live-refresh bug found & fixed (see B4). Generalized same day: silent mutations in general now emit `snapshot.changed` (see Current state). |
+| 9 | Verification fails | Required gate blocks with suite detail; advisory continues | Operator fixing code by hand mid-block: manual edits while blocked/paused are the operator's (no dispatch while paused/blocked; clean-tree gate is first-dispatch-only) — documented in the gate sheet's Pilot notes 2026-12-14; full guidance in the Stage-C runbook. |
 | 10 | Provider outage | Classified, model cooldown 2–10 min, failover to next provider | Cooldown visibility on Models page is adequate; no action needed. |
 | 11 | Server restart / crash / power loss | Recovery tested incl. SIGKILL mid-run; orphan agents killed or lane blocked for a human | Backup-before-crash is the only loss window (WAL). B2 restore drill script. |
 | 12 | Backup / restore | Manual backup button + scheduled; restore is a documented manual copy procedure | Manual drill passed 2026-12-14 on a disposable DB (gate-sheet record); no `factory:restore` helper — drill showed no friction. |
@@ -215,6 +215,18 @@ is queued non-interactive runs).
   `index`), public API unchanged via explicit barrel exports; all 23
   function chunks verified byte-identical to the monolith. Dead
   `ws/commands.ts` (83 lines, zero references) deleted in the same pass.
+- **B4 caveat closed 2026-12-14:** audit of every mutating WS method
+  found the silent-mutation class beyond `system.pause` (project
+  register/update/delete, model/provider + maintenance CRUD, task edits
+  on paused lanes emit no event, so other dashboards stayed stale until
+  an unrelated event). Fix on both sides: `ws/methods.ts` appends one
+  generic `snapshot.changed` event after any mutating method that
+  appended none (read-only allowlist; sync handlers stay sync), and
+  dashboard `realtime.ts` seq-guards `applySnapshot` (older snapshot
+  ignored; forced only on hello/reconnect resync) with coalesced
+  `refresh()` + bounded trailing resync. Regression tests in
+  `tests/ws.test.ts` + `tests/realtime-seq.test.ts`; suite 90/90,
+  toy 17/17, pilot 23/23, tsc clean, dashboard builds.
 
 ## 5. Dependency evaluation (summary of §4)
 
@@ -304,6 +316,11 @@ and the pilot itself needs only a small install kit. Revised flow:
   mutations the store can sit transiently stale until the next event —
   asserts ran against settled state; real-pause confirmation during G4
   still welcome but no longer blocking.
+  Caveat closed later 2026-12-14: seq guard + coalesced `refresh()` in
+  `realtime.ts` and the `snapshot.changed` fallback in `ws/methods.ts`
+  (see Current state) remove the transient-stale mechanism on both
+  sides; regression tests `tests/realtime-seq.test.ts` +
+  `tests/ws.test.ts`.
 - **B5 opencode SDK spike (Stage C, toy-only, timeboxed):** moved
   off the pilot’s critical path — the CLI adapter is proven, so the
   pilot flies on it; the spike runs during G4 when real failure
@@ -355,9 +372,12 @@ and the pilot itself needs only a small install kit. Revised flow:
   checkpoints on the smallest repo, operator present throughout,
   using the B1 gate sheet. Stop after any checkpoint to reassess —
   one sitting does not mean one irreversible step. Go/no-go notes
-  dated in this file; they seed the Stage-C runbook. Then G4.
+  dated in the gate sheet's Pilot notes (`factory/README.md`, template
+  added 2026-12-14); they seed the Stage-C runbook. Then G4.
   Stage-A prerequisites done 2026-12-14; this is the next step and is
-  HUMAN-only.
+  HUMAN-only. Agent-side prep is complete (install kit, gate sheet +
+  pilot-notes template, B4/B5/B9 evidence, §4 split, stale-snapshot
+  caveat closed) — nothing agent-doable remains before Stage B.
 - **B9 Post-pilot:** Activity/output perf measurement (virtualize
   only if measured); unattended runs still gated behind D5 + soak.
   No LAN/security project (R5).
