@@ -143,19 +143,15 @@ warns in preflight), `HOST=127.0.0.1` pins loopback.
    jobs untouched; duplicate seed-named rows all sync. Test covers
    stale→synced, enabled preserved, custom job untouched, idempotent
    re-seed (`prompt-jobs.test.ts`).
-3. **Settings stage-template editor decision. OPEN — sharpened.**
-   Lane ⚙ Settings edits per-project Work/Review/Maintenance stage
-   templates (`Settings.tsx` promptFields + preview + variable
-   insert; overrides of the `prompt.defaults` built-ins in
-   `prompts/build.ts`). Note this is a *different mechanism* from
-   prompt jobs (P1-2 seeds): stage templates are the execution
-   prompts themselves, not saved one-offs. Decision needed with the
-   operator (product surface, not a bug): keep as per-project
-   workflow config, or remove the UI fields (backend
-   `prompt.defaults`/`prompt.preview` + per-project config overrides
-   stay API-settable; note the trade-off in README). Do not
-   half-remove: removal = fields + preview + insert-variable UI in
-   `Settings.tsx` only.
+3. **Settings stage-template editor decision. DECIDED 2026-12-14:
+   keep (operator).** Lane ⚙ Settings keeps editing per-project
+   Work/Review/Maintenance stage templates (`Settings.tsx`
+   promptFields + preview + variable insert; overrides of the
+   `prompt.defaults` built-ins in `prompts/build.ts`) — per-project
+   workflow config, a different mechanism from prompt jobs (P1-2
+   seeds) and from the removed Prompts screen. No code change;
+   revisit only if the config-only prompt story proves confusing
+   in daily driving.
 4. **Activity payload on touch. DONE 2026-12-14.** `ActivityRow`
    shows a "▸ detail" toggle only when the 220-char display actually
    truncated (ellipsis); expanding swaps in the full payload
@@ -257,6 +253,7 @@ warns in preflight), `HOST=127.0.0.1` pins loopback.
 | R6 | No second harness this era | Active |
 | R7 | Bind `0.0.0.0` by default; tokenless LAN warns (non-critical); `HOST=127.0.0.1` pins loopback | Implemented + live-verified 2026-12-14 |
 | — | Pilot deferred indefinitely; prompts edited in config (no editor screen) | Operator direction 2026-12-14 |
+| — | Settings stage-template editor kept (per-project workflow config ≠ Prompts screen) | Operator decision 2026-12-14 (P1-3) |
 
 ## 4. Risks carried
 
@@ -321,3 +318,8 @@ warns in preflight), `HOST=127.0.0.1` pins loopback.
   `scripts/live/` from now on. Remaining P1: P1-3 (operator
   decision), P1-11 (only on ask). G0: 99 tests, toy 17/17,
   pilot 23/23, tsc ×2 clean. P0 still gated on operator revival.
+- 2026-12-14 (P1-3 decision): operator decided **keep** the Settings
+  stage-template editor — per-project workflow config, distinct from
+  the removed Prompts screen. No code change; recorded in §3.
+  Remaining P1: only P1-11 (Models bulk enable, only on operator
+  ask). P1 list otherwise exhausted; P0 gated on pilot revival.
