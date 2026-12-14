@@ -2,9 +2,7 @@ import { spawn } from 'node:child_process';
 import { eq } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import { describe, expect, it } from 'vitest';
-import {
-  completionAdapter, createRepo, enqueue, loadModules, testDbPath, waitFor,
-} from './harness';
+import {completionAdapter, enqueue, loadModules, testDbPath, waitFor, registerRepo} from './harness';
 
 process.env.DB_PATH = testDbPath();
 
@@ -12,9 +10,7 @@ describe('model selection and recovery', () => {
   it('reserves and releases slots idempotently, then fails over', async () => {
     const harness = await loadModules();
     const { db, schema: t, selector } = harness;
-    const project = harness.projects.registerProject({
-      repoPath: createRepo({ 'TODO.md': '# Task\n- [ ] do\n' }),
-    });
+    const project = registerRepo(harness, { 'TODO.md': '# Task\n- [ ] do\n' });
     const loaded = harness.db.select().from(t.projects)
       .where(eq(t.projects.id, project.id))
       .get()!;
@@ -69,9 +65,7 @@ describe('model selection and recovery', () => {
   it('recovers stale executions and transient project state', async () => {
     const harness = await loadModules();
     const { db, schema: t } = harness;
-    const projectId = harness.projects.registerProject({
-      repoPath: createRepo({ 'TODO.md': '# Task\n- [ ] do\n' }),
-    }).id;
+    const projectId = registerRepo(harness, { 'TODO.md': '# Task\n- [ ] do\n' }).id;
     enqueue(harness, projectId, ['TODO.md']);
     const task = db.select().from(t.tasks).where(eq(t.tasks.projectId, projectId)).get()!;
     const provider = db.select().from(t.providers).get()!;
@@ -111,9 +105,7 @@ describe('model selection and recovery', () => {
   it('does not kill a recycled pid and blocks the lane instead', async () => {
     const harness = await loadModules();
     const { db, schema: t } = harness;
-    const project = harness.projects.registerProject({
-      repoPath: createRepo({ 'TODO.md': '# Task\n- [ ] do\n' }),
-    });
+    const project = registerRepo(harness, { 'TODO.md': '# Task\n- [ ] do\n' });
     const provider = db.select().from(t.providers).get()!;
     const model = db.select().from(t.models).get()!;
 
@@ -154,12 +146,8 @@ describe('model selection and recovery', () => {
   it('bounds and filters execution.list, and rejects absurd config values', async () => {
     const harness = await loadModules();
     const { db, schema: t } = harness;
-    const first = harness.projects.registerProject({
-      repoPath: createRepo({ 'TODO.md': '# A\n- [ ] do\n' }),
-    });
-    const second = harness.projects.registerProject({
-      repoPath: createRepo({ 'TODO.md': '# B\n- [ ] do\n' }),
-    });
+    const first = registerRepo(harness, { 'TODO.md': '# A\n- [ ] do\n' });
+    const second = registerRepo(harness, { 'TODO.md': '# B\n- [ ] do\n' });
     const provider = db.select().from(t.providers).get()!;
     const model = db.select().from(t.models).get()!;
     for (const [projectId, ids] of [[first.id, ['l1', 'l2', 'l3']], [second.id, ['x1']]] as const) {
@@ -190,9 +178,7 @@ describe('model selection and recovery', () => {
   it('makes intervention resolution idempotent', async () => {
     const harness = await loadModules();
     const { db, schema: t } = harness;
-    const project = harness.projects.registerProject({
-      repoPath: createRepo({ 'TODO.md': '# Task\n- [ ] do\n' }),
-    });
+    const project = registerRepo(harness, { 'TODO.md': '# Task\n- [ ] do\n' });
     enqueue(harness, project.id, ['TODO.md']);
     const task = db.select().from(t.tasks).where(eq(t.tasks.projectId, project.id)).get()!;
     db.update(t.projects).set({ state: 'blocked' }).where(eq(t.projects.id, project.id)).run();
@@ -280,9 +266,7 @@ describe('model selection and recovery', () => {
       availability: 'available',
     }).run();
 
-    const project = harness.projects.registerProject({
-      repoPath: createRepo({ 'TODO.md': '# Task\n- [ ] do\n' }),
-    });
+    const project = registerRepo(harness, { 'TODO.md': '# Task\n- [ ] do\n' });
     enqueue(harness, project.id, ['TODO.md']);
     const finished = await driveToState(harness, project.id, 'finished');
     expect(finished.state).toBe('finished');
@@ -303,9 +287,7 @@ describe('model selection and recovery', () => {
   it('does not start a second execution while one is active', async () => {
     const harness = await loadModules();
     const { db, schema: t } = harness;
-    const projectId = harness.projects.registerProject({
-      repoPath: createRepo({ 'TODO.md': '# Task\n- [ ] do\n' }),
-    }).id;
+    const projectId = registerRepo(harness, { 'TODO.md': '# Task\n- [ ] do\n' }).id;
     enqueue(harness, projectId, ['TODO.md']);
     const task = db.select().from(t.tasks).where(eq(t.tasks.projectId, projectId)).get()!;
     const provider = db.select().from(t.providers).get()!;
@@ -344,12 +326,7 @@ describe('model selection and recovery', () => {
     db.update(t.providers).set({ health: 'healthy', currentConcurrency: 0 }).run();
     db.update(t.models).set({ availability: 'available', cooldownUntil: null }).run();
     harness.setAdapter(completionAdapter());
-    const projectId = harness.projects.registerProject({
-      repoPath: createRepo({
-        'TODO-a.md': '# A\n- [ ] first\n',
-        'TODO-b.md': '# B\n- [ ] second\n',
-      }),
-    }).id;
+    const projectId = registerRepo(harness, { 'TODO-a.md': '# A\n- [ ] first\n', 'TODO-b.md': '# B\n- [ ] second\n', }).id;
     enqueue(harness, projectId, ['TODO-a.md', 'TODO-b.md']);
     const task = db.select().from(t.tasks).where(eq(t.tasks.projectId, projectId)).get()!;
     const provider = db.select().from(t.providers).get()!;
@@ -394,9 +371,7 @@ describe('model selection and recovery', () => {
   it('pauses a running project through the transition table', async () => {
     const harness = await loadModules();
     const { db, schema: t } = harness;
-    const projectId = harness.projects.registerProject({
-      repoPath: createRepo({ 'TODO.md': '# Task\n- [ ] do\n' }),
-    }).id;
+    const projectId = registerRepo(harness, { 'TODO.md': '# Task\n- [ ] do\n' }).id;
     enqueue(harness, projectId, ['TODO.md']);
     const task = db.select().from(t.tasks).where(eq(t.tasks.projectId, projectId)).get()!;
     const provider = db.select().from(t.providers).get()!;
@@ -428,9 +403,7 @@ describe('model selection and recovery', () => {
     const harness = await loadModules();
     const { db, schema: t } = harness;
     harness.setAdapter(completionAdapter());
-    const projectId = harness.projects.registerProject({
-      repoPath: createRepo({ 'TODO.md': '# Task\n- [ ] do\n' }),
-    }).id;
+    const projectId = registerRepo(harness, { 'TODO.md': '# Task\n- [ ] do\n' }).id;
     enqueue(harness, projectId, ['TODO.md']);
     const task = db.select().from(t.tasks).where(eq(t.tasks.projectId, projectId)).get()!;
     const provider = db.select().from(t.providers).get()!;
@@ -465,9 +438,7 @@ describe('model selection and recovery', () => {
     const harness = await loadModules();
     const { db, schema: t } = harness;
     harness.setAdapter(completionAdapter());
-    const projectId = harness.projects.registerProject({
-      repoPath: createRepo({ 'TODO.md': '# Task\n- [ ] do\n' }),
-    }).id;
+    const projectId = registerRepo(harness, { 'TODO.md': '# Task\n- [ ] do\n' }).id;
     enqueue(harness, projectId, ['TODO.md']);
     const task = db.select().from(t.tasks).where(eq(t.tasks.projectId, projectId)).get()!;
     const provider = db.select().from(t.providers).get()!;
@@ -502,9 +473,7 @@ describe('model selection and recovery', () => {
   it('refuses skip/retry while the task is running', async () => {
     const harness = await loadModules();
     const { db, schema: t } = harness;
-    const projectId = harness.projects.registerProject({
-      repoPath: createRepo({ 'TODO.md': '# Task\n- [ ] do\n' }),
-    }).id;
+    const projectId = registerRepo(harness, { 'TODO.md': '# Task\n- [ ] do\n' }).id;
     enqueue(harness, projectId, ['TODO.md']);
     const task = db.select().from(t.tasks).where(eq(t.tasks.projectId, projectId)).get()!;
     const provider = db.select().from(t.providers).get()!;

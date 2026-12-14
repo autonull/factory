@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { testDbPath, createRepo, completionAdapter, enqueue, loadModules, waitFor } from './harness';
+import { testDbPath, createRepo, completionAdapter, enqueue, loadModules, waitFor, registerRepo } from './harness';
 
 process.env.DB_PATH = testDbPath();
 
@@ -52,9 +52,7 @@ describe('walking skeleton', () => {
 
   it('finishes a project with no TODO work', async () => {
     const harness = await loadModules();
-    const project = harness.projects.registerProject({
-      repoPath: createRepo({ 'README.md': '# No TODOs\n' }),
-    });
+    const project = registerRepo(harness, { 'README.md': '# No TODOs\n' });
     const loaded = harness.db.select().from(harness.schema.projects)
       .where(eq(harness.schema.projects.id, project.id))
       .get()!;

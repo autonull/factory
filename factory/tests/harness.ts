@@ -58,6 +58,19 @@ export function createRepo(files: Record<string, string>) {
   return repo;
 }
 
+/** Register a fresh scratch repo with the given files (and optional
+ * project config) — the inline-createRepo registration most tests do. */
+export function registerRepo(
+  harness: Awaited<ReturnType<typeof loadModules>>,
+  files: Record<string, string>,
+  config?: Record<string, unknown>,
+) {
+  return harness.projects.registerProject({
+    repoPath: createRepo(files),
+    ...(config ? { config } : {}),
+  });
+}
+
 export function completionAdapter(): IOpenCodeAdapter {
   return {
     async run(options: AdapterRunOptions): Promise<AdapterRunResult> {

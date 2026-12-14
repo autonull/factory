@@ -3,7 +3,7 @@ import { ulid } from 'ulid';
 import { z } from 'zod';
 import { ACTIVE_TASK_STATUSES, TASK_STATUSES, type Task } from '@factory/shared';
 import { db } from '../db/client';
-import { requireTask } from '../db/queries';
+import { loadProject, requireProject, requireTask } from '../db/queries';
 import * as t from '../db/schema';
 import { AppError } from '../errors';
 import { kick } from '../runtime';
@@ -59,11 +59,22 @@ function dismissTaskInterventions(taskId: string) {
     .run();
 }
 
+/** Clear the project's current pointers when they name this task
+ * (delete/skip path; blocked lanes also un-block to idle). */
+function clearProjectCurrent(task: Task) {
+  const project = loadProject(task.projectId);
+  if (project?.currentTaskId === task.id) {
+    db.update(t.projects).set({
+      ...(project.state === 'blocked' ? { state: 'idle' as const } : {}),
+      currentTaskId: null,
+      currentExecutionId: null,
+      updatedAt: new Date(),
+    }).where(eq(t.projects.id, project.id)).run();
+  }
+}
+
 function wakeAfterProjectChange(projectId: string) {
-  const project = db.select({ id: t.projects.id, state: t.projects.state }).from(t.projects)
-    .where(eq(t.projects.id, projectId))
-    .get();
-  if (project?.state === 'finished') {
+  if (loadProject(projectId)?.state === 'finished') {
     db.update(t.projects).set({ state: 'idle' }).where(eq(t.projects.id, projectId)).run();
   }
   kick();
@@ -134,10 +145,7 @@ export function insertQueuedTask(
 
 export function createTask(projectId: string, value: unknown) {
   const input = parse(createTaskSchema, value);
-  const project = db.select({ id: t.projects.id }).from(t.projects)
-    .where(eq(t.projects.id, projectId))
-    .get();
-  if (!project) throw new AppError(404, 'project not found', 'not_found');
+  requireProject(projectId);
   const existing = db.select({ id: t.tasks.id }).from(t.tasks)
     .where(and(
       eq(t.tasks.projectId, projectId),
@@ -162,10 +170,7 @@ export function createTask(projectId: string, value: unknown) {
 
 export function createPromptTask(projectId: string, value: unknown) {
   const input = parse(createPromptTaskSchema, value);
-  const project = db.select({ id: t.projects.id }).from(t.projects)
-    .where(eq(t.projects.id, projectId))
-    .get();
-  if (!project) throw new AppError(404, 'project not found', 'not_found');
+  requireProject(projectId);
 
   const name = (input.name?.trim() || 'One-off prompt').slice(0, 120);
   const promptPreview = input.prompt.split('\n').map((line) => line.trim())
@@ -198,10 +203,7 @@ export function createPromptTask(projectId: string, value: unknown) {
 
 export function createTasks(projectId: string, value: unknown) {
   const input = parse(createTasksSchema, value);
-  const project = db.select({ id: t.projects.id }).from(t.projects)
-    .where(eq(t.projects.id, projectId))
-    .get();
-  if (!project) throw new AppError(404, 'project not found', 'not_found');
+  requireProject(projectId);
   const activePaths = new Set(db.select({ path: t.tasks.path }).from(t.tasks)
     .where(and(
       eq(t.tasks.projectId, projectId),
@@ -244,15 +246,7 @@ export function deleteTask(id: string) {
   }
   dismissTaskInterventions(task.id);
   db.delete(t.tasks).where(eq(t.tasks.id, task.id)).run();
-  const project = db.select().from(t.projects).where(eq(t.projects.id, task.projectId)).get();
-  if (project?.currentTaskId === task.id) {
-    db.update(t.projects).set({
-      ...(project.state === 'blocked' ? { state: 'idle' as const } : {}),
-      currentTaskId: null,
-      currentExecutionId: null,
-      updatedAt: new Date(),
-    }).where(eq(t.projects.id, project.id)).run();
-  }
+  clearProjectCurrent(task);
   wakeAfterProjectChange(task.projectId);
   return true;
 }
@@ -308,15 +302,7 @@ export function skipTask(id: string) {
     currentExecutionId: null,
     updatedAt: new Date(),
   }).where(eq(t.tasks.id, task.id)).run();
-  const project = db.select().from(t.projects).where(eq(t.projects.id, task.projectId)).get();
-  if (project?.currentTaskId === task.id) {
-    db.update(t.projects).set({
-      ...(project.state === 'blocked' ? { state: 'idle' as const } : {}),
-      currentTaskId: null,
-      currentExecutionId: null,
-      updatedAt: new Date(),
-    }).where(eq(t.projects.id, project.id)).run();
-  }
+  clearProjectCurrent(task);
   wakeAfterProjectChange(task.projectId);
   return requireTask(task.id);
 }

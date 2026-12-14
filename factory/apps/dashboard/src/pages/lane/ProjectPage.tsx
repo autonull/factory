@@ -3,21 +3,14 @@ import { ACTIVE_TASK_STATUSES, type Execution } from '@factory/shared';
 import { useAction, useRequest } from '../../hooks';
 import { call } from '../../realtime';
 import { useFactoryStore } from '../../store';
-import { Badge, ErrorNote, formatTime, statusTone, taskLabel, type QuickPrompt } from '../../lib';
+import { Badge, ErrorNote, statusTone, taskLabel, type QuickPrompt } from '../../lib';
 import { hasCapacityWait } from '../../capacity';
 import { Interventions } from '../../components/Interventions';
 import { Settings } from '../Settings';
 import { OutputPanel } from './OutputPanel';
 import { Composer } from './Composer';
 import { QueuePanel } from './QueuePanel';
-import { CommitsPanel, VerificationPanel } from './panels';
-
-type GitStatus = {
-  branch: string | null;
-  dirty: boolean;
-  dirtyFiles: string[];
-  head: { shortSha: string | null; subject: string | null; committedAt: string | null };
-};
+import { CommitsPanel, ExecutionPicker, TabDetailsPanel, VerificationPanel, type GitStatus } from './panels';
 
 type LanePanelId = 'terminal' | 'composer' | 'queue' | 'secondary' | 'tabdetails' | 'settings';
 
@@ -238,38 +231,23 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
     });
   };
   const executionPicker = pickerExecutions.length > 0 ? (
-    <>
-    <select
-      className="execution-picker"
-      aria-label="Viewing execution"
-      title="Viewing execution"
-      value={selectedExecution?.id ?? ''}
-      onChange={(event) => {
-        setSelectedExecutionId(event.target.value);
+    <ExecutionPicker
+      executions={pickerExecutions}
+      selectedId={selectedExecution?.id}
+      onSelect={(id) => {
+        setSelectedExecutionId(id);
         // Keep the viewed execution in the URL (refresh/share/deep-link
         // safe) without firing hashchange — replaceState is silent.
-        const next = event.target.value
-          ? `#/projects/${projectId}?execution=${encodeURIComponent(event.target.value)}`
+        const next = id
+          ? `#/projects/${projectId}?execution=${encodeURIComponent(id)}`
           : `#/projects/${projectId}`;
         window.history.replaceState({}, '', next);
       }}
-    >
-      {pickerExecutions.map((execution) => {
-        const task = tasks.find((candidate) => candidate.id === execution.taskId);
-        return (
-          <option key={execution.id} value={execution.id}>
-            {formatTime(execution.startedAt)} · {task ? taskLabel(task) : execution.template} · {execution.status === 'completed' ? 'done' : execution.status}
-          </option>
-        );
-      })}
-    </select>
-    {history.error ? (
-      <ErrorNote when={history.error}>Execution history failed to load: {history.error}</ErrorNote>
-    ) : null}
-    <ErrorNote when={linkedExecution.error && initialExecutionId}>
-      Linked execution could not be loaded ({linkedExecution.error}) — showing the current run instead.
-    </ErrorNote>
-    </>
+      tasks={tasks}
+      historyError={history.error}
+      linkedError={linkedExecution.error}
+      linkedId={initialExecutionId}
+    />
   ) : undefined;
 
   const lanePanels: Record<LanePanelId, ReactNode> = {
@@ -333,33 +311,17 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
       </div>
     ),
     tabdetails: (
-      <details className="panel lane-details">
-        <summary>▤ Tab details</summary>
-        <div className="kv"><span>Progress</span><span>{done}/{tasks.length} tasks done</span></div>
-        <div className="kv"><span>Now</span><span>{currentTask ? taskLabel(currentTask) : '—'}</span></div>
-        <div className="kv"><span>Model</span><span>{currentModel?.identifier ?? '—'}</span></div>
-        {selectedExecution?.opencodeSessionId ? (
-          <div className="kv"><span>OpenCode session</span><span title="Continue this exact session in a terminal tab">{selectedExecution.opencodeSessionId}</span></div>
-        ) : null}
-        <div className="kv">
-          <span>Branch</span>
-          <span title={git.data?.dirtyFiles.join('\n') || undefined}>{git.data ? `${git.data.branch ?? '(detached)'} · ${git.data.dirty ? `${git.data.dirtyFiles.length} dirty files` : 'clean'}` : '—'}</span>
-        </div>
-        {git.error ? <div className="kv"><span>Git status error</span><span className="error">{git.error}</span></div> : null}
-        <div className="kv">
-          <span>Last commit</span>
-          <span>{git.data?.head.shortSha ? `${git.data.head.shortSha} ${git.data.head.subject ?? ''}` : '—'}</span>
-        </div>
-        <div className="kv">
-          <span>Tests</span>
-          <span>{verification ? `${verification.status} · ${formatTime(verification.endedAt ?? verification.startedAt)}` : 'no run yet'}</span>
-        </div>
-        {project.lastError ? <div className="kv"><span>Last error</span><span className="error">{project.lastError}</span></div> : null}
-        <div className="kv"><span>Language</span><span>{project.language ?? 'unknown'} · {project.packageManager ?? 'no pkg mgr'}</span></div>
-        <div className="kv"><span>Repository</span><span title={project.repoPath}>{project.repoPath}</span></div>
-        <div className="kv"><span>Created</span><span>{formatTime(project.createdAt)}</span></div>
-        <div className="kv"><span>Updated</span><span>{formatTime(project.updatedAt)}</span></div>
-      </details>
+      <TabDetailsPanel
+        project={project}
+        git={git.data}
+        gitError={git.error}
+        verification={verification}
+        done={done}
+        total={tasks.length}
+        currentTask={currentTask}
+        modelIdentifier={currentModel?.identifier}
+        sessionId={selectedExecution?.opencodeSessionId}
+      />
     ),
     settings: (
       <details className="settings-details">

@@ -2,16 +2,14 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { createRepo, loadModules, testDbPath } from './harness';
+import { createRepo, loadModules, testDbPath, registerRepo } from './harness';
 
 process.env.DB_PATH = testDbPath();
 
 describe('prompt jobs', () => {
   it('seeds built-in jobs idempotently', async () => {
     const harness = await loadModules();
-    const project = harness.projects.registerProject({
-      repoPath: createRepo({ 'README.md': '# Empty\n' }),
-    });
+    const project = registerRepo(harness, { 'README.md': '# Empty\n' });
 
     // Registration itself seeds the built-ins (no editor screen);
     // an explicit re-seed is then a no-op.
@@ -41,9 +39,7 @@ describe('prompt jobs', () => {
 
   it('syncs seed-named prompt/description from config on re-seed', async () => {
     const harness = await loadModules();
-    const project = harness.projects.registerProject({
-      repoPath: createRepo({ 'README.md': '# Empty\n' }),
-    });
+    const project = registerRepo(harness, { 'README.md': '# Empty\n' });
     const jobs = harness.methods.callMethod('promptJob.list', {
       projectId: project.id,
     }) as Array<{ id: string; name: string }>;
@@ -82,9 +78,7 @@ describe('prompt jobs', () => {
 
   it('runs a job queued times with an optional plan file', async () => {
     const harness = await loadModules();
-    const project = harness.projects.registerProject({
-      repoPath: createRepo({ 'TODO.md': '# Plan\n- [ ] work\n' }),
-    });
+    const project = registerRepo(harness, { 'TODO.md': '# Plan\n- [ ] work\n' });
     const job = harness.methods.callMethod('promptJob.create', {
       projectId: project.id,
       name: 'Refactor',
@@ -114,9 +108,7 @@ describe('prompt jobs', () => {
 
   it('previews prompts and reports unknown variables', async () => {
     const harness = await loadModules();
-    const project = harness.projects.registerProject({
-      repoPath: createRepo({ 'TODO.md': '# Plan\n- [ ] work\n' }),
-    });
+    const project = registerRepo(harness, { 'TODO.md': '# Plan\n- [ ] work\n' });
 
     const result = harness.methods.callMethod('prompt.preview', {
       projectId: project.id,
@@ -132,9 +124,7 @@ describe('prompt jobs', () => {
 
   it('retry resets the counters that blocked a task', async () => {
     const harness = await loadModules();
-    const project = harness.projects.registerProject({
-      repoPath: createRepo({ 'TODO.md': '# Plan\n- [ ] work\n' }),
-    });
+    const project = registerRepo(harness, { 'TODO.md': '# Plan\n- [ ] work\n' });
     const task = harness.methods.callMethod('task.create', {
       projectId: project.id,
       path: 'TODO.md',
@@ -158,9 +148,7 @@ describe('prompt jobs', () => {
 
   it('prefers a prompt job model over queue order', async () => {
     const harness = await loadModules();
-    const project = harness.projects.registerProject({
-      repoPath: createRepo({ 'README.md': '# Empty\n' }),
-    });
+    const project = registerRepo(harness, { 'README.md': '# Empty\n' });
     const { addModel, addProvider } = await import('../apps/backend/src/models/service');
     const { selector } = await import('../apps/backend/src/models/selector');
     const provider = addProvider({ name: 'preferred-provider', maxConcurrency: 2 }) as { id: string };
@@ -177,9 +165,7 @@ describe('prompt jobs', () => {
 
   it('queues a one-off prompt with snapshot text', async () => {
     const harness = await loadModules();
-    const project = harness.projects.registerProject({
-      repoPath: createRepo({ 'TODO.md': '# Plan\n- [ ] work\n' }),
-    });
+    const project = registerRepo(harness, { 'TODO.md': '# Plan\n- [ ] work\n' });
 
     const created = harness.methods.callMethod('task.createPrompt', {
       projectId: project.id,
@@ -234,9 +220,7 @@ describe('prompt jobs', () => {
 
   it('queues a front one-off prompt ahead of pending work', async () => {
     const harness = await loadModules();
-    const project = harness.projects.registerProject({
-      repoPath: createRepo({ 'TODO.md': '# Plan\n- [ ] work\n' }),
-    });
+    const project = registerRepo(harness, { 'TODO.md': '# Plan\n- [ ] work\n' });
     const queued = harness.methods.callMethod('task.create', {
       projectId: project.id, path: 'TODO.md',
     }) as { id: string; queuePosition: number };

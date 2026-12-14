@@ -6,9 +6,7 @@ import { describe, expect, it } from 'vitest';
 import type {
   AdapterRunOptions, AdapterRunResult,
 } from '../apps/backend/src/executions/adapter';
-import {
-  completionAdapter, createRepo, enqueue, loadModules, testDbPath, waitFor,
-} from './harness';
+import {completionAdapter, enqueue, loadModules, testDbPath, waitFor, registerRepo} from './harness';
 
 process.env.DB_PATH = testDbPath();
 
@@ -49,10 +47,7 @@ describe('review stage', () => {
     const prompts: string[] = [];
     harness.setAdapter(reviewAdapter(prompts, 2));
 
-    const project = harness.projects.registerProject({
-      repoPath: createRepo({ 'TODO.md': '# Task\n- [ ] do\n' }),
-      config: { reviewPolicy: 'always', maxReviews: 3, verificationPolicy: 'none' },
-    });
+    const project = registerRepo(harness, { 'TODO.md': '# Task\n- [ ] do\n' }, { reviewPolicy: 'always', maxReviews: 3, verificationPolicy: 'none' });
     enqueue(harness, project.id, ['TODO.md']);
 
     const finished = await driveToState(harness, project.id, 'finished');
@@ -72,10 +67,7 @@ describe('review stage', () => {
     const harness = await loadModules();
     harness.setAdapter(reviewAdapter([], 99));
 
-    const project = harness.projects.registerProject({
-      repoPath: createRepo({ 'TODO.md': '# Task\n- [ ] do\n' }),
-      config: { reviewPolicy: 'always', maxReviews: 1, verificationPolicy: 'none' },
-    });
+    const project = registerRepo(harness, { 'TODO.md': '# Task\n- [ ] do\n' }, { reviewPolicy: 'always', maxReviews: 1, verificationPolicy: 'none' });
     enqueue(harness, project.id, ['TODO.md']);
 
     const blocked = await driveToState(harness, project.id, 'blocked');
@@ -99,10 +91,7 @@ describe('review stage', () => {
       },
     });
 
-    const project = harness.projects.registerProject({
-      repoPath: createRepo({ 'TODO.md': '# Task\n- [ ] do\n' }),
-      config: { reviewPolicy: 'always', maxReviews: 2, verificationPolicy: 'none' },
-    });
+    const project = registerRepo(harness, { 'TODO.md': '# Task\n- [ ] do\n' }, { reviewPolicy: 'always', maxReviews: 2, verificationPolicy: 'none' });
     enqueue(harness, project.id, ['TODO.md']);
 
     const blocked = await driveToState(harness, project.id, 'blocked');
@@ -131,14 +120,7 @@ describe('git policies', () => {
       },
     });
 
-    const project = harness.projects.registerProject({
-      repoPath: createRepo({ 'package.json': '{}', 'TODO.md': '# Task\n- [ ] do\n' }),
-      config: {
-        gitPolicy: 'factory_managed',
-        verificationPolicy: 'required',
-        verificationRequiredSuites: ['unit'],
-      },
-    });
+    const project = registerRepo(harness, { 'package.json': '{}', 'TODO.md': '# Task\n- [ ] do\n' }, { gitPolicy: 'factory_managed', verificationPolicy: 'required', verificationRequiredSuites: ['unit'], });
     enqueue(harness, project.id, ['TODO.md']);
     const loaded = harness.db.select().from(harness.schema.projects)
       .where(eq(harness.schema.projects.id, project.id))
@@ -169,10 +151,7 @@ describe('git policies', () => {
     const harness = await loadModules();
     harness.setAdapter(completionAdapter());
 
-    const project = harness.projects.registerProject({
-      repoPath: createRepo({ 'TODO.md': '# Task\n- [ ] do\n' }),
-      config: { gitPolicy: 'human_approval', verificationPolicy: 'none' },
-    });
+    const project = registerRepo(harness, { 'TODO.md': '# Task\n- [ ] do\n' }, { gitPolicy: 'human_approval', verificationPolicy: 'none' });
     enqueue(harness, project.id, ['TODO.md']);
 
     const blocked = await driveToState(harness, project.id, 'blocked');
@@ -214,10 +193,7 @@ describe('maintenance on idle', () => {
       },
     });
 
-    const project = harness.projects.registerProject({
-      repoPath: createRepo({ 'README.md': '# Empty\n' }),
-      config: { gitPolicy: 'factory_managed' },
-    });
+    const project = registerRepo(harness, { 'README.md': '# Empty\n' }, { gitPolicy: 'factory_managed' });
     const { createMaintenance } = await import('../apps/backend/src/maintenance/service');
     createMaintenance({
       projectId: project.id,
@@ -248,9 +224,7 @@ describe('maintenance on idle', () => {
   it('runs pending work in queue order, not by kind', async () => {
     const harness = await loadModules();
     const { db, schema: t, handlers } = harness;
-    const projectId = harness.projects.registerProject({
-      repoPath: createRepo({ 'README.md': '# Empty\n' }),
-    }).id;
+    const projectId = registerRepo(harness, { 'README.md': '# Empty\n' }).id;
     const { createMaintenance } = await import('../apps/backend/src/maintenance/service');
     const { createTask, reorderTasks } = await import('../apps/backend/src/tasks/service');
     createMaintenance({

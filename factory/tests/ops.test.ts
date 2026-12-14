@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import type { BackupInfo, EventRecord, Model, Provider } from '@factory/shared';
-import { createRepo, loadModules, testDbPath } from './harness';
+import {loadModules, testDbPath, registerRepo} from './harness';
 
 process.env.DB_PATH = testDbPath();
 process.env.BACKUP_DIR = mkdtempSync(join(tmpdir(), 'factory-backups-'));
@@ -17,12 +17,8 @@ process.env.MAX_LOG_MB_PER_PROJECT = '1';
 describe('activity history', () => {
   it('filters events by project, level, type, and search', async () => {
     const harness = await loadModules();
-    const first = harness.projects.registerProject({
-      repoPath: createRepo({ 'TODO.md': '# A\n- [ ] one\n' }),
-    });
-    const second = harness.projects.registerProject({
-      repoPath: createRepo({ 'TODO.md': '# B\n- [ ] two\n' }),
-    });
+    const first = registerRepo(harness, { 'TODO.md': '# A\n- [ ] one\n' });
+    const second = registerRepo(harness, { 'TODO.md': '# B\n- [ ] two\n' });
 
     harness.eventLog.append({
       type: 'task.started',
@@ -75,9 +71,7 @@ describe('activity history', () => {
 describe('bulk task add', () => {
   it('adds new tasks, skips known paths, and keeps queue positions', async () => {
     const harness = await loadModules();
-    const project = harness.projects.registerProject({
-      repoPath: createRepo({ 'README.md': '# Queue\n' }),
-    });
+    const project = registerRepo(harness, { 'README.md': '# Queue\n' });
     harness.methods.callMethod('task.create', {
       projectId: project.id,
       path: 'TODO-a.md',
@@ -222,9 +216,7 @@ describe('instance lock and model lifecycle', () => {
     const harness = await loadModules();
     const { db, schema: t } = harness;
     const { eq } = await import('drizzle-orm');
-    const project = harness.projects.registerProject({
-      repoPath: createRepo({ 'TODO.md': '# Task\n- [ ] do\n' }),
-    });
+    const project = registerRepo(harness, { 'TODO.md': '# Task\n- [ ] do\n' });
     const model = db.select().from(t.models).get()!;
     db.insert(t.executions).values({
       id: 'exec-model-history',

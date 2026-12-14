@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { mergeProjectConfig, type ProjectConfig } from '@factory/shared';
 import { factoryRoot } from '../config';
 import { db } from '../db/client';
+import { requireProject } from '../db/queries';
 import * as t from '../db/schema';
 import { AppError } from '../errors';
 import {
@@ -56,9 +57,7 @@ export function listProjects() {
 }
 
 export function getProject(id: string) {
-  const project = db.select().from(t.projects).where(eq(t.projects.id, id)).get();
-  if (!project) throw new AppError(404, 'project not found', 'not_found');
-  return project;
+  return requireProject(id);
 }
 
 const TOMBSTONE_KEY = 'unregisteredRepos';

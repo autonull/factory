@@ -381,3 +381,19 @@ warns in preflight), `HOST=127.0.0.1` pins loopback.
   models-bulk 9/9, stale 11/11, laneoff 7/7 (first attempt crashed
   the Chromium tab under host memory pressure from unrelated
   computronium workers; clean pass on retry). P0/P2 unchanged.
+- 2026-12-14 (refactor sweep 3): tests gain `registerRepo(harness,
+  files, config?)` in `tests/harness.ts`; 38 inline-createRepo
+  registrations migrated (7 files, −89 net lines, unused
+  `createRepo` imports dropped). Backend: tasks service uses
+  `requireProject` for its three existence guards,
+  `projects/service.getProject` delegates to it, and delete/skip
+  share a `clearProjectCurrent` helper (retry keeps its distinct
+  blocked/error variant). Dashboard: `ExecutionPicker` and
+  `TabDetailsPanel` extracted from ProjectPage into `lane/panels.tsx`
+  (GitStatus type moved with them; ProjectPage 504→466). Realtime
+  client and executions service were surveyed and deliberately left
+  cohesive-unsplit. G0: 101 tests, toy/pilot exit 0 (23 named
+  checks), tsc ×2 clean; live p1batch 14/14 + laneoff 7/7 +
+  glance2 9/9 (one p1batch attempt timed out a waitForFunction
+  under the same host memory pressure; clean pass on retry).
+  P0/P2 unchanged.

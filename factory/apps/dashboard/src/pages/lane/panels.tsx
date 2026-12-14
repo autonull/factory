@@ -1,5 +1,5 @@
-import type { Snapshot } from '@factory/shared';
-import { Badge, ErrorNote, formatTime, statusTone } from '../../lib';
+import type { Execution, Project, Snapshot, Task } from '@factory/shared';
+import { Badge, ErrorNote, formatTime, statusTone, taskLabel } from '../../lib';
 
 type Verification = NonNullable<Snapshot['latestVerificationByProject'][string]>;
 
@@ -125,6 +125,108 @@ export function VerificationPanel({
           )}
         </div>
       ) : <div className="empty">No verification has run.</div>}
+    </details>
+  );
+}
+
+export type GitStatus = {
+  branch: string | null;
+  dirty: boolean;
+  dirtyFiles: string[];
+  head: { shortSha: string | null; subject: string | null; committedAt: string | null };
+};
+
+export function ExecutionPicker({
+  executions,
+  selectedId,
+  onSelect,
+  tasks,
+  historyError,
+  linkedError,
+  linkedId,
+}: {
+  executions: Execution[];
+  selectedId?: string;
+  onSelect: (id: string) => void;
+  tasks: Task[];
+  historyError?: string;
+  linkedError?: string;
+  linkedId?: string;
+}) {
+  return (
+    <>
+      <select
+        className="execution-picker"
+        aria-label="Viewing execution"
+        title="Viewing execution"
+        value={selectedId ?? ''}
+        onChange={(event) => onSelect(event.target.value)}
+      >
+        {executions.map((execution) => {
+          const task = tasks.find((candidate) => candidate.id === execution.taskId);
+          return (
+            <option key={execution.id} value={execution.id}>
+              {formatTime(execution.startedAt)} · {task ? taskLabel(task) : execution.template} · {execution.status === 'completed' ? 'done' : execution.status}
+            </option>
+          );
+        })}
+      </select>
+      <ErrorNote when={historyError}>Execution history failed to load: {historyError}</ErrorNote>
+      <ErrorNote when={linkedError && linkedId}>
+        Linked execution could not be loaded ({linkedError}) — showing the current run instead.
+      </ErrorNote>
+    </>
+  );
+}
+
+export function TabDetailsPanel({
+  project,
+  git,
+  gitError,
+  verification,
+  done,
+  total,
+  currentTask,
+  modelIdentifier,
+  sessionId,
+}: {
+  project: Project;
+  git?: GitStatus;
+  gitError?: string;
+  verification?: Verification;
+  done: number;
+  total: number;
+  currentTask?: Task;
+  modelIdentifier?: string;
+  sessionId?: string | null;
+}) {
+  return (
+    <details className="panel lane-details">
+      <summary>▤ Tab details</summary>
+      <div className="kv"><span>Progress</span><span>{done}/{total} tasks done</span></div>
+      <div className="kv"><span>Now</span><span>{currentTask ? taskLabel(currentTask) : '—'}</span></div>
+      <div className="kv"><span>Model</span><span>{modelIdentifier ?? '—'}</span></div>
+      {sessionId ? (
+        <div className="kv"><span>OpenCode session</span><span title="Continue this exact session in a terminal tab">{sessionId}</span></div>
+      ) : null}
+      <div className="kv">
+        <span>Branch</span>
+        <span title={git?.dirtyFiles.join('\n') || undefined}>{git ? `${git.branch ?? '(detached)'} · ${git.dirty ? `${git.dirtyFiles.length} dirty files` : 'clean'}` : '—'}</span>
+      </div>
+      {gitError ? <div className="kv"><span>Git status error</span><span className="error">{gitError}</span></div> : null}
+      <div className="kv">
+        <span>Last commit</span>
+        <span>{git?.head.shortSha ? `${git.head.shortSha} ${git.head.subject ?? ''}` : '—'}</span>
+      </div>
+      <div className="kv">
+        <span>Tests</span>
+        <span>{verification ? `${verification.status} · ${formatTime(verification.endedAt ?? verification.startedAt)}` : 'no run yet'}</span>
+      </div>
+      {project.lastError ? <div className="kv"><span>Last error</span><span className="error">{project.lastError}</span></div> : null}
+      <div className="kv"><span>Language</span><span>{project.language ?? 'unknown'} · {project.packageManager ?? 'no pkg mgr'}</span></div>
+      <div className="kv"><span>Repository</span><span title={project.repoPath}>{project.repoPath}</span></div>
+      <div className="kv"><span>Created</span><span>{formatTime(project.createdAt)}</span></div>
+      <div className="kv"><span>Updated</span><span>{formatTime(project.updatedAt)}</span></div>
     </details>
   );
 }
