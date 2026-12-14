@@ -106,13 +106,18 @@ function connect() {
   socket.onerror = () => socket?.close();
 }
 
+let requestCounter = 0;
+
 export function call<T>(method: string, params: unknown = {}): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     if (!socket || socket.readyState !== WebSocket.OPEN) {
       reject(new Error('websocket is not connected'));
       return;
     }
-    const id = crypto.randomUUID();
+    // crypto.randomUUID is unavailable in non-secure contexts (plain HTTP
+    // on a LAN address); request ids only need local uniqueness.
+    requestCounter += 1;
+    const id = `${Date.now()}-${requestCounter}-${Math.random().toString(36).slice(2)}`;
     const timer = window.setTimeout(() => {
       pending.delete(id);
       reject(new Error(`request timed out: ${method}`));
