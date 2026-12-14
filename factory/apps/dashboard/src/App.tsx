@@ -13,6 +13,11 @@ function formatTime(value: Date | string | null | undefined) {
   return date.toISOString().replace('T', ' ').slice(0, 19);
 }
 
+function formatDurationMs(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
+
 function statusTone(value: string) {
   if (['completed', 'finished', 'healthy', 'available', 'passed', 'connected'].includes(value)) {
     return 'ok';
@@ -348,6 +353,8 @@ function Backups() {
 }
 
 function Overview({ snapshot }: { snapshot: Snapshot }) {
+  const register = useAction();
+  const [repoPath, setRepoPath] = useState('');
   const preflight = useRequest<{
     ok: boolean;
     checks: Array<{ name: string; ok: boolean; critical: boolean; detail: string }>;
@@ -380,6 +387,34 @@ function Overview({ snapshot }: { snapshot: Snapshot }) {
           <ProjectRows snapshot={snapshot} />
         </section>
       )}
+      <details className="panel lane-details register-details">
+        <summary>
+          <span>＋ Register a repository</span>
+          <span className="muted small">path on this machine</span>
+        </summary>
+        <form
+          className="queue-add"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!repoPath.trim()) return;
+            void register.run(() => call('project.register', { repoPath: repoPath.trim() }))
+              .then((ok) => { if (ok) setRepoPath(''); });
+          }}
+        >
+          <input
+            value={repoPath}
+            onChange={(event) => setRepoPath(event.target.value)}
+            placeholder="/home/me/some-repo — the path you open in terminal tabs"
+            aria-label="Repository path"
+          />
+          <button type="submit" className="primary" disabled={register.busy || !repoPath.trim()}>Register</button>
+        </form>
+        {register.error ? <div className="error small">{register.error}</div> : null}
+        <p className="muted small">
+          Portfolio projects sync at startup; use this for any other repo.
+          Re-registering the same path updates its detected info.
+        </p>
+      </details>
       <Interventions items={snapshot.interventions} />
       {preflight.data ? (
         <section className="panel">
@@ -415,14 +450,32 @@ function OutputPanel({
   modelLabel,
   picker,
   follow = false,
+  startedAt,
+  running = false,
+  durationMs,
 }: {
   executionId?: string;
   title?: string;
   modelLabel?: string;
   picker?: ReactNode;
   follow?: boolean;
+  startedAt?: Date | string | null;
+  running?: boolean;
+  durationMs?: number | null;
 }) {
   const preRef = useRef<HTMLPreElement>(null);
+  const [wrap, setWrap] = useState(true);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!running) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [running]);
+  const elapsedLabel = running && startedAt
+    ? `⏱ ${formatDurationMs(now - new Date(startedAt).getTime())}`
+    : durationMs != null
+      ? `⏱ ${formatDurationMs(durationMs)}`
+      : '';
   const output = useFactoryStore((state) => (
     executionId ? state.outputs[executionId] ?? '' : ''
   ));
@@ -453,10 +506,22 @@ function OutputPanel({
         <div className="row">
           <h2 style={{ margin: 0 }}>{title}</h2>
           {modelLabel ? <span className="muted small">{modelLabel}</span> : null}
+          {elapsedLabel ? <span className="muted small elapsed">{elapsedLabel}</span> : null}
         </div>
-        {picker ?? <span className="muted small">{executionId ?? 'no execution'}</span>}
+        <div className="row terminal-tools">
+          <button
+            type="button"
+            className="small-btn"
+            aria-pressed={wrap}
+            title={wrap ? 'Wrapped lines — click for horizontal scroll' : 'Horizontal scroll — click to wrap'}
+            onClick={() => setWrap((value) => !value)}
+          >
+            {wrap ? '↩ wrap' : '↔ scroll'}
+          </button>
+          {picker ?? <span className="muted small">{executionId ?? 'no execution'}</span>}
+        </div>
       </div>
-      <pre ref={preRef} className="output">{output || 'No output yet.'}</pre>
+      <pre ref={preRef} className={`output${wrap ? '' : ' nowrap'}`}>{output || 'No output yet.'}</pre>
     </section>
   );
 }
@@ -537,6 +602,7 @@ function Composer({
             list="composer-plans"
             value={planPath}
             onChange={(event) => setPlanPath(event.target.value)}
+            id="composer-plan"
             placeholder="TODO.md"
             onKeyDown={(event) => { if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') { event.preventDefault(); run(); } }}
           />
@@ -561,6 +627,7 @@ function Composer({
             </label>
           ) : null}
           <textarea
+            id="composer-prompt"
             aria-label="Prompt"
             rows={3}
             value={promptText}
@@ -878,6 +945,9 @@ function ProjectPage({ projectId }: { projectId: string }) {
     terminal: (
       <OutputPanel
         follow={selectedExecution?.status === 'running' || selectedExecution?.status === 'starting'}
+        running={selectedExecution?.status === 'running' || selectedExecution?.status === 'starting'}
+        startedAt={selectedExecution?.startedAt}
+        durationMs={selectedExecution?.durationMs}
         executionId={selectedExecution?.id}
         title={selectedTask ? taskLabel(selectedTask) : 'Terminal'}
         modelLabel={currentModel?.identifier}
@@ -986,6 +1056,9 @@ function ProjectPage({ projectId }: { projectId: string }) {
         <div className="kv"><span>Progress</span><span>{done}/{tasks.length} tasks done</span></div>
         <div className="kv"><span>Now</span><span>{currentTask ? taskLabel(currentTask) : '—'}</span></div>
         <div className="kv"><span>Model</span><span>{currentModel?.identifier ?? '—'}</span></div>
+        {selectedExecution?.opencodeSessionId ? (
+          <div className="kv"><span>OpenCode session</span><span title="Continue this exact session in a terminal tab">{selectedExecution.opencodeSessionId}</span></div>
+        ) : null}
         <div className="kv">
           <span>Branch</span>
           <span>{git.data ? `${git.data.branch ?? '(detached)'} · ${git.data.dirty ? `${git.data.dirtyFiles.length} dirty files` : 'clean'}` : '—'}</span>
@@ -2268,9 +2341,33 @@ export function App() {
   const snapshot = useFactoryStore((state) => state.snapshot);
   const connection = useFactoryStore((state) => state.connection);
   const route = useHashRoute();
+  const [showHelp, setShowHelp] = useState(false);
 
   useEffect(() => {
     realtime.connect();
+  }, []);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { setShowHelp(false); return; }
+      if (event.altKey && /^[1-9]$/.test(event.key)) {
+        const projects = useFactoryStore.getState().snapshot?.projects ?? [];
+        const target = projects[Number(event.key) - 1];
+        if (target) { event.preventDefault(); window.location.hash = `#/projects/${target.id}`; }
+        return;
+      }
+      const el = event.target as HTMLElement | null;
+      const typing = !!el && (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable);
+      if (typing || event.metaKey || event.ctrlKey) return;
+      if (event.key === '/') {
+        const field = document.getElementById('composer-prompt') ?? document.getElementById('composer-plan');
+        if (field) { event.preventDefault(); field.focus(); }
+      } else if (event.key === '?') {
+        setShowHelp((value) => !value);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, []);
 
   const projectMatch = route.match(/^\/projects\/([^/]+)$/);
@@ -2290,8 +2387,28 @@ export function App() {
   }
 
   return (
-    <Shell snapshot={snapshot} connection={connection} route={route}>
-      {page}
-    </Shell>
+    <>
+      <Shell snapshot={snapshot} connection={connection} route={route}>
+        {page}
+      </Shell>
+      {showHelp ? (
+        <div className="help-overlay" role="dialog" aria-label="Keyboard shortcuts" onClick={() => setShowHelp(false)}>
+          <div className="panel help-card" onClick={(event) => event.stopPropagation()}>
+            <div className="spread">
+              <h2 style={{ margin: 0 }}>⌨ Keyboard</h2>
+              <button type="button" aria-label="Close keyboard shortcuts" onClick={() => setShowHelp(false)}>✕</button>
+            </div>
+            <div className="kv"><span><kbd>/</kbd> Focus the composer prompt line</span><span>lane</span></div>
+            <div className="kv"><span><kbd>⌘↵</kbd> Queue run from the composer</span><span>lane</span></div>
+            <div className="kv"><span><kbd>Alt</kbd>+<kbd>1</kbd>…<kbd>9</kbd> Switch lane</span><span>sidebar order</span></div>
+            <div className="kv"><span><kbd>?</kbd> Toggle this help</span><span>anywhere</span></div>
+            <div className="kv"><span><kbd>Esc</kbd> Close this help</span><span>anywhere</span></div>
+            <p className="muted small">
+              Same habits as your terminal tabs: jump to the prompt line, paste, queue — the factory watches the rest.
+            </p>
+          </div>
+        </div>
+      ) : null}
+    </>
   );
 }

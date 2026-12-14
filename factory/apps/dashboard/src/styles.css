@@ -226,6 +226,15 @@ details summary:hover { color: var(--accent); }
 .dock-grip:active { cursor: grabbing; }
 .dock-hint { padding: 0.625rem 1rem; }
 
+.output.nowrap { white-space: pre; }
+.terminal-tools { min-width: 0; }
+.terminal-tools .execution-picker { flex: 1 1 0%; min-width: 0; }
+.elapsed { color: var(--ok); }
+.register-details .queue-add { margin-top: 0.75rem; }
+.help-overlay { position: fixed; inset: 0; background: rgba(4, 6, 8, 0.72); display: grid; place-items: center; z-index: 50; padding: 1rem; }
+.help-card { width: min(26rem, 100%); display: flex; flex-direction: column; gap: 0.5rem; }
+kbd { border: 0.0625rem solid var(--border); border-bottom-width: 0.125rem; border-radius: 0.3rem; padding: 0.05rem 0.4rem; background: var(--panel-2); font-family: inherit; font-size: 0.85em; }
+
 @media (max-width: 40rem) {
   .content { padding-inline: 0.75rem; }
   .panel { padding: 0.875rem; }
