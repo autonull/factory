@@ -1,6 +1,6 @@
 # Software Factory — Plan v4: Terminal-Tab UX Redesign
 
-**Status:** Iteration 3 + quick prompts implemented and verified incl. real-model toy pass (see progress at end of file). Remaining: operator pilot on one real project only. No soak, no real repos touched.
+**Status:** Complete except the operator pilot. Superseded as the active plan by `TODO.factory.3.md` — remaining work, deferred items, and the UI backlog live there. The §6/§7 checkboxes below are stale (never ticked); the Implementation progress sections are authoritative.
 **Continue in a fresh session from this file.** Read `TODO.factory.1.md` progress sections for shipped history.
 **Repo:** `/home/me/bizagent`, factory app in `factory/` (pnpm, Node 26, WS-only control plane).
 
@@ -197,6 +197,8 @@ No schema migration needed (meta is JSON). No new tables.
 
 ## 6. Implementation steps (in order)
 
+> Superseded — all steps completed. See the Implementation progress sections below and `TODO.factory.3.md`.
+
 1. [ ] Commit the `realtime.ts` crypto fix alone.
 2. [ ] Backend §5.3 (ad-hoc prompt tasks) + test. `pnpm exec tsc --noEmit`.
 3. [ ] Dashboard CSS additions (§5.4). Keep classes semantic, reuse `.panel/.stack/.row/.badge`.
@@ -225,6 +227,8 @@ No schema migration needed (meta is JSON). No new tables.
         coherent chunk. **Never run soak. Never touch real repos.**
 
 ## 7. Validation checklist
+
+> Superseded — all validated (tsc, builds, 66 tests, fake + real-model toy, screenshots). See progress sections.
 
 - [ ] `pnpm exec tsc --noEmit` clean.
 - [ ] `pnpm dashboard:build` succeeds.

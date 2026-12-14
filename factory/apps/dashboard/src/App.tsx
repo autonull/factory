@@ -131,7 +131,6 @@ function Shell({
   return (
     <div className="layout">
       <aside className="sidebar">
-        <div className="brand">FACTORY</div>
         <nav className="side-nav">
           <a href="#/" className={route === '/' ? 'active' : ''}>⌂ Overview</a>
           <a href="#/prompts" className={route === '/prompts' ? 'active' : ''}>⌘ Prompts</a>
@@ -377,7 +376,7 @@ function Overview({ snapshot }: { snapshot: Snapshot }) {
             <h2>No projects registered yet</h2>
             <p className="muted">
               Each project is a terminal tab here: open its lane and paste prompts
-              just like in opencode — the factory queues, runs, watches, and logs them for you.
+              just like in opencode — here they queue, run watched, and log for you.
             </p>
           </div>
         </div>
@@ -504,7 +503,7 @@ function OutputPanel({
     <section className="panel output-panel">
       <div className="spread terminal-head">
         <div className="row">
-          <h2 style={{ margin: 0 }}>{title}</h2>
+          <h2 style={{ margin: 0, textTransform: 'none' }}>{title}</h2>
           {modelLabel ? <span className="muted small">{modelLabel}</span> : null}
           {elapsedLabel ? <span className="muted small elapsed">{elapsedLabel}</span> : null}
         </div>
@@ -887,7 +886,7 @@ function ProjectPage({ projectId }: { projectId: string }) {
     void action.run(() => call(method, { id: project!.id, ...params }));
   };
 
-  if (!snapshot) return <div className="empty">Connecting to factory…</div>;
+  if (!snapshot) return <div className="empty">Connecting…</div>;
   if (!project) return <div className="empty">Project not found.</div>;
 
   const done = tasks.filter((task) => task.status === 'completed').length;
@@ -1400,7 +1399,7 @@ function PromptJobs({
             <input
               value={runPlan}
               onChange={(e) => setRunPlan(e.target.value)}
-              placeholder="TODO.factory.1.md"
+              placeholder="TODO.md"
             />
           </label>
           <label>
@@ -1823,8 +1822,8 @@ function Settings({ project }: { project: Project }) {
                   gitPolicy: event.target.value as typeof form.gitPolicy,
                 })}
               >
-                <option value="opencode_managed">Agent commits (factory checks)</option>
-                <option value="factory_managed">Factory commits leftovers</option>
+                <option value="opencode_managed">Agent commits (checked for you)</option>
+                <option value="factory_managed">Auto-commit leftovers</option>
                 <option value="human_approval">Ask me before completing</option>
               </select>
             </label>
@@ -1883,14 +1882,14 @@ function Settings({ project }: { project: Project }) {
       <section className="panel">
         <h2>Unregister</h2>
         <p className="muted small">
-          Remove this project from the factory. Tasks, executions, and history are deleted.
+          Remove this project. Tasks, executions, and history are deleted.
           The repository and its branches are not touched.
         </p>
         <button
           className="danger"
           disabled={action.busy}
           onClick={() => {
-            if (!confirm(`Unregister ${project.name} from the factory?`)) return;
+            if (!confirm(`Unregister ${project.name}?`)) return;
             void action.run(() => call('project.delete', { id: project.id }))
               .then((ok) => {
                 if (ok) window.location.hash = '#/';
@@ -2173,11 +2172,31 @@ function ModelRow({ model, index, ids }: {
 
 function formatPayload(payload: unknown) {
   if (payload == null) return '—';
-  const text = typeof payload === 'string' ? payload : JSON.stringify(payload);
+  if (typeof payload === 'string') {
+    return payload.length > 220 ? `${payload.slice(0, 220)}…` : payload;
+  }
+  if (typeof payload === 'object') {
+    const record = payload as Record<string, unknown>;
+    const str = (key: string) => (typeof record[key] === 'string' ? record[key] : undefined);
+    if (str('chunk')) {
+      const text = str('chunk')!.replace(/\s+/g, ' ').trim();
+      return text.length > 220 ? `${text.slice(0, 220)}…` : text;
+    }
+    if (str('from') && str('to')) return `${str('from')} → ${str('to')}`;
+    if (str('status')) return str('exitCode') !== undefined ? `${str('status')} · exit ${String(record.exitCode)}` : str('status')!;
+    if (str('template') && str('model')) return `${str('template')} · ${str('model')}`;
+    if (str('reason')) return str('reason')!;
+  }
+  const text = JSON.stringify(payload);
   return text.length > 220 ? `${text.slice(0, 220)}…` : text;
 }
 
 function ActivityPage() {
+  const snapshot = useFactoryStore((state) => state.snapshot);
+  const projectNames = useMemo(
+    () => new Map((snapshot?.projects ?? []).map((project) => [project.id, project.name])),
+    [snapshot],
+  );
   const [search, setSearch] = useState('');
   const [level, setLevel] = useState('');
   const [type, setType] = useState('');
@@ -2265,7 +2284,7 @@ function ActivityPage() {
                   <td className="small muted">{formatTime(event.ts)}</td>
                   <td><Badge value={event.level} /></td>
                   <td className="small">{event.type}</td>
-                  <td className="small muted">{event.projectId ?? '—'}</td>
+                  <td className="small">{event.projectId ? projectNames.get(event.projectId) ?? event.projectId : '—'}</td>
                   <td className="small activity-payload">{formatPayload(event.payload)}</td>
                 </tr>
               ))}
@@ -2332,7 +2351,7 @@ function Loading() {
   return (
     <div className="loading">
       <div className="spinner" />
-      <div>Connecting to factory…</div>
+      <div>Connecting…</div>
     </div>
   );
 }
@@ -2404,7 +2423,7 @@ export function App() {
             <div className="kv"><span><kbd>?</kbd> Toggle this help</span><span>anywhere</span></div>
             <div className="kv"><span><kbd>Esc</kbd> Close this help</span><span>anywhere</span></div>
             <p className="muted small">
-              Same habits as your terminal tabs: jump to the prompt line, paste, queue — the factory watches the rest.
+              Same habits as your terminal tabs: jump to the prompt line, paste, queue — and let the queue take it from there.
             </p>
           </div>
         </div>
