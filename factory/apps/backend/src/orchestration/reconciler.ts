@@ -8,7 +8,7 @@ import { systemState } from '../system/state';
 import {
   createIntervention, onAdvancing, onChecking, onCommitting, onExecuting, onIdle,
   onPreparing, onReviewing, onSelecting, onVerifying, setTaskStatus,
-} from './handlers';
+} from './handlers/index';
 import { ALLOWED, transition } from './transitions';
 
 type Handler = (project: NonNullable<ReturnType<typeof loadProject>>) => Promise<unknown>;

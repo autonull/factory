@@ -46,6 +46,11 @@ WS-only control plane, React dashboard, plain CSS, ~15.3k LOC).
   Wart fixed from the measurement: coalesce now keeps head+tail so a >1MB
   burst no longer eats the live stream tail (`events/coalesce.ts` +
   `tests/coalesce.test.ts`). Detail under B9 in §6.
+- **§4 simplification done early 2026-12-14:** `handlers.ts` (603 lines)
+  split verbatim by phase into `orchestration/handlers/{prepare,execute,
+  check,verify,commit,shared,index}.ts` (largest now 173 lines; barrel
+  preserves the public API; dead `ws/commands.ts` deleted, zero refs).
+  No behaviour change: `tsc` clean, 88/88 tests, toy 17/17, pilot 23/23.
 - Proven end-to-end on disposable data: verification-gated
   `factory_managed` commits, provider failover + cooldowns, Lane
   Stop/Resume on the same task, dirty-tree interventions
@@ -205,6 +210,11 @@ is queued non-interactive runs).
 - **`handlers.ts` (599 lines)** is the largest module; split by phase
   (prepare/execute/check/verify/commit/advance) opportunistically
   when next touched. Internal only, test-covered. Optional.
+  **DONE 2026-12-14:** verbatim split into `orchestration/handlers/`
+  (`prepare`, `execute`, `check`, `verify`, `commit`, `shared`, barrel
+  `index`), public API unchanged via explicit barrel exports; all 23
+  function chunks verified byte-identical to the monolith. Dead
+  `ws/commands.ts` (83 lines, zero references) deleted in the same pass.
 
 ## 5. Dependency evaluation (summary of §4)
 

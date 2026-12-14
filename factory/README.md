@@ -302,7 +302,7 @@ the server runs; stop first (see Data and logs).
 ## Architecture
 
 - `apps/backend/src/db` — 10-table schema, migrations, queries.
-- `apps/backend/src/orchestration` — transition table, reconciler, handlers, completion detection.
+- `apps/backend/src/orchestration` — transition table, reconciler, phase handlers (`handlers/`), completion detection.
 - `apps/backend/src/executions` — OpenCode CLI adapter, execution service, read side.
 - `apps/backend/src/ws` — hub, hello/replay, subscriptions, request methods.
 - `apps/backend/src/projects` — registration, inspection, controls.

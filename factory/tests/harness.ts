@@ -14,7 +14,7 @@ export async function loadModules() {
   const { db } = await import('../apps/backend/src/db/client');
   const schema = await import('../apps/backend/src/db/schema');
   const { runMigrations } = await import('../apps/backend/src/db/migrate');
-  const handlers = await import('../apps/backend/src/orchestration/handlers');
+  const handlers = await import('../apps/backend/src/orchestration/handlers/index');
   const { recover } = await import('../apps/backend/src/system/recovery');
   const { setAdapter } = await import('../apps/backend/src/executions/service');
   const { eventLog, setBroadcaster } = await import('../apps/backend/src/events/log');
