@@ -15,7 +15,7 @@ WS-only control plane, React dashboard, plain CSS, ~15.3k LOC).
 
 ## Current state (2026-12-14)
 
-- Milestones A–E + passes #1–#6 shipped. **85 tests passing**,
+- Milestones A–E + passes #1–#6 shipped. **86 tests passing**,
   `tsc` clean (backend + dashboard + scripts), `factory:toy` green,
   `factory:pilot` green (23 checks, 2026-12-14), live-browser checks green.
 - **Stage A shipped 2026-12-14:** B3+B7 pilot install kit (`factory/run.sh`
@@ -31,6 +31,14 @@ WS-only control plane, React dashboard, plain CSS, ~15.3k LOC).
   untouched): SDK 1.19.6 ↔ CLI v2.5.1 `serve` mismatched on prompt shape,
   health, wait, and server-manager stdout parsing; manual-spawn v2 `/api`
   works raw. Verdict: keep CLI adapter per R1. Detail under B5 in §6.
+- **B4 verified early 2026-12-14 (toy browser drive, 11/11):** all four
+  composer `startHint` branches + runnable control + blocked note + paused
+  banner render correctly. Bug found & fixed: `system.pause` emitted no
+  event, so other dashboards kept a stale paused flag until reload — now
+  `system.paused`/`system.resumed` events append (`ws/methods.ts`, regression
+  test in `tests/ws.test.ts`; suite 86 green, toy 17/17, pilot 23/23).
+  Known minor: rapid cross-client mutations can leave a transient stale
+  snapshot until the next event (hint asserts were against settled state).
 - Proven end-to-end on disposable data: verification-gated
   `factory_managed` commits, provider failover + cooldowns, Lane
   Stop/Resume on the same task, dirty-tree interventions
@@ -77,7 +85,7 @@ support. **Gap** = work still needed before/at cutover.
 | 5 | Queue plan / prompt | Composer (plan / prompt-job / custom), quick prompts, drag-reorder | None known; custom-prompt queue notice is state-aware (pass #6). |
 | 6 | Watch a run | Live terminal, pin/↓live verified mid-stream | Real-model output pace untested (pilot G2/G3). |
 | 7 | Stop / pause / resume | Lane Stop halts + pauses; Resume continues same task (rehearsed) | None known. |
-| 8 | Blocked lane | Intervention explains cause; Resolve requeues, Dismiss abandons, Retry revives | Paused/blocked hint wording code-reviewed, not yet browser-verified (B4). |
+| 8 | Blocked lane | Intervention explains cause; Resolve requeues, Dismiss abandons, Retry revives | Resolved 2026-12-14: browser-verified on toy (11/11); `system.pause` live-refresh bug found & fixed (see B4). |
 | 9 | Verification fails | Required gate blocks with suite detail; advisory continues | Operator fixing code by hand mid-block: manual edits are fine while blocked/paused — document in runbook (B1). |
 | 10 | Provider outage | Classified, model cooldown 2–10 min, failover to next provider | Cooldown visibility on Models page is adequate; no action needed. |
 | 11 | Server restart / crash / power loss | Recovery tested incl. SIGKILL mid-run; orphan agents killed or lane blocked for a human | Backup-before-crash is the only loss window (WAL). B2 restore drill script. |
@@ -227,7 +235,8 @@ and the pilot itself needs only a small install kit. Revised flow:
   pause, gate sheet expanded into the full runbook from pilot notes.
   B5 compat check pulled forward and done 2026-12-14 (verdict: keep CLI;
   see B5) — remaining B5 evidence (mid-run abort/events/permissions on
-  real work) still G4-gated.
+  real work) still G4-gated. B4 likewise pulled forward and DONE on toy
+  2026-12-14 (see B4) — G4 real-pause confirmation now optional.
 - **Stage D — Post-G4:** B9 as measured need dictates.
 
 - **B1 Gate sheet (minimal, Stage A) + runbook (Stage C):** for the
@@ -267,6 +276,16 @@ and the pilot itself needs only a small install kit. Revised flow:
   first real pause/block during G4 instead of a dedicated CDP
   session now. The wording is code-reviewed; if daily driving never
   pauses a lane, verify manually then. Loose asserts only.
+  DONE early 2026-12-14 (toy-only browser drive, operator-directed
+  "Continue"; scratch script `/tmp/opencode/b4-verify/verify.mjs`): all
+  four hints + control + blocked note passed 11/11 in Chromium. Real bug
+  found: `system.pause` appended no event, so the paused banner/flags in
+  other dashboards stayed stale until reload. Fixed by appending
+  `system.paused`/`system.resumed` events in `ws/methods.ts` (+ regression
+  test, `tests/ws.test.ts`; suite 86/86). Caveat: under rapid cross-client
+  mutations the store can sit transiently stale until the next event —
+  asserts ran against settled state; real-pause confirmation during G4
+  still welcome but no longer blocking.
 - **B5 opencode SDK spike (Stage C, toy-only, timeboxed):** moved
   off the pilot’s critical path — the CLI adapter is proven, so the
   pilot flies on it; the spike runs during G4 when real failure

@@ -76,10 +76,15 @@ const methods: Record<string, Handler> = {
   ),
   'system.pause': () => {
     systemState.pause();
+    // Append an event so other connected dashboards refresh: the realtime
+    // client refetches its snapshot on events, and pause otherwise emits
+    // nothing (verified live in the B4 browser check — banner needed a reload).
+    eventLog.append({ type: 'system.paused', payload: { paused: true } });
     return systemState.snapshot();
   },
   'system.resume': () => {
     systemState.resume();
+    eventLog.append({ type: 'system.resumed', payload: { paused: false } });
     kick();
     return systemState.snapshot();
   },

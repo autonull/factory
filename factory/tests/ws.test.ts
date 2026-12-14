@@ -61,6 +61,23 @@ describe('websocket control plane', () => {
     await app.close();
   }, 15_000);
 
+  it('emits system.paused/system.resumed events so other dashboards refresh', async () => {
+    const harness = await loadModules();
+    const broadcast: WsServerMessage[] = [];
+    harness.setBroadcaster((message) => broadcast.push(message));
+
+    const paused = await harness.methods.callMethod('system.pause', {}) as { paused: boolean };
+    expect(paused.paused).toBe(true);
+    const resumed = await harness.methods.callMethod('system.resume', {}) as { paused: boolean };
+    expect(resumed.paused).toBe(false);
+
+    const types = broadcast
+      .filter((entry) => entry.kind === 'event')
+      .map((entry) => entry.type);
+    expect(types).toContain('system.paused');
+    expect(types).toContain('system.resumed');
+  }, 15_000);
+
   it('survives a malformed hello instead of crashing the server', async () => {
     const harness = await loadModules();
     const app = await harness.buildServer();
