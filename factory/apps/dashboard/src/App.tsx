@@ -1077,14 +1077,47 @@ function ActivityPage() {
   const [search, setSearch] = useState('');
   const [level, setLevel] = useState('');
   const [type, setType] = useState('');
+  const [older, setOlder] = useState<EventRecord[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [exhausted, setExhausted] = useState(false);
+  const [loadError, setLoadError] = useState<string>();
   const deferred = useDeferredValue(search.trim());
-  const request = useRequest<EventRecord[]>('event.list', {
+  const filters = useMemo(() => ({
     ...(deferred ? { search: deferred } : {}),
     ...(level ? { level } : {}),
     ...(type.trim() ? { type: type.trim() } : {}),
+  }), [deferred, level, type]);
+  const request = useRequest<EventRecord[]>('event.list', {
+    ...filters,
     limit: 200,
   });
-  const events = request.data ?? [];
+  const events = [...(request.data ?? []), ...older];
+
+  useEffect(() => {
+    setOlder([]);
+    setExhausted(false);
+    setLoadError(undefined);
+  }, [filters]);
+
+  const loadOlder = async () => {
+    const last = events.at(-1);
+    if (!last || loading) return;
+    setLoading(true);
+    setLoadError(undefined);
+    try {
+      const page = await call<EventRecord[]>('event.list', {
+        ...filters,
+        before: last.id,
+        limit: 200,
+      });
+      setOlder((current) => [...current, ...page]);
+      if (page.length < 200) setExhausted(true);
+    } catch (failure) {
+      setLoadError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="stack">
@@ -1135,6 +1168,19 @@ function ActivityPage() {
             </tbody>
           </table>
         )}
+        {loadError ? <div className="error small">{loadError}</div> : null}
+        {events.length > 0 ? (
+          <div className="queue-add">
+            {exhausted ? (
+              <span className="muted small">{events.length} loaded; end of history.</span>
+            ) : (
+              <button onClick={() => void loadOlder()} disabled={loading}>
+                {loading ? 'Loading…' : 'Load older'}
+              </button>
+            )}
+            <span className="muted small">{events.length} loaded</span>
+          </div>
+        ) : null}
       </section>
     </div>
   );

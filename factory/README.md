@@ -113,6 +113,7 @@ See `.env.example`. Important values:
 | `DB_PATH` | `./data/factory.db` | SQLite database |
 | `BACKUP_DIR` | `./data/backups` | SQLite backup directory |
 | `BACKUP_KEEP` | `7` | Number of backups to keep |
+| `BACKUP_INTERVAL_HOURS` | `24` | Scheduled backup interval; `0` disables it |
 | `OPENCODE_BIN` | `opencode` | CLI executable |
 | `PROMPT_MODE` | `argv` | `argv` or `stdin` prompt delivery |
 | `FACTORY_MODELS` | `kilo/~deepseek/deepseek-v4-flash-latest` | Comma-separated seeded models |
@@ -164,11 +165,11 @@ Milestones A (walking skeleton), B (reliability), C (verification), D (review/ma
 - Hardening: retention prune, WS drop/close limits, settings tab, model discovery, optional `FACTORY_TOKEN` auth.
 - Safety: starts paused, preflight report, one execution at a time, clean-tree and default-branch guards, destructive git shim.
 - Overnight simulation: todos, failover, restart, maintenance, no leaked slots.
-- Operations: activity history and search, online SQLite backups with retention, bulk task add, project unregister, provider management, log pruning, human commit approval, isolation preflight, egress allowlist proxy, wall-clock soak with invariant checks.
+- Operations: activity history and search with cursor paging, scheduled SQLite backups with retention, bulk task add, project unregister, provider management, log pruning, human commit approval, isolation preflight, egress allowlist proxy, wall-clock soak with invariant checks.
 - Dashboard: Overview with Preflight and Backups, Activity, Project (queue/executions/commits/verification/settings, live output), Models.
 - Tests: 52 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`, `auth`, `overnight`, `portfolio`, `safety`, `ops`, `egress`).
 
-Deferred: multi-hour soak validation, delta snapshot patches.
+Deferred: multi-hour soak validation, delta snapshot patches, off-machine backups and restore.
 
 ## Tests
 

@@ -25,6 +25,27 @@ export function listBackups(): BackupInfo[] {
     .sort((left, right) => right.createdAt - left.createdAt);
 }
 
+let timer: NodeJS.Timeout | undefined;
+
+export function startBackups() {
+  if (timer || env.BACKUP_INTERVAL_HOURS <= 0) return;
+  timer = setInterval(() => {
+    void createBackup().catch((error) => {
+      eventLog.append({
+        type: 'system.backup.failed',
+        level: 'error',
+        payload: { error: error instanceof Error ? error.message : String(error) },
+      });
+    });
+  }, env.BACKUP_INTERVAL_HOURS * 60 * 60 * 1000);
+  timer.unref();
+}
+
+export function stopBackups() {
+  if (timer) clearInterval(timer);
+  timer = undefined;
+}
+
 export async function createBackup(now = new Date()) {
   const stamp = now.toISOString().replace(/[:.]/g, '-');
   const name = `factory-${stamp}.db`;

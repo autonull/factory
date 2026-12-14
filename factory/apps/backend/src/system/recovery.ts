@@ -7,6 +7,7 @@ import { selector } from '../models/selector';
 import { seedModels } from '../models/seed';
 import { reconciler } from '../orchestration/reconciler';
 import { systemState } from './state';
+import { stopBackups } from './backup';
 
 function killOrphan(pid: number | null) {
   if (!pid) return;
@@ -78,6 +79,7 @@ export function recover() {
 export function shutdown(signal: string) {
   systemState.stop();
   reconciler.stop();
+  stopBackups();
   flushAllOutput();
   executions.stopAll(signal);
   const running = db.select().from(t.executions)

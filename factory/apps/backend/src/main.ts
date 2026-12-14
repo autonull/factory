@@ -12,6 +12,7 @@ import { setBroadcaster } from './events/log';
 import { reconciler } from './orchestration/reconciler';
 import { syncPortfolioProjects } from './projects/portfolio';
 import { recover, shutdown } from './system/recovery';
+import { startBackups } from './system/backup';
 import { runPreflight } from './system/preflight';
 import { startRetention } from './system/retention';
 import { systemState } from './system/state';
@@ -76,6 +77,7 @@ export async function start() {
   startHeartbeat();
   systemState.start(!preflight.ok);
   startRetention();
+  startBackups();
   reconciler.start();
 
   const app = await buildServer();

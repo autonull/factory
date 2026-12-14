@@ -39,6 +39,18 @@ describe('activity history', () => {
     const all = harness.methods.callMethod('event.list', { limit: 10 }) as EventRecord[];
     expect(all.map((event) => event.type)).toEqual(['execution.failed', 'task.started']);
 
+    const older = harness.methods.callMethod('event.list', {
+      limit: 10,
+      before: all[0]!.id,
+    }) as EventRecord[];
+    expect(older.map((event) => event.type)).toEqual(['task.started']);
+
+    const newer = harness.methods.callMethod('event.list', {
+      limit: 10,
+      after: all[1]!.id,
+    }) as EventRecord[];
+    expect(newer.map((event) => event.type)).toEqual(['execution.failed']);
+
     const errors = harness.methods.callMethod('event.list', { level: 'error' }) as EventRecord[];
     expect(errors.map((event) => event.type)).toEqual(['execution.failed']);
 

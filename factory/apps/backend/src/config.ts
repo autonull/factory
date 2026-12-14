@@ -14,6 +14,7 @@ const envSchema = z.object({
   DB_PATH: z.string().default('./data/factory.db'),
   BACKUP_DIR: z.string().default('./data/backups'),
   BACKUP_KEEP: z.coerce.number().int().positive().default(7),
+  BACKUP_INTERVAL_HOURS: z.coerce.number().int().nonnegative().default(24),
   OPENCODE_BIN: z.string().default('opencode'),
   PROMPT_MODE: z.enum(['argv', 'stdin']).default('argv'),
   FACTORY_MODELS: z.string().default('kilo/~deepseek/deepseek-v4-flash-latest'),

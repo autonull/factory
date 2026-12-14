@@ -181,6 +181,15 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 
 **Tests:** 52 passing.
 
+### Operational — Activity paging and scheduled backups (2026-12-13)
+
+- [x] Activity **Load older** uses the `event.list.before` cursor and resets on filter changes.
+- [x] `BACKUP_INTERVAL_HOURS` schedules SQLite backups; `0` disables the timer.
+- [x] Backup failures append `system.backup.failed`; shutdown clears the timer.
+- [ ] Off-machine backup copies and a restore command remain.
+
+**Tests:** 52 passing.
+
 **Deviations (intentional, documented):**
 
 | Area | Plan | Current | Follow-up |
@@ -198,8 +207,8 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 | Overnight validation | wall-clock run | accelerated multi-task test covers failover, restart, maintenance | Run a multi-hour process when deploying |
 | Project registration | dashboard form + WS | startup sync from `projects/`, archived skipped; WS method remains | Add per-project config overrides if needed |
 | Queue population | scan and enqueue all TODO files | empty at start; candidates shown; manual add and **Add all** | Bulk import from external manifests if needed |
-| Activity history | not in plan | `event.list` filters plus Activity page; newest first | Add cursor paging for deep history |
-| Backups | not in plan | SQLite online backup with `BACKUP_KEEP` retention and WAL/SHM cleanup | Add scheduled backups and off-machine copies |
+| Activity history | not in plan | `event.list` filters plus Activity page; newest first; **Load older** cursor | Add full-text event index if needed |
+| Backups | not in plan | SQLite online backup with `BACKUP_KEEP`, `BACKUP_INTERVAL_HOURS` schedule, and WAL/SHM cleanup | Add off-machine copies and a restore command |
 | Project removal | `DELETE /api/v1/projects/:id` | Settings **Unregister project**; WS `project.delete`; active executions block | Add archived-project cleanup policy |
 | Model order | per-project `modelPreferences` + priority | global Models queue order; per-project override removed | Add per-project overrides only if needed |
 | Agent isolation | not in plan | guarded same-user process; `factory` branches; no container | Add dedicated user/container and egress policy before unattended runs |
@@ -222,6 +231,7 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 10. **Isolation and soak**: security preflight, container recipe, wall-clock soak runner, and periodic invariants are done.
 11. **Remaining optional**: a multi-hour provider-backed soak run; the egress allowlist is implemented and host-managed.
 12. **UI**: Tailwind stays deferred; controls ship in plain CSS.
+13. **Backups and activity**: cursor paging and scheduled backups are done; off-machine copies, restore, and an indexed event search remain.
 
 **Known gaps after A–E:**
 
@@ -242,8 +252,8 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 - The dashboard is not a hardened remote console; keep it on loopback or behind TLS/token.
 - Task add accepts one path or all detected candidates; there is no external manifest import.
 - Project unregister deletes factory state but does not remove the repository or its `factory` branch.
-- Backups are manual; there is no schedule, off-machine copy, or restore command yet.
-- Activity search scans a bounded page of 200 events; add a cursor for deep history.
+- Backups now run on `BACKUP_INTERVAL_HOURS`; there is still no off-machine copy or restore command.
+- Activity search scans one 200-event page at a time; **Load older** pages with a cursor, but search is not indexed.
 - Models are ordered globally; there is no per-project model override anymore.
 - Provider add/edit/remove is in the UI; provider health is not probed or refreshed automatically.
 
