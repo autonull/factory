@@ -410,3 +410,49 @@ one-click add keeps projects clean and makes the library visible first.
 - Operator opens Prompts on a fresh project and immediately sees their own
   five prompts, ready to add/run — page is never "mostly empty".
 - No capability from the lane-redesign commit (`b139d84`) is lost.
+
+#### Quick prompts — one-click confidence checks (operator requirement, 2026-12-13)
+
+Operator: *"I should be able to click a button to run a prompt like
+'Summarize status' in an idle project and see immediate results — without
+having to be in a workflow state, etc. This will help show me it's working
+properly and will begin to give me confidence in automated work."*
+
+(Note: a prototype was implemented in-session, then reverted at the
+operator's direction — plan only. Spec below is the agreed build.)
+
+Design:
+
+- **Lane header quick-action button: "▶ Summarize status"** (primary style),
+  visible without opening composer/settings. One click, no mode picking.
+- Behaviour on click, in order: queue a front-of-queue one-off prompt task
+  (`task.createPrompt` with `front: true`, `requireCommit: false`,
+  name `Summarize status`), then `system.resume` + `project.start`.
+  The operator should never have to know about paused/system state.
+- Prompt text (read-only; lives in dashboard constants or a backend
+  quick-prompt registry — decide in session, prefer backend
+  `QUICK_PROMPTS` so Prompts page/templates can reuse it):
+  summarize project purpose, branch + dirty files, last commits, plan/TODO
+  files and what remains, how tests run, obvious blockers; end with
+  3 next steps. Explicitly: no edits, no commits.
+- Terminal auto-switches to the running execution (selection preference:
+  currently-running execution beats a previously viewed one).
+- Completion: maintenance-style (one execution = done); clean tree passes
+  commit check regardless (read-only).
+- Generalise as data, not special-case code: a small quick-prompt list
+  (`Summarize status` first; candidates later: `Run tests`, `What changed
+  since yesterday`) rendered as header buttons. Each entry:
+  `{name, prompt, requireCommit}`.
+- Blocked-lane caveat: if the lane is `blocked` (open intervention), the
+  button queues but cannot run until resolved — surface that state in the
+  button tooltip/helper text rather than silently queueing.
+
+Acceptance (toy only, real model):
+`TOY_MODEL='nvidia/nvidia/nemotron-3-ultra-550b-a55b' pnpm factory:toy`
+extended (or a sibling smoke) clicks the equivalent API path
+(`task.createPrompt` front + resume + start) against an idle toy project
+and asserts: execution starts without manual system/project resume steps
+in the test script beyond the button's own calls, terminal output contains
+a readable status summary (branch/commit/TODO mentions), task completes,
+tree stays clean, no commit was required or made by the summary run.
+Screenshot: lane with Summarize output visible in the terminal.
