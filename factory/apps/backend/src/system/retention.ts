@@ -4,6 +4,7 @@ import { lt } from 'drizzle-orm';
 import { db, sqlite } from '../db/client';
 import * as t from '../db/schema';
 import { env, paths } from '../config';
+import { startTimer, type DailyTimer } from './timer';
 
 export function pruneEvents(now = new Date()): { expired: number; capped: number } {
   const cutoff = new Date(now.getTime() - env.EVENT_RETENTION_DAYS * 24 * 60 * 60 * 1000);
@@ -126,7 +127,7 @@ export function pruneLogs(now = new Date(), dir = paths.logs): { deleted: number
   return { deleted, bytes };
 }
 
-let timer: NodeJS.Timeout | undefined;
+let timer: DailyTimer | undefined;
 
 export function startRetention() {
   try {
@@ -136,20 +137,15 @@ export function startRetention() {
     console.error({ err: error }, 'startup retention prune failed');
   }
   if (timer) return;
-  timer = setInterval(() => {
-    // Timer callbacks must never throw out: a full disk during the daily
-    // prune is exactly when the unattended server must stay alive.
-    try {
-      pruneEvents();
-      pruneLogs();
-    } catch (error) {
-      console.error({ err: error }, 'retention prune failed');
-    }
-  }, 24 * 60 * 60 * 1000);
-  timer.unref();
+  timer = startTimer(24 * 60 * 60 * 1000, () => {
+    pruneEvents();
+    pruneLogs();
+  }, (error) => {
+    console.error({ err: error }, 'retention prune failed');
+  });
 }
 
 export function stopRetention() {
-  if (timer) clearInterval(timer);
+  timer?.stop();
   timer = undefined;
 }

@@ -47,3 +47,11 @@ export const PROJECT_TOPICS = [
   'projects', 'executions', 'verification', 'models', 'interventions', 'system',
 ] as const;
 export type Topic = (typeof PROJECT_TOPICS)[number];
+
+export const PROMPT_VARIABLES = [
+  'project.name', 'project.repoPath', 'project.maxContinuations',
+  'task.path', 'task.plan', 'task.kind', 'task.content',
+  'task.continuationCount', 'task.lastProgress', 'task.commits',
+  'task.feedback', 'git.branch', 'git.status', 'git.recent',
+  'maintenance.name', 'maintenance.description', 'maintenance.prompt',
+] as const;

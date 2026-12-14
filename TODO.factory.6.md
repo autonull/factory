@@ -19,7 +19,7 @@ warns in preflight), `HOST=127.0.0.1` pins loopback.
 
 ## Current state (2026-12-14)
 
-- **101 tests passing**, `tsc` clean (backend + dashboard + scripts,
+- **102 tests passing**, `tsc` clean (backend + dashboard + scripts,
   `noUnusedLocals`/`noUnusedParameters` now enforced in both tsconfigs),
   `factory:toy` 17/17, `factory:pilot` 23/23. Branch is ahead of
   origin (not pushed).
@@ -410,3 +410,17 @@ warns in preflight), `HOST=127.0.0.1` pins loopback.
   with its own action/armed state. G0: 101 tests, toy/pilot exit 0
   (23 named checks), tsc ×2 clean, live glance2 9/9 + laneoff 7/7.
   P0/P2 unchanged.
+- 2026-12-14 (refactor sweep 5): `PROMPT_VARIABLES` single-sourced
+  in shared enums (backend copy and dashboard `PROMPT_VARIABLE_LIST`
+  were byte-identical duplicates; Settings now imports the shared
+  const, backend `findUnknownVariables` reads it too). Execution
+  log-file open/end moved from `executions/service.ts` into
+  `executions/log.ts` beside `writeLogChunk`. New
+  `system/timer.ts` `startTimer` (unref'd interval, sync throws and
+  promise rejections routed to onError) now backs both backup and
+  retention loops; unit-tested with fake timers. Maintenance
+  create/seed and prompt preview use `requireProject`/`loadTask`.
+  G0: 102 tests, toy/pilot exit 0 (23 named checks), tsc ×2 clean,
+  live laneoff 7/7 + glance2 9/9. Structural dedup pool is now
+  essentially dry (realtime client and Overview surveyed, left
+  cohesive). P0/P2 unchanged.

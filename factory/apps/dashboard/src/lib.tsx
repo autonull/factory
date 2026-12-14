@@ -87,11 +87,3 @@ export function reasonLabel(reason: string): string {
 }
 
 export type QuickPrompt = { name: string; prompt: string; requireCommit: boolean };
-
-export const PROMPT_VARIABLE_LIST = [
-  'project.name', 'project.repoPath', 'project.maxContinuations',
-  'task.path', 'task.plan', 'task.kind', 'task.content',
-  'task.continuationCount', 'task.lastProgress', 'task.commits',
-  'task.feedback', 'git.branch', 'git.status', 'git.recent',
-  'maintenance.name', 'maintenance.description', 'maintenance.prompt',
-];

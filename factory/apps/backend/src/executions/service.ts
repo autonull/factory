@@ -1,10 +1,8 @@
 import { createHash } from 'node:crypto';
-import { createWriteStream, type WriteStream } from 'node:fs';
-import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import type { ExecTemplate, Execution } from '@factory/shared';
-import { env, paths } from '../config';
+import { env } from '../config';
 import { db } from '../db/client';
 import * as t from '../db/schema';
 import { loadExecution, loadModel, loadProject, loadTask } from '../db/queries';
@@ -15,7 +13,7 @@ import { selector } from '../models/selector';
 import { buildPrompt } from '../prompts/build';
 import { kick } from '../runtime';
 import { createCliAdapter } from './adapter';
-import { writeLogChunk, type LogWriter } from './log';
+import { endLog, openLogFile, writeLogChunk, type LogWriter } from './log';
 
 const active = new Map<string, AbortController>();
 const pending = new Map<string, Promise<void>>();
@@ -27,30 +25,6 @@ export function setAdapter(next: typeof adapter) {
 
 function sha256(value: string): string {
   return createHash('sha256').update(value).digest('hex');
-}
-
-interface LogFile {
-  path: string;
-  stream: WriteStream;
-}
-
-function openLogFile(executionId: string): LogFile {
-  const path = join(paths.logs, `${executionId}.log`);
-  const stream = createWriteStream(path, { flags: 'a' });
-  // A full disk must not take the factory down with an unhandled stream
-  // 'error' event mid-run: losing the tail of one log beats losing the
-  // process (and every other lane's in-flight state).
-  stream.on('error', (error) => {
-    console.error({ err: error, executionId }, 'execution log stream error — output continues to dashboard only');
-  });
-  return { path, stream };
-}
-
-function endLog(stream: WriteStream): Promise<void> {
-  return new Promise((resolve) => {
-    if (stream.closed) resolve();
-    else stream.end(resolve);
-  });
 }
 
 export interface CreateExecutionInput {

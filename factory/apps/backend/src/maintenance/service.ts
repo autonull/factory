@@ -3,6 +3,7 @@ import { ulid } from 'ulid';
 import { z } from 'zod';
 import type { Project, Task } from '@factory/shared';
 import { db } from '../db/client';
+import { requireProject } from '../db/queries';
 import * as t from '../db/schema';
 import { AppError } from '../errors';
 import { parse } from '../validation';
@@ -61,10 +62,7 @@ function assertModelExists(modelId: string | null | undefined) {
 export function createMaintenance(value: unknown) {
   const input = parse(createSchema, value);
   assertModelExists(input.modelId);
-  const project = db.select({ id: t.projects.id }).from(t.projects)
-    .where(eq(t.projects.id, input.projectId))
-    .get();
-  if (!project) throw new AppError(404, 'project not found', 'not_found');
+  const project = requireProject(input.projectId);
   const id = ulid();
   db.insert(t.maintenanceJobs).values({
     id,
@@ -155,10 +153,7 @@ export function runMaintenance(id: string, value: unknown = {}) {
 }
 
 export function seedPromptJobs(projectId: string) {
-  const project = db.select({ id: t.projects.id }).from(t.projects)
-    .where(eq(t.projects.id, projectId))
-    .get();
-  if (!project) throw new AppError(404, 'project not found', 'not_found');
+  requireProject(projectId);
   const existing = db.select().from(t.maintenanceJobs)
     .where(eq(t.maintenanceJobs.projectId, projectId))
     .all();

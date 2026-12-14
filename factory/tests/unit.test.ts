@@ -1,7 +1,7 @@
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { detectCompletion } from '../apps/backend/src/orchestration/completion';
 import { classifyError } from '../apps/backend/src/models/classify';
 import { promptTemplate } from '../apps/backend/src/prompts/build';
@@ -9,6 +9,7 @@ import { render } from '../apps/backend/src/prompts/render';
 import { mergeProjectConfig, type Task } from '@factory/shared';
 import { isFile, readHead, readHeadBytes, readTail } from '../apps/backend/src/files';
 import { pidAlive, processGroupAlive } from '../apps/backend/src/system/process';
+import { startTimer } from '../apps/backend/src/system/timer';
 import { runGit } from '../apps/backend/src/git/ops';
 import { runSuites } from '../apps/backend/src/verification/runner';
 
@@ -107,6 +108,33 @@ describe('bounded file reads', () => {
     const repo = createRepo({ 'TODO.md': '# t\n' });
     mkdirSync(join(repo, 'adir'));
     expect(detectCompletion(repo, task('adir'))).toMatchObject({ complete: false });
+  });
+});
+
+describe('daily timer', () => {
+  it('routes sync throws and rejections to onError and stops cleanly', async () => {
+    vi.useFakeTimers();
+    try {
+      const errors: unknown[] = [];
+      let runs = 0;
+      const timer = startTimer(1000, () => {
+        runs += 1;
+        throw new Error('boom');
+      }, (error) => errors.push(error));
+      await vi.advanceTimersByTimeAsync(2500);
+      expect(runs).toBe(2);
+      expect(errors).toHaveLength(2);
+      timer.stop();
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(runs).toBe(2);
+
+      const rejected = startTimer(1000, () => Promise.reject(new Error('async boom')), (error) => errors.push(error));
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(errors.some((error) => error instanceof Error && error.message === 'async boom')).toBe(true);
+      rejected.stop();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

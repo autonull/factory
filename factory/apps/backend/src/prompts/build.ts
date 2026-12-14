@@ -1,13 +1,13 @@
 import { isAbsolute, resolve } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { EXEC_TEMPLATES } from '@factory/shared';
+import { EXEC_TEMPLATES, PROMPT_VARIABLES } from '@factory/shared';
 import type { ExecTemplate, Execution, Project, Task } from '@factory/shared';
 import { db } from '../db/client';
+import { loadTask, requireProject } from '../db/queries';
 import * as t from '../db/schema';
 import { currentBranch, recentLog, statusPorcelain } from '../git/ops';
 import { render } from './render';
-import { AppError } from '../errors';
 import { parse } from '../validation';
 import { isFile, readHead } from '../files';
 
@@ -97,25 +97,6 @@ export function promptTemplate(
   return override?.trim() ? override : (BUILT_INS[template] ?? BUILT_IN);
 }
 
-export const PROMPT_VARIABLES = [
-  'project.name',
-  'project.repoPath',
-  'project.maxContinuations',
-  'task.path',
-  'task.plan',
-  'task.kind',
-  'task.content',
-  'task.continuationCount',
-  'task.lastProgress',
-  'task.commits',
-  'task.feedback',
-  'git.branch',
-  'git.status',
-  'git.recent',
-  'maintenance.name',
-  'maintenance.description',
-  'maintenance.prompt',
-] as const;
 
 export function promptVars({
   project,
@@ -191,14 +172,11 @@ const previewSchema = z.object({
 
 export function previewPrompt(value: unknown) {
   const input = parse(previewSchema, value ?? {});
-  const project = db.select().from(t.projects)
-    .where(eq(t.projects.id, input.projectId))
-    .get();
-  if (!project) throw new AppError(404, 'project not found', 'not_found');
+  const project = requireProject(input.projectId);
 
   let task: Task | null = null;
   if (input.taskId) {
-    task = db.select().from(t.tasks).where(eq(t.tasks.id, input.taskId)).get() ?? null;
+    task = loadTask(input.taskId) ?? null;
   } else {
     task = {
       id: 'preview',

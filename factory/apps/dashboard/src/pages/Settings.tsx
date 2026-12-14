@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Project } from '@factory/shared';
+import { PROMPT_VARIABLES, type Project } from '@factory/shared';
 import { useAction, useArmed, useRequest } from '../hooks';
 import { call } from '../realtime';
-import { ErrorNote, PROMPT_VARIABLE_LIST, StatusNote } from '../lib';
+import { ErrorNote, StatusNote } from '../lib';
 
 type SettingsValues = {
   reviewPolicy: string;
@@ -241,7 +241,7 @@ export function Settings({ project }: { project: Project }) {
               {promptFields.find((field) => field.key === activeField)?.label})
             </summary>
             <div className="row" style={{ marginTop: 8 }}>
-              {PROMPT_VARIABLE_LIST.map((variable) => (
+              {PROMPT_VARIABLES.map((variable) => (
                 <button
                   key={variable}
                   type="button"

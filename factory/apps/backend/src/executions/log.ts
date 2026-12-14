@@ -1,3 +1,7 @@
+import { createWriteStream, type WriteStream } from 'node:fs';
+import { join } from 'node:path';
+import { paths } from '../config';
+
 export interface LogWriter {
   bytes: number;
   truncated: boolean;
@@ -23,4 +27,28 @@ export function writeLogChunk(
   if (remaining > 0) sink.write(chunk.slice(0, remaining));
   sink.write('\n[factory: log truncated]\n');
   return { bytes: limitBytes, truncated: true };
+}
+
+export interface LogFile {
+  path: string;
+  stream: WriteStream;
+}
+
+export function openLogFile(executionId: string): LogFile {
+  const path = join(paths.logs, `${executionId}.log`);
+  const stream = createWriteStream(path, { flags: 'a' });
+  // A full disk must not take the factory down with an unhandled stream
+  // 'error' event mid-run: losing the tail of one log beats losing the
+  // process (and every other lane's in-flight state).
+  stream.on('error', (error) => {
+    console.error({ err: error, executionId }, 'execution log stream error — output continues to dashboard only');
+  });
+  return { path, stream };
+}
+
+export function endLog(stream: WriteStream): Promise<void> {
+  return new Promise((resolve) => {
+    if (stream.closed) resolve();
+    else stream.end(resolve);
+  });
 }

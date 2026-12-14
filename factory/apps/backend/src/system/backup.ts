@@ -2,6 +2,7 @@ import { existsSync, readdirSync, statSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import type { BackupInfo } from '@factory/shared';
 import { env, paths } from '../config';
+import { startTimer, type DailyTimer } from './timer';
 import { sqlite } from '../db/client';
 import { eventLog } from '../events/log';
 
@@ -25,28 +26,25 @@ export function listBackups(): BackupInfo[] {
     .sort((left, right) => right.createdAt - left.createdAt);
 }
 
-let timer: NodeJS.Timeout | undefined;
+let timer: DailyTimer | undefined;
 
 export function startBackups() {
   if (timer || env.BACKUP_INTERVAL_HOURS <= 0) return;
-  timer = setInterval(() => {
-    void createBackup().catch((error) => {
-      try {
-        eventLog.append({
-          type: 'system.backup.failed',
-          level: 'error',
-          payload: { error: error instanceof Error ? error.message : String(error) },
-        });
-      } catch (appendError) {
-        console.error({ err: appendError }, 'backup failed and its event could not be recorded');
-      }
-    });
-  }, env.BACKUP_INTERVAL_HOURS * 60 * 60 * 1000);
-  timer.unref();
+  timer = startTimer(env.BACKUP_INTERVAL_HOURS * 60 * 60 * 1000, () => createBackup(), (error) => {
+    try {
+      eventLog.append({
+        type: 'system.backup.failed',
+        level: 'error',
+        payload: { error: error instanceof Error ? error.message : String(error) },
+      });
+    } catch (appendError) {
+      console.error({ err: appendError }, 'backup failed and its event could not be recorded');
+    }
+  });
 }
 
 export function stopBackups() {
-  if (timer) clearInterval(timer);
+  timer?.stop();
   timer = undefined;
 }
 
