@@ -107,9 +107,12 @@ WS-only control plane, React dashboard, plain CSS, ~15.3k LOC).
   (models reported / added / providers healthy / health updates,
   cleared on re-probe), from the existing `provider.probe` result
   (`discovered/added/healthy/updated` — server unchanged, probe is
-  already async-spawned with a 15s cap). Live toy check 5/5 with a
-  fake `opencode models` binary (2 reported/2 added → 0 added on
-  re-probe). Instance lock audited same day: already robust (PID +
+  already async-spawned with a 15s cap). Live checks 5/5 twice: first with a fake
+  `opencode models` binary for exact counts (2 reported/2 added → 0
+  added — the toy stand-in cannot be used here, it edits+commits in
+  cwd), then re-verified against the real `opencode` v2.5.1 binary
+  (816 reported/added, 6 providers healthy → 0 added on re-probe;
+  scratch DB only, `opencode models` itself is read-only). Instance lock audited same day: already robust (PID +
   cmdline liveness, stale takeover, instructive errors) — no change.
 - Proven end-to-end on disposable data: verification-gated
   `factory_managed` commits, provider failover + cooldowns, Lane
