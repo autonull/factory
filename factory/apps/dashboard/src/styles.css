@@ -53,7 +53,7 @@ label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color:
 .side-nav a.active { background: var(--panel-2); color: var(--text); border-left: 2px solid var(--accent); }
 .side-nav a.child { padding-left: 22px; font-size: 13px; }
 .side-foot { margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
-.side-stat { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; }
+.side-stat { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 12px; }
 .side-stat span { color: var(--text); font-weight: 700; }
 .connection { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; }
 .wide { width: 100%; }
@@ -138,7 +138,8 @@ td input[type="checkbox"] { width: auto; }
 .lane-head .crumbs { margin-bottom: 0; }
 .lane-blocked-note { flex-basis: 100%; margin: 0; }
 .terminal-head { gap: 12px; margin-bottom: 10px; }
-.execution-picker { max-width: 360px; font-size: 12px; padding: 5px 8px; }
+.execution-picker { width: min(480px, 44vw); font-size: 12px; padding: 5px 8px; }
+.head-controls { align-items: flex-end; }
 .output-panel .output { height: min(54vh, 560px); min-height: 420px; }
 .composer-bar { gap: 10px; padding: 12px 16px; }
 .composer-bar textarea { min-height: 64px; }
@@ -193,5 +194,6 @@ details summary { cursor: pointer; }
   .summary { grid-template-columns: 1fr 1fr; }
   .project-row { grid-template-columns: 1fr auto; }
   .output-panel .output { min-height: 300px; height: 46vh; }
-  .execution-picker { max-width: 100%; }
+  .terminal-head { flex-direction: column; align-items: stretch; }
+  .execution-picker { width: 100%; max-width: 100%; }
 }

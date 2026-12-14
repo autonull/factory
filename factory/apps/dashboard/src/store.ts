@@ -24,7 +24,11 @@ export const useFactoryStore = create<FactoryState>((set) => ({
   appendOutput: (executionId, chunk) => set((state) => ({
     outputs: {
       ...state.outputs,
-      [executionId]: `${state.outputs[executionId] ?? ''}${chunk}`.slice(-500_000),
+      // Agent CLIs emit ANSI styling; a terminal <pre> shows it as garbage
+      // like "[0m". Strip CSI/OSC escapes so output reads cleanly.
+      [executionId]: `${state.outputs[executionId] ?? ''}${chunk}`
+        .replace(/\x1b(?:\[[0-9;?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|\([0-9A-B])/g, '')
+        .slice(-500_000),
     },
   })),
   clearOutput: (executionId) => set((state) => {

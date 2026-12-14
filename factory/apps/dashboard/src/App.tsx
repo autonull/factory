@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type {
   BackupInfo, EventRecord, Intervention, MaintenanceJob, Model, Project,
   Provider, Snapshot, Task,
@@ -134,7 +134,7 @@ function Shell({
           })}
         </nav>
         <div className="side-foot">
-          <div className="side-stat"><span>{projects}</span> projects</div>
+          <div className="side-stat"><span>{projects}</span> {projects === 1 ? 'project' : 'projects'}</div>
           <div className="side-stat"><span>{active}</span> running</div>
           <button
             className="wide"
@@ -201,6 +201,9 @@ function ProjectRows({ snapshot }: { snapshot: Snapshot }) {
         const currentExecution = snapshot.executions.find(
           (execution) => execution.id === project.currentExecutionId,
         );
+        const currentModel = snapshot.models.find(
+          (model) => model.id === currentExecution?.modelId,
+        );
         const nextTask = tasks
           .filter((task) => task.status === 'pending')
           .toSorted((a, b) => a.queuePosition - b.queuePosition)[0];
@@ -216,7 +219,7 @@ function ProjectRows({ snapshot }: { snapshot: Snapshot }) {
             </div>
             <p className="small muted lane-card-line">
               {currentTask
-                ? `${taskLabel(currentTask)}${currentExecution ? ` · ${currentExecution.template}` : ''}`
+                ? `${taskLabel(currentTask)}${currentModel ? ` · ${currentModel.identifier}` : currentExecution ? ` · ${currentExecution.template}` : ''}`
                 : 'nothing running'}
             </p>
             <p className="small muted lane-card-line">
@@ -343,6 +346,23 @@ function Overview({ snapshot }: { snapshot: Snapshot }) {
         </div>
       </header>
       <Stats snapshot={snapshot} />
+      {snapshot.projects.length === 0 ? (
+        <div className="hero">
+          <div>
+            <h2>No projects registered yet</h2>
+            <p className="muted">
+              The factory registers active projects from the portfolio at startup.
+              Add a project directory with a data.json and a local git work tree.
+            </p>
+          </div>
+        </div>
+      ) : (
+        <section className="panel">
+          <h2>Projects</h2>
+          <ProjectRows snapshot={snapshot} />
+        </section>
+      )}
+      <Interventions items={snapshot.interventions} />
       {preflight.data ? (
         <section className="panel">
           <div className="spread">
@@ -364,25 +384,6 @@ function Overview({ snapshot }: { snapshot: Snapshot }) {
         </section>
       ) : null}
       <Backups />
-      {snapshot.projects.length === 0 ? (
-        <div className="hero">
-          <div>
-            <h2>No projects registered yet</h2>
-            <p className="muted">
-              The factory registers active projects from the portfolio at startup.
-              Add a project directory with a data.json and a local git work tree.
-            </p>
-          </div>
-        </div>
-      ) : (
-        <div className="overview-grid">
-          <section className="panel">
-            <h2>Projects</h2>
-            <ProjectRows snapshot={snapshot} />
-          </section>
-        </div>
-      )}
-      <Interventions items={snapshot.interventions} />
     </div>
   );
 }
@@ -395,12 +396,15 @@ function OutputPanel({
   title = 'Live output',
   modelLabel,
   picker,
+  follow = false,
 }: {
   executionId?: string;
   title?: string;
   modelLabel?: string;
   picker?: ReactNode;
+  follow?: boolean;
 }) {
+  const preRef = useRef<HTMLPreElement>(null);
   const output = useFactoryStore((state) => (
     executionId ? state.outputs[executionId] ?? '' : ''
   ));
@@ -419,6 +423,12 @@ function OutputPanel({
       .catch(() => undefined);
   }, [executionId, clear, append]);
 
+  useEffect(() => {
+    if (follow && preRef.current) {
+      preRef.current.scrollTop = preRef.current.scrollHeight;
+    }
+  }, [output, follow]);
+
   return (
     <section className="panel output-panel">
       <div className="spread terminal-head">
@@ -428,7 +438,7 @@ function OutputPanel({
         </div>
         {picker ?? <span className="muted small">{executionId ?? 'no execution'}</span>}
       </div>
-      <pre className="output">{output || 'No output yet.'}</pre>
+      <pre ref={preRef} className="output">{output || 'No output yet.'}</pre>
     </section>
   );
 }
@@ -785,7 +795,7 @@ function ProjectPage({ projectId }: { projectId: string }) {
         const task = tasks.find((candidate) => candidate.id === execution.taskId);
         return (
           <option key={execution.id} value={execution.id}>
-            {formatTime(execution.startedAt)} · {task ? taskLabel(task) : execution.template} · {execution.status}
+            {formatTime(execution.startedAt).slice(11)} · {task ? taskLabel(task) : execution.template} · {execution.status === 'completed' ? 'done' : execution.status}
           </option>
         );
       })}
@@ -839,12 +849,11 @@ function ProjectPage({ projectId }: { projectId: string }) {
           ) : (
             <button disabled={action.busy} onClick={() => control('project.pause')}>Pause</button>
           )}
-          <button
-            disabled={action.busy || !project.currentExecutionId}
-            onClick={() => control('project.stopExecution')}
-          >
-            Stop
-          </button>
+          {project.currentExecutionId ? (
+            <button disabled={action.busy} onClick={() => control('project.stopExecution')}>
+              Stop
+            </button>
+          ) : null}
         </div>
         {blocked ? (
           <p className="muted small lane-blocked-note">
@@ -856,6 +865,7 @@ function ProjectPage({ projectId }: { projectId: string }) {
       <Interventions items={projectInterventions} />
 
       <OutputPanel
+        follow={selectedExecution?.status === 'running' || selectedExecution?.status === 'starting'}
         executionId={selectedExecution?.id}
         title={selectedTask ? taskLabel(selectedTask) : 'Terminal'}
         modelLabel={currentModel?.identifier}
@@ -870,7 +880,7 @@ function ProjectPage({ projectId }: { projectId: string }) {
               ? <>Up next: <strong>{taskLabel(nextTask)}</strong> · {pendingTasks.length} queued · {done} done</>
               : <>Up next: nothing queued · {done} done</>}
           </span>
-          <span className="muted small">queue</span>
+          <span className="muted small">expand</span>
         </summary>
         <QueuePanel project={project} tasks={tasks} candidates={planCandidates} />
       </details>
@@ -1361,7 +1371,7 @@ function PromptsPage({ snapshot }: { snapshot: Snapshot }) {
             Your saved terminal prompts, ready to add to a project and run from its lane.
           </p>
         </div>
-        <div className="row">
+        <div className="row head-controls">
           <label>
             Project
             <select value={project.id} onChange={(event) => setProjectId(event.target.value)}>
