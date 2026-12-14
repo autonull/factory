@@ -169,6 +169,7 @@ function Composer({
   modelsAvailable: boolean;
 }) {
   const action = useAction();
+  const systemPaused = useFactoryStore((state) => state.snapshot?.system.paused);
   // Drafts are keyed by project (the composer must never leak across
   // lanes) and persisted locally so a lane switch — including the
   // Alt+1-9 peek — cannot destroy a long pasted prompt.
@@ -248,12 +249,26 @@ function Composer({
   };
 
   const run = () => {
+    // Queueing alone does not start anything on a paused/blocked lane or
+    // a paused system: say so in the confirmation instead of letting the
+    // queued prompt sit silently. (A finished lane needs no hint:
+    // creating a task un-finishes it and the reconciler picks the work
+    // up on its own — verified live in pass #6.)
+    const startHint = project.state === 'blocked'
+      ? ' Resolve the open intervention first — a blocked lane cannot run it.'
+      : systemPaused && project.state === 'paused'
+        ? ' Resume the system and Resume this lane to run it.'
+        : systemPaused
+          ? ' Resume the system to run it.'
+          : project.state === 'paused'
+            ? ' Press Resume to run it now.'
+            : '';
     if (mode === 'plan') {
       const path = planPath.trim();
       if (!path) return;
       void action.run(() => call('task.create', { projectId: project.id, path }))
         .then((ok) => {
-          if (ok) setNotice(`Queued plan ${path} — it runs in queue order.`);
+          if (ok) setNotice(`Queued plan ${path} — it runs in queue order.${startHint}`);
         });
       return;
     }
@@ -271,7 +286,7 @@ function Composer({
       name: label === 'your prompt' ? 'One-off prompt' : label,
     })).then((ok) => {
       if (!ok) return;
-      setNotice(`Queued ${label}${repeat > 1 ? ` ×${repeat}` : ''} — runs after whatever is already queued.`);
+      setNotice(`Queued ${label}${repeat > 1 ? ` ×${repeat}` : ''} — runs after whatever is already queued.${startHint}`);
       setPromptText('');
       promptTouched.current = false;
       try { localStorage.removeItem(draftKey); } catch { /* ignore */ }
@@ -707,7 +722,9 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
     for (const execution of history.data ?? []) byId.set(execution.id, execution);
     for (const execution of snapshotExecutions) byId.set(execution.id, execution);
     return [...byId.values()]
-      .sort((a, b) => (b.startedAt?.getTime() ?? 0) - (a.startedAt?.getTime() ?? 0));
+      // startedAt arrives as a JSON string over the socket, not a Date:
+      // normalize through `new Date` (crashes the lane on the 2nd run).
+      .sort((a, b) => (new Date(b.startedAt ?? 0).getTime() || 0) - (new Date(a.startedAt ?? 0).getTime() || 0));
   }, [history.data, snapshotExecutions]);
   const runningExecution = executions.find((execution) => (
     execution.status === 'running' || execution.status === 'starting'

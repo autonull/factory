@@ -17,7 +17,8 @@ const prompt = process.argv.at(-1) ?? '';
 // Pilot-rehearsal behaviours keyed by model identifier (factory:pilot):
 // `fail503` = provider outage, `slow` = sleep 15s on first run per repo
 // (stop/restart stages), `nocommit` = edit but leave committing to the
-// factory (factory_managed stage). Plain toy models are unaffected.
+// factory (factory_managed stage), `chatty` = stream 600 lines first
+// (UI live-scroll checks). Plain toy models are unaffected.
 const modelIndex = process.argv.indexOf('--model');
 const model = modelIndex >= 0 ? (process.argv[modelIndex + 1] ?? '') : '';
 if (model.includes('fail503')) {
@@ -60,6 +61,14 @@ if (/do not edit any files/i.test(prompt)) {
   }
   console.log('Next steps:\n1. Review the current plan.\n2. Run targeted checks.\n3. Continue the next queued slice.');
   process.exit(0);
+}
+// `chatty` streams numbered lines for ~30s before the normal edit +
+// commit below, so UI live-scroll behaviour (pin, ↓ live) is testable.
+if (model.includes('chatty')) {
+  for (let i = 1; i <= 600; i += 1) {
+    console.log(`chatty line ${String(i).padStart(4, '0')}`);
+    await new Promise((resolvePromise) => setTimeout(resolvePromise, 50));
+  }
 }
 let target = pick('Task file');
 if (!target || target === '{{task.path}}') target = '';

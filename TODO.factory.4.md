@@ -21,7 +21,8 @@ WS-only control plane, React dashboard, plain CSS).
   state, keyboard/ARIA, mobile layout.
 - **84 tests passing** (`pnpm factory:test`), `tsc` clean (backend +
   dashboard + scripts), `pnpm factory:toy` green (fake agent + dashboard
-  HTTP 200), `pnpm factory:pilot` green (22 checks, Simulation pass #5).
+  HTTP 200), `pnpm factory:pilot` green (22 checks, Simulation pass #5),
+  live-browser checks green (Simulation pass #6).
 - Safety posture: starts paused, loopback bind by default, one global
   execution (`MAX_EXECUTIONS=1`), clean-tree gate on first dispatch,
   destructive-git shim, no branch requirements (current branch, like a
@@ -104,6 +105,38 @@ server subprocess over the WS API the dashboard itself uses
   were idle lanes) and the mobile preflight table below the fold
   (document width verified, table not read).
 
+## Simulation pass #6 (2026-12-14) — shipped
+Live-browser pass: real clicks via CDP against a seeded temp instance
+(Summarize header button, composer Custom flow, mid-stream scroll).
+Kept deliberately manual/loose (ad-hoc script, behavioural polls only;
+no committed UI-test harness while the UI is still moving fast).
+- **Lane crash after a lane’s 2nd execution — fixed** (`Lane.tsx`
+  execution-history sort): `startedAt.getTime()` assumed a `Date`, but
+  over WS/JSON it is a string. The sort comparator only runs with ≥2
+  executions, so every ≤1-execution screenshot missed it: queue a
+  second run and the whole lane died on the error boundary. Now
+  normalized via `new Date(...)`. Audit found no other Date-method
+  assumptions on snapshot fields.
+- **Composer queue notice now state-aware**: queueing never starts
+  anything by itself, so on a blocked lane / paused lane / paused
+  system the confirmation (`role="status"`) appends the needed action
+  (resolve intervention / Resume…). A *finished* lane needs no nudge:
+  task creation un-finishes it and the reconciler runs the work
+  (verified in-browser: custom prompt queued on a finished lane ran
+  on its own). Paused/blocked hint wording is code-reviewed, not yet
+  browser-verified.
+- **Live scroll pin verified mid-stream**: pinned tail follows output;
+  scrolling up releases the pin and shows ↓ live; new output does not
+  yank the view (stream advanced ~200 lines while parked at top);
+  ↓ live jumps back and hides, still streaming. Toy agent gained a
+  `chatty` model (600-line, ~30s stream) for this.
+- **Mobile preflight table eyeballed**: wraps readably at 390px, no
+  document overflow (336px table in a 366px wrap).
+- Non-bug clarified: with `MAX_EXECUTIONS=1`, a second lane with queued
+  work sits in `preparing` while another lane’s run holds the slot.
+  Correct by design; the rehearsal script now seeds lanes sequentially
+  so its stages don’t starve each other.
+
 ## Explicitly deferred (unchanged unless the pilot says otherwise)
 
 - **Multi-hour soak** — operator-gated. Never run unprompted.
@@ -136,8 +169,8 @@ human half is the same step on the real repo with fresh eyes.
 - [ ] Fresh start: dashboard loads, system paused banner shows why,
       preflight panel explains any failure in plain words. ✓toy
 - [ ] Register/select the pilot repo; queue TODO + one-off prompt. ✓toy
-- [ ] Watch a run live, scroll up (pin releases), jump back (↓ live).
-      (Not yet toy-verified live — pass #5 screenshots were idle lanes.)
+- [ ] Watch a run live, scroll up (pin releases), jump back (↓ live). ✓toy-live
+      (pass #6, mid-stream; real-agent output pace is the pilot's to judge)
 - [ ] Provider failure mid-run fails over without losing progress. ✓toy
 - [ ] Stop halts + pauses; Resume continues the same task. ✓toy
 - [ ] Block (e.g. dirty tree) → intervention explains the fix;
