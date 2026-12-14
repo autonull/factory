@@ -7,7 +7,7 @@ import * as t from '../db/schema';
 import { AppError } from '../errors';
 import { parse } from '../validation';
 import { BUILT_IN_PROMPT_JOBS } from '../prompts/seeds';
-import { wakeAfterProjectChange } from '../tasks/service';
+import { insertQueuedTask, maxQueuePosition, nextQueuePosition, wakeAfterProjectChange } from '../tasks/service';
 
 const createSchema = z.object({
   projectId: z.string().min(1),
@@ -123,26 +123,18 @@ export function runMaintenance(id: string, value: unknown = {}) {
 
   const created: Task[] = [];
   db.transaction((tx) => {
-    const row = tx.select({ max: sql<number>`coalesce(max(${t.tasks.queuePosition}), -1)` })
-      .from(t.tasks)
-      .where(eq(t.tasks.projectId, job.projectId))
-      .get();
-    let position = Number(row?.max ?? -1);
+    let position = maxQueuePosition(job.projectId, tx);
     const repeat = input.repeat ?? 1;
     for (let index = 0; index < repeat; index += 1) {
       position += 1;
-      const taskId = ulid();
-      tx.insert(t.tasks).values({
-        id: taskId,
+      created.push(insertQueuedTask(tx, {
         projectId: job.projectId,
         kind: 'maintenance',
         path: input.planPath?.trim() || job.name,
         maintenanceJobId: job.id,
         queuePosition: position,
-        status: 'pending',
         meta: { promptJobName: job.name },
-      }).run();
-      created.push(tx.select().from(t.tasks).where(eq(t.tasks.id, taskId)).get() as Task);
+      }));
     }
   });
   wakeAfterProjectChange(job.projectId);
@@ -199,10 +191,6 @@ export function ensureMaintenanceTask(project: Project): Task | null {
       .get();
     if (existing) continue;
 
-    const row = db.select({ max: sql<number>`coalesce(max(${t.tasks.queuePosition}), -1)` })
-      .from(t.tasks)
-      .where(eq(t.tasks.projectId, project.id))
-      .get();
     const id = ulid();
     db.insert(t.tasks).values({
       id,
@@ -210,7 +198,7 @@ export function ensureMaintenanceTask(project: Project): Task | null {
       kind: 'maintenance',
       path: job.name,
       maintenanceJobId: job.id,
-      queuePosition: Number(row?.max ?? -1) + 1,
+      queuePosition: nextQueuePosition(project.id),
       status: 'pending',
     }).run();
     return db.select().from(t.tasks).where(eq(t.tasks.id, id)).get() as Task;

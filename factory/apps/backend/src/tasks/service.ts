@@ -1,7 +1,7 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import { z } from 'zod';
-import { TASK_STATUSES } from '@factory/shared';
+import { TASK_STATUSES, type Task } from '@factory/shared';
 import { db } from '../db/client';
 import * as t from '../db/schema';
 import { AppError } from '../errors';
@@ -48,6 +48,69 @@ function wakeAfterProjectChange(projectId: string) {
   kick();
 }
 
+type QueueExec = Pick<typeof db, 'select' | 'insert' | 'update'>;
+
+/** Highest queue position for a project (-1 when the queue is empty). */
+export function maxQueuePosition(projectId: string, exec: QueueExec = db): number {
+  const row = exec.select({ value: sql<number>`coalesce(max(${t.tasks.queuePosition}), -1)` })
+    .from(t.tasks)
+    .where(eq(t.tasks.projectId, projectId))
+    .get();
+  return Number(row?.value ?? -1);
+}
+
+export function nextQueuePosition(projectId: string, exec: QueueExec = db): number {
+  return maxQueuePosition(projectId, exec) + 1;
+}
+
+/**
+ * Starting position (before ++ pre-increment) for front-of-queue inserts:
+ * shift pending work back by `repeat` so new tasks take the front slots.
+ */
+export function frontQueueStart(tx: QueueExec, projectId: string, repeat: number): number {
+  const firstPending = tx.select({ pos: t.tasks.queuePosition }).from(t.tasks)
+    .where(and(
+      eq(t.tasks.projectId, projectId),
+      eq(t.tasks.status, 'pending'),
+    ))
+    .orderBy(asc(t.tasks.queuePosition))
+    .get();
+  if (!firstPending) return maxQueuePosition(projectId, tx);
+  tx.update(t.tasks)
+    .set({ queuePosition: sql`${t.tasks.queuePosition} + ${repeat}` })
+    .where(and(
+      eq(t.tasks.projectId, projectId),
+      eq(t.tasks.status, 'pending'),
+    ))
+    .run();
+  return firstPending.pos - 1;
+}
+
+export function insertQueuedTask(
+  tx: QueueExec,
+  values: {
+    projectId: string;
+    kind: Task['kind'];
+    path: string;
+    queuePosition: number;
+    maintenanceJobId?: string | null;
+    meta?: Task['meta'];
+  },
+): Task {
+  const id = ulid();
+  tx.insert(t.tasks).values({
+    id,
+    projectId: values.projectId,
+    kind: values.kind,
+    path: values.path,
+    queuePosition: values.queuePosition,
+    status: 'pending',
+    ...(values.maintenanceJobId !== undefined ? { maintenanceJobId: values.maintenanceJobId } : {}),
+    ...(values.meta !== undefined ? { meta: values.meta } : {}),
+  }).run();
+  return tx.select().from(t.tasks).where(eq(t.tasks.id, id)).get() as Task;
+}
+
 export function createTask(projectId: string, value: unknown) {
   const input = parse(createTaskSchema, value);
   const project = db.select({ id: t.projects.id }).from(t.projects)
@@ -63,18 +126,13 @@ export function createTask(projectId: string, value: unknown) {
     .get();
   if (existing) throw new AppError(409, 'task is already queued', 'task_exists');
 
-  const max = db.select({ value: t.tasks.queuePosition }).from(t.tasks)
-    .where(eq(t.tasks.projectId, projectId))
-    .orderBy(asc(t.tasks.queuePosition))
-    .all()
-    .at(-1)?.value ?? -1;
   const id = ulid();
   db.insert(t.tasks).values({
     id,
     projectId,
     kind: input.kind,
     path: input.path,
-    queuePosition: input.queuePosition ?? max + 1,
+    queuePosition: input.queuePosition ?? nextQueuePosition(projectId),
     status: 'pending',
   }).run();
   wakeAfterProjectChange(projectId);
@@ -91,49 +149,23 @@ export function createPromptTask(projectId: string, value: unknown) {
   const name = input.name?.trim() || 'One-off prompt';
   const created: ReturnType<typeof loadTask>[] = [];
   db.transaction((tx) => {
-    const row = tx.select({ max: sql<number>`coalesce(max(${t.tasks.queuePosition}), -1)` })
-      .from(t.tasks)
-      .where(eq(t.tasks.projectId, projectId))
-      .get();
-    let position = Number(row?.max ?? -1);
     const repeat = input.repeat ?? 1;
-    if (input.front) {
-      const firstPending = tx.select({ pos: t.tasks.queuePosition }).from(t.tasks)
-        .where(and(
-          eq(t.tasks.projectId, projectId),
-          eq(t.tasks.status, 'pending'),
-        ))
-        .orderBy(asc(t.tasks.queuePosition))
-        .get();
-      if (firstPending) {
-        tx.update(t.tasks)
-          .set({ queuePosition: sql`${t.tasks.queuePosition} + ${repeat}` })
-          .where(and(
-            eq(t.tasks.projectId, projectId),
-            eq(t.tasks.status, 'pending'),
-          ))
-          .run();
-        position = firstPending.pos - 1;
-      }
-    }
+    let position = input.front
+      ? frontQueueStart(tx, projectId, repeat)
+      : maxQueuePosition(projectId, tx);
     for (let index = 0; index < repeat; index += 1) {
       position += 1;
-      const id = ulid();
-      tx.insert(t.tasks).values({
-        id,
+      created.push(insertQueuedTask(tx, {
         projectId,
         kind: 'maintenance',
         path: input.planPath?.trim() || name,
         queuePosition: position,
-        status: 'pending',
         meta: {
           promptJobName: name,
           promptOverride: input.prompt,
           requireCommit: input.requireCommit,
         },
-      }).run();
-      const task = tx.select().from(t.tasks).where(eq(t.tasks.id, id)).get();
-      if (task) created.push(task);
+      }));
     }
   });
   wakeAfterProjectChange(projectId);
@@ -153,11 +185,7 @@ export function createTasks(projectId: string, value: unknown) {
     ))
     .all()
     .map((row) => row.path));
-  let max = db.select({ value: t.tasks.queuePosition }).from(t.tasks)
-    .where(eq(t.tasks.projectId, projectId))
-    .orderBy(asc(t.tasks.queuePosition))
-    .all()
-    .at(-1)?.value ?? -1;
+  let max = maxQueuePosition(projectId);
   const created: string[] = [];
   const skipped: Array<{ path: string; reason: string }> = [];
   for (const path of input.paths) {

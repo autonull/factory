@@ -57,6 +57,21 @@ workflow (`/`, `⌘↵`, `Alt+1-9`, `?` help), terminal wrap/elapsed/session
 bridge, in-UI repository registration, brand-free chrome (no “Factory”
 labels in the UI; title is `lanes`).
 
+## Architecture pass (2026-12-13)
+
+- **Dashboard monolith split:** `App.tsx` 2,400 → 95 lines. Pages live in
+  `pages/{Overview,Lane,Prompts,Settings,Activity,Models}.tsx`, shared
+  chrome in `components/{Shell,Interventions}.tsx`, shared format/Badge/
+  state helpers in `lib.tsx`, hooks in `hooks.ts`; `App.tsx` owns routing
+  and keyboard shortcuts only. Page modules are the unit for future UI work.
+- **Backend queue allocation unified** in `tasks/service.ts`:
+  `maxQueuePosition` / `nextQueuePosition` / `frontQueueStart` /
+  `insertQueuedTask`, reused by create/createMany/createPrompt task paths
+  and the maintenance run/ensure paths (front + repeat semantics preserved).
+- **Caution:** React UMD global types can hide a missing hook import from
+  `tsc` (bit Settings/Models `useEffect` at runtime; CDP screenshots caught
+  it). Import hooks explicitly per module and keep screenshot verification.
+
 ## Hard constraints (carried — do not violate)
 
 1. **Do not touch the operator's existing repositories.** No edits, no
