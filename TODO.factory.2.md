@@ -1,6 +1,6 @@
 # Software Factory — Plan v4: Terminal-Tab UX Redesign
 
-**Status:** Lane redesign implemented and screenshot-verified (2026-12-13). Architecture revised before building: single composer (source loads text, Run sends box content), two-column lane, snapshot-only Overview cards. See Implementation progress at end.
+**Status:** Lane redesign implemented (`b139d84`). Next: **Iteration 3** at end of file — progressive-disclosure lane (terminal-first, controls collapsed) + populated Prompts page from built-in templates. Continue there in a fresh session.
 **Continue in a fresh session from this file.** Read `TODO.factory.1.md` progress sections for shipped history.
 **Repo:** `/home/me/bizagent`, factory app in `factory/` (pnpm, Node 26, WS-only control plane).
 
@@ -288,3 +288,125 @@ Overview cards from snapshot only (git detail stays on the lane).
       run when convenient — not a soak).
 
 **Tests:** 63 passing.
+
+---
+
+## Iteration 3 — Progressive disclosure lane + populated Prompts page (2026-12-13, operator feedback)
+
+Operator feedback after lane redesign (`b139d84`): *"It's getting better but
+still needs a lot of work. I appreciate emulating the terminal feel by showing
+the output prominently. Maybe most of the other controls can be progressively
+disclosed to keep it simple and clean, without sacrificing capability. The
+Prompt page is mostly empty; see my prompts [Google Doc]."*
+
+Continue in a fresh session from this section. Constraints in §2 still apply
+(no real repos, no branches, no soak, toy-only validation, loose tests).
+
+### Diagnosis
+
+- **Lane still control-heavy:** at 1600×1100 the first screen shows header
+  badges/buttons, interventions table, execution picker, terminal (good),
+  queue table with per-row buttons, composer rail, full status rail.
+  Terminal is present but everything competes with it.
+- **Prompts page looks empty on real projects:** jobs are stored per project;
+  the operator's 6 real projects have zero seeded jobs, and the page's picker
+  defaults to one empty project. The operator's own prompts (Google Doc,
+  7 blocks, unchanged) exist only as seed constants
+  (`apps/backend/src/prompts/seeds.ts`, 5 distilled jobs) — invisible in the UI
+  until someone clicks "Add built-in jobs" per project.
+
+### Target: terminal-first lane, everything else disclosed
+
+Default lane viewport (1600×1100) must show, top→bottom, **only**:
+
+1. Compact header row: breadcrumb+name (small), state badge, branch, dirty/clean,
+   tests badge, last-commit short SHA; right side: Stop (when running),
+   Pause/Resume. No large title block.
+2. Interventions — **only when present** (unchanged, stays prominent).
+3. **Terminal panel, dominant**: header row = work label + model + execution
+   picker (compact `<select>`, no separate labelled block); output `<pre>`
+   tall (flex-grow, min ~420px).
+4. **Composer input bar directly under the terminal** (like a terminal prompt
+   line): source segmented control (Continue plan / Prompt job / Custom),
+   prompt textarea (2–3 rows), primary **Queue run** button.
+   Secondary composer fields (plan file for prompt modes, repeat,
+   require-commit) live in a collapsed **Options** `<details>` inside the bar.
+   Plan-mode plan-file input stays visible in plan mode (it *is* the prompt).
+5. Everything else **collapsed by default**, reachable in ≤2 clicks:
+   - Queue → collapsed strip under composer:
+     "Up next: `<next label>` · N queued · M done" with expand chevron;
+     expanded = existing queue table (reorder/retry/skip/remove, add-plan row).
+   - Tab status rail ("This tab" kv list) → merge into header badges +
+     a collapsed "Tab details" `<details>` (progress, model, language,
+     last error, timestamps). Delete the always-visible rail.
+   - Commits + Verification → two collapsed `<details>` panels side by side
+     (or stacked), summary line visible when closed
+     (last commit subject; tests badge + time + Run now button stays visible
+     in the Verification summary row).
+   - Workflow settings → already collapsed `<details>`; keep.
+
+Capability audit (confirm none lost): start/pause/resume/stop lane, stop
+execution, send plan/job/custom prompts with plan+repeat+require-commit,
+queue reorder/retry/skip/remove, add-plan candidates, execution picker,
+output live stream, resolve/dismiss interventions, verification run-now +
+suite table, commits list, workflow prompt/stage/limit editing, unregister.
+Two-column `.lane-grid` is retired; single column, terminal-first.
+Mobile: same stack, terminal min-height smaller.
+
+### Target: Prompts page populated from the operator's prompts
+
+Page structure (top→bottom):
+
+1. Header: "Prompt library" + project picker (existing) +
+   **"Add all built-ins to <selected project>"** button — always visible,
+   not only when the project has zero jobs.
+2. **Built-in templates section (always populated):** the 5 distilled
+   prompts from the operator's Google Doc (Implement plan; Refactor and
+   clean up; Profile hot paths; Complete planned architecture; UI/UX audit
+   and polish — texts in `prompts/seeds.ts`). Each template card: name,
+   description, Preview (rendered prompt text), **Add to project** button
+   (creates the job for the selected project; becomes "Added ✓" disabled
+   state when that project already has a job with that name).
+   Backend: expose seeds via WS, e.g. `promptJobs.builtins` returning
+   `BUILT_IN_PROMPT_JOBS` (name/description/prompt). No DB change.
+   Note: the doc's 7 blocks contain two near-duplicate pairs
+   (2× Implement-plan, 2× Refactor/cleanup); the 5 distilled seeds are
+   intentional — do not add duplicates unless the operator asks.
+3. **Jobs for selected project** section below (existing cards/editor):
+   empty state now points upward ("Add a built-in above or create your own")
+   instead of a blank panel. Keep create/edit/preview/run/pause/delete.
+
+Decision recorded: do **not** auto-seed jobs at registration. Templates +
+one-click add keeps projects clean and makes the library visible first.
+
+### Implementation steps (fresh session, in order)
+
+1. [ ] Backend: `promptJobs.builtins` WS method + loose behaviour test
+       (returns ≥5 templates with non-empty prompts; no exact-text asserts).
+2. [ ] Prompts page: templates section (§ above) + always-visible
+       add-all button; wire Add-to-project to `promptJob.create`
+       (schedule `manual`, `requireCommit: true` — match `seedPromptJobs`).
+3. [ ] Lane progressive disclosure: restructure `ProjectPage` per target
+       above (compact header, terminal-first, composer input bar with
+       Options `<details>`, collapsed queue/commits/verification/details).
+       Reuse existing components/handlers (`OutputPanel`, `Composer` logic,
+       `QueuePanel`, `Settings`); move, don't rewrite behaviour.
+4. [ ] CSS: terminal flex height, composer bar, collapsed strips/summaries;
+       retire `.lane-grid`/rail styles. Plain CSS only.
+5. [ ] Screenshot acceptance (seeded temp instance, real-time CDP wait —
+       virtual-time screenshots starve `project.git`):
+       lane default view shows header+terminal+composer above fold with
+       queue/commits/settings collapsed; Prompts page shows templates
+       without any clicking/seed state. Fix layout disasters, re-shoot.
+6. [ ] `tsc` + dashboard build + targeted tests only (avoid brittle/full
+       reruns unless backend touched; one full run before commit is fine).
+       Update this plan's checkboxes as you go; commit; never run soak,
+       never touch real repos.
+
+### Acceptance criteria
+
+- Operator opens a lane and immediately sees: what is running, its output,
+  and where to type the next prompt. Everything else is one click away.
+- Operator opens Prompts on a fresh project and immediately sees their own
+  five prompts, ready to add/run — page is never "mostly empty".
+- No capability from the lane-redesign commit (`b139d84`) is lost.
