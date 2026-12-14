@@ -81,7 +81,7 @@ label { display: flex; flex-direction: column; gap: 0.3125rem; font-size: 0.75re
 .danger { color: var(--bad); border-color: #5a2b2b; }
 .danger:hover:not(:disabled) { border-color: var(--bad); }
 .activity-payload { max-width: 40rem; overflow-wrap: anywhere; }
-.banner { padding: 0.625rem 0.875rem; border: 0.0625rem solid #5a2b2b; border-radius: 0.5rem; background: #1a0f0f; }
+.banner { padding: 0.625rem 0.875rem; border: 0.0625rem solid #5a2b2b; border-radius: 0.5rem; background: #1a0f0f; margin-bottom: 0.75rem; }
 .empty { color: var(--muted); padding: 1.5rem 0; text-align: center; }
 .loading { min-height: 60vh; display: grid; place-items: center; gap: 0.875rem; color: var(--muted); }
 .spinner { width: 1.75rem; height: 1.75rem; border: 0.125rem solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }

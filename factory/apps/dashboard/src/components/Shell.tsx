@@ -49,9 +49,10 @@ export function Shell({
                 key={project.id}
                 href={`#/projects/${project.id}`}
                 className={route.split('?')[0] === `/projects/${project.id}` ? 'active child' : 'child'}
-                title={`${project.name} — ${project.state}`}
+                title={`${project.name} — ${project.state}${project.enabled ? '' : ' — lane off'}`}
               >
                 <span className={`dot ${dot}`} /> {project.name}
+                {!project.enabled ? <span title="Lane master switch is off"> ⏻</span> : null}
                 {index < 9 ? <span className="kbdnum" aria-hidden="true">Alt+{index + 1}</span> : null}
               </a>
             );
@@ -84,6 +85,11 @@ export function Shell({
       </aside>
       <main className="content" id="main-content" tabIndex={-1}>
         {error ? <div className="banner error">{error}</div> : null}
+        {connection !== 'connected' && snapshot ? (
+          <div className="banner" role="alert">
+            Disconnected — showing last known state. Reconnecting automatically…
+          </div>
+        ) : null}
         {children}
       </main>
     </div>

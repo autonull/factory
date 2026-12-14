@@ -1,9 +1,31 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { BackupInfo, Snapshot } from '@factory/shared';
 import { useAction, useRequest } from '../hooks';
 import { call } from '../realtime';
-import { Badge, formatTime, stateDot, taskLabel } from '../lib';
+import { Badge, formatTime, reasonLabel, stateDot, taskLabel } from '../lib';
 import { Interventions } from '../components/Interventions';
+
+// Fleet-glance tick: elapsed times must keep advancing while only
+// execution.output events stream (those do not trigger a snapshot
+// refetch), so Overview re-renders on a local timer — no server load.
+function useNow(intervalMs = 20_000): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), intervalMs);
+    return () => clearInterval(timer);
+  }, [intervalMs]);
+  return now;
+}
+
+function elapsedLabel(startedAt: Date | string | null, now: number): string | null {
+  if (!startedAt) return null;
+  const ms = now - new Date(startedAt).getTime();
+  if (!Number.isFinite(ms) || ms < 0) return null;
+  const mins = Math.floor(ms / 60_000);
+  if (mins < 1) return 'running · <1m';
+  if (mins < 60) return `running · ${mins}m`;
+  return `running · ${Math.floor(mins / 60)}h ${mins % 60}m`;
+}
 
 function Stats({ snapshot }: { snapshot: Snapshot }) {
   const tasks = Object.values(snapshot.tasksByProject).flat();
@@ -31,7 +53,7 @@ function Progress({ done, total }: { done: number; total: number }) {
   );
 }
 
-function ProjectRows({ snapshot }: { snapshot: Snapshot }) {
+function ProjectRows({ snapshot, now }: { snapshot: Snapshot; now: number }) {
   if (snapshot.projects.length === 0) {
     return <div className="empty">No projects registered yet.</div>;
   }
@@ -52,6 +74,10 @@ function ProjectRows({ snapshot }: { snapshot: Snapshot }) {
           .filter((task) => task.status === 'pending')
           .toSorted((a, b) => a.queuePosition - b.queuePosition)[0];
         const verification = snapshot.latestVerificationByProject[project.id];
+        const intervention = snapshot.interventions.find((item) => item.projectId === project.id);
+        const elapsed = currentExecution && ['starting', 'running'].includes(currentExecution.status)
+          ? elapsedLabel(currentExecution.startedAt, now)
+          : null;
         return (
           <a className="panel lane-card" key={project.id} href={`#/projects/${project.id}`}>
             <div className="spread">
@@ -59,13 +85,22 @@ function ProjectRows({ snapshot }: { snapshot: Snapshot }) {
                 <span className={`dot ${stateDot(project.state)}`} />{' '}
                 {project.name}
               </h3>
-              <Badge value={project.state} />
+              <span>
+                <Badge value={project.state} />{' '}
+                {!project.enabled ? <span className="badge" title="Lane master switch is off">⏻ off</span> : null}
+              </span>
             </div>
             <p className="small muted lane-card-line">
               {currentTask
-                ? `${taskLabel(currentTask)}${currentModel ? ` · ${currentModel.identifier}` : currentExecution ? ` · ${currentExecution.template}` : ''}`
+                ? `${taskLabel(currentTask)}${currentModel ? ` · ${currentModel.identifier}` : currentExecution ? ` · ${currentExecution.template}` : ''}${elapsed ? ` · ${elapsed}` : ''}`
                 : 'nothing running'}
             </p>
+            {intervention ? (
+              <p className="small lane-card-line">
+                <span className="badge bad">⚠ {reasonLabel(intervention.reason)}</span>{' '}
+                <span className="muted">needs intervention</span>
+              </p>
+            ) : null}
             <p className="small muted lane-card-line">
               {nextTask ? `next: ${taskLabel(nextTask)}` : 'queue empty'}
               {verification ? <> · tests <Badge value={verification.status} /></> : null}
@@ -134,6 +169,7 @@ function Backups() {
 }
 
 export function Overview({ snapshot }: { snapshot: Snapshot }) {
+  const now = useNow();
   const register = useAction();
   const resume = useAction();
   const [repoPath, setRepoPath] = useState('');
@@ -197,7 +233,7 @@ export function Overview({ snapshot }: { snapshot: Snapshot }) {
       ) : (
         <section className="panel">
           <h2>Projects</h2>
-          <ProjectRows snapshot={snapshot} />
+          <ProjectRows snapshot={snapshot} now={now} />
         </section>
       )}
       <details className="panel lane-details register-details">

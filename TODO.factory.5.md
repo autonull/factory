@@ -60,6 +60,16 @@ WS-only control plane, React dashboard, plain CSS, ~15.3k LOC).
   agent commit; build suite passed; tree clean). Scratch rig only
   (`/tmp/opencode/b4-verify/rehearse-g1g3.mjs`, not committed, like the
   B4/B5/B9 probes); no production code changed.
+- **Fleet-glance + disconnect banner 2026-12-14 (operator-directed
+  UI/UX pass):** Overview cards now show a ⏻ off chip (master switch),
+  the blocked reason (`reasonLabel` + needs-intervention line), and
+  running elapsed (20s local tick in `Overview.tsx`, no server load);
+  the sidebar marks lane-off lanes; Shell shows a last-known-state
+  banner while disconnected (auto-reconnect + forced hello resync).
+  Live toy browser check 9/9 (card-scoped asserts; server SIGINT +
+  restart recovered with no tab reload); G1–G3 UI rehearsal still
+  15/15; G0 green (90/90, toy 17/17, pilot 23/23, tsc clean).
+  Dashboard-only plus one CSS banner margin.
 - Proven end-to-end on disposable data: verification-gated
   `factory_managed` commits, provider failover + cooldowns, Lane
   Stop/Resume on the same task, dirty-tree interventions
@@ -206,7 +216,11 @@ is queued non-interactive runs).
   provider-slot waits (`preparing`), blocked reason, or disabled
   state; enrich just before registering the *second* repo (G5),
   designed from G4 experience — the one-repo pilot cannot validate
-  it. (2) *Structured transcript* vs the `<pre>` terminal (ANSI
+  it. **Pulled forward 2026-12-14** per operator UI/UX direction:
+  executing-elapsed, ⏻-off and blocked-reason landed and toy-verified
+  before the pilot (see Current state); any remaining fleet-glance
+  polish still follows G4 experience at G5. Structured-transcript
+  (B5-decided: keep `<pre>`) and mobile-order candidates unchanged. (2) *Structured transcript* vs the `<pre>` terminal (ANSI
   already stripped in `store.ts`): decided by the B5 spike rubric,
   not before — changing rendering now would invalidate pass #6
   verification on the eve of the pilot. (3) *Mobile panel order*
