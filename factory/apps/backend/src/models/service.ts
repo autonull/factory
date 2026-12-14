@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import { z } from 'zod';
 import { PROVIDER_HEALTH } from '@factory/shared';
@@ -35,6 +35,13 @@ const createProviderSchema = z.object({
 });
 
 const patchProviderSchema = createProviderSchema.partial();
+
+// Bulk enable/disable for catalog curation (the dashboard sends every
+// filtered row id; the imported catalog is 800+ rows).
+const setEnabledManySchema = z.object({
+  ids: z.array(z.string().min(1)).min(1).max(5000),
+  enabled: z.boolean(),
+});
 
 export function listCatalog() {
   return {
@@ -155,6 +162,26 @@ export function updateModel(id: string, value: unknown) {
     updatedAt: new Date(),
   }).where(eq(t.models.id, id)).run();
   return db.select().from(t.models).where(eq(t.models.id, id)).get();
+}
+
+export function setModelsEnabled(value: unknown) {
+  const input = parse(setEnabledManySchema, value);
+  const ids = [...new Set(input.ids)];
+  const known = new Set(db.select({ id: t.models.id }).from(t.models).all().map((row) => row.id));
+  if (ids.some((id) => !known.has(id))) {
+    throw new AppError(400, 'model list contains an unknown id', 'unknown_model');
+  }
+  let updated = 0;
+  db.transaction((tx) => {
+    for (const id of ids) {
+      const result = tx.update(t.models)
+        .set({ enabled: input.enabled, updatedAt: new Date() })
+        .where(and(eq(t.models.id, id), ne(t.models.enabled, input.enabled)))
+        .run();
+      updated += result.changes;
+    }
+  });
+  return { updated, total: ids.length };
 }
 
 export function deleteModel(id: string) {

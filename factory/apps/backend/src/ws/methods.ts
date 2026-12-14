@@ -15,7 +15,7 @@ import {
 } from '../maintenance/service';
 import {
   addModel, addProvider, deleteModel, deleteProvider, discoverModels, listCatalog,
-  listProviders, probeProviders, reorderModels, updateModel, updateProvider,
+  listProviders, probeProviders, reorderModels, setModelsEnabled, updateModel, updateProvider,
 } from '../models/service';
 import { defaultPrompts, previewPrompt } from '../prompts/build';
 import { BUILT_IN_PROMPT_JOBS, QUICK_PROMPTS } from '../prompts/seeds';
@@ -184,6 +184,7 @@ const methods: Record<string, Handler> = {
   'model.list': () => listCatalog(),
   'model.add': (params) => addModel(params),
   'model.update': (params) => updateModel(id(params), params),
+  'model.setEnabled': (params) => setModelsEnabled(params),
   'model.delete': (params) => {
     deleteModel(id(params));
     return true;

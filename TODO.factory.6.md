@@ -19,7 +19,7 @@ warns in preflight), `HOST=127.0.0.1` pins loopback.
 
 ## Current state (2026-12-14)
 
-- **99 tests passing**, `tsc` clean (backend + dashboard + scripts),
+- **100 tests passing**, `tsc` clean (backend + dashboard + scripts),
   `factory:toy` 17/17, `factory:pilot` 23/23. Branch is ahead of
   origin (not pushed).
 - Shipped 2026-12-14 (this session, oldest→newest): provider-slot
@@ -49,7 +49,9 @@ warns in preflight), `HOST=127.0.0.1` pins loopback.
   `verify-laneoff.mjs` 7/7 regression; G0 99 tests / toy 17 / pilot 23 ·
   live rigs committed under `factory/scripts/live/` (P1-9: shared
   harness + p1batch/laneoff/stale/glance2 ported, 14/14·7/7·11/11·9/9;
-  `playwright-core` devDependency).
+  `playwright-core` devDependency) · Models bulk enable/disable
+  filtered (`model.setEnabled`, armed bulk-disable, filter-change
+  disarm; P1-11 on operator ask; live `verify-models-bulk` 9/9).
 - **Prompt jobs:** built-ins are seeded per project from backend
   config (`apps/backend/src/prompts/seeds.ts`) at registration and
   healed at boot (`recover()` → `seedPromptJobs`). They run from the
@@ -200,9 +202,18 @@ warns in preflight), `HOST=127.0.0.1` pins loopback.
     config-file/API editing surface, lifecycle test-covered. No
     drive-by removal; deprecate only deliberately, with a caller
     census at the time.
-11. **Models bulk enable (only on operator ask):** enable/disable
-    all filtered rows per provider for fast queue curation of the
-    800+ catalog. Single toggles + filters exist; skip until asked.
+11. **Models bulk enable. DONE 2026-12-14 (operator ask).**
+    Models filter bar gains "Enable N filtered" / "Disable N filtered"
+    (counts = rows the current search/provider/enabled-only filter
+    would actually flip). One backend op `model.setEnabled`
+    (`{ids, enabled}` → `{updated, total}`): single transaction,
+    dedupes ids, rejects unknown ids/empty lists, counts only real
+    changes; mutating-method snapshot event keeps other tabs live.
+    Bulk-disable is armed two-step (it can leave zero enabled models
+    and block lanes) and a filter change disarms it, so an armed
+    confirm never lands on a different set; bulk-enable fires
+    immediately (additive, reversible). Test in
+    `hardening.test.ts`; live `verify-models-bulk` 9/9.
 
 ### P2 — Gated / deferred (triggers; do not build early)
 
@@ -323,3 +334,11 @@ warns in preflight), `HOST=127.0.0.1` pins loopback.
   the removed Prompts screen. No code change; recorded in §3.
   Remaining P1: only P1-11 (Models bulk enable, only on operator
   ask). P1 list otherwise exhausted; P0 gated on pilot revival.
+- 2026-12-14 (P1-11 session, operator "Proceed"): shipped Models
+  bulk enable/disable filtered — `model.setEnabled` backend op
+  (transactional, dedupe, unknown-id rejection, changed-only count)
+  + filter-bar buttons with flip counts; bulk-disable armed and
+  disarmed by filter change. **P1 list now fully exhausted.**
+  Remaining work is P0 (pilot revival, HUMAN-gated) and P2
+  (trigger-gated; do not build early). G0: 100 tests, toy 17/17,
+  pilot 23/23, tsc ×2 clean; live `verify-models-bulk` 9/9.

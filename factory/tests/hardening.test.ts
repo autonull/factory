@@ -85,4 +85,43 @@ describe('model discovery parsing', () => {
     expect(models.map((model) => model.id)).toEqual([second.id, first.id]);
     expect(models[0]?.priority).toBeLessThan(models[1]?.priority ?? 0);
   });
+
+  it('bulk-enables/disables models by id, counting only real changes', async () => {
+    const harness = await loadModules();
+    const { addModel, addProvider } = await import('../apps/backend/src/models/service');
+    const provider = addProvider({ name: 'bulk-provider', maxConcurrency: 1 }) as { id: string };
+    const mk = (identifier: string, enabled: boolean) => addModel({
+      providerId: provider.id, identifier, enabled,
+    }) as { id: string };
+    const a = mk('bulk/a', false);
+    const b = mk('bulk/b', false);
+    const c = mk('bulk/c', true);
+
+    // Enable all three (duplicate id deduped): only a+b actually change.
+    const enabled = harness.methods.callMethod('model.setEnabled', {
+      ids: [a.id, b.id, c.id, a.id], enabled: true,
+    }) as { updated: number; total: number };
+    expect(enabled).toEqual({ updated: 2, total: 3 });
+
+    // Re-enable is a no-op count-wise; disable flips all three back.
+    expect(harness.methods.callMethod('model.setEnabled', {
+      ids: [a.id, b.id, c.id], enabled: true,
+    })).toEqual({ updated: 0, total: 3 });
+    expect(harness.methods.callMethod('model.setEnabled', {
+      ids: [a.id, b.id, c.id], enabled: false,
+    })).toEqual({ updated: 3, total: 3 });
+
+    const rows = harness.db.select().from(harness.schema.models)
+      .where(eq(harness.schema.models.providerId, provider.id)).all();
+    expect(rows).toHaveLength(3);
+    expect(rows.every((row) => row.enabled === false)).toBe(true);
+
+    // Unknown ids and empty lists are rejected, not silently skipped.
+    expect(() => harness.methods.callMethod('model.setEnabled', {
+      ids: ['no-such-model'], enabled: true,
+    })).toThrow();
+    expect(() => harness.methods.callMethod('model.setEnabled', {
+      ids: [], enabled: true,
+    })).toThrow();
+  });
 });

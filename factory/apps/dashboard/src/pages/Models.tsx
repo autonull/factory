@@ -353,6 +353,32 @@ export function ModelsPage({ snapshot }: { snapshot: Snapshot }) {
       && (!enabledOnly || model.enabled)
       && (!needle || `${providerName(model.providerId)}/${model.identifier}`.toLowerCase().includes(needle)));
   const enabledCount = sorted.filter((model) => model.enabled).length;
+  const action = useAction();
+  const [bulkNotice, setBulkNotice] = useState('');
+  // Bulk-disable is armed (house destructive convention): it can leave
+  // zero enabled models, which blocks queued runs. Bulk-enable is
+  // additive and reversible, so it fires immediately.
+  const [armedDisable, setArmedDisable] = useState(false);
+  // A filter change redefines what "filtered" means — never let an
+  // armed confirm land on a different set than the one armed.
+  useEffect(() => { setArmedDisable(false); }, [search, providerFilter, enabledOnly]);
+  const enableCount = filtered.filter(({ model }) => !model.enabled).length;
+  const disableCount = filtered.length - enableCount;
+  const bulkSetEnabled = (enabled: boolean) => {
+    setArmedDisable(false);
+    setBulkNotice('');
+    void action.run(async () => {
+      const result = await call<{ updated: number; total: number }>('model.setEnabled', {
+        ids: filtered.map(({ model }) => model.id),
+        enabled,
+      });
+      const already = result.total - result.updated;
+      setBulkNotice(enabled
+        ? `Enabled ${result.updated} model(s) (${already} already enabled).`
+        : `Disabled ${result.updated} model(s) (${already} already disabled).`);
+      return result;
+    });
+  };
   return (
     <div className="stack">
       <header className="page-head">
@@ -369,7 +395,8 @@ export function ModelsPage({ snapshot }: { snapshot: Snapshot }) {
         <h2>Models</h2>
         <p className="muted small">
           Top to bottom is the selection queue (enabled models only — jobs use the first
-          available). Imported models start disabled: tick Enabled to queue one.
+          available). Imported models start disabled: tick Enabled to queue one, or
+          filter (e.g. by provider) and use Enable filtered for the whole set.
         </p>
         <div className="queue-add activity-filters">
           <input
@@ -396,10 +423,32 @@ export function ModelsPage({ snapshot }: { snapshot: Snapshot }) {
             />
             Enabled only
           </label>
+          <button
+            disabled={action.busy || enableCount === 0}
+            title="Enable every disabled model matching the current filter"
+            onClick={() => bulkSetEnabled(true)}
+          >
+            Enable {enableCount} filtered
+          </button>
+          <button
+            disabled={action.busy || disableCount === 0}
+            className={armedDisable ? 'danger' : undefined}
+            title={armedDisable
+              ? 'Click again to disable every enabled model matching the filter'
+              : 'Disable every enabled model matching the filter — queued runs block if no enabled, available model remains'}
+            onClick={() => {
+              if (!armedDisable) { setArmedDisable(true); return; }
+              bulkSetEnabled(false);
+            }}
+          >
+            {armedDisable ? `Confirm disable ${disableCount}` : `Disable ${disableCount} filtered`}
+          </button>
           <span className="muted small" role="status">
             Showing {filtered.length} of {sorted.length} · {enabledCount} enabled
           </span>
         </div>
+        {action.error ? <div className="error small" role="alert">Enable/disable filtered failed: {action.error}</div> : null}
+        {bulkNotice && !action.error ? <div className="small" role="status">{bulkNotice}</div> : null}
         <table>
           <thead>
             <tr><th>Order</th><th>Identifier</th><th>Enabled</th><th>Priority</th><th>Availability</th><th>Cooldown</th><th /></tr>
