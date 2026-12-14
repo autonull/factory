@@ -23,8 +23,12 @@ export function queueOutput(projectId: string, executionId: string, chunk: strin
 
 // Per-row payload cap: rows are the unbounded-bytes path (retention caps
 // rows, not bytes). The on-disk log keeps the full output within its own
-// cap; the DB/stream copy only needs a window.
+// cap; the DB/stream copy only needs a window. Keep head AND tail: a burst
+// larger than the cap in one flush window (measured 1.7MB in the B9 check)
+// must not lose the end of the stream — final lines/errors are the part an
+// operator watches live, and the dashboard store tail-slices anyway.
 const MAX_OUTPUT_ROW_BYTES = 1_000_000;
+const OUTPUT_HEAD_BYTES = 262_144;
 
 export function flushOutput(executionId: string) {
   const buffer = buffers.get(executionId);
@@ -33,7 +37,9 @@ export function flushOutput(executionId: string) {
   clearTimeout(buffer.timer);
   let chunk = buffer.chunks.join('');
   if (chunk.length > MAX_OUTPUT_ROW_BYTES) {
-    chunk = `${chunk.slice(0, MAX_OUTPUT_ROW_BYTES)}\n[output truncated for storage]\n`;
+    const marker = '\n[output truncated for storage]\n';
+    const tail = MAX_OUTPUT_ROW_BYTES - OUTPUT_HEAD_BYTES - marker.length;
+    chunk = `${chunk.slice(0, OUTPUT_HEAD_BYTES)}${marker}${chunk.slice(-tail)}`;
   }
   if (chunk) {
     try {

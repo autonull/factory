@@ -15,7 +15,7 @@ WS-only control plane, React dashboard, plain CSS, ~15.3k LOC).
 
 ## Current state (2026-12-14)
 
-- Milestones A–E + passes #1–#6 shipped. **86 tests passing**,
+- Milestones A–E + passes #1–#6 shipped. **88 tests passing**,
   `tsc` clean (backend + dashboard + scripts), `factory:toy` green,
   `factory:pilot` green (23 checks, 2026-12-14), live-browser checks green.
 - **Stage A shipped 2026-12-14:** B3+B7 pilot install kit (`factory/run.sh`
@@ -39,6 +39,13 @@ WS-only control plane, React dashboard, plain CSS, ~15.3k LOC).
   test in `tests/ws.test.ts`; suite 86 green, toy 17/17, pilot 23/23).
   Known minor: rapid cross-client mutations can leave a transient stale
   snapshot until the next event (hint asserts were against settled state).
+- **B9 measurement done early 2026-12-14 (toy/scratch):** backend flat at
+  30k events / 20 projects / 5k tasks+executions (snapshot median 14.9ms,
+  indexed queries ~0.3ms, worst search scan 7ms); browser terminal held at
+  its 500k-char cap with instant scroll. No virtualization warranted.
+  Wart fixed from the measurement: coalesce now keeps head+tail so a >1MB
+  burst no longer eats the live stream tail (`events/coalesce.ts` +
+  `tests/coalesce.test.ts`). Detail under B9 in §6.
 - Proven end-to-end on disposable data: verification-gated
   `factory_managed` commits, provider failover + cooldowns, Lane
   Stop/Resume on the same task, dirty-tree interventions
@@ -237,7 +244,8 @@ and the pilot itself needs only a small install kit. Revised flow:
   see B5) — remaining B5 evidence (mid-run abort/events/permissions on
   real work) still G4-gated. B4 likewise pulled forward and DONE on toy
   2026-12-14 (see B4) — G4 real-pause confirmation now optional.
-- **Stage D — Post-G4:** B9 as measured need dictates.
+- **Stage D — Post-G4:** B9 as measured need dictates (measurement pulled
+  forward and done 2026-12-14 — see B9; no virtualization warranted).
 
 - **B1 Gate sheet (minimal, Stage A) + runbook (Stage C):** for the
   pilot, a tickable G1–G3 checklist + rollback steps added to
@@ -343,6 +351,23 @@ and the pilot itself needs only a small install kit. Revised flow:
 - **B9 Post-pilot:** Activity/output perf measurement (virtualize
   only if measured); unattended runs still gated behind D5 + soak.
   No LAN/security project (R5).
+  DONE (measurement) early 2026-12-14 (toy/scratch, operator-directed
+  "Continue"; scratch: `/tmp/opencode/b9-measure/measure.ts`,
+  `/tmp/opencode/b4-verify/measure-output.mjs`): at 30k events / 20
+  projects / 5,060 tasks / 5,000 executions — `buildSnapshot` median
+  14.9ms / 397KB (history already capped: 50 terminal tasks/project,
+  100 executions; events contribute only seq), indexed `event.list`
+  ~0.3ms, leading-% type LIKE ~0.4ms, worst-case search miss (full scan)
+  7ms → ~25ms extrapolated at the 100k-events/project retention cap.
+  Browser: 1.7MB burst output → terminal single text node at exactly the
+  500,000-char store cap, scroll jump ~0.02ms. Verdict: **no
+  virtualization** (TanStack row in §5 stays defer); re-measure only if
+  G4 shapes exceed today's caps. Correctness wart found by the same
+  measurement: one 250ms coalesce window >1MB head-truncated the
+  broadcast/stored copy, so the live view lost the stream ending (disk
+  log + hydration were complete). Fixed head+tail in
+  `events/coalesce.ts` (+ `tests/coalesce.test.ts`; live view verified to
+  end on the final line; suite 88/88, toy 17/17, pilot 23/23).
 
 ## 7. Risks
 

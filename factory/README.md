@@ -245,7 +245,7 @@ never both. Tick in order; any gate can stop the pilot for that repo.
 
 ### G0 — Readiness (disposable data only)
 
-- [ ] `pnpm factory:test` green (86 passing, 2026-12-14)
+- [ ] `pnpm factory:test` green (88 passing, 2026-12-14)
 - [ ] `pnpm factory:toy` green (17 checks, 2026-12-14)
 - [ ] `pnpm factory:pilot` green (23 checks, 2026-12-14)
 - [ ] B2 restore drill recorded below
@@ -338,7 +338,7 @@ Milestones A (walking skeleton), B (reliability), C (verification), D (review/ma
 - Operations: activity history and search with cursor paging, scheduled SQLite backups with retention, bulk task add, project unregister, provider management with health probes, log pruning with per-run caps, human commit approval, isolation preflight, egress allowlist proxy, wall-clock soak with invariant checks, graceful shutdown.
 - Shutdown aborts active executions, waits for them, then closes the database.
 - Dashboard: terminal-tab lanes — Overview lane cards; per-project lane is terminal-first (compact header with one-click quick prompts such as “▶ Summarize status”, dominant live terminal, composer input bar directly below it, and queue/commits/verification/tab-details/workflow-settings progressively disclosed in collapsed panels; proportional responsive layout (rem/em/vw/clamp CSS, no fixed-px) and reorderable lane panels via ⛶ Layout mode, saved per device; keyboard shortcuts `?` `/` `Alt+1-9` with help overlay, terminal wrap/elapsed controls, in-UI repository registration); Prompts library with always-visible built-in templates (add to project / preview) above per-project prompt jobs; Activity, Models.
-- Tests: 86 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`, `auth`, `overnight`, `portfolio`, `safety`, `ops`, `egress`, `execution-log`, `prompt-jobs`).
+- Tests: 88 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`, `auth`, `overnight`, `portfolio`, `safety`, `ops`, `egress`, `execution-log`, `prompt-jobs`).
 - Operator actions: Lane **Stop** stops the execution and pauses the lane (no auto-restart); Pause→Resume continues the same task; Skip/Retry refuse while a task is running; intervention **Resolve** re-queues its task with counters reset, **Dismiss** abandons it; reconciler errors surface as `project.error` events and block the lane after 3 consecutive failures instead of looping silently.
 
 Deferred: multi-hour soak validation, delta snapshot patches, off-machine backups and restore.
