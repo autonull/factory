@@ -51,6 +51,21 @@ describe('model discovery parsing', () => {
     ]);
   });
 
+  it('imports discovered models disabled, keeping presets enabled', async () => {
+    const harness = await loadModules();
+    const { syncModels } = await import('../apps/backend/src/models/service');
+    expect(syncModels(['probeimport/alpha-model', 'probeimport/beta-model']))
+      .toEqual({ discovered: 2, added: 2 });
+    const rows = harness.db.select().from(harness.schema.models).all();
+    const alpha = rows.find((model) => model.identifier === 'probeimport/alpha-model')!;
+    expect(alpha.enabled).toBe(false);
+    const presets = rows.filter((model) => !model.identifier.startsWith('probeimport/'));
+    expect(presets.length).toBeGreaterThan(0);
+    expect(presets.every((model) => model.enabled)).toBe(true);
+    // Re-discovery is idempotent and does not re-add or re-enable.
+    expect(syncModels(['probeimport/alpha-model'])).toEqual({ discovered: 1, added: 0 });
+  });
+
   it('reorders the model queue by ids', async () => {
     const harness = await loadModules();
     const provider = harness.db.select().from(harness.schema.providers).get()!;
@@ -61,8 +76,12 @@ describe('model discovery parsing', () => {
     }) as { id: string };
 
     harness.methods.callMethod('model.reorder', { ids: [second.id, first.id] });
+    // Scope to the two models under test: earlier tests in this file
+    // may have imported additionally discovered catalog rows.
     const models = harness.db.select().from(harness.schema.models)
-      .all().toSorted((left, right) => left.priority - right.priority);
+      .all()
+      .filter((model) => model.id === first.id || model.id === second.id)
+      .toSorted((left, right) => left.priority - right.priority);
     expect(models.map((model) => model.id)).toEqual([second.id, first.id]);
     expect(models[0]?.priority).toBeLessThan(models[1]?.priority ?? 0);
   });

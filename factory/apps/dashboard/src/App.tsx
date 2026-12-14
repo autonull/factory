@@ -5,7 +5,6 @@ import { useHashRoute } from './hooks';
 import { Shell } from './components/Shell';
 import { Overview } from './pages/Overview';
 import { ProjectPage } from './pages/Lane';
-import { PromptsPage } from './pages/Prompts';
 import { ActivityPage } from './pages/Activity';
 import { ModelsPage } from './pages/Models';
 
@@ -99,13 +98,21 @@ export function App() {
       document.title = project ? `${prefix}${project.name} · lanes` : 'lanes';
       return;
     }
-    const name = route.startsWith('/prompts') ? 'Prompts'
-      : route.startsWith('/activity') ? 'Activity'
+    const name = route.startsWith('/activity') ? 'Activity'
       : route.startsWith('/models') ? 'Models'
       : 'lanes';
     const anyBlocked = snapshot?.projects.some((candidate) => ['blocked', 'error'].includes(candidate.state));
     document.title = `${anyBlocked ? '⚠ ' : ''}${name === 'lanes' ? 'lanes' : `${name} · lanes`}`;
   }, [route, snapshot]);
+
+  // The Prompts screen was removed (2026-12-14): prompt jobs are
+  // seeded per project and run from the lane composer. Old
+  // #/prompts links/bookmarks land on the first lane (or Overview).
+  const firstProjectId = snapshot?.projects[0]?.id;
+  useEffect(() => {
+    if (!route.startsWith('/prompts')) return;
+    window.location.hash = firstProjectId ? `#/projects/${firstProjectId}` : '#/';
+  }, [route, firstProjectId]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -152,7 +159,8 @@ export function App() {
       />
     );
   } else if (path === '/prompts') {
-    page = <PromptsPage snapshot={snapshot} initialProjectId={query.get('project') ?? undefined} />;
+    // Transitional render; the redirect effect above moves to a lane.
+    page = <Overview snapshot={snapshot} />;
   } else if (path === '/activity') {
     page = <ActivityPage />;
   } else if (path === '/models') {

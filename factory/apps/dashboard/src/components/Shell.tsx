@@ -39,7 +39,6 @@ export function Shell({
       <aside className="sidebar">
         <nav className="side-nav">
           <a href="#/" className={route === '/' ? 'active' : ''}>⌂ Overview</a>
-          <a href="#/prompts" className={route === '/prompts' ? 'active' : ''}>⌘ Prompts</a>
           <a href="#/activity" className={route === '/activity' ? 'active' : ''}>≋ Activity</a>
           <a href="#/models" className={route === '/models' ? 'active' : ''}>⬢ Models</a>
           {snapshot?.projects.map((project, index) => {

@@ -15,7 +15,7 @@ WS-only control plane, React dashboard, plain CSS, ~15.3k LOC).
 
 ## Current state (2026-12-14)
 
-- Milestones A–E + passes #1–#6 shipped. **97 tests passing**,
+- Milestones A–E + passes #1–#6 shipped. **98 tests passing**,
   `tsc` clean (backend + dashboard + scripts), `factory:toy` green,
   `factory:pilot` green (23 checks, 2026-12-14), live-browser checks green.
 - **Stage A shipped 2026-12-14:** B3+B7 pilot install kit (`factory/run.sh`
@@ -191,6 +191,34 @@ WS-only control plane, React dashboard, plain CSS, ~15.3k LOC).
   `/tmp/opencode/b4-verify/verify-bind.mjs`, 6/6: HTTP 200 via
   loopback and LAN IP, auth warn non-critical, preflight ok).
   G0 green (97/97, toy 17/17, pilot 23/23, tsc clean both configs).
+- **Prompts screen removed; full model catalog; Lane streamlined
+  2026-12-14 (operator feedback):** (1) The Prompts screen is gone
+  (page, nav link, route with redirect to first lane) — built-in
+  prompt jobs are seeded per project from backend config
+  (`prompts/seeds.ts`, editable in config files, no prompt editor
+  per operator direction) and run from the lane composer's
+  Prompt-job mode; the composer already covers plan/custom/job
+  issuing, repeat, and plan-file options. Backend promptJob APIs
+  unchanged. (2) Models: first boot with only seeded presets now
+  auto-imports the full OpenCode catalog in the background
+  (`discoverModels` after listen, never blocking); discovered
+  models insert **disabled** so the selection queue is unchanged
+  until the operator ticks Enabled — the Models page gains
+  search/provider/enabled-only filters with a showing-count for
+  catalogs of 800+, and the probe button reads "Import all models
+  from OpenCode". Seed presets stay enabled. (3) Lane: quick
+  prompts moved from the crowded header into the Composer (their
+  only issuing surface; Queue-run stays the single primary
+  button), header badges trimmed (sha + disabled duplicates
+  dropped — both still in Tab details / the ⏻ toggle), and the
+  duplicate Pause+Stop pair merged into one Pause button (they
+  were the same backend call; it keeps the independent busy flag
+  so a slow queue action can never disable the halt button).
+  Live toy browser check 13/13 (scratch
+  `/tmp/opencode/b4-verify/verify-redesign.mjs`: boot import +
+  disabled defaults, filter/enable, composer quick prompt runs,
+  single Pause halts, `#/prompts` redirects, no sidebar link).
+  G0 green (98/98, toy 17/17, pilot 23/23, tsc clean both configs).
 - Proven end-to-end on disposable data: verification-gated
   `factory_managed` commits, provider failover + cooldowns, Lane
   Stop/Resume on the same task, dirty-tree interventions
@@ -234,7 +262,7 @@ support. **Gap** = work still needed before/at cutover.
 | 2 | First visit | Loopback, no token needed; LAN needs `FACTORY_TOKEN` + `?token=` once | Documented; pilot profile (B7) pins loopback. |
 | 3 | Register a repo | Path form; symlinks canonicalized; duplicate-safe | **Portfolio sync must be OFF** during transition or workspace projects auto-register. B7 profile sets `DISABLE_PORTFOLIO_SYNC=true`. Registration itself never writes to the repo. |
 | 4 | Preflight | Overview panel, plain-words checks | None known. |
-| 5 | Queue plan / prompt | Composer (plan / prompt-job / custom), quick prompts, drag-reorder | None known; custom-prompt queue notice is state-aware (pass #6, + lane-off branch 2026-12-14). |
+| 5 | Queue plan / prompt | Composer (plan / prompt-job / custom), quick prompts, drag-reorder | None known; custom-prompt queue notice is state-aware (pass #6, + lane-off branch 2026-12-14). Prompts screen removed 2026-12-14: jobs are seeded per project from backend config and run from the composer — no prompt editor (operator direction). |
 | 6 | Watch a run | Live terminal, pin/↓live verified mid-stream | Real-model output pace untested (pilot G2/G3); empty-terminal guidance landed 2026-12-14 (see Current state). |
 | 7 | Stop / pause / resume | Lane Stop halts + pauses; Resume continues same task (rehearsed) | None known. |
 | 8 | Blocked lane | Intervention explains cause; Resolve requeues, Dismiss abandons, Retry revives | Resolved 2026-12-14: browser-verified on toy (11/11); `system.pause` live-refresh bug found & fixed (see B4). Generalized same day: silent mutations in general now emit `snapshot.changed` (see Current state). |

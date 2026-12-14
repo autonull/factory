@@ -33,7 +33,7 @@ function ProvidersPanel({
       <div className="queue-add">
         <button
           disabled={action.busy}
-          title="Refreshes provider health from `opencode models` and imports any newly discovered providers/models (manual entries are kept)"
+          title="Refreshes provider health from `opencode models` and imports any newly discovered providers/models (imported disabled; manual entries are kept)"
           onClick={() => {
             setProbeNotice('');
             void action.run(async () => {
@@ -48,7 +48,7 @@ function ProvidersPanel({
             });
           }}
         >
-          Probe &amp; discover models
+          Import all models from OpenCode
         </button>
         <span className="muted small">Name/slots save when the field loses focus.</span>
         {action.error ? <span className="error small" role="alert">{action.error}</span> : null}
@@ -341,6 +341,18 @@ function ModelRow({ model, index, ids }: {
 }
 
 export function ModelsPage({ snapshot }: { snapshot: Snapshot }) {
+  const [search, setSearch] = useState('');
+  const [providerFilter, setProviderFilter] = useState('');
+  const [enabledOnly, setEnabledOnly] = useState(false);
+  const sorted = snapshot.models.toSorted((left, right) => left.priority - right.priority);
+  const needle = search.trim().toLowerCase();
+  const providerName = (id: string) => snapshot.providers.find((p) => p.id === id)?.name ?? '';
+  const filtered = sorted
+    .map((model, index) => ({ model, index }))
+    .filter(({ model }) => (!providerFilter || model.providerId === providerFilter)
+      && (!enabledOnly || model.enabled)
+      && (!needle || `${providerName(model.providerId)}/${model.identifier}`.toLowerCase().includes(needle)));
+  const enabledCount = sorted.filter((model) => model.enabled).length;
   return (
     <div className="stack">
       <header className="page-head">
@@ -355,28 +367,60 @@ export function ModelsPage({ snapshot }: { snapshot: Snapshot }) {
       </div>
       <section className="panel">
         <h2>Models</h2>
-        <p className="muted small">Top to bottom is the model queue. Jobs use the first available model.</p>
+        <p className="muted small">
+          Top to bottom is the selection queue (enabled models only — jobs use the first
+          available). Imported models start disabled: tick Enabled to queue one.
+        </p>
+        <div className="queue-add activity-filters">
+          <input
+            placeholder="Search identifier or provider"
+            aria-label="Search models"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+          <select
+            aria-label="Provider filter"
+            value={providerFilter}
+            onChange={(event) => setProviderFilter(event.target.value)}
+          >
+            <option value="">all providers</option>
+            {snapshot.providers.map((provider) => (
+              <option key={provider.id} value={provider.id}>{provider.name}</option>
+            ))}
+          </select>
+          <label className="row" style={{ alignSelf: 'center' }}>
+            <input
+              type="checkbox"
+              checked={enabledOnly}
+              onChange={(event) => setEnabledOnly(event.target.checked)}
+            />
+            Enabled only
+          </label>
+          <span className="muted small" role="status">
+            Showing {filtered.length} of {sorted.length} · {enabledCount} enabled
+          </span>
+        </div>
         <table>
           <thead>
             <tr><th>Order</th><th>Identifier</th><th>Enabled</th><th>Priority</th><th>Availability</th><th>Cooldown</th><th /></tr>
           </thead>
           <tbody>
-            {snapshot.models.length === 0 ? (
+            {sorted.length === 0 ? (
               <tr><td colSpan={7} className="empty">
-                No models in the queue yet — add one above or probe &amp; discover from OpenCode.
+                No models yet — add one above or import all models from OpenCode.
                 Until a model is enabled and available, queued runs will block.
               </td></tr>
+            ) : filtered.length === 0 ? (
+              <tr><td colSpan={7} className="empty">No models match the filter.</td></tr>
             ) : null}
-            {snapshot.models
-              .toSorted((left, right) => left.priority - right.priority)
-              .map((model, index, models) => (
-                <ModelRow
-                  key={model.id}
-                  model={model}
-                  index={index}
-                  ids={models.map((row) => row.id)}
-                />
-              ))}
+            {filtered.map(({ model, index }) => (
+              <ModelRow
+                key={model.id}
+                model={model}
+                index={index}
+                ids={sorted.map((row) => row.id)}
+              />
+            ))}
           </tbody>
         </table>
       </section>

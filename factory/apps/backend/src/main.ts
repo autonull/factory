@@ -5,7 +5,10 @@ import fastifyStatic from '@fastify/static';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyBaseLogger, type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import pino from 'pino';
-import { env, paths } from './config';
+import { env, modelSeeds, paths } from './config';
+import { db } from './db/client';
+import * as t from './db/schema';
+import { discoverModels } from './models/service';
 import { authorized } from './auth';
 import { runMigrations } from './db/migrate';
 import { AppError } from './errors';
@@ -148,6 +151,19 @@ export async function start() {
       );
     }
     throw error;
+  }
+
+  // First boot with only the seeded presets: import the full
+  // OpenCode catalog in the background (discovered models start
+  // disabled; see syncModels). Never blocks listen; the manual
+  // "Import all models" button on the Models page re-runs anytime.
+  const catalogCount = db.select({ id: t.models.id }).from(t.models).all().length;
+  if (catalogCount <= modelSeeds.length) {
+    void discoverModels()
+      .then((result) => {
+        if (result.added > 0) console.log(result, 'imported models from OpenCode');
+      })
+      .catch((error) => console.warn({ err: error }, 'model auto-discovery failed — retry via the Models page import button'));
   }
 
   let closing = false;

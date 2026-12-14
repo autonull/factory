@@ -165,11 +165,23 @@ function Composer({
   jobs,
   planCandidates,
   modelsAvailable,
+  quickPrompts,
+  quickBlocked,
+  quickBusy,
+  quickNotice,
+  quickError,
+  onQuickPrompt,
 }: {
   project: Project;
   jobs: MaintenanceJob[];
   planCandidates: string[];
   modelsAvailable: boolean;
+  quickPrompts: QuickPrompt[];
+  quickBlocked: boolean;
+  quickBusy: boolean;
+  quickNotice: string;
+  quickError?: string;
+  onQuickPrompt: (quick: QuickPrompt) => void;
 }) {
   const action = useAction();
   const systemPaused = useFactoryStore((state) => state.snapshot?.system.paused);
@@ -308,6 +320,26 @@ function Composer({
         }
       }}
     >
+      {quickPrompts.length > 0 ? (
+        <div className="row quick-prompts">
+          <span className="muted small">Quick:</span>
+          {quickPrompts.map((quick) => (
+            <button
+              key={quick.name}
+              type="button"
+              disabled={quickBusy || !quick.prompt}
+              title={quickBlocked
+                ? 'Queues at the front; runs after you resolve the open intervention.'
+                : `Run “${quick.name}” now — no mode picking, no resume steps.`}
+              onClick={() => onQuickPrompt(quick)}
+            >
+              ▶ {quick.name}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {quickError ? <p className="error small">Quick prompts failed to load: {quickError}</p> : null}
+      {quickNotice ? <p className="error small" role="alert">{quickNotice}</p> : null}
       <div className="segmented" role="tablist" aria-label="Prompt source">
         <button type="button" className={mode === 'plan' ? 'active' : ''} onClick={() => setMode('plan')}>
           ▸ Continue plan
@@ -903,6 +935,12 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
         modelsAvailable={snapshot.models.some((model) => (
           model.enabled && !['unavailable', 'cooldown'].includes(model.availability)
         ))}
+        quickPrompts={quickList}
+        quickBlocked={blocked}
+        quickBusy={action.busy}
+        quickNotice={quickNotice}
+        quickError={quickPrompts.error}
+        onQuickPrompt={runQuickPrompt}
       />
     ),
     queue: (
@@ -1099,33 +1137,13 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
               {git.data.dirty ? `${git.data.dirtyFiles.length} dirty` : 'clean'}
             </span>
           ) : null}
-          {!project.enabled ? <span className="badge warn">disabled</span> : null}
           {verification ? (
             <span className={`badge ${statusTone(verification.status)}`}>
               tests {verification.status}
             </span>
           ) : null}
-          {git.data?.head.shortSha ? (
-            <span className="badge" title={git.data.head.subject ?? undefined}>
-              {git.data.head.shortSha}
-            </span>
-          ) : null}
         </div>
         <div className="row lane-controls">
-          {quickList.map((quick) => (
-            <button
-              key={quick.name}
-              type="button"
-              className="primary"
-              disabled={action.busy || !quick.prompt}
-              title={blocked
-                ? 'Queues now; runs after you resolve the open intervention.'
-                : `Run “${quick.name}” now — no mode picking, no resume steps.`}
-              onClick={() => runQuickPrompt(quick)}
-            >
-              ▶ {quick.name}
-            </button>
-          ))}
           <button
             type="button"
             aria-pressed={layoutMode}
@@ -1149,17 +1167,12 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
           {project.state === 'paused' ? (
             <button disabled={action.busy} title="Resume this lane" onClick={() => control('project.resume')}>▶ Resume</button>
           ) : ['idle', 'finished', 'blocked', 'error'].includes(project.state) ? null : (
-            <button disabled={action.busy} title="Pause this lane (stops the current execution; Resume continues the same task)" onClick={() => control('project.pause')}>⏸ Pause</button>
+            /* One halting button: Pause and Stop were the same backend
+               call (stopProjectExecution delegates to pauseProject).
+               It keeps the independent stopAction busy flag so a slow
+               queue action can never disable the halt button. */
+            <button disabled={stopAction.busy} title="Pause this lane (stops the current execution; Resume continues the same task)" onClick={() => void stopAction.run(() => call('project.pause', { id: project.id }))}>⏸ Pause</button>
           )}
-          {project.currentExecutionId ? (
-            <button
-              disabled={stopAction.busy}
-              title="Stop the current execution and pause this lane (the task will not auto-restart)"
-              onClick={() => void stopAction.run(() => call('project.stopExecution', { id: project.id }))}
-            >
-              ⏹ Stop
-            </button>
-          ) : null}
         </div>
         {blocked ? (
           <p className="muted small lane-blocked-note">
@@ -1171,13 +1184,7 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
             Waiting for a provider slot — retries automatically when one frees. Raise Slots in Models to run same-provider lanes in parallel.
           </p>
         ) : null}
-        {quickNotice ? (
-          <p className="error small" role="alert">{quickNotice}</p>
-        ) : null}
-        {stopAction.error ? <p className="error small" role="alert">Stop failed: {stopAction.error}</p> : null}
-        {quickPrompts.error ? (
-          <p className="error small">Quick prompts failed to load: {quickPrompts.error}</p>
-        ) : null}
+        {stopAction.error ? <p className="error small" role="alert">Pause failed: {stopAction.error}</p> : null}
       </header>
       {snapshot.system.paused ? (
         <div className="panel row paused-banner" role="status">

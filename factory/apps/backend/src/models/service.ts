@@ -232,7 +232,7 @@ async function readModelIdentifiers(): Promise<string[]> {
   });
 }
 
-function syncModels(identifiers: string[]) {
+export function syncModels(identifiers: string[]) {
   let added = 0;
   for (const identifier of identifiers) {
     const providerName = identifier.slice(0, identifier.indexOf('/'));
@@ -256,6 +256,10 @@ function syncModels(identifiers: string[]) {
       .where(eq(t.models.identifier, identifier))
       .get();
     if (existing) continue;
+    // Discovered models start disabled: importing the full OpenCode
+    // catalog must not silently widen the selection queue — the
+    // operator ticks Enabled on the Models page to queue a model.
+    // Env-seeded presets (seedModels) stay enabled as before.
     db.insert(t.models).values({
       id: ulid(),
       providerId: provider.id,
@@ -263,6 +267,7 @@ function syncModels(identifiers: string[]) {
       displayName: identifier.slice(identifier.lastIndexOf('/') + 1),
       priority: 100,
       availability: 'unknown',
+      enabled: false,
     }).run();
     added += 1;
   }
