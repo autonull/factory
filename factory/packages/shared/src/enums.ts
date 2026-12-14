@@ -28,7 +28,8 @@ export type ProviderHealth = (typeof PROVIDER_HEALTH)[number];
 export const VERIFICATION_STATUS = ['running', 'passed', 'failed', 'partial', 'skipped', 'error'] as const;
 export type VerificationStatus = (typeof VERIFICATION_STATUS)[number];
 
-export const INTERVENTION_STATUS = ['open', 'resolved', 'dismissed'] as const;
+export const PROVIDER_TYPES = ['api', 'local', 'openrouter', 'custom'] as const;
+export type ProviderType = (typeof PROVIDER_TYPES)[number];
 
 /** Task statuses with an execution in flight (not pending/terminal). */
 export const ACTIVE_TASK_STATUSES: readonly TaskStatus[] = ['active', 'checking', 'reviewing', 'verifying'];

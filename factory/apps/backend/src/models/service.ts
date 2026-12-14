@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { and, eq, ne, sql } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import { z } from 'zod';
-import { PROVIDER_HEALTH } from '@factory/shared';
+import { AVAILABILITY, PROVIDER_HEALTH, PROVIDER_TYPES } from '@factory/shared';
 import { db } from '../db/client';
 import * as t from '../db/schema';
 import { env } from '../config';
@@ -22,13 +22,13 @@ const patchModelSchema = z.object({
   displayName: z.string().min(1).optional(),
   priority: z.number().int().nonnegative().optional(),
   enabled: z.boolean().optional(),
-  availability: z.enum(['unknown', 'available', 'degraded', 'unavailable', 'cooldown']).optional(),
+  availability: z.enum(AVAILABILITY).optional(),
 });
 
 const createProviderSchema = z.object({
   name: z.string().min(1),
   connection: z.string().min(1).default('default'),
-  type: z.enum(['api', 'local', 'openrouter', 'custom']).default('api'),
+  type: z.enum(PROVIDER_TYPES).default('api'),
   maxConcurrency: z.number().int().positive().default(1),
   health: z.enum(PROVIDER_HEALTH).optional(),
   meta: z.record(z.unknown()).optional(),

@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   connectWsClient, createChecks, ensureDashboardBuilt, factoryRoot as root, freePort,
-  gitIn, makeRepo as scratchRepo, sleep, spawnFactoryServer, toyBinPath, waitForServer,
+  gitIn, makeRepo as scratchRepo, pidAlive as alive, sleep, spawnFactoryServer, toyBinPath, waitForServer,
   type AnyRec, type ServerHandle, type WsClient,
 } from './harness';
 
@@ -26,15 +26,6 @@ const makeRepo = (name: string, files: Record<string, string>) =>
   scratchRepo(scratch, name, files, PILOT_REPO);
 function commitsSince(repo: string): string[] {
   return git(repo, ['log', '--format=%s']).split('\n').filter((line) => line && line !== 'pilot: initial');
-}
-function alive(pid: unknown): boolean {
-  if (typeof pid !== 'number' || !pid) return false;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
 }
 const port = await freePort();
 ensureDashboardBuilt(root);

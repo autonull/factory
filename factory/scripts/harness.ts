@@ -10,6 +10,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
 
+export { pidAlive } from '../apps/backend/src/system/process';
+
 export const factoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 export type AnyRec = Record<string, any>;

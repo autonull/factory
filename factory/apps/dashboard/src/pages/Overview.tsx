@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { BackupInfo, Snapshot } from '@factory/shared';
 import { useAction, useRequest } from '../hooks';
 import { call } from '../realtime';
-import { Badge, formatTime, reasonLabel, stateDot, taskLabel } from '../lib';
+import { Badge, ErrorNote, formatTime, reasonLabel, stateDot, taskLabel } from '../lib';
 import { hasCapacityWait } from '../capacity';
 import { Interventions } from '../components/Interventions';
 
@@ -149,7 +149,7 @@ function Backups() {
           Created {last.name} ({Math.round(last.bytes / 1024)} KB).
         </p>
       ) : null}
-      {backups.error ? <div className="error small" role="alert">Could not list backups: {backups.error}</div> : null}
+      <ErrorNote when={backups.error}>Could not list backups: {backups.error}</ErrorNote>
       {latest.length === 0 ? (
         <div className="empty">{backups.loading ? 'Loading backups…' : 'No backups yet.'}</div>
       ) : (
@@ -166,7 +166,7 @@ function Backups() {
           </tbody>
         </table>
       )}
-      {action.error ? <div className="error small" role="alert">{action.error}</div> : null}
+      <ErrorNote when={action.error}>{action.error}</ErrorNote>
     </section>
   );
 }
@@ -272,7 +272,7 @@ export function Overview({ snapshot }: { snapshot: Snapshot }) {
           />
           <button type="submit" className="primary" disabled={register.busy || !repoPath.trim()}>Register</button>
         </form>
-        {register.error ? <div className="error small" role="alert">{register.error}</div> : null}
+        <ErrorNote when={register.error}>{register.error}</ErrorNote>
         <p className="muted small">
           Portfolio projects sync at startup; use this for any other repo.
           Re-registering the same path updates its detected info.
@@ -299,7 +299,7 @@ export function Overview({ snapshot }: { snapshot: Snapshot }) {
           </div>
         </div>
         {preflight.error ? (
-          <div className="error small" role="alert">Preflight failed to load: {preflight.error}</div>
+          <ErrorNote when={preflight.error}>Preflight failed to load: {preflight.error}</ErrorNote>
         ) : preflight.data ? (
           <table>
             <thead><tr><th>Check</th><th>Result</th><th>Detail</th></tr></thead>

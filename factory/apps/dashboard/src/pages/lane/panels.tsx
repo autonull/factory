@@ -1,5 +1,5 @@
 import type { Snapshot } from '@factory/shared';
-import { Badge, formatTime, statusTone } from '../../lib';
+import { Badge, ErrorNote, formatTime, statusTone } from '../../lib';
 
 type Verification = NonNullable<Snapshot['latestVerificationByProject'][string]>;
 
@@ -25,7 +25,7 @@ export function CommitsPanel({
           ⎇ Commits{subject ? `: ${subject}` : ''}
         </span>
       </summary>
-      {error ? <div className="error small" role="alert">{error}</div> : null}
+      <ErrorNote when={error}>{error}</ErrorNote>
       {runCommits?.length ? (
         <div className="row small">
           <span className="muted">From this run:</span>

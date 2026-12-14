@@ -3,7 +3,7 @@ import { ACTIVE_TASK_STATUSES, type Execution } from '@factory/shared';
 import { useAction, useRequest } from '../../hooks';
 import { call } from '../../realtime';
 import { useFactoryStore } from '../../store';
-import { Badge, formatTime, statusTone, taskLabel, type QuickPrompt } from '../../lib';
+import { Badge, ErrorNote, formatTime, statusTone, taskLabel, type QuickPrompt } from '../../lib';
 import { hasCapacityWait } from '../../capacity';
 import { Interventions } from '../../components/Interventions';
 import { Settings } from '../Settings';
@@ -264,13 +264,11 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
       })}
     </select>
     {history.error ? (
-      <span className="error small" role="alert">Execution history failed to load: {history.error}</span>
+      <ErrorNote when={history.error}>Execution history failed to load: {history.error}</ErrorNote>
     ) : null}
-    {linkedExecution.error && initialExecutionId ? (
-      <span className="error small" role="alert">
-        Linked execution could not be loaded ({linkedExecution.error}) — showing the current run instead.
-      </span>
-    ) : null}
+    <ErrorNote when={linkedExecution.error && initialExecutionId}>
+      Linked execution could not be loaded ({linkedExecution.error}) — showing the current run instead.
+    </ErrorNote>
     </>
   ) : undefined;
 
@@ -460,7 +458,7 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
             Waiting for a provider slot — retries automatically when one frees. Raise Slots in Models to run same-provider lanes in parallel.
           </p>
         ) : null}
-        {stopAction.error ? <p className="error small" role="alert">Pause failed: {stopAction.error}</p> : null}
+        <ErrorNote when={stopAction.error}>Pause failed: {stopAction.error}</ErrorNote>
       </header>
       {snapshot.system.paused ? (
         <div className="panel row paused-banner" role="status">
@@ -490,7 +488,7 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
           ) : null}
         </div>
       ) : null}
-      {action.error ? <div className="error small" role="alert">{action.error}</div> : null}
+      <ErrorNote when={action.error}>{action.error}</ErrorNote>
       <Interventions items={projectInterventions} />
 
       {layoutMode ? (

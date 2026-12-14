@@ -3,7 +3,7 @@ import type { MaintenanceJob, Project } from '@factory/shared';
 import { useAction } from '../../hooks';
 import { call } from '../../realtime';
 import { useFactoryStore } from '../../store';
-import { type QuickPrompt } from '../../lib';
+import { ErrorNote, StatusNote, type QuickPrompt } from '../../lib';
 
 export function Composer({
   project,
@@ -184,11 +184,8 @@ export function Composer({
         </div>
       ) : null}
       {quickError ? <p className="error small">Quick prompts failed to load: {quickError}</p> : null}
-      {quickNotice ? (
-        quickNotice.tone === 'error'
-          ? <p className="error small" role="alert">{quickNotice.text}</p>
-          : <p className="small" role="status">{quickNotice.text}</p>
-      ) : null}
+      <ErrorNote when={quickNotice?.tone === 'error'}>{quickNotice?.text}</ErrorNote>
+      <StatusNote when={quickNotice?.tone === 'info'}>{quickNotice?.text}</StatusNote>
       <div className="segmented" role="group" aria-label="Prompt source">
         <button type="button" aria-pressed={mode === 'plan'} className={mode === 'plan' ? 'active' : ''} onClick={() => setMode('plan')}>
           ▸ Continue plan
@@ -284,13 +281,11 @@ export function Composer({
         </>
       )}
 
-      {action.error ? <div className="error small" role="alert">{action.error}</div> : null}
-      {notice && !action.error ? <div className="small" role="status">{notice}</div> : null}
-      {!modelsAvailable ? (
-        <div className="error small" role="alert">
-          No enabled, available model — queued runs will block until one is enabled on the Models page.
-        </div>
-      ) : null}
+      <ErrorNote when={action.error}>{action.error}</ErrorNote>
+      <StatusNote when={notice && !action.error}>{notice}</StatusNote>
+      <ErrorNote when={!modelsAvailable}>
+        No enabled, available model — queued runs will block until one is enabled on the Models page.
+      </ErrorNote>
       <div className="row">
         <button
           type="button"

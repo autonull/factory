@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Task } from '@factory/shared';
 
 export function formatTime(value: Date | string | number | null | undefined) {
@@ -31,6 +32,18 @@ const BADGE_ICONS: Record<string, string> = {
 export function Badge({ value }: { value: string }) {
   const icon = BADGE_ICONS[value];
   return <span className={`badge ${statusTone(value)}`}>{icon ? `${icon} ${value}` : value}</span>;
+}
+
+/** Inline error line (`role=alert`), rendered only when `when` is truthy. */
+export function ErrorNote({ when, children }: { when?: unknown; children?: ReactNode }) {
+  if (!when) return null;
+  return <div className="error small" role="alert">{children}</div>;
+}
+
+/** Inline status line (`role=status`), rendered only when `when` is truthy. */
+export function StatusNote({ when, muted = false, children }: { when?: unknown; muted?: boolean; children?: ReactNode }) {
+  if (!when) return null;
+  return <div className={`${muted ? 'muted ' : ''}small`} role="status">{children}</div>;
 }
 
 const CYCLING_STATES = ['selecting', 'preparing', 'executing', 'checking', 'reviewing', 'verifying', 'committing'];

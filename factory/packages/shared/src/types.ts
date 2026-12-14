@@ -1,5 +1,5 @@
 import type {
-  Availability, ExecStatus, ExecTemplate, ProjectState, ProviderHealth,
+  Availability, ExecStatus, ExecTemplate, ProjectState, ProviderHealth, ProviderType,
   TaskKind, TaskStatus, VerificationStatus,
 } from './enums';
 
@@ -134,7 +134,7 @@ export interface Provider {
   id: string;
   name: string;
   connection: string;
-  type: 'api' | 'local' | 'openrouter' | 'custom';
+  type: ProviderType;
   maxConcurrency: number;
   currentConcurrency: number;
   health: ProviderHealth;

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { ACTIVE_TASK_STATUSES, type Project, type Task } from '@factory/shared';
 import { useAction, useArmed } from '../../hooks';
 import { call } from '../../realtime';
-import { Badge, taskLabel } from '../../lib';
+import { Badge, ErrorNote, taskLabel } from '../../lib';
 
 export function QueuePanel({
   project,
@@ -152,11 +152,9 @@ export function QueuePanel({
 
   return (
     <div ref={queueRef} tabIndex={-1}>
-      {candidatesError ? (
-        <p className="error small" role="alert">
-          Plan detection failed ({candidatesError}) — type a plan path manually below.
-        </p>
-      ) : null}
+      <ErrorNote when={candidatesError}>
+        Plan detection failed ({candidatesError}) — type a plan path manually below.
+      </ErrorNote>
       <form
         className="queue-add"
         onSubmit={(event) => {
@@ -186,7 +184,7 @@ export function QueuePanel({
           </button>
         ) : null}
       </form>
-      {action.error ? <div className="error small" role="alert">{action.error}</div> : null}
+      <ErrorNote when={action.error}>{action.error}</ErrorNote>
       {pending.length > 1 ? (
         <div className="muted small queue-hint">Drag ⋮⋮ to reorder, or use ↑ ↓.</div>
       ) : null}

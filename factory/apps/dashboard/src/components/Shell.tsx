@@ -3,7 +3,7 @@ import type { Snapshot } from '@factory/shared';
 import { useAction } from '../hooks';
 import { call } from '../realtime';
 import { useFactoryStore } from '../store';
-import { stateDot } from '../lib';
+import { ErrorNote, stateDot } from '../lib';
 
 export function Shell({
   snapshot,
@@ -81,7 +81,7 @@ export function Shell({
             <span className={`dot ${connection}`} />
             {connection}
           </div>
-          {system.error ? <div className="error small" role="alert">{system.error}</div> : null}
+          <ErrorNote when={system.error}>{system.error}</ErrorNote>
         </div>
       </aside>
       <main className="content" id="main-content" tabIndex={-1}>

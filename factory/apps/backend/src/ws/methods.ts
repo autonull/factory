@@ -44,12 +44,16 @@ function record(params: unknown): Record<string, unknown> {
   return params && typeof params === 'object' ? params as Record<string, unknown> : {};
 }
 
-function id(params: unknown): string {
-  const value = record(params).id;
+function requiredString(params: unknown, field: string): string {
+  const value = record(params)[field];
   if (typeof value !== 'string' || !value) {
-    throw new AppError(400, 'id is required', 'validation_error');
+    throw new AppError(400, `${field} is required`, 'validation_error');
   }
   return value;
+}
+
+function id(params: unknown): string {
+  return requiredString(params, 'id');
 }
 
 const reorderSchema = z.object({
@@ -135,24 +139,15 @@ const methods: Record<string, Handler> = {
   },
 
   'task.create': (params) => {
-    const projectId = record(params).projectId;
-    if (typeof projectId !== 'string' || !projectId) {
-      throw new AppError(400, 'projectId is required', 'validation_error');
-    }
+    const projectId = requiredString(params, 'projectId');
     return createTask(projectId, params);
   },
   'task.createPrompt': (params) => {
-    const projectId = record(params).projectId;
-    if (typeof projectId !== 'string' || !projectId) {
-      throw new AppError(400, 'projectId is required', 'validation_error');
-    }
+    const projectId = requiredString(params, 'projectId');
     return createPromptTask(projectId, params);
   },
   'task.createMany': (params) => {
-    const projectId = record(params).projectId;
-    if (typeof projectId !== 'string' || !projectId) {
-      throw new AppError(400, 'projectId is required', 'validation_error');
-    }
+    const projectId = requiredString(params, 'projectId');
     return createTasks(projectId, params);
   },
   'task.update': (params) => updateTask(id(params), params),

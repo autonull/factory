@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Project } from '@factory/shared';
 import { useAction, useArmed, useRequest } from '../hooks';
 import { call } from '../realtime';
-import { PROMPT_VARIABLE_LIST } from '../lib';
+import { ErrorNote, PROMPT_VARIABLE_LIST, StatusNote } from '../lib';
 
 type SettingsValues = {
   reviewPolicy: string;
@@ -321,9 +321,7 @@ export function Settings({ project }: { project: Project }) {
           <p className="muted small">Retry on a blocked task resets these counters.</p>
         </section>
 
-        {conflict ? (
-          <div className="error small" role="alert">
-            Settings were saved elsewhere (another tab or window) while you were editing.
+        <ErrorNote when={conflict}>            Settings were saved elsewhere (another tab or window) while you were editing.
             Saving below overwrites those values.{' '}
             <button
               type="button"
@@ -345,14 +343,13 @@ export function Settings({ project }: { project: Project }) {
             >
               Reload saved values
             </button>
-          </div>
-        ) : null}
+        </ErrorNote>
         <div className="save-bar">
-          {action.error ? <span className="error small" role="alert">{action.error}</span> : null}
+          <ErrorNote when={action.error}>{action.error}</ErrorNote>
           {limitsInvalid ? (
             <span className="error small">Fill in every limit (empty fields cannot be saved).</span>
           ) : null}
-          {saved && !action.error ? <span className="small" role="status">Saved.</span> : null}
+          <StatusNote when={saved && !action.error}>Saved.</StatusNote>
           <button type="submit" className="primary" disabled={action.busy || limitsInvalid}>Save workflow</button>
         </div>
       </form>

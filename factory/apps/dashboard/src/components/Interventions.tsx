@@ -2,7 +2,7 @@ import type { Intervention } from '@factory/shared';
 import { useAction, useArmed } from '../hooks';
 import { call } from '../realtime';
 import { useFactoryStore } from '../store';
-import { formatTime, reasonLabel, taskLabel } from '../lib';
+import { ErrorNote, formatTime, reasonLabel, taskLabel } from '../lib';
 
 function detailLines(intervention: Intervention): string[] {
   const details = intervention.details ?? {};
@@ -138,7 +138,7 @@ export function Interventions({
         tree is the cause). Dismiss abandons the task — Retry it from the lane Queue
         to run it again.
       </p>
-      {action.error ? <div className="error small" role="alert">{action.error}</div> : null}
+      <ErrorNote when={action.error}>{action.error}</ErrorNote>
     </section>
   );
 }

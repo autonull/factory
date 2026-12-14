@@ -367,3 +367,17 @@ warns in preflight), `HOST=127.0.0.1` pins loopback.
   G0: 101 tests, toy 17/17, pilot 23/23, tsc ×2 clean; live rigs
   p1batch 14/14, laneoff 7/7, glance2 9/9, stale 11/11,
   models-bulk 9/9. P0/P2 unchanged.
+- 2026-12-14 (refactor sweep 2): shared `PROVIDER_TYPES` in enums
+  (backend zod + dashboard selects + `Provider.type` derived from
+  it; availability schema uses `AVAILABILITY`), `requiredString`
+  dedups the three identical projectId guards in `ws/methods.ts`,
+  dead `INTERVENTION_STATUS` removed, pilot reuses harness
+  `pidAlive`. Dashboard: `ErrorNote`/`StatusNote` in `lib.tsx`
+  replace 30 hand-rolled role=alert/status ternaries (banners and
+  the always-on Models count keep their elements), and `Models.tsx`
+  split into `pages/models/` (ProvidersPanel, AddModel, ModelRow,
+  ModelsPage) mirroring the Lane split. G0: 101 tests, toy/pilot
+  exit 0, tsc ×2 clean; live rigs p1batch 14/14, glance2 9/9,
+  models-bulk 9/9, stale 11/11, laneoff 7/7 (first attempt crashed
+  the Chromium tab under host memory pressure from unrelated
+  computronium workers; clean pass on retry). P0/P2 unchanged.

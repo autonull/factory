@@ -6,7 +6,7 @@ import { Shell } from './components/Shell';
 import { Overview } from './pages/Overview';
 import { ProjectPage } from './pages/lane/ProjectPage';
 import { ActivityPage } from './pages/Activity';
-import { ModelsPage } from './pages/Models';
+import { ModelsPage } from './pages/models/ModelsPage';
 
 function safeDecode(value: string): string {
   try {
