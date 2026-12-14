@@ -40,7 +40,8 @@ WS-only control plane, React dashboard, plain CSS).
    in under three clicks, (c) see what runs next, (d) stop it, (e) see
    the commit and verification result — without opening Settings.
    Go/no-go notes from the pilot go in this file (dated section), not
-   in code comments.
+   in code comments. Transition planning (cutover gates, simplification
+   review, dependency evaluation) lives in `TODO.factory.5.md`.
 2. **Optional multi-hour provider-backed soak** — operator-gated only
    (`pnpm factory:soak` exists; never run unprompted).
 

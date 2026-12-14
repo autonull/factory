@@ -1,0 +1,246 @@
+# Software Factory — Plan v7: Transition & Remaining Work
+
+**Status:** Active plan. Supersedes the remaining-work section of
+`TODO.factory.4.md` (passes #5/#6 shipped there; `.1`–`.3` are history).
+**Hard constraint for everything below:** do not touch the operator's
+existing repositories. They are under active development in other
+opencode processes right now. Factory is meant to *replace* those
+processes, repo by repo, only through the cutover gates in §3 — never
+by reaching into a repo outside its own queued work.
+
+**Repo:** `/home/me/bizagent`, factory app in `factory/` (pnpm, Node 26,
+WS-only control plane, React dashboard, plain CSS, ~15.3k LOC).
+
+---
+
+## Current state (2026-12-14)
+
+- Milestones A–E + passes #1–#6 shipped. **84 tests passing**,
+  `tsc` clean (backend + dashboard + scripts), `factory:toy` green,
+  `factory:pilot` green (22 checks), live-browser checks green.
+- Proven end-to-end on disposable data: verification-gated
+  `factory_managed` commits, provider failover + cooldowns, Lane
+  Stop/Resume on the same task, dirty-tree interventions
+  (Resolve/Dismiss), SIGKILL restart mid-run with orphan recovery,
+  mid-stream scroll pinning, mobile layout.
+- Deps are already lean and mature: Fastify + `@fastify/websocket` +
+  `@fastify/static`, `ws`, `better-sqlite3` + Drizzle, `pino`, `zod`,
+  `ulid`; dashboard React + zustand + vite. No UI-test harness (by
+  design — see pass #6; live checks stay ad-hoc and loose).
+- Safety posture: starts paused, loopback bind by default, one global
+  execution (`MAX_EXECUTIONS=1`), clean-tree gate on first dispatch,
+  destructive-git shim, agents run on the checked-out branch.
+
+## 1. Target operating picture
+
+One factory instance on this machine replaces the per-repo ad-hoc
+opencode processes. The operator opens one dashboard, registers each
+repo once as a lane, queues plans/prompts per lane, and watches
+interventions. Factory never pushes, never merges, never creates
+branches, and never edits a repo except through a queued run the
+operator started. Deleting factory (DB + data dir) leaves repos with
+only the commits factory made — nothing else to unwind.
+
+Non-goals: cloud/multi-user hosting, unattended runs before the
+post-pilot gate (§6, D5), replicating an interactive terminal unless
+decision D1 says otherwise.
+
+## 2. Operator lifecycle — simulated, with gaps
+
+Every action the operator will actually take, mapped to today's
+support. **Gap** = work still needed before/at cutover.
+
+| # | Moment | Today | Gap / risk |
+|---|--------|-------|------------|
+| 1 | First install | `pnpm install`, build dashboard, run server in a terminal that must stay open | **No daemon/launcher.** B3 adds a systemd user unit + launcher. |
+| 2 | First visit | Loopback, no token needed; LAN needs `FACTORY_TOKEN` + `?token=` once | Documented; pilot profile (B7) pins loopback. |
+| 3 | Register a repo | Path form; symlinks canonicalized; duplicate-safe | **Portfolio sync must be OFF** during transition or workspace projects auto-register. B7 profile sets `DISABLE_PORTFOLIO_SYNC=true`. Registration itself never writes to the repo. |
+| 4 | Preflight | Overview panel, plain-words checks | None known. |
+| 5 | Queue plan / prompt | Composer (plan / prompt-job / custom), quick prompts, drag-reorder | None known; custom-prompt queue notice is state-aware (pass #6). |
+| 6 | Watch a run | Live terminal, pin/↓live verified mid-stream | Real-model output pace untested (pilot G2/G3). |
+| 7 | Stop / pause / resume | Lane Stop halts + pauses; Resume continues same task (rehearsed) | None known. |
+| 8 | Blocked lane | Intervention explains cause; Resolve requeues, Dismiss abandons, Retry revives | Paused/blocked hint wording code-reviewed, not yet browser-verified (B4). |
+| 9 | Verification fails | Required gate blocks with suite detail; advisory continues | Operator fixing code by hand mid-block: manual edits are fine while blocked/paused — document in runbook (B1). |
+| 10 | Provider outage | Classified, model cooldown 2–10 min, failover to next provider | Cooldown visibility on Models page is adequate; no action needed. |
+| 11 | Server restart / crash / power loss | Recovery tested incl. SIGKILL mid-run; orphan agents killed or lane blocked for a human | Backup-before-crash is the only loss window (WAL). B2 restore drill script. |
+| 12 | Backup / restore | Manual backup button + scheduled; restore is a documented manual copy procedure | **No restore command.** B2 adds `factory:restore` + drill on disposable DB. |
+| 13 | Upgrade factory | Stop → back up → pull → install → start; migrations auto-apply | Fine; runbook sequence (B1). Never upgrade mid-run. |
+| 14 | Repo #2…#N | Add lanes freely; global serial execution: other lanes wait in `preparing` (by design, pass #6) | `MAX_EXECUTIONS>1` is a post-pilot decision (D4), not a transition default. |
+| 15 | **Two writers, one repo** | Scoped commits + dirty-remainder warnings mitigate; attribution external-vs-agent is fundamentally ambiguous (`.4` deferred list) | **Biggest transition risk.** Mitigation is procedural: one-writer rule per repo (factory lane XOR manual opencode process), enforced at cutover gates (§3), not by code. No repo file-watching in v1 of the transition. |
+| 16 | Rollback a lane | Pause system → lane paused; commits factory made stay | Operator reverts by hand (`git revert` per factory commit). Documented per-gate in B1; factory cannot un-commit safely by itself. |
+| 17 | Remove repo / delete factory | Tombstone prevents portfolio resurrection; DB backup retained | Deleting `factory/data` is always safe for repos. |
+| 18 | Phone check | Mobile lane/overview verified; nav scrolls | Preflight table wraps; live-run feel is pilot-judged. |
+| 19 | Unattended overnight | Egress/container recipe in `SECURITY.md`; soak script exists | Still gated (D5). No unattended runs during transition. |
+| 20 | Disk/log growth | Retention caps (events, logs, backups) with sane defaults | B7 profile re-asserts caps for the pilot install. |
+
+## 3. Cutover gates (per repo, smallest first)
+
+Repeat per repo. **HUMAN** = operator-only step; factory never
+performs it. Any gate can stop the transition for that repo.
+
+- **G0 Readiness** (agent, no repo contact): `factory:test`,
+  `factory:toy`, `factory:pilot` green; B1 runbook + B2 restore drill
+  + B7 pilot profile in place. *Exit:* all green on disposable data.
+- **G1 Shadow registration** (HUMAN confirms): repo has a clean tree
+  and a known branch; the old opencode process for this repo is
+  identified (not yet stopped). Register the lane; queue nothing.
+  *Exit:* dashboard git status/branch/preflight match reality.
+- **G2 First touch — read-only** (HUMAN present): stop the old
+  process for this repo (one-writer rule starts here). Run only
+  ▶ Summarize status (`requireCommit=false`). *Exit:* output correct,
+  HEAD and tree unchanged.
+- **G3 First write** (HUMAN present for the whole run): one tiny TODO
+  slice, `verificationPolicy=required` against the repo’s real
+  detected suites, `gitPolicy=factory_managed`. *Exit:* one sane
+  factory commit, clean tree, repo’s own test command also green.
+- **G4 Daily driver** (one repo): factory is the only writer for this
+  repo; morning/evening routine from B1. *Exit:* ≥1 week or ≥10 tasks
+  with no surprise beyond known intervention classes.
+- **G5 Scale-out**: repeat G1–G3 per repo. Only now consider
+  `MAX_EXECUTIONS>1` (D4), LAN access (D6), unattended runs (D5).
+
+**Rollback (any gate):** Pause system → confirm lane paused → inspect
+`git log`/`git status` in the repo → revert factory commits by hand if
+needed → unregister/tombstone the lane → keep the DB backup. The old
+workflow resumes by simply reopening opencode; nothing factory did
+blocks it except commits already made.
+
+## 4. Simplification review
+
+Deliberately conservative: the architecture just survived six
+simulation passes. Replace only where a seam already exists or a
+measured pain appears.
+
+**Keep (proven, mature deps):** Fastify + WS control plane;
+SQLite/Drizzle event log + reconciler (9-state transition table is
+small; handlers hold policy, which is where the complexity honestly
+lives); hand-rolled argv git layer with timeouts + shim (its safety
+posture is the point — `simple-git` would loosen exactly that);
+hand-rolled instance lock, token auth, bounded file reads (all
+tested); React + zustand + plain CSS; `<pre>` terminal (the product
+is queued non-interactive runs).
+
+**Candidates:**
+
+- **Adapter → official opencode SDK / `opencode serve`.** The seam
+  already exists (`IOpenCodeAdapter`, `executions/adapter.ts`), so a
+  spike is contained. Benefits: supported session/streaming events,
+  permissions, model discovery instead of argv scraping; costs:
+  server lifecycle management, SDK version coupling. → **Spike (B5),
+  switch only on evidence (D2).**
+- **Interactive terminal (xterm.js + node-pty).** Only justified if
+  “replace them” means replacing interactive TUI sessions, not just
+  queued runs. `node-pty` is a native build on Node 26 — real
+  maintenance weight. → **Gated on D1; default: keep `<pre>` lane.**
+- **XState for transitions.** Would formalize the state machine, but
+  the table is 9 states and the bug history (passes #1–#6) is in
+  handlers/policy/IO boundaries, not transition definitions.
+  → **Defer; revisit if transition bugs recur.**
+- **TanStack Virtual** for Activity/output: defer until measured jank
+  (event caps already bound the worst cases).
+- **diff2html** for lane diff review: defer until the pilot asks for
+  in-lane diffs (commits + verification are visible today).
+- **Deployment:** systemd user unit (no new dep, journald logs,
+  restart on boot/login) over pm2-style supervision (extra daemon to
+  maintain). → **B3.**
+- **Config surface:** ~30 env vars is a lot, but they are infra
+  knobs; workflow config already lives in Settings. → **Ship a
+  pilot-profile `.env` (B7) instead of a config rewrite.**
+- **`handlers.ts` (599 lines)** is the largest module; split by phase
+  (prepare/execute/check/verify/commit/advance) opportunistically
+  when next touched. Internal only, test-covered. Optional.
+
+## 5. Dependency evaluation (summary of §4)
+
+| Candidate | Replaces / saves | Cost / risk | Verdict |
+|-----------|------------------|-------------|---------|
+| `@opencode-ai/sdk` | Hand-rolled CLI spawn/parse/stream handling | Server lifecycle + version coupling | **Spike B5**, decide D2 |
+| `@xterm/xterm` + addon-fit | Hand-rolled `<pre>` terminal | Only pays off with a PTY behind it | Gated on D1 |
+| `node-pty` | — (enables interactive sessions) | Native compile on Node 26, ongoing upkeep | Gated on D1 |
+| `xstate` | Hand-rolled transition table | Migration risk, low payoff today | Defer |
+| `@tanstack/react-virtual` | Hand-rendered long lists | Premature until measured | Defer |
+| `diff2html` | (future) diff rendering | New surface to maintain | Defer |
+| Playwright (devDep) | Ad-hoc CDP probes | Brittle-suite gravity while UI moves | **No** — keep manual/loose |
+| litestream | Manual backups | Extra daemon; SQLite backup API already in tree | **No** — B2 script instead |
+| pm2 | Terminal babysitting | Second supervisor to maintain | **No** — systemd (B3) |
+| `simple-git` | Hand-rolled git argv layer | Weakens timeout/shim safety posture | **No** |
+
+## 6. Remaining work (ordered; agent-doable blocks first)
+
+- **B1 Runbook + cutover checklist** (`factory/README.md` or
+  `factory/OPERATIONS.md`): per-repo gate sheet (G1–G4), one-writer
+  rule, morning/evening routine, manual-fix-while-blocked guidance,
+  rollback steps, upgrade sequence. No code.
+- **B2 Restore drill:** `factory:restore` helper (refuse while server
+  running, swap backup over `DB_PATH`, clear `-wal`/`-shm`, print next
+  step) + disposable-DB drill proving a restored instance boots and
+  recovers lanes sanely. Existing `better-sqlite3`; no new dep.
+- **B3 Launcher + systemd user unit:** template unit (build-if-needed
+  wrapper or prebuilt dist, `Restart=on-failure`, journal logs) +
+  README install lines. Validate with `systemd-analyze verify`;
+  installation itself is a HUMAN step.
+- **B4 Paused/blocked hint browser-verify:** close pass #6’s loose
+  end with one manual CDP probe (pause a running lane, queue custom,
+  read the notice). Loose asserts only.
+- **B5 opencode SDK spike (toy-only):** alternate adapter behind
+  `IOpenCodeAdapter` in a scratch script; compare events, failure
+  shapes, and lifecycle burden vs the CLI adapter on the toy agent.
+  Report; recommend keep/switch. No production switch without D2.
+- **B6 Interactive-terminal prototype — only if D1 = interactive.**
+  xterm + node-pty behind a flag, toy repo only; judge ergonomics
+  against the queued-lane model before any commitment.
+- **B7 Pilot profile:** `.env.pilot.example` (loopback, token unset,
+  `DISABLE_PORTFOLIO_SYNC=true`, `MAX_EXECUTIONS=1`, retention caps,
+  `START_PAUSED=true`) + expected-preflight notes.
+- **B8 HUMAN pilot:** G1–G3 on the smallest repo, operator present;
+  go/no-go notes dated in this file. Then G4.
+- **B9 Post-pilot:** D4 concurrency trial, D6 LAN, Activity/output
+  perf measurement (virtualize only if measured), soak still gated
+  behind D5.
+
+## 7. Risks
+
+| Risk | Mitigation |
+|------|------------|
+| Two writers on one repo during transition | One-writer rule at G2; scoped commits + dirty-remainder warnings as backstop |
+| Factory commits unwanted work | G3 is one tiny slice, watched; verification gate; rollback = manual revert |
+| Old opencode process still alive holding files/session state | Operator stops it at G2 (HUMAN step); factory clean-tree gate blocks dirty starts |
+| Provider auth absent in factory-spawned env | Allowlisted env still passes `HOME`; opencode reads its own config — verified at G2/G3, Models preflight catches absence early |
+| Backup taken mid-WAL-write | B2 drill + documented stop-server restore; never copy live DB files |
+| Sync git calls stall lanes under load | Known; 30s timeouts fail loudly and ticks retry (observed pass #6). Async git is a bigger refactor — only if it bites during G4 |
+| Scope creep into interactive terminal | D1 decides once; B6 is a prototype, not a commitment |
+
+## 8. Decisions needed from the operator
+
+- **D1 — Interactive scope:** replace only queued/batch opencode use
+  (recommended default; keep `<pre>` lane), or also provide
+  interactive terminal sessions (triggers B6: xterm + node-pty)?
+- **D2 — Agent adapter:** after the B5 spike, switch the adapter to
+  the official opencode SDK/`serve`, or stay with the proven CLI
+  spawn adapter?
+- **D3 — Branch policy:** keep “current checked-out branch, no
+  branches created” (current design), or cut a per-lane factory
+  branch at G3 for extra blast-radius control?
+- **D4 — Concurrency:** stay `MAX_EXECUTIONS=1` through G4
+  (recommended), then trial >1?
+- **D5 — Unattended:** after G4, allow unattended runs (with the
+  `SECURITY.md` isolation recipe + soak), or keep attended-only?
+- **D6 — Exposure:** loopback-only forever (recommended), or LAN
+  with token after G4?
+
+## Hard constraints (carry-over, do not violate)
+
+1. **Do not touch existing repositories** except through factory’s
+   own queued work after their cutover gate. No manual edits, no
+   test runs inside them by the agent.
+2. **No soak runs** until the operator explicitly says so.
+3. **Backups/search/multi-lane-split remain non-essential** — don’t
+   prioritize beyond B2’s restore drill.
+4. **Dashboard over plain HTTP/LAN** — never secure-context-only APIs.
+5. **Validate on toy data only** until the operator pilots one real
+   project. Loose behaviour-level tests only — no brittle
+   exact-string UI assertions, no committed browser-test harness
+   while the UI is moving; batch test executions.
+6. **One writer per repo** during and after transition (§2 row 15).
+7. Symlinked repos supported; agents run on the checked-out branch
+   unless D3 changes it.
