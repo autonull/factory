@@ -63,7 +63,9 @@ export async function buildServer(): Promise<FastifyInstance> {
 export async function start() {
   runMigrations();
   recover();
-  const portfolio = syncPortfolioProjects();
+  const portfolio = env.DISABLE_PORTFOLIO_SYNC
+    ? { registered: [] as string[], skipped: [] as string[] }
+    : syncPortfolioProjects();
   if (portfolio.registered.length > 0) {
     console.log({ registered: portfolio.registered }, 'portfolio projects registered');
   }

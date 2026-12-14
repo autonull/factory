@@ -6,7 +6,7 @@ import { mergeProjectConfig, type ProjectConfig } from '@factory/shared';
 import { db } from '../db/client';
 import * as t from '../db/schema';
 import { AppError } from '../errors';
-import { recentCommits } from '../git/ops';
+import { currentBranch, headInfo, recentCommits, statusPorcelain } from '../git/ops';
 import { kick } from '../runtime';
 import { parse } from '../validation';
 import { runVerification as runVerificationNow } from '../verification/service';
@@ -151,6 +151,17 @@ export function listProjectTasks(id: string) {
 
 export function projectCommits(id: string) {
   return recentCommits(getProject(id).repoPath);
+}
+
+export function projectGitStatus(id: string) {
+  const { repoPath } = getProject(id);
+  const dirtyFiles = statusPorcelain(repoPath).split('\n').filter(Boolean);
+  return {
+    branch: currentBranch(repoPath),
+    dirty: dirtyFiles.length > 0,
+    dirtyFiles,
+    head: headInfo(repoPath),
+  };
 }
 
 export function projectVerification(id: string) {

@@ -221,7 +221,16 @@ Reviewed against the operator's actual workflow: one terminal tab per
 - [x] Snapshot includes prompt jobs; executions and queue show job names.
 - [ ] Remaining: delta snapshots if portfolios grow; nothing else essential. Backups/search/soak are deferred as non-essential.
 
-**Tests:** 60 passing.
+**Tests:** 62 passing.
+
+### Toy validation — proof before touching real projects (2026-12-13)
+
+- [x] Dashboard trust surface: verification badges on Overview rows and project summary, branch/dirty state, last commit (sha + subject), readable current task/execution with model, parsed commits table, model column in Executions.
+- [x] `DISABLE_PORTFOLIO_SYNC=true` runs the server without registering/touching portfolio projects.
+- [x] `pnpm factory:toy`: disposable repo + DB, real server/dashboard/WS, fake agent binary; TODO + prompt-job runs complete with commits and a clean tree.
+- [x] Real-model pass (`TOY_MODEL=nvidia/nvidia/nemotron-3-ultra-550b-a55b`): both slices completed and committed by the model.
+- [x] Bug found by toy run: git shim used CommonJS `require` under Node 26 ESM detection — every agent git call would have failed. Shim is ESM now, with an executable regression test.
+- [ ] Operator runs `pnpm factory:toy` themselves, then pilots one real project. No other code prerequisite.
 
 **Deviations (intentional, documented):**
 
@@ -2118,7 +2127,7 @@ Each milestone ends with a runnable `pnpm factory`, green `pnpm factory:test`, a
 22. [x] Workflow revision: unified queue order, prompt jobs (run/repeat/plan/model), workflow prompt editor with preview.
 23. [ ] Optional: multi-hour provider-backed soak validation (only on operator request).
 
-**A–E status:** complete. 60 tests pass. 6 portfolio projects registered on `factory` branches with empty queues. The system starts paused; unattended runs still need an internal network and host firewall behind the allowlist proxy.
+**A–E status:** complete. 62 tests pass. 6 portfolio projects registered on `factory` branches with empty queues. The system starts paused; unattended runs still need an internal network and host firewall behind the allowlist proxy.
 
 Start:
 

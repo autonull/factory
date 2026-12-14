@@ -102,6 +102,18 @@ SOAK_MINUTES=60 SOAK_CHECK_SECONDS=30 pnpm factory:soak
 
 The soak driver creates a scratch repository and database under `factory/data/soak`, runs the reconciler with a local adapter for the requested wall-clock duration, then pauses, drains active executions, and exits non-zero on failed work, an active execution, a leaked slot, or an open intervention. Every `SOAK_CHECK_SECONDS` it compares active executions with reserved provider slots and records persistent drift as a violation. Set `SOAK_SUMMARY` to write the final JSON report. It does not call a model provider.
 
+## Toy project validation
+
+Prove the factory works before pointing it at a real repository:
+
+```bash
+pnpm factory:toy            # fake agent binary; no model calls, no cost
+TOY_MODEL='nvidia/nvidia/nemotron-3-ultra-550b-a55b' \
+TOY_TIMEOUT_MS=600000 pnpm factory:toy   # same flow with a real model
+```
+
+The smoke creates a disposable git repo + database in a temp dir, starts the real server with `DISABLE_PORTFOLIO_SYNC=true` (your portfolio projects are **not** registered or touched), serves the dashboard, seeds prompt jobs, queues a TODO task and a prompt-job run, resumes the factory, and asserts completion, commits, and a clean tree. Set `TOY_KEEP=1` to keep the temp dir for inspection.
+
 ## Environment
 
 See `.env.example`. Important values:
@@ -170,7 +182,7 @@ Milestones A (walking skeleton), B (reliability), C (verification), D (review/ma
 - Operations: activity history and search with cursor paging, scheduled SQLite backups with retention, bulk task add, project unregister, provider management with health probes, log pruning with per-run caps, human commit approval, isolation preflight, egress allowlist proxy, wall-clock soak with invariant checks, graceful shutdown.
 - Shutdown aborts active executions, waits for them, then closes the database.
 - Dashboard: Overview with Preflight and Backups, Activity, Project (queue/prompt jobs/executions/commits/verification/workflow, live output), Models.
-- Tests: 60 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`, `auth`, `overnight`, `portfolio`, `safety`, `ops`, `egress`, `execution-log`, `prompt-jobs`).
+- Tests: 62 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`, `auth`, `overnight`, `portfolio`, `safety`, `ops`, `egress`, `execution-log`, `prompt-jobs`).
 
 Deferred: multi-hour soak validation, delta snapshot patches, off-machine backups and restore.
 

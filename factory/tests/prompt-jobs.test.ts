@@ -127,6 +127,26 @@ describe('prompt jobs', () => {
     expect(selector.select(project)?.modelId).not.toBe(preferred.id);
   });
 
+  it('reports branch, head commit, and dirty state', async () => {
+    const harness = await loadModules();
+    const repo = createRepo({ 'README.md': '# Empty\n' });
+    const project = harness.projects.registerProject({ repoPath: repo });
+
+    const clean = harness.methods.callMethod('project.git', {
+      id: project.id,
+    }) as { branch: string; dirty: boolean; head: { shortSha: string | null } };
+    expect(clean.branch).toBe('factory-test');
+    expect(clean.dirty).toBe(false);
+    expect(clean.head.shortSha).toBeTruthy();
+
+    writeFileSync(join(repo, 'dirty.txt'), 'x\n');
+    const dirty = harness.methods.callMethod('project.git', {
+      id: project.id,
+    }) as { dirty: boolean; dirtyFiles: string[] };
+    expect(dirty.dirty).toBe(true);
+    expect(dirty.dirtyFiles).toHaveLength(1);
+  });
+
   it('allows no-commit prompt jobs and clean no-op runs', async () => {
     const harness = await loadModules();
     const repo = createRepo({ 'README.md': '# Empty\n' });

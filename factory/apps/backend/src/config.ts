@@ -33,6 +33,8 @@ const envSchema = z.object({
   FACTORY_EGRESS_POLICY: z.enum(['open', 'allowlist', 'deny']).default('open'),
   FACTORY_EGRESS_ALLOWLIST: z.string().default(''),
   FACTORY_EGRESS_PROXY: z.string().default(''),
+  DISABLE_PORTFOLIO_SYNC: z.enum(['true', 'false']).default('false')
+    .transform((value) => value === 'true'),
   START_PAUSED: z.enum(['true', 'false']).default('true').transform((value) => value === 'true'),
   MAX_EXECUTIONS: z.coerce.number().int().positive().default(1),
   MIN_DISK_MB: z.coerce.number().int().positive().default(2048),

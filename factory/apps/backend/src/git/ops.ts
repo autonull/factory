@@ -101,6 +101,27 @@ export function recentLog(repoPath: string, limit = 10): string {
   return git(repoPath, ['log', `-${limit}`, '--stat', '--format=%h %s']).stdout;
 }
 
+export interface HeadInfo {
+  sha: string | null;
+  shortSha: string | null;
+  subject: string | null;
+  committedAt: string | null;
+}
+
+export function headInfo(repoPath: string): HeadInfo {
+  const result = git(repoPath, ['log', '-1', '--format=%H%x00%h%x00%s%x00%cI']);
+  if (result.status !== 0 || !result.stdout) {
+    return { sha: null, shortSha: null, subject: null, committedAt: null };
+  }
+  const [sha, shortSha, subject, committedAt] = result.stdout.split('\0');
+  return {
+    sha: sha || null,
+    shortSha: shortSha || null,
+    subject: subject || null,
+    committedAt: committedAt || null,
+  };
+}
+
 export function isAncestor(repoPath: string, ancestor: string, descendant: string): boolean {
   return git(repoPath, ['merge-base', '--is-ancestor', ancestor, descendant]).status === 0;
 }

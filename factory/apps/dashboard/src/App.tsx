@@ -193,7 +193,12 @@ function ProjectRows({ snapshot }: { snapshot: Snapshot }) {
               <div className="project-name">{project.name}</div>
               <div className="muted small">{project.repoPath}</div>
             </div>
-            <div className="project-state"><Badge value={project.state} /></div>
+            <div className="project-state">
+              <Badge value={project.state} />
+              {snapshot.latestVerificationByProject[project.id] ? (
+                <Badge value={snapshot.latestVerificationByProject[project.id].status} />
+              ) : null}
+            </div>
             <div className="project-progress">
               <Progress done={done} total={tasks.length} />
               <div className="muted small">{done}/{tasks.length}</div>
@@ -535,6 +540,12 @@ function ProjectPage({ projectId }: { projectId: string }) {
     ?? executions[0];
   const executionId = selectedExecutionId ?? currentExecution?.id;
   const commits = useRequest<string[]>('project.commits', { id: projectId }, tab === 'commits');
+  const git = useRequest<{
+    branch: string | null;
+    dirty: boolean;
+    dirtyFiles: string[];
+    head: { sha: string | null; shortSha: string | null; subject: string | null; committedAt: string | null };
+  }>('project.git', { id: projectId, seq: snapshot?.seq ?? 0 });
   const verification = snapshot?.latestVerificationByProject[projectId];
 
   if (!snapshot) return <div className="empty">Connecting to factory…</div>;
@@ -577,7 +588,52 @@ function ProjectPage({ projectId }: { projectId: string }) {
         </div>
         <div><div className="muted small">Language</div>{project.language ?? 'unknown'}</div>
         <div><div className="muted small">Package manager</div>{project.packageManager ?? 'none'}</div>
-        <div><div className="muted small">Current task</div>{project.currentTaskId ?? '—'}</div>
+        <div>
+          <div className="muted small">Current task</div>
+          {(() => {
+            const task = tasks.find((candidate) => candidate.id === project.currentTaskId);
+            return task ? `${taskLabel(task)} · ${task.status}` : '—';
+          })()}
+        </div>
+        <div>
+          <div className="muted small">Current execution</div>
+          {(() => {
+            const execution = executions.find((candidate) => candidate.id === project.currentExecutionId);
+            const model = snapshot.models.find((candidate) => candidate.id === execution?.modelId);
+            return execution
+              ? `${execution.template} · ${model?.identifier ?? 'model'} · since ${formatTime(execution.startedAt)}`
+              : '—';
+          })()}
+        </div>
+        <div>
+          <div className="muted small">Branch</div>
+          {git.data ? (
+            <>
+              {git.data.branch ?? '(detached)'}{' '}
+              <Badge value={git.data.dirty ? 'error' : 'ok'} />
+              <span className="small muted">
+                {git.data.dirty ? `${git.data.dirtyFiles.length} dirty` : 'clean'}
+              </span>
+            </>
+          ) : '—'}
+        </div>
+        <div>
+          <div className="muted small">Last commit</div>
+          {git.data?.head.shortSha ? (
+            <span title={git.data.head.committedAt ?? ''}>
+              <code>{git.data.head.shortSha}</code> {git.data.head.subject ?? ''}
+            </span>
+          ) : '—'}
+        </div>
+        <div>
+          <div className="muted small">Verification</div>
+          {verification ? (
+            <>
+              <Badge value={verification.status} />{' '}
+              <span className="small muted">{formatTime(verification.endedAt ?? verification.startedAt)}</span>
+            </>
+          ) : <span className="muted small">no run yet</span>}
+        </div>
         <div><div className="muted small">Last error</div>{project.lastError ?? '—'}</div>
       </section>
       {action.error ? <div className="error small">{action.error}</div> : null}
@@ -609,7 +665,7 @@ function ProjectPage({ projectId }: { projectId: string }) {
             <h2>Executions</h2>
             {executions.length === 0 ? <div className="empty">No executions yet.</div> : (
               <table>
-                <thead><tr><th>Started</th><th>Template</th><th>Status</th><th>Duration</th><th /></tr></thead>
+                <thead><tr><th>Started</th><th>Work</th><th>Model</th><th>Status</th><th>Duration</th><th /></tr></thead>
                 <tbody>
                   {executions.map((execution) => (
                     <tr key={execution.id}>
@@ -618,6 +674,9 @@ function ProjectPage({ projectId }: { projectId: string }) {
                         const task = tasks.find((candidate) => candidate.id === execution.taskId);
                         return task ? taskLabel(task) : execution.template;
                       })()}</td>
+                      <td className="small muted">
+                        {snapshot.models.find((model) => model.id === execution.modelId)?.identifier ?? '—'}
+                      </td>
                       <td><Badge value={execution.status} /></td>
                       <td>{execution.durationMs ? `${Math.round(execution.durationMs / 1000)}s` : '—'}</td>
                       <td>
@@ -638,7 +697,22 @@ function ProjectPage({ projectId }: { projectId: string }) {
         <section className="panel">
           <h2>Commits</h2>
           {commits.error ? <div className="error small">{commits.error}</div> : null}
-          <pre className="output">{commits.data?.join('\n') || 'No commits.'}</pre>
+          {commits.data?.length ? (
+            <table>
+              <thead><tr><th>Commit</th><th>Subject</th></tr></thead>
+              <tbody>
+                {commits.data.map((line, index) => {
+                  const split = line.indexOf(' ');
+                  return (
+                    <tr key={`${line}-${index}`}>
+                      <td><code>{split > 0 ? line.slice(0, split) : '—'}</code></td>
+                      <td>{split > 0 ? line.slice(split + 1) : line}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          ) : <div className="empty">No commits.</div>}
         </section>
       ) : null}
       {tab === 'verification' ? (

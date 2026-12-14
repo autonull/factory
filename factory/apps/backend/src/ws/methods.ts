@@ -23,7 +23,7 @@ import {
 } from '../projects/control';
 import {
   deleteProject, getProject, inspectProjectById, listProjectTasks, listProjects,
-  projectCommits, projectVerification, registerProject, runProjectVerification,
+  projectCommits, projectGitStatus, projectVerification, registerProject, runProjectVerification,
   updateProject,
 } from '../projects/service';
 import { kick } from '../runtime';
@@ -104,6 +104,7 @@ const methods: Record<string, Handler> = {
   'project.inspect': (params) => inspectProjectById(id(params)),
   'project.tasks': (params) => listProjectTasks(id(params)),
   'project.commits': (params) => projectCommits(id(params)),
+  'project.git': (params) => projectGitStatus(id(params)),
   'project.verification': (params) => projectVerification(id(params)),
   'project.verification.run': (params) => runProjectVerification(
     id(params),

@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
@@ -22,6 +22,21 @@ describe('git shim', () => {
     expect(isBlockedGitArgs(['status'])).toBe(false);
     expect(isBlockedGitArgs(['commit', '-m', 'ok'])).toBe(false);
     expect(isBlockedGitArgs(['log', '--oneline'])).toBe(false);
+  });
+
+  it('writes an executable shim that forwards git and blocks push', async () => {
+    const { ensureGitShim } = await import('../apps/backend/src/git/shim');
+    const dir = ensureGitShim();
+    expect(dir).not.toBeNull();
+    const shim = join(dir!, 'git');
+
+    const version = spawnSync(shim, ['--version'], { encoding: 'utf8' });
+    expect(version.status).toBe(0);
+    expect(version.stdout).toContain('git version');
+
+    const push = spawnSync(shim, ['push', 'origin', 'main'], { encoding: 'utf8' });
+    expect(push.status).toBe(1);
+    expect(push.stderr).toContain('blocked destructive git command');
   });
 });
 

@@ -47,7 +47,7 @@ export function ensureGitShim(): string | null {
     if (!real || real === shimPath) return null;
     mkdirSync(shimDir, { recursive: true });
     const script = `#!/usr/bin/env node
-const { spawnSync } = require('node:child_process');
+import { spawnSync } from 'node:child_process';
 const args = process.argv.slice(2);
 let i = 0;
 while (i < args.length) {
