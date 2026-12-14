@@ -199,6 +199,14 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 
 **Tests:** 52 passing.
 
+### Reliability — Execution log cap (2026-12-13)
+
+- [x] Each execution log stops at `MAX_LOG_MB_PER_EXECUTION` and appends a truncation marker.
+- [x] Streamed events still reach the dashboard; only the on-disk log is capped.
+- [x] Unit test covers partial write, marker, and no writes after truncation.
+
+**Tests:** 53 passing.
+
 **Deviations (intentional, documented):**
 
 | Area | Plan | Current | Follow-up |
@@ -253,7 +261,7 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 - Review verdicts depend on an output log line; a missing `STATUS:` blocks rather than guessing.
 - Maintenance runs lazily when the queue would otherwise be idle; there is no wall-clock scheduler or cron.
 - Server binds `0.0.0.0`; set `FACTORY_TOKEN` on any shared network.
-- Log pruning runs at startup and daily; a log for an active execution is never removed.
+- Log pruning runs at startup and daily; active execution logs are capped per run (`MAX_LOG_MB_PER_EXECUTION`) rather than pruned.
 - Agents run with the factory user's permissions unless launched through the container recipe; preflight only blocks isolation gaps when `REQUIRE_ISOLATION=true`.
 - Egress allowlisting is host-managed: `pnpm factory:egress` filters application HTTP/`CONNECT` traffic, but direct-IP or non-proxy clients still need an internal network and host firewall.
 - The soak runner uses a local adapter and supports `SOAK_MINUTES`; a multi-hour provider-backed run is still deployment validation.

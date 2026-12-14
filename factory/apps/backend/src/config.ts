@@ -23,6 +23,7 @@ const envSchema = z.object({
   MAX_EVENTS_PER_PROJECT: z.coerce.number().int().positive().default(100_000),
   LOG_RETENTION_DAYS: z.coerce.number().int().positive().default(14),
   MAX_LOG_MB_PER_PROJECT: z.coerce.number().int().positive().default(2048),
+  MAX_LOG_MB_PER_EXECUTION: z.coerce.number().int().positive().default(64),
   VERIFICATION_REUSE_DAYS: z.coerce.number().int().positive().default(30),
   FACTORY_TOKEN: z.string().default(''),
   FACTORY_CONTAINER: z.enum(['true', 'false']).default('false')

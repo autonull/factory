@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import type { ExecTemplate, Execution } from '@factory/shared';
-import { paths } from '../config';
+import { env, paths } from '../config';
 import { db } from '../db/client';
 import * as t from '../db/schema';
 import { loadExecution, loadModel, loadProject, loadTask } from '../db/queries';
@@ -15,6 +15,7 @@ import { selector } from '../models/selector';
 import { buildPrompt } from '../prompts/build';
 import { kick } from '../runtime';
 import { createCliAdapter } from './adapter';
+import { writeLogChunk, type LogWriter } from './log';
 
 const active = new Map<string, AbortController>();
 const pending = new Map<string, Promise<void>>();
@@ -119,6 +120,8 @@ export const executions = {
     });
 
     const log = openLogFile(executionId);
+    const logLimit = env.MAX_LOG_MB_PER_EXECUTION * 1024 * 1024;
+    let logState: LogWriter = { bytes: 0, truncated: false };
 
     const completion = adapter.run({
       prompt,
@@ -133,7 +136,7 @@ export const executions = {
       onEvent: (event) => {
         if (event.kind !== 'stdout' && event.kind !== 'stderr') return;
         const chunk = String(event.data);
-        log.stream.write(chunk);
+        logState = writeLogChunk(log.stream, chunk, logState, logLimit);
         if (execution.streamingEnabled && project.config.streamingEnabled) {
           queueOutput(execution.projectId, executionId, chunk);
         }
