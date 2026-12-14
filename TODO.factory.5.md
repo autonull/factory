@@ -17,7 +17,16 @@ WS-only control plane, React dashboard, plain CSS, ~15.3k LOC).
 
 - Milestones A–E + passes #1–#6 shipped. **85 tests passing**,
   `tsc` clean (backend + dashboard + scripts), `factory:toy` green,
-  `factory:pilot` green (22 checks), live-browser checks green.
+  `factory:pilot` green (23 checks, 2026-12-14), live-browser checks green.
+- **Stage A shipped 2026-12-14:** B3+B7 pilot install kit (`factory/run.sh`
+  build-if-needed launcher with `--check`, verified fresh/stale/no-`.env`
+  paths + pilot-profile boot HTTP 200; `factory/.env.pilot.example`),
+  B1-minimal gate sheet in `factory/README.md` (G0–G3 + rollback + expected
+  preflight), B2 manual restore drill passed on a disposable DB (no
+  `factory:restore` helper — no friction). G0 re-verified same day:
+  `factory:test` 85/85, `factory:toy` 17/17, `factory:pilot` 23/23.
+  **Next: Stage B (B8 HUMAN pilot, G1→G3 on the smallest repo) — agent
+  stops here; no real repo is touched without the operator present.**
 - Proven end-to-end on disposable data: verification-gated
   `factory_managed` commits, provider failover + cooldowns, Lane
   Stop/Resume on the same task, dirty-tree interventions
@@ -57,7 +66,7 @@ support. **Gap** = work still needed before/at cutover.
 
 | # | Moment | Today | Gap / risk |
 |---|--------|-------|------------|
-| 1 | First install | `pnpm install`, build dashboard, run server in a terminal that must stay open | **No daemon/launcher.** B3 adds a systemd user unit + launcher. |
+| 1 | First install | `pnpm install`, build dashboard, run server in a terminal that must stay open | Resolved Stage A (R4 supersedes systemd): `./run.sh` terminal launcher, build-if-needed. |
 | 2 | First visit | Loopback, no token needed; LAN needs `FACTORY_TOKEN` + `?token=` once | Documented; pilot profile (B7) pins loopback. |
 | 3 | Register a repo | Path form; symlinks canonicalized; duplicate-safe | **Portfolio sync must be OFF** during transition or workspace projects auto-register. B7 profile sets `DISABLE_PORTFOLIO_SYNC=true`. Registration itself never writes to the repo. |
 | 4 | Preflight | Overview panel, plain-words checks | None known. |
@@ -68,7 +77,7 @@ support. **Gap** = work still needed before/at cutover.
 | 9 | Verification fails | Required gate blocks with suite detail; advisory continues | Operator fixing code by hand mid-block: manual edits are fine while blocked/paused — document in runbook (B1). |
 | 10 | Provider outage | Classified, model cooldown 2–10 min, failover to next provider | Cooldown visibility on Models page is adequate; no action needed. |
 | 11 | Server restart / crash / power loss | Recovery tested incl. SIGKILL mid-run; orphan agents killed or lane blocked for a human | Backup-before-crash is the only loss window (WAL). B2 restore drill script. |
-| 12 | Backup / restore | Manual backup button + scheduled; restore is a documented manual copy procedure | **No restore command.** B2 adds `factory:restore` + drill on disposable DB. |
+| 12 | Backup / restore | Manual backup button + scheduled; restore is a documented manual copy procedure | Manual drill passed 2026-12-14 on a disposable DB (gate-sheet record); no `factory:restore` helper — drill showed no friction. |
 | 13 | Upgrade factory | Stop → back up → pull → install → start; migrations auto-apply | Fine; runbook sequence (B1). Never upgrade mid-run. |
 | 14 | Repo #2…#N | Lanes run in parallel (one execution per lane); breadth bounded by provider slots — raise `FACTORY_MODEL_CONCURRENCY` / provider `maxConcurrency` to actually parallelize same-provider lanes | Sync git calls can briefly stall all lanes (worst case one 30s timeout); per-lane `preparing` waits now mean provider-slot waits, which is honest. |
 | 15 | **Two writers, one repo** | Scoped commits + dirty-remainder warnings mitigate; attribution external-vs-agent is fundamentally ambiguous (`.4` deferred list) | **Biggest transition risk.** Mitigation is procedural: one-writer rule per repo (factory lane XOR manual opencode process), enforced at cutover gates (§3), not by code. No repo file-watching in v1 of the transition. |
@@ -202,6 +211,11 @@ and the pilot itself needs only a small install kit. Revised flow:
 
 - **Stage A — Pilot install kit** (one agent session, pre-pilot):
   B3+B7 merged, B1-minimal gate sheet, B2 as a manual drill.
+  **DONE 2026-12-14** — `factory/run.sh` + `factory/.env.pilot.example`
+  shipped and boot-verified; gate sheet (G0–G3 checklist, expected
+  preflight, rollback, B2 drill record) in `factory/README.md` under
+  "Pilot gate sheet"; G0 exit evidence: `factory:test` 85/85,
+  `factory:toy` 17/17, `factory:pilot` 23/23. Stage B is HUMAN-only.
 - **Stage B — Pilot** (one HUMAN sitting): B8 gates G1→G2→G3 as
   sequential checkpoints on the smallest repo.
 - **Stage C — During G4 daily driving:** B5 SDK spike (timeboxed,
@@ -216,12 +230,17 @@ and the pilot itself needs only a small install kit. Revised flow:
   The full runbook (morning/evening routine, manual-fix-while-blocked
   guidance, upgrade sequence) is written in Stage C from Stage-B
   notes, when it describes reality instead of predicting it.
+  Stage-A minimal sheet DONE 2026-12-14 (see above); Stage-C full runbook
+  still pending pilot notes.
 - **B2 Restore drill (Stage A, manual first):** run the documented
   manual restore once against a disposable DB (backup → stop → swap →
   clear `-wal`/`-shm` → boot → lanes sane) and record the result in
   the gate sheet. Write the `factory:restore` helper script only if
   the manual drill shows friction worth automating; a script built
   before its first manual use tends to encode the wrong checks.
+  DONE 2026-12-14: manual drill passed first try (backup → stop → swap →
+  clear `-wal`/`-shm` → boot → lanes sane, post-backup lane rolled back);
+  no friction, so no `factory:restore` script. Record in the gate sheet.
 - **B3+B7 Pilot install kit (Stage A, merged):** terminal launcher
   (`factory/run.sh`: build dashboard if needed, start server in the
   operator’s terminal, Ctrl-C → restart sequence per README; R4 —
@@ -230,6 +249,12 @@ and the pilot itself needs only a small install kit. Revised flow:
   — raisable per provider in the Models UI whenever wanted,
   retention caps, `START_PAUSED=true`) + expected-preflight notes.
   Two small files, one session, one review.
+  DONE 2026-12-14: `factory/run.sh` (build-if-needed via dist freshness;
+  fails instructively without `.env`; `--check` mode; fresh →
+  `factory:server`, stale → `factory`) and `factory/.env.pilot.example`
+  (pilot-profile boot verified: HTTP 200, clean Ctrl-C exit). Expected-
+  preflight notes live in the gate sheet (G0), not duplicated in the env
+  file.
 - **B4 Paused/blocked hint verify (Stage C, opportunistic):** pass
   #6’s loose end — verify the paused/blocked composer notice at the
   first real pause/block during G4 instead of a dedicated CDP
@@ -260,6 +285,8 @@ and the pilot itself needs only a small install kit. Revised flow:
   using the B1 gate sheet. Stop after any checkpoint to reassess —
   one sitting does not mean one irreversible step. Go/no-go notes
   dated in this file; they seed the Stage-C runbook. Then G4.
+  Stage-A prerequisites done 2026-12-14; this is the next step and is
+  HUMAN-only.
 - **B9 Post-pilot:** Activity/output perf measurement (virtualize
   only if measured); unattended runs still gated behind D5 + soak.
   No LAN/security project (R5).

@@ -5,3 +5,4 @@ apps/dashboard/dist/
 .env
 
 !.env.example
+!.env.pilot.example

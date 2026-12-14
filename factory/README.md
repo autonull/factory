@@ -117,6 +117,8 @@ The Models page defines providers and the model queue:
 
 ```bash
 pnpm factory              # dashboard build + backend
+./run.sh                  # pilot launcher: build-if-needed + server in this terminal
+./run.sh --check          # launcher preflight: versions, .env, dashboard freshness (starts nothing)
 pnpm factory:toy          # disposable end-to-end smoke (fake agent)
 pnpm factory:server       # backend only (needs a prior dashboard build)
 pnpm factory:dev          # backend watch (needs a prior dashboard build)
@@ -226,6 +228,77 @@ copy a backup file over `DB_PATH`, delete any `DB_PATH-wal`/`-shm`, start.
 3. `git pull`, `pnpm install`.
 4. `pnpm factory` — migrations apply automatically at startup.
 
+## Pilot gate sheet (TODO.factory.5 Stages A–B)
+
+Minimal Stage-A sheet; the full runbook is Stage C, written from pilot
+notes. One writer per repo: factory lane XOR a manual opencode process,
+never both. Tick in order; any gate can stop the pilot for that repo.
+
+### Install (Stage A, one time)
+
+- [ ] `cp .env.pilot.example .env`, then edit `.env` (loopback, token unset,
+  `DISABLE_PORTFOLIO_SYNC=true`, `START_PAUSED=true`, 1 provider slot).
+- [ ] `./run.sh --check` — versions, `.env`, dashboard freshness; starts nothing.
+- [ ] `./run.sh` — builds the dashboard if needed, runs the server in this
+  terminal. Open `http://localhost:8091/`. Ctrl-C once stops cleanly (see
+  Stopping and restarting); restart = run it again.
+
+### G0 — Readiness (disposable data only)
+
+- [ ] `pnpm factory:test` green (85 passing, 2026-12-14)
+- [ ] `pnpm factory:toy` green (17 checks, 2026-12-14)
+- [ ] `pnpm factory:pilot` green (23 checks, 2026-12-14)
+- [ ] B2 restore drill recorded below
+
+Expected preflight (Overview → Re-run): `git`, `opencode`, `disk`, `models`
+ok; `auth` reads "loopback bind"; one `repo:<name>` per registered repo
+(branch shown, clean tree). `non-root user` is critical; `container`,
+`egress`, `secrets` are informational unless `REQUIRE_ISOLATION=true`
+(pilot profile leaves it `false`).
+
+### G1 — Shadow registration (HUMAN confirms; queue nothing)
+
+- [ ] Repo tree clean, branch known; the old opencode process for this repo
+  is identified (not yet stopped).
+- [ ] Register the lane by hand (Overview → ＋ Register a repository).
+  Dashboard git status/branch and preflight `repo:*` match reality.
+
+### G2 — First touch, read-only (HUMAN present)
+
+- [ ] Stop the old opencode process for this repo — the one-writer rule
+  starts here.
+- [ ] Run only ▶ Summarize status (`requireCommit=false`).
+- [ ] Exit: output correct; `git log -1` and `git status` unchanged.
+
+### G3 — First write (HUMAN present for the whole run)
+
+- [ ] One tiny TODO slice, `verificationPolicy=required` against the repo's
+  real detected suites, `gitPolicy=opencode_managed` (R2). The Work prompt
+  must tell the agent to commit — a silent no-commit run surfaces as
+  `commit_missing`, not a pass.
+- [ ] Exit: one sane agent commit, clean tree, the repo's own test command
+  also green.
+
+### Rollback (any gate)
+
+1. Pause the system; confirm the lane is paused.
+2. Inspect `git log`/`git status` in the repo; revert factory commits by
+   hand if needed (`git revert` per factory commit).
+3. Unregister/tombstone the lane.
+4. Keep the DB backup. The old workflow resumes by reopening opencode;
+   nothing factory did blocks it except commits already made.
+
+### B2 restore drill record
+
+2026-12-14, disposable DB + scratch repos, `DISABLE_PORTFOLIO_SYNC=true`:
+boot → register repo-a → backup (`system.backup`, the Overview → Backups
+action) → register repo-b → Ctrl-C stop → `cp` backup over `DB_PATH`,
+`rm -f DB_PATH-wal DB_PATH-shm` (no sidecars present after a clean stop)
+→ boot: HTTP 200, lanes = [repo-a] only (post-backup repo-b rolled back).
+Result: pass, no friction worth automating — no `factory:restore` helper
+(per the B2 conditional in TODO.factory.5). Never copy live DB files while
+the server runs; stop first (see Data and logs).
+
 ## Architecture
 
 - `apps/backend/src/db` — 10-table schema, migrations, queries.
@@ -265,7 +338,7 @@ Milestones A (walking skeleton), B (reliability), C (verification), D (review/ma
 - Operations: activity history and search with cursor paging, scheduled SQLite backups with retention, bulk task add, project unregister, provider management with health probes, log pruning with per-run caps, human commit approval, isolation preflight, egress allowlist proxy, wall-clock soak with invariant checks, graceful shutdown.
 - Shutdown aborts active executions, waits for them, then closes the database.
 - Dashboard: terminal-tab lanes — Overview lane cards; per-project lane is terminal-first (compact header with one-click quick prompts such as “▶ Summarize status”, dominant live terminal, composer input bar directly below it, and queue/commits/verification/tab-details/workflow-settings progressively disclosed in collapsed panels; proportional responsive layout (rem/em/vw/clamp CSS, no fixed-px) and reorderable lane panels via ⛶ Layout mode, saved per device; keyboard shortcuts `?` `/` `Alt+1-9` with help overlay, terminal wrap/elapsed controls, in-UI repository registration); Prompts library with always-visible built-in templates (add to project / preview) above per-project prompt jobs; Activity, Models.
-- Tests: 74 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`, `auth`, `overnight`, `portfolio`, `safety`, `ops`, `egress`, `execution-log`, `prompt-jobs`).
+- Tests: 85 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`, `auth`, `overnight`, `portfolio`, `safety`, `ops`, `egress`, `execution-log`, `prompt-jobs`).
 - Operator actions: Lane **Stop** stops the execution and pauses the lane (no auto-restart); Pause→Resume continues the same task; Skip/Retry refuse while a task is running; intervention **Resolve** re-queues its task with counters reset, **Dismiss** abandons it; reconciler errors surface as `project.error` events and block the lane after 3 consecutive failures instead of looping silently.
 
 Deferred: multi-hour soak validation, delta snapshot patches, off-machine backups and restore.
