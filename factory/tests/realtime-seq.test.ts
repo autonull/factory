@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Snapshot } from '@factory/shared';
-import { applySnapshot } from '../apps/dashboard/src/realtime';
+import { applySnapshot, callTimeoutMs } from '../apps/dashboard/src/realtime';
 import { useFactoryStore } from '../apps/dashboard/src/store';
 
 function snapshot(seq: number): Snapshot {
@@ -25,5 +25,12 @@ describe('dashboard snapshot sequencing', () => {
 
     expect(applySnapshot(snapshot(4))).toBe(true);
     expect(useFactoryStore.getState().snapshot?.seq).toBe(4);
+  });
+
+  it('budgets longer client timeouts for legitimately slow operations', () => {
+    expect(callTimeoutMs('snapshot.get')).toBeGreaterThan(callTimeoutMs('project.list'));
+    expect(callTimeoutMs('project.register')).toBeGreaterThanOrEqual(120_000);
+    expect(callTimeoutMs('system.backup')).toBeGreaterThanOrEqual(120_000);
+    expect(callTimeoutMs('task.create')).toBe(30_000);
   });
 });

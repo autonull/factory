@@ -196,6 +196,24 @@ function connect() {
 
 let requestCounter = 0;
 
+const DEFAULT_CALL_TIMEOUT_MS = 30_000;
+// Some operations legitimately outlast the default budget: snapshot.get
+// can wait behind another client's synchronous git call (30s server-side
+// per command), registration/inspect run several git inspections, and
+// backup / stop-all are sequential. A false client timeout invites a
+// duplicate retry of an operation that may already have applied.
+const LONG_CALL_TIMEOUTS: Record<string, number> = {
+  'snapshot.get': 60_000,
+  'project.register': 120_000,
+  'project.inspect': 120_000,
+  'system.backup': 120_000,
+  'system.stopExecutions': 120_000,
+};
+
+export function callTimeoutMs(method: string): number {
+  return LONG_CALL_TIMEOUTS[method] ?? DEFAULT_CALL_TIMEOUT_MS;
+}
+
 export function call<T>(method: string, params: unknown = {}): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     if (!socket || socket.readyState !== WebSocket.OPEN) {
@@ -209,9 +227,10 @@ export function call<T>(method: string, params: unknown = {}): Promise<T> {
     const timer = window.setTimeout(() => {
       pending.delete(id);
       reject(new Error(
-        `request timed out: ${method} (it may have applied — check before retrying)`,
+        `request timed out: ${method} after ${Math.round(callTimeoutMs(method) / 1000)}s `
+        + '(it may have applied — check before retrying)',
       ));
-    }, 30_000);
+    }, callTimeoutMs(method));
     pending.set(id, {
       resolve: (value) => resolve(value as T),
       reject,

@@ -15,7 +15,7 @@ WS-only control plane, React dashboard, plain CSS, ~15.3k LOC).
 
 ## Current state (2026-12-14)
 
-- Milestones A–E + passes #1–#6 shipped. **90 tests passing**,
+- Milestones A–E + passes #1–#6 shipped. **91 tests passing**,
   `tsc` clean (backend + dashboard + scripts), `factory:toy` green,
   `factory:pilot` green (23 checks, 2026-12-14), live-browser checks green.
 - **Stage A shipped 2026-12-14:** B3+B7 pilot install kit (`factory/run.sh`
@@ -70,6 +70,17 @@ WS-only control plane, React dashboard, plain CSS, ~15.3k LOC).
   restart recovered with no tab reload); G1–G3 UI rehearsal still
   15/15; G0 green (90/90, toy 17/17, pilot 23/23, tsc clean).
   Dashboard-only plus one CSS banner margin.
+- **Lane-off hints + slow-call timeouts 2026-12-14 (operator-directed
+  robustness pass):** composer `startHint` gained a disabled-first
+  branch (a ⏻-off lane previously got the misleading Press-Resume
+  remedy — Resume still cannot dispatch while disabled; quick prompts
+  now explain queued-but-off instead of silently not running), and
+  dashboard `call()` budgets legitimately slow operations
+  (`snapshot.get` 60s — it can wait behind another client's 30s sync
+  git call; `project.register`/`inspect`, `system.backup`,
+  `system.stopExecutions` 120s), with the budget named in timeout
+  errors. Live toy browser check 7/7; `callTimeoutMs` unit test;
+  G0 green (91/91, toy 17/17, pilot 23/23, rehearsals 15/15 + 9/9).
 - Proven end-to-end on disposable data: verification-gated
   `factory_managed` commits, provider failover + cooldowns, Lane
   Stop/Resume on the same task, dirty-tree interventions
@@ -113,7 +124,7 @@ support. **Gap** = work still needed before/at cutover.
 | 2 | First visit | Loopback, no token needed; LAN needs `FACTORY_TOKEN` + `?token=` once | Documented; pilot profile (B7) pins loopback. |
 | 3 | Register a repo | Path form; symlinks canonicalized; duplicate-safe | **Portfolio sync must be OFF** during transition or workspace projects auto-register. B7 profile sets `DISABLE_PORTFOLIO_SYNC=true`. Registration itself never writes to the repo. |
 | 4 | Preflight | Overview panel, plain-words checks | None known. |
-| 5 | Queue plan / prompt | Composer (plan / prompt-job / custom), quick prompts, drag-reorder | None known; custom-prompt queue notice is state-aware (pass #6). |
+| 5 | Queue plan / prompt | Composer (plan / prompt-job / custom), quick prompts, drag-reorder | None known; custom-prompt queue notice is state-aware (pass #6, + lane-off branch 2026-12-14). |
 | 6 | Watch a run | Live terminal, pin/↓live verified mid-stream | Real-model output pace untested (pilot G2/G3). |
 | 7 | Stop / pause / resume | Lane Stop halts + pauses; Resume continues same task (rehearsed) | None known. |
 | 8 | Blocked lane | Intervention explains cause; Resolve requeues, Dismiss abandons, Retry revives | Resolved 2026-12-14: browser-verified on toy (11/11); `system.pause` live-refresh bug found & fixed (see B4). Generalized same day: silent mutations in general now emit `snapshot.changed` (see Current state). |

@@ -254,15 +254,17 @@ function Composer({
     // queued prompt sit silently. (A finished lane needs no hint:
     // creating a task un-finishes it and the reconciler picks the work
     // up on its own — verified live in pass #6.)
-    const startHint = project.state === 'blocked'
-      ? ' Resolve the open intervention first — a blocked lane cannot run it.'
-      : systemPaused && project.state === 'paused'
-        ? ' Resume the system and Resume this lane to run it.'
-        : systemPaused
-          ? ' Resume the system to run it.'
-          : project.state === 'paused'
-            ? ' Press Resume to run it now.'
-            : '';
+    const startHint = !project.enabled
+      ? ' Turn the lane on (⏻) first — a disabled lane cannot run queued work.'
+      : project.state === 'blocked'
+        ? ' Resolve the open intervention first — a blocked lane cannot run it.'
+        : systemPaused && project.state === 'paused'
+          ? ' Resume the system and Resume this lane to run it.'
+          : systemPaused
+            ? ' Resume the system to run it.'
+            : project.state === 'paused'
+              ? ' Press Resume to run it now.'
+              : '';
     if (mode === 'plan') {
       const path = planPath.trim();
       if (!path) return;
@@ -818,6 +820,12 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
       try {
         await call('system.resume');
         await call('project.start', { id: project.id });
+        if (!project.enabled) {
+          setQuickNotice(
+            `“${quick.name}” is queued at the front — but this lane is off (⏻), `
+            + 'so it will not run until you turn the lane on and press Start.',
+          );
+        }
       } catch (failure) {
         // The prompt IS queued (front of queue); only the start failed.
         // Say so instead of inviting a duplicate re-click.
