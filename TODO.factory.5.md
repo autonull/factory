@@ -101,8 +101,10 @@ performs it. Any gate can stop the transition for that repo.
   verification gate still blocks on failing suites). *Exit:* one sane
   agent commit, clean tree, repo’s own test command also green.
 - **G4 Daily driver** (one repo): factory is the only writer for this
-  repo; morning/evening routine from B1. *Exit:* ≥1 week or ≥10 tasks
-  with no surprise beyond known intervention classes.
+  repo; morning/evening routine from the Stage-C runbook. *Exit:*
+  ≥10 tasks **and** ≥1 server restart **and** ≥1 intervention handled
+  (exercised paths, not calendar time), with no surprise beyond
+  known intervention classes.
 - **G5 Scale-out**: repeat G1–G3 per repo. Only now consider
   unattended runs (D5). LAN binding on this trusted network needs
   no security project (R5).
@@ -173,39 +175,73 @@ is queued non-interactive runs).
 | pm2 | Terminal babysitting | Second supervisor to maintain | **No** — terminal script only (R4) |
 | `simple-git` | Hand-rolled git argv layer | Weakens timeout/shim safety posture | **No** |
 
-## 6. Remaining work (ordered; agent-doable blocks first)
+## 6. Remaining work (reprioritized 2026-12-14)
 
-- **B1 Runbook + cutover checklist** (`factory/README.md` or
-  `factory/OPERATIONS.md`): per-repo gate sheet (G1–G4), one-writer
-  rule, morning/evening routine, manual-fix-while-blocked guidance,
-  rollback steps, upgrade sequence. No code.
-- **B2 Restore drill:** `factory:restore` helper (refuse while server
-  running, swap backup over `DB_PATH`, clear `-wal`/`-shm`, print next
-  step) + disposable-DB drill proving a restored instance boots and
-  recovers lanes sanely. Existing `better-sqlite3`; no new dep.
-- **B3 Terminal launcher (R4 — no systemd/pm2):** a `factory/run.sh`
-  (or pnpm script) that builds the dashboard if needed and starts the
-  server in the operator’s terminal, with the Ctrl-C → restart +
-  backup-first sequence from the README. No service manager, no
-  autostart; factory lives and dies with that terminal.
-- **B4 Paused/blocked hint browser-verify:** close pass #6’s loose
-  end with one manual CDP probe (pause a running lane, queue custom,
-  read the notice). Loose asserts only.
-- **B5 opencode SDK spike (toy-only):** alternate adapter behind
-  `IOpenCodeAdapter` in a scratch script; first check
-  SDK 1.19.6 ↔ local CLI v2.5.1 `serve` compatibility, then compare
-  events, failure shapes, abstract/abort mapping, and server
-  lifecycle burden vs the CLI adapter on the toy agent. Report;
-  recommend keep/switch. No production switch without D2.
-- **B6 Interactive-terminal prototype — CANCELLED by D1** (queued
-  runs only). Revisit only if the queued model proves insufficient
-  during G4; xterm + node-pty remain the candidate stack then.
-- **B7 Pilot profile:** `.env.pilot.example` (loopback, token unset,
+Consolidation rationale: the original B1–B9 ordering put a full
+runbook and the SDK spike *before* the pilot. Both are speculative
+until real-work evidence exists (pilot notes, daily-driving pain),
+and the pilot itself needs only a small install kit. Revised flow:
+
+- **Stage A — Pilot install kit** (one agent session, pre-pilot):
+  B3+B7 merged, B1-minimal gate sheet, B2 as a manual drill.
+- **Stage B — Pilot** (one HUMAN sitting): B8 gates G1→G2→G3 as
+  sequential checkpoints on the smallest repo.
+- **Stage C — During G4 daily driving:** B5 SDK spike (timeboxed,
+  rubric below), B4 verified opportunistically at the first real
+  pause, gate sheet expanded into the full runbook from pilot notes.
+- **Stage D — Post-G4:** B9 as measured need dictates.
+
+- **B1 Gate sheet (minimal, Stage A) + runbook (Stage C):** for the
+  pilot, a tickable G1–G3 checklist + rollback steps added to
+  `factory/README.md` (no new OPERATIONS.md — the README already
+  carries stopping/upgrade/data sections; a second doc would drift).
+  The full runbook (morning/evening routine, manual-fix-while-blocked
+  guidance, upgrade sequence) is written in Stage C from Stage-B
+  notes, when it describes reality instead of predicting it.
+- **B2 Restore drill (Stage A, manual first):** run the documented
+  manual restore once against a disposable DB (backup → stop → swap →
+  clear `-wal`/`-shm` → boot → lanes sane) and record the result in
+  the gate sheet. Write the `factory:restore` helper script only if
+  the manual drill shows friction worth automating; a script built
+  before its first manual use tends to encode the wrong checks.
+- **B3+B7 Pilot install kit (Stage A, merged):** terminal launcher
+  (`factory/run.sh`: build dashboard if needed, start server in the
+  operator’s terminal, Ctrl-C → restart sequence per README; R4 —
+  no systemd/pm2) *and* `.env.pilot.example` (loopback, token unset,
   `DISABLE_PORTFOLIO_SYNC=true`, `FACTORY_MODEL_CONCURRENCY=1` per R3
   — raisable per provider in the Models UI whenever wanted,
   retention caps, `START_PAUSED=true`) + expected-preflight notes.
-- **B8 HUMAN pilot:** G1–G3 on the smallest repo, operator present;
-  go/no-go notes dated in this file. Then G4.
+  Two small files, one session, one review.
+- **B4 Paused/blocked hint verify (Stage C, opportunistic):** pass
+  #6’s loose end — verify the paused/blocked composer notice at the
+  first real pause/block during G4 instead of a dedicated CDP
+  session now. The wording is code-reviewed; if daily driving never
+  pauses a lane, verify manually then. Loose asserts only.
+- **B5 opencode SDK spike (Stage C, toy-only, timeboxed):** moved
+  off the pilot’s critical path — the CLI adapter is proven, so the
+  pilot flies on it; the spike runs during G4 when real failure
+  shapes are known. Alternate adapter behind
+  `IOpenCodeAdapter` in a scratch script; first check
+  SDK 1.19.6 ↔ local CLI v2.5.1 `serve` compatibility, then compare
+  events, failure shapes, abort/stop mapping, and server
+  lifecycle burden vs the CLI adapter on the toy agent. Report;
+  recommend keep/switch. No production switch without D2.
+  *Rubric (R1 evidence-gated):* switch only if the spike shows
+  concrete wins on (1) structured events vs stdout scraping,
+  (2) abort/stop fidelity, (3) failure-shape classification burden,
+  (4) permissions/session handling — net of (5) server lifecycle
+  burden and (6) SDK↔CLI version-skew maintenance. Missing the
+  compat check (SDK 1.19.6 vs CLI v2.5.1) is itself a keep-CLI
+  result.
+- **B6 Interactive-terminal prototype — CANCELLED by D1** (queued
+  runs only). Revisit only if the queued model proves insufficient
+  during G4; xterm + node-pty remain the candidate stack then.
+- **B7 Pilot profile:** merged into B3+B7 install kit (Stage A).
+- **B8 HUMAN pilot (Stage B, one sitting):** G1→G2→G3 as sequential
+  checkpoints on the smallest repo, operator present throughout,
+  using the B1 gate sheet. Stop after any checkpoint to reassess —
+  one sitting does not mean one irreversible step. Go/no-go notes
+  dated in this file; they seed the Stage-C runbook. Then G4.
 - **B9 Post-pilot:** Activity/output perf measurement (virtualize
   only if measured); unattended runs still gated behind D5 + soak.
   No LAN/security project (R5).
