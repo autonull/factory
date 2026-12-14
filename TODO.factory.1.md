@@ -232,6 +232,7 @@ Reviewed against the operator's actual workflow: one terminal tab per
 - [x] Bug found by toy run: git shim used CommonJS `require` under Node 26 ESM detection — every agent git call would have failed. Shim is ESM now, with an executable regression test.
 - [ ] Operator runs `pnpm factory:toy` themselves, then pilots one real project. No other code prerequisite.
 - [x] Symlinked repos (e.g. `repos/computronium -> /home/me/computronium`): paths canonicalized via `realpath` in git root checks and registration; re-registering via either spelling dedupes to one row.
+- [x] No branch requirements. Operator rejected the earlier `factory`-branch guard: agents run on the currently checked-out branch, like a terminal tab. Factory code creates branches only inside disposable soak/toy repos, never in registered projects.
 
 **Deviations (intentional, documented):**
 

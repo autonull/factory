@@ -86,8 +86,10 @@ describe('execution guards', () => {
       .all().map((row) => row.reason)).toContain('dirty_worktree');
   });
 
-  it('blocks the default branch', async () => {
+  it('allows work on the default branch', async () => {
     const harness = await loadModules();
+    const { completionAdapter } = await import('./harness');
+    harness.setAdapter(completionAdapter());
     const repo = createRepo({ 'TODO.md': '# Task\n- [ ] do\n' });
     const heads = execFileSync('git', [
       '-C', repo, 'for-each-ref', '--format=%(refname:short)', 'refs/heads',
@@ -98,11 +100,18 @@ describe('execution guards', () => {
 
     const projectId = harness.projects.registerProject({ repoPath: repo }).id;
     enqueue(harness, projectId, ['TODO.md']);
-    const blocked = await driveToBlocked(harness, projectId);
-    expect(blocked.state).toBe('blocked');
-    expect(harness.db.select().from(harness.schema.interventions)
-      .where(eq(harness.schema.interventions.projectId, projectId))
-      .all().map((row) => row.reason)).toContain('default_branch');
+
+    const { db, schema: t, handlers } = harness;
+    const load = () => db.select().from(t.projects)
+      .where(eq(t.projects.id, projectId)).get()!;
+    await handlers.onIdle(load());
+    await handlers.onSelecting(load());
+    await handlers.onPreparing(load());
+
+    expect(load().state).toBe('executing');
+    expect(db.select().from(t.interventions)
+      .where(eq(t.interventions.projectId, projectId))
+      .all().map((row) => row.reason)).not.toContain('default_branch');
   });
 });
 

@@ -74,18 +74,13 @@ export function runPreflight(): PreflightResult {
     const tree = isRepoRoot(project.repoPath);
     const dirty = tree && statusPorcelain(project.repoPath) !== '';
     const branch = tree ? currentBranch(project.repoPath) : null;
-    const onDefault = branch === null
-      || branch === project.defaultBranch
-      || ['main', 'master'].includes(branch);
-    const allowDefault = project.config.allowDefaultBranch === true;
     check(
       checks,
       `repo:${project.name}`,
-      tree && !dirty && (allowDefault || !onDefault),
+      tree && !dirty,
       !tree ? 'not a git repository root'
         : dirty ? 'dirty work tree'
-        : onDefault ? `on default branch ${branch ?? '(detached)'}`
-        : `branch ${branch}`,
+        : `branch ${branch ?? '(detached)'}`,
       !tree || dirty,
     );
   }

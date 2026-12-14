@@ -8,7 +8,7 @@ The factory runs coding agents with the same OS permissions as the factory proce
 - Startup preflight checks `git`, `opencode`, disk, models, repositories, and auth.
 - One execution at a time by default (`MAX_EXECUTIONS=1`).
 - Refuses a dirty work tree before an execution.
-- Refuses `main` / `master` unless `allowDefaultBranch` is explicitly enabled.
+- Works on the currently checked-out branch, like a terminal tab. There is no required working branch.
 - PATH shim blocks `git push`, `reset --hard`, `clean`, `rebase`, `remote set-url`, and branch deletion.
 - Child environment is allowlisted; provider keys are not forwarded.
 - Optional `FACTORY_TOKEN` guards `/ws`; dashboard persists it in localStorage.
@@ -91,7 +91,7 @@ and records persistent mismatches as violations.
 | Start paused | done |
 | Preflight | done |
 | Single execution | done |
-| Clean tree + branch guard | done |
+| Clean tree guard | done |
 | Destructive git shim | done |
 | Optional WS token | done |
 | Isolation preflight | done |

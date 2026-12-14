@@ -79,13 +79,6 @@ export async function onPreparing(project: Project) {
     await blockTask(project, task.id, 'dirty_worktree');
     return transition(project.id, 'preparing', 'blocked');
   }
-  if (project.config.allowDefaultBranch !== true) {
-    const branch = currentBranch(project.repoPath);
-    if (!branch || branch === project.defaultBranch || ['main', 'master'].includes(branch)) {
-      await blockTask(project, task.id, 'default_branch');
-      return transition(project.id, 'preparing', 'blocked');
-    }
-  }
 
   const selection = selector.select(project, preferredModelId(task));
   if (!selection) {
