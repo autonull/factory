@@ -18,6 +18,7 @@ import {
   listProviders, probeProviders, reorderModels, updateModel, updateProvider,
 } from '../models/service';
 import { defaultPrompts, previewPrompt } from '../prompts/build';
+import { BUILT_IN_PROMPT_JOBS, QUICK_PROMPTS } from '../prompts/seeds';
 import {
   pauseProject, resumeProject, startProject, stopExecution, stopProjectExecution,
 } from '../projects/control';
@@ -219,7 +220,11 @@ const methods: Record<string, Handler> = {
   'promptJob.seed': (params) => seedPromptJobs(
     String(record(params).projectId ?? id(params)),
   ),
+  'promptJob.builtins': () => BUILT_IN_PROMPT_JOBS,
+  'promptJobs.builtins': () => BUILT_IN_PROMPT_JOBS,
   'prompt.preview': (params) => previewPrompt(params),
+  'prompt.quickList': () => QUICK_PROMPTS,
+  'quickPrompt.list': () => QUICK_PROMPTS,
 
   'verification.list': (params) => {
     const projectId = record(params).projectId;

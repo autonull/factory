@@ -72,3 +72,40 @@ Plan file: {{task.plan}}
 5. Verify targeted UI checks only. Commit when finished and summarize: what you changed, what you intentionally did not, and any test you relaxed.`,
   },
 ];
+
+export interface QuickPrompt {
+  name: string;
+  prompt: string;
+  requireCommit: boolean;
+}
+
+/**
+ * One-click, read-only prompts shown in the lane header. The dashboard
+ * queues these at the front (task.createPrompt with front: true), then
+ * resumes the system and starts the project — the operator never has to
+ * know about paused/system state.
+ */
+export const QUICK_PROMPTS: QuickPrompt[] = [
+  {
+    name: 'Summarize status',
+    requireCommit: false,
+    prompt: `Summarize the status of this repository without changing anything.
+
+Project: {{project.name}}
+Repository: {{project.repoPath}}
+Branch: {{git.branch}}
+Working tree status:
+{{git.status}}
+Recent commits:
+{{git.recent}}
+
+Inspect the repository (README and instructions files, plan/TODO files, package/test configuration) and report:
+1. What this project is for, in two or three sentences.
+2. The current branch, dirty files if any, and the last few commits.
+3. Which plan/TODO files exist and what remains in each.
+4. How tests are run.
+5. Any obvious blockers.
+
+Do not edit any files and do not commit. End with exactly 3 next steps.`,
+  },
+];

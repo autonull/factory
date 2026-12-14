@@ -154,8 +154,8 @@ try {
   const end = Date.now() + Number(process.env.TOY_TIMEOUT_MS ?? '90000');
   interface SnapshotLike {
     projects: Array<{ id: string; state: string }>;
-    tasksByProject: Record<string, Array<{ status: string; kind: string }>>;
-    executions: Array<{ status: string; error?: string | null }>;
+    tasksByProject: Record<string, Array<{ id: string; status: string; kind: string }>>;
+    executions: Array<{ id: string; status: string; taskId?: string | null; error?: string | null }>;
   }
   let snapshot: SnapshotLike | null = null;
   while (Date.now() < end) {
@@ -187,6 +187,51 @@ try {
   const newCommits = log.split('\n').filter((line) => line && line !== 'toy: initial').length;
   check('agent committed at least one slice', newCommits >= 1, log.split('\n').join(' | '));
   check('toy work tree clean', git(['status', '--porcelain']) === '');
+
+  // Quick prompt: the lane header "Summarize status" button path —
+  // front-of-queue one-off + system.resume + project.start, no manual steps.
+  const builtins = await call('promptJobs.builtins') as Array<{ name: string; prompt: string }>;
+  check('built-in templates exposed', builtins.length >= 5
+    && builtins.every((template) => template.name && template.prompt.trim()), `${builtins.length} templates`);
+  const quickList = await call('prompt.quickList') as Array<{
+    name: string; prompt: string; requireCommit: boolean;
+  }>;
+  const summarize = quickList.find((entry) => entry.name === 'Summarize status');
+  check('Summarize status quick prompt exposed', Boolean(summarize?.prompt)
+    && summarize?.requireCommit === false);
+  if (summarize) {
+    const headBefore = git(['rev-parse', 'HEAD']);
+    const created = await call('task.createPrompt', {
+      projectId: project.id,
+      prompt: summarize.prompt,
+      name: summarize.name,
+      requireCommit: summarize.requireCommit,
+      front: true,
+    }) as Array<{ id: string }>;
+    await call('system.resume');
+    await call('project.start', { id: project.id });
+
+    const quickDeadline = Date.now() + Number(process.env.TOY_TIMEOUT_MS ?? '90000');
+    let quickTask: { status: string } | undefined;
+    let quickExecutionId: string | undefined;
+    while (Date.now() < quickDeadline) {
+      const current = await call('snapshot.get') as SnapshotLike;
+      quickTask = (current.tasksByProject[project.id] ?? []).find((task) => task.id === created[0]?.id);
+      quickExecutionId = current.executions.find((e) => e.taskId === created[0]?.id)?.id;
+      if (quickTask?.status === 'completed') break;
+      await new Promise((resolvePromise) => setTimeout(resolvePromise, 500));
+    }
+    check('quick prompt task completed', quickTask?.status === 'completed', quickTask?.status);
+    let output = '';
+    if (quickExecutionId) {
+      output = ((await call('execution.output', { id: quickExecutionId })) as { output: string }).output;
+    }
+    check('quick output summarizes branch and TODO files',
+      /branch/i.test(output) && /todo|plan/i.test(output),
+      output.split('\n').slice(0, 3).join(' | '));
+    check('quick prompt made no commit', git(['rev-parse', 'HEAD']) === headBefore);
+    check('quick prompt tree stays clean', git(['status', '--porcelain']) === '');
+  }
 
   socket.close();
 } catch (error) {

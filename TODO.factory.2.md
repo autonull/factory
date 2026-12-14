@@ -1,6 +1,6 @@
 # Software Factory — Plan v4: Terminal-Tab UX Redesign
 
-**Status:** Lane redesign implemented (`b139d84`). Next: **Iteration 3** at end of file — progressive-disclosure lane (terminal-first, controls collapsed) + populated Prompts page from built-in templates. Continue there in a fresh session.
+**Status:** Iteration 3 + quick prompts implemented (see progress at end of file). Remaining: operator pilot on one real project, and the optional real-model toy pass. No soak, no real repos touched.
 **Continue in a fresh session from this file.** Read `TODO.factory.1.md` progress sections for shipped history.
 **Repo:** `/home/me/bizagent`, factory app in `factory/` (pnpm, Node 26, WS-only control plane).
 
@@ -381,24 +381,24 @@ one-click add keeps projects clean and makes the library visible first.
 
 ### Implementation steps (fresh session, in order)
 
-1. [ ] Backend: `promptJobs.builtins` WS method + loose behaviour test
+1. [x] Backend: `promptJobs.builtins` WS method + loose behaviour test
        (returns ≥5 templates with non-empty prompts; no exact-text asserts).
-2. [ ] Prompts page: templates section (§ above) + always-visible
+2. [x] Prompts page: templates section (§ above) + always-visible
        add-all button; wire Add-to-project to `promptJob.create`
        (schedule `manual`, `requireCommit: true` — match `seedPromptJobs`).
-3. [ ] Lane progressive disclosure: restructure `ProjectPage` per target
+3. [x] Lane progressive disclosure: restructure `ProjectPage` per target
        above (compact header, terminal-first, composer input bar with
        Options `<details>`, collapsed queue/commits/verification/details).
        Reuse existing components/handlers (`OutputPanel`, `Composer` logic,
        `QueuePanel`, `Settings`); move, don't rewrite behaviour.
-4. [ ] CSS: terminal flex height, composer bar, collapsed strips/summaries;
+4. [x] CSS: terminal flex height, composer bar, collapsed strips/summaries;
        retire `.lane-grid`/rail styles. Plain CSS only.
-5. [ ] Screenshot acceptance (seeded temp instance, real-time CDP wait —
+5. [x] Screenshot acceptance (seeded temp instance, real-time CDP wait —
        virtual-time screenshots starve `project.git`):
        lane default view shows header+terminal+composer above fold with
        queue/commits/settings collapsed; Prompts page shows templates
        without any clicking/seed state. Fix layout disasters, re-shoot.
-6. [ ] `tsc` + dashboard build + targeted tests only (avoid brittle/full
+6. [x] `tsc` + dashboard build + targeted tests only (avoid brittle/full
        reruns unless backend touched; one full run before commit is fine).
        Update this plan's checkboxes as you go; commit; never run soak,
        never touch real repos.
@@ -411,7 +411,24 @@ one-click add keeps projects clean and makes the library visible first.
   five prompts, ready to add/run — page is never "mostly empty".
 - No capability from the lane-redesign commit (`b139d84`) is lost.
 
-#### Quick prompts — one-click confidence checks (operator requirement, 2026-12-13)
+
+### Iteration 3 + quick prompts — implementation progress (2026-12-13, fresh session)
+
+- [x] Backend: `promptJobs.builtins` (+ `promptJob.builtins` alias) returns the 5 built-in templates from `prompts/seeds.ts`; no DB change, no auto-seeding at registration.
+- [x] Backend quick prompts: `QUICK_PROMPTS` in `prompts/seeds.ts` (`Summarize status`, `requireCommit: false`, read-only prompt using `{{git.branch}}`/`{{git.status}}`/`{{git.recent}}`); WS `prompt.quickList` (+ `quickPrompt.list` alias).
+- [x] Backend: `task.createPrompt` accepts `front: true` — pending tasks shift back by `repeat`, new tasks take the vacated front positions in order.
+- [x] Prompts page: built-in templates section always populated (name, description, Preview via `prompt.preview`, Add to project → `promptJob.create` manual/requireCommit, “Added ✓” disabled when present); “Add all built-ins to <project>” always visible in the header.
+- [x] Lane progressive disclosure: compact header (badges + quick-prompt button + Start/Pause-Resume/Stop), dominant terminal with compact execution picker in its header, composer input bar directly below (plan/repeat/require-commit in collapsed Options for prompt modes), collapsed queue strip (“Up next: …”), collapsed Commits/Verification side by side (Verification Run now stays in the summary row), collapsed Tab details, collapsed Workflow settings. Two-column `.lane-grid`/rail retired. Capability audit: start/pause/resume/stop, stop execution, all three composer modes, queue reorder/retry/skip/remove, add-plan, execution picker, interventions, verification run-now + suites, commits, workflow editing, unregister (in Settings) — none lost.
+- [x] Quick prompt UX: `▶ Summarize status` in the lane header; click = `task.createPrompt {front:true, requireCommit:false}` → `system.resume` → `project.start`; terminal auto-switches to a newly running execution; blocked lane surfaces the queue-and-wait note.
+- [x] Toy: `toy-opencode.mjs` gained a read-only mode for “do not edit” prompts (prints branch/clean/last commits/TODO files + 3 next steps, writes/commits nothing); `toy-smoke.ts` extended to assert builtins + quick-list exposure and the full button-equivalent path (task completes, output mentions branch + TODO, HEAD unchanged, tree clean). Real-model (`TOY_MODEL=…`) pass **not** run — optional per §7, operator-gated on cost/time.
+- [x] Verified: `tsc --noEmit` clean; `pnpm dashboard:build`; `pnpm factory:test` **66 passing** (2 new prompt-jobs tests: builtins/quick exposure, front ordering); `pnpm factory:toy` (fake agent) passes incl. quick-prompt checks; no `randomUUID` uses remain in dashboard src.
+- [x] Screenshots (seeded temp instance, real-time CDP, 1600×1100): Overview, Lane (header + terminal + composer above fold; queue/commits/verification/settings collapsed), Prompts (5 templates visible with zero jobs seeded), and Lane after clicking ▶ Summarize status (terminal auto-switched, summary output visible). No layout disasters; no fixes needed beyond the shipped CSS.
+- [ ] Operator pilot on one real project (smallest repo, clean tree) — the remaining gate before real use. Suggested first click: ▶ Summarize status.
+- [ ] Optional: real-model toy pass `TOY_MODEL='nvidia/nvidia/nemotron-3-ultra-550b-a55b' TOY_TIMEOUT_MS=600000 pnpm factory:toy`.
+
+#### Quick prompts — one-click confidence checks (operator requirement, 2026-12-13) — IMPLEMENTED
+
+Implemented as specified below: backend `QUICK_PROMPTS` registry (`prompts/seeds.ts`, exposed as `prompt.quickList` / `quickPrompt.list`), `task.createPrompt` gained `front: true` (shifts pending work back, repeat order preserved), lane-header `▶ Summarize status` button queues front + `system.resume` + `project.start`, terminal auto-switches to a newly running execution, blocked lanes show the queue-and-wait helper text/tooltip. Fake-agent `pnpm factory:toy` extended and passing (see progress below); the optional real-model TOY_MODEL pass was **not** run this session.
 
 Operator: *"I should be able to click a button to run a prompt like
 'Summarize status' in an idle project and see immediate results — without
@@ -455,4 +472,4 @@ and asserts: execution starts without manual system/project resume steps
 in the test script beyond the button's own calls, terminal output contains
 a readable status summary (branch/commit/TODO mentions), task completes,
 tree stays clean, no commit was required or made by the summary run.
-Screenshot: lane with Summarize output visible in the terminal.
+Screenshot: lane with Summarize output visible in the terminal. (Done with the fake agent via an actual UI button click; real-model output screenshot pending the optional real-model toy pass.)

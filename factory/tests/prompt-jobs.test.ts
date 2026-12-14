@@ -159,6 +159,67 @@ describe('prompt jobs', () => {
     expect(rendered).toContain('TODO.md');
   });
 
+  it('exposes built-in templates and quick prompts', async () => {
+    const harness = await loadModules();
+
+    const builtins = harness.methods.callMethod('promptJobs.builtins', {}) as Array<{
+      name: string; description: string; prompt: string;
+    }>;
+    expect(builtins.length).toBeGreaterThanOrEqual(5);
+    for (const template of builtins) {
+      expect(template.name).toBeTruthy();
+      expect(template.prompt.trim()).toBeTruthy();
+    }
+    expect(builtins.map((t) => t.name)).toContain('Implement plan');
+    expect(builtins.map((t) => t.name)).toContain('UI/UX audit and polish');
+    const alias = harness.methods.callMethod('promptJob.builtins', {}) as unknown[];
+    expect(alias).toHaveLength(builtins.length);
+
+    const quick = harness.methods.callMethod('prompt.quickList', {}) as Array<{
+      name: string; prompt: string; requireCommit: boolean;
+    }>;
+    expect(quick.length).toBeGreaterThanOrEqual(1);
+    const summarize = quick.find((entry) => entry.name === 'Summarize status');
+    expect(summarize?.requireCommit).toBe(false);
+    expect(summarize?.prompt).toContain('TODO');
+  });
+
+  it('queues a front one-off prompt ahead of pending work', async () => {
+    const harness = await loadModules();
+    const project = harness.projects.registerProject({
+      repoPath: createRepo({ 'TODO.md': '# Plan\n- [ ] work\n' }),
+    });
+    const queued = harness.methods.callMethod('task.create', {
+      projectId: project.id, path: 'TODO.md',
+    }) as { id: string; queuePosition: number };
+
+    const front = harness.methods.callMethod('task.createPrompt', {
+      projectId: project.id,
+      prompt: 'Summarize status without edits.',
+      name: 'Summarize status',
+      requireCommit: false,
+      front: true,
+      repeat: 2,
+    }) as Array<{ queuePosition: number; meta: Record<string, unknown> }>;
+    expect(front).toHaveLength(2);
+    expect(front[1]!.queuePosition).toBe(front[0]!.queuePosition + 1);
+    expect(front[0]!.meta.requireCommit).toBe(false);
+
+    const after = harness.methods.callMethod('project.tasks', {
+      id: project.id,
+    }) as Array<{ id: string; status: string; queuePosition: number }>;
+    const pending = after.filter((t) => t.status === 'pending')
+      .toSorted((a, b) => a.queuePosition - b.queuePosition);
+    const queuedAfter = pending.find((t) => t.id === queued.id);
+    expect(front[0]!.queuePosition).toBeLessThan(queuedAfter!.queuePosition);
+    expect(front[1]!.queuePosition).toBeLessThan(queuedAfter!.queuePosition);
+    expect(pending.map((t) => t.queuePosition)).toEqual(
+      pending.map((t) => t.queuePosition).toSorted((a, b) => a - b),
+    );
+    expect(new Set(pending.map((t) => t.queuePosition)).size).toBe(pending.length);
+    expect(pending[pending.length - 1]!.id).toBe(queued.id);
+  });
+
   it('reports branch, head commit, and dirty state', async () => {
     const harness = await loadModules();
     const repo = createRepo({ 'README.md': '# Empty\n' });

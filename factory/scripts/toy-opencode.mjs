@@ -3,7 +3,7 @@
 // Mimics an agent finishing one slice: checks a box in the plan file,
 // appends progress, and commits. Usage: toy-opencode.mjs run --model X "<prompt>"
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 if (!process.argv.includes('run')) {
@@ -18,6 +18,30 @@ const pick = (label) => {
 };
 
 const cwd = process.cwd();
+
+// Read-only quick prompts (e.g. "Summarize status") must not edit or commit.
+if (/do not edit any files/i.test(prompt)) {
+  const gitOut = (args) => {
+    try {
+      return execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+    } catch {
+      return '';
+    }
+  };
+  const todos = readdirSync(cwd).filter((name) => name.endsWith('.md') && /todo|plan/i.test(name));
+  console.log('Status summary');
+  console.log(`Branch: ${gitOut(['branch', '--show-current'])}`);
+  const dirty = gitOut(['status', '--porcelain']);
+  console.log(`Working tree: ${dirty ? `${dirty.split('\n').length} dirty file(s)` : 'clean'}`);
+  console.log(`Last commits:\n${gitOut(['log', '--oneline', '-3'])}`);
+  console.log(`TODO/plan files: ${todos.join(', ') || 'none'}`);
+  for (const name of todos) {
+    const open = readFileSync(join(cwd, name), 'utf8').split('\n').filter((line) => /- \[ \]/.test(line)).length;
+    console.log(`${name}: ${open} open item(s)`);
+  }
+  console.log('Next steps:\n1. Review the current plan.\n2. Run targeted checks.\n3. Continue the next queued slice.');
+  process.exit(0);
+}
 let target = pick('Task file');
 if (!target || target === '{{task.path}}') target = '';
 const plan = pick('Plan file');

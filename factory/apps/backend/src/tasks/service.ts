@@ -29,6 +29,7 @@ const createPromptTaskSchema = z.object({
   name: z.string().min(1).max(120).optional(),
   requireCommit: z.boolean().default(true),
   repeat: z.number().int().min(1).max(20).default(1),
+  front: z.boolean().default(false),
 });
 
 function loadTask(id: string) {
@@ -96,6 +97,25 @@ export function createPromptTask(projectId: string, value: unknown) {
       .get();
     let position = Number(row?.max ?? -1);
     const repeat = input.repeat ?? 1;
+    if (input.front) {
+      const firstPending = tx.select({ pos: t.tasks.queuePosition }).from(t.tasks)
+        .where(and(
+          eq(t.tasks.projectId, projectId),
+          eq(t.tasks.status, 'pending'),
+        ))
+        .orderBy(asc(t.tasks.queuePosition))
+        .get();
+      if (firstPending) {
+        tx.update(t.tasks)
+          .set({ queuePosition: sql`${t.tasks.queuePosition} + ${repeat}` })
+          .where(and(
+            eq(t.tasks.projectId, projectId),
+            eq(t.tasks.status, 'pending'),
+          ))
+          .run();
+        position = firstPending.pos - 1;
+      }
+    }
     for (let index = 0; index < repeat; index += 1) {
       position += 1;
       const id = ulid();

@@ -112,7 +112,7 @@ TOY_MODEL='nvidia/nvidia/nemotron-3-ultra-550b-a55b' \
 TOY_TIMEOUT_MS=600000 pnpm factory:toy   # same flow with a real model
 ```
 
-The smoke creates a disposable git repo + database in a temp dir, starts the real server with `DISABLE_PORTFOLIO_SYNC=true` (your portfolio projects are **not** registered or touched), serves the dashboard, seeds prompt jobs, queues a TODO task and a prompt-job run, resumes the factory, and asserts completion, commits, and a clean tree. Set `TOY_KEEP=1` to keep the temp dir for inspection.
+The smoke creates a disposable git repo + database in a temp dir, starts the real server with `DISABLE_PORTFOLIO_SYNC=true` (your portfolio projects are **not** registered or touched), serves the dashboard, seeds prompt jobs, queues a TODO task and a prompt-job run, resumes the factory, and asserts completion, commits, and a clean tree. It then exercises the “Summarize status” quick-prompt path (front-of-queue one-off + resume + start) and asserts the task completes, prints a status summary, and makes no commit. Set `TOY_KEEP=1` to keep the temp dir for inspection.
 
 ## Environment
 
@@ -178,11 +178,11 @@ Milestones A (walking skeleton), B (reliability), C (verification), D (review/ma
 - Hardening: retention prune, WS drop/close limits, settings tab, model discovery, optional `FACTORY_TOKEN` auth.
 - Safety: starts paused, preflight report, one execution at a time, clean-tree guard, destructive git shim. No branch requirements: agents run on your current branch, like a terminal tab.
 - Overnight simulation: todos, failover, restart, maintenance, no leaked slots.
-- Workflow: one queue per project in position order. Queue TODO plan files, or run reusable **Prompt jobs** (the terminal-tab equivalent) with an optional plan file, repeat count, and preferred model. Stages: Work → Review → Verification → Commit check → Next. The Workflow tab edits each stage prompt (built-in / clear / preview, clickable `{{variables}}`); clean no-op runs need no commit.
+- Workflow: one queue per project in position order. Queue TODO plan files, or run reusable **Prompt jobs** (the terminal-tab equivalent) with an optional plan file, repeat count, and preferred model. Stages: Work → Review → Verification → Commit check → Next. Collapsed Workflow settings in the lane edit each stage prompt (built-in / clear / preview, clickable `{{variables}}`); clean no-op runs need no commit.
 - Operations: activity history and search with cursor paging, scheduled SQLite backups with retention, bulk task add, project unregister, provider management with health probes, log pruning with per-run caps, human commit approval, isolation preflight, egress allowlist proxy, wall-clock soak with invariant checks, graceful shutdown.
 - Shutdown aborts active executions, waits for them, then closes the database.
-- Dashboard: terminal-tab lanes — Overview lane cards, per-project lane (prompt composer, live terminal, queue, commits/verification, collapsed workflow settings), Prompts library, Activity, Models.
-- Tests: 64 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`, `auth`, `overnight`, `portfolio`, `safety`, `ops`, `egress`, `execution-log`, `prompt-jobs`).
+- Dashboard: terminal-tab lanes — Overview lane cards; per-project lane is terminal-first (compact header with one-click quick prompts such as “▶ Summarize status”, dominant live terminal, composer input bar directly below it, and queue/commits/verification/tab-details/workflow-settings progressively disclosed in collapsed panels); Prompts library with always-visible built-in templates (add to project / preview) above per-project prompt jobs; Activity, Models.
+- Tests: 66 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`, `auth`, `overnight`, `portfolio`, `safety`, `ops`, `egress`, `execution-log`, `prompt-jobs`).
 
 Deferred: multi-hour soak validation, delta snapshot patches, off-machine backups and restore.
 

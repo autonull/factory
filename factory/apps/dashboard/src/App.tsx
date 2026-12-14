@@ -387,7 +387,20 @@ function Overview({ snapshot }: { snapshot: Snapshot }) {
   );
 }
 
-function OutputPanel({ executionId }: { executionId?: string }) {
+type BuiltInTemplate = { name: string; description: string; prompt: string };
+type QuickPrompt = { name: string; prompt: string; requireCommit: boolean };
+
+function OutputPanel({
+  executionId,
+  title = 'Live output',
+  modelLabel,
+  picker,
+}: {
+  executionId?: string;
+  title?: string;
+  modelLabel?: string;
+  picker?: ReactNode;
+}) {
   const output = useFactoryStore((state) => (
     executionId ? state.outputs[executionId] ?? '' : ''
   ));
@@ -408,14 +421,18 @@ function OutputPanel({ executionId }: { executionId?: string }) {
 
   return (
     <section className="panel output-panel">
-      <div className="spread">
-        <h2>Live output</h2>
-        <span className="muted small">{executionId ?? 'no execution'}</span>
+      <div className="spread terminal-head">
+        <div className="row">
+          <h2 style={{ margin: 0 }}>{title}</h2>
+          {modelLabel ? <span className="muted small">{modelLabel}</span> : null}
+        </div>
+        {picker ?? <span className="muted small">{executionId ?? 'no execution'}</span>}
       </div>
       <pre className="output">{output || 'No output yet.'}</pre>
     </section>
   );
 }
+
 
 type GitStatus = {
   branch: string | null;
@@ -472,8 +489,7 @@ function Composer({
   };
 
   return (
-    <section className="panel form composer">
-      <h2>Send a prompt</h2>
+    <section className="panel form composer composer-bar">
       <div className="segmented" role="tablist" aria-label="Prompt source">
         <button type="button" className={mode === 'plan' ? 'active' : ''} onClick={() => setMode('plan')}>
           Continue plan
@@ -487,24 +503,18 @@ function Composer({
       </div>
 
       {mode === 'plan' ? (
-        <>
-          <label>
-            Plan file
-            <input
-              list="composer-plans"
-              value={planPath}
-              onChange={(event) => setPlanPath(event.target.value)}
-              placeholder="TODO.md"
-            />
-            <datalist id="composer-plans">
-              {planCandidates.map((file) => <option key={file} value={file} />)}
-            </datalist>
-          </label>
-          <p className="muted small">
-            Uses the project Work prompt. Loops in this tab until the plan is
-            complete or the continuation limit hits.
-          </p>
-        </>
+        <label>
+          Plan file
+          <input
+            list="composer-plans"
+            value={planPath}
+            onChange={(event) => setPlanPath(event.target.value)}
+            placeholder="TODO.md"
+          />
+          <datalist id="composer-plans">
+            {planCandidates.map((file) => <option key={file} value={file} />)}
+          </datalist>
+        </label>
       ) : (
         <>
           {mode === 'job' ? (
@@ -521,59 +531,67 @@ function Composer({
               </select>
             </label>
           ) : null}
-          <label>
-            Prompt
-            <textarea
-              rows={7}
-              value={promptText}
-              onChange={(event) => setPromptText(event.target.value)}
-              placeholder={'Paste a prompt, like into a terminal tab.\nUse {{task.plan}} for the plan file below.'}
-            />
-          </label>
-          <div className="field-grid">
-            <label>
-              Plan file (optional)
-              <input
-                value={runPlan}
-                onChange={(event) => setRunPlan(event.target.value)}
-                placeholder="None"
-              />
-            </label>
-            <label>
-              Repeat
-              <input
-                type="number"
-                min={1}
-                max={20}
-                value={repeat}
-                onChange={(event) => setRepeat(Math.min(20, Math.max(1, Number(event.target.value) || 1)))}
-              />
-            </label>
-            <label className="row" style={{ alignSelf: 'end' }}>
-              <input
-                type="checkbox"
-                checked={requireCommit}
-                onChange={(event) => setRequireCommit(event.target.checked)}
-              />
-              Require commit if files change
-            </label>
-          </div>
+          <textarea
+            aria-label="Prompt"
+            rows={3}
+            value={promptText}
+            onChange={(event) => setPromptText(event.target.value)}
+            placeholder={'Paste a prompt, like into a terminal tab.\nUse {{task.plan}} for the plan file in Options.'}
+          />
+          <details className="composer-options">
+            <summary className="small muted">Options — plan file, repeat, require commit</summary>
+            <div className="field-grid">
+              <label>
+                Plan file (optional)
+                <input
+                  value={runPlan}
+                  onChange={(event) => setRunPlan(event.target.value)}
+                  placeholder="None"
+                />
+              </label>
+              <label>
+                Repeat
+                <input
+                  type="number"
+                  min={1}
+                  max={20}
+                  value={repeat}
+                  onChange={(event) => setRepeat(Math.min(20, Math.max(1, Number(event.target.value) || 1)))}
+                />
+              </label>
+              <label className="row" style={{ alignSelf: 'end' }}>
+                <input
+                  type="checkbox"
+                  checked={requireCommit}
+                  onChange={(event) => setRequireCommit(event.target.checked)}
+                />
+                Require commit if files change
+              </label>
+            </div>
+          </details>
         </>
       )}
 
       {action.error ? <div className="error small">{action.error}</div> : null}
-      <button
-        type="button"
-        className="primary"
-        disabled={action.busy || (mode === 'plan' ? !planPath.trim() : !promptText.trim())}
-        onClick={run}
-      >
-        Queue run{mode !== 'plan' && repeat > 1 ? ` ×${repeat}` : ''} ↓
-      </button>
-      <span className="muted small">Runs after whatever is already queued in this tab.</span>
+      <div className="row">
+        <button
+          type="button"
+          className="primary"
+          disabled={action.busy || (mode === 'plan' ? !planPath.trim() : !promptText.trim())}
+          onClick={run}
+        >
+          Queue run{mode !== 'plan' && repeat > 1 ? ` ×${repeat}` : ''} ↓
+        </button>
+        <span className="muted small">
+          {mode === 'plan'
+            ? 'Uses the project Work prompt; loops until the plan is complete.'
+            : 'Runs after whatever is already queued in this tab.'}
+        </span>
+      </div>
     </section>
   );
 }
+
 
 function QueuePanel({
   project,
@@ -634,8 +652,7 @@ function QueuePanel({
   );
 
   return (
-    <section className="panel">
-      <h2>Up next in this tab</h2>
+    <div>
       <form
         className="queue-add"
         onSubmit={(event) => {
@@ -674,9 +691,10 @@ function QueuePanel({
           </table>
         </details>
       ) : null}
-    </section>
+    </div>
   );
 }
+
 
 function ProjectPage({ projectId }: { projectId: string }) {
   const snapshot = useFactoryStore((state) => state.snapshot);
@@ -690,7 +708,16 @@ function ProjectPage({ projectId }: { projectId: string }) {
   );
   const executions = (snapshot?.executions ?? [])
     .filter((execution) => execution.projectId === projectId);
-  const currentExecution = executions.find((execution) => execution.status === 'running')
+  const runningExecution = executions.find((execution) => (
+    execution.status === 'running' || execution.status === 'starting'
+  ));
+  const runningExecutionId = runningExecution?.id;
+  // A newly running execution beats a previously viewed one; a manual
+  // pick made while it runs still sticks until the next run starts.
+  useEffect(() => {
+    if (runningExecutionId) setSelectedExecutionId(runningExecutionId);
+  }, [runningExecutionId]);
+  const currentExecution = runningExecution
     ?? executions.find((execution) => execution.id === project?.currentExecutionId)
     ?? executions[0];
   const selectedExecution = executions.find((execution) => execution.id === selectedExecutionId)
@@ -706,6 +733,7 @@ function ProjectPage({ projectId }: { projectId: string }) {
     head: git.data?.head.shortSha ?? '',
   });
   const inspect = useRequest<{ todoFiles: string[] }>('project.inspect', { id: projectId });
+  const quickPrompts = useRequest<QuickPrompt[]>('prompt.quickList', {});
   const control = (method: string, params: Record<string, unknown> = {}) => {
     void action.run(() => call(method, { id: project!.id, ...params }));
   };
@@ -715,36 +743,102 @@ function ProjectPage({ projectId }: { projectId: string }) {
 
   const done = tasks.filter((task) => task.status === 'completed').length;
   const currentTask = tasks.find((task) => task.id === project.currentTaskId);
+  const selectedTask = tasks.find((task) => task.id === selectedExecution?.taskId);
   const currentModel = snapshot.models.find(
     (model) => model.id === selectedExecution?.modelId,
   );
   const projectInterventions = snapshot.interventions.filter(
     (intervention) => intervention.projectId === projectId,
   );
+  const blocked = project.state === 'blocked' || projectInterventions.length > 0;
   const planCandidates = (inspect.data?.todoFiles ?? []).filter(
     (file) => !tasks.some((task) => task.path === file && task.status === 'pending'),
   );
+  const pendingTasks = tasks.filter((task) => task.status === 'pending')
+    .toSorted((a, b) => a.queuePosition - b.queuePosition);
+  const nextTask = pendingTasks[0];
+  const quickList = quickPrompts.data ?? [{ name: 'Summarize status', prompt: '', requireCommit: false }];
+  const runQuickPrompt = (quick: QuickPrompt) => {
+    if (!quick.prompt) return;
+    setSelectedExecutionId(undefined);
+    void action.run(async () => {
+      await call('task.createPrompt', {
+        projectId: project.id,
+        prompt: quick.prompt,
+        name: quick.name,
+        requireCommit: quick.requireCommit,
+        front: true,
+      });
+      await call('system.resume');
+      await call('project.start', { id: project.id });
+    });
+  };
+  const executionPicker = executions.length > 0 ? (
+    <select
+      className="execution-picker"
+      aria-label="Viewing execution"
+      title="Viewing execution"
+      value={selectedExecution?.id ?? ''}
+      onChange={(event) => setSelectedExecutionId(event.target.value)}
+    >
+      {executions.map((execution) => {
+        const task = tasks.find((candidate) => candidate.id === execution.taskId);
+        return (
+          <option key={execution.id} value={execution.id}>
+            {formatTime(execution.startedAt)} · {task ? taskLabel(task) : execution.template} · {execution.status}
+          </option>
+        );
+      })}
+    </select>
+  ) : undefined;
 
   return (
-    <div className="stack">
-      <header className="page-head">
-        <div>
-          <div className="crumbs"><a href="#/">Overview</a> / {project.name}</div>
+    <div className="stack lane">
+      <header className="lane-head">
+        <div className="row lane-head-main">
+          <span className="crumbs"><a href="#/">Overview</a> /</span>
           <h1>{project.name}</h1>
-          <p className="muted small">{project.repoPath}</p>
-        </div>
-        <div className="row">
           <Badge value={project.state} />
+          {git.data?.branch ? <span className="badge">{git.data.branch}</span> : null}
           {git.data ? (
-            <>
-              <Badge value={git.data.branch ?? '(detached)'} />
-              <Badge value={git.data.dirty ? 'error' : 'ok'} />
-            </>
+            <span className={`badge ${statusTone(git.data.dirty ? 'error' : 'passed')}`}>
+              {git.data.dirty ? `${git.data.dirtyFiles.length} dirty` : 'clean'}
+            </span>
           ) : null}
-          {verification ? <Badge value={verification.status} /> : null}
-          <button disabled={action.busy} onClick={() => control('project.start')}>Start</button>
-          <button disabled={action.busy} onClick={() => control('project.pause')}>Pause</button>
-          <button disabled={action.busy} onClick={() => control('project.resume')}>Resume</button>
+          {verification ? (
+            <span className={`badge ${statusTone(verification.status)}`}>
+              tests {verification.status}
+            </span>
+          ) : null}
+          {git.data?.head.shortSha ? (
+            <span className="badge" title={git.data.head.subject ?? undefined}>
+              {git.data.head.shortSha}
+            </span>
+          ) : null}
+        </div>
+        <div className="row lane-controls">
+          {quickList.map((quick) => (
+            <button
+              key={quick.name}
+              type="button"
+              className="primary"
+              disabled={action.busy || !quick.prompt}
+              title={blocked
+                ? 'Queues now; runs after you resolve the open intervention.'
+                : `Run “${quick.name}” now — no mode picking, no resume steps.`}
+              onClick={() => runQuickPrompt(quick)}
+            >
+              ▶ {quick.name}
+            </button>
+          ))}
+          {['idle', 'finished'].includes(project.state) ? (
+            <button disabled={action.busy} onClick={() => control('project.start')}>Start</button>
+          ) : null}
+          {project.state === 'paused' ? (
+            <button disabled={action.busy} onClick={() => control('project.resume')}>Resume</button>
+          ) : (
+            <button disabled={action.busy} onClick={() => control('project.pause')}>Pause</button>
+          )}
           <button
             disabled={action.busy || !project.currentExecutionId}
             onClick={() => control('project.stopExecution')}
@@ -752,63 +846,42 @@ function ProjectPage({ projectId }: { projectId: string }) {
             Stop
           </button>
         </div>
+        {blocked ? (
+          <p className="muted small lane-blocked-note">
+            Lane is blocked — quick prompts queue at the front and run once the intervention above is resolved.
+          </p>
+        ) : null}
       </header>
       {action.error ? <div className="error small">{action.error}</div> : null}
       <Interventions items={projectInterventions} />
 
-      <div className="lane-grid">
-        <div className="stack lane-main">
-          {executions.length > 0 ? (
-            <label>
-              Viewing execution
-              <select
-                value={selectedExecution?.id ?? ''}
-                onChange={(event) => setSelectedExecutionId(event.target.value)}
-              >
-                {executions.map((execution) => {
-                  const task = tasks.find((candidate) => candidate.id === execution.taskId);
-                  return (
-                    <option key={execution.id} value={execution.id}>
-                      {formatTime(execution.startedAt)} · {task ? taskLabel(task) : execution.template} · {execution.status}
-                    </option>
-                  );
-                })}
-              </select>
-            </label>
-          ) : null}
-          <OutputPanel executionId={selectedExecution?.id} />
-          <QueuePanel project={project} tasks={tasks} candidates={planCandidates} />
-        </div>
+      <OutputPanel
+        executionId={selectedExecution?.id}
+        title={selectedTask ? taskLabel(selectedTask) : 'Terminal'}
+        modelLabel={currentModel?.identifier}
+        picker={executionPicker}
+      />
+      <Composer project={project} jobs={jobs} planCandidates={planCandidates} />
 
-        <aside className="stack lane-rail">
-          <Composer project={project} jobs={jobs} planCandidates={planCandidates} />
-          <section className="panel">
-            <h2>This tab</h2>
-            <div className="kv"><span>Progress</span><span>{done}/{tasks.length} tasks done</span></div>
-            <div className="kv"><span>Now</span><span>{currentTask ? taskLabel(currentTask) : '—'}</span></div>
-            <div className="kv"><span>Model</span><span>{currentModel?.identifier ?? '—'}</span></div>
-            <div className="kv">
-              <span>Branch</span>
-              <span>{git.data ? `${git.data.branch ?? '(detached)'} · ${git.data.dirty ? `${git.data.dirtyFiles.length} dirty files` : 'clean'}` : '—'}</span>
-            </div>
-            {git.error ? <div className="kv"><span>Git status error</span><span className="error">{git.error}</span></div> : null}
-            <div className="kv">
-              <span>Last commit</span>
-              <span>{git.data?.head.shortSha ? `${git.data.head.shortSha} ${git.data.head.subject ?? ''}` : '—'}</span>
-            </div>
-            <div className="kv">
-              <span>Tests</span>
-              <span>{verification ? `${verification.status} · ${formatTime(verification.endedAt ?? verification.startedAt)}` : 'no run yet'}</span>
-            </div>
-            {project.lastError ? <div className="kv"><span>Last error</span><span className="error">{project.lastError}</span></div> : null}
-            <div className="kv"><span>Language</span><span>{project.language ?? 'unknown'} · {project.packageManager ?? 'no pkg mgr'}</span></div>
-          </section>
-        </aside>
-      </div>
+      <details className="panel lane-details">
+        <summary>
+          <span>
+            {nextTask
+              ? <>Up next: <strong>{taskLabel(nextTask)}</strong> · {pendingTasks.length} queued · {done} done</>
+              : <>Up next: nothing queued · {done} done</>}
+          </span>
+          <span className="muted small">queue</span>
+        </summary>
+        <QueuePanel project={project} tasks={tasks} candidates={planCandidates} />
+      </details>
 
       <div className="split">
-        <section className="panel">
-          <h2>Commits</h2>
+        <details className="panel lane-details">
+          <summary>
+            <span>
+              Commits{git.data?.head.subject ? `: ${git.data.head.subject}` : ''}
+            </span>
+          </summary>
           {commits.error ? <div className="error small">{commits.error}</div> : null}
           {commits.data?.length ? (
             <table>
@@ -826,14 +899,29 @@ function ProjectPage({ projectId }: { projectId: string }) {
               </tbody>
             </table>
           ) : <div className="empty">No commits.</div>}
-        </section>
-        <section className="panel">
-          <div className="spread">
-            <h2 style={{ margin: 0 }}>Verification</h2>
-            <button disabled={action.busy} onClick={() => control('project.verification.run', { force: true })}>
+        </details>
+        <details className="panel lane-details">
+          <summary>
+            <span className="row">
+              Verification
+              {verification ? (
+                <>
+                  <span className={`badge ${statusTone(verification.status)}`}>{verification.status}</span>
+                  <span className="muted small">{formatTime(verification.endedAt ?? verification.startedAt)}</span>
+                </>
+              ) : <span className="muted small">no run yet</span>}
+            </span>
+            <button
+              disabled={action.busy}
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                control('project.verification.run', { force: true });
+              }}
+            >
               Run now
             </button>
-          </div>
+          </summary>
           {verification ? (
             <div className="stack">
               <div className="row">
@@ -863,8 +951,33 @@ function ProjectPage({ projectId }: { projectId: string }) {
               )}
             </div>
           ) : <div className="empty">No verification has run.</div>}
-        </section>
+        </details>
       </div>
+
+      <details className="panel lane-details">
+        <summary>Tab details</summary>
+        <div className="kv"><span>Progress</span><span>{done}/{tasks.length} tasks done</span></div>
+        <div className="kv"><span>Now</span><span>{currentTask ? taskLabel(currentTask) : '—'}</span></div>
+        <div className="kv"><span>Model</span><span>{currentModel?.identifier ?? '—'}</span></div>
+        <div className="kv">
+          <span>Branch</span>
+          <span>{git.data ? `${git.data.branch ?? '(detached)'} · ${git.data.dirty ? `${git.data.dirtyFiles.length} dirty files` : 'clean'}` : '—'}</span>
+        </div>
+        {git.error ? <div className="kv"><span>Git status error</span><span className="error">{git.error}</span></div> : null}
+        <div className="kv">
+          <span>Last commit</span>
+          <span>{git.data?.head.shortSha ? `${git.data.head.shortSha} ${git.data.head.subject ?? ''}` : '—'}</span>
+        </div>
+        <div className="kv">
+          <span>Tests</span>
+          <span>{verification ? `${verification.status} · ${formatTime(verification.endedAt ?? verification.startedAt)}` : 'no run yet'}</span>
+        </div>
+        {project.lastError ? <div className="kv"><span>Last error</span><span className="error">{project.lastError}</span></div> : null}
+        <div className="kv"><span>Language</span><span>{project.language ?? 'unknown'} · {project.packageManager ?? 'no pkg mgr'}</span></div>
+        <div className="kv"><span>Repository</span><span>{project.repoPath}</span></div>
+        <div className="kv"><span>Created</span><span>{formatTime(project.createdAt)}</span></div>
+        <div className="kv"><span>Updated</span><span>{formatTime(project.updatedAt)}</span></div>
+      </details>
 
       <details className="settings-details">
         <summary>Workflow settings — prompts, stages, limits</summary>
@@ -1061,14 +1174,6 @@ function PromptJobs({
         <div className="spread">
           <h2 style={{ margin: 0 }}>Prompt jobs</h2>
           <div className="row">
-            {jobs.length === 0 ? (
-              <button
-                disabled={action.busy}
-                onClick={() => void action.run(() => call('promptJob.seed', { id: project.id }))}
-              >
-                Add built-in jobs
-              </button>
-            ) : null}
             <button className="primary" onClick={() => { setCreating((value) => !value); setEditingId(undefined); }}>
               {creating ? 'Close new job' : 'New prompt job'}
             </button>
@@ -1122,7 +1227,7 @@ function PromptJobs({
       ) : null}
 
       {jobs.length === 0 && !creating ? (
-        <div className="empty panel">No prompt jobs yet. Add the built-ins or create your own.</div>
+        <div className="empty panel">No prompt jobs yet for this project. Add a built-in above or create your own.</div>
       ) : (
         jobs.map((job) => (
           <article className="panel job-card" key={job.id}>
@@ -1205,6 +1310,9 @@ function PromptJobs({
 
 function PromptsPage({ snapshot }: { snapshot: Snapshot }) {
   const [projectId, setProjectId] = useState('');
+  const action = useAction();
+  const [preview, setPreview] = useState<{ title: string; text: string; unknown: string[] }>();
+  const builtins = useRequest<BuiltInTemplate[]>('promptJobs.builtins', {});
   const project = snapshot.projects.find((candidate) => candidate.id === projectId)
     ?? snapshot.projects[0];
 
@@ -1213,33 +1321,111 @@ function PromptsPage({ snapshot }: { snapshot: Snapshot }) {
   }
   if (!project) return <div className="empty">No project selected.</div>;
 
+  const jobs = snapshot.maintenanceJobs.filter((job) => job.projectId === project.id);
+  const jobNames = new Set(jobs.map((job) => job.name));
+  const addTemplate = (template: BuiltInTemplate) => {
+    void action.run(() => call('promptJob.create', {
+      projectId: project.id,
+      name: template.name,
+      description: template.description,
+      prompt: template.prompt,
+      schedule: 'manual',
+      cooldownMinutes: 1440,
+      requireCommit: true,
+      enabled: true,
+    }));
+  };
+  const showPreview = async (template: BuiltInTemplate) => {
+    try {
+      const result = await call<{ prompt: string; unknown: string[] }>('prompt.preview', {
+        projectId: project.id,
+        template: 'maintenance',
+        prompt: template.prompt,
+      });
+      setPreview({ title: template.name, text: result.prompt, unknown: result.unknown });
+    } catch (failure) {
+      setPreview({
+        title: template.name,
+        text: `Preview failed: ${failure instanceof Error ? failure.message : String(failure)}`,
+        unknown: [],
+      });
+    }
+  };
+
   return (
     <div className="stack">
       <header className="page-head">
         <div>
           <h1>Prompt library</h1>
           <p className="muted small">
-            Saved prompts per project — the factory equivalent of your pasted terminal prompts.
-            Run them from a project lane’s composer, or queue them right here.
+            Your saved terminal prompts, ready to add to a project and run from its lane.
           </p>
         </div>
-        <label>
-          Project
-          <select value={project.id} onChange={(event) => setProjectId(event.target.value)}>
-            {snapshot.projects.map((candidate) => (
-              <option key={candidate.id} value={candidate.id}>{candidate.name}</option>
-            ))}
-          </select>
-        </label>
+        <div className="row">
+          <label>
+            Project
+            <select value={project.id} onChange={(event) => setProjectId(event.target.value)}>
+              {snapshot.projects.map((candidate) => (
+                <option key={candidate.id} value={candidate.id}>{candidate.name}</option>
+              ))}
+            </select>
+          </label>
+          <button
+            disabled={action.busy}
+            onClick={() => void action.run(() => call('promptJob.seed', { id: project.id }))}
+          >
+            Add all built-ins to {project.name}
+          </button>
+        </div>
       </header>
-      <PromptJobs
-        project={project}
-        jobs={snapshot.maintenanceJobs.filter((job) => job.projectId === project.id)}
-        models={snapshot.models}
-      />
+      {action.error ? <div className="error small">{action.error}</div> : null}
+
+      <section className="panel">
+        <div className="spread">
+          <h2 style={{ margin: 0 }}>Built-in templates</h2>
+          <span className="muted small">From your terminal prompts — add one, then run it from the lane composer.</span>
+        </div>
+        {builtins.error ? <div className="error small">{builtins.error}</div> : null}
+        {builtins.data ? (
+          <div className="template-grid">
+            {builtins.data.map((template) => {
+              const added = jobNames.has(template.name);
+              return (
+                <article className="template-card" key={template.name}>
+                  <h3>{template.name}</h3>
+                  <p className="muted small">{template.description}</p>
+                  <div className="row">
+                    <button disabled={action.busy || added} onClick={() => addTemplate(template)}>
+                      {added ? 'Added ✓' : 'Add to project'}
+                    </button>
+                    <button disabled={action.busy} onClick={() => void showPreview(template)}>Preview</button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        ) : <div className="empty">Loading templates…</div>}
+        {preview ? (
+          <div className="stack" style={{ marginTop: 12 }}>
+            <div className="spread">
+              <h3 style={{ margin: 0 }}>Preview — {preview.title}</h3>
+              <button onClick={() => setPreview(undefined)}>Close</button>
+            </div>
+            {preview.unknown.length > 0 ? (
+              <p className="error small">
+                Unknown variables render blank: {preview.unknown.map((name) => `{{${name}}}`).join(', ')}
+              </p>
+            ) : null}
+            <pre className="output template-preview">{preview.text}</pre>
+          </div>
+        ) : null}
+      </section>
+
+      <PromptJobs project={project} jobs={jobs} models={snapshot.models} />
     </div>
   );
 }
+
 
 function Settings({ project }: { project: Project }) {
   const action = useAction();
