@@ -181,11 +181,12 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 
 **Tests:** 52 passing.
 
-### Operational — Activity paging and scheduled backups (2026-12-13)
+### Operational — Activity paging, scheduled backups, provider probes (2026-12-13)
 
 - [x] Activity **Load older** uses the `event.list.before` cursor and resets on filter changes.
 - [x] `BACKUP_INTERVAL_HOURS` schedules SQLite backups; `0` disables the timer.
 - [x] Backup failures append `system.backup.failed`; shutdown clears the timer.
+- [x] `provider.probe` refreshes provider health from `opencode models`; Models page has **Probe health**.
 - [ ] Off-machine backup copies and a restore command remain.
 
 **Tests:** 52 passing.
@@ -203,7 +204,7 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 | `factory_managed` commit timing | after verification | stages and commits in `committing`, after the verification gate | Keep; no pre-commit hook yet |
 | Model discovery | best-effort later | `opencode models` discovery with allowlisted env; manual models preserved | Add provider-specific probes if the CLI format changes |
 | Retention | daily prune | daily prune by age plus per-project cap; start-time prune; log prune by age and project size | Add log rotation for active executions if needed |
-| Provider management | not in plan | Models page add/edit/remove providers; removal blocked by models or active executions | Add provider probes and health refresh |
+| Provider management | not in plan | Models page add/edit/remove providers; `provider.probe` refreshes health from `opencode models`; removal blocked by models or active executions | Add per-provider endpoint checks |
 | Overnight validation | wall-clock run | accelerated multi-task test covers failover, restart, maintenance | Run a multi-hour process when deploying |
 | Project registration | dashboard form + WS | startup sync from `projects/`, archived skipped; WS method remains | Add per-project config overrides if needed |
 | Queue population | scan and enqueue all TODO files | empty at start; candidates shown; manual add and **Add all** | Bulk import from external manifests if needed |
@@ -255,7 +256,7 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 - Backups now run on `BACKUP_INTERVAL_HOURS`; there is still no off-machine copy or restore command.
 - Activity search scans one 200-event page at a time; **Load older** pages with a cursor, but search is not indexed.
 - Models are ordered globally; there is no per-project model override anymore.
-- Provider add/edit/remove is in the UI; provider health is not probed or refreshed automatically.
+- Provider health is refreshed by `provider.probe` from `opencode models`; providers absent from that list return to `unknown`, and there is no per-endpoint network check.
 
 ---
 

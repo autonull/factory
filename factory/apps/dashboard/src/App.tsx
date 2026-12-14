@@ -831,6 +831,15 @@ function ProvidersPanel({
   return (
     <section className="panel">
       <h2>Providers</h2>
+      <div className="queue-add">
+        <button
+          disabled={action.busy}
+          onClick={() => void action.run(() => call('provider.probe'))}
+        >
+          Probe health
+        </button>
+        {action.error ? <span className="error small">{action.error}</span> : null}
+      </div>
       {providers.length === 0 ? (
         <div className="empty">No providers.</div>
       ) : (

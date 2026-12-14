@@ -166,7 +166,7 @@ export function reorderModels(ids: string[]) {
   return listCatalog();
 }
 
-export function discoverModels(): { discovered: number; added: number } {
+function readModelIdentifiers(): string[] {
   const result = spawnSync(env.OPENCODE_BIN, ['models'], {
     encoding: 'utf8',
     env: childEnv(),
@@ -180,9 +180,11 @@ export function discoverModels(): { discovered: number; added: number } {
       'discovery_failed',
     );
   }
+  return [...new Set(parseModelList(result.stdout ?? ''))];
+}
 
+function syncModels(identifiers: string[]) {
   let added = 0;
-  const identifiers = [...new Set(parseModelList(result.stdout ?? ''))];
   for (const identifier of identifiers) {
     const providerName = identifier.slice(0, identifier.indexOf('/'));
     let provider = db.select().from(t.providers)
@@ -216,6 +218,32 @@ export function discoverModels(): { discovered: number; added: number } {
     added += 1;
   }
   return { discovered: identifiers.length, added };
+}
+
+export function discoverModels(): { discovered: number; added: number } {
+  return syncModels(readModelIdentifiers());
+}
+
+export function probeProviders(): {
+  discovered: number;
+  added: number;
+  healthy: number;
+  updated: number;
+} {
+  const identifiers = readModelIdentifiers();
+  const synced = syncModels(identifiers);
+  const healthy = new Set(identifiers.map((identifier) => (
+    identifier.slice(0, identifier.indexOf('/'))
+  )));
+  let updated = 0;
+  for (const provider of db.select().from(t.providers).all()) {
+    const health = healthy.has(provider.name) ? 'healthy' : 'unknown';
+    if (health !== provider.health) {
+      db.update(t.providers).set({ health }).where(eq(t.providers.id, provider.id)).run();
+      updated += 1;
+    }
+  }
+  return { ...synced, healthy: healthy.size, updated };
 }
 
 export function parseModelList(output: string): string[] {

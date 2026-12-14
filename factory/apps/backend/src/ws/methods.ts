@@ -14,7 +14,7 @@ import {
 } from '../maintenance/service';
 import {
   addModel, addProvider, deleteModel, deleteProvider, discoverModels, listCatalog,
-  listProviders, reorderModels, updateModel, updateProvider,
+  listProviders, probeProviders, reorderModels, updateModel, updateProvider,
 } from '../models/service';
 import {
   pauseProject, resumeProject, startProject, stopExecution, stopProjectExecution,
@@ -165,6 +165,7 @@ const methods: Record<string, Handler> = {
     Array.isArray(record(params).ids) ? record(params).ids as string[] : [],
   ),
   'model.discover': () => discoverModels(),
+  'provider.probe': () => probeProviders(),
   'provider.list': () => listProviders(),
   'provider.add': (params) => addProvider(params),
   'provider.update': (params) => updateProvider(id(params), params),
