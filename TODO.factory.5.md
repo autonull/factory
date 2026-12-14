@@ -156,6 +156,24 @@ is queued non-interactive runs).
 - **Config surface:** ~30 env vars is a lot, but they are infra
   knobs; workflow config already lives in Settings. → **Ship a
   pilot-profile `.env` (B7) instead of a config rewrite.**
+- **UI posture before the pilot (no major redesign):** current UI
+  carries into Stage B as-is. Three candidates considered and
+  deferred with triggers: (1) *Fleet-glance Overview* — with
+  parallel lanes the supervision surface shifts to Overview, whose
+  cards today show state/next/queued but not executing-elapsed,
+  provider-slot waits (`preparing`), blocked reason, or disabled
+  state; enrich just before registering the *second* repo (G5),
+  designed from G4 experience — the one-repo pilot cannot validate
+  it. (2) *Structured transcript* vs the `<pre>` terminal (ANSI
+  already stripped in `store.ts`): decided by the B5 spike rubric,
+  not before — changing rendering now would invalidate pass #6
+  verification on the eve of the pilot. (3) *Mobile panel order*
+  (composer sits below the tall terminal): dockable layouts already
+  allow reordering; revisit only if G4 phone-queueing proves
+  painful. Registration already deep-links into the new lane and
+  blocked lanes already surface in the tab title — no landing-page
+  or notification work needed (Notification API is also
+  secure-context-only, barred by constraint 4).
 - **`handlers.ts` (599 lines)** is the largest module; split by phase
   (prepare/execute/check/verify/commit/advance) opportunistically
   when next touched. Internal only, test-covered. Optional.
