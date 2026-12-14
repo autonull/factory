@@ -1,13 +1,15 @@
-import { notInArray } from 'drizzle-orm';
+import { eq, notInArray } from 'drizzle-orm';
 import { db } from '../db/client';
 import * as t from '../db/schema';
 import { loadProject } from '../db/queries';
+import { eventLog } from '../events/log';
 import { registerKick } from '../runtime';
 import { systemState } from '../system/state';
 import {
-  onAdvancing, onChecking, onCommitting, onExecuting, onIdle,
-  onPreparing, onReviewing, onSelecting, onVerifying,
+  createIntervention, onAdvancing, onChecking, onCommitting, onExecuting, onIdle,
+  onPreparing, onReviewing, onSelecting, onVerifying, setTaskStatus,
 } from './handlers';
+import { ALLOWED, transition } from './transitions';
 
 type Handler = (project: NonNullable<ReturnType<typeof loadProject>>) => Promise<unknown>;
 
@@ -29,6 +31,7 @@ class Reconciler {
   private running = false;
   private kicked = false;
   private locks = new Map<string, Promise<void>>();
+  private failures = new Map<string, { count: number; state: string }>();
 
   start() {
     this.stopped = false;
@@ -74,10 +77,46 @@ class Reconciler {
           if (!project) return;
           const handler = handlers[project.state];
           if (handler) await handler(project);
+          this.failures.delete(id);
         } catch (error) {
           console.error({ projectId: id, error }, 'reconciler step failed');
+          this.recordFailure(id, error);
         }
       });
+    }
+  }
+
+  private recordFailure(projectId: string, error: unknown) {
+    try {
+      const project = loadProject(projectId);
+      if (!project) return;
+      const message = error instanceof Error ? error.message : String(error);
+      const previous = this.failures.get(projectId);
+      const count = previous?.state === project.state ? previous.count + 1 : 1;
+      this.failures.set(projectId, { count, state: project.state });
+      db.update(t.projects)
+        .set({ lastError: message, updatedAt: new Date() })
+        .where(eq(t.projects.id, projectId))
+        .run();
+      eventLog.append({
+        projectId,
+        type: 'project.error',
+        level: 'error',
+        payload: { state: project.state, consecutiveFailures: count, error: message },
+      });
+      if (count >= 3 && ALLOWED[project.state]?.includes('blocked')) {
+        if (project.currentTaskId) setTaskStatus(project.currentTaskId, 'blocked');
+        void createIntervention(project, {
+          reason: 'reconciler_error',
+          ...(project.currentTaskId ? { taskId: project.currentTaskId } : {}),
+          error: message,
+          state: project.state,
+        }).catch(() => undefined);
+        transition(projectId, project.state, 'blocked');
+        this.failures.delete(projectId);
+      }
+    } catch (failure) {
+      console.error({ projectId, err: failure }, 'failed to record reconciler failure');
     }
   }
 

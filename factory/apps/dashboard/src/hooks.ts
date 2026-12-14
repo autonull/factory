@@ -22,37 +22,68 @@ export function useAction() {
     let ok = false;
     try {
       await action();
-      await realtime.refresh();
       ok = true;
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
-    } finally {
-      setBusy(false);
     }
+    // A failed snapshot refresh (e.g. a dropped socket) does not undo a
+    // mutation that already applied; the hello snapshot on reconnect
+    // reconciles state. Reporting it as the action's failure invites a
+    // duplicate retry.
+    if (ok) {
+      try {
+        await realtime.refresh();
+      } catch {
+        // Reconciled on reconnect.
+      }
+    }
+    setBusy(false);
     return ok;
   };
 
   return { run, busy, error };
 }
 
-export function useRequest<T>(method: string, params: unknown, enabled = true) {
+export function useRequest<T>(
+  method: string,
+  params: unknown,
+  enabled = true,
+  keepPreviousData = false,
+) {
   const [data, setData] = useState<T>();
   const [error, setError] = useState<string>();
+  const [loading, setLoading] = useState(false);
+  const connection = useFactoryStore((state) => state.connection);
+  const wantsData = enabled && connection === 'connected';
+  const paramsKey = JSON.stringify(params);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!wantsData) return;
     let live = true;
+    // Params changed (e.g. lane switch): drop the previous project's data
+    // instead of flashing wrong badges until the new call lands. Opt-in
+    // keepPreviousData (live-tailing lists like Activity) avoids blanking
+    // the rendered rows on every refetch.
+    if (!keepPreviousData) setData(undefined);
+    setError(undefined);
+    setLoading(true);
     void call<T>(method, params)
       .then((value) => {
-        if (live) setData(value);
+        if (live) {
+          setData(value);
+          setError(undefined);
+        }
       })
       .catch((failure: Error) => {
         if (live) setError(failure.message);
+      })
+      .finally(() => {
+        if (live) setLoading(false);
       });
     return () => {
       live = false;
     };
-  }, [method, JSON.stringify(params), enabled]);
+  }, [method, paramsKey, wantsData]);
 
-  return { data, error };
+  return { data, error, loading };
 }

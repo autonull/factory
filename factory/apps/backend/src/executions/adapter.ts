@@ -51,9 +51,14 @@ export function childEnv(extra?: Record<string, string>): NodeJS.ProcessEnv {
 export function createCliAdapter(bin = process.env.OPENCODE_BIN ?? 'opencode'): IOpenCodeAdapter {
   return {
     run(options) {
-      return new Promise((resolve) => {
-        const startedAt = Date.now();
-        const mode = process.env.PROMPT_MODE ?? 'argv';
+      const startedAt = Date.now();
+      const initialMode = process.env.PROMPT_MODE === 'stdin' ? 'stdin' : 'argv';
+      const attempt = (
+        mode: 'argv' | 'stdin',
+        retried: boolean,
+      ): Promise<AdapterRunResult> => new Promise((resolve) => {
+        let settled = false;
+        let stderrTail = '';
         const args = ['run', '--model', options.model];
         if (mode === 'argv') args.push(options.prompt);
 
@@ -75,14 +80,19 @@ export function createCliAdapter(bin = process.env.OPENCODE_BIN ?? 'opencode'): 
             child.kill(signal);
           }
         };
+        let killTimer: NodeJS.Timeout | undefined;
+        const escalateKill = () => {
+          killTree('SIGTERM');
+          killTimer = setTimeout(() => killTree('SIGKILL'), 5_000);
+          killTimer.unref();
+        };
         const timer = setTimeout(() => {
           killed = true;
-          killTree('SIGTERM');
-          setTimeout(() => killTree('SIGKILL'), 5_000).unref();
-        }, options.timeoutMs);
+          escalateKill();
+        }, Math.min(Math.max(options.timeoutMs, 1), 2_147_483_647));
         const abort = () => {
           killed = true;
-          killTree('SIGTERM');
+          escalateKill();
         };
         options.signal.addEventListener('abort', abort, { once: true });
 
@@ -90,27 +100,45 @@ export function createCliAdapter(bin = process.env.OPENCODE_BIN ?? 'opencode'): 
           options.onEvent({ kind: 'stdout', data: buffer.toString(), ts: Date.now() });
         });
         child.stderr?.on('data', (buffer: Buffer) => {
-          options.onEvent({ kind: 'stderr', data: buffer.toString(), ts: Date.now() });
+          const text = buffer.toString();
+          stderrTail = `${stderrTail}${text}`.slice(-4_000);
+          options.onEvent({ kind: 'stderr', data: text, ts: Date.now() });
         });
 
         const finish = (
           status: AdapterRunResult['status'],
           exitCode: number | null,
           error?: string,
+          spawnCode?: string,
         ) => {
+          if (settled) return;
+          settled = true;
           clearTimeout(timer);
+          if (killTimer) clearTimeout(killTimer);
           options.signal.removeEventListener('abort', abort);
+          // The prompt exceeded the OS single-argument limit (E2BIG):
+          // respawn once with the prompt on stdin instead of failing.
+          if (spawnCode === 'E2BIG' && mode === 'argv' && !retried
+            && !options.signal.aborted) {
+            resolve(attempt('stdin', true));
+            return;
+          }
           options.onEvent({ kind: 'finished', data: { status, exitCode }, ts: Date.now() });
           resolve({ status, exitCode, durationMs: Date.now() - startedAt, error });
         };
 
-        child.on('error', (error) => finish('failed', null, error.message));
+        child.on('error', (error) => finish(
+          'failed', null, error.message, (error as NodeJS.ErrnoException).code,
+        ));
         child.on('close', (code) => {
           if (options.signal.aborted) return finish('stopped', code, 'stopped');
           if (killed) return finish('timeout', code, 'timeout');
-          finish(code === 0 ? 'completed' : 'failed', code, code === 0 ? undefined : `exit ${code}`);
+          if (code === 0) return finish('completed', code, undefined);
+          const tail = stderrTail.replace(/\s+/g, ' ').trim().slice(-1_000);
+          finish('failed', code, tail ? `exit ${code}: ${tail}` : `exit ${code}`);
         });
       });
+      return attempt(initialMode, false);
     },
   };
 }

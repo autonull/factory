@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { isFile } from '../files';
 import { isAbsolute, resolve } from 'node:path';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { ulid } from 'ulid';
@@ -16,7 +16,7 @@ import { eventLog } from '../events/log';
 import { activeExecutions } from '../executions/repository';
 import { executions } from '../executions/service';
 import { associateCommits } from '../git/associate';
-import { currentBranch, headSha, statusPorcelain } from '../git/ops';
+import { currentBranch, headSha, isRepoRoot, statusPorcelain } from '../git/ops';
 import { ensureMaintenanceTask, preferredModelId } from '../maintenance/service';
 import { selector } from '../models/selector';
 import { beginReview, markReviewOutcome, readVerdict } from '../review/service';
@@ -29,7 +29,12 @@ import { transition } from './transitions';
 type Work = { taskId: string; kind: 'todo' | 'maintenance' };
 
 export async function onIdle(project: Project) {
-  const work = selectNextWork(project);
+  // A task interrupted by pause keeps currentTaskId (reset to pending);
+  // resume it before queue order so pause/resume continues the same work.
+  const current = project.currentTaskId ? loadTask(project.currentTaskId) : null;
+  const work = current?.status === 'pending'
+    ? { taskId: current.id, kind: current.kind }
+    : selectNextWork(project);
   if (!work) {
     clearCurrent(project);
     return transition(project.id, 'idle', 'finished');
@@ -66,7 +71,11 @@ export async function onPreparing(project: Project) {
     return transition(project.id, 'preparing', 'selecting');
   }
 
-  if (task.kind === 'todo' && !existsSync(resolveTaskPath(project, task))) {
+  if (!isRepoRoot(project.repoPath)) {
+    await blockTask(project, task.id, 'repo_missing', { repoPath: project.repoPath });
+    return transition(project.id, 'preparing', 'blocked');
+  }
+  if (task.kind === 'todo' && !isFile(resolveTaskPath(project, task))) {
     await blockTask(project, task.id, 'todo_missing');
     return transition(project.id, 'preparing', 'blocked');
   }
@@ -75,15 +84,39 @@ export async function onPreparing(project: Project) {
     await blockTask(project, task.id, 'retry_limit');
     return transition(project.id, 'preparing', 'blocked');
   }
-  if (project.config.requireCleanWorktree !== false && statusPorcelain(project.repoPath)) {
-    await blockTask(project, task.id, 'dirty_worktree');
+  // Clean-tree gate applies to a task's first dispatch only. Internal
+  // continuations/failover retries inherit the previous attempt's partial
+  // edits by design; blocking them here would defeat model failover.
+  // (Operator Retry resets executionCount, so a manual retry re-checks.)
+  const dirtyFiles = project.config.requireCleanWorktree !== false && task.executionCount === 0
+    ? statusPorcelain(project.repoPath)
+    : '';
+  if (dirtyFiles) {
+    await blockTask(project, task.id, 'dirty_worktree', {
+      dirtyFiles: dirtyFiles.split('\n').filter(Boolean).slice(0, 50)
+        .map((line) => line.slice(3)),
+    });
     return transition(project.id, 'preparing', 'blocked');
   }
 
-  const selection = selector.select(project, preferredModelId(task));
+  const preferredId = preferredModelId(task);
+  const selection = selector.select(project, preferredId);
   if (!selection) {
     await blockTask(project, task.id, 'no_available_model');
     return transition(project.id, 'preparing', 'blocked');
+  }
+  if (preferredId && selection.modelId !== preferredId) {
+    eventLog.append({
+      projectId: project.id,
+      type: 'model.fallback',
+      level: 'warn',
+      payload: {
+        taskId: task.id,
+        preferredModelId: preferredId,
+        selectedModelId: selection.modelId,
+        selectedIdentifier: selection.identifier,
+      },
+    });
   }
 
   let execution: Execution;
@@ -111,7 +144,11 @@ export async function onPreparing(project: Project) {
     .where(eq(t.tasks.id, task.id))
     .run();
   setCurrentExecution(project.id, execution.id);
-  transition(project.id, 'preparing', 'executing');
+  if (!transition(project.id, 'preparing', 'executing')) {
+    // Pause won the race while preparing: do not start the execution.
+    await executions.stop(execution.id, 'project paused during preparation');
+    return;
+  }
   void executions.start(execution.id);
 }
 
@@ -290,11 +327,16 @@ async function verificationFailure(
 
   setTaskStatus(task.id, 'blocked');
   const reason = run.status === 'error' ? 'verification_unavailable' : 'verification_failed';
+  const missingSuites = project.config.verificationRequiredSuites.filter((name) => {
+    const suite = (run.summary?.suites ?? []).find((candidate) => candidate.name === name);
+    return !suite || suite.status === 'failed' || suite.status === 'error';
+  });
   await createIntervention(project, {
     reason,
     taskId: task.id,
     runId: run.id,
     status: run.status,
+    ...(missingSuites.length > 0 ? { missingSuites } : {}),
   });
   transition(project.id, project.state, 'blocked');
 }
@@ -314,7 +356,27 @@ export async function onCommitting(project: Project) {
     return transition(project.id, 'committing', 'blocked');
   }
 
-  patchTaskMeta(task.id, { commits: result.shas });
+  if (result.warning) {
+    eventLog.append({
+      projectId: project.id,
+      type: 'commit.warning',
+      level: 'warn',
+      payload: { taskId: task.id, warning: result.warning },
+    });
+  }
+  if (result.shas.length === 0) {
+    // Honest completion reporting: a clean no-op run is valid (audits,
+    // quick prompts), but "completed" with zero commits must be visible
+    // as such — otherwise a prompt job that silently did nothing reads
+    // as a success in the queue history.
+    eventLog.append({
+      projectId: project.id,
+      type: 'commit.no_changes',
+      level: 'info',
+      payload: { taskId: task.id, executionId: execution?.id ?? null },
+    });
+  }
+  patchTaskMeta(task.id, { commits: result.shas, commitWarning: result.warning });
   if (execution && result.shas.length > 0) {
     db.update(t.executions).set({
       meta: { ...execution.meta, commits: result.shas },
@@ -492,9 +554,14 @@ export async function createIntervention(
   return id;
 }
 
-async function blockTask(project: Project, taskId: string, reason: string) {
+async function blockTask(
+  project: Project,
+  taskId: string,
+  reason: string,
+  details: Record<string, unknown> = {},
+) {
   setTaskStatus(taskId, 'blocked');
-  await createIntervention(project, { reason, taskId });
+  await createIntervention(project, { reason, taskId, ...details });
 }
 
 export function setTaskStatus(taskId: string, status: TaskStatus) {

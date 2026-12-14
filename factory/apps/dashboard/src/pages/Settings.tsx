@@ -1,14 +1,36 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Project } from '@factory/shared';
 import { useAction, useRequest } from '../hooks';
 import { call } from '../realtime';
 import { PROMPT_VARIABLE_LIST } from '../lib';
 
+type SettingsValues = {
+  reviewPolicy: string;
+  verificationPolicy: string;
+  gitPolicy: string;
+  maxContinuations: number;
+  maxReviews: number;
+  maxExecutionFailures: number;
+  continuationPrompt?: string;
+  reviewPrompt?: string;
+  maintenancePrompt?: string;
+};
+
+function settingsKey(values: SettingsValues): string {
+  return JSON.stringify([
+    values.reviewPolicy, values.verificationPolicy, values.gitPolicy,
+    values.maxContinuations, values.maxReviews, values.maxExecutionFailures,
+    values.continuationPrompt ?? '', values.reviewPrompt ?? '', values.maintenancePrompt ?? '',
+  ]);
+}
+
 export function Settings({ project }: { project: Project }) {
   const action = useAction();
   const defaults = useRequest<Record<string, string>>('prompt.defaults', {});
   const [preview, setPreview] = useState<string>();
+  const [previewFor, setPreviewFor] = useState<string>();
   const [previewUnknown, setPreviewUnknown] = useState<string[]>([]);
+  const [saved, setSaved] = useState(false);
   const [activeField, setActiveField] = useState<'continuationPrompt' | 'reviewPrompt' | 'maintenancePrompt'>('continuationPrompt');
   const [form, setForm] = useState({
     reviewPolicy: project.config.reviewPolicy,
@@ -22,6 +44,9 @@ export function Settings({ project }: { project: Project }) {
     maintenancePrompt: project.config.maintenancePrompt ?? '',
   });
 
+  const limitsInvalid = [form.maxContinuations, form.maxReviews, form.maxExecutionFailures]
+    .some((value) => Number.isNaN(value));
+
   useEffect(() => {
     setForm({
       reviewPolicy: project.config.reviewPolicy,
@@ -34,7 +59,48 @@ export function Settings({ project }: { project: Project }) {
       reviewPrompt: project.config.reviewPrompt ?? '',
       maintenancePrompt: project.config.maintenancePrompt ?? '',
     });
+    setPreview(undefined);
+    setPreviewFor(undefined);
+    setPreviewUnknown([]);
+    setSaved(false);
+    baselineRef.current = settingsKey(project.config);
+    setConflict(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.id]);
+
+  // Warn before losing unsaved workflow edits to a tab close/refresh.
+  // (Route changes unmount silently by design; closing the tab is the
+  // destructive case worth one prompt.)
+  const formDirty = (
+    form.reviewPolicy !== project.config.reviewPolicy
+    || form.verificationPolicy !== project.config.verificationPolicy
+    || form.gitPolicy !== project.config.gitPolicy
+    || form.maxContinuations !== project.config.maxContinuations
+    || form.maxReviews !== project.config.maxReviews
+    || form.maxExecutionFailures !== project.config.maxExecutionFailures
+    || form.continuationPrompt !== (project.config.continuationPrompt ?? '')
+    || form.reviewPrompt !== (project.config.reviewPrompt ?? '')
+    || form.maintenancePrompt !== (project.config.maintenancePrompt ?? '')
+  );
+  useEffect(() => {
+    if (!formDirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [formDirty]);
+
+  // Two tabs editing the same workflow would silently last-save-wins:
+  // if the saved config changes under a dirty form, say so before saving.
+  const [conflict, setConflict] = useState(false);
+  const baselineRef = useRef(settingsKey(project.config));
+  const formDirtyRef = useRef(formDirty);
+  formDirtyRef.current = formDirty;
+  useEffect(() => {
+    if (settingsKey(project.config) !== baselineRef.current && formDirtyRef.current) {
+      setConflict(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project.config]);
 
   const promptFields = [
     {
@@ -54,7 +120,8 @@ export function Settings({ project }: { project: Project }) {
     },
   ] as const;
 
-  const showPreview = async (template: string, prompt: string) => {
+  const showPreview = async (template: string, prompt: string, fieldKey: string) => {
+    setPreviewFor(fieldKey);
     try {
       const result = await call<{ prompt: string; unknown: string[] }>('prompt.preview', {
         projectId: project.id,
@@ -75,10 +142,17 @@ export function Settings({ project }: { project: Project }) {
         className="form"
         onSubmit={(event) => {
           event.preventDefault();
+          setSaved(false);
           void action.run(() => call('project.update', {
             id: project.id,
             config: form,
-          }));
+          })).then((ok) => {
+            if (ok) {
+              setSaved(true);
+              baselineRef.current = settingsKey({ ...project.config, ...form });
+              setConflict(false);
+            }
+          });
         }}
       >
         <section className="panel form">
@@ -113,15 +187,28 @@ export function Settings({ project }: { project: Project }) {
                   <button type="button" onClick={() => setForm({ ...form, [field.key]: '' })}>
                     Clear
                   </button>
-                  <button type="button" onClick={() => void showPreview(field.template, form[field.key])}>
+                  <button type="button" onClick={() => void showPreview(field.template, form[field.key], field.key)}>
                     Preview
                   </button>
                 </span>
               </div>
+              {preview && previewFor === field.key ? (
+                <div>
+                  <div className="muted small">
+                    Preview (example task){previewUnknown.length > 0
+                      ? ` — unknown variables render blank: ${previewUnknown.map((name) => `{{${name}}}`).join(', ')}`
+                      : ''}
+                  </div>
+                  <pre className="output">{preview}</pre>
+                </div>
+              ) : null}
             </div>
           ))}
           <details>
-            <summary className="small muted">Insert a variable into the focused prompt</summary>
+            <summary className="small muted">
+              Insert a variable into the focused prompt (now:{' '}
+              {promptFields.find((field) => field.key === activeField)?.label})
+            </summary>
             <div className="row" style={{ marginTop: 8 }}>
               {PROMPT_VARIABLE_LIST.map((variable) => (
                 <button
@@ -138,16 +225,6 @@ export function Settings({ project }: { project: Project }) {
               ))}
             </div>
           </details>
-          {preview ? (
-            <div>
-              <div className="muted small">
-                Preview (example task){previewUnknown.length > 0
-                  ? ` — unknown variables render blank: ${previewUnknown.map((name) => `{{${name}}}`).join(', ')}`
-                  : ''}
-              </div>
-              <pre className="output">{preview}</pre>
-            </div>
-          ) : null}
         </section>
 
         <section className="panel form">
@@ -205,10 +282,11 @@ export function Settings({ project }: { project: Project }) {
               <input
                 type="number"
                 min={1}
-                value={form.maxContinuations}
+                max={100}
+                value={Number.isNaN(form.maxContinuations) ? '' : form.maxContinuations}
                 onChange={(event) => setForm({
                   ...form,
-                  maxContinuations: Number(event.target.value),
+                  maxContinuations: event.target.value.trim() === '' ? Number.NaN : Number(event.target.value),
                 })}
               />
             </label>
@@ -217,10 +295,11 @@ export function Settings({ project }: { project: Project }) {
               <input
                 type="number"
                 min={0}
-                value={form.maxReviews}
+                max={20}
+                value={Number.isNaN(form.maxReviews) ? '' : form.maxReviews}
                 onChange={(event) => setForm({
                   ...form,
-                  maxReviews: Number(event.target.value),
+                  maxReviews: event.target.value.trim() === '' ? Number.NaN : Number(event.target.value),
                 })}
               />
             </label>
@@ -229,10 +308,11 @@ export function Settings({ project }: { project: Project }) {
               <input
                 type="number"
                 min={1}
-                value={form.maxExecutionFailures}
+                max={50}
+                value={Number.isNaN(form.maxExecutionFailures) ? '' : form.maxExecutionFailures}
                 onChange={(event) => setForm({
                   ...form,
-                  maxExecutionFailures: Number(event.target.value),
+                  maxExecutionFailures: event.target.value.trim() === '' ? Number.NaN : Number(event.target.value),
                 })}
               />
             </label>
@@ -240,9 +320,39 @@ export function Settings({ project }: { project: Project }) {
           <p className="muted small">Retry on a blocked task resets these counters.</p>
         </section>
 
+        {conflict ? (
+          <div className="error small" role="alert">
+            Settings were saved elsewhere (another tab or window) while you were editing.
+            Saving below overwrites those values.{' '}
+            <button
+              type="button"
+              onClick={() => {
+                setForm({
+                  reviewPolicy: project.config.reviewPolicy,
+                  verificationPolicy: project.config.verificationPolicy,
+                  gitPolicy: project.config.gitPolicy,
+                  maxContinuations: project.config.maxContinuations,
+                  maxReviews: project.config.maxReviews,
+                  maxExecutionFailures: project.config.maxExecutionFailures,
+                  continuationPrompt: project.config.continuationPrompt ?? '',
+                  reviewPrompt: project.config.reviewPrompt ?? '',
+                  maintenancePrompt: project.config.maintenancePrompt ?? '',
+                });
+                baselineRef.current = settingsKey(project.config);
+                setConflict(false);
+              }}
+            >
+              Reload saved values
+            </button>
+          </div>
+        ) : null}
         <div className="save-bar">
-          {action.error ? <span className="error small">{action.error}</span> : null}
-          <button type="submit" className="primary" disabled={action.busy}>Save workflow</button>
+          {action.error ? <span className="error small" role="alert">{action.error}</span> : null}
+          {limitsInvalid ? (
+            <span className="error small">Fill in every limit (empty fields cannot be saved).</span>
+          ) : null}
+          {saved && !action.error ? <span className="small" role="status">Saved.</span> : null}
+          <button type="submit" className="primary" disabled={action.busy || limitsInvalid}>Save workflow</button>
         </div>
       </form>
 

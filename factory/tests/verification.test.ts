@@ -75,6 +75,29 @@ describe('verification', () => {
     expect(third.run.id).not.toBe(first.run.id);
   });
 
+  it('discards the result when the tree changes during the run', async () => {
+    const harness = await loadModules();
+    const repo = createRepo({
+      'package.json': JSON.stringify({ name: 'fixture' }),
+      'TODO.md': '# Task\n- [ ] do\n',
+    });
+    const project = harness.projects.registerProject({
+      repoPath: repo,
+      config: { verificationPolicy: 'required', verificationRequiredSuites: ['unit'] },
+    });
+    // The suite edits a tracked file mid-run, then reports success: the
+    // finish-time rehash must discard the pass instead of accepting it.
+    setSuites(harness, project.id, [suite(
+      "setTimeout(() => require('node:fs').appendFileSync('package.json', ' '), 300);"
+      + " setTimeout(() => console.log('Tests: 1 passed'), 700);",
+    )]);
+    const { beginVerification } = await import('../apps/backend/src/verification/service');
+    beginVerification(project.id, 'manual');
+    const finished = await terminalRun(harness, project.id);
+    expect(finished.status).toBe('error');
+    expect(finished.summary?.note).toContain('changed during verification');
+  });
+
   it('skips when the project has no detected suites', async () => {
     const harness = await loadModules();
     const project = harness.projects.registerProject({

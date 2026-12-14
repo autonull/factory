@@ -28,11 +28,13 @@ function ProvidersPanel({
       <div className="queue-add">
         <button
           disabled={action.busy}
+          title="Refreshes provider health from `opencode models` and imports any newly discovered providers/models (manual entries are kept)"
           onClick={() => void action.run(() => call('provider.probe'))}
         >
-          Probe health
+          Probe &amp; discover models
         </button>
-        {action.error ? <span className="error small">{action.error}</span> : null}
+        <span className="muted small">Name/slots save when the field loses focus.</span>
+        {action.error ? <span className="error small" role="alert">{action.error}</span> : null}
       </div>
       {providers.length === 0 ? (
         <div className="empty">No providers.</div>
@@ -48,10 +50,16 @@ function ProvidersPanel({
                 <tr key={provider.id}>
                   <td>
                     <input
+                      key={provider.name}
                       defaultValue={provider.name}
+                      title="Saved when the field loses focus"
                       onBlur={(event) => {
                         const name = event.target.value.trim();
-                        if (name && name !== provider.name) update(provider.id, { name });
+                        if (!name) {
+                          event.target.value = provider.name;
+                          return;
+                        }
+                        if (name !== provider.name) update(provider.id, { name });
                       }}
                     />
                   </td>
@@ -71,11 +79,18 @@ function ProvidersPanel({
                   </td>
                   <td>
                     <input
+                      key={provider.maxConcurrency}
                       type="number"
                       min={1}
+                      title="Saved when the field loses focus"
                       defaultValue={provider.maxConcurrency}
                       onBlur={(event) => {
-                        const maxConcurrency = Number(event.target.value);
+                        const raw = event.target.value.trim();
+                        const maxConcurrency = Number(raw);
+                        if (raw === '' || !Number.isInteger(maxConcurrency) || maxConcurrency < 1) {
+                          event.target.value = String(provider.maxConcurrency);
+                          return;
+                        }
                         if (maxConcurrency !== provider.maxConcurrency) {
                           update(provider.id, { maxConcurrency });
                         }
@@ -159,7 +174,7 @@ function ProvidersPanel({
           Add provider
         </button>
       </form>
-      {action.error ? <div className="error small">{action.error}</div> : null}
+      {action.error ? <div className="error small" role="alert">{action.error}</div> : null}
     </section>
   );
 }
@@ -185,6 +200,11 @@ function AddModel({ providers }: { providers: Snapshot['providers'] }) {
       }}
     >
       <h2>Add model</h2>
+      {providers.length === 0 ? (
+        <p className="error small" role="alert">
+          No providers yet — add a provider first (left panel), or run “Probe &amp; discover” to import them from OpenCode.
+        </p>
+      ) : null}
       <label>
         Provider
         <select value={providerId} onChange={(event) => setProviderId(event.target.value)}>
@@ -203,7 +223,7 @@ function AddModel({ providers }: { providers: Snapshot['providers'] }) {
         />
       </label>
       <button disabled={action.busy || !identifier || !providerId}>Add model</button>
-      {action.error ? <div className="error small">{action.error}</div> : null}
+      {action.error ? <div className="error small" role="alert">{action.error}</div> : null}
     </form>
   );
 }
@@ -244,13 +264,24 @@ function ModelRow({ model, index, ids }: {
       </td>
       <td>
         <input
+          key={`${model.id}:${model.priority}`}
           type="number"
+          min={0}
           defaultValue={model.priority}
-          onBlur={(event) => void action.run(() => call('model.update', {
-            id: model.id,
-            priority: Number(event.target.value),
-          }))}
+          title="Selection priority (lower runs first); saved on blur. Clearing the field reverts instead of sending 0."
+          onBlur={(event) => {
+            const raw = event.target.value.trim();
+            const priority = Number(raw);
+            if (raw === '' || !Number.isInteger(priority) || priority < 0) {
+              event.target.value = String(model.priority);
+              return;
+            }
+            if (priority !== model.priority) {
+              void action.run(() => call('model.update', { id: model.id, priority }));
+            }
+          }}
         />
+        {action.error ? <div className="error small" role="alert">{action.error}</div> : null}
       </td>
       <td><Badge value={model.availability} /></td>
       <td className="muted small">{formatTime(model.cooldownUntil)}</td>
@@ -291,6 +322,12 @@ export function ModelsPage({ snapshot }: { snapshot: Snapshot }) {
             <tr><th>Order</th><th>Identifier</th><th>Enabled</th><th>Priority</th><th>Availability</th><th>Cooldown</th><th /></tr>
           </thead>
           <tbody>
+            {snapshot.models.length === 0 ? (
+              <tr><td colSpan={7} className="empty">
+                No models in the queue yet — add one above or probe &amp; discover from OpenCode.
+                Until a model is enabled and available, queued runs will block.
+              </td></tr>
+            ) : null}
             {snapshot.models
               .toSorted((left, right) => left.priority - right.priority)
               .map((model, index, models) => (

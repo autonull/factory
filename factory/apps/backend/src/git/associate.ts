@@ -2,7 +2,9 @@ import { eq } from 'drizzle-orm';
 import type { Execution, Project, Task } from '@factory/shared';
 import { db } from '../db/client';
 import * as t from '../db/schema';
-import { commitAll, headSha, isAncestor, logSince, revList, statusPorcelain } from './ops';
+import {
+  changedFiles, commitAll, headSha, isAncestor, logSince, revList, statusPorcelain,
+} from './ops';
 
 export interface AssociationResult {
   kind: 'ok' | 'intervention';
@@ -53,7 +55,10 @@ export function associateCommits(
   }
 
   if (project.config.gitPolicy === 'factory_managed' && shas.length === 0) {
-    const sha = commitAll(project.repoPath, `factory: complete ${task.path}`);
+    // Stage only paths changed since the execution base — never sweep
+    // unrelated mid-run user edits into the task commit with `add -A`.
+    const paths = changedFiles(project.repoPath, base);
+    const sha = commitAll(project.repoPath, `factory: complete ${task.path}`, paths);
     if (sha) shas = [sha];
   }
 
@@ -69,5 +74,15 @@ export function associateCommits(
     };
   }
 
+  if (shas.length > 0 && dirty) {
+    // Commits exist (possibly the user's own mid-run commit) but the tree
+    // is still dirty: surface the remainder instead of silently carrying
+    // it into the next task.
+    return {
+      kind: 'ok',
+      shas,
+      warning: 'uncommitted changes remain in the work tree after this task',
+    };
+  }
   return { kind: 'ok', shas };
 }

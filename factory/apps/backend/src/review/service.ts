@@ -1,5 +1,5 @@
-import { existsSync, readFileSync } from 'node:fs';
 import type { Execution, Project, Task } from '@factory/shared';
+import { isFile, readTail } from '../files';
 import { findActiveExecution, latestContinueExecution, patchTaskMeta } from '../db/queries';
 import { executions } from '../executions/service';
 import { headSha } from '../git/ops';
@@ -48,13 +48,8 @@ export async function beginReview(
 
 export function readVerdict(execution: Execution): ReviewVerdict {
   const path = execution.outputRef;
-  if (!path || !existsSync(path)) return { outcome: 'missing' };
-  let text = '';
-  try {
-    text = readFileSync(path, 'utf8').slice(-200_000);
-  } catch {
-    return { outcome: 'missing' };
-  }
+  if (!path || !isFile(path)) return { outcome: 'missing' };
+  const text = readTail(path, 200_000) ?? '';
 
   const match = /STATUS:\s*(approved|changes[_ ]requested)/i.exec(text);
   if (!match) return { outcome: 'missing' };

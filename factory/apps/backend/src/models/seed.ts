@@ -5,6 +5,10 @@ import { db } from '../db/client';
 import * as t from '../db/schema';
 
 export function seedModels() {
+  // Seed only into an empty catalog: operator deletions (and any existing
+  // catalog) must survive restarts. Add models later via Models page/discovery.
+  const existing = db.select({ id: t.models.id }).from(t.models).get();
+  if (existing) return;
   for (const seed of modelSeeds) {
     let provider = db.select().from(t.providers)
       .where(eq(t.providers.name, seed.providerName))

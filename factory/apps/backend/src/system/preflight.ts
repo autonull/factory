@@ -71,17 +71,25 @@ export function runPreflight(): PreflightResult {
 
   const projects = db.select().from(t.projects).all();
   for (const project of projects) {
-    const tree = isRepoRoot(project.repoPath);
-    const dirty = tree && statusPorcelain(project.repoPath) !== '';
-    const branch = tree ? currentBranch(project.repoPath) : null;
+    let tree = false;
+    let dirty = false;
+    let branch: string | null = null;
+    let gitError = '';
+    try {
+      tree = isRepoRoot(project.repoPath);
+      dirty = tree && statusPorcelain(project.repoPath) !== '';
+      branch = tree ? currentBranch(project.repoPath) : null;
+    } catch (error) {
+      gitError = error instanceof Error ? error.message : String(error);
+    }
     check(
       checks,
       `repo:${project.name}`,
-      tree && !dirty,
-      !tree ? 'not a git repository root'
+      tree && !dirty && !gitError,
+      gitError || (!tree ? 'not a git repository root'
         : dirty ? 'dirty work tree'
-        : `branch ${branch ?? '(detached)'}`,
-      !tree || dirty,
+        : `branch ${branch ?? '(detached)'}`),
+      !tree || dirty || !!gitError,
     );
   }
 
@@ -91,8 +99,10 @@ export function runPreflight(): PreflightResult {
     'auth',
     !!env.FACTORY_TOKEN || loopback,
     loopback ? 'loopback bind'
-      : env.FACTORY_TOKEN ? 'token set' : 'FACTORY_TOKEN is empty on a shared bind',
-    false,
+      : env.FACTORY_TOKEN ? 'token set'
+        : 'FACTORY_TOKEN is empty on a shared bind — set a token '
+          + '(openssl rand -hex 32) or bind HOST=127.0.0.1',
+    !loopback,
   );
 
   for (const item of securitySnapshot()) {

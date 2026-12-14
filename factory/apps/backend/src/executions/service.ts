@@ -36,7 +36,14 @@ interface LogFile {
 
 function openLogFile(executionId: string): LogFile {
   const path = join(paths.logs, `${executionId}.log`);
-  return { path, stream: createWriteStream(path, { flags: 'a' }) };
+  const stream = createWriteStream(path, { flags: 'a' });
+  // A full disk must not take the factory down with an unhandled stream
+  // 'error' event mid-run: losing the tail of one log beats losing the
+  // process (and every other lane's in-flight state).
+  stream.on('error', (error) => {
+    console.error({ err: error, executionId }, 'execution log stream error — output continues to dashboard only');
+  });
+  return { path, stream };
 }
 
 function endLog(stream: WriteStream): Promise<void> {
@@ -160,6 +167,8 @@ export const executions = {
       selector.releaseForExecution(executionId);
       if (status === 'failed' || status === 'crashed') {
         selector.reportFailure(execution.modelId, result.error ?? 'execution failed');
+      } else if (status === 'completed') {
+        selector.reportSuccess(execution.modelId);
       }
       eventLog.append({
         projectId: execution.projectId,
@@ -180,13 +189,22 @@ export const executions = {
 
   async fail(executionId: string, message: string) {
     const execution = loadExecution(executionId);
-    db.update(t.executions).set({
-      status: 'failed',
-      error: message,
-      endedAt: new Date(),
-    }).where(eq(t.executions.id, executionId)).run();
-    active.delete(executionId);
-    selector.releaseForExecution(executionId);
+    try {
+      db.update(t.executions).set({
+        status: 'failed',
+        error: message,
+        endedAt: new Date(),
+      }).where(eq(t.executions.id, executionId)).run();
+    } finally {
+      // Slot/active cleanup must happen even if the status update failed
+      // (e.g. DB error): a leaked slot stalls the provider queue forever.
+      active.delete(executionId);
+      try {
+        selector.releaseForExecution(executionId);
+      } catch {
+        // Startup recomputation repairs any drift.
+      }
+    }
     if (execution) {
       eventLog.append({
         projectId: execution.projectId,
@@ -200,6 +218,60 @@ export const executions = {
 
   async stop(executionId: string, reason: string) {
     active.get(executionId)?.abort(reason);
+    // Wait for the adapter promise (bounded): the abort escalates to SIGKILL
+    // after a grace period, and returning early would let a new execution
+    // start in the same worktree while the old agent is still alive.
+    const running = pending.get(executionId);
+    if (running) {
+      let settled = false;
+      void running.catch(() => undefined).then(() => { settled = true; });
+      await Promise.race([
+        running.catch(() => undefined),
+        new Promise<void>((resolve) => {
+          setTimeout(resolve, 7_000).unref();
+        }),
+      ]);
+      if (!settled) {
+        // Still alive past SIGKILL grace (wedged pipe, D-state): do NOT
+        // mark stopped or release the slot — the late completion handler
+        // does that when the adapter finally settles. Block the lane so
+        // nothing new dispatches into the same worktree meanwhile.
+        const execution = loadExecution(executionId);
+        eventLog.append({
+          projectId: execution?.projectId,
+          executionId,
+          type: 'execution.stop_timeout',
+          level: 'warn',
+          payload: { reason },
+        });
+        if (execution) {
+          if (execution.taskId) {
+            db.update(t.tasks).set({ status: 'blocked', updatedAt: new Date() })
+              .where(eq(t.tasks.id, execution.taskId)).run();
+          }
+          db.update(t.projects).set({
+            state: 'blocked',
+            lastError: 'previous execution did not stop within the grace period',
+            updatedAt: new Date(),
+          }).where(eq(t.projects.id, execution.projectId)).run();
+          const interventionId = ulid();
+          db.insert(t.interventions).values({
+            id: interventionId,
+            projectId: execution.projectId,
+            taskId: execution.taskId,
+            executionId,
+            reason: 'execution_stop_timeout',
+            details: { message: reason },
+          }).run();
+          eventLog.append({
+            projectId: execution.projectId,
+            type: 'intervention.created',
+            payload: { interventionId, reason: 'execution_stop_timeout' },
+          });
+        }
+        return;
+      }
+    }
     db.update(t.executions).set({
       status: 'stopped',
       error: reason,

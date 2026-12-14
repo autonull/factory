@@ -1,9 +1,16 @@
 import { spawnSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 
+export function expandHome(path: string): string {
+  if (path === '~') return homedir();
+  if (path.startsWith('~/')) return resolve(homedir(), path.slice(2));
+  return path;
+}
+
 export function canonicalPath(path: string): string {
-  const absolute = resolve(path);
+  const absolute = resolve(expandHome(path));
   try {
     return realpathSync(absolute);
   } catch {
@@ -24,11 +31,26 @@ interface GitResult {
   stderr: string;
 }
 
-function git(repoPath: string, args: string[]): GitResult {
+// Every git call is synchronous (better-sqlite3 style), so an unbounded call
+// freezes the whole control plane: reconciler, WS heartbeats, every lane.
+// A hung git (stale lock, slow filesystem, huge worktree scan) must fail
+// loudly instead. Integrity-critical readers (statusPorcelain/diff/
+// untrackedFiles) propagate the error; probes degrade to their empty value.
+export const GIT_TIMEOUT_MS = 30_000;
+
+export function runGit(repoPath: string, args: string[], timeoutMs = GIT_TIMEOUT_MS): GitResult {
   const result = spawnSync('git', ['-C', repoPath, ...args], {
     encoding: 'utf8',
     maxBuffer: 16 * 1024 * 1024,
+    timeout: timeoutMs,
   });
+  if (result.error) {
+    const code = (result.error as NodeJS.ErrnoException).code;
+    if (code === 'ETIMEDOUT') {
+      throw new GitError(`git ${args[0] ?? ''} timed out after ${timeoutMs}ms`, args);
+    }
+    throw new GitError(`git ${args[0] ?? ''} failed to run: ${result.error.message}`, args);
+  }
   return {
     status: result.status,
     stdout: result.stdout?.trim() ?? '',
@@ -36,45 +58,82 @@ function git(repoPath: string, args: string[]): GitResult {
   };
 }
 
+function git(repoPath: string, args: string[]): GitResult {
+  return runGit(repoPath, args);
+}
+
+function probe<T>(fallback: T, run: () => T): T {
+  try {
+    return run();
+  } catch (error) {
+    if (error instanceof GitError) return fallback;
+    throw error;
+  }
+}
+
 export function isWorkTree(repoPath: string): boolean {
-  const result = git(repoPath, ['rev-parse', '--is-inside-work-tree']);
-  return result.status === 0 && result.stdout === 'true';
+  return probe(false, () => {
+    const result = git(repoPath, ['rev-parse', '--is-inside-work-tree']);
+    return result.status === 0 && result.stdout === 'true';
+  });
+}
+
+export function repoRoot(repoPath: string): string | null {
+  return probe<string | null>(null, () => {
+    const result = git(repoPath, ['rev-parse', '--show-toplevel']);
+    return result.status === 0 && result.stdout ? canonicalPath(result.stdout) : null;
+  });
 }
 
 export function isRepoRoot(repoPath: string): boolean {
-  const result = git(repoPath, ['rev-parse', '--show-toplevel']);
-  return result.status === 0
-    && !!result.stdout
-    && canonicalPath(result.stdout) === canonicalPath(repoPath);
+  return probe(false, () => {
+    const result = git(repoPath, ['rev-parse', '--show-toplevel']);
+    return result.status === 0
+      && !!result.stdout
+      && canonicalPath(result.stdout) === canonicalPath(repoPath);
+  });
 }
 
 export function headSha(repoPath: string): string | null {
-  const result = git(repoPath, ['rev-parse', 'HEAD']);
-  return result.status === 0 && result.stdout ? result.stdout : null;
+  return probe<string | null>(null, () => {
+    const result = git(repoPath, ['rev-parse', 'HEAD']);
+    return result.status === 0 && result.stdout ? result.stdout : null;
+  });
 }
 
-export function currentBranch(repoPath: string): string | null {
-  const result = git(repoPath, ['rev-parse', '--abbrev-ref', 'HEAD']);
-  return result.status === 0 && result.stdout && result.stdout !== 'HEAD' ? result.stdout : null;
+export function currentBranch(repoPath: string, timeoutMs?: number): string | null {
+  return probe<string | null>(null, () => {
+    const result = runGit(repoPath, ['rev-parse', '--abbrev-ref', 'HEAD'], timeoutMs);
+    return result.status === 0 && result.stdout && result.stdout !== 'HEAD' ? result.stdout : null;
+  });
 }
 
 export function remoteDefaultBranch(repoPath: string): string | null {
-  const result = git(repoPath, ['symbolic-ref', 'refs/remotes/origin/HEAD']);
-  if (result.status !== 0 || !result.stdout) return null;
-  return result.stdout.replace('refs/remotes/origin/', '') || null;
+  return probe<string | null>(null, () => {
+    const result = git(repoPath, ['symbolic-ref', 'refs/remotes/origin/HEAD']);
+    if (result.status !== 0 || !result.stdout) return null;
+    return result.stdout.replace('refs/remotes/origin/', '') || null;
+  });
 }
 
 export function remoteUrl(repoPath: string): string | null {
-  const result = git(repoPath, ['remote', 'get-url', 'origin']);
-  return result.status === 0 && result.stdout ? result.stdout : null;
+  return probe<string | null>(null, () => {
+    const result = git(repoPath, ['remote', 'get-url', 'origin']);
+    return result.status === 0 && result.stdout ? result.stdout : null;
+  });
 }
 
-export function statusPorcelain(repoPath: string): string {
-  return git(repoPath, ['status', '--porcelain']).stdout;
+// Integrity-critical: callers (clean-tree gate, verification input hash)
+// must never mistake a timed-out git for a clean/unchanged tree.
+export function statusPorcelain(repoPath: string, timeoutMs?: number): string {
+  return runGit(repoPath, ['status', '--porcelain'], timeoutMs).stdout;
 }
 
 export function diff(repoPath: string, cached = false): string {
-  return git(repoPath, cached ? ['diff', '--cached'] : ['diff']).stdout;
+  // --binary: without it every binary change hashes as the same
+  // "Binary files differ" placeholder, so a reverted/changed asset
+  // would reuse a stale verification result.
+  return git(repoPath, cached ? ['diff', '--cached', '--binary'] : ['diff', '--binary']).stdout;
 }
 
 export function untrackedFiles(repoPath: string): string[] {
@@ -83,32 +142,48 @@ export function untrackedFiles(repoPath: string): string[] {
 }
 
 export function changedFiles(repoPath: string, fromSha: string | null): string[] {
-  if (fromSha) {
-    const result = git(repoPath, ['diff', '--name-only', fromSha]);
-    if (result.status === 0) return result.stdout.split('\n').filter(Boolean);
-  }
-  return statusPorcelain(repoPath).split('\n').filter(Boolean)
-    .map((line) => line.slice(3).trim())
-    .filter(Boolean);
+  // Best-effort stale hints only (verification summary): never fail a
+  // prompt build because the hint query timed out.
+  return probe<string[]>([], () => {
+    if (fromSha) {
+      const result = git(repoPath, ['diff', '--name-only', fromSha]);
+      if (result.status === 0) {
+        // `git diff <sha>` misses untracked files (new source files the
+        // agent just created) — union them in for stale hints and for
+        // scoping factory-managed commits.
+        const tracked = result.stdout.split('\n').filter(Boolean);
+        return [...new Set([...tracked, ...untrackedFiles(repoPath)])];
+      }
+    }
+    return statusPorcelain(repoPath).split('\n').filter(Boolean)
+      .map((line) => line.slice(3).trim())
+      .filter(Boolean);
+  });
 }
 
 export function revList(repoPath: string, baseSha: string, head: string): string[] {
-  const result = git(repoPath, ['rev-list', `${baseSha}..${head}`]);
-  return result.status === 0 && result.stdout ? result.stdout.split('\n').filter(Boolean) : [];
+  return probe<string[]>([], () => {
+    const result = git(repoPath, ['rev-list', `${baseSha}..${head}`]);
+    return result.status === 0 && result.stdout ? result.stdout.split('\n').filter(Boolean) : [];
+  });
 }
 
 export function logSince(repoPath: string, sinceIso: string): string[] {
-  const result = git(repoPath, ['log', `--since=${sinceIso}`, '--format=%H']);
-  return result.status === 0 && result.stdout ? result.stdout.split('\n').filter(Boolean) : [];
+  return probe<string[]>([], () => {
+    const result = git(repoPath, ['log', `--since=${sinceIso}`, '--format=%H']);
+    return result.status === 0 && result.stdout ? result.stdout.split('\n').filter(Boolean) : [];
+  });
 }
 
 export function recentCommits(repoPath: string, limit = 20): string[] {
-  const result = git(repoPath, ['log', `-${limit}`, '--format=%h %s']);
-  return result.status === 0 && result.stdout ? result.stdout.split('\n').filter(Boolean) : [];
+  return probe<string[]>([], () => {
+    const result = git(repoPath, ['log', `-${limit}`, '--format=%h %s']);
+    return result.status === 0 && result.stdout ? result.stdout.split('\n').filter(Boolean) : [];
+  });
 }
 
 export function recentLog(repoPath: string, limit = 10): string {
-  return git(repoPath, ['log', `-${limit}`, '--stat', '--format=%h %s']).stdout;
+  return probe('', () => git(repoPath, ['log', `-${limit}`, '--stat', '--format=%h %s']).stdout);
 }
 
 export interface HeadInfo {
@@ -118,26 +193,32 @@ export interface HeadInfo {
   committedAt: string | null;
 }
 
-export function headInfo(repoPath: string): HeadInfo {
-  const result = git(repoPath, ['log', '-1', '--format=%H%x00%h%x00%s%x00%cI']);
-  if (result.status !== 0 || !result.stdout) {
-    return { sha: null, shortSha: null, subject: null, committedAt: null };
-  }
-  const [sha, shortSha, subject, committedAt] = result.stdout.split('\0');
-  return {
-    sha: sha || null,
-    shortSha: shortSha || null,
-    subject: subject || null,
-    committedAt: committedAt || null,
-  };
+export function headInfo(repoPath: string, timeoutMs?: number): HeadInfo {
+  return probe<HeadInfo>({ sha: null, shortSha: null, subject: null, committedAt: null }, () => {
+    const result = runGit(repoPath, ['log', '-1', '--format=%H%x00%h%x00%s%x00%cI'], timeoutMs);
+    if (result.status !== 0 || !result.stdout) {
+      return { sha: null, shortSha: null, subject: null, committedAt: null };
+    }
+    const [sha, shortSha, subject, committedAt] = result.stdout.split('\0');
+    return {
+      sha: sha || null,
+      shortSha: shortSha || null,
+      subject: subject || null,
+      committedAt: committedAt || null,
+    };
+  });
 }
 
 export function isAncestor(repoPath: string, ancestor: string, descendant: string): boolean {
-  return git(repoPath, ['merge-base', '--is-ancestor', ancestor, descendant]).status === 0;
+  return probe(false, () => git(repoPath, ['merge-base', '--is-ancestor', ancestor, descendant]).status === 0);
 }
 
-export function commitAll(repoPath: string, message: string): string | null {
-  const add = git(repoPath, ['add', '-A']);
+export function commitAll(repoPath: string, message: string, paths?: string[]): string | null {
+  // Scoped staging when the caller knows the task's paths: `git add -A`
+  // would sweep in unrelated edits the user made mid-run.
+  const add = paths && paths.length > 0
+    ? git(repoPath, ['add', '--', ...paths])
+    : git(repoPath, ['add', '-A']);
   if (add.status !== 0) throw new GitError(add.stderr, ['add', '-A']);
   const status = git(repoPath, ['status', '--porcelain']);
   if (!status.stdout) return headSha(repoPath);

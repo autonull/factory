@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import { eq } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import { describe, expect, it } from 'vitest';
@@ -21,7 +22,11 @@ describe('model selection and recovery', () => {
     const model = db.select().from(t.models).get()!;
 
     const selection = selector.select(loaded);
-    expect(selection).toEqual({ modelId: model.id, providerId: provider.id });
+    expect(selection).toEqual({
+      modelId: model.id,
+      providerId: provider.id,
+      identifier: model.identifier,
+    });
     expect(db.select().from(t.providers).where(eq(t.providers.id, provider.id)).get()
       ?.currentConcurrency).toBe(1);
 
@@ -49,10 +54,16 @@ describe('model selection and recovery', () => {
 
     selector.reportFailure(model.id, '429 rate limit');
     expect(db.select().from(t.models).where(eq(t.models.id, model.id)).get()
-      ?.availability).toBe('degraded');
+      ?.availability).toBe('cooldown');
 
-    db.update(t.providers).set({ health: 'down' }).run();
-    expect(selector.select(loaded)).toBeNull();
+    // Cooldowns expire: once past, the model (and its down provider) are
+    // selectable again instead of being disabled forever.
+    db.update(t.models).set({ cooldownUntil: new Date(Date.now() - 1_000) }).run();
+    db.update(t.providers).set({ health: 'down', currentConcurrency: 0 }).run();
+    const recovered = selector.select(loaded);
+    expect(recovered?.modelId).toBe(model.id);
+    expect(db.select().from(t.models).where(eq(t.models.id, model.id)).get()
+      ?.availability).toBe('available');
   });
 
   it('recovers stale executions and transient project state', async () => {
@@ -95,6 +106,120 @@ describe('model selection and recovery', () => {
     expect(db.select().from(t.providers).where(eq(t.providers.id, provider.id)).get()
       ?.currentConcurrency).toBe(0);
 
+  });
+
+  it('does not kill a recycled pid and blocks the lane instead', async () => {
+    const harness = await loadModules();
+    const { db, schema: t } = harness;
+    const project = harness.projects.registerProject({
+      repoPath: createRepo({ 'TODO.md': '# Task\n- [ ] do\n' }),
+    });
+    const provider = db.select().from(t.providers).get()!;
+    const model = db.select().from(t.models).get()!;
+
+    // An unrelated long-lived process standing in for a recycled pid:
+    // recovery must not SIGTERM/SIGKILL it just because an old execution
+    // row recorded its pid.
+    const sleeper = spawn('sleep', ['60'], { detached: true });
+    sleeper.unref();
+    try {
+      db.update(t.projects).set({ state: 'executing' })
+        .where(eq(t.projects.id, project.id)).run();
+      db.insert(t.executions).values({
+        id: 'exec-recycled',
+        projectId: project.id,
+        taskId: null,
+        modelId: model.id,
+        providerId: provider.id,
+        template: 'continue',
+        status: 'running',
+        pid: sleeper.pid!,
+      }).run();
+
+      harness.recover();
+
+      expect(() => process.kill(sleeper.pid!, 0)).not.toThrow();
+      expect(db.select().from(t.executions).where(eq(t.executions.id, 'exec-recycled')).get())
+        .toMatchObject({ status: 'crashed' });
+      expect(db.select().from(t.projects).where(eq(t.projects.id, project.id)).get())
+        .toMatchObject({ state: 'blocked' });
+      const intervention = db.select().from(t.interventions)
+        .where(eq(t.interventions.projectId, project.id)).get()!;
+      expect(intervention.reason).toBe('orphan_unverified');
+    } finally {
+      try { process.kill(-sleeper.pid!, 'SIGKILL'); } catch { /* already gone */ }
+    }
+  });
+
+  it('bounds and filters execution.list, and rejects absurd config values', async () => {
+    const harness = await loadModules();
+    const { db, schema: t } = harness;
+    const first = harness.projects.registerProject({
+      repoPath: createRepo({ 'TODO.md': '# A\n- [ ] do\n' }),
+    });
+    const second = harness.projects.registerProject({
+      repoPath: createRepo({ 'TODO.md': '# B\n- [ ] do\n' }),
+    });
+    const provider = db.select().from(t.providers).get()!;
+    const model = db.select().from(t.models).get()!;
+    for (const [projectId, ids] of [[first.id, ['l1', 'l2', 'l3']], [second.id, ['x1']]] as const) {
+      for (const id of ids) {
+        db.insert(t.executions).values({
+          id, projectId, taskId: null, modelId: model.id, providerId: provider.id,
+          template: 'continue', status: 'completed',
+        }).run();
+      }
+    }
+    const filtered = harness.methods.callMethod(
+      'execution.list', { projectId: first.id, limit: 2 },
+    ) as Array<{ id: string }>;
+    expect(filtered).toHaveLength(2);
+    expect(filtered.every((row) => ['l1', 'l2', 'l3'].includes(row.id))).toBe(true);
+
+    // >2^31ms would overflow Node's setTimeout and fire after ~1ms.
+    expect(() => harness.methods.callMethod('project.update', {
+      id: first.id,
+      config: { executionTimeoutMs: 2_147_483_648 },
+    })).toThrow(/executionTimeoutMs/);
+    expect(() => harness.methods.callMethod('project.update', {
+      id: first.id,
+      config: { maxContinuations: 10_000 },
+    })).toThrow(/maxContinuations/);
+  });
+
+  it('makes intervention resolution idempotent', async () => {
+    const harness = await loadModules();
+    const { db, schema: t } = harness;
+    const project = harness.projects.registerProject({
+      repoPath: createRepo({ 'TODO.md': '# Task\n- [ ] do\n' }),
+    });
+    enqueue(harness, project.id, ['TODO.md']);
+    const task = db.select().from(t.tasks).where(eq(t.tasks.projectId, project.id)).get()!;
+    db.update(t.projects).set({ state: 'blocked' }).where(eq(t.projects.id, project.id)).run();
+    db.update(t.tasks).set({ status: 'blocked' }).where(eq(t.tasks.id, task.id)).run();
+    db.insert(t.interventions).values({
+      id: 'iv-once',
+      projectId: project.id,
+      taskId: task.id,
+      reason: 'execution_failure_limit',
+      status: 'open',
+    }).run();
+
+    harness.methods.callMethod('intervention.resolve', { id: 'iv-once', status: 'resolved' });
+    expect(db.select().from(t.interventions).where(eq(t.interventions.id, 'iv-once')).get())
+      .toMatchObject({ status: 'resolved' });
+    expect(db.select().from(t.projects).where(eq(t.projects.id, project.id)).get())
+      .toMatchObject({ state: 'idle' });
+    expect(db.select().from(t.tasks).where(eq(t.tasks.id, task.id)).get())
+      .toMatchObject({ status: 'pending' });
+
+    // A second, contradictory decision (double-click / second tab) must
+    // be a no-op — never re-run the resolution side effects.
+    harness.methods.callMethod('intervention.resolve', { id: 'iv-once', status: 'dismissed' });
+    expect(db.select().from(t.interventions).where(eq(t.interventions.id, 'iv-once')).get())
+      .toMatchObject({ status: 'resolved' });
+    expect(db.select().from(t.projects).where(eq(t.projects.id, project.id)).get())
+      .toMatchObject({ state: 'idle' });
   });
 
   it('appends ordered events and broadcasts each append', async () => {
@@ -297,6 +422,109 @@ describe('model selection and recovery', () => {
       .toBe('paused');
     expect(db.select().from(t.executions).where(eq(t.executions.id, 'exec-running')).get()?.status)
       .toBe('stopped');
+  });
+
+  it('resumes the same task after pause instead of stranding it active', async () => {
+    const harness = await loadModules();
+    const { db, schema: t } = harness;
+    harness.setAdapter(completionAdapter());
+    const projectId = harness.projects.registerProject({
+      repoPath: createRepo({ 'TODO.md': '# Task\n- [ ] do\n' }),
+    }).id;
+    enqueue(harness, projectId, ['TODO.md']);
+    const task = db.select().from(t.tasks).where(eq(t.tasks.projectId, projectId)).get()!;
+    const provider = db.select().from(t.providers).get()!;
+    const model = db.select().from(t.models).get()!;
+    db.insert(t.executions).values({
+      id: 'exec-paused-task',
+      projectId,
+      taskId: task.id,
+      modelId: model.id,
+      providerId: provider.id,
+      template: 'continue',
+      status: 'running',
+    }).run();
+    db.update(t.tasks).set({ status: 'active', currentExecutionId: 'exec-paused-task', executionCount: 1 })
+      .where(eq(t.tasks.id, task.id)).run();
+    db.update(t.projects).set({
+      state: 'executing',
+      currentTaskId: task.id,
+      currentExecutionId: 'exec-paused-task',
+    }).where(eq(t.projects.id, projectId)).run();
+
+    const { pauseProject, resumeProject } = await import('../apps/backend/src/projects/control');
+    await pauseProject(projectId);
+    expect(db.select().from(t.tasks).where(eq(t.tasks.id, task.id)).get()?.status).toBe('pending');
+
+    resumeProject(projectId);
+    await driveToState(harness, projectId, 'finished');
+    expect(db.select().from(t.tasks).where(eq(t.tasks.id, task.id)).get()?.status).toBe('completed');
+  }, 20_000);
+
+  it('stopping a lane pauses it so the task does not restart', async () => {
+    const harness = await loadModules();
+    const { db, schema: t } = harness;
+    harness.setAdapter(completionAdapter());
+    const projectId = harness.projects.registerProject({
+      repoPath: createRepo({ 'TODO.md': '# Task\n- [ ] do\n' }),
+    }).id;
+    enqueue(harness, projectId, ['TODO.md']);
+    const task = db.select().from(t.tasks).where(eq(t.tasks.projectId, projectId)).get()!;
+    const provider = db.select().from(t.providers).get()!;
+    const model = db.select().from(t.models).get()!;
+    db.insert(t.executions).values({
+      id: 'exec-stop-task',
+      projectId,
+      taskId: task.id,
+      modelId: model.id,
+      providerId: provider.id,
+      template: 'continue',
+      status: 'running',
+    }).run();
+    db.update(t.tasks).set({ status: 'active', currentExecutionId: 'exec-stop-task' })
+      .where(eq(t.tasks.id, task.id)).run();
+    db.update(t.projects).set({
+      state: 'executing',
+      currentTaskId: task.id,
+      currentExecutionId: 'exec-stop-task',
+    }).where(eq(t.projects.id, projectId)).run();
+
+    const { stopProjectExecution } = await import('../apps/backend/src/projects/control');
+    await stopProjectExecution(projectId);
+    expect(db.select().from(t.projects).where(eq(t.projects.id, projectId)).get()?.state)
+      .toBe('paused');
+    expect(db.select().from(t.tasks).where(eq(t.tasks.id, task.id)).get()?.status).toBe('pending');
+    const executions = db.select().from(t.executions)
+      .where(eq(t.executions.projectId, projectId)).all();
+    expect(executions).toHaveLength(1);
+  });
+
+  it('refuses skip/retry while the task is running', async () => {
+    const harness = await loadModules();
+    const { db, schema: t } = harness;
+    const projectId = harness.projects.registerProject({
+      repoPath: createRepo({ 'TODO.md': '# Task\n- [ ] do\n' }),
+    }).id;
+    enqueue(harness, projectId, ['TODO.md']);
+    const task = db.select().from(t.tasks).where(eq(t.tasks.projectId, projectId)).get()!;
+    const provider = db.select().from(t.providers).get()!;
+    const model = db.select().from(t.models).get()!;
+    db.insert(t.executions).values({
+      id: 'exec-guard-task',
+      projectId,
+      taskId: task.id,
+      modelId: model.id,
+      providerId: provider.id,
+      template: 'continue',
+      status: 'running',
+    }).run();
+    db.update(t.tasks).set({ status: 'active', currentExecutionId: 'exec-guard-task' })
+      .where(eq(t.tasks.id, task.id)).run();
+
+    const { skipTask, retryTask } = await import('../apps/backend/src/tasks/service');
+    expect(() => skipTask(task.id)).toThrow(/running execution/);
+    expect(() => retryTask(task.id)).toThrow(/running execution/);
+    expect(db.select().from(t.tasks).where(eq(t.tasks.id, task.id)).get()?.status).toBe('active');
   });
 });
 

@@ -7,10 +7,10 @@ import { env, paths } from '../config';
 
 export function pruneEvents(now = new Date()): { expired: number; capped: number } {
   const cutoff = new Date(now.getTime() - env.EVENT_RETENTION_DAYS * 24 * 60 * 60 * 1000);
+  if (Number.isNaN(cutoff.getTime())) return { expired: 0, capped: 0 };
   const expired = db.delete(t.events)
     .where(lt(t.events.ts, cutoff))
-    .returning({ id: t.events.id })
-    .all().length;
+    .run().changes;
 
   const capped = sqlite.prepare(`
     delete from events
@@ -116,6 +116,8 @@ export function pruneLogs(now = new Date(), dir = paths.logs): { deleted: number
     let total = group.reduce((sum, file) => sum + file.size, 0);
     for (const file of group) {
       if (total <= cap) break;
+      // Never unlink a log a running execution is writing to.
+      if (file.active) continue;
       remove(file);
       total -= file.size;
     }
@@ -127,12 +129,22 @@ export function pruneLogs(now = new Date(), dir = paths.logs): { deleted: number
 let timer: NodeJS.Timeout | undefined;
 
 export function startRetention() {
-  pruneEvents();
-  pruneLogs();
-  if (timer) return;
-  timer = setInterval(() => {
+  try {
     pruneEvents();
     pruneLogs();
+  } catch (error) {
+    console.error({ err: error }, 'startup retention prune failed');
+  }
+  if (timer) return;
+  timer = setInterval(() => {
+    // Timer callbacks must never throw out: a full disk during the daily
+    // prune is exactly when the unattended server must stay alive.
+    try {
+      pruneEvents();
+      pruneLogs();
+    } catch (error) {
+      console.error({ err: error }, 'retention prune failed');
+    }
   }, 24 * 60 * 60 * 1000);
   timer.unref();
 }

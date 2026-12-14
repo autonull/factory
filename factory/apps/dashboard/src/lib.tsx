@@ -1,7 +1,7 @@
 import type { Task } from '@factory/shared';
 
-export function formatTime(value: Date | string | null | undefined) {
-  if (!value) return '—';
+export function formatTime(value: Date | string | number | null | undefined) {
+  if (value == null || value === '') return '—';
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return '—';
   return date.toISOString().replace('T', ' ').slice(0, 19);
@@ -43,9 +43,34 @@ export function stateDot(state: string): string {
 }
 
 export function taskLabel(task: Task): string {
-  return task.kind === 'maintenance'
-    ? (task.meta.promptJobName ?? task.path)
-    : task.path;
+  if (task.kind !== 'maintenance') return task.path;
+  const name = task.meta.promptJobName;
+  // One-off pasted prompts share a generic name; the prompt's first line is
+  // the only thing that tells queued one-offs apart.
+  if (name && name !== 'One-off prompt') return name;
+  return task.meta.promptPreview ?? name ?? task.path;
+}
+
+export function reasonLabel(reason: string): string {
+  const labels: Record<string, string> = {
+    dirty_worktree: 'Dirty work tree',
+    commit_missing: 'Commit missing',
+    commit_approval_required: 'Commit approval',
+    verification_failed: 'Verification failed',
+    verification_unavailable: 'Verification unavailable',
+    verification_error: 'Verification error',
+    review_failed: 'Review failed',
+    review_limit: 'Review limit reached',
+    review_missing_status: 'Review verdict missing',
+    retry_limit: 'Retry limit reached',
+    execution_failure_limit: 'Execution failure limit',
+    continuation_limit: 'Continuation limit reached',
+    no_available_model: 'No available model',
+    todo_missing: 'Plan file missing',
+    repo_missing: 'Repository missing',
+    reconciler_error: 'Internal error (repeated)',
+  };
+  return labels[reason] ?? reason.replace(/_/g, ' ');
 }
 
 export type BuiltInTemplate = { name: string; description: string; prompt: string };

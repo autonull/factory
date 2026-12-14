@@ -1,7 +1,24 @@
+import { useState } from 'react';
 import type { Intervention } from '@factory/shared';
 import { useAction } from '../hooks';
 import { call } from '../realtime';
-import { Badge, formatTime } from '../lib';
+import { useFactoryStore } from '../store';
+import { formatTime, reasonLabel, taskLabel } from '../lib';
+
+function detailLines(intervention: Intervention): string[] {
+  const details = intervention.details ?? {};
+  const lines: string[] = [];
+  for (const [key, value] of Object.entries(details)) {
+    if (['reason', 'taskId', 'taskPath'].includes(key)) continue;
+    if (Array.isArray(value)) {
+      if (value.length > 0) lines.push(`${key}: ${value.slice(0, 8).join(', ')}${value.length > 8 ? '…' : ''}`);
+    } else if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+      lines.push(`${key}: ${String(value)}`);
+    }
+    if (lines.length >= 3) break;
+  }
+  return lines;
+}
 
 export function Interventions({
   items,
@@ -11,34 +28,82 @@ export function Interventions({
   title?: string;
 }) {
   const action = useAction();
+  const snapshot = useFactoryStore((state) => state.snapshot);
+  const [confirmDismissId, setConfirmDismissId] = useState<string>();
   if (items.length === 0) return null;
+  const resolve = (id: string, status: 'resolved' | 'dismissed') => {
+    setConfirmDismissId(undefined);
+    void action.run(() => call('intervention.resolve', { id, status }));
+  };
   return (
     <section className="panel">
       <h2>{title}</h2>
       <table>
-        <thead><tr><th>Reason</th><th>Task</th><th>Created</th><th /></tr></thead>
+        <thead><tr><th>Reason</th><th>Project / task</th><th>Created</th><th /></tr></thead>
         <tbody>
-          {items.map((intervention) => (
-            <tr key={intervention.id}>
-              <td><Badge value={intervention.reason} /></td>
-              <td className="small muted">{intervention.taskId ?? '—'}</td>
-              <td className="small muted">{formatTime(intervention.createdAt)}</td>
-              <td>
-                <button
-                  disabled={action.busy}
-                  onClick={() => void action.run(() => call('intervention.resolve', {
-                    id: intervention.id,
-                    status: 'resolved',
-                  }))}
-                >
-                  Resolve
-                </button>
-              </td>
-            </tr>
-          ))}
+          {items.map((intervention) => {
+            const project = snapshot?.projects.find((candidate) => candidate.id === intervention.projectId);
+            const task = intervention.taskId
+              ? snapshot?.tasksByProject[intervention.projectId]?.find(
+                (candidate) => candidate.id === intervention.taskId,
+              )
+              : undefined;
+            const lines = detailLines(intervention);
+            const isCommitApproval = intervention.reason === 'commit_approval_required';
+            return (
+              <tr key={intervention.id}>
+                <td>
+                  <span className="badge bad">⚠ {reasonLabel(intervention.reason)}</span>
+                  {lines.length > 0 ? (
+                    <div className="small muted">{lines.join(' · ')}</div>
+                  ) : null}
+                </td>
+                <td className="small">
+                  {project ? (
+                    <a href={`#/projects/${project.id}`} title={`Open ${project.name} lane`}>
+                      {project.name}
+                    </a>
+                  ) : '—'}
+                  <span className="muted">
+                    {' · '}
+                    {task ? taskLabel(task) : String(intervention.details?.taskPath ?? '—')}
+                  </span>
+                </td>
+                <td className="small muted">{formatTime(intervention.createdAt)}</td>
+                <td>
+                  <div className="row">
+                    <button disabled={action.busy} onClick={() => resolve(intervention.id, 'resolved')}>
+                      {isCommitApproval ? 'Approve & commit' : 'Resolve & requeue'}
+                    </button>
+                    {confirmDismissId === intervention.id ? (
+                      <button
+                        disabled={action.busy}
+                        className="danger"
+                        onClick={() => resolve(intervention.id, 'dismissed')}
+                      >
+                        Confirm abandon
+                      </button>
+                    ) : (
+                      <button
+                        disabled={action.busy}
+                        onClick={() => setConfirmDismissId(intervention.id)}
+                      >
+                        Dismiss
+                      </button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
-      {action.error ? <div className="error small">{action.error}</div> : null}
+      <p className="muted small">
+        Resolve re-queues the task as pending (clean the work tree first if a dirty
+        tree is the cause). Dismiss abandons the task — Retry it from the lane Queue
+        to run it again.
+      </p>
+      {action.error ? <div className="error small" role="alert">{action.error}</div> : null}
     </section>
   );
 }

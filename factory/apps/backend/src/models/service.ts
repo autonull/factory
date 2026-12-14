@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { and, eq, sql } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import { z } from 'zod';
@@ -121,6 +121,12 @@ export function addModel(value: unknown) {
     .where(eq(t.providers.id, input.providerId))
     .get();
   if (!provider) throw new AppError(400, 'provider not found', 'provider_missing');
+  const duplicate = db.select({ id: t.models.id }).from(t.models)
+    .where(and(eq(t.models.providerId, provider.id), eq(t.models.identifier, input.identifier)))
+    .get();
+  if (duplicate) {
+    throw new AppError(409, 'model already exists for this provider', 'model_exists');
+  }
   const id = ulid();
   db.insert(t.models).values({
     id,
@@ -139,6 +145,13 @@ export function updateModel(id: string, value: unknown) {
   if (!model) throw new AppError(404, 'model not found', 'not_found');
   db.update(t.models).set({
     ...input,
+    // A manual cooldown with no expiry would exclude the model forever
+    // (the selector sweep only expires dated cooldowns): stamp one.
+    ...(input.availability === 'cooldown'
+      ? { cooldownUntil: new Date(Date.now() + 10 * 60_000) }
+      : input.availability
+        ? { cooldownUntil: null }
+        : {}),
     updatedAt: new Date(),
   }).where(eq(t.models.id, id)).run();
   return db.select().from(t.models).where(eq(t.models.id, id)).get();
@@ -149,6 +162,16 @@ export function deleteModel(id: string) {
     .where(eq(t.models.id, id))
     .get();
   if (!model) throw new AppError(404, 'model not found', 'not_found');
+  const used = db.select({ id: t.executions.id }).from(t.executions)
+    .where(eq(t.executions.modelId, id))
+    .get();
+  if (used) {
+    throw new AppError(
+      409,
+      'model has execution history and cannot be removed — disable it instead',
+      'model_in_use',
+    );
+  }
   db.delete(t.models).where(eq(t.models.id, id)).run();
 }
 
@@ -166,21 +189,47 @@ export function reorderModels(ids: string[]) {
   return listCatalog();
 }
 
-function readModelIdentifiers(): string[] {
-  const result = spawnSync(env.OPENCODE_BIN, ['models'], {
-    encoding: 'utf8',
-    env: childEnv(),
-    timeout: 15_000,
-    maxBuffer: 4 * 1024 * 1024,
+async function readModelIdentifiers(): Promise<string[]> {
+  // Async spawn: a synchronous call would freeze every lane for the whole
+  // discovery (up to the 15s timeout) when the operator clicks Probe.
+  return new Promise((resolve, reject) => {
+    const child = spawn(env.OPENCODE_BIN, ['models'], {
+      env: childEnv(),
+      detached: process.platform !== 'win32',
+    });
+    let stdout = '';
+    let stderr = '';
+    let done = false;
+    const finish = (error?: Error) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      if (error) reject(error);
+      else resolve([...new Set(parseModelList(stdout))]);
+    };
+    const timer = setTimeout(() => {
+      if (child.pid) {
+        try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); }
+      }
+      finish(new AppError(502, 'model discovery timed out after 15s', 'discovery_failed'));
+    }, 15_000);
+    child.stdout?.on('data', (buffer: Buffer) => {
+      if (stdout.length < 4 * 1024 * 1024) stdout += buffer.toString();
+    });
+    child.stderr?.on('data', (buffer: Buffer) => {
+      if (stderr.length < 64 * 1024) stderr += buffer.toString();
+    });
+    child.on('error', (error) => finish(new AppError(
+      502, error.message || 'model discovery failed', 'discovery_failed',
+    )));
+    child.on('close', (code) => {
+      if (code !== 0) {
+        finish(new AppError(502, stderr.trim() || `model discovery exited ${code}`, 'discovery_failed'));
+      } else {
+        finish();
+      }
+    });
   });
-  if (result.status !== 0) {
-    throw new AppError(
-      502,
-      (result.stderr || result.error?.message || 'model discovery failed').trim(),
-      'discovery_failed',
-    );
-  }
-  return [...new Set(parseModelList(result.stdout ?? ''))];
 }
 
 function syncModels(identifiers: string[]) {
@@ -220,17 +269,17 @@ function syncModels(identifiers: string[]) {
   return { discovered: identifiers.length, added };
 }
 
-export function discoverModels(): { discovered: number; added: number } {
-  return syncModels(readModelIdentifiers());
+export async function discoverModels(): Promise<{ discovered: number; added: number }> {
+  return syncModels(await readModelIdentifiers());
 }
 
-export function probeProviders(): {
+export async function probeProviders(): Promise<{
   discovered: number;
   added: number;
   healthy: number;
   updated: number;
-} {
-  const identifiers = readModelIdentifiers();
+}> {
+  const identifiers = await readModelIdentifiers();
   const synced = syncModels(identifiers);
   const healthy = new Set(identifiers.map((identifier) => (
     identifier.slice(0, identifier.indexOf('/'))

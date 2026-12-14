@@ -199,30 +199,30 @@ No schema migration needed (meta is JSON). No new tables.
 
 > Superseded — all steps completed. See the Implementation progress sections below and `TODO.factory.3.md`.
 
-1. [ ] Commit the `realtime.ts` crypto fix alone.
-2. [ ] Backend §5.3 (ad-hoc prompt tasks) + test. `pnpm exec tsc --noEmit`.
-3. [ ] Dashboard CSS additions (§5.4). Keep classes semantic, reuse `.panel/.stack/.row/.badge`.
-4. [ ] Sidebar: add **Prompts** nav item; project links get state dot
+1. [x] Commit the `realtime.ts` crypto fix alone.
+2. [x] Backend §5.3 (ad-hoc prompt tasks) + test. `pnpm exec tsc --noEmit`.
+3. [x] Dashboard CSS additions (§5.4). Keep classes semantic, reuse `.panel/.stack/.row/.badge`.
+4. [x] Sidebar: add **Prompts** nav item; project links get state dot
        (state → dot class) and active via `startsWith`.
-5. [ ] Overview: replace `ProjectRows` table with lane cards (§5.1):
+5. [x] Overview: replace `ProjectRows` table with lane cards (§5.1):
        badges, current work from `currentExecutionId` + task lookup, next
        pending task label, branch/dirty/last-commit via existing
        `project.git` request per card, verification badge from snapshot.
-6. [ ] Prompts page: route `#/prompts`; project picker (`<select>` of projects);
+6. [x] Prompts page: route `#/prompts`; project picker (`<select>` of projects);
        job cards + `JobEditor` (create/edit), Run (with shared plan/repeat bar),
        Preview, Pause/Enable, Delete, seed built-ins. Data: snapshot
        `maintenanceJobs` filtered by selected project; models from snapshot.
-7. [ ] Lane page rewrite (`ProjectPage`): header, interventions, composer
+7. [x] Lane page rewrite (`ProjectPage`): header, interventions, composer
        (§5.2, three modes), terminal + execution picker, queue list,
        commits+verification grid, collapsed workflow settings (`<details>`).
        Delete the tab state machine and old `Queue` component usage
        (fold its candidate/add logic into the queue panel).
-8. [ ] Workflow settings content: reuse sectioned form (Prompts / Stages /
+8. [x] Workflow settings content: reuse sectioned form (Prompts / Stages /
        Limits, sticky Save). Per-prompt Load built-in / Clear / Preview;
        variables inside `<details>`.
-9. [ ] Remove now-dead code (old tab components, unused CSS). Surgical only —
+9. [x] Remove now-dead code (old tab components, unused CSS). Surgical only —
        do not refactor backend while redesigning UI.
-10. [ ] Verify (§7), update this plan's checkboxes as you go, update
+10. [x] Verify (§7), update this plan's checkboxes as you go, update
         `factory/README.md` dashboard description, commit per step or per
         coherent chunk. **Never run soak. Never touch real repos.**
 
@@ -230,21 +230,21 @@ No schema migration needed (meta is JSON). No new tables.
 
 > Superseded — all validated (tsc, builds, 66 tests, fake + real-model toy, screenshots). See progress sections.
 
-- [ ] `pnpm exec tsc --noEmit` clean.
-- [ ] `pnpm dashboard:build` succeeds.
-- [ ] `pnpm factory:test` — 62+ passing incl. new ad-hoc prompt test.
+- [x] `pnpm exec tsc --noEmit` clean.
+- [x] `pnpm dashboard:build` succeeds.
+- [x] `pnpm factory:test` — 62+ passing incl. new ad-hoc prompt test.
   (Batch test runs; the operator's prompts say minimise redundant executions.)
-- [ ] `pnpm factory:toy` passes (fake agent). Optional real-model pass with
+- [x] `pnpm factory:toy` passes (fake agent). Optional real-model pass with
       `TOY_MODEL='nvidia/nvidia/nemotron-3-ultra-550b-a55b'` + `TOY_TIMEOUT_MS=600000`.
       Prefer extending the toy flow if composer paths need coverage: register →
       `task.createPrompt` → completes + commits.
-- [ ] **Screenshot review** (operator's UI prompt demands it): start a seeded
+- [x] **Screenshot review** (operator's UI prompt demands it): start a seeded
       temp instance (`DISABLE_PORTFOLIO_SYNC=true`, temp DB/port, toy repo via
       `project.register`, seed jobs, queue tasks, set custom stage prompts),
       then headless Chromium (`/usr/bin/chromium`) screenshots of Overview,
       one Lane, Prompts page at desktop width. Read the PNGs, fix layout
       disasters (overflow, cramped buttons, walls of controls), re-shoot.
-- [ ] Insecure-context check: dashboard served via LAN IP must show no
+- [x] Insecure-context check: dashboard served via LAN IP must show no
       `crypto` errors (covered by the §4 fix; sanity-check console via
       headless `--dump-dom`/screenshot flow is not enough — at minimum confirm
       no `randomUUID` references remain: `grep -rn randomUUID factory/apps/dashboard/src` → none).
@@ -288,7 +288,7 @@ Overview cards from snapshot only (git detail stays on the lane).
       panel; virtual-time screenshots can starve the git-status request —
       artifact, not a bug).
 - [ ] Operator pilot on one real project (smallest repo, clean tree).
-- [ ] `pnpm factory:toy` re-run after UI changes (backend paths unchanged;
+- [x] `pnpm factory:toy` re-run after UI changes (backend paths unchanged;
       run when convenient — not a soak).
 
 **Tests:** 63 passing.

@@ -60,4 +60,30 @@ describe('websocket control plane', () => {
     socket.close();
     await app.close();
   }, 15_000);
+
+  it('survives a malformed hello instead of crashing the server', async () => {
+    const harness = await loadModules();
+    const app = await harness.buildServer();
+    await app.ready();
+
+    const socket = await app.injectWS('/ws');
+    const messages: WsServerMessage[] = [];
+    socket.on('message', (raw) => {
+      messages.push(JSON.parse(raw.toString()) as WsServerMessage);
+    });
+
+    socket.send(JSON.stringify({ kind: 'hello', lastSeq: 'bogus' }));
+    const hello = await message<Hello>(messages, (entry) => entry.kind === 'hello');
+    expect(hello.protocol).toBe(2);
+
+    socket.send(JSON.stringify({ kind: 'request', id: 'after', method: 'snapshot.get' }));
+    const after = await message<Response>(
+      messages,
+      (entry) => entry.kind === 'response' && entry.id === 'after',
+    );
+    expect(after.ok).toBe(true);
+
+    socket.close();
+    await app.close();
+  }, 15_000);
 });

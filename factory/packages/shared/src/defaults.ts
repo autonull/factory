@@ -2,7 +2,6 @@ import type { ProjectConfig } from './types';
 
 export const DEFAULT_PROJECT_CONFIG: ProjectConfig = {
   todoDir: '.',
-  queueOrder: 'alphabetical',
   reviewPolicy: 'disabled',
   maxContinuations: 6,
   maxReviews: 2,
@@ -11,7 +10,6 @@ export const DEFAULT_PROJECT_CONFIG: ProjectConfig = {
   verificationRequiredSuites: [],
   gitPolicy: 'opencode_managed',
   requireCleanWorktree: true,
-  allowDefaultBranch: false,
   streamingEnabled: true,
   executionTimeoutMs: 1_800_000,
   verificationTimeoutMs: 600_000,

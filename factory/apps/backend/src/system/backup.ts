@@ -31,11 +31,15 @@ export function startBackups() {
   if (timer || env.BACKUP_INTERVAL_HOURS <= 0) return;
   timer = setInterval(() => {
     void createBackup().catch((error) => {
-      eventLog.append({
-        type: 'system.backup.failed',
-        level: 'error',
-        payload: { error: error instanceof Error ? error.message : String(error) },
-      });
+      try {
+        eventLog.append({
+          type: 'system.backup.failed',
+          level: 'error',
+          payload: { error: error instanceof Error ? error.message : String(error) },
+        });
+      } catch (appendError) {
+        console.error({ err: appendError }, 'backup failed and its event could not be recorded');
+      }
     });
   }, env.BACKUP_INTERVAL_HOURS * 60 * 60 * 1000);
   timer.unref();

@@ -74,7 +74,7 @@ label { display: flex; flex-direction: column; gap: 0.3125rem; font-size: 0.75re
 .row { display: flex; align-items: center; gap: 0.4375rem; flex-wrap: wrap; }
 .queue-add { display: flex; gap: 0.5rem; margin-bottom: 0.75rem; }
 .queue-add input { flex: 1; }
-.spread { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.spread { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
 .muted { color: var(--muted); }
 .small { font-size: 0.75rem; }
 .error { color: var(--bad); }
@@ -199,12 +199,22 @@ details summary:hover { color: var(--accent); }
 }
 
 @media (max-width: 62.5em) {
-  .layout { grid-template-columns: 1fr; }
+  /* minmax(0,1fr), not 1fr: an auto-minimum track sizes to min-content
+     (nowrap sidebar links, wide panels) and pushes the page sideways. */
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .sidebar, .stack, .dock-panel { min-width: 0; }
   button, .side-nav a { min-height: 2.75rem; }
   .sidebar { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; }
-  .side-nav { flex-direction: row; flex-wrap: wrap; }
+  /* Lane tabs scroll horizontally on mobile instead of walling the
+     whole project list above the content on every page. */
+  .side-nav { flex-direction: row; flex-wrap: nowrap; overflow-x: auto; flex: 1 1 12rem; min-width: 0; }
+  .side-nav a { white-space: nowrap; }
   .side-foot { margin: 0; flex-direction: row; align-items: center; }
   .legend { display: none; }
+  /* Stats copy squeezes the pause button + connection off-screen. */
+  .side-stat { display: none; }
+  .content { min-width: 0; }
+  .lane-controls { flex-wrap: wrap; }
   .overview-grid, .hero, .split { grid-template-columns: 1fr; }
   .stats { grid-template-columns: repeat(2, 1fr); }
   .summary { grid-template-columns: 1fr 1fr; }
@@ -230,6 +240,20 @@ details summary:hover { color: var(--accent); }
 .help-overlay { position: fixed; inset: 0; background: rgba(4, 6, 8, 0.72); display: grid; place-items: center; z-index: 50; padding: 1rem; }
 .help-card { width: min(26rem, 100%); display: flex; flex-direction: column; gap: 0.5rem; }
 kbd { border: 0.0625rem solid var(--border); border-bottom-width: 0.125rem; border-radius: 0.3rem; padding: 0.05rem 0.4rem; background: var(--panel-2); font-family: inherit; font-size: 0.85em; }
+.skip-link { position: absolute; left: -9999px; top: 0; z-index: 60; background: var(--panel); color: var(--text); padding: 0.5rem 0.75rem; border-radius: 0 0 0.5rem 0; }
+.skip-link:focus { left: 0; }
+.kbdnum { margin-left: auto; font-size: 0.68rem; color: var(--muted); border: 0.0625rem solid var(--border); border-radius: 0.3rem; padding: 0.05rem 0.35rem; }
+.side-nav a .kbdnum { margin-left: 0.5rem; }
+
+.output-panel { position: relative; }
+.jump-live {
+  position: absolute;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 2;
+}
+.paused-banner { border-color: var(--warn, #b7791f); }
+.job-preview { margin-top: 0.75rem; }
 
 @media (max-width: 40rem) {
   .content { padding-inline: 0.75rem; }
@@ -238,4 +262,6 @@ kbd { border: 0.0625rem solid var(--border); border-bottom-width: 0.125rem; bord
   table { display: block; overflow-x: auto; }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lane-card-line { white-space: normal; }
+  .queue-actions { flex-wrap: wrap; }
+  .activity-payload { overflow-wrap: normal; word-break: normal; min-width: 14rem; }
 }

@@ -27,10 +27,10 @@ export function createWsHandler() {
       if (socket.readyState === 1) socket.send(JSON.stringify(message));
     };
 
-    socket.on('message', async (raw) => {
+    const handleMessage = async (raw: unknown) => {
       let message: WsClientMessage;
       try {
-        message = JSON.parse(raw.toString()) as WsClientMessage;
+        message = JSON.parse((raw as Buffer).toString()) as WsClientMessage;
       } catch {
         socket.close(1003, 'bad json');
         return;
@@ -44,7 +44,9 @@ export function createWsHandler() {
             protocol: 2,
             snapshot: buildSnapshot(),
           });
-          if (message.lastSeq != null) await replay(socket, message.lastSeq);
+          if (Number.isInteger(message.lastSeq) && (message.lastSeq as number) >= 0) {
+            await replay(socket, message.lastSeq as number);
+          }
           break;
         }
         case 'request':
@@ -81,6 +83,22 @@ export function createWsHandler() {
           client.alive = true;
           break;
       }
+    };
+
+    // A malformed message (or a throwing snapshot/replay) must never become
+    // an unhandled rejection that terminates the server. Messages are
+    // serialized per client: a Resume sent while a Pause is still stopping
+    // an execution must apply after it, not race ahead of it.
+    let chain: Promise<void> = Promise.resolve();
+    socket.on('message', (raw) => {
+      chain = chain.then(() => handleMessage(raw)).catch((error) => {
+        console.error({ err: error, clientId: client.id }, 'websocket message failed');
+        try {
+          socket.close(1011, 'internal error');
+        } catch {
+          // Socket already gone.
+        }
+      });
     });
 
     socket.on('pong', () => {

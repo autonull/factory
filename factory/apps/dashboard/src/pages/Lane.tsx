@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { MaintenanceJob, Project, Task } from '@factory/shared';
+import type { Execution, MaintenanceJob, Project, Task } from '@factory/shared';
 import { useAction, useRequest } from '../hooks';
 import { call, realtime } from '../realtime';
 import { useFactoryStore } from '../store';
@@ -44,24 +44,63 @@ function OutputPanel({
   ));
   const clear = useFactoryStore((state) => state.clearOutput);
   const append = useFactoryStore((state) => state.appendOutput);
+  const connection = useFactoryStore((state) => state.connection);
+  const [pinned, setPinned] = useState(true);
+  const [hydrateError, setHydrateError] = useState<string>();
+  const [hydrateRetry, setHydrateRetry] = useState(0);
 
+  // Switching executions starts pinned to the tail (terminal-like).
+  useEffect(() => {
+    setPinned(true);
+    setHydrateError(undefined);
+  }, [executionId]);
+
+  // Hydrate by fetching first, subscribing after: live chunks then append
+  // after the fetched text instead of interleaving/duplicating. Re-running
+  // on reconnect backfills output emitted while disconnected (replayed
+  // events at/below the snapshot seq are dropped by the realtime client).
   useEffect(() => {
     if (!executionId) {
       realtime.subscribeExecution(undefined);
       return;
     }
-    realtime.subscribeExecution(executionId);
-    clear(executionId);
-    void call<{ output: string }>('execution.output', { id: executionId })
-      .then((result) => append(executionId, result.output))
-      .catch(() => undefined);
-  }, [executionId, clear, append]);
+    if (connection !== 'connected') return;
+    let cancelled = false;
+    void call<{ output: string; truncated?: boolean }>('execution.output', { id: executionId })
+      .then((result) => {
+        if (cancelled) return;
+        setHydrateError(undefined);
+        clear(executionId);
+        append(executionId, (result.truncated ? '… earlier output omitted …\n' : '') + result.output);
+        realtime.subscribeExecution(executionId);
+      })
+      .catch((failure: Error) => {
+        if (!cancelled) setHydrateError(failure.message);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [executionId, connection, clear, append, hydrateRetry]);
 
+  // Follow the tail only while pinned to the bottom; scrolling up to read
+  // history unpins instead of being yanked back on every chunk.
   useEffect(() => {
-    if (follow && preRef.current) {
+    if (pinned && preRef.current) {
       preRef.current.scrollTop = preRef.current.scrollHeight;
     }
-  }, [output, follow]);
+  }, [output, pinned]);
+
+  const onScrollOutput = () => {
+    const pre = preRef.current;
+    if (!pre) return;
+    setPinned(pre.scrollHeight - pre.scrollTop - pre.clientHeight < 48);
+  };
+  const jumpToLive = () => {
+    setPinned(true);
+    requestAnimationFrame(() => {
+      if (preRef.current) preRef.current.scrollTop = preRef.current.scrollHeight;
+    });
+  };
 
   return (
     <section className="panel output-panel">
@@ -72,6 +111,14 @@ function OutputPanel({
           {elapsedLabel ? <span className="muted small elapsed">{elapsedLabel}</span> : null}
         </div>
         <div className="row terminal-tools">
+          {hydrateError ? (
+            <span className="row" role="alert">
+              <span className="error small">Output failed to load: {hydrateError}</span>
+              <button type="button" className="small-btn" onClick={() => setHydrateRetry((value) => value + 1)}>
+                Retry
+              </button>
+            </span>
+          ) : null}
           <button
             type="button"
             className="small-btn"
@@ -84,7 +131,20 @@ function OutputPanel({
           {picker ?? <span className="muted small">{executionId ?? 'no execution'}</span>}
         </div>
       </div>
-      <pre ref={preRef} className={`output${wrap ? '' : ' nowrap'}`}>{output || 'No output yet.'}</pre>
+      <pre
+        ref={preRef}
+        onScroll={onScrollOutput}
+        tabIndex={0}
+        aria-label="Execution output"
+        className={`output${wrap ? '' : ' nowrap'}`}
+      >
+        {output || 'No output yet.'}
+      </pre>
+      {!pinned ? (
+        <button type="button" className="small-btn jump-live" onClick={jumpToLive}>
+          ↓ live
+        </button>
+      ) : null}
     </section>
   );
 }
@@ -101,24 +161,88 @@ function Composer({
   project,
   jobs,
   planCandidates,
+  modelsAvailable,
 }: {
   project: Project;
   jobs: MaintenanceJob[];
   planCandidates: string[];
+  modelsAvailable: boolean;
 }) {
   const action = useAction();
-  const [mode, setMode] = useState<'plan' | 'job' | 'custom'>('plan');
-  const [planPath, setPlanPath] = useState(planCandidates[0] ?? 'TODO.md');
-  const [jobId, setJobId] = useState('');
-  const [promptText, setPromptText] = useState('');
-  const [runPlan, setRunPlan] = useState('');
-  const [repeat, setRepeat] = useState(1);
-  const [requireCommit, setRequireCommit] = useState(true);
+  // Drafts are keyed by project (the composer must never leak across
+  // lanes) and persisted locally so a lane switch — including the
+  // Alt+1-9 peek — cannot destroy a long pasted prompt.
+  const draftKey = `composer:${project.id}`;
+  const [draft] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(draftKey) ?? 'null') as {
+        mode?: 'plan' | 'job' | 'custom';
+        planPath?: string;
+        jobId?: string;
+        promptText?: string;
+        runPlan?: string;
+        repeat?: number;
+        requireCommit?: boolean;
+      } | null;
+    } catch {
+      return null;
+    }
+  });
+  const [mode, setMode] = useState<'plan' | 'job' | 'custom'>(draft?.mode ?? 'plan');
+  const [planPath, setPlanPath] = useState(draft?.planPath ?? (planCandidates[0] ?? 'TODO.md'));
+  const [jobId, setJobId] = useState(draft?.jobId ?? '');
+  const [promptText, setPromptText] = useState(draft?.promptText ?? '');
+  const [runPlan, setRunPlan] = useState(draft?.runPlan ?? '');
+  const [repeat, setRepeat] = useState(draft?.repeat ?? 1);
+  const [requireCommit, setRequireCommit] = useState(draft?.requireCommit ?? true);
+  const [notice, setNotice] = useState('');
+  const planTouched = useRef(Boolean(draft?.planPath));
+  const promptTouched = useRef(Boolean(draft?.promptText));
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try {
+        localStorage.setItem(draftKey, JSON.stringify({
+          mode, planPath, jobId, promptText, runPlan, repeat, requireCommit,
+        }));
+      } catch { /* storage unavailable: draft just does not persist */ }
+    }, 300);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, planPath, jobId, promptText, runPlan, repeat, requireCommit]);
+
+  // planCandidates arrive async (project.inspect); adopt the first real
+  // candidate until the operator edits the field themselves.
+  useEffect(() => {
+    if (!planTouched.current && planCandidates.length > 0
+      && !planCandidates.includes(planPath)) {
+      setPlanPath(planCandidates[0]!);
+    }
+  }, [planCandidates, planPath]);
 
   const selectedJob = jobs.find((job) => job.id === jobId) ?? jobs[0];
 
+  // Entering Prompt-job mode (or jobs arriving) loads the selected job's
+  // prompt when the textarea is untouched — the select alone did nothing.
+  useEffect(() => {
+    if (mode === 'job' && selectedJob && !promptTouched.current) {
+      setPromptText(selectedJob.prompt);
+    }
+  }, [mode, selectedJob]);
+
+  // Global '/' shortcut: switch to Custom and focus the textarea.
+  useEffect(() => {
+    const onFocus = () => {
+      setMode('custom');
+      window.setTimeout(() => document.getElementById('composer-prompt')?.focus(), 50);
+    };
+    window.addEventListener('factory:focus-composer', onFocus);
+    return () => window.removeEventListener('factory:focus-composer', onFocus);
+  }, []);
+
   const pickJob = (id: string) => {
     setJobId(id);
+    promptTouched.current = false;
     const job = jobs.find((candidate) => candidate.id === id);
     if (job) setPromptText(job.prompt);
   };
@@ -127,25 +251,43 @@ function Composer({
     if (mode === 'plan') {
       const path = planPath.trim();
       if (!path) return;
-      void action.run(() => call('task.create', { projectId: project.id, path }));
+      void action.run(() => call('task.create', { projectId: project.id, path }))
+        .then((ok) => {
+          if (ok) setNotice(`Queued plan ${path} — it runs in queue order.`);
+        });
       return;
     }
     const prompt = promptText.trim();
     if (!prompt) return;
+    const label = mode === 'job' && selectedJob && prompt === selectedJob.prompt
+      ? selectedJob.name
+      : 'your prompt';
     void action.run(() => call('task.createPrompt', {
       projectId: project.id,
       prompt,
       ...(runPlan.trim() ? { planPath: runPlan.trim() } : {}),
       repeat,
       requireCommit,
-      name: mode === 'job' && selectedJob && prompt === selectedJob.prompt
-        ? selectedJob.name
-        : 'One-off prompt',
-    }));
+      name: label === 'your prompt' ? 'One-off prompt' : label,
+    })).then((ok) => {
+      if (!ok) return;
+      setNotice(`Queued ${label}${repeat > 1 ? ` ×${repeat}` : ''} — runs after whatever is already queued.`);
+      setPromptText('');
+      promptTouched.current = false;
+      try { localStorage.removeItem(draftKey); } catch { /* ignore */ }
+    });
   };
 
   return (
-    <section className="panel form composer composer-bar">
+    <section
+      className="panel form composer composer-bar"
+      onKeyDown={(event) => {
+        if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+          event.preventDefault();
+          run();
+        }
+      }}
+    >
       <div className="segmented" role="tablist" aria-label="Prompt source">
         <button type="button" className={mode === 'plan' ? 'active' : ''} onClick={() => setMode('plan')}>
           ▸ Continue plan
@@ -164,10 +306,12 @@ function Composer({
           <input
             list="composer-plans"
             value={planPath}
-            onChange={(event) => setPlanPath(event.target.value)}
+            onChange={(event) => {
+              planTouched.current = true;
+              setPlanPath(event.target.value);
+            }}
             id="composer-plan"
             placeholder="TODO.md"
-            onKeyDown={(event) => { if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') { event.preventDefault(); run(); } }}
           />
           <datalist id="composer-plans">
             {planCandidates.map((file) => <option key={file} value={file} />)}
@@ -194,9 +338,11 @@ function Composer({
             aria-label="Prompt"
             rows={3}
             value={promptText}
-            onChange={(event) => setPromptText(event.target.value)}
+            onChange={(event) => {
+              promptTouched.current = true;
+              setPromptText(event.target.value);
+            }}
             placeholder={'Paste a prompt, like into a terminal tab.\nUse {{task.plan}} for the plan file in Options.'}
-            onKeyDown={(event) => { if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') { event.preventDefault(); run(); } }}
           />
           <details className="composer-options">
             <summary className="small muted">Options — plan file, repeat, require commit</summary>
@@ -215,8 +361,13 @@ function Composer({
                   type="number"
                   min={1}
                   max={20}
-                  value={repeat}
-                  onChange={(event) => setRepeat(Math.min(20, Math.max(1, Number(event.target.value) || 1)))}
+                  value={Number.isNaN(repeat) ? '' : repeat}
+                  onChange={(event) => setRepeat(Number(event.target.value))}
+                  onBlur={(event) => {
+                    const value = Number(event.target.value);
+                    if (!Number.isInteger(value) || value < 1) setRepeat(1);
+                    else setRepeat(Math.min(20, value));
+                  }}
                 />
               </label>
               <label className="row" style={{ alignSelf: 'end' }}>
@@ -232,12 +383,20 @@ function Composer({
         </>
       )}
 
-      {action.error ? <div className="error small">{action.error}</div> : null}
+      {action.error ? <div className="error small" role="alert">{action.error}</div> : null}
+      {notice && !action.error ? <div className="small" role="status">{notice}</div> : null}
+      {!modelsAvailable ? (
+        <div className="error small" role="alert">
+          No enabled, available model — queued runs will block until one is enabled on the Models page.
+        </div>
+      ) : null}
       <div className="row">
         <button
           type="button"
           className="primary"
-          disabled={action.busy || (mode === 'plan' ? !planPath.trim() : !promptText.trim())}
+          disabled={action.busy || (mode === 'plan'
+            ? !planPath.trim()
+            : !promptText.trim() || Number.isNaN(repeat))}
           onClick={run}
         >
           Queue run{mode !== 'plan' && repeat > 1 ? ` ×${repeat}` : ''} ↓
@@ -257,10 +416,12 @@ function QueuePanel({
   project,
   tasks,
   candidates,
+  candidatesError,
 }: {
   project: Project;
   tasks: Task[];
   candidates: string[];
+  candidatesError?: string;
 }) {
   const action = useAction();
   const [path, setPath] = useState('');
@@ -278,11 +439,36 @@ function QueuePanel({
   const control = (method: string, params: Record<string, unknown>) => {
     void action.run(() => call(method, params));
   };
+  // Two-step confirm for Skip/Remove (one-click misclicks on mobile used
+  // to destroy queued work irreversibly), plus focus restore to the queue
+  // container after a row disappears under the keyboard user.
+  const [armedId, setArmedId] = useState<string>();
+  const queueRef = useRef<HTMLDivElement>(null);
+  const confirmed = (kind: 'skip' | 'delete', task: Task) => {
+    const key = `${kind}:${task.id}`;
+    if (armedId !== key) {
+      setArmedId(key);
+      return;
+    }
+    setArmedId(undefined);
+    void action.run(() => call(
+      kind === 'skip' ? 'task.skip' : 'task.delete',
+      { id: task.id },
+    )).then((ok) => {
+      if (ok) queueRef.current?.focus({ preventScroll: true });
+    });
+  };
   const reorder = (taskId: string, position: number) => {
     control('task.reorder', { projectId: project.id, taskId, position });
   };
   const add = (value: string) => {
-    void action.run(() => call('task.create', { projectId: project.id, path: value }));
+    void action.run(() => call('task.create', { projectId: project.id, path: value }))
+      .then((ok) => {
+        if (ok) setPath('');
+      });
+  };
+  const addAll = () => {
+    void action.run(() => call('task.createMany', { projectId: project.id, paths: candidates }));
   };
 
   const dropTask = (target: Task, index: number) => {
@@ -316,7 +502,7 @@ function QueuePanel({
             className="queue-grip"
             draggable={!action.busy}
             title="Drag to reorder"
-            aria-label={`Drag ${taskLabel(task)} to reorder`}
+            aria-hidden="true"
             onDragStart={(event) => {
               setDragTaskId(task.id);
               event.dataTransfer.effectAllowed = 'move';
@@ -343,18 +529,33 @@ function QueuePanel({
         <div className="row queue-actions">
           {task.status === 'pending' ? (
             <>
-              <button disabled={action.busy || index <= 0} title="Move up" onClick={() => reorder(task.id, index - 1)}>↑</button>
-              <button disabled={action.busy || index < 0 || index >= pending.length - 1} title="Move down" onClick={() => reorder(task.id, index + 1)}>↓</button>
+              <button disabled={action.busy || index <= 0} title="Move up" aria-label={`Move ${taskLabel(task)} up`} onClick={() => reorder(task.id, index - 1)}>↑</button>
+              <button disabled={action.busy || index < 0 || index >= pending.length - 1} title="Move down" aria-label={`Move ${taskLabel(task)} down`} onClick={() => reorder(task.id, index + 1)}>↓</button>
             </>
           ) : null}
-          {['blocked', 'failed'].includes(task.status) ? (
+          {['blocked', 'failed', 'skipped'].includes(task.status) ? (
             <button disabled={action.busy} onClick={() => control('task.retry', { id: task.id })}>Retry</button>
           ) : null}
-          {!['completed', 'skipped'].includes(task.status) ? (
-            <button disabled={action.busy} onClick={() => control('task.skip', { id: task.id })}>Skip</button>
+          {/* Skip/Remove are refused while an execution is in flight (the
+              backend 409s); offering them on the running row only misled. */}
+          {['pending', 'blocked', 'failed', 'paused'].includes(task.status) ? (
+            <button
+              disabled={action.busy}
+              className={armedId === `skip:${task.id}` ? 'danger' : undefined}
+              title="Skip this task (does not stop a running execution)"
+              onClick={() => confirmed('skip', task)}
+            >
+              {armedId === `skip:${task.id}` ? 'Confirm skip' : 'Skip'}
+            </button>
           ) : null}
-          {task.status !== 'active' ? (
-            <button disabled={action.busy} onClick={() => control('task.delete', { id: task.id })}>Remove</button>
+          {!['active', 'checking', 'reviewing', 'verifying'].includes(task.status) && !task.currentExecutionId ? (
+            <button
+              disabled={action.busy}
+              className={armedId === `delete:${task.id}` ? 'danger' : undefined}
+              onClick={() => confirmed('delete', task)}
+            >
+              {armedId === `delete:${task.id}` ? 'Confirm remove' : 'Remove'}
+            </button>
           ) : null}
         </div>
       </td>
@@ -362,7 +563,12 @@ function QueuePanel({
   );
 
   return (
-    <div>
+    <div ref={queueRef} tabIndex={-1}>
+      {candidatesError ? (
+        <p className="error small" role="alert">
+          Plan detection failed ({candidatesError}) — type a plan path manually below.
+        </p>
+      ) : null}
       <form
         className="queue-add"
         onSubmit={(event) => {
@@ -380,8 +586,18 @@ function QueuePanel({
           {candidates.map((file) => <option key={file} value={file} />)}
         </datalist>
         <button disabled={action.busy || !path.trim()}>Add plan</button>
+        {candidates.length > 0 ? (
+          <button
+            type="button"
+            disabled={action.busy}
+            title={`Queue every detected plan not already queued: ${candidates.join(', ')}`}
+            onClick={addAll}
+          >
+            Add all {candidates.length}
+          </button>
+        ) : null}
       </form>
-      {action.error ? <div className="error small">{action.error}</div> : null}
+      {action.error ? <div className="error small" role="alert">{action.error}</div> : null}
       {pending.length > 1 ? (
         <div className="muted small queue-hint">Drag ⋮⋮ to reorder, or use ↑ ↓.</div>
       ) : null}
@@ -439,6 +655,10 @@ function loadLaneOrder(): LanePanelId[] {
 export function ProjectPage({ projectId, initialExecutionId }: { projectId: string; initialExecutionId?: string }) {
   const snapshot = useFactoryStore((state) => state.snapshot);
   const action = useAction();
+  // Stop gets its own busy flag: a slow quick-prompt/queue action must
+  // never disable the one button that halts a runaway agent.
+  const stopAction = useAction();
+  const [quickNotice, setQuickNotice] = useState('');
   const [selectedExecutionId, setSelectedExecutionId] = useState<string | undefined>(initialExecutionId);
   const [panelOrder, setPanelOrder] = useState<LanePanelId[]>(loadLaneOrder);
   const [layoutMode, setLayoutMode] = useState(false);
@@ -471,8 +691,24 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
       .toSorted((left, right) => left.queuePosition - right.queuePosition),
     [snapshot, projectId],
   );
-  const executions = (snapshot?.executions ?? [])
+  const snapshotExecutions = (snapshot?.executions ?? [])
     .filter((execution) => execution.projectId === projectId);
+  // The snapshot carries only the newest 100 executions across ALL lanes;
+  // on a busy night another lane's runs push this lane's history out of
+  // the picker. Fetch this project's own history (bounded server-side)
+  // and merge, snapshot rows winning on freshness.
+  const history = useRequest<Execution[]>('execution.list', {
+    projectId,
+    limit: 100,
+    refreshKey: snapshotExecutions.length,
+  });
+  const executions = useMemo(() => {
+    const byId = new Map<string, Execution>();
+    for (const execution of history.data ?? []) byId.set(execution.id, execution);
+    for (const execution of snapshotExecutions) byId.set(execution.id, execution);
+    return [...byId.values()]
+      .sort((a, b) => (b.startedAt?.getTime() ?? 0) - (a.startedAt?.getTime() ?? 0));
+  }, [history.data, snapshotExecutions]);
   const runningExecution = executions.find((execution) => (
     execution.status === 'running' || execution.status === 'starting'
   ));
@@ -497,7 +733,22 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
   const currentExecution = runningExecution
     ?? executions.find((execution) => execution.id === project?.currentExecutionId)
     ?? executions[0];
+  // Deep links can name an execution older than the snapshot's recent-100:
+  // fetch it directly instead of silently landing on a different run.
+  const linkedExecution = useRequest<Execution>(
+    'execution.get',
+    { id: initialExecutionId ?? '' },
+    Boolean(initialExecutionId)
+      && !executions.some((execution) => execution.id === initialExecutionId),
+  );
+  const fetchedLinked = linkedExecution.data?.id === initialExecutionId
+    ? linkedExecution.data
+    : undefined;
+  const pickerExecutions = fetchedLinked && !executions.some((candidate) => candidate.id === fetchedLinked.id)
+    ? [fetchedLinked, ...executions]
+    : executions;
   const selectedExecution = executions.find((execution) => execution.id === selectedExecutionId)
+    ?? fetchedLinked
     ?? currentExecution;
   const jobs = (snapshot?.maintenanceJobs ?? []).filter((job) => job.projectId === projectId);
   const verification = snapshot?.latestVerificationByProject[projectId];
@@ -508,7 +759,7 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
   const commits = useRequest<string[]>('project.commits', {
     id: projectId,
     head: git.data?.head.shortSha ?? '',
-  });
+  }, Boolean(git.data?.head.shortSha));
   const inspect = useRequest<{ todoFiles: string[] }>('project.inspect', { id: projectId });
   const quickPrompts = useRequest<QuickPrompt[]>('prompt.quickList', {});
   const control = (method: string, params: Record<string, unknown> = {}) => {
@@ -538,6 +789,7 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
   const runQuickPrompt = (quick: QuickPrompt) => {
     if (!quick.prompt) return;
     setSelectedExecutionId(undefined);
+    setQuickNotice('');
     void action.run(async () => {
       await call('task.createPrompt', {
         projectId: project.id,
@@ -546,27 +798,55 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
         requireCommit: quick.requireCommit,
         front: true,
       });
-      await call('system.resume');
-      await call('project.start', { id: project.id });
+      try {
+        await call('system.resume');
+        await call('project.start', { id: project.id });
+      } catch (failure) {
+        // The prompt IS queued (front of queue); only the start failed.
+        // Say so instead of inviting a duplicate re-click.
+        setQuickNotice(
+          `“${quick.name}” is queued at the front, but starting it failed: `
+          + `${failure instanceof Error ? failure.message : String(failure)} `
+          + 'Fix the cause, then press Start — do not click the quick prompt again.',
+        );
+      }
     });
   };
-  const executionPicker = executions.length > 0 ? (
+  const executionPicker = pickerExecutions.length > 0 ? (
+    <>
     <select
       className="execution-picker"
       aria-label="Viewing execution"
       title="Viewing execution"
       value={selectedExecution?.id ?? ''}
-      onChange={(event) => setSelectedExecutionId(event.target.value)}
+      onChange={(event) => {
+        setSelectedExecutionId(event.target.value);
+        // Keep the viewed execution in the URL (refresh/share/deep-link
+        // safe) without firing hashchange — replaceState is silent.
+        const next = event.target.value
+          ? `#/projects/${projectId}?execution=${encodeURIComponent(event.target.value)}`
+          : `#/projects/${projectId}`;
+        window.history.replaceState({}, '', next);
+      }}
     >
-      {executions.map((execution) => {
+      {pickerExecutions.map((execution) => {
         const task = tasks.find((candidate) => candidate.id === execution.taskId);
         return (
           <option key={execution.id} value={execution.id}>
-            {formatTime(execution.startedAt).slice(11)} · {task ? taskLabel(task) : execution.template} · {execution.status === 'completed' ? 'done' : execution.status}
+            {formatTime(execution.startedAt)} · {task ? taskLabel(task) : execution.template} · {execution.status === 'completed' ? 'done' : execution.status}
           </option>
         );
       })}
     </select>
+    {history.error ? (
+      <span className="error small" role="alert">Execution history failed to load: {history.error}</span>
+    ) : null}
+    {linkedExecution.error && initialExecutionId ? (
+      <span className="error small" role="alert">
+        Linked execution could not be loaded ({linkedExecution.error}) — showing the current run instead.
+      </span>
+    ) : null}
+    </>
   ) : undefined;
 
   const lanePanels: Record<LanePanelId, ReactNode> = {
@@ -583,7 +863,15 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
       />
     ),
     composer: (
-      <Composer project={project} jobs={jobs} planCandidates={planCandidates} />
+      <Composer
+        key={project.id}
+        project={project}
+        jobs={jobs}
+        planCandidates={planCandidates}
+        modelsAvailable={snapshot.models.some((model) => (
+          model.enabled && !['unavailable', 'cooldown'].includes(model.availability)
+        ))}
+      />
     ),
     queue: (
       <details className="panel lane-details">
@@ -595,7 +883,7 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
           </span>
           <span className="muted small">expand</span>
         </summary>
-        <QueuePanel project={project} tasks={tasks} candidates={planCandidates} />
+        <QueuePanel key={project.id} project={project} tasks={tasks} candidates={planCandidates} candidatesError={inspect.error} />
       </details>
     ),
     secondary: (
@@ -606,8 +894,24 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
               ⎇ Commits{git.data?.head.subject ? `: ${git.data.head.subject}` : ''}
             </span>
           </summary>
-          {commits.error ? <div className="error small">{commits.error}</div> : null}
-          {commits.data?.length ? (
+          {commits.error ? <div className="error small" role="alert">{commits.error}</div> : null}
+          {(() => {
+            const runCommits = selectedExecution?.meta.commits ?? selectedTask?.meta.commits;
+            if (runCommits?.length) {
+              return (
+                <div className="row small">
+                  <span className="muted">From this run:</span>
+                  {runCommits.map((sha) => <code key={sha}>{sha.slice(0, 7)}</code>)}
+                </div>
+              );
+            }
+            return selectedExecution && selectedExecution.status === 'completed'
+              ? <div className="muted small">This run made no commit (clean/no-change, or recorded before per-run tracking).</div>
+              : null;
+          })()}
+          {commits.loading && !commits.data?.length
+            ? <div className="empty">Loading commits…</div>
+            : commits.data?.length ? (
             <table>
               <thead><tr><th>Commit</th><th>Subject</th></tr></thead>
               <tbody>
@@ -653,6 +957,9 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
                 <span className="muted small">
                   {verification.trigger} · {formatTime(verification.endedAt ?? verification.startedAt)}
                 </span>
+                {selectedExecution && verification.taskId === selectedExecution.taskId
+                  ? <span className="muted small">for the viewed task</span>
+                  : <span className="muted small">latest for this project (may not match the viewed run)</span>}
               </div>
               {verification.summary?.suites.length ? (
                 <table>
@@ -689,7 +996,7 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
         ) : null}
         <div className="kv">
           <span>Branch</span>
-          <span>{git.data ? `${git.data.branch ?? '(detached)'} · ${git.data.dirty ? `${git.data.dirtyFiles.length} dirty files` : 'clean'}` : '—'}</span>
+          <span title={git.data?.dirtyFiles.join('\n') || undefined}>{git.data ? `${git.data.branch ?? '(detached)'} · ${git.data.dirty ? `${git.data.dirtyFiles.length} dirty files` : 'clean'}` : '—'}</span>
         </div>
         {git.error ? <div className="kv"><span>Git status error</span><span className="error">{git.error}</span></div> : null}
         <div className="kv">
@@ -702,7 +1009,7 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
         </div>
         {project.lastError ? <div className="kv"><span>Last error</span><span className="error">{project.lastError}</span></div> : null}
         <div className="kv"><span>Language</span><span>{project.language ?? 'unknown'} · {project.packageManager ?? 'no pkg mgr'}</span></div>
-        <div className="kv"><span>Repository</span><span>{project.repoPath}</span></div>
+        <div className="kv"><span>Repository</span><span title={project.repoPath}>{project.repoPath}</span></div>
         <div className="kv"><span>Created</span><span>{formatTime(project.createdAt)}</span></div>
         <div className="kv"><span>Updated</span><span>{formatTime(project.updatedAt)}</span></div>
       </details>
@@ -791,16 +1098,20 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
           >
             ⛶ Layout
           </button>
-          {['idle', 'finished'].includes(project.state) ? (
+          {['idle', 'finished', 'error'].includes(project.state) ? (
             <button disabled={action.busy} title="Start the lane (also resumes a paused or finished lane)" onClick={() => control('project.start')}>▷ Start</button>
           ) : null}
           {project.state === 'paused' ? (
             <button disabled={action.busy} title="Resume this lane" onClick={() => control('project.resume')}>▶ Resume</button>
-          ) : (
-            <button disabled={action.busy} title="Pause this lane (stops the current execution)" onClick={() => control('project.pause')}>⏸ Pause</button>
+          ) : ['idle', 'finished', 'blocked', 'error'].includes(project.state) ? null : (
+            <button disabled={action.busy} title="Pause this lane (stops the current execution; Resume continues the same task)" onClick={() => control('project.pause')}>⏸ Pause</button>
           )}
           {project.currentExecutionId ? (
-            <button disabled={action.busy} title="Stop the current execution" onClick={() => control('project.stopExecution')}>
+            <button
+              disabled={stopAction.busy}
+              title="Stop the current execution and pause this lane (the task will not auto-restart)"
+              onClick={() => void stopAction.run(() => call('project.stopExecution', { id: project.id }))}
+            >
               ⏹ Stop
             </button>
           ) : null}
@@ -810,8 +1121,43 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
             Lane is blocked — quick prompts queue at the front and run once the intervention above is resolved.
           </p>
         ) : null}
+        {quickNotice ? (
+          <p className="error small" role="alert">{quickNotice}</p>
+        ) : null}
+        {stopAction.error ? <p className="error small" role="alert">Stop failed: {stopAction.error}</p> : null}
+        {quickPrompts.error ? (
+          <p className="error small">Quick prompts failed to load: {quickPrompts.error}</p>
+        ) : null}
       </header>
-      {action.error ? <div className="error small">{action.error}</div> : null}
+      {snapshot.system.paused ? (
+        <div className="panel row paused-banner" role="status">
+          <span>System paused — queued work will not run until resumed.</span>
+          <button
+            type="button"
+            disabled={action.busy}
+            onClick={() => void action.run(() => call('system.resume'))}
+          >
+            Resume system
+          </button>
+        </div>
+      ) : null}
+      {selectedExecution && ['failed', 'crashed'].includes(selectedExecution.status) ? (
+        <div className="panel row execution-failed-banner" role="alert">
+          <span className="error small">
+            Execution {selectedExecution.status}{selectedExecution.error ? `: ${selectedExecution.error}` : ''}
+          </span>
+          {selectedTask && !['active', 'checking', 'reviewing', 'verifying'].includes(selectedTask.status) ? (
+            <button
+              type="button"
+              disabled={action.busy}
+              onClick={() => control('task.retry', { id: selectedTask.id })}
+            >
+              Retry task
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      {action.error ? <div className="error small" role="alert">{action.error}</div> : null}
       <Interventions items={projectInterventions} />
 
       {layoutMode ? (

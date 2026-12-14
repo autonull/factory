@@ -86,7 +86,7 @@ const methods: Record<string, Handler> = {
   'system.stopExecutions': async () => {
     const active = activeExecutions();
     for (const execution of active) await executions.stop(execution.id, 'system stop');
-    executions.stopAll('system stop');
+    await executions.stopAll('system stop');
     return { stopped: active.length };
   },
   'system.backup': () => createBackup(),
@@ -151,7 +151,11 @@ const methods: Record<string, Handler> = {
 
   'execution.list': (params) => {
     const limit = Number(record(params).limit ?? 100);
-    return listExecutions(Number.isFinite(limit) ? limit : 100);
+    const projectId = record(params).projectId;
+    return listExecutions(
+      Number.isFinite(limit) ? limit : 100,
+      typeof projectId === 'string' && projectId ? projectId : undefined,
+    );
   },
   'execution.get': (params) => getExecution(id(params)),
   'execution.active': () => activeExecutions(),

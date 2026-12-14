@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import {
   existsSync, mkdtempSync, readdirSync, utimesSync, writeFileSync,
 } from 'node:fs';
@@ -188,5 +189,73 @@ describe('database backups', () => {
     const listed = harness.methods.callMethod('system.backups', {}) as BackupInfo[];
     expect(listed).toHaveLength(1);
     expect(readdirSync(process.env.BACKUP_DIR!)).toHaveLength(1);
+  });
+});
+
+describe('instance lock and model lifecycle', () => {
+  it('refuses a second lock holder for the same database and frees on release', async () => {
+    const { acquireInstanceLock } = await import('../apps/backend/src/system/instance-lock');
+    const dbPath = join(mkdtempSync(join(tmpdir(), 'factory-lock-')), 'factory.db');
+    const lock = acquireInstanceLock(dbPath);
+    expect(() => acquireInstanceLock(dbPath)).toThrow(/already running/);
+    lock.release();
+    expect(() => acquireInstanceLock(dbPath).release()).not.toThrow();
+  });
+
+  it('takes over a lock whose pid was recycled by an unrelated process', async () => {
+    const { acquireInstanceLock } = await import('../apps/backend/src/system/instance-lock');
+    const dbPath = join(mkdtempSync(join(tmpdir(), 'factory-lock-')), 'factory.db');
+    const sleeper = spawn('sleep', ['60'], { detached: true });
+    sleeper.unref();
+    try {
+      // A live but unrelated pid in the lock (recycled after a crash):
+      // takeover must proceed instead of refusing forever.
+      writeFileSync(`${dbPath}.lock`, `${sleeper.pid}\n2026-01-01T00:00:00.000Z\n`);
+      const lock = acquireInstanceLock(dbPath);
+      lock.release();
+    } finally {
+      try { process.kill(-sleeper.pid!, 'SIGKILL'); } catch { /* already gone */ }
+    }
+  });
+
+  it('blocks removing a model with execution history instead of a raw FK error', async () => {
+    const harness = await loadModules();
+    const { db, schema: t } = harness;
+    const { eq } = await import('drizzle-orm');
+    const project = harness.projects.registerProject({
+      repoPath: createRepo({ 'TODO.md': '# Task\n- [ ] do\n' }),
+    });
+    const model = db.select().from(t.models).get()!;
+    db.insert(t.executions).values({
+      id: 'exec-model-history',
+      projectId: project.id,
+      taskId: null,
+      modelId: model.id,
+      providerId: model.providerId,
+      template: 'continue',
+      status: 'completed',
+    }).run();
+    expect(() => harness.methods.callMethod('model.delete', { id: model.id }))
+      .toThrow(/execution history/);
+    expect(db.select().from(t.models).where(eq(t.models.id, model.id)).get()).toBeTruthy();
+  });
+
+  it('does not resurrect a deleted model on the next seed', async () => {
+    const harness = await loadModules();
+    const { db, schema: t } = harness;
+    const { eq } = await import('drizzle-orm');
+    const provider = harness.methods.callMethod('provider.add', {
+      name: 'seed-test-provider',
+      connection: 'test',
+      type: 'api',
+    }) as Provider;
+    const model = harness.methods.callMethod('model.add', {
+      providerId: provider.id,
+      identifier: 'seed-test/model',
+    }) as Model;
+    harness.methods.callMethod('model.delete', { id: model.id });
+    const { seedModels } = await import('../apps/backend/src/models/seed');
+    seedModels();
+    expect(db.select().from(t.models).where(eq(t.models.id, model.id)).get()).toBeUndefined();
   });
 });

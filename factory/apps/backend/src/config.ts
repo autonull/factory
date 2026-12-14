@@ -7,40 +7,53 @@ export const factoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../
 const envFile = resolve(factoryRoot, '.env');
 if (existsSync(envFile)) process.loadEnvFile(envFile);
 
+const boolEnv = (defaultValue: boolean) => z
+  .enum(['true', 'false', '1', '0', 'yes', 'no'])
+  .default(defaultValue ? 'true' : 'false')
+  .transform((value) => value === 'true' || value === '1' || value === 'yes');
+
 const envSchema = z.object({
-  HOST: z.string().default('0.0.0.0'),
-  PORT: z.coerce.number().int().positive().default(8091),
+  HOST: z.string().default('127.0.0.1'),
+  PORT: z.coerce.number().int().min(1).max(65_535).default(8091),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
   DB_PATH: z.string().default('./data/factory.db'),
   BACKUP_DIR: z.string().default('./data/backups'),
-  BACKUP_KEEP: z.coerce.number().int().positive().default(7),
-  BACKUP_INTERVAL_HOURS: z.coerce.number().int().nonnegative().default(24),
+  BACKUP_KEEP: z.coerce.number().int().positive().max(1_000).default(7),
+  // Capped well under the ~596h at which setInterval overflows to ~1ms
+  // (a backup storm would fill the disk it is trying to protect).
+  BACKUP_INTERVAL_HOURS: z.coerce.number().int().nonnegative().max(720).default(24),
   OPENCODE_BIN: z.string().default('opencode'),
   PROMPT_MODE: z.enum(['argv', 'stdin']).default('argv'),
   FACTORY_MODELS: z.string().default('kilo/~deepseek/deepseek-v4-flash-latest'),
   FACTORY_MODEL_CONCURRENCY: z.coerce.number().int().positive().default(1),
-  EVENT_RETENTION_DAYS: z.coerce.number().int().positive().default(14),
-  MAX_EVENTS_PER_PROJECT: z.coerce.number().int().positive().default(100_000),
-  LOG_RETENTION_DAYS: z.coerce.number().int().positive().default(14),
+  EVENT_RETENTION_DAYS: z.coerce.number().int().positive().max(3_650).default(14),
+  MAX_EVENTS_PER_PROJECT: z.coerce.number().int().positive().max(10_000_000).default(100_000),
+  LOG_RETENTION_DAYS: z.coerce.number().int().positive().max(3_650).default(14),
   MAX_LOG_MB_PER_PROJECT: z.coerce.number().int().positive().default(2048),
   MAX_LOG_MB_PER_EXECUTION: z.coerce.number().int().positive().default(64),
   VERIFICATION_REUSE_DAYS: z.coerce.number().int().positive().default(30),
   FACTORY_TOKEN: z.string().default(''),
-  FACTORY_CONTAINER: z.enum(['true', 'false']).default('false')
-    .transform((value) => value === 'true'),
-  REQUIRE_ISOLATION: z.enum(['true', 'false']).default('false')
-    .transform((value) => value === 'true'),
+  FACTORY_CONTAINER: boolEnv(false),
+  REQUIRE_ISOLATION: boolEnv(false),
   FACTORY_EGRESS_POLICY: z.enum(['open', 'allowlist', 'deny']).default('open'),
   FACTORY_EGRESS_ALLOWLIST: z.string().default(''),
   FACTORY_EGRESS_PROXY: z.string().default(''),
-  DISABLE_PORTFOLIO_SYNC: z.enum(['true', 'false']).default('false')
-    .transform((value) => value === 'true'),
-  START_PAUSED: z.enum(['true', 'false']).default('true').transform((value) => value === 'true'),
+  DISABLE_PORTFOLIO_SYNC: boolEnv(false),
+  START_PAUSED: boolEnv(true),
   MAX_EXECUTIONS: z.coerce.number().int().positive().default(1),
   MIN_DISK_MB: z.coerce.number().int().positive().default(2048),
 });
 
-export const env = envSchema.parse(process.env);
+let env: z.infer<typeof envSchema>;
+try {
+  env = envSchema.parse(process.env);
+} catch (error) {
+  const issues = error instanceof z.ZodError
+    ? error.issues.map((issue) => `  ${issue.path.join('.') || '(env)'}: ${issue.message}`).join('\n')
+    : String(error);
+  throw new Error(`Invalid factory configuration in environment/.env:\n${issues}`);
+}
+export { env };
 
 export const paths = {
   root: factoryRoot,

@@ -26,7 +26,8 @@ const patchTaskSchema = z.object({
 const createPromptTaskSchema = z.object({
   prompt: z.string().min(1).max(100_000),
   planPath: z.string().min(1).max(500).optional(),
-  name: z.string().min(1).max(120).optional(),
+  // Prompt-job names can exceed 120 chars; stored task names truncate to 120.
+  name: z.string().min(1).max(500).optional(),
   requireCommit: z.boolean().default(true),
   repeat: z.number().int().min(1).max(20).default(1),
   front: z.boolean().default(false),
@@ -36,6 +37,33 @@ function loadTask(id: string) {
   const task = db.select().from(t.tasks).where(eq(t.tasks.id, id)).get();
   if (!task) throw new AppError(404, 'task not found', 'not_found');
   return task;
+}
+
+const ACTIVE_TASK_STATUSES = ['active', 'checking', 'reviewing', 'verifying'];
+
+function assertNotRunning(task: ReturnType<typeof loadTask>) {
+  const running = task.currentExecutionId
+    || ACTIVE_TASK_STATUSES.includes(task.status)
+    || db.select({ id: t.executions.id }).from(t.executions)
+      .where(and(
+        eq(t.executions.taskId, task.id),
+        sql`${t.executions.status} in ('starting','running')`,
+      ))
+      .get();
+  if (running) {
+    throw new AppError(
+      409,
+      'task has a running execution — stop it first (Stop pauses the lane)',
+      'task_active',
+    );
+  }
+}
+
+function dismissTaskInterventions(taskId: string) {
+  db.update(t.interventions)
+    .set({ status: 'dismissed', resolvedAt: new Date() })
+    .where(and(eq(t.interventions.taskId, taskId), eq(t.interventions.status, 'open')))
+    .run();
 }
 
 function wakeAfterProjectChange(projectId: string) {
@@ -146,7 +174,9 @@ export function createPromptTask(projectId: string, value: unknown) {
     .get();
   if (!project) throw new AppError(404, 'project not found', 'not_found');
 
-  const name = input.name?.trim() || 'One-off prompt';
+  const name = (input.name?.trim() || 'One-off prompt').slice(0, 120);
+  const promptPreview = input.prompt.split('\n').map((line) => line.trim())
+    .find(Boolean)?.slice(0, 80);
   const created: ReturnType<typeof loadTask>[] = [];
   db.transaction((tx) => {
     const repeat = input.repeat ?? 1;
@@ -163,6 +193,7 @@ export function createPromptTask(projectId: string, value: unknown) {
         meta: {
           promptJobName: name,
           promptOverride: input.prompt,
+          promptPreview,
           requireCommit: input.requireCommit,
         },
       }));
@@ -215,13 +246,15 @@ export function createTasks(projectId: string, value: unknown) {
 
 export function deleteTask(id: string) {
   const task = loadTask(id);
-  if (task.status === 'active' || task.currentExecutionId) {
+  if (ACTIVE_TASK_STATUSES.includes(task.status) || task.currentExecutionId) {
     throw new AppError(409, 'task has an active execution', 'task_active');
   }
+  dismissTaskInterventions(task.id);
   db.delete(t.tasks).where(eq(t.tasks.id, task.id)).run();
   const project = db.select().from(t.projects).where(eq(t.projects.id, task.projectId)).get();
   if (project?.currentTaskId === task.id) {
     db.update(t.projects).set({
+      ...(project.state === 'blocked' ? { state: 'idle' as const } : {}),
       currentTaskId: null,
       currentExecutionId: null,
       updatedAt: new Date(),
@@ -245,6 +278,7 @@ export function updateTask(id: string, value: unknown) {
 
 export function retryTask(id: string) {
   const task = loadTask(id);
+  assertNotRunning(task);
   const { review: _review, error: _error, ...meta } = task.meta;
   db.update(t.tasks).set({
     status: 'pending',
@@ -266,12 +300,16 @@ export function retryTask(id: string) {
       updatedAt: new Date(),
     }).where(eq(t.projects.id, project.id)).run();
   }
-  kick();
+  // wakeAfterProjectChange also un-finishes a finished lane, so a retried
+  // task on a finished project actually runs instead of sitting pending.
+  wakeAfterProjectChange(task.projectId);
   return loadTask(task.id);
 }
 
 export function skipTask(id: string) {
   const task = loadTask(id);
+  assertNotRunning(task);
+  dismissTaskInterventions(task.id);
   db.update(t.tasks).set({
     status: 'skipped',
     currentExecutionId: null,
@@ -286,7 +324,7 @@ export function skipTask(id: string) {
       updatedAt: new Date(),
     }).where(eq(t.projects.id, project.id)).run();
   }
-  kick();
+  wakeAfterProjectChange(task.projectId);
   return loadTask(task.id);
 }
 

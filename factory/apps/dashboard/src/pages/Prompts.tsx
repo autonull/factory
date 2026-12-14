@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { MaintenanceJob, Model, Project, Snapshot } from '@factory/shared';
 import { useAction, useRequest } from '../hooks';
 import { call } from '../realtime';
@@ -104,14 +104,18 @@ function JobEditor({
             <input
               type="number"
               min={1}
-              value={values.cooldownMinutes}
-              onChange={(e) => set({ cooldownMinutes: Math.max(1, Number(e.target.value) || 1) })}
+              value={Number.isNaN(values.cooldownMinutes) ? '' : values.cooldownMinutes}
+              onChange={(e) => set({ cooldownMinutes: Number(e.target.value) })}
+              onBlur={(e) => {
+                const value = Number(e.target.value);
+                if (!Number.isInteger(value) || value < 1) set({ cooldownMinutes: 1440 });
+              }}
             />
           </label>
         ) : null}
       </div>
       <div className="row">
-        <button type="submit" className="primary" disabled={busy}>{submitLabel}</button>
+        <button type="submit" className="primary" disabled={busy || Number.isNaN(values.cooldownMinutes)}>{submitLabel}</button>
         <button type="button" disabled={busy} onClick={onCancel}>Cancel</button>
       </div>
     </form>
@@ -132,7 +136,8 @@ function PromptJobs({
   const [runRepeat, setRunRepeat] = useState(1);
   const [creating, setCreating] = useState(false);
   const [editingId, setEditingId] = useState<string>();
-  const [preview, setPreview] = useState<{ title: string; text: string; unknown: string[] }>();
+  const [preview, setPreview] = useState<{ jobId: string; title: string; text: string; unknown: string[] }>();
+  const [notice, setNotice] = useState('');
 
   const modelName = (job: MaintenanceJob) => {
     const modelId = typeof job.meta.modelId === 'string' ? job.meta.modelId : null;
@@ -144,7 +149,14 @@ function PromptJobs({
       id: job.id,
       ...(runPlan.trim() ? { planPath: runPlan.trim() } : {}),
       repeat: runRepeat,
-    }));
+    })).then((ok) => {
+      if (ok) {
+        setNotice(
+          `Queued “${job.name}”${runRepeat > 1 ? ` ×${runRepeat}` : ''}`
+          + `${runPlan.trim() ? ` with plan ${runPlan.trim()}` : ''} in ${project.name}.`,
+        );
+      }
+    });
   };
 
   const showPreview = async (job: MaintenanceJob) => {
@@ -156,9 +168,10 @@ function PromptJobs({
         maintenanceJobId: job.id,
         ...(runPlan.trim() ? { planPath: runPlan.trim() } : {}),
       });
-      setPreview({ title: job.name, text: result.prompt, unknown: result.unknown });
+      setPreview({ jobId: job.id, title: job.name, text: result.prompt, unknown: result.unknown });
     } catch (failure) {
       setPreview({
+        jobId: job.id,
         title: job.name,
         text: `Preview failed: ${failure instanceof Error ? failure.message : String(failure)}`,
         unknown: [],
@@ -211,7 +224,13 @@ function PromptJobs({
             />
           </label>
         </div>
-        {action.error ? <div className="error small">{action.error}</div> : null}
+        {action.error ? <div className="error small" role="alert">{action.error}</div> : null}
+        {notice ? (
+          <p className="small" role="status">
+            {notice}{' '}
+            <a href={`#/projects/${project.id}`}>Open the lane to watch</a>
+          </p>
+        ) : null}
       </section>
 
       {creating ? (
@@ -243,7 +262,6 @@ function PromptJobs({
               <div className="row">
                 <h3>{job.name}</h3>
                 <Badge value={job.enabled ? (job.schedule === 'on_idle' ? 'when idle' : 'manual') : 'paused'} />
-                {!job.enabled ? <Badge value="error" /> : null}
               </div>
               <span className="small muted">{modelName(job)}</span>
             </div>
@@ -293,36 +311,52 @@ function PromptJobs({
                 </button>
               </div>
             )}
+            {preview && preview.jobId === job.id ? (
+              <div className="job-preview">
+                <div className="spread">
+                  <h4 style={{ margin: '0.5rem 0' }}>Preview — {preview.title}</h4>
+                  <button onClick={() => setPreview(undefined)}>Close</button>
+                </div>
+                {preview.unknown.length > 0 ? (
+                  <p className="error small">
+                    Unknown variables render blank: {preview.unknown.map((name) => `{{${name}}}`).join(', ')}
+                  </p>
+                ) : null}
+                <pre className="output">{preview.text}</pre>
+              </div>
+            ) : null}
           </article>
         ))
       )}
 
-      {preview ? (
-        <section className="panel">
-          <div className="spread">
-            <h2 style={{ margin: 0 }}>Preview — {preview.title}</h2>
-            <button onClick={() => setPreview(undefined)}>Close</button>
-          </div>
-          {preview.unknown.length > 0 ? (
-            <p className="error small">
-              Unknown variables render blank: {preview.unknown.map((name) => `{{${name}}}`).join(', ')}
-            </p>
-          ) : null}
-          <pre className="output">{preview.text}</pre>
-        </section>
-      ) : null}
     </div>
   );
 }
 
 
-export function PromptsPage({ snapshot }: { snapshot: Snapshot }) {
-  const [projectId, setProjectId] = useState('');
+export function PromptsPage({
+  snapshot,
+  initialProjectId,
+}: {
+  snapshot: Snapshot;
+  initialProjectId?: string;
+}) {
+  const [projectId, setProjectId] = useState(initialProjectId ?? '');
   const action = useAction();
   const [preview, setPreview] = useState<{ title: string; text: string; unknown: string[] }>();
+  const previewSeq = useRef(0);
   const builtins = useRequest<BuiltInTemplate[]>('promptJobs.builtins', {});
   const project = snapshot.projects.find((candidate) => candidate.id === projectId)
     ?? snapshot.projects[0];
+
+  // A preview rendered for project A must not linger under project B;
+  // the sequence guard also drops preview responses that land after a
+  // switch (rapid project hopping raced setPreview).
+  const resolvedProjectId = project?.id;
+  useEffect(() => {
+    previewSeq.current += 1;
+    setPreview(undefined);
+  }, [resolvedProjectId]);
 
   if (snapshot.projects.length === 0) {
     return <div className="empty">No projects yet. Register one from the Overview flow first.</div>;
@@ -344,19 +378,24 @@ export function PromptsPage({ snapshot }: { snapshot: Snapshot }) {
     }));
   };
   const showPreview = async (template: BuiltInTemplate) => {
+    const seq = (previewSeq.current += 1);
     try {
       const result = await call<{ prompt: string; unknown: string[] }>('prompt.preview', {
         projectId: project.id,
         template: 'maintenance',
         prompt: template.prompt,
       });
-      setPreview({ title: template.name, text: result.prompt, unknown: result.unknown });
+      if (seq === previewSeq.current) {
+        setPreview({ title: template.name, text: result.prompt, unknown: result.unknown });
+      }
     } catch (failure) {
-      setPreview({
-        title: template.name,
-        text: `Preview failed: ${failure instanceof Error ? failure.message : String(failure)}`,
-        unknown: [],
-      });
+      if (seq === previewSeq.current) {
+        setPreview({
+          title: template.name,
+          text: `Preview failed: ${failure instanceof Error ? failure.message : String(failure)}`,
+          unknown: [],
+        });
+      }
     }
   };
 
@@ -372,7 +411,16 @@ export function PromptsPage({ snapshot }: { snapshot: Snapshot }) {
         <div className="row head-controls">
           <label>
             Project
-            <select value={project.id} onChange={(event) => setProjectId(event.target.value)}>
+            <select
+              value={project.id}
+              aria-label="Project"
+              onChange={(event) => {
+                setProjectId(event.target.value);
+                window.history.replaceState(
+                  {}, '', `#/prompts?project=${encodeURIComponent(event.target.value)}`,
+                );
+              }}
+            >
               {snapshot.projects.map((candidate) => (
                 <option key={candidate.id} value={candidate.id}>{candidate.name}</option>
               ))}
@@ -386,14 +434,14 @@ export function PromptsPage({ snapshot }: { snapshot: Snapshot }) {
           </button>
         </div>
       </header>
-      {action.error ? <div className="error small">{action.error}</div> : null}
+      {action.error ? <div className="error small" role="alert">{action.error}</div> : null}
 
       <section className="panel">
         <div className="spread">
           <h2 style={{ margin: 0 }}>Built-in templates</h2>
           <span className="muted small">From your terminal prompts — add one, then run it from the lane composer.</span>
         </div>
-        {builtins.error ? <div className="error small">{builtins.error}</div> : null}
+        {builtins.error ? <div className="error small" role="alert">{builtins.error}</div> : null}
         {builtins.data ? (
           <div className="template-grid">
             {builtins.data.map((template) => {

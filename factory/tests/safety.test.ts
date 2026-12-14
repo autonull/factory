@@ -12,6 +12,10 @@ describe('git shim', () => {
     const { isBlockedGitArgs } = await import('../apps/backend/src/git/shim');
     expect(isBlockedGitArgs(['push'])).toBe(true);
     expect(isBlockedGitArgs(['-C', '/repo', 'push', 'origin', 'main'])).toBe(true);
+    // Global options with separate values must not hide the command.
+    expect(isBlockedGitArgs(['--namespace', 'x', 'push', 'origin', 'main'])).toBe(true);
+    expect(isBlockedGitArgs(['--super-prefix', 'x', 'reset', '--hard'])).toBe(true);
+    expect(isBlockedGitArgs(['--git-dir', '/r/.git', 'push'])).toBe(true);
     expect(isBlockedGitArgs(['reset', '--hard'])).toBe(true);
     expect(isBlockedGitArgs(['clean', '-fd'])).toBe(true);
     expect(isBlockedGitArgs(['rebase', 'main'])).toBe(true);

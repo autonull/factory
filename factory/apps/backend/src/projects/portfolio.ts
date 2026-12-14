@@ -1,8 +1,8 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { factoryRoot } from '../config';
-import { isRepoRoot } from '../git/ops';
-import { registerProject } from './service';
+import { canonicalPath, isRepoRoot } from '../git/ops';
+import { registerProject, unregisteredRepoPaths } from './service';
 
 interface PortfolioEntry {
   id?: string;
@@ -49,6 +49,10 @@ export function syncPortfolioProjects(
 
     const local = resolve(repos, slug);
     const repoPath = existsSync(local) ? local : data.repo;
+    if (repoPath && unregisteredRepoPaths().has(canonicalPath(repoPath))) {
+      result.skipped.push(`${slug}: unregistered by operator`);
+      continue;
+    }
     if (!repoPath || !existsSync(repoPath) || !isRepoRoot(repoPath)) {
       result.skipped.push(`${slug}: no git repository root`);
       continue;

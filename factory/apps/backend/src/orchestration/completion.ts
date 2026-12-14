@@ -1,25 +1,46 @@
-import { existsSync, readFileSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
 import type { CompletionResult, Task } from '@factory/shared';
+import { isFile, readHead } from '../files';
 
-const MARKER = /<!--\s*factory:status:\s*complete\s*-->|factory:\s*status:\s*complete|\*\*DONE\*\*/i;
+// TODO files beyond this size are scanned head-only: a marker past the
+// cap cannot complete the task (it burns continuations, then blocks —
+// never a false complete), but an agent-grown giant file cannot OOM us.
+const MAX_SCAN_BYTES = 2_000_000;
+
+// A completion marker only counts on its own line, outside fenced code
+// blocks and blockquotes — TODOs that quote the completion instructions
+// must not complete themselves.
+const MARKER_LINE = /^\s*(<!--\s*factory:status:\s*complete\s*-->|factory:\s*status:\s*complete|\*\*DONE\*\*)/i;
 const CHECKBOX = /^\s*[-*]\s+\[( |x|X)\]\s+/;
+
+function contentLines(content: string): string[] {
+  const lines: string[] = [];
+  let inFence = false;
+  for (const line of content.split(/\r?\n/)) {
+    if (/^\s*(```|~~~)/.test(line)) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence || /^\s*>/.test(line)) continue;
+    lines.push(line);
+  }
+  return lines;
+}
 
 export function detectCompletion(repoPath: string, task: Task): CompletionResult {
   const fullPath = isAbsolute(task.path) ? task.path : resolve(repoPath, task.path);
-  if (!existsSync(fullPath)) {
+  if (!isFile(fullPath)) {
     return { complete: false, signal: 'none', summary: 'todo missing' };
   }
 
-  const content = readFileSync(fullPath, 'utf8');
-  const lines = content.split(/\r?\n/);
+  const lines = contentLines(readHead(fullPath, MAX_SCAN_BYTES) ?? '');
   const summary = lines
-    .map((line) => line.replace(MARKER, '').trim())
+    .map((line) => line.replace(MARKER_LINE, '').trim())
     .filter(Boolean)
     .at(-1)
     ?.slice(0, 500) ?? '';
 
-  if (MARKER.test(content)) {
+  if (lines.some((line) => MARKER_LINE.test(line))) {
     return { complete: true, signal: 'marker', summary };
   }
 

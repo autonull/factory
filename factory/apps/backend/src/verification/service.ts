@@ -6,7 +6,7 @@ import type {
 import { db } from '../db/client';
 import * as t from '../db/schema';
 import { env } from '../config';
-import { loadProject, patchTaskMeta } from '../db/queries';
+import { findActiveExecution, loadProject, patchTaskMeta } from '../db/queries';
 import { AppError } from '../errors';
 import { eventLog } from '../events/log';
 import { changedFiles, headSha } from '../git/ops';
@@ -16,6 +16,27 @@ import { runSuites } from './runner';
 
 const REUSABLE: VerificationStatus[] = ['passed', 'failed', 'partial'];
 
+// Live runs by id so pause/stop/delete can abort suites instead of
+// letting them overlap a fresh agent execution in the same worktree.
+const activeRuns = new Map<string, AbortController>();
+
+export function abortVerificationForProject(projectId: string): void {
+  const running = db.select({ id: t.verificationRuns.id }).from(t.verificationRuns)
+    .where(and(
+      eq(t.verificationRuns.projectId, projectId),
+      eq(t.verificationRuns.status, 'running'),
+    ))
+    .all();
+  for (const run of running) activeRuns.get(run.id)?.abort('aborted by operator');
+}
+
+function configExtra(project: Project): string {
+  return JSON.stringify({
+    env: Object.fromEntries(Object.entries(project.config.env).toSorted()),
+    requiredSuites: [...project.config.verificationRequiredSuites].toSorted(),
+  });
+}
+
 export interface BeginVerificationResult {
   run: VerificationRun;
   reused: boolean;
@@ -24,7 +45,11 @@ export interface BeginVerificationResult {
 
 function suitesFor(project: Project): Suite[] {
   const detected = project.meta.detected as { suites?: Suite[] } | undefined;
-  return Array.isArray(detected?.suites) ? detected.suites : [];
+  if (!Array.isArray(detected?.suites)) return [];
+  const timeoutMs = project.config.verificationTimeoutMs;
+  return detected.suites.map((suite) => (
+    timeoutMs && timeoutMs > 0 ? { ...suite, timeoutMs } : suite
+  ));
 }
 
 function findReusable(projectId: string, hash: string) {
@@ -87,9 +112,33 @@ export function beginVerification(
   const project = loadProject(projectId);
   if (!project) throw new AppError(404, 'project not found', 'not_found');
 
+  // Manual runs race agent edits in the same worktree; the gate path
+  // (trigger 'gate') only runs with no active execution by construction.
+  if (trigger === 'manual' && findActiveExecution(projectId)) {
+    throw new AppError(
+      409,
+      'an execution is active in this project — wait for it to finish before running verification manually',
+      'execution_active',
+    );
+  }
+
   const suites = suitesFor(project);
+
+  // Never run two suite sets concurrently in one worktree: a manual run
+  // while the gate is running returns the in-flight run (unless forced).
+  if (!force) {
+    const running = db.select().from(t.verificationRuns)
+      .where(and(
+        eq(t.verificationRuns.projectId, project.id),
+        eq(t.verificationRuns.status, 'running'),
+      ))
+      .orderBy(desc(t.verificationRuns.startedAt))
+      .get() as VerificationRun | undefined;
+    if (running) return { run: running, reused: false, suites };
+  }
+
   const baseSha = headSha(project.repoPath);
-  const hash = inputHash(project.repoPath, suites, baseSha);
+  const hash = inputHash(project.repoPath, suites, baseSha, configExtra(project));
 
   if (!force) {
     const reused = findReusable(project.id, hash);
@@ -148,14 +197,47 @@ export function beginVerification(
     payload: { runId: id, trigger, suites: suites.map((suite) => suite.name) },
   });
 
-  void runSuites(project.repoPath, suites, project.config.env)
-    .then((result) => finish(id, result.status, result.summary))
+  const controller = new AbortController();
+  activeRuns.set(id, controller);
+  void runSuites(project.repoPath, suites, project.config.env, controller.signal)
+    .then((result) => {
+      // Rehash at finish: edits (or commits) during the run invalidate
+      // the result — a passed gate must never commit untested content.
+      let status = result.status;
+      let summary = result.summary;
+      if (controller.signal.aborted) {
+        status = 'error';
+        summary = { ...summary, note: summary.note ?? 'aborted' };
+      } else if (status !== 'error') {
+        try {
+          const current = loadProject(projectId);
+          const now = current
+            ? inputHash(current.repoPath, suites, baseSha, configExtra(current))
+            : null;
+          if (now !== hash) {
+            status = 'error';
+            summary = {
+              ...summary,
+              note: 'work tree changed during verification — result discarded',
+            };
+          }
+        } catch (error) {
+          status = 'error';
+          summary = {
+            ...summary,
+            note: `verification recheck failed: ${error instanceof Error ? error.message : String(error)}`,
+          };
+        }
+      }
+      finish(id, status, summary);
+    })
     .catch((error: Error) => finish(
       id,
       'error',
       { v: 1, suites: [], note: error.message },
       error.message,
-    ));
+    ))
+    .finally(() => activeRuns.delete(id));
 
   return { run: row, reused: false, suites };
 }

@@ -19,7 +19,7 @@ export function isBlockedGitArgs(args: string[]): boolean {
   let index = 0;
   while (index < args.length) {
     const value = args[index]!;
-    if (['-C', '-c', '--git-dir', '--work-tree'].includes(value)) {
+    if (['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--super-prefix'].includes(value)) {
       index += 2;
       continue;
     }
@@ -52,7 +52,7 @@ const args = process.argv.slice(2);
 let i = 0;
 while (i < args.length) {
   const value = args[i];
-  if (['-C', '-c', '--git-dir', '--work-tree'].includes(value)) { i += 2; continue; }
+  if (['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--super-prefix'].includes(value)) { i += 2; continue; }
   if (value.startsWith('-')) { i += 1; continue; }
   break;
 }

@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import type { Suite, VerificationStatus, VerificationSummary } from '@factory/shared';
+import { childEnv } from '../executions/adapter';
 
 const OUTPUT_LIMIT = 200_000;
 const CONCURRENCY = 2;
@@ -29,23 +30,36 @@ function counts(output: string): { passed: number; failed: number; skipped: numb
   };
 }
 
-function runSuite(repoPath: string, suite: Suite, env: Record<string, string>): Promise<SuiteResult> {
+function runSuite(
+  repoPath: string,
+  suite: Suite,
+  env: Record<string, string>,
+  signal?: AbortSignal,
+): Promise<SuiteResult> {
   return new Promise((resolve) => {
     const startedAt = Date.now();
     let output = '';
     let settled = false;
     let timedOut = false;
+    let aborted = false;
     let spawnError: string | undefined;
+    let hardTimer: NodeJS.Timeout | undefined;
 
     const finish = (exitCode: number | null) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      if (hardTimer) clearTimeout(hardTimer);
+      signal?.removeEventListener('abort', onAbort);
       const durationMs = Date.now() - startedAt;
       const parsed = counts(output);
       const observed = parsed.passed + parsed.failed + parsed.skipped;
       if (spawnError) {
         resolve({ suite, status: 'error', ...parsed, durationMs, error: spawnError });
+        return;
+      }
+      if (aborted) {
+        resolve({ suite, status: 'error', ...parsed, durationMs, error: 'aborted' });
         return;
       }
       if (timedOut) {
@@ -78,30 +92,55 @@ function runSuite(repoPath: string, suite: Suite, env: Record<string, string>): 
       });
     };
 
+    // Suites run agent-authored code (the agent can edit package.json
+    // scripts): use the adapter's allowlisted env, never the factory's own
+    // process env (FACTORY_TOKEN and friends stay out of test processes).
+    // Per-project config.env is the sanctioned extra channel.
     const child = spawn(suite.command, suite.args, {
       cwd: repoPath,
-      env: { ...process.env, ...env },
+      env: childEnv(env),
       stdio: ['ignore', 'pipe', 'pipe'],
       detached: process.platform !== 'win32',
     });
 
+    const killGroup = (sig: NodeJS.Signals) => {
+      try {
+        if (child.pid) process.kill(-child.pid, sig);
+        else child.kill(sig);
+      } catch {
+        child.kill(sig);
+      }
+    };
+    // A daemonized grandchild (setsid) can inherit the stdout pipe and
+    // keep `close` from ever firing after the suite itself is dead.
+    // Hard-finish shortly after SIGKILL so the lane can never wedge in
+    // `verifying` forever.
+    const armHardFinish = () => {
+      // Armed at SIGTERM time: SIGKILL follows at +5s, and this fires at
+      // +6.5s if `close` still has not arrived (surviving grandchild
+      // holding the pipe). A normal close clears it via finish().
+      hardTimer = setTimeout(() => {
+        child.stdout?.destroy();
+        child.stderr?.destroy();
+        finish(null);
+      }, 6_500);
+      hardTimer.unref();
+    };
+    const onAbort = () => {
+      aborted = true;
+      killGroup('SIGTERM');
+      armHardFinish();
+      setTimeout(() => { killGroup('SIGKILL'); }, 5_000).unref();
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+    if (signal?.aborted) onAbort();
+
     const timer = setTimeout(() => {
       timedOut = true;
-      try {
-        if (child.pid) process.kill(-child.pid, 'SIGTERM');
-        else child.kill('SIGTERM');
-      } catch {
-        child.kill('SIGTERM');
-      }
-      setTimeout(() => {
-        try {
-          if (child.pid) process.kill(-child.pid, 'SIGKILL');
-          else child.kill('SIGKILL');
-        } catch {
-          child.kill('SIGKILL');
-        }
-      }, 5_000).unref();
-    }, suite.timeoutMs);
+      killGroup('SIGTERM');
+      armHardFinish();
+      setTimeout(() => { killGroup('SIGKILL'); }, 5_000).unref();
+    }, Math.min(Math.max(suite.timeoutMs, 1), 2_147_483_647));
 
     child.stdout?.on('data', (buffer: Buffer) => {
       output = `${output}${buffer.toString()}`.slice(-OUTPUT_LIMIT);
@@ -139,6 +178,7 @@ export async function runSuites(
   repoPath: string,
   suites: Suite[],
   env: Record<string, string>,
+  signal?: AbortSignal,
 ): Promise<{ status: VerificationStatus; summary: VerificationSummary }> {
   if (suites.length === 0) {
     return {
@@ -147,7 +187,7 @@ export async function runSuites(
     };
   }
 
-  const results = await pool(suites, CONCURRENCY, (suite) => runSuite(repoPath, suite, env));
+  const results = await pool(suites, CONCURRENCY, (suite) => runSuite(repoPath, suite, env, signal));
   const errors = results.filter((result) => result.status === 'error').length;
   const failed = results.some((result) => result.status === 'failed') ? 1 : 0;
   let status: VerificationStatus;

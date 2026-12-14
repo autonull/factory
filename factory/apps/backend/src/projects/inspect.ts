@@ -1,8 +1,8 @@
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { isAbsolute, relative, resolve } from 'node:path';
 import type { ProjectConfig, Suite } from '@factory/shared';
 import { AppError } from '../errors';
-import { isRepoRoot, remoteDefaultBranch, remoteUrl } from '../git/ops';
+import { isRepoRoot, remoteDefaultBranch, remoteUrl, repoRoot } from '../git/ops';
 
 export interface InspectedProject {
   language: string | null;
@@ -133,8 +133,22 @@ export function inspectProject(repoPathInput: string, config: ProjectConfig): In
     throw new AppError(400, 'repoPath must be absolute', 'invalid_repo_path');
   }
   const repoPath = resolve(repoPathInput);
-  if (!existsSync(repoPath) || !isRepoRoot(repoPath)) {
-    throw new AppError(400, 'repoPath must be a git repository root', 'not_git_repository');
+  if (!existsSync(repoPath)) {
+    throw new AppError(400, `repoPath does not exist: ${repoPathInput}`, 'repo_not_found');
+  }
+  if (!statSync(repoPath).isDirectory()) {
+    throw new AppError(400, `repoPath is not a directory: ${repoPathInput}`, 'not_a_directory');
+  }
+  if (!isRepoRoot(repoPath)) {
+    const root = repoRoot(repoPath);
+    if (root) {
+      throw new AppError(
+        400,
+        `repoPath is inside the repository rooted at ${root} — register the root instead`,
+        'not_git_repository',
+      );
+    }
+    throw new AppError(400, `repoPath is not a git repository: ${repoPathInput}`, 'not_git_repository');
   }
 
   const pkg = readJson(resolve(repoPath, 'package.json'));

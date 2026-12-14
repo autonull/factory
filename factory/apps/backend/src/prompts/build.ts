@@ -1,4 +1,3 @@
-import { existsSync, readFileSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -10,6 +9,7 @@ import { currentBranch, recentLog, statusPorcelain } from '../git/ops';
 import { render } from './render';
 import { AppError } from '../errors';
 import { parse } from '../validation';
+import { isFile, readHead } from '../files';
 
 export interface PromptContext {
   project: Project;
@@ -127,8 +127,8 @@ export function promptVars({
   template: ExecTemplate;
 }): Record<string, string> {
   const taskPath = task ? (isAbsolute(task.path) ? task.path : resolve(project.repoPath, task.path)) : '';
-  const content = taskPath && existsSync(taskPath)
-    ? readFileSync(taskPath, 'utf8').slice(0, 100_000)
+  const content = taskPath && isFile(taskPath)
+    ? readHead(taskPath, 100_000) ?? ''
     : '';
   const maintenance = task?.maintenanceJobId
     ? db.select().from(t.maintenanceJobs)

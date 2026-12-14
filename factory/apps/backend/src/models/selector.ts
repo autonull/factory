@@ -1,16 +1,50 @@
-import { and, asc, eq, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import type { Project } from '@factory/shared';
 import { db } from '../db/client';
 import * as t from '../db/schema';
+import { eventLog } from '../events/log';
 import { classifyError } from './classify';
 
 export interface Selection {
   modelId: string;
   providerId: string;
+  identifier: string;
+}
+
+/** Cooldowns are temporary: expired ones (and legacy permanent-looking
+ * 'unavailable' rows whose cooldown has passed) become selectable again. */
+function sweepExpiredCooldowns() {
+  const now = new Date();
+  db.update(t.models)
+    .set({ availability: 'available', cooldownUntil: null, updatedAt: now })
+    .where(and(
+      inArray(t.models.availability, ['cooldown', 'unavailable']),
+      lt(t.models.cooldownUntil, now),
+    ))
+    .run();
+  const downProviders = db.select({ id: t.providers.id }).from(t.providers)
+    .where(eq(t.providers.health, 'down'))
+    .all();
+  for (const provider of downProviders) {
+    const stillCooling = db.select({ id: t.models.id }).from(t.models)
+      .where(and(
+        eq(t.models.providerId, provider.id),
+        inArray(t.models.availability, ['cooldown', 'unavailable']),
+        gt(t.models.cooldownUntil, now),
+      ))
+      .get();
+    if (!stillCooling) {
+      db.update(t.providers)
+        .set({ health: 'healthy', updatedAt: now })
+        .where(eq(t.providers.id, provider.id))
+        .run();
+    }
+  }
 }
 
 export const selector = {
   select(project: Project, preferredModelId?: string | null): Selection | null {
+    sweepExpiredCooldowns();
     const rows = db.select({ model: t.models, provider: t.providers })
       .from(t.models)
       .innerJoin(t.providers, eq(t.models.providerId, t.providers.id))
@@ -24,7 +58,16 @@ export const selector = {
       .orderBy(asc(t.models.priority))
       .all();
 
-    const ordered = rows.toSorted((left, right) => left.model.priority - right.model.priority);
+    const preferences = project.config.modelPreferences ?? [];
+    const preferenceRank = (identifier: string) => {
+      const index = preferences.indexOf(identifier);
+      return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+    };
+    const ordered = rows.toSorted((left, right) => {
+      const byPreference = preferenceRank(left.model.identifier)
+        - preferenceRank(right.model.identifier);
+      return byPreference !== 0 ? byPreference : left.model.priority - right.model.priority;
+    });
     if (preferredModelId) {
       const index = ordered.findIndex((row) => row.model.id === preferredModelId);
       if (index > 0) {
@@ -45,7 +88,9 @@ export const selector = {
         ))
         .returning({ id: t.providers.id })
         .all();
-      if (reserved.length === 1) return { modelId: model.id, providerId: provider.id };
+      if (reserved.length === 1) {
+        return { modelId: model.id, providerId: provider.id, identifier: model.identifier };
+      }
     }
     return null;
   },
@@ -82,12 +127,15 @@ export const selector = {
   reportFailure(modelId: string, error: string) {
     const kind = classifyError(error);
     if (kind === 'coding') return;
+    // Every infrastructure failure is a timed cooldown, never a permanent
+    // disable: sweepExpiredCooldowns() restores the model when it passes.
     const cooldownMs = kind === 'rate_limit' ? 5 * 60_000
       : kind === 'network' ? 2 * 60_000 : 10 * 60_000;
+    const cooldownUntil = new Date(Date.now() + cooldownMs);
     db.update(t.models)
       .set({
-        availability: kind === 'rate_limit' || kind === 'network' ? 'degraded' : 'unavailable',
-        cooldownUntil: new Date(Date.now() + cooldownMs),
+        availability: 'cooldown',
+        cooldownUntil,
         meta: sql`json_set(coalesce(${t.models.meta}, '{}'), '$.lastFailure', ${
           new Date().toISOString()
         })` as never,
@@ -104,6 +152,38 @@ export const selector = {
         .where(eq(t.providers.id, model.providerId))
         .run();
     }
+    eventLog.append({
+      type: 'model.status.changed',
+      level: 'warn',
+      payload: {
+        modelId,
+        kind,
+        availability: 'cooldown',
+        cooldownUntil: cooldownUntil.toISOString(),
+      },
+    });
+  },
+
+  reportSuccess(modelId: string) {
+    const model = db.select().from(t.models).where(eq(t.models.id, modelId)).get();
+    if (!model) return;
+    if (model.availability !== 'available' || model.cooldownUntil) {
+      db.update(t.models)
+        .set({
+          availability: 'available',
+          cooldownUntil: null,
+          meta: sql`json_set(coalesce(${t.models.meta}, '{}'), '$.lastSuccess', ${
+            new Date().toISOString()
+          })` as never,
+          updatedAt: new Date(),
+        })
+        .where(eq(t.models.id, modelId))
+        .run();
+    }
+    db.update(t.providers)
+      .set({ health: 'healthy', updatedAt: new Date() })
+      .where(and(eq(t.providers.id, model.providerId), eq(t.providers.health, 'down')))
+      .run();
   },
 
   recomputeConcurrency() {

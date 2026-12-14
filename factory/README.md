@@ -2,18 +2,48 @@
 
 Autonomous TODO execution loop for git repositories. One Node process, SQLite WAL, Fastify static hosting, React dashboard, and a WebSocket-only control plane.
 
+## Prerequisites
+
+- Node.js 22+ (tested on 26) and pnpm 10.33 (`corepack enable` provides it).
+- Git, with a commit identity configured if you use the `factory_managed` commit policy.
+- OpenCode installed and signed in to at least one provider **as the same OS user /
+  HOME the server runs as** (the server passes its allowlisted environment through;
+  provider auth lives in OpenCode's own store, never in factory config).
+
 ## Quick start
+
+Prove the loop on disposable data first — a scratch repo + database, fake agent,
+no model calls, nothing real touched:
 
 ```bash
 cd factory
 pnpm install
+pnpm factory:toy        # step 1: disposable end-to-end smoke (see below)
 cp .env.example .env
-pnpm factory          # builds the dashboard, migrates, recovers, serves
 ```
 
-Open `http://<host>:8091`. At startup the factory registers every active project in `../projects/` (skip `maturity: archived`) and resolves its `repos/<slug>` work tree. Registration is automatic; there is no registration form.
+Set a token, then start (the bind is loopback-only by default):
 
-The queue starts **empty**. Open a project, pick a detected TODO file, or use **Add all** to queue every candidate. The system also starts **paused**; review Preflight, then resume deliberately. See `SECURITY.md` before unattended runs.
+```bash
+FACTORY_TOKEN=$(openssl rand -hex 32)   # write it into .env
+pnpm factory          # builds the dashboard, migrates, recovers, serves
+# first visit, with the token from .env appended:
+#   http://localhost:8091/?token=<token>   (stored in localStorage)
+```
+
+For LAN access, set `HOST=0.0.0.0` **and** a `FACTORY_TOKEN` in `.env`, restart,
+and open `http://<host>:8091/?token=<token>` once. Tokenless non-loopback binds
+fail the critical auth preflight check. Portfolio auto-sync registers every active
+project in `../projects/`; for a first pilot set `DISABLE_PORTFOLIO_SYNC=true`,
+register just the smallest repo via **＋ Register a repository** on Overview
+(paths may use `~/…` or be relative to the workspace root), then open its lane
+and click **▶ Summarize status**.
+
+The queue starts **empty**. Open a project, pick a detected TODO file, or use
+**Add all N** in the Queue panel to queue every candidate. The system also starts
+**paused**; review Preflight (Re-run button on Overview), then resume deliberately —
+from the lane's paused banner, Overview, or the sidebar. See `SECURITY.md` before
+unattended runs.
 
 ## Control plane
 
@@ -65,7 +95,7 @@ At startup the factory scans `../projects/*/data.json`:
 - A valid git work tree is registered; `TODO*.md` files are recorded as candidates, not queued.
 - The queue is empty until a task is added manually from the project Queue tab.
 
-Current portfolio: Computronium, Notention, SeNARS, SpaceGraphJS, Sumonix, TrikeShed. `opencode-spacegraph` is archived and skipped. The dashboard no longer has a registration form; `project.register` remains a WS method for tooling.
+Current portfolio: Computronium, Notention, SeNARS, SpaceGraphJS, Sumonix, TrikeShed. `opencode-spacegraph` is archived and skipped (startup logs every skipped project with its reason). Unregistering a project in Settings tombstones its path, so auto-sync will not resurrect it; the Overview registration form (or `project.register`) revives it explicitly. Any other repository can be registered from that form — registration never touches the repo beyond reading git state.
 
 ## Models
 
@@ -77,22 +107,33 @@ The Models page defines providers and the model queue:
 - Move a model up or down to change its priority.
 - Add a model to the selected provider.
 - Remove a model.
-- Disabled, cooling-down, unavailable, and down-provider models are skipped.
+- Disabled models are skipped; infrastructure failures (auth, rate limit, provider
+  outage, network) put the model on a timed cooldown and fail over to the next
+  model — cooldowns expire and a successful run restores availability and provider
+  health. Coding errors never penalize the model. Seeded `FACTORY_MODELS` are
+  inserted only into an empty catalog, so deletions are permanent.
 
 ## Commands
 
 ```bash
 pnpm factory              # dashboard build + backend
-pnpm factory:server       # backend only
-pnpm factory:dev          # backend watch
+pnpm factory:toy          # disposable end-to-end smoke (fake agent)
+pnpm factory:server       # backend only (needs a prior dashboard build)
+pnpm factory:dev          # backend watch (needs a prior dashboard build)
 pnpm factory:test         # unit + integration tests
 pnpm factory:soak         # wall-clock soak run
 pnpm factory:egress       # host-managed allowlisting proxy
 pnpm dashboard:build      # dashboard assets
-pnpm dashboard:dev        # Vite dev server on :5173
+pnpm dashboard:dev        # Vite dev server on :5173 (proxy needs VITE_BACKEND_PORT if PORT != 8091; run backend in another terminal)
 pnpm db:generate          # generate Drizzle migration
-pnpm db:migrate           # apply migrations
+pnpm db:migrate           # apply migrations manually (server auto-migrates; export DB_PATH in this shell and stop the server first)
 ```
+
+`factory:server`/`factory:dev` without a built dashboard serve a plain
+"Dashboard not built" page at `/` (the `/ws` control plane still works) — run
+`pnpm dashboard:build` or just use `pnpm factory`. Starting a second instance
+against the same database exits immediately with an instance-lock error instead
+of disturbing the running one's work.
 
 ## Soak run
 
@@ -116,21 +157,24 @@ The smoke creates a disposable git repo + database in a temp dir, starts the rea
 
 ## Environment
 
-See `.env.example`. Important values:
+See `.env.example`. Important values (changes require a restart; booleans accept
+`true/false/1/0/yes/no`):
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `HOST` | `0.0.0.0` | Bind address (dev: reachable on LAN) |
+| `HOST` | `127.0.0.1` | Bind address; `0.0.0.0` exposes the LAN and then requires `FACTORY_TOKEN` |
 | `PORT` | `8091` | HTTP/WS port |
+| `DISABLE_PORTFOLIO_SYNC` | `false` | `true` = first-run/pilot mode: register repos by hand only |
+| `LOG_LEVEL` | `info` | Server log level |
 | `DB_PATH` | `./data/factory.db` | SQLite database |
 | `BACKUP_DIR` | `./data/backups` | SQLite backup directory |
 | `BACKUP_KEEP` | `7` | Number of backups to keep |
 | `BACKUP_INTERVAL_HOURS` | `24` | Scheduled backup interval; `0` disables it |
 | `OPENCODE_BIN` | `opencode` | CLI executable |
 | `PROMPT_MODE` | `argv` | `argv` or `stdin` prompt delivery |
-| `FACTORY_MODELS` | `kilo/~deepseek/deepseek-v4-flash-latest` | Comma-separated seeded models |
+| `FACTORY_MODELS` | `kilo/~deepseek/deepseek-v4-flash-latest` | Seeded only when the model catalog is empty |
 | `FACTORY_MODEL_CONCURRENCY` | `1` | Provider slots for a newly seeded provider |
-| `FACTORY_TOKEN` | empty | Optional shared secret for `/ws`; empty disables auth |
+| `FACTORY_TOKEN` | empty | Shared secret for `/ws`; empty disables auth (loopback bind only) |
 | `REQUIRE_ISOLATION` | `false` | Fail preflight unless container, non-root, and non-open egress |
 | `FACTORY_CONTAINER` | `false` | Mark the process as containerized |
 | `FACTORY_EGRESS_POLICY` | `open` | `open`, `allowlist`, or `deny` |
@@ -142,6 +186,46 @@ See `.env.example`. Important values:
 | `LOG_RETENTION_DAYS` | `14` | Delete execution logs older than this |
 | `MAX_LOG_MB_PER_PROJECT` | `2048` | Per-project execution log size cap |
 | `MAX_LOG_MB_PER_EXECUTION` | `64` | Per-execution log size cap; appends a truncation marker |
+| `EVENT_RETENTION_DAYS` | `14` | Delete events older than this |
+| `MAX_EVENTS_PER_PROJECT` | `100000` | Per-project event cap |
+| `VERIFICATION_REUSE_DAYS` | `30` | How long identical-input verification results stay reusable |
+
+Script-only variables (shell environment, not `.env`): `TOY_MODEL`,
+`TOY_OPENCODE_BIN`, `TOY_KEEP=1`, `SOAK_MINUTES`, `SOAK_CHECK_SECONDS`,
+`SOAK_SUMMARY`, `FACTORY_EGRESS_PROXY_HOST`, `FACTORY_EGRESS_PROXY_PORT`.
+Sandbox variables (`FACTORY_ENGINE`, …) must be exported in the shell — see
+`sandbox/README.md`.
+
+## Stopping and restarting
+
+Press Ctrl-C once and wait (up to ~10s): active executions are stopped
+(SIGTERM escalating to SIGKILL), output flushed, the database closed, and the
+instance lock released. A second signal during shutdown is ignored with a
+log line. Avoid SIGKILL: the next start reconciles interrupted executions as
+`crashed`, resets their projects/tasks to idle/pending, waits for orphan
+agents to die, and resumes queued work — the in-flight task restarts from its
+last saved progress, never silently twice-concurrently.
+
+## Data and logs
+
+| What | Where |
+|------|-------|
+| SQLite database (+ `-wal`/`-shm`) | `DB_PATH` (default `factory/data/factory.db`) |
+| Per-execution agent logs | `factory/data/logs/<executionId>.log` (capped, pruned daily) |
+| Backups | `BACKUP_DIR` (default `factory/data/backups/`) |
+| Server logs | the terminal running `pnpm factory` (stdout only) |
+
+Never copy only `factory.db` while the server runs (WAL sidecars hold recent
+commits). Take a manual backup from Overview → Backups (the first automatic
+one lands after `BACKUP_INTERVAL_HOURS`). Manual restore: stop the server,
+copy a backup file over `DB_PATH`, delete any `DB_PATH-wal`/`-shm`, start.
+
+## Upgrade
+
+1. Stop the server (Ctrl-C).
+2. Overview → **Back up now** (before stopping, or copy `data/backups/`).
+3. `git pull`, `pnpm install`.
+4. `pnpm factory` — migrations apply automatically at startup.
 
 ## Architecture
 
@@ -182,7 +266,8 @@ Milestones A (walking skeleton), B (reliability), C (verification), D (review/ma
 - Operations: activity history and search with cursor paging, scheduled SQLite backups with retention, bulk task add, project unregister, provider management with health probes, log pruning with per-run caps, human commit approval, isolation preflight, egress allowlist proxy, wall-clock soak with invariant checks, graceful shutdown.
 - Shutdown aborts active executions, waits for them, then closes the database.
 - Dashboard: terminal-tab lanes — Overview lane cards; per-project lane is terminal-first (compact header with one-click quick prompts such as “▶ Summarize status”, dominant live terminal, composer input bar directly below it, and queue/commits/verification/tab-details/workflow-settings progressively disclosed in collapsed panels; proportional responsive layout (rem/em/vw/clamp CSS, no fixed-px) and reorderable lane panels via ⛶ Layout mode, saved per device; keyboard shortcuts `?` `/` `Alt+1-9` with help overlay, terminal wrap/elapsed controls, in-UI repository registration); Prompts library with always-visible built-in templates (add to project / preview) above per-project prompt jobs; Activity, Models.
-- Tests: 66 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`, `auth`, `overnight`, `portfolio`, `safety`, `ops`, `egress`, `execution-log`, `prompt-jobs`).
+- Tests: 74 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`, `auth`, `overnight`, `portfolio`, `safety`, `ops`, `egress`, `execution-log`, `prompt-jobs`).
+- Operator actions: Lane **Stop** stops the execution and pauses the lane (no auto-restart); Pause→Resume continues the same task; Skip/Retry refuse while a task is running; intervention **Resolve** re-queues its task with counters reset, **Dismiss** abandons it; reconciler errors surface as `project.error` events and block the lane after 3 consecutive failures instead of looping silently.
 
 Deferred: multi-hour soak validation, delta snapshot patches, off-machine backups and restore.
 
@@ -198,13 +283,13 @@ Integration tests use a temporary SQLite database and a real git repository with
 
 - Starts paused; inspect Preflight in the dashboard before resuming.
 - One execution at a time by default; preflight checks `git`, `opencode`, disk, models, repos, and auth.
-- Refuses dirty work trees. Works on whatever branch is checked out.
+- Refuses dirty work trees at a task's first dispatch (internal continuations and failover retries inherit the previous attempt's edits). Works on whatever branch is checked out.
 - PATH shim blocks `git push`, `reset --hard`, `clean`, `rebase`, `remote set-url`, and branch deletion.
 - Child processes receive an allowlisted environment; provider keys are never forwarded.
 - Git commands are argv arrays, never shell strings.
 - No automatic amend, reset, or force-push.
 - Destructive git happens only under `factory_managed`; `opencode_managed` never auto-commits.
-- The server binds `0.0.0.0`. Set `FACTORY_TOKEN` to require a query or `Bearer` token on `/ws`; without it, use only on a trusted network.
+- The server binds `127.0.0.1` by default. A non-loopback bind without `FACTORY_TOKEN` fails the critical auth preflight check; set a token (`openssl rand -hex 32`) for any shared-network bind.
 - Preflight reports **non-root user**, **container**, **egress**, and **secrets** checks. `REQUIRE_ISOLATION=true` makes the container, egress, and secret checks blocking.
 - `FACTORY_EGRESS_POLICY=allowlist` requires a non-empty `FACTORY_EGRESS_ALLOWLIST` and an `http://` `FACTORY_EGRESS_PROXY`; `deny` expects host-level blocking.
 - `pnpm factory:egress` starts the host-managed allowlisting proxy; `sandbox/run.sh` routes the container through it and blocks direct egress when the network is internal.

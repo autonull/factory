@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -7,6 +7,9 @@ import { classifyError } from '../apps/backend/src/models/classify';
 import { promptTemplate } from '../apps/backend/src/prompts/build';
 import { render } from '../apps/backend/src/prompts/render';
 import { mergeProjectConfig, type Task } from '@factory/shared';
+import { isFile, readHead, readTail } from '../apps/backend/src/files';
+import { runGit } from '../apps/backend/src/git/ops';
+import { runSuites } from '../apps/backend/src/verification/runner';
 
 const task = (path: string): Task => ({
   id: 't',
@@ -44,6 +47,15 @@ describe('completion detection', () => {
       .toMatchObject({ complete: true, signal: 'checkbox' });
   });
 
+  it('ignores markers quoted in code fences or blockquotes', () => {
+    const fenced = '# Task\n- [ ] open\n```\n<!-- factory:status: complete -->\n```\n';
+    expect(detectCompletion(createRepo({ 'TODO.md': fenced }), task('TODO.md')).complete)
+      .toBe(false);
+    const quoted = '# Task\n- [ ] open\n> <!-- factory:status: complete -->\n';
+    expect(detectCompletion(createRepo({ 'TODO.md': quoted }), task('TODO.md')).complete)
+      .toBe(false);
+  });
+
   it('does not complete partial checklists or missing files', () => {
     expect(detectCompletion(createRepo({ 'TODO.md': '- [x] one\n- [ ] two\n' }), task('TODO.md')))
       .toMatchObject({ complete: false, signal: 'none' });
@@ -71,6 +83,70 @@ describe('prompt rendering', () => {
     expect(promptTemplate(project(), 'continue'))
       .toContain('autonomous software factory');
   });
+});
+
+describe('bounded file reads', () => {
+  it('reads only the requested head/tail and never throws on odd paths', () => {
+    const repo = createRepo({ 'big.txt': `${'a'.repeat(5_000)}TAIL` });
+    const path = join(repo, 'big.txt');
+    expect(readHead(path, 100)).toHaveLength(100);
+    expect(readHead(path, 100)).toMatch(/^a+$/);
+    expect(readTail(path, 4)).toBe('TAIL');
+    expect(readHead(join(repo, 'missing.txt'), 100)).toBeNull();
+    expect(isFile(repo)).toBe(false);
+    expect(readHead(repo, 100)).toBeNull();
+  });
+
+  it('treats a directory where a TODO should be as missing, not an error', () => {
+    const repo = createRepo({ 'TODO.md': '# t\n' });
+    mkdirSync(join(repo, 'adir'));
+    expect(detectCompletion(repo, task('adir'))).toMatchObject({ complete: false });
+  });
+});
+
+describe('git timeouts', () => {
+  it('fails loudly instead of hanging when git hangs', () => {
+    // A sleeper `git` first on PATH simulates a hung git (stale lock, slow
+    // filesystem). Synchronous git without a timeout would freeze the
+    // whole control plane; integrity-critical readers must throw.
+    const bin = mkdtempSync(join(tmpdir(), 'factory-fakebin-'));
+    const sleeper = join(bin, 'git');
+    writeFileSync(sleeper, '#!/bin/sh\nsleep 30\n');
+    chmodSync(sleeper, 0o755);
+    const repo = createRepo({ 'TODO.md': '# t\n' });
+    const previousPath = process.env.PATH;
+    process.env.PATH = `${bin}:${previousPath ?? ''}`;
+    try {
+      const started = Date.now();
+      expect(() => runGit(repo, ['status'], 250)).toThrow(/timed out/);
+      expect(Date.now() - started).toBeLessThan(5_000);
+    } finally {
+      process.env.PATH = previousPath;
+    }
+  });
+});
+
+describe('suite runner', () => {
+  it('hard-finishes when a daemonized grandchild holds stdout open', async () => {
+    // The suite spawns a detached `sleep` inheriting stdout, so killing
+    // the suite's process group cannot close the pipe. The runner must
+    // still resolve (error) instead of wedging the lane in verifying.
+    const repo = createRepo({ 'package.json': '{}' });
+    const started = Date.now();
+    const result = await runSuites(repo, [{
+      name: 'unit',
+      tool: 'node',
+      type: 'test',
+      command: process.execPath,
+      args: ['-e', "const { spawn } = require('node:child_process');"
+        + " spawn('sleep', ['30'], { detached: true, stdio: 'inherit' }).unref();"
+        + ' setTimeout(() => {}, 30000);'],
+      filePatterns: [],
+      timeoutMs: 800,
+    }], {});
+    expect(result.status).toBe('error');
+    expect(Date.now() - started).toBeLessThan(15_000);
+  }, 20_000);
 });
 
 describe('failure classification', () => {

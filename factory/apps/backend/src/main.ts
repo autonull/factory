@@ -8,11 +8,12 @@ import { env, paths } from './config';
 import { authorized } from './auth';
 import { runMigrations } from './db/migrate';
 import { AppError } from './errors';
-import { setBroadcaster } from './events/log';
+import { eventLog, setBroadcaster } from './events/log';
 import { reconciler } from './orchestration/reconciler';
 import { syncPortfolioProjects } from './projects/portfolio';
 import { recover, shutdown } from './system/recovery';
 import { startBackups } from './system/backup';
+import { acquireInstanceLock } from './system/instance-lock';
 import { runPreflight } from './system/preflight';
 import { startRetention } from './system/retention';
 import { systemState } from './system/state';
@@ -24,6 +25,15 @@ export async function buildServer(): Promise<FastifyInstance> {
     logger: {
       level: env.LOG_LEVEL,
       redact: ['req.headers.authorization', 'req.headers.cookie', '*.token', '*.apiKey'],
+      serializers: {
+        // The WS upgrade URL carries ?token=… — never write the
+        // credential into access logs on disk.
+        req: (req: { method?: string; url?: string; host?: string }) => ({
+          method: req.method,
+          url: req.url?.replace(/([?&]token=)[^&\s]*/g, '$1REDACTED'),
+          host: req.host,
+        }),
+      },
     },
     bodyLimit: 1_000_000,
   });
@@ -45,6 +55,16 @@ export async function buildServer(): Promise<FastifyInstance> {
       }
       return reply.sendFile('index.html');
     });
+  } else {
+    const help = 'Dashboard not built. Run `pnpm factory` (builds it), or '
+      + '`pnpm dashboard:build` and restart. The /ws control plane is up.';
+    app.get('/', async (_request, reply) => reply.code(503).type('text/plain').send(help));
+    app.setNotFoundHandler((request, reply) => {
+      if (request.raw.url?.startsWith('/api') || request.raw.url?.startsWith('/ws')) {
+        return reply.code(404).send({ error: 'not_found' });
+      }
+      return reply.code(503).type('text/plain').send(help);
+    });
   }
 
   app.setErrorHandler((error, request, reply) => {
@@ -61,13 +81,27 @@ export async function buildServer(): Promise<FastifyInstance> {
 }
 
 export async function start() {
+  // Lock before migrations/recovery: a second instance must not reset the
+  // first instance's in-flight executions and only then fail to bind.
+  const lock = acquireInstanceLock(paths.db);
+  try {
+    return await startLocked();
+  } catch (error) {
+    lock.release();
+    throw error;
+  }
+
+  async function startLocked() {
   runMigrations();
-  recover();
+  const recovered = recover();
   const portfolio = env.DISABLE_PORTFOLIO_SYNC
     ? { registered: [] as string[], skipped: [] as string[] }
     : syncPortfolioProjects();
   if (portfolio.registered.length > 0) {
     console.log({ registered: portfolio.registered }, 'portfolio projects registered');
+  }
+  if (portfolio.skipped.length > 0) {
+    console.log({ skipped: portfolio.skipped }, 'portfolio projects skipped');
   }
   const preflight = runPreflight();
   if (!preflight.ok) {
@@ -76,6 +110,13 @@ export async function start() {
     }, 'preflight failed; starting paused');
   }
   setBroadcaster(wsHub.broadcast);
+  if (recovered.crashed > 0) {
+    eventLog.append({
+      type: 'system.recovered',
+      level: 'warn',
+      payload: { crashedExecutions: recovered.crashed },
+    });
+  }
   startHeartbeat();
   systemState.start(!preflight.ok);
   startRetention();
@@ -83,22 +124,39 @@ export async function start() {
   reconciler.start();
 
   const app = await buildServer();
-  await app.listen({ host: env.HOST, port: env.PORT });
+  try {
+    await app.listen({ host: env.HOST, port: env.PORT });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EADDRINUSE') {
+      throw new Error(
+        `port ${env.PORT} is already in use — is another factory instance running? `
+        + 'Stop it first (Ctrl-C in its terminal), or set a different PORT.',
+      );
+    }
+    throw error;
+  }
 
   let closing = false;
   const close = async (signal: string) => {
-    if (closing) return;
+    if (closing) {
+      console.warn(`shutdown already in progress; ignoring second ${signal} — wait up to ~10s`);
+      return;
+    }
     closing = true;
     try {
       await app.close();
       await shutdown(signal);
+    } catch (error) {
+      console.error({ err: error, signal }, 'shutdown failed');
     } finally {
+      lock.release();
       process.exit(0);
     }
   };
   process.on('SIGINT', () => void close('SIGINT'));
   process.on('SIGTERM', () => void close('SIGTERM'));
   return app;
+  }
 }
 
 const entry = process.argv[1];

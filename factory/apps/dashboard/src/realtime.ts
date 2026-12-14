@@ -14,6 +14,29 @@ let lastSeq = 0;
 let liveExecutionId: string | undefined;
 const pending = new Map<string, Pending>();
 
+// Batch streamed chunks into one store update per flush window instead of
+// re-rendering the whole terminal buffer per 250ms server event (and far
+// more often when the server coalescer flushes several executions).
+const outputChunks = new Map<string, string[]>();
+let outputFlushTimer: number | undefined;
+
+function flushOutputChunks() {
+  outputFlushTimer = undefined;
+  for (const [executionId, chunks] of outputChunks) {
+    store().appendOutput(executionId, chunks.join(''));
+  }
+  outputChunks.clear();
+}
+
+function queueOutputChunk(executionId: string, chunk: string) {
+  const existing = outputChunks.get(executionId);
+  if (existing) existing.push(chunk);
+  else outputChunks.set(executionId, [chunk]);
+  if (outputFlushTimer === undefined) {
+    outputFlushTimer = window.setTimeout(flushOutputChunks, 75);
+  }
+}
+
 function store() {
   return useFactoryStore.getState();
 }
@@ -27,6 +50,7 @@ function send(message: WsClientMessage) {
 
 function applySnapshot(snapshot: Snapshot) {
   lastSeq = snapshot.seq;
+  store().setError(undefined);
   store().setSnapshot(snapshot);
 }
 
@@ -39,12 +63,41 @@ function scheduleSnapshot() {
 
 function authToken(): string {
   const query = new URLSearchParams(location.search).get('token');
-  if (query) localStorage.setItem('factory.token', query);
-  return query ?? localStorage.getItem('factory.token') ?? '';
+  if (query) {
+    try { localStorage.setItem('factory.token', query); } catch { /* private mode */ }
+    // Don't leave the credential in the address bar / browser history.
+    const url = new URL(location.href);
+    url.searchParams.delete('token');
+    window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+  }
+  try {
+    return query ?? localStorage.getItem('factory.token') ?? '';
+  } catch {
+    return query ?? '';
+  }
+}
+
+let lastInboundAt = 0;
+let reconnectAttempts = 0;
+let watchdogTimer: number | undefined;
+
+function startWatchdog() {
+  if (watchdogTimer !== undefined) return;
+  watchdogTimer = window.setInterval(() => {
+    // The server pings every 30s. Silence far beyond that means a
+    // half-open socket (laptop slept, network dropped): the browser
+    // still reports OPEN, so force-close to trigger reconnect instead
+    // of showing hours-old state as "connected".
+    if (socket && socket.readyState === WebSocket.OPEN
+      && lastInboundAt > 0 && Date.now() - lastInboundAt > 90_000) {
+      socket.close();
+    }
+  }, 10_000);
 }
 
 function connect() {
   if (socket && socket.readyState <= WebSocket.OPEN) return;
+  startWatchdog();
   store().setConnection('connecting');
   const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const token = authToken();
@@ -53,14 +106,18 @@ function connect() {
   );
 
   socket.onopen = () => {
+    lastInboundAt = Date.now();
     send({ kind: 'hello', lastSeq });
     if (liveExecutionId) send({ kind: 'subscribe', executionId: liveExecutionId });
   };
 
   socket.onmessage = (message) => {
+    lastInboundAt = Date.now();
     const parsed = JSON.parse(message.data) as WsServerMessage;
     switch (parsed.kind) {
       case 'hello':
+        reconnectAttempts = 0;
+        store().setAuthFailed(false);
         applySnapshot(parsed.snapshot);
         store().setConnection('connected');
         break;
@@ -77,7 +134,7 @@ function connect() {
         lastSeq = parsed.seq;
         if (parsed.type === 'execution.output') {
           const chunk = (parsed.payload as { chunk?: string } | null)?.chunk;
-          if (chunk && parsed.entityId) store().appendOutput(parsed.entityId, chunk);
+          if (chunk && parsed.entityId) queueOutputChunk(parsed.entityId, chunk);
         } else {
           scheduleSnapshot();
         }
@@ -99,9 +156,33 @@ function connect() {
 
   socket.onclose = () => {
     socket = null;
+    // Buffered chunks for the dead socket are dropped; the lane refetches
+    // execution.output on reconnect (its effect keys on connection).
+    outputChunks.clear();
+    if (outputFlushTimer !== undefined) {
+      window.clearTimeout(outputFlushTimer);
+      outputFlushTimer = undefined;
+    }
     store().setConnection('disconnected');
+    // Fail fast instead of hanging to the 15s timeout: the server may have
+    // applied these mutations before the drop, so say so explicitly.
+    const lost = new Error(
+      'connection lost — the action may have applied; check the result before retrying',
+    );
+    for (const entry of pending.values()) {
+      clearTimeout(entry.timer);
+      entry.reject(lost);
+    }
+    pending.clear();
+    // Repeated failures without ever reaching hello usually mean a
+    // rotated/stale saved token: surface a recovery action instead of
+    // looping "Connecting…" forever. Back off so an overnight tab does
+    // not hammer a down server every 1.5s.
+    reconnectAttempts += 1;
+    if (reconnectAttempts >= 4) store().setAuthFailed(true);
+    const delay = Math.min(1_500 * 2 ** Math.min(reconnectAttempts - 1, 4), 30_000);
     clearTimeout(reconnectTimer);
-    reconnectTimer = window.setTimeout(connect, 1_500);
+    reconnectTimer = window.setTimeout(connect, delay);
   };
   socket.onerror = () => socket?.close();
 }
@@ -120,8 +201,10 @@ export function call<T>(method: string, params: unknown = {}): Promise<T> {
     const id = `${Date.now()}-${requestCounter}-${Math.random().toString(36).slice(2)}`;
     const timer = window.setTimeout(() => {
       pending.delete(id);
-      reject(new Error(`request timed out: ${method}`));
-    }, 15_000);
+      reject(new Error(
+        `request timed out: ${method} (it may have applied — check before retrying)`,
+      ));
+    }, 30_000);
     pending.set(id, {
       resolve: (value) => resolve(value as T),
       reject,

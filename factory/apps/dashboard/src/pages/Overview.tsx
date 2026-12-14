@@ -111,8 +111,9 @@ function Backups() {
           Created {last.name} ({Math.round(last.bytes / 1024)} KB).
         </p>
       ) : null}
+      {backups.error ? <div className="error small" role="alert">Could not list backups: {backups.error}</div> : null}
       {latest.length === 0 ? (
-        <div className="empty">No backups yet.</div>
+        <div className="empty">{backups.loading ? 'Loading backups…' : 'No backups yet.'}</div>
       ) : (
         <table>
           <thead><tr><th>File</th><th>Size</th><th>Created</th></tr></thead>
@@ -127,18 +128,21 @@ function Backups() {
           </tbody>
         </table>
       )}
-      {action.error ? <div className="error small">{action.error}</div> : null}
+      {action.error ? <div className="error small" role="alert">{action.error}</div> : null}
     </section>
   );
 }
 
 export function Overview({ snapshot }: { snapshot: Snapshot }) {
   const register = useAction();
+  const resume = useAction();
   const [repoPath, setRepoPath] = useState('');
+  const [preflightTick, setPreflightTick] = useState(0);
   const preflight = useRequest<{
     ok: boolean;
+    at: string;
     checks: Array<{ name: string; ok: boolean; critical: boolean; detail: string }>;
-  }>('system.preflight', {});
+  }>('system.preflight', preflightTick > 0 ? { run: true, tick: preflightTick } : {});
   return (
     <div className="stack">
       <header className="page-head">
@@ -146,7 +150,24 @@ export function Overview({ snapshot }: { snapshot: Snapshot }) {
           <h1>Overview</h1>
           <p className="muted">
             Queue, execution, and intervention state from the live socket.
-            {snapshot.system.paused ? ' System is paused.' : ''}
+            {snapshot.system.paused ? (
+              <>
+                {' '}System is paused.
+                {snapshot.system.preflight && !snapshot.system.preflight.ok
+                  ? ` Preflight failed: ${snapshot.system.preflight.failed.join(', ')}.`
+                  : ''}
+                {' '}
+                <button
+                  type="button"
+                  className="small-btn"
+                  disabled={resume.busy}
+                  onClick={() => void resume.run(() => call('system.resume'))}
+                >
+                  Resume system
+                </button>
+                {resume.error ? <span className="error small"> {resume.error}</span> : null}
+              </>
+            ) : ''}
           </p>
         </div>
       </header>
@@ -159,6 +180,18 @@ export function Overview({ snapshot }: { snapshot: Snapshot }) {
               Each project is a terminal tab here: open its lane and paste prompts
               just like in opencode — here they queue, run watched, and log for you.
             </p>
+            <button
+              type="button"
+              className="primary"
+              onClick={() => {
+                const details = document.querySelector<HTMLDetailsElement>('.register-details');
+                details?.setAttribute('open', '');
+                details?.querySelector<HTMLInputElement>('input')?.focus();
+                details?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              }}
+            >
+              Register your first repository
+            </button>
           </div>
         </div>
       ) : (
@@ -177,8 +210,19 @@ export function Overview({ snapshot }: { snapshot: Snapshot }) {
           onSubmit={(event) => {
             event.preventDefault();
             if (!repoPath.trim()) return;
-            void register.run(() => call('project.register', { repoPath: repoPath.trim() }))
-              .then((ok) => { if (ok) setRepoPath(''); });
+            let newProjectId: string | undefined;
+            void register.run(async () => {
+              const created = await call<{ id: string }>('project.register', {
+                repoPath: repoPath.trim(),
+              });
+              newProjectId = created.id;
+              return created;
+            }).then((ok) => {
+              if (ok && newProjectId) {
+                setRepoPath('');
+                window.location.hash = `#/projects/${newProjectId}`;
+              }
+            });
           }}
         >
           <input
@@ -189,19 +233,35 @@ export function Overview({ snapshot }: { snapshot: Snapshot }) {
           />
           <button type="submit" className="primary" disabled={register.busy || !repoPath.trim()}>Register</button>
         </form>
-        {register.error ? <div className="error small">{register.error}</div> : null}
+        {register.error ? <div className="error small" role="alert">{register.error}</div> : null}
         <p className="muted small">
           Portfolio projects sync at startup; use this for any other repo.
           Re-registering the same path updates its detected info.
         </p>
       </details>
       <Interventions items={snapshot.interventions} />
-      {preflight.data ? (
-        <section className="panel">
-          <div className="spread">
-            <h2>Preflight</h2>
-            <Badge value={preflight.data.ok ? 'passed' : 'blocked'} />
+      <section className="panel">
+        <div className="spread">
+          <h2>Preflight</h2>
+          <div className="row">
+            {preflight.data ? (
+              <>
+                <Badge value={preflight.data.ok ? 'passed' : 'blocked'} />
+                <span className="muted small">{formatTime(preflight.data.at)}</span>
+              </>
+            ) : null}
+            <button
+              type="button"
+              disabled={preflight.loading}
+              onClick={() => setPreflightTick((value) => value + 1)}
+            >
+              {preflight.loading ? 'Checking…' : 'Re-run'}
+            </button>
           </div>
+        </div>
+        {preflight.error ? (
+          <div className="error small" role="alert">Preflight failed to load: {preflight.error}</div>
+        ) : preflight.data ? (
           <table>
             <thead><tr><th>Check</th><th>Result</th><th>Detail</th></tr></thead>
             <tbody>
@@ -214,8 +274,10 @@ export function Overview({ snapshot }: { snapshot: Snapshot }) {
               ))}
             </tbody>
           </table>
-        </section>
-      ) : null}
+        ) : (
+          <div className="empty">{preflight.loading ? 'Checking…' : 'No preflight result yet — click Re-run.'}</div>
+        )}
+      </section>
       <Backups />
     </div>
   );

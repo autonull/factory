@@ -5,7 +5,6 @@ import type {
 
 export interface ProjectConfig {
   todoDir: string;
-  queueOrder: 'alphabetical' | 'manual';
   continuationPrompt?: string;
   reviewPrompt?: string;
   maintenancePrompt?: string;
@@ -17,7 +16,6 @@ export interface ProjectConfig {
   verificationRequiredSuites: string[];
   gitPolicy: 'opencode_managed' | 'factory_managed' | 'human_approval';
   requireCleanWorktree: boolean;
-  allowDefaultBranch: boolean;
   streamingEnabled: boolean;
   executionTimeoutMs: number;
   verificationTimeoutMs: number;
@@ -29,6 +27,8 @@ export interface TaskMeta {
   commits?: string[];
   promptJobName?: string;
   promptOverride?: string;
+  promptPreview?: string;
+  commitWarning?: string;
   requireCommit?: boolean;
   lastProgress?: string;
   reviewRequested?: boolean;
@@ -235,7 +235,11 @@ export interface BackupInfo {
 
 export interface Snapshot {
   seq: number;
-  system: { running: boolean; paused: boolean };
+  system: {
+    running: boolean;
+    paused: boolean;
+    preflight?: { ok: boolean; at: string; failed: string[] } | null;
+  };
   projects: Project[];
   tasksByProject: Record<string, Task[]>;
   executions: Execution[];

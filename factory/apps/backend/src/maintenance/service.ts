@@ -11,11 +11,11 @@ import { insertQueuedTask, maxQueuePosition, nextQueuePosition, wakeAfterProject
 
 const createSchema = z.object({
   projectId: z.string().min(1),
-  name: z.string().min(1),
+  name: z.string().min(1).max(500),
   description: z.string().optional(),
-  prompt: z.string().min(1),
+  prompt: z.string().min(1).max(100_000),
   schedule: z.string().default('on_idle'),
-  cooldownMinutes: z.number().int().positive().default(1440),
+  cooldownMinutes: z.number().int().positive().max(525_600).default(1440),
   maxExecutions: z.number().int().positive().nullable().optional(),
   enabled: z.boolean().default(true),
   requireCommit: z.boolean().optional(),
@@ -50,8 +50,17 @@ export function preferredModelId(task: Pick<Task, 'maintenanceJobId'>): string |
   return job ? jobMeta(job).modelId : null;
 }
 
+function assertModelExists(modelId: string | null | undefined) {
+  if (!modelId) return;
+  const model = db.select({ id: t.models.id }).from(t.models)
+    .where(eq(t.models.id, modelId))
+    .get();
+  if (!model) throw new AppError(400, 'preferred model not found', 'model_missing');
+}
+
 export function createMaintenance(value: unknown) {
   const input = parse(createSchema, value);
+  assertModelExists(input.modelId);
   const project = db.select({ id: t.projects.id }).from(t.projects)
     .where(eq(t.projects.id, input.projectId))
     .get();
@@ -72,6 +81,8 @@ export function createMaintenance(value: unknown) {
       ...(input.modelId ? { modelId: input.modelId } : {}),
     },
   }).run();
+  // Wake a finished lane so a new on_idle job can actually run.
+  wakeAfterProjectChange(project.id);
   return db.select().from(t.maintenanceJobs).where(eq(t.maintenanceJobs.id, id)).get();
 }
 
@@ -81,6 +92,7 @@ export function updateMaintenance(id: string, value: unknown) {
     .where(eq(t.maintenanceJobs.id, id))
     .get();
   if (!job) throw new AppError(404, 'maintenance job not found', 'not_found');
+  assertModelExists(input.modelId);
   const { requireCommit, modelId, ...fields } = input;
   db.update(t.maintenanceJobs).set({
     ...fields,
@@ -91,6 +103,7 @@ export function updateMaintenance(id: string, value: unknown) {
     },
     updatedAt: new Date(),
   }).where(eq(t.maintenanceJobs.id, id)).run();
+  wakeAfterProjectChange(job.projectId);
   return db.select().from(t.maintenanceJobs).where(eq(t.maintenanceJobs.id, id)).get();
 }
 
@@ -166,7 +179,12 @@ export function seedPromptJobs(projectId: string) {
   return { created, skipped: BUILT_IN_PROMPT_JOBS.length - created };
 }
 
-const ACTIVE_STATUSES = ['pending', 'active', 'checking', 'reviewing', 'verifying'] as const;
+// Blocked/paused tasks still represent this job's work: without them an
+// on_idle job whose task blocked (or was skipped while blocked) would be
+// re-created immediately, and deleting the job would strand its task.
+const ACTIVE_STATUSES = [
+  'pending', 'active', 'checking', 'reviewing', 'verifying', 'blocked', 'paused',
+] as const;
 
 export function ensureMaintenanceTask(project: Project): Task | null {
   const jobs = db.select().from(t.maintenanceJobs)
@@ -201,6 +219,12 @@ export function ensureMaintenanceTask(project: Project): Task | null {
       queuePosition: nextQueuePosition(project.id),
       status: 'pending',
     }).run();
+    // Cooldown starts at dispatch, not completion: a blocked/skipped task
+    // must not make the same job immediately eligible again.
+    db.update(t.maintenanceJobs)
+      .set({ lastRunAt: new Date(), updatedAt: new Date() })
+      .where(eq(t.maintenanceJobs.id, job.id))
+      .run();
     return db.select().from(t.tasks).where(eq(t.tasks.id, id)).get() as Task;
   }
   return null;

@@ -1,5 +1,5 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -41,12 +41,18 @@ async function freePort() {
 
 const port = await freePort();
 const realModel = process.env.TOY_MODEL;
+// The toy must serve a real dashboard: build it if this clone never has.
+if (!existsSync(join(root, 'apps/dashboard/dist/index.html'))) {
+  execFileSync('pnpm', ['dashboard:build'], { cwd: root, stdio: 'inherit' });
+}
 const env = {
   ...process.env,
   DB_PATH: join(scratch, 'factory.db'),
   BACKUP_DIR: join(scratch, 'backups'),
   PORT: String(port),
   HOST: '127.0.0.1',
+  // Never inherit the operator's token: the toy client connects bare.
+  FACTORY_TOKEN: '',
   START_PAUSED: 'true',
   DISABLE_PORTFOLIO_SYNC: 'true',
   OPENCODE_BIN: realModel ? (process.env.TOY_OPENCODE_BIN ?? 'opencode') : toyBin,
@@ -70,10 +76,12 @@ const check = (name: string, ok: boolean, detail?: string) => {
 try {
   const deadline = Date.now() + 30_000;
   let html = '';
+  let httpStatus = 0;
   while (Date.now() < deadline) {
     try {
       html = await new Promise<string>((resolvePromise, reject) => {
         httpRequest({ host: '127.0.0.1', port, path: '/' }, (response) => {
+          httpStatus = response.statusCode ?? 0;
           let body = '';
           response.on('data', (chunk) => { body += chunk; });
           response.on('end', () => resolvePromise(body));
@@ -84,7 +92,11 @@ try {
       await new Promise((resolvePromise) => setTimeout(resolvePromise, 500));
     }
   }
-  check('dashboard serves on HTTP', html.includes('id="root"') || html.length > 0, `port ${port}`);
+  check(
+    'dashboard serves on HTTP',
+    httpStatus === 200 && html.includes('id="root"'),
+    `port ${port} status ${httpStatus}`,
+  );
 
   const socket = new WebSocket(`ws://127.0.0.1:${port}/ws`);
   await new Promise<void>((ready, reject) => {

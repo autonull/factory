@@ -26,22 +26,33 @@ export function Shell({
 
   return (
     <div className="layout">
+      <a
+        className="skip-link"
+        href="#main-content"
+        onClick={(event) => {
+          event.preventDefault();
+          document.getElementById('main-content')?.focus();
+        }}
+      >
+        Skip to content
+      </a>
       <aside className="sidebar">
         <nav className="side-nav">
           <a href="#/" className={route === '/' ? 'active' : ''}>⌂ Overview</a>
           <a href="#/prompts" className={route === '/prompts' ? 'active' : ''}>⌘ Prompts</a>
           <a href="#/activity" className={route === '/activity' ? 'active' : ''}>≋ Activity</a>
           <a href="#/models" className={route === '/models' ? 'active' : ''}>⬢ Models</a>
-          {snapshot?.projects.map((project) => {
+          {snapshot?.projects.map((project, index) => {
             const dot = stateDot(project.state);
             return (
               <a
                 key={project.id}
                 href={`#/projects/${project.id}`}
-                className={route === `/projects/${project.id}` ? 'active child' : 'child'}
+                className={route.split('?')[0] === `/projects/${project.id}` ? 'active child' : 'child'}
                 title={`${project.name} — ${project.state}`}
               >
                 <span className={`dot ${dot}`} /> {project.name}
+                {index < 9 ? <span className="kbdnum" aria-hidden="true">Alt+{index + 1}</span> : null}
               </a>
             );
           })}
@@ -68,10 +79,10 @@ export function Shell({
             <span className={`dot ${connection}`} />
             {connection}
           </div>
-          {system.error ? <div className="error small">{system.error}</div> : null}
+          {system.error ? <div className="error small" role="alert">{system.error}</div> : null}
         </div>
       </aside>
-      <main className="content">
+      <main className="content" id="main-content" tabIndex={-1}>
         {error ? <div className="banner error">{error}</div> : null}
         {children}
       </main>
