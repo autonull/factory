@@ -19,9 +19,9 @@ warns in preflight), `HOST=127.0.0.1` pins loopback.
 
 ## Current state (2026-12-14)
 
-- **98 tests passing**, `tsc` clean (backend + dashboard + scripts),
-  `factory:toy` 17/17, `factory:pilot` 23/23. Branch is 61 commits
-  ahead of origin (not pushed).
+- **99 tests passing**, `tsc` clean (backend + dashboard + scripts),
+  `factory:toy` 17/17, `factory:pilot` 23/23. Branch is ahead of
+  origin (not pushed).
 - Shipped 2026-12-14 (this session, oldest→newest): provider-slot
   waits (lanes park in `preparing`, no false interventions) ·
   Lane slot-wait note + verification Run-now guard + client timeout
@@ -33,15 +33,30 @@ warns in preflight), `HOST=127.0.0.1` pins loopback.
   OpenCode model catalog auto-imported at boot (discovered models
   **disabled** until enabled), Lane streamlined (quick prompts in
   Composer, single Pause button, trimmed header badges) · prompt-job
-  seeding restored at registration + boot heal (see below).
+  seeding restored at registration + boot heal (see below) · P1 batch
+  (next bullet).
+- Shipped 2026-12-14 (P1 batch, this session): quick-prompt run-now
+  semantics made explicit (P1-1: paused-system resume says so in an
+  info notice; blocked branch names the intervention remedy, not
+  Start; lane-off branch unchanged) · seed-named prompt jobs sync
+  prompt/description from `seeds.ts` on seed/boot (P1-2, operator-set
+  enabled/schedule/meta preserved; test-covered) · Activity
+  tap-to-expand for actually-truncated payloads only (P1-4) · full
+  dirty-file list inline on dirty-worktree interventions (P1-5) ·
+  dead code removed (`query` in `App.tsx`, `follow` on `OutputPanel`,
+  P1-6) · segmented control is a `role=group` toggle group, queue
+  add-plan input labelled (P1-7). Live: `verify-p1batch.mjs` 14/14 +
+  `verify-laneoff.mjs` 7/7 regression; G0 99 tests / toy 17 / pilot 23.
 - **Prompt jobs:** built-ins are seeded per project from backend
   config (`apps/backend/src/prompts/seeds.ts`) at registration and
-  healed at boot (`recover()` → `seedPromptJobs`, idempotent by
-  name). They run from the lane Composer's Prompt-job mode (prompt
-  loads into the textarea, editable per-run). There is deliberately
-  **no prompt-editor screen** (operator direction); definitions are
-  edited in config. Caveat carried to §2: seeded prompts are frozen
-  at seed time — editing `seeds.ts` does not update existing rows.
+  healed at boot (`recover()` → `seedPromptJobs`). They run from the
+  lane Composer's Prompt-job mode (prompt loads into the textarea,
+  editable per-run). There is deliberately **no prompt-editor screen**
+  (operator direction); definitions are edited in config. Seed-named
+  rows are config-managed: every seed syncs their prompt/description
+  from `seeds.ts` (P1-2), so config edits reach existing projects at
+  next boot/register; operator-set enabled/schedule/meta and
+  non-seed jobs are never overwritten.
 - **Models:** env presets (`FACTORY_MODELS`) seed enabled on an empty
   catalog; first boot with only presets auto-discovers the full
   `opencode models` list in the background (never blocks listen).
@@ -55,7 +70,8 @@ warns in preflight), `HOST=127.0.0.1` pins loopback.
   orphan recovery, live terminal scroll-pinning, mobile layout,
   two-tab stale-snapshot immunity, disconnect banner + reconnect.
 - **Live browser evidence** for UI passes lives in uncommitted
-  scratch rigs (`/tmp/opencode/b4-verify/verify-*.mjs`, 16 scripts);
+  scratch rigs (`/tmp/opencode/b4-verify/verify-*.mjs`, 18 scripts
+  incl. the two adapter fixtures);
   committed suites stay loose/behavior-level by design (`.5`
   constraint 5). See §2 P1-9 for the commit-or-keep decision.
 - Deps lean and mature (unchanged): Fastify + WS + static, `ws`,
@@ -104,62 +120,79 @@ warns in preflight), `HOST=127.0.0.1` pins loopback.
 
 ### P1 — Agent-doable now (toy-verifiable; pick one per session)
 
-1. **Quick-prompt resume semantics.** `runQuickPrompt` (`Lane.tsx`)
-   unconditionally `system.resume` + `project.start`, silently
-   undoing a deliberate system pause, while the composer queue path
-   instead hints "Resume the system to run it". Decide and align:
-   (a) keep run-now semantics but say so in the notice ("…system
-   resumed"), or (b) respect paused/blocked like the composer.
-   Recommend (a) + explicit notice. Live-check both branches.
-2. **Seeded-job prompt drift.** `seedPromptJobs` skips existing
-   names, so editing a built-in prompt in `prompts/seeds.ts` never
-   reaches already-registered projects (the config-editing story
-   depends on this). Decide propagation: sync prompt/description
-   for seed-named jobs on boot/register (config-managed jobs), or
-   document delete-and-reseed (`promptJob.seed` after API delete).
-   Recommend sync-on-boot for seed-named rows + a test.
-3. **Settings stage-template editor decision.** Lane ⚙ Settings
-   still edits per-project Work/Review/Maintenance prompt templates
-   (`Settings.tsx` promptFields; defaults from `prompt.defaults`).
-   Operator direction steers prompt editing to config files.
-   Decide keep (per-project DB overrides are workflow config, not
-   the removed Prompts screen) or remove fields and rely on seeds.
-   If removing: backend config fields stay API-settable; note the
-   trade-off in README. Do not half-remove.
-4. **Activity payload on touch.** Full payload is `title`-hover
-   only (`ActivityRow`); phones get the 220-char truncation.
-   Add tap-to-expand payload detail that does not fight the
-   existing row-click-to-lane (selection guard is already there).
-5. **Intervention dirty-file list.** `dirty_worktree` details show
-   at most 8 files (`Interventions.tsx` detailLines) and the full
-   list is a tooltip in Tab details. Surface the full list inline
-   on the Lane when blocked so the operator can clean precisely
-   the files named (feeds the P0 manual-fix guidance).
-6. **Dead-code cleanup** (verified 2026-12-14): unused `query`
-   variable in `App.tsx`; unused `follow` prop on `OutputPanel`
-   (`Lane.tsx`, passed but never read). Delete both; `tsc` + one
-   live lane check.
-7. **Composer/queue a11y nits:** segmented control declares
-   `role=tablist` without tab roles/`aria-selected` (either complete
-   the pattern or drop the role); QueuePanel add-plan input has
-   placeholder-only labelling (add `aria-label` like Activity's).
-8. **Armed-confirm auto-disarm (decide, micro):** armed states
-   currently never time out (house convention since Interventions).
-   Either keep (deliberate: misclick-safe, no surprise) or add a
-   consistent ~5s disarm everywhere. Low priority; do not mix
-   conventions.
-9. **Commit live-check rigs?** The 16 scratch rigs are the only UI
-   regression evidence. Decide: commit a curated subset under
+1. **Quick-prompt resume semantics. DONE 2026-12-14 — option (a).**
+   `runQuickPrompt` keeps run-now semantics (resume + start), now
+   announced: paused-system success shows an info notice ("…system
+   resumed to run it now", `role=status`); the blocked branch names
+   the intervention remedy ("Resolve the open intervention…", no
+   misleading "press Start"); the lane-off branch is unchanged apart
+   from a "System resumed." suffix when applicable. Live-checked all
+   three branches (`verify-p1batch` + `verify-laneoff`).
+2. **Seeded-job prompt drift. DONE 2026-12-14 — sync-on-seed.**
+   `seedPromptJobs` now syncs prompt/description from `seeds.ts` for
+   seed-named rows on every seed (registration + boot heal + API);
+   returns `{created, updated, skipped}`. Only those two fields sync
+   — enabled/schedule/meta are operator-set and preserved; non-seed
+   jobs untouched; duplicate seed-named rows all sync. Test covers
+   stale→synced, enabled preserved, custom job untouched, idempotent
+   re-seed (`prompt-jobs.test.ts`).
+3. **Settings stage-template editor decision. OPEN — sharpened.**
+   Lane ⚙ Settings edits per-project Work/Review/Maintenance stage
+   templates (`Settings.tsx` promptFields + preview + variable
+   insert; overrides of the `prompt.defaults` built-ins in
+   `prompts/build.ts`). Note this is a *different mechanism* from
+   prompt jobs (P1-2 seeds): stage templates are the execution
+   prompts themselves, not saved one-offs. Decision needed with the
+   operator (product surface, not a bug): keep as per-project
+   workflow config, or remove the UI fields (backend
+   `prompt.defaults`/`prompt.preview` + per-project config overrides
+   stay API-settable; note the trade-off in README). Do not
+   half-remove: removal = fields + preview + insert-variable UI in
+   `Settings.tsx` only.
+4. **Activity payload on touch. DONE 2026-12-14.** `ActivityRow`
+   shows a "▸ detail" toggle only when the 220-char display actually
+   truncated (ellipsis); expanding swaps in the full payload
+   (`aria-expanded`, button). Lossy one-line projections stay
+   compact — an earlier `full !== short` version put the button on
+   nearly every row and was narrowed after live evidence. Row-click
+   -to-lane untouched (button matches the existing `a, button`
+   guard). Live-checked expand/collapse + no navigation.
+5. **Intervention dirty-file list. DONE 2026-12-14.**
+   `Interventions.tsx` renders the full stored `dirtyFiles` list
+   inline (scrollable `<ul>`) for `dirty_worktree` blocks and drops
+   the truncated generic line; backend stores at most 50
+   (`prepare.ts`) — raising that cap is a separate call, not made
+   here. Live-checked with 12 dirty files (old display capped at 8).
+6. **Dead-code cleanup. DONE 2026-12-14.** Removed unused `query`
+   (`App.tsx`) and unused `follow` prop (`OutputPanel` + call site
+   in `Lane.tsx`); `tsc` clean, lane live-checked (p1batch +
+   laneoff rigs).
+7. **Composer/queue a11y nits. DONE 2026-12-14.** Segmented control
+   is now `role=group` with `aria-pressed` toggle buttons (no
+   tablist semantics it never completed); QueuePanel add-plan input
+   gained `aria-label="Plan file to add"`. Live-checked in DOM.
+8. **Armed-confirm auto-disarm. DECIDED 2026-12-14: keep.**
+   Armed states never time out (house convention since
+   Interventions): deliberate Confirm is misclick-safe and a
+   surprise disarm mid-thought is worse. Revisit only on evidence
+   of armed-state confusion during daily driving.
+9. **Commit live-check rigs? OPEN — sharpened.** 18 scratch scripts
+   (`verify-*.mjs` + 2 adapter fixtures) in
+   `/tmp/opencode/b4-verify/` are the only UI regression evidence;
+   each duplicates ~70 lines of boot/WS-snapshot scaffolding. If
+   committing: extract that scaffolding once, port a curated subset
+   (laneoff, p1batch, stale, glance2/fleet, slotwait, armed) under
    `factory/scripts/live/` as manual-run scripts (not vitest, not
-   CI — brittle-UI gravity is the known cost, `.5` §5), or keep
-   scratch-only and accept rig loss on machine rebuild. If
-   committing, port the shared boot/snapshot scaffolding once.
-10. **API surface tidy (decide, low risk):** `model.discover` and
-    `promptJob.create/update/delete/run` now have no dashboard
-    callers (composer uses `task.createPrompt`; Import button uses
-    `provider.probe`; Settings uses `prompt.preview`). Keep as the
-    config-file/API editing surface (recommended; lifecycle is
-    test-covered) or deprecate deliberately. No drive-by removal.
+   CI — brittle-UI gravity is the known cost, `.5` §5). Until
+   decided, rigs stay scratch; new UI work keeps adding them there
+   (`verify-p1batch.mjs` this session).
+10. **API surface tidy. DECIDED 2026-12-14: keep.** `model.discover`
+    and `promptJob.create/update/delete/run` have no dashboard
+    callers (composer uses `task.createPrompt`; Import uses
+    `provider.probe`; Settings uses `prompt.preview`) but remain the
+    config-file/API editing surface, lifecycle test-covered. No
+    drive-by removal; deprecate only deliberately, with a caller
+    census at the time.
 11. **Models bulk enable (only on operator ask):** enable/disable
     all filtered rows per provider for fast queue curation of the
     800+ catalog. Single toggles + filters exist; skip until asked.
@@ -226,7 +259,7 @@ warns in preflight), `HOST=127.0.0.1` pins loopback.
 | Sync git stalls lanes | Known; loud 30s timeouts + tick retry; async git only per P2 trigger |
 | Tokenless LAN exposure (new default) | Accepted on trusted network (R5/R7); auth check warns every boot; token is one env var away |
 | Auto-imported catalog overwhelms queue UI | Discovered models disabled by default; filters + counts; seed preset remains the only enabled model until curated |
-| Config-edited prompts don't reach existing projects | P1-2 (seed drift) — until decided, edit via API/`promptJob.seed` after deleting the row |
+| Config-edited prompts don't reach existing projects | Resolved by P1-2: seed syncs prompt/description for seed-named rows at register/boot; custom jobs remain API-edited |
 | Scope creep (interactive terminal, SDK switch) | D1/R1 triggers in P2; spikes on toy data only, no production switch without evidence |
 
 ## 5. Hard constraints (carry-over, do not violate)
@@ -258,3 +291,13 @@ warns in preflight), `HOST=127.0.0.1` pins loopback.
   (registration + boot heal) after the Prompts-screen removal left
   new projects with no seeded jobs and a dead-end composer note.
   P1 items open; P0 gated on operator revival.
+- 2026-12-14 (P1 batch session): shipped P1-1 (quick-prompt notices
+  per branch), P1-2 (seed sync from config, `{created,updated,
+  skipped}` + test), P1-4 (Activity truncated-payload expand),
+  P1-5 (inline dirty-file list), P1-6 (dead code), P1-7 (segmented
+  group + queue aria-label); decided P1-8 (keep no-auto-disarm) and
+  P1-10 (keep API surface). Remaining P1: P1-3 (Settings template
+  decision, needs operator), P1-9 (rig commit decision),
+  P1-11 (bulk enable, only on operator ask). G0: 99 tests, toy
+  17/17, pilot 23/23, tsc ×2 clean; live `verify-p1batch` 14/14,
+  `verify-laneoff` 7/7. P0 still gated on operator revival.

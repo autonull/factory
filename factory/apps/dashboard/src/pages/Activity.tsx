@@ -45,9 +45,15 @@ const ActivityRow = memo(function ActivityRow({
   event: EventRecord;
   projectName?: string;
 }) {
+  const [expanded, setExpanded] = useState(false);
   const laneHref = event.projectId && projectName
     ? `#/projects/${encodeURIComponent(event.projectId)}${event.executionId ? `?execution=${encodeURIComponent(event.executionId)}` : ''}`
     : undefined;
+  const full = fullPayload(event.payload);
+  const short = formatPayload(event.payload);
+  // Only rows whose 220-char display actually truncated get the toggle;
+  // lossy one-line projections (from → to, status · exit) stay compact.
+  const expandable = short.endsWith('…');
   return (
     <tr
       className={laneHref ? 'activity-row-clickable' : undefined}
@@ -69,7 +75,19 @@ const ActivityRow = memo(function ActivityRow({
             : projectName ?? event.projectId
         ) : '—'}
       </td>
-      <td className="small activity-payload" title={fullPayload(event.payload)}>{formatPayload(event.payload)}</td>
+      <td className="small activity-payload" title={full}>
+        {expanded ? full : short}
+        {expandable ? (
+          <button
+            type="button"
+            className="small-btn activity-expand"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((value) => !value)}
+          >
+            {expanded ? '▾ less' : '▸ detail'}
+          </button>
+        ) : null}
+      </td>
     </tr>
   );
 });

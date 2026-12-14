@@ -146,7 +146,6 @@ export function App() {
   }, []);
 
   const path = route.split('?')[0] ?? route;
-  const query = new URLSearchParams(route.includes('?') ? route.slice(route.indexOf('?') + 1) : '');
   const projectMatch = route.match(/^\/projects\/([^/?]+)(?:\?execution=([^&]+))?$/);
   let page: ReactNode;
   if (!snapshot) {

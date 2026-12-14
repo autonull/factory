@@ -159,24 +159,42 @@ export function seedPromptJobs(projectId: string) {
     .where(eq(t.projects.id, projectId))
     .get();
   if (!project) throw new AppError(404, 'project not found', 'not_found');
-  const existing = new Set(db.select({ name: t.maintenanceJobs.name }).from(t.maintenanceJobs)
+  const existing = db.select().from(t.maintenanceJobs)
     .where(eq(t.maintenanceJobs.projectId, projectId))
-    .all().map((row) => row.name));
+    .all();
+  // Built-ins are config-managed (prompts/seeds.ts is the editor): a
+  // seed-named row's prompt/description syncs to config on every seed
+  // (registration + boot heal), so config edits reach existing projects.
+  // Only those two fields sync — enabled/schedule/meta stay operator-set,
+  // and non-seed jobs are never touched. Duplicate seed-named rows (the
+  // API allows them) all sync.
   let created = 0;
+  let updated = 0;
+  let skipped = 0;
   for (const job of BUILT_IN_PROMPT_JOBS) {
-    if (existing.has(job.name)) continue;
-    createMaintenance({
-      projectId,
-      name: job.name,
-      description: job.description,
-      prompt: job.prompt,
-      schedule: 'manual',
-      cooldownMinutes: 1440,
-      enabled: true,
-    });
-    created += 1;
+    const rows = existing.filter((row) => row.name === job.name);
+    if (rows.length === 0) {
+      createMaintenance({
+        projectId,
+        name: job.name,
+        description: job.description,
+        prompt: job.prompt,
+        schedule: 'manual',
+        cooldownMinutes: 1440,
+        enabled: true,
+      });
+      created += 1;
+    } else if (rows.some((row) => row.prompt !== job.prompt || (row.description ?? null) !== job.description)) {
+      db.update(t.maintenanceJobs)
+        .set({ prompt: job.prompt, description: job.description, updatedAt: new Date() })
+        .where(and(eq(t.maintenanceJobs.projectId, projectId), eq(t.maintenanceJobs.name, job.name)))
+        .run();
+      updated += rows.length;
+    } else {
+      skipped += 1;
+    }
   }
-  return { created, skipped: BUILT_IN_PROMPT_JOBS.length - created };
+  return { created, updated, skipped };
 }
 
 // Blocked/paused tasks still represent this job's work: without them an

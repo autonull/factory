@@ -50,7 +50,18 @@ export function Interventions({
                 (candidate) => candidate.id === intervention.taskId,
               )
               : undefined;
-            const lines = detailLines(intervention);
+            // Dirty-worktree blocks name the exact files to clean: show
+            // the full stored list inline (backend caps it at 50), not
+            // the generic 8-file truncation in detailLines.
+            const dirtyFiles = intervention.reason === 'dirty_worktree'
+              && Array.isArray(intervention.details?.dirtyFiles)
+              ? intervention.details.dirtyFiles.filter(
+                (file): file is string => typeof file === 'string',
+              )
+              : [];
+            const lines = dirtyFiles.length > 0
+              ? detailLines(intervention).filter((line) => !line.startsWith('dirtyFiles:'))
+              : detailLines(intervention);
             const isCommitApproval = intervention.reason === 'commit_approval_required';
             return (
               <tr key={intervention.id}>
@@ -58,6 +69,18 @@ export function Interventions({
                   <span className="badge bad">⚠ {reasonLabel(intervention.reason)}</span>
                   {lines.length > 0 ? (
                     <div className="small muted">{lines.join(' · ')}</div>
+                  ) : null}
+                  {dirtyFiles.length > 0 ? (
+                    <div className="small dirty-file-list">
+                      <span className="muted">
+                        {dirtyFiles.length} dirty file{dirtyFiles.length === 1 ? '' : 's'} — clean these, then resolve:
+                      </span>
+                      <ul>
+                        {dirtyFiles.map((file, index) => (
+                          <li key={`${file}-${index}`}><code>{file}</code></li>
+                        ))}
+                      </ul>
+                    </div>
                   ) : null}
                 </td>
                 <td className="small">

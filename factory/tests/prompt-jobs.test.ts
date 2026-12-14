@@ -22,13 +22,13 @@ describe('prompt jobs', () => {
 
     const first = harness.methods.callMethod('promptJob.seed', {
       id: project.id,
-    }) as { created: number; skipped: number };
-    expect(first).toEqual({ created: 0, skipped: 5 });
+    }) as { created: number; updated: number; skipped: number };
+    expect(first).toEqual({ created: 0, updated: 0, skipped: 5 });
 
     const second = harness.methods.callMethod('promptJob.seed', {
       id: project.id,
-    }) as { created: number; skipped: number };
-    expect(second).toEqual({ created: 0, skipped: 5 });
+    }) as { created: number; updated: number; skipped: number };
+    expect(second).toEqual({ created: 0, updated: 0, skipped: 5 });
 
     const jobs = harness.methods.callMethod('promptJob.list', {
       projectId: project.id,
@@ -37,6 +37,47 @@ describe('prompt jobs', () => {
     expect(jobs.map((job) => job.name)).toContain('UI/UX audit and polish');
     expect(jobs.find((job) => job.name === 'Implement plan')?.prompt)
       .toContain('{{task.plan}}');
+  });
+
+  it('syncs seed-named prompt/description from config on re-seed', async () => {
+    const harness = await loadModules();
+    const project = harness.projects.registerProject({
+      repoPath: createRepo({ 'README.md': '# Empty\n' }),
+    });
+    const jobs = harness.methods.callMethod('promptJob.list', {
+      projectId: project.id,
+    }) as Array<{ id: string; name: string }>;
+    const builtin = jobs.find((job) => job.name === 'Implement plan')!;
+
+    // Simulate an older config: stale prompt/description, operator-disabled.
+    harness.db.update(harness.schema.maintenanceJobs)
+      .set({ prompt: 'STALE PROMPT', description: 'stale', enabled: false })
+      .where(eq(harness.schema.maintenanceJobs.id, builtin.id))
+      .run();
+    const custom = harness.methods.callMethod('promptJob.create', {
+      projectId: project.id, name: 'Mine', prompt: 'STALE PROMPT', schedule: 'manual',
+    }) as { id: string };
+
+    const result = harness.methods.callMethod('promptJob.seed', {
+      id: project.id,
+    }) as { created: number; updated: number; skipped: number };
+    expect(result).toEqual({ created: 0, updated: 1, skipped: 4 });
+
+    const after = harness.methods.callMethod('promptJob.list', {
+      projectId: project.id,
+    }) as Array<{ id: string; name: string; prompt: string; description: string; enabled: boolean }>;
+    const synced = after.find((job) => job.id === builtin.id)!;
+    expect(synced.prompt).not.toContain('STALE PROMPT');
+    expect(synced.prompt).toContain('{{task.plan}}');
+    expect(synced.description).not.toBe('stale');
+    // Operator-set fields survive the sync; non-seed jobs are untouched.
+    expect(synced.enabled).toBe(false);
+    expect(after.find((job) => job.id === custom.id)?.prompt).toBe('STALE PROMPT');
+
+    const again = harness.methods.callMethod('promptJob.seed', {
+      id: project.id,
+    }) as { created: number; updated: number; skipped: number };
+    expect(again).toEqual({ created: 0, updated: 0, skipped: 5 });
   });
 
   it('runs a job queued times with an optional plan file', async () => {

@@ -13,7 +13,6 @@ function OutputPanel({
   title = 'Live output',
   modelLabel,
   picker,
-  follow = false,
   startedAt,
   running = false,
   durationMs,
@@ -22,7 +21,6 @@ function OutputPanel({
   title?: string;
   modelLabel?: string;
   picker?: ReactNode;
-  follow?: boolean;
   startedAt?: Date | string | null;
   running?: boolean;
   durationMs?: number | null;
@@ -179,7 +177,7 @@ function Composer({
   quickPrompts: QuickPrompt[];
   quickBlocked: boolean;
   quickBusy: boolean;
-  quickNotice: string;
+  quickNotice?: { text: string; tone: 'error' | 'info' };
   quickError?: string;
   onQuickPrompt: (quick: QuickPrompt) => void;
 }) {
@@ -339,15 +337,19 @@ function Composer({
         </div>
       ) : null}
       {quickError ? <p className="error small">Quick prompts failed to load: {quickError}</p> : null}
-      {quickNotice ? <p className="error small" role="alert">{quickNotice}</p> : null}
-      <div className="segmented" role="tablist" aria-label="Prompt source">
-        <button type="button" className={mode === 'plan' ? 'active' : ''} onClick={() => setMode('plan')}>
+      {quickNotice ? (
+        quickNotice.tone === 'error'
+          ? <p className="error small" role="alert">{quickNotice.text}</p>
+          : <p className="small" role="status">{quickNotice.text}</p>
+      ) : null}
+      <div className="segmented" role="group" aria-label="Prompt source">
+        <button type="button" aria-pressed={mode === 'plan'} className={mode === 'plan' ? 'active' : ''} onClick={() => setMode('plan')}>
           ▸ Continue plan
         </button>
-        <button type="button" className={mode === 'job' ? 'active' : ''} onClick={() => setMode('job')}>
+        <button type="button" aria-pressed={mode === 'job'} className={mode === 'job' ? 'active' : ''} onClick={() => setMode('job')}>
           ⌘ Prompt job
         </button>
-        <button type="button" className={mode === 'custom' ? 'active' : ''} onClick={() => setMode('custom')}>
+        <button type="button" aria-pressed={mode === 'custom'} className={mode === 'custom' ? 'active' : ''} onClick={() => setMode('custom')}>
           ✎ Custom
         </button>
       </div>
@@ -630,6 +632,7 @@ function QueuePanel({
       >
         <input
           list="queue-plans"
+          aria-label="Plan file to add"
           value={path}
           onChange={(event) => setPath(event.target.value)}
           placeholder="Add a plan file, e.g. TODO.md"
@@ -710,7 +713,7 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
   // Stop gets its own busy flag: a slow quick-prompt/queue action must
   // never disable the one button that halts a runaway agent.
   const stopAction = useAction();
-  const [quickNotice, setQuickNotice] = useState('');
+  const [quickNotice, setQuickNotice] = useState<{ text: string; tone: 'error' | 'info' }>();
   const [selectedExecutionId, setSelectedExecutionId] = useState<string | undefined>(initialExecutionId);
   const [panelOrder, setPanelOrder] = useState<LanePanelId[]>(loadLaneOrder);
   const [layoutMode, setLayoutMode] = useState(false);
@@ -847,7 +850,12 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
   const runQuickPrompt = (quick: QuickPrompt) => {
     if (!quick.prompt) return;
     setSelectedExecutionId(undefined);
-    setQuickNotice('');
+    setQuickNotice(undefined);
+    // Run-now semantics (P1-1 decision): a quick prompt deliberately
+    // resumes a paused system and starts the lane — unlike the composer
+    // queue path, which only hints. The notice must say so when it
+    // resumed the system, and name the real remedy per failure branch.
+    const wasSystemPaused = snapshot.system.paused;
     void action.run(async () => {
       await call('task.createPrompt', {
         projectId: project.id,
@@ -856,23 +864,37 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
         requireCommit: quick.requireCommit,
         front: true,
       });
+      let resumedSystem = false;
       try {
         await call('system.resume');
+        resumedSystem = wasSystemPaused;
         await call('project.start', { id: project.id });
         if (!project.enabled) {
-          setQuickNotice(
-            `“${quick.name}” is queued at the front — but this lane is off (⏻), `
-            + 'so it will not run until you turn the lane on and press Start.',
-          );
+          setQuickNotice({
+            tone: 'error',
+            text: `“${quick.name}” is queued at the front — but this lane is off (⏻), `
+              + 'so it will not run until you turn the lane on and press Start.'
+              + (resumedSystem ? ' System resumed.' : ''),
+          });
+        } else if (resumedSystem) {
+          setQuickNotice({
+            tone: 'info',
+            text: `“${quick.name}” is queued at the front — system resumed to run it now.`,
+          });
         }
       } catch (failure) {
         // The prompt IS queued (front of queue); only the start failed.
         // Say so instead of inviting a duplicate re-click.
-        setQuickNotice(
-          `“${quick.name}” is queued at the front, but starting it failed: `
-          + `${failure instanceof Error ? failure.message : String(failure)} `
-          + 'Fix the cause, then press Start — do not click the quick prompt again.',
-        );
+        const message = failure instanceof Error ? failure.message : String(failure);
+        const resumedNote = resumedSystem ? ' The system was resumed.' : '';
+        setQuickNotice({
+          tone: 'error',
+          text: blocked
+            ? `“${quick.name}” is queued at the front, but this lane is blocked: ${message} `
+              + `Resolve the open intervention and it will run — do not click the quick prompt again.${resumedNote}`
+            : `“${quick.name}” is queued at the front, but starting it failed: ${message} `
+              + `Fix the cause, then press Start — do not click the quick prompt again.${resumedNote}`,
+        });
       }
     });
   };
@@ -916,7 +938,6 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
   const lanePanels: Record<LanePanelId, ReactNode> = {
     terminal: (
       <OutputPanel
-        follow={selectedExecution?.status === 'running' || selectedExecution?.status === 'starting'}
         running={selectedExecution?.status === 'running' || selectedExecution?.status === 'starting'}
         startedAt={selectedExecution?.startedAt}
         durationMs={selectedExecution?.durationMs}
