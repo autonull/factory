@@ -275,7 +275,11 @@ ok; `auth` reads "loopback bind"; one `repo:<name>` per registered repo
 - [ ] One tiny TODO slice, `verificationPolicy=required` against the repo's
   real detected suites, `gitPolicy=opencode_managed` (R2). The Work prompt
   must tell the agent to commit — a silent no-commit run surfaces as
-  `commit_missing`, not a pass.
+  `commit_missing`, not a pass. In the UI: lane → Workflow settings →
+  Verification = Required (block on failure) — the factory default is Off
+  (`none`), so set it explicitly; Commit policy already defaults to Agent
+  commits (`opencode_managed`). Rehearsed end-to-end on toy data
+  2026-12-14 (UI register → Summarize → first write, 15/15 checks).
 - [ ] Exit: one sane agent commit, clean tree, the repo's own test command
   also green.
 

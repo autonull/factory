@@ -51,6 +51,15 @@ WS-only control plane, React dashboard, plain CSS, ~15.3k LOC).
   check,verify,commit,shared,index}.ts` (largest now 173 lines; barrel
   preserves the public API; dead `ws/commands.ts` deleted, zero refs).
   No behaviour change: `tsc` clean, 88/88 tests, toy 17/17, pilot 23/23.
+- **Stage-B UI rehearsal done 2026-12-14 (toy):** G1 register → G2
+  Summarize → G3 first write driven through the real dashboard UI on a
+  disposable repo with the scripted toy agent — 15/15 checks
+  (registration deep-links to lane; summarize leaves HEAD/tree
+  unchanged; `verificationPolicy=required` set via Workflow settings —
+  factory default is `none`, gate sheet now says so explicitly; one
+  agent commit; build suite passed; tree clean). Scratch rig only
+  (`/tmp/opencode/b4-verify/rehearse-g1g3.mjs`, not committed, like the
+  B4/B5/B9 probes); no production code changed.
 - Proven end-to-end on disposable data: verification-gated
   `factory_managed` commits, provider failover + cooldowns, Lane
   Stop/Resume on the same task, dirty-tree interventions
