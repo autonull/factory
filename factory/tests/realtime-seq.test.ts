@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Snapshot } from '@factory/shared';
 import { applySnapshot, callTimeoutMs } from '../apps/dashboard/src/realtime';
 import { useFactoryStore } from '../apps/dashboard/src/store';
+import { hasCapacityWait } from '../apps/dashboard/src/capacity';
 
 function snapshot(seq: number): Snapshot {
   return { seq } as Snapshot;
@@ -31,6 +32,46 @@ describe('dashboard snapshot sequencing', () => {
     expect(callTimeoutMs('snapshot.get')).toBeGreaterThan(callTimeoutMs('project.list'));
     expect(callTimeoutMs('project.register')).toBeGreaterThanOrEqual(120_000);
     expect(callTimeoutMs('system.backup')).toBeGreaterThanOrEqual(120_000);
+    // Git-read calls and preflight can wait behind another client's
+    // synchronous git call, like snapshot.get; discovery/probe wait on
+    // the async-spawned `opencode models`.
+    for (const method of ['system.preflight', 'project.git', 'project.commits', 'provider.probe', 'model.discover']) {
+      expect(callTimeoutMs(method)).toBeGreaterThanOrEqual(60_000);
+    }
     expect(callTimeoutMs('task.create')).toBe(30_000);
+  });
+});
+
+describe('dashboard capacity mirror (hasCapacityWait)', () => {
+  const now = Date.parse('2026-12-14T00:00:00Z');
+  const provider = (over: Record<string, unknown> = {}) => ({
+    id: 'p1', health: 'healthy', currentConcurrency: 1, maxConcurrency: 1, ...over,
+  });
+  const model = (over: Record<string, unknown> = {}) => ({
+    id: 'm1', providerId: 'p1', enabled: true, availability: 'available', cooldownUntil: null, ...over,
+  });
+  const snap = (providers: unknown[], models: unknown[]) => ({ providers, models }) as unknown as Snapshot;
+
+  it('is true only when every selectable provider is at its slot cap', () => {
+    expect(hasCapacityWait(snap([provider()], [model()]), now)).toBe(true);
+    expect(hasCapacityWait(snap([provider({ currentConcurrency: 0 })], [model()]), now)).toBe(false);
+    expect(hasCapacityWait(snap([provider()], []), now)).toBe(false);
+    // A second provider with a free slot makes it a failover, not a wait.
+    expect(hasCapacityWait(snap(
+      [provider(), provider({ id: 'p2', currentConcurrency: 0 })],
+      [model(), model({ id: 'm2', providerId: 'p2' })],
+    ), now)).toBe(false);
+  });
+
+  it('excludes down/cooling/disabled models, like the backend selector', () => {
+    expect(hasCapacityWait(snap([provider({ health: 'down' })], [model()]), now)).toBe(false);
+    expect(hasCapacityWait(snap([provider()], [model({ enabled: false })]), now)).toBe(false);
+    expect(hasCapacityWait(snap([provider()], [model({
+      availability: 'cooldown', cooldownUntil: new Date(now + 60_000),
+    })]), now)).toBe(false);
+    // An expired cooldown is selectable again.
+    expect(hasCapacityWait(snap([provider()], [model({
+      availability: 'cooldown', cooldownUntil: new Date(now - 60_000),
+    })]), now)).toBe(true);
   });
 });

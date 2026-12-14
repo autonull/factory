@@ -15,7 +15,7 @@ WS-only control plane, React dashboard, plain CSS, ~15.3k LOC).
 
 ## Current state (2026-12-14)
 
-- Milestones A–E + passes #1–#6 shipped. **94 tests passing**,
+- Milestones A–E + passes #1–#6 shipped. **96 tests passing**,
   `tsc` clean (backend + dashboard + scripts), `factory:toy` green,
   `factory:pilot` green (23 checks, 2026-12-14), live-browser checks green.
 - **Stage A shipped 2026-12-14:** B3+B7 pilot install kit (`factory/run.sh`
@@ -130,6 +130,21 @@ WS-only control plane, React dashboard, plain CSS, ~15.3k LOC).
   parked pending with zero interventions while A held the only
   slot). G0 green (94/94, toy 17/17, pilot 23/23, tsc clean both
   configs).
+- **Lane slot-wait note + verification guard + timeout budgets
+  2026-12-14:** the slot wait landed in Overview in the previous
+  pass; the Lane header now shows the same waiting note, both via
+  one shared `hasCapacityWait` (`dashboard/src/capacity.ts`,
+  unit-tested including the expired-cooldown sweep mirror). Lane
+  Verification "Run now" is disabled while a run is in flight — it
+  previously force-started a second suite set in the same worktree
+  on a click during the gate run. Client call budgets completed:
+  `system.preflight`, `project.git`, `project.commits`,
+  `provider.probe`, and `model.discover` join `snapshot.get` at 60s
+  (git-read/preflight calls can wait behind another client's 30s
+  sync git call; discovery/probe wait on the async-spawned
+  `opencode models`). Live toy browser check 9/9 (scratch
+  `/tmp/opencode/b4-verify/verify-lane-slotwait.mjs`). G0 green
+  (96/96, toy 17/17, pilot 23/23, tsc clean both configs).
 - Proven end-to-end on disposable data: verification-gated
   `factory_managed` commits, provider failover + cooldowns, Lane
   Stop/Resume on the same task, dirty-tree interventions
@@ -182,7 +197,7 @@ support. **Gap** = work still needed before/at cutover.
 | 11 | Server restart / crash / power loss | Recovery tested incl. SIGKILL mid-run; orphan agents killed or lane blocked for a human | Backup-before-crash is the only loss window (WAL). B2 restore drill script. |
 | 12 | Backup / restore | Manual backup button + scheduled; restore is a documented manual copy procedure | Manual drill passed 2026-12-14 on a disposable DB (gate-sheet record); no `factory:restore` helper — drill showed no friction. |
 | 13 | Upgrade factory | Stop → back up → pull → install → start; migrations auto-apply | Fine; runbook sequence (B1). Never upgrade mid-run. |
-| 14 | Repo #2…#N | Lanes run in parallel (one execution per lane); breadth bounded by provider slots — raise `FACTORY_MODEL_CONCURRENCY` / provider `maxConcurrency` to actually parallelize same-provider lanes | Sync git calls can briefly stall all lanes (worst case one 30s timeout); per-lane `preparing` waits mean provider-slot waits, which is honest — slot-full lanes wait and auto-retry since 2026-12-14 (previously they blocked with `no_available_model`; see Current state). |
+| 14 | Repo #2…#N | Lanes run in parallel (one execution per lane); breadth bounded by provider slots — raise `FACTORY_MODEL_CONCURRENCY` / provider `maxConcurrency` to actually parallelize same-provider lanes | Sync git calls can briefly stall all lanes (worst case one 30s timeout); per-lane `preparing` waits mean provider-slot waits, which is honest — slot-full lanes wait and auto-retry since 2026-12-14 (previously they blocked with `no_available_model`; see Current state). Both Overview and Lane surfaces name the wait. |
 | 15 | **Two writers, one repo** | Scoped commits + dirty-remainder warnings mitigate; attribution external-vs-agent is fundamentally ambiguous (`.4` deferred list) | **Biggest transition risk.** Mitigation is procedural: one-writer rule per repo (factory lane XOR manual opencode process), enforced at cutover gates (§3), not by code. No repo file-watching in v1 of the transition. |
 | 16 | Rollback a lane | Pause system → lane paused; commits factory made stay | Operator reverts by hand (`git revert` per factory commit). Documented per-gate in B1; factory cannot un-commit safely by itself. |
 | 17 | Remove repo / delete factory | Tombstone prevents portfolio resurrection; DB backup retained | Deleting `factory/data` is always safe for repos. |
@@ -279,8 +294,8 @@ is queued non-interactive runs).
   it. **Pulled forward 2026-12-14** per operator UI/UX direction:
   executing-elapsed, ⏻-off and blocked-reason landed and toy-verified
   before the pilot (see Current state), as did provider-slot waits
-  (backend capacity wait + `waiting for provider slot` card line,
-  2026-12-14; see Current state); any remaining fleet-glance
+  (backend capacity wait + `waiting for provider slot` card line
+  and Lane header note, 2026-12-14; see Current state); any remaining fleet-glance
   polish still follows G4 experience at G5. Structured-transcript
   (B5-decided: keep `<pre>`) and mobile-order candidates unchanged. (2) *Structured transcript* vs the `<pre>` terminal (ANSI
   already stripped in `store.ts`): decided by the B5 spike rubric,

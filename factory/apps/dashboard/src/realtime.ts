@@ -199,11 +199,20 @@ let requestCounter = 0;
 const DEFAULT_CALL_TIMEOUT_MS = 30_000;
 // Some operations legitimately outlast the default budget: snapshot.get
 // can wait behind another client's synchronous git call (30s server-side
-// per command), registration/inspect run several git inspections, and
-// backup / stop-all are sequential. A false client timeout invites a
-// duplicate retry of an operation that may already have applied.
+// per command) — the same applies to the git-read calls below and to a
+// preflight re-run (two 5s spawns plus per-project git checks) —
+// registration/inspect run several git inspections, model discovery /
+// provider probe wait on an async-spawned `opencode models` (15s
+// server-side cap, queued behind any server stall), and backup /
+// stop-all are sequential. A false client timeout invites a duplicate
+// retry of an operation that may already have applied.
 const LONG_CALL_TIMEOUTS: Record<string, number> = {
   'snapshot.get': 60_000,
+  'system.preflight': 60_000,
+  'project.git': 60_000,
+  'project.commits': 60_000,
+  'provider.probe': 60_000,
+  'model.discover': 60_000,
   'project.register': 120_000,
   'project.inspect': 120_000,
   'system.backup': 120_000,

@@ -3,6 +3,7 @@ import type { BackupInfo, Snapshot } from '@factory/shared';
 import { useAction, useRequest } from '../hooks';
 import { call } from '../realtime';
 import { Badge, formatTime, reasonLabel, stateDot, taskLabel } from '../lib';
+import { hasCapacityWait } from '../capacity';
 import { Interventions } from '../components/Interventions';
 
 // Fleet-glance tick: elapsed times must keep advancing while only
@@ -57,23 +58,7 @@ function ProjectRows({ snapshot, now }: { snapshot: Snapshot; now: number }) {
   if (snapshot.projects.length === 0) {
     return <div className="empty">No projects registered yet.</div>;
   }
-  // Mirror of the backend selector's capacity test (presentational
-  // only): a `preparing` lane with no running execution while every
-  // otherwise-selectable provider is at its slot cap is waiting, not
-  // stuck — the next reconciler tick retries automatically.
-  const providersById = new Map(snapshot.providers.map((provider) => [provider.id, provider]));
-  const selectable = snapshot.models.filter((model) => {
-    const provider = providersById.get(model.providerId);
-    return model.enabled
-      && model.availability !== 'unavailable'
-      && model.availability !== 'cooldown'
-      && (!model.cooldownUntil || new Date(model.cooldownUntil).getTime() <= now)
-      && provider?.health !== 'down';
-  });
-  const capacityWait = selectable.length > 0 && selectable.every((model) => {
-    const provider = providersById.get(model.providerId);
-    return provider !== undefined && provider.currentConcurrency >= provider.maxConcurrency;
-  });
+  const capacityWait = hasCapacityWait(snapshot, now);
   return (
     <div className="lane-cards">
       {snapshot.projects.map((project) => {

@@ -4,6 +4,7 @@ import { useAction, useRequest } from '../hooks';
 import { call, realtime } from '../realtime';
 import { useFactoryStore } from '../store';
 import { Badge, formatDurationMs, formatTime, statusTone, taskLabel, type QuickPrompt } from '../lib';
+import { hasCapacityWait } from '../capacity';
 import { Interventions } from '../components/Interventions';
 import { Settings } from './Settings';
 
@@ -731,6 +732,10 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
   const runningExecution = executions.find((execution) => (
     execution.status === 'running' || execution.status === 'starting'
   ));
+  const waitingForSlot = project?.state === 'preparing'
+    && !runningExecution
+    && snapshot !== undefined
+    && hasCapacityWait(snapshot);
   const runningExecutionId = runningExecution?.id;
   // A newly running execution beats a previously viewed one; a manual
   // pick made while it runs still sticks until the next run starts. The
@@ -965,7 +970,10 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
               ) : <span className="muted small">no run yet</span>}
             </span>
             <button
-              disabled={action.busy}
+              disabled={action.busy || verification?.status === 'running'}
+              title={verification?.status === 'running'
+                ? 'Verification is already running'
+                : 'Force a fresh verification run now'}
               onClick={(event) => {
                 event.preventDefault();
                 event.stopPropagation();
@@ -1154,6 +1162,11 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
         {blocked ? (
           <p className="muted small lane-blocked-note">
             Lane is blocked — quick prompts queue at the front and run once the intervention above is resolved.
+          </p>
+        ) : null}
+        {waitingForSlot ? (
+          <p className="muted small lane-slot-note">
+            Waiting for a provider slot — retries automatically when one frees. Raise Slots in Models to run same-provider lanes in parallel.
           </p>
         ) : null}
         {quickNotice ? (
