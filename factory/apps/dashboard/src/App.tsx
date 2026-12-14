@@ -726,10 +726,62 @@ function QueuePanel({
 }
 
 
+type LanePanelId = 'terminal' | 'composer' | 'queue' | 'secondary' | 'tabdetails' | 'settings';
+
+const LANE_PANEL_IDS: LanePanelId[] = ['terminal', 'composer', 'queue', 'secondary', 'tabdetails', 'settings'];
+
+const LANE_PANEL_LABELS: Record<LanePanelId, string> = {
+  terminal: 'Terminal',
+  composer: 'Composer',
+  queue: 'Queue',
+  secondary: 'Commits & Verification',
+  tabdetails: 'Tab details',
+  settings: 'Workflow settings',
+};
+
+function loadLaneOrder(): LanePanelId[] {
+  try {
+    const raw = localStorage.getItem('factory-lane-order');
+    if (raw) {
+      const parsed = JSON.parse(raw) as unknown;
+      if (Array.isArray(parsed)) {
+        const valid = parsed.filter((id): id is LanePanelId => LANE_PANEL_IDS.includes(id as LanePanelId));
+        return [...valid, ...LANE_PANEL_IDS.filter((id) => !valid.includes(id))];
+      }
+    }
+  } catch { /* storage unavailable (private mode) — use default order */ }
+  return [...LANE_PANEL_IDS];
+}
+
 function ProjectPage({ projectId }: { projectId: string }) {
   const snapshot = useFactoryStore((state) => state.snapshot);
   const action = useAction();
   const [selectedExecutionId, setSelectedExecutionId] = useState<string>();
+  const [panelOrder, setPanelOrder] = useState<LanePanelId[]>(loadLaneOrder);
+  const [layoutMode, setLayoutMode] = useState(false);
+  const [dragPanel, setDragPanel] = useState<LanePanelId>();
+  useEffect(() => {
+    try { localStorage.setItem('factory-lane-order', JSON.stringify(panelOrder)); } catch { /* ignore */ }
+  }, [panelOrder]);
+  const movePanel = (id: LanePanelId, dir: -1 | 1) => {
+    setPanelOrder((current) => {
+      const next = [...current];
+      const from = next.indexOf(id);
+      const to = from + dir;
+      if (from < 0 || to < 0 || to >= next.length) return current;
+      [next[from], next[to]] = [next[to]!, next[from]!];
+      return next;
+    });
+  };
+  const dropPanel = (target: LanePanelId) => {
+    if (!dragPanel || dragPanel === target) return;
+    setPanelOrder((current) => {
+      const next = current.filter((id) => id !== dragPanel);
+      next.splice(next.indexOf(target), 0, dragPanel);
+      return next;
+    });
+    setDragPanel(undefined);
+  };
   const project = snapshot?.projects.find((candidate) => candidate.id === projectId);
   const tasks = useMemo(
     () => (snapshot?.tasksByProject[projectId] ?? [])
@@ -822,68 +874,8 @@ function ProjectPage({ projectId }: { projectId: string }) {
     </select>
   ) : undefined;
 
-  return (
-    <div className="stack lane">
-      <header className="lane-head">
-        <div className="row lane-head-main">
-          <span className="crumbs"><a href="#/">Overview</a> /</span>
-          <h1>{project.name}</h1>
-          <Badge value={project.state} />
-          {git.data?.branch ? <span className="badge">{git.data.branch}</span> : null}
-          {git.data ? (
-            <span className={`badge ${statusTone(git.data.dirty ? 'error' : 'passed')}`}>
-              {git.data.dirty ? `${git.data.dirtyFiles.length} dirty` : 'clean'}
-            </span>
-          ) : null}
-          {verification ? (
-            <span className={`badge ${statusTone(verification.status)}`}>
-              tests {verification.status}
-            </span>
-          ) : null}
-          {git.data?.head.shortSha ? (
-            <span className="badge" title={git.data.head.subject ?? undefined}>
-              {git.data.head.shortSha}
-            </span>
-          ) : null}
-        </div>
-        <div className="row lane-controls">
-          {quickList.map((quick) => (
-            <button
-              key={quick.name}
-              type="button"
-              className="primary"
-              disabled={action.busy || !quick.prompt}
-              title={blocked
-                ? 'Queues now; runs after you resolve the open intervention.'
-                : `Run “${quick.name}” now — no mode picking, no resume steps.`}
-              onClick={() => runQuickPrompt(quick)}
-            >
-              ▶ {quick.name}
-            </button>
-          ))}
-          {['idle', 'finished'].includes(project.state) ? (
-            <button disabled={action.busy} title="Start the lane (also resumes a paused or finished lane)" onClick={() => control('project.start')}>▷ Start</button>
-          ) : null}
-          {project.state === 'paused' ? (
-            <button disabled={action.busy} title="Resume this lane" onClick={() => control('project.resume')}>▶ Resume</button>
-          ) : (
-            <button disabled={action.busy} title="Pause this lane (stops the current execution)" onClick={() => control('project.pause')}>⏸ Pause</button>
-          )}
-          {project.currentExecutionId ? (
-            <button disabled={action.busy} title="Stop the current execution" onClick={() => control('project.stopExecution')}>
-              ⏹ Stop
-            </button>
-          ) : null}
-        </div>
-        {blocked ? (
-          <p className="muted small lane-blocked-note">
-            Lane is blocked — quick prompts queue at the front and run once the intervention above is resolved.
-          </p>
-        ) : null}
-      </header>
-      {action.error ? <div className="error small">{action.error}</div> : null}
-      <Interventions items={projectInterventions} />
-
+  const lanePanels: Record<LanePanelId, ReactNode> = {
+    terminal: (
       <OutputPanel
         follow={selectedExecution?.status === 'running' || selectedExecution?.status === 'starting'}
         executionId={selectedExecution?.id}
@@ -891,8 +883,11 @@ function ProjectPage({ projectId }: { projectId: string }) {
         modelLabel={currentModel?.identifier}
         picker={executionPicker}
       />
+    ),
+    composer: (
       <Composer project={project} jobs={jobs} planCandidates={planCandidates} />
-
+    ),
+    queue: (
       <details className="panel lane-details">
         <summary>
           <span>
@@ -904,7 +899,8 @@ function ProjectPage({ projectId }: { projectId: string }) {
         </summary>
         <QueuePanel project={project} tasks={tasks} candidates={planCandidates} />
       </details>
-
+    ),
+    secondary: (
       <div className="split">
         <details className="panel lane-details">
           <summary>
@@ -983,7 +979,8 @@ function ProjectPage({ projectId }: { projectId: string }) {
           ) : <div className="empty">No verification has run.</div>}
         </details>
       </div>
-
+    ),
+    tabdetails: (
       <details className="panel lane-details">
         <summary>▤ Tab details</summary>
         <div className="kv"><span>Progress</span><span>{done}/{tasks.length} tasks done</span></div>
@@ -1008,11 +1005,122 @@ function ProjectPage({ projectId }: { projectId: string }) {
         <div className="kv"><span>Created</span><span>{formatTime(project.createdAt)}</span></div>
         <div className="kv"><span>Updated</span><span>{formatTime(project.updatedAt)}</span></div>
       </details>
-
+    ),
+    settings: (
       <details className="settings-details">
         <summary>⚙ Workflow settings — prompts, stages, limits</summary>
         <Settings project={project} />
       </details>
+    ),
+  };
+
+  const renderPanel = (id: LanePanelId, node: ReactNode) => (
+    <div
+      key={id}
+      className={`dock-panel${layoutMode ? ' dock-editing' : ''}`}
+      data-panel={id}
+      onDragOver={(event) => event.preventDefault()}
+      onDrop={(event) => { event.preventDefault(); dropPanel(id); }}
+    >
+      {layoutMode ? (
+        <div className="dock-bar">
+          <span
+            className="dock-grip"
+            draggable
+            title="Drag to reorder"
+            aria-label={`Drag ${LANE_PANEL_LABELS[id]}`}
+            onDragStart={(event) => { setDragPanel(id); event.dataTransfer.effectAllowed = 'move'; }}
+            onDragEnd={() => setDragPanel(undefined)}
+          >
+            ⤢
+          </span>
+          <span>{LANE_PANEL_LABELS[id]}</span>
+          <button type="button" aria-label={`Move ${LANE_PANEL_LABELS[id]} up`} disabled={panelOrder[0] === id} onClick={() => movePanel(id, -1)}>↑</button>
+          <button type="button" aria-label={`Move ${LANE_PANEL_LABELS[id]} down`} disabled={panelOrder[panelOrder.length - 1] === id} onClick={() => movePanel(id, 1)}>↓</button>
+        </div>
+      ) : null}
+      {node}
+    </div>
+  );
+
+  return (
+    <div className="stack lane">
+      <header className="lane-head">
+        <div className="row lane-head-main">
+          <span className="crumbs"><a href="#/">Overview</a> /</span>
+          <h1>{project.name}</h1>
+          <Badge value={project.state} />
+          {git.data?.branch ? <span className="badge">{git.data.branch}</span> : null}
+          {git.data ? (
+            <span className={`badge ${statusTone(git.data.dirty ? 'error' : 'passed')}`}>
+              {git.data.dirty ? `${git.data.dirtyFiles.length} dirty` : 'clean'}
+            </span>
+          ) : null}
+          {verification ? (
+            <span className={`badge ${statusTone(verification.status)}`}>
+              tests {verification.status}
+            </span>
+          ) : null}
+          {git.data?.head.shortSha ? (
+            <span className="badge" title={git.data.head.subject ?? undefined}>
+              {git.data.head.shortSha}
+            </span>
+          ) : null}
+        </div>
+        <div className="row lane-controls">
+          {quickList.map((quick) => (
+            <button
+              key={quick.name}
+              type="button"
+              className="primary"
+              disabled={action.busy || !quick.prompt}
+              title={blocked
+                ? 'Queues now; runs after you resolve the open intervention.'
+                : `Run “${quick.name}” now — no mode picking, no resume steps.`}
+              onClick={() => runQuickPrompt(quick)}
+            >
+              ▶ {quick.name}
+            </button>
+          ))}
+          <button
+            type="button"
+            aria-pressed={layoutMode}
+            title="Customize panel layout on this device"
+            onClick={() => setLayoutMode((value) => !value)}
+          >
+            ⛶ Layout
+          </button>
+          {['idle', 'finished'].includes(project.state) ? (
+            <button disabled={action.busy} title="Start the lane (also resumes a paused or finished lane)" onClick={() => control('project.start')}>▷ Start</button>
+          ) : null}
+          {project.state === 'paused' ? (
+            <button disabled={action.busy} title="Resume this lane" onClick={() => control('project.resume')}>▶ Resume</button>
+          ) : (
+            <button disabled={action.busy} title="Pause this lane (stops the current execution)" onClick={() => control('project.pause')}>⏸ Pause</button>
+          )}
+          {project.currentExecutionId ? (
+            <button disabled={action.busy} title="Stop the current execution" onClick={() => control('project.stopExecution')}>
+              ⏹ Stop
+            </button>
+          ) : null}
+        </div>
+        {blocked ? (
+          <p className="muted small lane-blocked-note">
+            Lane is blocked — quick prompts queue at the front and run once the intervention above is resolved.
+          </p>
+        ) : null}
+      </header>
+      {action.error ? <div className="error small">{action.error}</div> : null}
+      <Interventions items={projectInterventions} />
+
+      {layoutMode ? (
+        <div className="panel dock-hint row">
+          <span className="muted small">⤢ Drag panels by their grip, or use ↑ ↓ — order is saved on this device.</span>
+          <button type="button" onClick={() => setPanelOrder([...LANE_PANEL_IDS])}>Reset layout</button>
+          <button type="button" className="primary" onClick={() => setLayoutMode(false)}>Done</button>
+        </div>
+      ) : null}
+      {panelOrder.map((id) => renderPanel(id, lanePanels[id]))}
     </div>
   );
 }
