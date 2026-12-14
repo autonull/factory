@@ -94,6 +94,11 @@ export async function onPreparing(project: Project) {
   const preferredId = preferredModelId(task);
   const selection = selector.select(project, preferredId);
   if (!selection) {
+    // A healthy provider at its slot cap is a wait, not an outage:
+    // stay in `preparing` (no task block, no intervention) and let
+    // the next reconciler tick retry once a slot frees — or the
+    // operator raises the provider's slots in the Models UI (R3).
+    if (selector.hasCapacityWait()) return;
     await blockTask(project, task.id, 'no_available_model');
     return transition(project.id, 'preparing', 'blocked');
   }

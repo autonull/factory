@@ -95,6 +95,27 @@ export const selector = {
     return null;
   },
 
+  /** True when nothing is selectable solely because every otherwise-
+   * selectable provider is at its concurrency cap. The lane then stays
+   * in `preparing` and the next reconciler tick retries — a full slot
+   * is a wait, not an outage. Down/cooling/none-enabled returns false,
+   * so those still block with a `no_available_model` intervention. */
+  hasCapacityWait() {
+    sweepExpiredCooldowns();
+    const rows = db.select({ provider: t.providers })
+      .from(t.models)
+      .innerJoin(t.providers, eq(t.models.providerId, t.providers.id))
+      .where(and(
+        eq(t.models.enabled, true),
+        sql`${t.models.availability} not in ('unavailable','cooldown')`,
+        sql`${t.providers.health} != 'down'`,
+        or(isNull(t.models.cooldownUntil), lt(t.models.cooldownUntil, new Date())),
+      ))
+      .all();
+    return rows.length > 0
+      && rows.every(({ provider }) => provider.currentConcurrency >= provider.maxConcurrency);
+  },
+
   releaseForExecution(executionId?: string | null) {
     if (!executionId) return;
     const released = db.update(t.executions)

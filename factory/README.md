@@ -246,7 +246,7 @@ never both. Tick in order; any gate can stop the pilot for that repo.
 
 ### G0 — Readiness (disposable data only)
 
-- [ ] `pnpm factory:test` green (92 passing, 2026-12-14)
+- [ ] `pnpm factory:test` green (94 passing, 2026-12-14)
 - [ ] `pnpm factory:toy` green (17 checks, 2026-12-14)
 - [ ] `pnpm factory:pilot` green (23 checks, 2026-12-14)
 - [ ] B2 restore drill recorded below
@@ -383,7 +383,7 @@ Integration tests use a temporary SQLite database and a real git repository with
 ## Safety
 
 - Starts paused; inspect Preflight in the dashboard before resuming.
-- One execution per project at a time; projects run in parallel, bounded by per-provider concurrency slots. Each lane has a master enable switch (⏻ Lane on/off). Preflight checks `git`, `opencode`, disk, models, repos, and auth.
+- One execution per project at a time; projects run in parallel, bounded by per-provider concurrency slots. A lane that finds every selectable provider at its slot cap waits in `preparing` (Overview card: "waiting for provider slot") and retries on the next tick automatically; only a genuine no-model outage (provider down, models cooling, or none enabled) blocks with an intervention. Each lane has a master enable switch (⏻ Lane on/off). Preflight checks `git`, `opencode`, disk, models, repos, and auth.
 - Refuses dirty work trees at a task's first dispatch (internal continuations and failover retries inherit the previous attempt's edits). Works on whatever branch is checked out.
 - PATH shim blocks `git push`, `reset --hard`, `clean`, `rebase`, `remote set-url`, and branch deletion.
 - Child processes receive an allowlisted environment; provider keys are never forwarded.

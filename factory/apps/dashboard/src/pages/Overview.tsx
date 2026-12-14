@@ -57,6 +57,23 @@ function ProjectRows({ snapshot, now }: { snapshot: Snapshot; now: number }) {
   if (snapshot.projects.length === 0) {
     return <div className="empty">No projects registered yet.</div>;
   }
+  // Mirror of the backend selector's capacity test (presentational
+  // only): a `preparing` lane with no running execution while every
+  // otherwise-selectable provider is at its slot cap is waiting, not
+  // stuck — the next reconciler tick retries automatically.
+  const providersById = new Map(snapshot.providers.map((provider) => [provider.id, provider]));
+  const selectable = snapshot.models.filter((model) => {
+    const provider = providersById.get(model.providerId);
+    return model.enabled
+      && model.availability !== 'unavailable'
+      && model.availability !== 'cooldown'
+      && (!model.cooldownUntil || new Date(model.cooldownUntil).getTime() <= now)
+      && provider?.health !== 'down';
+  });
+  const capacityWait = selectable.length > 0 && selectable.every((model) => {
+    const provider = providersById.get(model.providerId);
+    return provider !== undefined && provider.currentConcurrency >= provider.maxConcurrency;
+  });
   return (
     <div className="lane-cards">
       {snapshot.projects.map((project) => {
@@ -78,6 +95,7 @@ function ProjectRows({ snapshot, now }: { snapshot: Snapshot; now: number }) {
         const elapsed = currentExecution && ['starting', 'running'].includes(currentExecution.status)
           ? elapsedLabel(currentExecution.startedAt, now)
           : null;
+        const waitingForSlot = capacityWait && project.state === 'preparing' && !elapsed;
         return (
           <a className="panel lane-card" key={project.id} href={`#/projects/${project.id}`}>
             <div className="spread">
@@ -92,8 +110,8 @@ function ProjectRows({ snapshot, now }: { snapshot: Snapshot; now: number }) {
             </div>
             <p className="small muted lane-card-line">
               {currentTask
-                ? `${taskLabel(currentTask)}${currentModel ? ` · ${currentModel.identifier}` : currentExecution ? ` · ${currentExecution.template}` : ''}${elapsed ? ` · ${elapsed}` : ''}`
-                : 'nothing running'}
+                ? `${taskLabel(currentTask)}${currentModel ? ` · ${currentModel.identifier}` : currentExecution ? ` · ${currentExecution.template}` : ''}${elapsed ? ` · ${elapsed}` : ''}${waitingForSlot ? ' · waiting for provider slot' : ''}`
+                : `nothing running${waitingForSlot ? ' · waiting for provider slot' : ''}`}
             </p>
             {intervention ? (
               <p className="small lane-card-line">

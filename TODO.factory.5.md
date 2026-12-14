@@ -15,7 +15,7 @@ WS-only control plane, React dashboard, plain CSS, ~15.3k LOC).
 
 ## Current state (2026-12-14)
 
-- Milestones A–E + passes #1–#6 shipped. **92 tests passing**,
+- Milestones A–E + passes #1–#6 shipped. **94 tests passing**,
   `tsc` clean (backend + dashboard + scripts), `factory:toy` green,
   `factory:pilot` green (23 checks, 2026-12-14), live-browser checks green.
 - **Stage A shipped 2026-12-14:** B3+B7 pilot install kit (`factory/run.sh`
@@ -114,6 +114,22 @@ WS-only control plane, React dashboard, plain CSS, ~15.3k LOC).
   (816 reported/added, 6 providers healthy → 0 added on re-probe;
   scratch DB only, `opencode models` itself is read-only). Instance lock audited same day: already robust (PID +
   cmdline liveness, stale takeover, instructive errors) — no change.
+- **Provider-slot waits 2026-12-14 (pulled forward from G5):** a lane
+  that found every selectable provider at its concurrency cap blocked
+  with a misleading `no_available_model` intervention, contradicting
+  R3's "serialize on the slot". It now stays in `preparing` (no task
+  block, no intervention; `selector.hasCapacityWait()` distinguishes
+  slot-full from down/cooling/none-enabled, which still block) and
+  the next reconciler tick retries automatically; raising slots in
+  the Models UI also takes effect on that tick. Overview cards show
+  `waiting for provider slot` in this state (the dashboard mirrors
+  the selector's capacity test over snapshot providers/models).
+  Regression tests `tests/capacity-wait.test.ts` (wait-then-auto-
+  dispatch; outage still blocks); live toy browser check 6/6
+  (scratch `/tmp/opencode/b4-verify/verify-slotwait.mjs`: lane B
+  parked pending with zero interventions while A held the only
+  slot). G0 green (94/94, toy 17/17, pilot 23/23, tsc clean both
+  configs).
 - Proven end-to-end on disposable data: verification-gated
   `factory_managed` commits, provider failover + cooldowns, Lane
   Stop/Resume on the same task, dirty-tree interventions
@@ -166,7 +182,7 @@ support. **Gap** = work still needed before/at cutover.
 | 11 | Server restart / crash / power loss | Recovery tested incl. SIGKILL mid-run; orphan agents killed or lane blocked for a human | Backup-before-crash is the only loss window (WAL). B2 restore drill script. |
 | 12 | Backup / restore | Manual backup button + scheduled; restore is a documented manual copy procedure | Manual drill passed 2026-12-14 on a disposable DB (gate-sheet record); no `factory:restore` helper — drill showed no friction. |
 | 13 | Upgrade factory | Stop → back up → pull → install → start; migrations auto-apply | Fine; runbook sequence (B1). Never upgrade mid-run. |
-| 14 | Repo #2…#N | Lanes run in parallel (one execution per lane); breadth bounded by provider slots — raise `FACTORY_MODEL_CONCURRENCY` / provider `maxConcurrency` to actually parallelize same-provider lanes | Sync git calls can briefly stall all lanes (worst case one 30s timeout); per-lane `preparing` waits now mean provider-slot waits, which is honest. |
+| 14 | Repo #2…#N | Lanes run in parallel (one execution per lane); breadth bounded by provider slots — raise `FACTORY_MODEL_CONCURRENCY` / provider `maxConcurrency` to actually parallelize same-provider lanes | Sync git calls can briefly stall all lanes (worst case one 30s timeout); per-lane `preparing` waits mean provider-slot waits, which is honest — slot-full lanes wait and auto-retry since 2026-12-14 (previously they blocked with `no_available_model`; see Current state). |
 | 15 | **Two writers, one repo** | Scoped commits + dirty-remainder warnings mitigate; attribution external-vs-agent is fundamentally ambiguous (`.4` deferred list) | **Biggest transition risk.** Mitigation is procedural: one-writer rule per repo (factory lane XOR manual opencode process), enforced at cutover gates (§3), not by code. No repo file-watching in v1 of the transition. |
 | 16 | Rollback a lane | Pause system → lane paused; commits factory made stay | Operator reverts by hand (`git revert` per factory commit). Documented per-gate in B1; factory cannot un-commit safely by itself. |
 | 17 | Remove repo / delete factory | Tombstone prevents portfolio resurrection; DB backup retained | Deleting `factory/data` is always safe for repos. |
@@ -262,7 +278,9 @@ is queued non-interactive runs).
   designed from G4 experience — the one-repo pilot cannot validate
   it. **Pulled forward 2026-12-14** per operator UI/UX direction:
   executing-elapsed, ⏻-off and blocked-reason landed and toy-verified
-  before the pilot (see Current state); any remaining fleet-glance
+  before the pilot (see Current state), as did provider-slot waits
+  (backend capacity wait + `waiting for provider slot` card line,
+  2026-12-14; see Current state); any remaining fleet-glance
   polish still follows G4 experience at G5. Structured-transcript
   (B5-decided: keep `<pre>`) and mobile-order candidates unchanged. (2) *Structured transcript* vs the `<pre>` terminal (ANSI
   already stripped in `store.ts`): decided by the B5 spike rubric,
@@ -447,7 +465,7 @@ and the pilot itself needs only a small install kit. Revised flow:
   Stage-A prerequisites done 2026-12-14; this is the next step and is
   HUMAN-only. Agent-side prep is complete (install kit, gate sheet +
   pilot-notes template, B4/B5/B9 evidence, §4 split, stale-snapshot
-  caveat closed) — nothing agent-doable remains before Stage B. Operator deferred
+  caveat closed, provider-slot wait) — nothing agent-doable remains before Stage B. Operator deferred
   Stage B on 2026-12-14 after a read-only inventory (six workspace
   clones all clean; smallest `sumonix`, 453 tracked files) — pilot
   starts when the operator names the repo; no repo was touched.
@@ -540,7 +558,9 @@ and the pilot itself needs only a small install kit. Revised flow:
 - **R3 — Provider slots: 1 per provider now, >1 whenever wanted.**
   Parallel same-provider lanes serialize on the slot until raised;
   raising is already possible per provider in the Models UI
-  (`maxConcurrency`), no code change needed someday.
+  (`maxConcurrency`), no code change needed someday. Slot-full lanes
+  wait in `preparing` and auto-retry on the next tick (no
+  intervention) since 2026-12-14; see Current state.
 - **R4 — Supervision: terminal script only.** No systemd, no pm2.
   B3 shrinks to a build-if-needed launcher run in a terminal.
 - **R5 — Security: add none now.** Development runs on a trusted
