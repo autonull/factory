@@ -1,0 +1,261 @@
+# Software Factory — Plan v4: Terminal-Tab UX Redesign
+
+**Status:** UI redesign drafted, not implemented. Backend A–E + prompt jobs shipped (see `TODO.factory.1.md`).
+**Continue in a fresh session from this file.** Read `TODO.factory.1.md` progress sections for shipped history.
+**Repo:** `/home/me/bizagent`, factory app in `factory/` (pnpm, Node 26, WS-only control plane).
+
+---
+
+## 1. Why this plan exists
+
+The operator does **not** think in projects/settings. Their actual workflow:
+
+- Several terminal tabs open at once, each running an `opencode` session in a different repo.
+- In each tab they repeatedly paste the same prompts (Google Doc
+  `1zZeeoybHOJDBLhQQUb86Bo6PbWCxfakIBb-GqGvcDFk`, distilled into built-in prompt jobs):
+  implement plan / update plan + commit / refactor-cleanup / profile hot paths /
+  complete architecture / UI-UX audit.
+- They watch output, interrupt, paste the next prompt, repeat.
+
+**Design goal: the dashboard should emulate those terminal tabs.** One lane per
+repo, prompt-first interaction, live output visible immediately. Settings are
+secondary and must never dominate the screen.
+
+Operator verdict on the current UI (2026-12-13): *"The Jobs and Workflow tabs
+in the project view are a fucking mess and totally unusable"* and *"The entire
+workflow and the UI as a whole needs designed better, more intuitively …
+You could start by emulating that [several opencode instances]."*
+
+## 2. Hard constraints (operator directives — do not violate)
+
+1. **Do not touch the operator's existing repositories.** No edits, no branch
+   creation, **no `factory` branch** (there is no branch requirement at all;
+   agents run on the currently checked-out branch, like a terminal tab).
+   Committed `65b4e1b` removed the default-branch guard.
+2. **No soak runs** until the operator explicitly says so. (`pnpm factory:soak`
+   exists; do not run it.)
+3. **Backups and search are non-essential.** Do not spend redesign effort there.
+4. **Symlinked repos are supported** (`repos/computronium -> /home/me/computronium`).
+   Paths are canonicalized with `realpath` (`git/ops.ts: canonicalPath`);
+   registration dedupes by canonical path. Committed `fe4a28f`.
+5. **Dashboard is accessed over plain HTTP on a LAN IP** (non-secure context):
+   `crypto.randomUUID()` throws there. Never use secure-context-only browser APIs.
+6. **Validate on toy data only** until the operator pilots one real project:
+   `pnpm factory:toy` (fake agent) and optionally
+   `TOY_MODEL='nvidia/nvidia/nemotron-3-ultra-550b-a55b' TOY_TIMEOUT_MS=600000 pnpm factory:toy`.
+   Both passed 2026-12-13. Toy infra: `factory/scripts/toy-opencode.mjs`,
+   `factory/scripts/toy-smoke.ts` (temp repo + temp DB,
+   `DISABLE_PORTFOLIO_SYNC=true`). Real projects must not be registered by toy runs.
+
+## 3. Shipped state (do not rebuild)
+
+Backend complete A–E plus, in order:
+
+| Commit | What |
+|---|---|
+| `b6ece2e` | Egress allowlist proxy + soak invariants |
+| `500f273` | Activity cursor paging + scheduled backups |
+| `4e55dbc` | Provider health probes |
+| `dad2be7` | Graceful shutdown drains executions |
+| `3ea269f` | Per-execution log cap |
+| `0e491b2` | Workflow revision: unified queue order, prompt jobs, workflow prompt editor |
+| `5b66e11` | Dashboard trust surface (verification badges, branch/dirty/last commit), toy validation, git-shim ESM fix |
+| `fe4a28f` | Symlinked repo paths |
+| `65b4e1b` | Default-branch guard removed |
+
+Tests at last full run: **62 passing** (`pnpm factory:test`), `tsc` clean,
+dashboard builds. Core loop proven with scripted adapters, toy agent, and a
+real model (Nemotron) on a disposable repo.
+
+Key backend pieces to reuse (paths relative to `factory/`):
+
+- Orchestration: `apps/backend/src/orchestration/{transitions,handlers,completion}.ts`
+  — states `idle→selecting→preparing→executing→checking→(reviewing)→(verifying)→committing→advancing`.
+  Work selection = single queue in `queuePosition` order across kinds (`selectNextWork`).
+- Tasks: `apps/backend/src/tasks/service.ts` — create/createMany (TODO files),
+  reorder (all kinds), retry (**resets continuation/failure/review counters**),
+  skip, delete.
+- Prompt jobs = `maintenance_jobs` table (`apps/backend/src/maintenance/service.ts`):
+  `createMaintenance/updateMaintenance/deleteMaintenance/runMaintenance/seedPromptJobs/listMaintenance`.
+  Job meta: `requireCommit` (default true), `modelId` (preferred model, falls back
+  to global queue order in `models/selector.ts: select(project, preferredModelId)`).
+  `runMaintenance(id, {planPath, repeat≤20})` queues tasks immediately.
+  `seedPromptJobs(projectId)` idempotently creates the 5 built-ins from
+  `apps/backend/src/prompts/seeds.ts`.
+- Prompts: `apps/backend/src/prompts/build.ts` — `BUILT_IN` (continue), `REVIEW`,
+  `MAINTENANCE` wrapper; per-project overrides `config.continuationPrompt/reviewPrompt/maintenancePrompt`
+  (empty = built-in); variables incl. `task.plan` (plan file for the run),
+  `git.branch`, `git.status`, `git.recent`; `promptVars()`, `findUnknownVariables()`,
+  `previewPrompt()` exposed as WS `prompt.preview`; `prompt.defaults` returns built-ins.
+- Completion: TODO tasks complete via `<!-- factory:status: complete -->` marker or
+  all checkboxes checked (`orchestration/completion.ts`); maintenance/prompt tasks
+  complete after one execution. Loop = `maxContinuations`.
+- Commits: `git/associate.ts` — clean no-op runs pass without a commit;
+  `requireCommit:false` jobs warn instead of blocking; policies
+  `opencode_managed|factory_managed|human_approval` in project config.
+- WS methods: `apps/backend/src/ws/methods.ts` (`callMethod` in tests).
+  Aliases `promptJob.*` == `maintenance.*`. Snapshot includes `maintenanceJobs`.
+- Dashboard: `apps/dashboard/src/{App.tsx,realtime.ts,store.ts,styles.css}`,
+  React + Zustand, **no HTTP client** — everything via `realtime.call()`.
+
+## 4. Uncommitted work in progress (2026-12-13, evening session)
+
+Working tree at handoff: **one modified file** — `factory/apps/dashboard/src/realtime.ts`:
+
+- Crypto fix **done but uncommitted**: replaced `crypto.randomUUID()` (throws in
+  non-secure LAN contexts — the operator's "error about crypto random") with a
+  counter+timestamp+Math.random id (`requestCounter`). Commit this first thing.
+
+One **un-spliced draft** exists at `/tmp/opencode/new-components.tsx` (may not
+survive; treat as reference only, rebuild if missing). It contains a card-based
+rewrite of `PromptJobs` (job cards, shared run bar, `JobEditor` form component
+used for create+edit, preview panel) and a sectioned `Settings`/Workflow form
+(Prompts / Stages / Limits panels, sticky save bar, `<details>` variables).
+It was **not** integrated and is superseded by the lane design in §5 —
+harvest the `JobEditor` component idea and CSS classes, discard the tab layout.
+
+## 5. Target design — emulate terminal tabs
+
+### 5.1 Information architecture
+
+Nav (sidebar): **Overview · Prompts · Activity · Models** + project tab list.
+Projects in the sidebar are the operator's tabs: each gets a live state dot
+(running / blocked / idle / paused), click = switch lane instantly.
+
+- **Overview = all lanes at a glance.** One card per project: name, state +
+  verification badges, current work (job/task label + model), next queued item,
+  branch + dirty/clean, last commit (short SHA + subject), queue counts.
+  Cards are links to the lane. No tables of raw ids.
+- **Lane page (`#/projects/:id`) = one terminal tab.** Single scrolling page,
+  no sub-tabs. Anatomy top→bottom:
+  1. **Header:** name, badges (state, branch, dirty/clean, verification, last
+     commit), controls: Pause/Resume lane, Stop current execution.
+     Global pause stays in sidebar footer.
+  2. **Interventions** (only when present) — resolve/dismiss inline.
+  3. **Composer — "Send a prompt"** (the core interaction, §5.2).
+  4. **Terminal:** live output panel (existing `OutputPanel`) titled with the
+     current/last execution's work name + model; execution picker = compact
+     recent-executions list beside/above it (click to view that output).
+  5. **Queue ("Up next in this tab"):** unified ordered list (plan tasks +
+     prompt-job runs): position, label, kind, status, attempts, last progress;
+     actions ↑/↓ (pending), Retry (blocked/failed), Skip, Remove.
+     Completed items collapsed into a short history list.
+     Plan-file quick-add stays here (detected TODO candidates + Add all),
+     demoted to a small row — it is not the main interaction anymore.
+  6. **Secondary grid:** Commits (parsed SHA/subject table) and Verification
+     (latest run, suite table, Run now) side by side.
+  7. **Settings:** collapsed `<details>` "Workflow settings" containing the
+     stage/prompt editor (harvest from the draft in §4). Closed by default.
+- **Prompts page (`#/prompts`) = prompt library.** Project picker at top
+  (jobs are stored per project today), job cards with Run/Edit/Pause/Delete,
+  create/edit via one editor form, "Add built-in jobs" when empty, preview.
+  This replaces the old Jobs tab.
+
+### 5.2 Composer (emulates pasting into opencode)
+
+Mode selector with three modes, one primary **Run** button (queues after
+current work — say so in helper text):
+
+1. **Continue plan** — select queued/detected plan file (or free path) →
+   queues a TODO task (existing `task.create`).
+2. **Prompt job** — select a saved job for this project + optional plan file +
+   repeat ×N → existing `promptJob.run`.
+3. **Custom prompt** — textarea (paste like a terminal), optional plan file,
+   "require a commit when files change" checkbox (default on) → **new**
+   backend method (§5.3).
+
+### 5.3 Backend addition: ad-hoc prompt tasks
+
+Small, mirrors `runMaintenance` without a job row:
+
+- `tasks/service.ts`: `createPromptTask(projectId, {prompt, planPath?, requireCommit?, name?})`
+  → inserts `kind:'maintenance'`, `maintenanceJobId:null`,
+  `path = planPath || name || 'One-off prompt'`,
+  `meta = {promptJobName: name ?? 'One-off prompt', promptOverride: prompt, requireCommit}`.
+- `prompts/build.ts`: `maintenance.prompt` var = `task.meta.promptOverride ?? job.prompt`;
+  `task.plan` logic already handles plan paths for maintenance tasks.
+- `git/associate.ts`: `requireCommit(task)` returns `false` when
+  `task.meta.requireCommit === false` (check meta before job lookup).
+- `shared/types.ts`: `TaskMeta += {promptOverride?: string; requireCommit?: boolean}`.
+- WS: `'task.createPrompt'`.
+- Test: createPromptTask queues, executes with scripted adapter, prompt text
+  reaches the adapter, completes, commits associate as usual.
+
+No schema migration needed (meta is JSON). No new tables.
+
+### 5.4 Routing/layout notes
+
+- `App.tsx` routing is hash-based (`useHashRoute`, `/:projectId` match).
+  Lane = single page, so sub-tab deep links are **not** needed; keep
+  `#/projects/:id` and drop any `/queue|/jobs|…` suffix handling.
+- Sidebar project links: active state via `route.startsWith('/projects/'+id)`.
+- Add CSS for: lane cards grid (overview), `.composer`, `.queue-list` rows,
+  `.terminal` panel reuse of `.output`, `.field-grid`, `.save-bar` (sticky),
+  `.primary` button, `<details>` settings. Keep plain CSS (no Tailwind).
+- Harvest from draft (§4) if present: `JobEditor` component, sectioned
+  Settings form, `EMPTY_JOB`, run-bar labelling.
+
+## 6. Implementation steps (in order)
+
+1. [ ] Commit the `realtime.ts` crypto fix alone.
+2. [ ] Backend §5.3 (ad-hoc prompt tasks) + test. `pnpm exec tsc --noEmit`.
+3. [ ] Dashboard CSS additions (§5.4). Keep classes semantic, reuse `.panel/.stack/.row/.badge`.
+4. [ ] Sidebar: add **Prompts** nav item; project links get state dot
+       (state → dot class) and active via `startsWith`.
+5. [ ] Overview: replace `ProjectRows` table with lane cards (§5.1):
+       badges, current work from `currentExecutionId` + task lookup, next
+       pending task label, branch/dirty/last-commit via existing
+       `project.git` request per card, verification badge from snapshot.
+6. [ ] Prompts page: route `#/prompts`; project picker (`<select>` of projects);
+       job cards + `JobEditor` (create/edit), Run (with shared plan/repeat bar),
+       Preview, Pause/Enable, Delete, seed built-ins. Data: snapshot
+       `maintenanceJobs` filtered by selected project; models from snapshot.
+7. [ ] Lane page rewrite (`ProjectPage`): header, interventions, composer
+       (§5.2, three modes), terminal + execution picker, queue list,
+       commits+verification grid, collapsed workflow settings (`<details>`).
+       Delete the tab state machine and old `Queue` component usage
+       (fold its candidate/add logic into the queue panel).
+8. [ ] Workflow settings content: reuse sectioned form (Prompts / Stages /
+       Limits, sticky Save). Per-prompt Load built-in / Clear / Preview;
+       variables inside `<details>`.
+9. [ ] Remove now-dead code (old tab components, unused CSS). Surgical only —
+       do not refactor backend while redesigning UI.
+10. [ ] Verify (§7), update this plan's checkboxes as you go, update
+        `factory/README.md` dashboard description, commit per step or per
+        coherent chunk. **Never run soak. Never touch real repos.**
+
+## 7. Validation checklist
+
+- [ ] `pnpm exec tsc --noEmit` clean.
+- [ ] `pnpm dashboard:build` succeeds.
+- [ ] `pnpm factory:test` — 62+ passing incl. new ad-hoc prompt test.
+  (Batch test runs; the operator's prompts say minimise redundant executions.)
+- [ ] `pnpm factory:toy` passes (fake agent). Optional real-model pass with
+      `TOY_MODEL='nvidia/nvidia/nemotron-3-ultra-550b-a55b'` + `TOY_TIMEOUT_MS=600000`.
+      Prefer extending the toy flow if composer paths need coverage: register →
+      `task.createPrompt` → completes + commits.
+- [ ] **Screenshot review** (operator's UI prompt demands it): start a seeded
+      temp instance (`DISABLE_PORTFOLIO_SYNC=true`, temp DB/port, toy repo via
+      `project.register`, seed jobs, queue tasks, set custom stage prompts),
+      then headless Chromium (`/usr/bin/chromium`) screenshots of Overview,
+      one Lane, Prompts page at desktop width. Read the PNGs, fix layout
+      disasters (overflow, cramped buttons, walls of controls), re-shoot.
+- [ ] Insecure-context check: dashboard served via LAN IP must show no
+      `crypto` errors (covered by the §4 fix; sanity-check console via
+      headless `--dump-dom`/screenshot flow is not enough — at minimum confirm
+      no `randomUUID` references remain: `grep -rn randomUUID factory/apps/dashboard/src` → none).
+
+## 8. Pilot criteria (operator decides when code is proven)
+
+Dashboard is ready for one real-project pilot when: a fresh operator can, from
+the Lane page alone, (a) see what the tab is doing now, (b) paste/run a prompt
+in under three clicks, (c) see what runs next, (d) stop it, (e) see the commit
+and verification result — without opening Settings. Pilot = smallest repo,
+clean tree, current branch, one queued plan file, operator watching.
+
+## 9. Explicitly deferred (non-essential)
+
+Multi-hour soak (operator-gated), off-machine backups, restore command,
+indexed event search, delta snapshot patches, Tailwind, cron schedules for
+prompt jobs, per-project model overrides, multi-tab split view side-by-side
+(lanes are switchable; simultaneous multi-lane view is a later step if wanted).

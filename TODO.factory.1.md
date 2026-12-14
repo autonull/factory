@@ -6,6 +6,8 @@
 **Repo constraints:** Node 26, pnpm, existing `dashboard/` (3D portfolio viz) and `web/` (static site)\
 **Status:** Milestones A–E complete (accelerated overnight simulation; wall-clock run remains optional)
 
+> **Superseded for remaining UI work:** see `TODO.factory.2.md` (terminal-tab UX redesign). Backend/progress history below remains the record.
+
 ---
 
 ## Implementation progress (2026-12-13)
