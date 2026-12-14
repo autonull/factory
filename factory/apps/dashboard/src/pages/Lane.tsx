@@ -378,7 +378,7 @@ function Composer({
                 value={selectedJob?.id ?? ''}
                 onChange={(event) => pickJob(event.target.value)}
               >
-                {jobs.length === 0 ? <option value="">No jobs — add some on the Prompts page</option> : null}
+                {jobs.length === 0 ? <option value="">No saved jobs for this lane — built-in jobs seed from backend config at registration; use Custom for a one-off</option> : null}
                 {jobs.map((job) => (
                   <option key={job.id} value={job.id}>{job.name}</option>
                 ))}

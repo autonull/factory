@@ -1,6 +1,9 @@
 # Software Factory — Plan v7: Transition & Remaining Work
 
-**Status:** Active plan. Supersedes the remaining-work section of
+**Status:** History (shipped passes/milestones). Remaining work
+superseded by `TODO.factory.6.md` (Plan v8, 2026-12-14), which also
+records the indefinite pilot deferral and operator directions since.
+Originally superseded the remaining-work section of
 `TODO.factory.4.md` (passes #5/#6 shipped there; `.1`–`.3` are history).
 **Hard constraint for everything below:** do not touch the operator's
 existing repositories. They are under active development in other

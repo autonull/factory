@@ -13,10 +13,17 @@ describe('prompt jobs', () => {
       repoPath: createRepo({ 'README.md': '# Empty\n' }),
     });
 
+    // Registration itself seeds the built-ins (no editor screen);
+    // an explicit re-seed is then a no-op.
+    const atRegister = harness.methods.callMethod('promptJob.list', {
+      projectId: project.id,
+    }) as Array<{ name: string }>;
+    expect(atRegister).toHaveLength(5);
+
     const first = harness.methods.callMethod('promptJob.seed', {
       id: project.id,
     }) as { created: number; skipped: number };
-    expect(first).toEqual({ created: 5, skipped: 0 });
+    expect(first).toEqual({ created: 0, skipped: 5 });
 
     const second = harness.methods.callMethod('promptJob.seed', {
       id: project.id,

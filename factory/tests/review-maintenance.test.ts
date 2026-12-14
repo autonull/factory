@@ -235,9 +235,10 @@ describe('maintenance on idle', () => {
       .get()!;
     expect(task.kind).toBe('maintenance');
     expect(task.status).toBe('completed');
+    // Registration seeds the built-in jobs; scope to this test's own job.
     const job = harness.db.select().from(harness.schema.maintenanceJobs)
       .where(eq(harness.schema.maintenanceJobs.projectId, project.id))
-      .get()!;
+      .all().find((row) => row.name === 'cleanup')!;
     expect(job.executionCount).toBe(1);
     expect(job.lastRunAt).not.toBeNull();
     expect(prompts.some((prompt) => prompt.includes('Clean caches and update notices.')))

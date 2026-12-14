@@ -10,6 +10,7 @@ import { eventLog } from '../events/log';
 import { executions } from '../executions/service';
 import { selector } from '../models/selector';
 import { seedModels } from '../models/seed';
+import { seedPromptJobs } from '../maintenance/service';
 import { reconciler } from '../orchestration/reconciler';
 import { systemState } from './state';
 import { stopBackups } from './backup';
@@ -180,6 +181,11 @@ export function recover(): { crashed: number } {
 
   selector.recomputeConcurrency();
   seedModels();
+  // Built-in prompt jobs are config-seeded per project; heal rows
+  // registered before seeding-on-register existed (idempotent).
+  for (const project of db.select({ id: t.projects.id }).from(t.projects).all()) {
+    seedPromptJobs(project.id);
+  }
   return { crashed: running.length };
 }
 
