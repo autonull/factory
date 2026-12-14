@@ -32,6 +32,7 @@ export interface CreateExecutionInput {
   taskId: string;
   modelId: string;
   providerId: string;
+  agent?: string | null;
   template: ExecTemplate;
   baseSha?: string | null;
   reviewOfExecutionId?: string | null;
@@ -48,6 +49,7 @@ export const executions = {
         taskId: input.taskId,
         modelId: input.modelId,
         providerId: input.providerId,
+        agent: input.agent ?? null,
         template: input.template,
         baseSha: input.baseSha ?? null,
         reviewOfExecutionId: input.reviewOfExecutionId ?? null,
@@ -97,7 +99,7 @@ export const executions = {
       projectId: execution.projectId,
       executionId,
       type: 'execution.started',
-      payload: { template: execution.template, model: model.identifier },
+      payload: { template: execution.template, model: model.identifier, agent: execution.agent },
     });
 
     const log = openLogFile(executionId);
@@ -107,6 +109,7 @@ export const executions = {
     const completion = adapter.run({
       prompt,
       model: model.identifier,
+      agent: execution.agent,
       cwd: project.repoPath,
       env: project.config.env,
       timeoutMs: project.config.executionTimeoutMs,

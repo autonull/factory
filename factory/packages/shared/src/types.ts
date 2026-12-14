@@ -20,10 +20,16 @@ export interface ProjectConfig {
   executionTimeoutMs: number;
   verificationTimeoutMs: number;
   modelPreferences: string[];
+  /** Default OpenCode agent (`opencode run --agent`) for every stage. */
+  agent?: string;
+  /** Per-stage agent overrides keyed by execution template. */
+  stageAgents?: Partial<Record<ExecTemplate, string>>;
   env: Record<string, string>;
 }
 
 export interface TaskMeta {
+  /** Per-run OpenCode agent pin (Composer / task.createPrompt). */
+  agent?: string;
   commits?: string[];
   promptJobName?: string;
   promptOverride?: string;
@@ -49,6 +55,21 @@ export interface ExecutionMeta {
   commits?: string[];
   failoverFrom?: string;
   summary?: string;
+}
+
+export interface AgentInfo {
+  id: string;
+  name: string;
+  description: string;
+  mode: string;
+}
+
+export interface QuickPrompt {
+  name: string;
+  prompt: string;
+  requireCommit: boolean;
+  /** OpenCode agent the quick prompt runs as (e.g. read-only `plan`). */
+  agent?: string;
 }
 
 export interface ProjectMeta {
@@ -111,6 +132,8 @@ export interface Execution {
   taskId: string | null;
   modelId: string;
   providerId: string;
+  /** OpenCode agent this execution ran as (null = OpenCode default). */
+  agent: string | null;
   template: ExecTemplate;
   reviewOfExecutionId: string | null;
   status: ExecStatus;

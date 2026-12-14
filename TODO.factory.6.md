@@ -19,9 +19,9 @@ warns in preflight), `HOST=127.0.0.1` pins loopback.
 
 ## Current state (2026-12-14)
 
-- **102 tests passing**, `tsc` clean (backend + dashboard + scripts,
+- **104 tests passing**, `tsc` clean (backend + dashboard + scripts,
   `noUnusedLocals`/`noUnusedParameters` now enforced in both tsconfigs),
-  `factory:toy` 17/17, `factory:pilot` 23/23. Branch is ahead of
+  `factory:toy` 18/18, `factory:pilot` 23/23. Branch is ahead of
   origin (not pushed).
 - Shipped 2026-12-14 (this session, oldest→newest): provider-slot
   waits (lanes park in `preparing`, no false interventions) ·
@@ -424,3 +424,26 @@ warns in preflight), `HOST=127.0.0.1` pins loopback.
   live laneoff 7/7 + glance2 9/9. Structural dedup pool is now
   essentially dry (realtime client and Overview surveyed, left
   cohesive). P0/P2 unchanged.
+- 2026-12-14 (agents slice): OpenCode agent selection end-to-end.
+  `opencode run` now gets `--agent <id>` when resolved (adapter +
+  `executions.agent` column, migration 0002); resolution order
+  per-run task pin (`task.createPrompt` agent, Composer field) >
+  prompt-job `meta.agent` > per-stage project config
+  (`stageAgents`) > project default (`agent`) > OpenCode default.
+  Review executions resolve the review stage agent. `agent.list`
+  (new read-only WS method over `opencode debug agents`, hidden
+  agents excluded) feeds Settings + Composer datalists with
+  free-text fallback; `QuickPrompt` single-sourced into shared
+  types and `Summarize status` pins the read-only `plan` agent.
+  Toy stand-in echoes its `--agent`; toy-smoke asserts work runs
+  as the configured `crunch` and the quick prompt as `plan`.
+  New live rig `verify-agents` 6/6. G0: 104 tests, toy 18/18,
+  pilot 23/23, tsc ×2 clean. First laneoff attempts exposed a real
+  interaction: the WS handler serializes per-client messages, so
+  the hang-bin `agent.list` probe (15s × Composer+Settings mounts)
+  starved `prompt.quickList` behind it — `listAgents` is now
+  probed once per process, cached, 5s timeout, failures resolve
+  `[]` (free-text fallback). Final: laneoff 7/7, glance2 9/9,
+  verify-agents 6/6 (intermittent Chromium crashes while the host
+  was saturated by unrelated computronium workers also occurred).
+  P0/P2 unchanged.

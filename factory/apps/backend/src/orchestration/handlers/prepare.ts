@@ -1,3 +1,4 @@
+import { resolveConfigAgent } from '@factory/shared';
 import type {
   Execution, Project,
 } from '@factory/shared';
@@ -8,7 +9,7 @@ import { findActiveExecution, loadProject, loadTask } from '../../db/queries';
 import { eventLog } from '../../events/log';
 import { executions } from '../../executions/service';
 import { headSha, isRepoRoot, statusPorcelain } from '../../git/ops';
-import { ensureMaintenanceTask, preferredModelId } from '../../maintenance/service';
+import { ensureMaintenanceTask, preferredAgent, preferredModelId } from '../../maintenance/service';
 import { selector } from '../../models/selector';
 import { transition } from '../transitions';
 import * as t from '../../db/schema';
@@ -116,6 +117,12 @@ export async function onPreparing(project: Project) {
     });
   }
 
+  const template = task.kind === 'maintenance' ? 'maintenance' : 'continue';
+  // Agent precedence mirrors the model pin: per-run task pin, then the
+  // prompt job's agent, then per-stage/project config, else default.
+  const agent = task.meta.agent?.trim()
+    || preferredAgent(task)
+    || resolveConfigAgent(project.config, template);
   let execution: Execution;
   try {
     execution = await executions.create({
@@ -123,7 +130,8 @@ export async function onPreparing(project: Project) {
       taskId: task.id,
       modelId: selection.modelId,
       providerId: selection.providerId,
-      template: task.kind === 'maintenance' ? 'maintenance' : 'continue',
+      agent,
+      template,
       baseSha: headSha(project.repoPath),
     });
   } catch (error) {

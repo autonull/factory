@@ -10,6 +10,8 @@ export interface AdapterEvent {
 export interface AdapterRunOptions {
   prompt: string;
   model: string;
+  /** OpenCode agent id (`--agent`); omitted when null/empty. */
+  agent?: string | null;
   cwd: string;
   env?: Record<string, string>;
   timeoutMs: number;
@@ -60,6 +62,7 @@ export function createCliAdapter(bin = process.env.OPENCODE_BIN ?? 'opencode'): 
         let settled = false;
         let stderrTail = '';
         const args = ['run', '--model', options.model];
+        if (options.agent) args.push('--agent', options.agent);
         if (mode === 'argv') args.push(options.prompt);
 
         const child = spawn(bin, args, {

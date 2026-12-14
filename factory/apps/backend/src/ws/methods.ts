@@ -14,7 +14,7 @@ import {
   seedPromptJobs, updateMaintenance,
 } from '../maintenance/service';
 import {
-  addModel, addProvider, deleteModel, deleteProvider, discoverModels, listCatalog,
+  addModel, addProvider, deleteModel, deleteProvider, discoverModels, listAgents, listCatalog,
   listProviders, probeProviders, reorderModels, setModelsEnabled, updateModel, updateProvider,
 } from '../models/service';
 import { defaultPrompts, previewPrompt } from '../prompts/build';
@@ -177,6 +177,7 @@ const methods: Record<string, Handler> = {
   ),
 
   'model.list': () => listCatalog(),
+  'agent.list': () => listAgents(),
   'model.add': (params) => addModel(params),
   'model.update': (params) => updateModel(id(params), params),
   'model.setEnabled': (params) => setModelsEnabled(params),
@@ -259,7 +260,7 @@ const READ_ONLY_METHODS = new Set([
   'project.commits', 'project.git', 'project.verification',
   'execution.list', 'execution.get', 'execution.active', 'execution.events',
   'execution.output',
-  'model.list', 'provider.list',
+  'model.list', 'provider.list', 'agent.list',
   'intervention.list', 'intervention.project',
   'maintenance.list',
   'promptJob.list', 'promptJob.builtins', 'promptJobs.builtins',

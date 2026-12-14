@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { PROMPT_VARIABLES, type Project } from '@factory/shared';
+import { PROMPT_VARIABLES, type AgentInfo, type Project } from '@factory/shared';
 import { useAction, useArmed, useRequest } from '../hooks';
 import { call } from '../realtime';
 import { ErrorNote, StatusNote } from '../lib';
@@ -14,6 +14,8 @@ type SettingsValues = {
   continuationPrompt?: string;
   reviewPrompt?: string;
   maintenancePrompt?: string;
+  agent?: string;
+  stageAgents?: { continue?: string; review?: string; maintenance?: string };
 };
 
 function settingsKey(values: SettingsValues): string {
@@ -21,6 +23,8 @@ function settingsKey(values: SettingsValues): string {
     values.reviewPolicy, values.verificationPolicy, values.gitPolicy,
     values.maxContinuations, values.maxReviews, values.maxExecutionFailures,
     values.continuationPrompt ?? '', values.reviewPrompt ?? '', values.maintenancePrompt ?? '',
+    values.agent ?? '',
+    values.stageAgents?.continue ?? '', values.stageAgents?.review ?? '', values.stageAgents?.maintenance ?? '',
   ]);
 }
 
@@ -74,6 +78,7 @@ const promptFields = [
 export function Settings({ project }: { project: Project }) {
   const action = useAction();
   const defaults = useRequest<Record<string, string>>('prompt.defaults', {});
+  const agents = useRequest<AgentInfo[]>('agent.list', {});
   const [preview, setPreview] = useState<string>();
   const [previewFor, setPreviewFor] = useState<string>();
   const [previewUnknown, setPreviewUnknown] = useState<string[]>([]);
@@ -89,6 +94,12 @@ export function Settings({ project }: { project: Project }) {
     continuationPrompt: project.config.continuationPrompt ?? '',
     reviewPrompt: project.config.reviewPrompt ?? '',
     maintenancePrompt: project.config.maintenancePrompt ?? '',
+    agent: project.config.agent ?? '',
+    stageAgents: {
+      continue: project.config.stageAgents?.continue ?? '',
+      review: project.config.stageAgents?.review ?? '',
+      maintenance: project.config.stageAgents?.maintenance ?? '',
+    },
   });
 
   const limitsInvalid = [form.maxContinuations, form.maxReviews, form.maxExecutionFailures]
@@ -105,6 +116,12 @@ export function Settings({ project }: { project: Project }) {
       continuationPrompt: project.config.continuationPrompt ?? '',
       reviewPrompt: project.config.reviewPrompt ?? '',
       maintenancePrompt: project.config.maintenancePrompt ?? '',
+      agent: project.config.agent ?? '',
+      stageAgents: {
+        continue: project.config.stageAgents?.continue ?? '',
+        review: project.config.stageAgents?.review ?? '',
+        maintenance: project.config.stageAgents?.maintenance ?? '',
+      },
     });
     setPreview(undefined);
     setPreviewFor(undefined);
@@ -128,6 +145,10 @@ export function Settings({ project }: { project: Project }) {
     || form.continuationPrompt !== (project.config.continuationPrompt ?? '')
     || form.reviewPrompt !== (project.config.reviewPrompt ?? '')
     || form.maintenancePrompt !== (project.config.maintenancePrompt ?? '')
+    || form.agent !== (project.config.agent ?? '')
+    || form.stageAgents?.continue !== (project.config.stageAgents?.continue ?? '')
+    || form.stageAgents?.review !== (project.config.stageAgents?.review ?? '')
+    || form.stageAgents?.maintenance !== (project.config.stageAgents?.maintenance ?? '')
   );
   useEffect(() => {
     if (!formDirty) return;
@@ -150,6 +171,10 @@ export function Settings({ project }: { project: Project }) {
   }, [project.config]);
 
 
+
+  const setStageAgent = (stage: 'continue' | 'review' | 'maintenance', value: string) => {
+    setForm({ ...form, stageAgents: { ...(form.stageAgents ?? {}), [stage]: value } });
+  };
 
   const showPreview = async (template: string, prompt: string, fieldKey: string) => {
     setPreviewFor(fieldKey);
@@ -174,9 +199,16 @@ export function Settings({ project }: { project: Project }) {
         onSubmit={(event) => {
           event.preventDefault();
           setSaved(false);
+          const stageAgents = Object.fromEntries(
+            Object.entries(form.stageAgents ?? {}).filter(([, value]) => value.trim()),
+          );
           void action.run(() => call('project.update', {
             id: project.id,
-            config: form,
+            config: {
+              ...form,
+              agent: form.agent?.trim() || undefined,
+              stageAgents: Object.keys(stageAgents).length > 0 ? stageAgents : undefined,
+            },
           })).then((ok) => {
             if (ok) {
               setSaved(true);
@@ -306,6 +338,58 @@ export function Settings({ project }: { project: Project }) {
         </section>
 
         <section className="panel form">
+          <h2>Agents</h2>
+          <p className="muted small">
+            OpenCode agent per stage. Empty = OpenCode default. Composer per-run
+            pins and prompt-job agents override these. Read-only agents (e.g. plan)
+            cannot edit files — best for Review and quick prompts.
+          </p>
+          <datalist id="agent-options">
+            {(agents.data ?? []).map((agent) => (
+              <option key={agent.id} value={agent.id}>{agent.description || agent.name}</option>
+            ))}
+          </datalist>
+          <div className="field-grid">
+            <label>
+              Default agent (all stages)
+              <input
+                list="agent-options"
+                value={form.agent ?? ''}
+                onChange={(event) => setForm({ ...form, agent: event.target.value })}
+                placeholder="OpenCode default"
+              />
+            </label>
+            <label>
+              Work agent
+              <input
+                list="agent-options"
+                value={form.stageAgents?.continue ?? ''}
+                onChange={(event) => setStageAgent('continue', event.target.value)}
+                placeholder="Default agent"
+              />
+            </label>
+            <label>
+              Review agent
+              <input
+                list="agent-options"
+                value={form.stageAgents?.review ?? ''}
+                onChange={(event) => setStageAgent('review', event.target.value)}
+                placeholder="Default agent"
+              />
+            </label>
+            <label>
+              Prompt-job agent
+              <input
+                list="agent-options"
+                value={form.stageAgents?.maintenance ?? ''}
+                onChange={(event) => setStageAgent('maintenance', event.target.value)}
+                placeholder="Default agent"
+              />
+            </label>
+          </div>
+        </section>
+
+        <section className="panel form">
           <h2>Limits</h2>
           <div className="field-grid">
             <label>
@@ -366,6 +450,12 @@ export function Settings({ project }: { project: Project }) {
                   continuationPrompt: project.config.continuationPrompt ?? '',
                   reviewPrompt: project.config.reviewPrompt ?? '',
                   maintenancePrompt: project.config.maintenancePrompt ?? '',
+                  agent: project.config.agent ?? '',
+                  stageAgents: {
+                    continue: project.config.stageAgents?.continue ?? '',
+                    review: project.config.stageAgents?.review ?? '',
+                    maintenance: project.config.stageAgents?.maintenance ?? '',
+                  },
                 });
                 baselineRef.current = settingsKey(project.config);
                 setConflict(false);

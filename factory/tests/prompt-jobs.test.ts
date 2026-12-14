@@ -163,6 +163,31 @@ describe('prompt jobs', () => {
     expect(selector.select(project)?.modelId).not.toBe(preferred.id);
   });
 
+  it('pins per-run agents and resolves prompt-job agents', async () => {
+    const harness = await loadModules();
+    const project = registerRepo(harness, { 'TODO.md': '# Plan\n- [ ] work\n' });
+
+    const created = harness.methods.callMethod('task.createPrompt', {
+      projectId: project.id,
+      prompt: 'Summarize this.',
+      agent: 'plan',
+    }) as Array<{ meta: Record<string, unknown> }>;
+    expect(created[0]!.meta.agent).toBe('plan');
+
+    const job = harness.methods.callMethod('promptJob.create', {
+      projectId: project.id,
+      name: 'Nightly audit',
+      prompt: 'Audit the repo.',
+      agent: 'crunch',
+    }) as { id: string; meta: Record<string, unknown> };
+    expect(job.meta.agent).toBe('crunch');
+
+    const { preferredAgent, jobMeta } = await import('../apps/backend/src/maintenance/service');
+    expect(jobMeta(job).agent).toBe('crunch');
+    expect(preferredAgent({ maintenanceJobId: job.id })).toBe('crunch');
+    expect(preferredAgent({ maintenanceJobId: null })).toBeNull();
+  });
+
   it('queues a one-off prompt with snapshot text', async () => {
     const harness = await loadModules();
     const project = registerRepo(harness, { 'TODO.md': '# Plan\n- [ ] work\n' });

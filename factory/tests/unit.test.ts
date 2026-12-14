@@ -6,7 +6,7 @@ import { detectCompletion } from '../apps/backend/src/orchestration/completion';
 import { classifyError } from '../apps/backend/src/models/classify';
 import { promptTemplate } from '../apps/backend/src/prompts/build';
 import { render } from '../apps/backend/src/prompts/render';
-import { mergeProjectConfig, type Task } from '@factory/shared';
+import { mergeProjectConfig, resolveConfigAgent, type Task } from '@factory/shared';
 import { isFile, readHead, readHeadBytes, readTail } from '../apps/backend/src/files';
 import { pidAlive, processGroupAlive } from '../apps/backend/src/system/process';
 import { startTimer } from '../apps/backend/src/system/timer';
@@ -144,6 +144,18 @@ describe('process liveness', () => {
     expect(processGroupAlive(process.pid)).toBe(false);
     expect(pidAlive(0)).toBe(false);
     expect(pidAlive(-1)).toBe(false);
+  });
+});
+
+describe('agent resolution', () => {
+  it('prefers the per-stage agent, then the project default, else null', () => {
+    const config = mergeProjectConfig({ agent: 'crunch', stageAgents: { review: 'plan' } });
+    expect(resolveConfigAgent(config, 'continue')).toBe('crunch');
+    expect(resolveConfigAgent(config, 'review')).toBe('plan');
+    expect(resolveConfigAgent(config, 'maintenance')).toBe('crunch');
+    expect(resolveConfigAgent(mergeProjectConfig({}), 'continue')).toBeNull();
+    const blankStage = mergeProjectConfig({ agent: 'crunch', stageAgents: { continue: '  ' } });
+    expect(resolveConfigAgent(blankStage, 'continue')).toBe('crunch');
   });
 });
 

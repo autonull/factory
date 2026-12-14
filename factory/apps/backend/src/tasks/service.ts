@@ -29,6 +29,7 @@ const createPromptTaskSchema = z.object({
   planPath: z.string().min(1).max(500).optional(),
   // Prompt-job names can exceed 120 chars; stored task names truncate to 120.
   name: z.string().min(1).max(500).optional(),
+  agent: z.string().min(1).max(100).optional(),
   requireCommit: z.boolean().default(true),
   repeat: z.number().int().min(1).max(20).default(1),
   front: z.boolean().default(false),
@@ -193,6 +194,7 @@ export function createPromptTask(projectId: string, value: unknown) {
           promptOverride: input.prompt,
           promptPreview,
           requireCommit: input.requireCommit,
+          ...(input.agent ? { agent: input.agent } : {}),
         },
       }));
     }

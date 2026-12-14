@@ -1,3 +1,4 @@
+import type { ExecTemplate } from './enums';
 import type { ProjectConfig } from './types';
 
 export const DEFAULT_PROJECT_CONFIG: ProjectConfig = {
@@ -19,4 +20,10 @@ export const DEFAULT_PROJECT_CONFIG: ProjectConfig = {
 
 export function mergeProjectConfig(patch?: Partial<ProjectConfig> | null): ProjectConfig {
   return { ...DEFAULT_PROJECT_CONFIG, ...(patch ?? {}) };
+}
+
+/** Config-level agent for a stage: per-stage override, else the
+ * project default, else null (OpenCode's own default agent). */
+export function resolveConfigAgent(config: ProjectConfig, template: ExecTemplate): string | null {
+  return config.stageAgents?.[template]?.trim() || config.agent?.trim() || null;
 }

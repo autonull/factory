@@ -1,3 +1,5 @@
+import type { QuickPrompt } from '@factory/shared';
+
 export interface BuiltInPromptJob {
   name: string;
   description: string;
@@ -73,11 +75,6 @@ Plan file: {{task.plan}}
   },
 ];
 
-export interface QuickPrompt {
-  name: string;
-  prompt: string;
-  requireCommit: boolean;
-}
 
 /**
  * One-click, read-only prompts shown in the lane header. The dashboard
@@ -89,6 +86,7 @@ export const QUICK_PROMPTS: QuickPrompt[] = [
   {
     name: 'Summarize status',
     requireCommit: false,
+    agent: 'plan',
     prompt: `Summarize the status of this repository without changing anything.
 
 Project: {{project.name}}

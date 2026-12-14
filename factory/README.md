@@ -114,6 +114,29 @@ The Models page defines providers and the model queue:
   health. Coding errors never penalize the model. Seeded `FACTORY_MODELS` are
   inserted only into an empty catalog, so deletions are permanent.
 
+## Agents
+
+Runs invoke `opencode run --model <provider/model> --agent <id>` when an
+agent is configured (omitted otherwise, so OpenCode's default applies).
+Agents are the OpenCode-side definitions already visible to the server
+process (e.g. `~/.config/opencode/agents/crunch.md`, built-ins `build` /
+`plan` / `explore`); the Settings pickers list them via `agent.list`
+(`opencode debug agents`). Resolution order, highest first:
+
+1. Per-run pin — Composer Agent field (prompt tasks) or a quick prompt's
+   pinned agent (`Summarize status` runs as read-only `plan`).
+2. Prompt-job agent (`meta.agent`, set via `promptJob.create/update`).
+3. Per-stage project config (`stageAgents.{continue,review,maintenance}`
+   in Settings).
+4. Project default (`agent` in Settings).
+
+The execution row records the agent it ran as; the Lane terminal shows
+it beside the model. Read-only agents such as `plan` cannot edit files —
+use them for Review, quick prompts, and other no-change runs, not for
+Work continuations. Unlike models, agents are not catalog rows: there is
+no slot/cooldown/failover semantics, and an unknown agent id fails the
+run at spawn.
+
 ## Commands
 
 ```bash

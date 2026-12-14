@@ -104,6 +104,7 @@ export const executions = sqliteTable('executions', {
   taskId: text('task_id').references(() => tasks.id, { onDelete: 'set null' }),
   modelId: text('model_id').notNull().references(() => models.id),
   providerId: text('provider_id').notNull().references(() => providers.id),
+  agent: text('agent'),
   template: text('template', { enum: EXEC_TEMPLATES }).notNull(),
   reviewOfExecutionId: text('review_of_execution_id'),
   status: text('status', { enum: EXEC_STATUSES })

@@ -36,6 +36,12 @@ export const projectConfigSchema = z.object({
   executionTimeoutMs: z.number().int().positive().max(86_400_000).optional(),
   verificationTimeoutMs: z.number().int().positive().max(86_400_000).optional(),
   modelPreferences: z.array(z.string()).optional(),
+  agent: z.string().min(1).max(100).optional(),
+  stageAgents: z.object({
+    continue: z.string().min(1).max(100).optional(),
+    review: z.string().min(1).max(100).optional(),
+    maintenance: z.string().min(1).max(100).optional(),
+  }).optional(),
   env: z.record(z.string()).optional(),
 });
 

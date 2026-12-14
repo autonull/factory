@@ -21,6 +21,8 @@ const prompt = process.argv.at(-1) ?? '';
 // (UI live-scroll checks). Plain toy models are unaffected.
 const modelIndex = process.argv.indexOf('--model');
 const model = modelIndex >= 0 ? (process.argv[modelIndex + 1] ?? '') : '';
+const agentIndex = process.argv.indexOf('--agent');
+console.log(`toy agent=${agentIndex >= 0 ? (process.argv[agentIndex + 1] ?? '') : 'default'}`);
 if (model.includes('fail503')) {
   console.error('503 service unavailable');
   process.exit(1);

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ACTIVE_TASK_STATUSES, type Execution } from '@factory/shared';
+import { ACTIVE_TASK_STATUSES, type Execution, type QuickPrompt } from '@factory/shared';
 import { useAction, useRequest } from '../../hooks';
 import { call } from '../../realtime';
 import { useFactoryStore } from '../../store';
-import { Badge, ErrorNote, statusTone, taskLabel, type QuickPrompt } from '../../lib';
+import { Badge, ErrorNote, statusTone, taskLabel } from '../../lib';
 import { hasCapacityWait } from '../../capacity';
 import { Interventions } from '../../components/Interventions';
 import { Settings } from '../Settings';
@@ -194,6 +194,7 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
         prompt: quick.prompt,
         name: quick.name,
         requireCommit: quick.requireCommit,
+        ...(quick.agent ? { agent: quick.agent } : {}),
         front: true,
       });
       let resumedSystem = false;
@@ -258,7 +259,7 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
         durationMs={selectedExecution?.durationMs}
         executionId={selectedExecution?.id}
         title={selectedTask ? taskLabel(selectedTask) : 'Terminal'}
-        modelLabel={currentModel?.identifier}
+        modelLabel={currentModel ? `${currentModel.identifier}${selectedExecution?.agent ? ` · ${selectedExecution.agent}` : ''}` : undefined}
         picker={executionPicker}
       />
     ),

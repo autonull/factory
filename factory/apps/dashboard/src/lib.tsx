@@ -86,4 +86,3 @@ export function reasonLabel(reason: string): string {
   return labels[reason] ?? reason.replace(/_/g, ' ');
 }
 
-export type QuickPrompt = { name: string; prompt: string; requireCommit: boolean };

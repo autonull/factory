@@ -21,6 +21,7 @@ const createSchema = z.object({
   enabled: z.boolean().default(true),
   requireCommit: z.boolean().optional(),
   modelId: z.string().min(1).nullable().optional(),
+  agent: z.string().min(1).max(100).nullable().optional(),
 });
 
 const patchSchema = createSchema.omit({ projectId: true }).partial();
@@ -40,7 +41,16 @@ export function jobMeta(job: { meta: Record<string, unknown> | null }) {
   return {
     requireCommit: meta.requireCommit !== false,
     modelId: typeof meta.modelId === 'string' && meta.modelId ? meta.modelId : null,
+    agent: typeof meta.agent === 'string' && meta.agent ? meta.agent : null,
   };
+}
+
+export function preferredAgent(task: Pick<Task, 'maintenanceJobId'>): string | null {
+  if (!task.maintenanceJobId) return null;
+  const job = db.select({ meta: t.maintenanceJobs.meta }).from(t.maintenanceJobs)
+    .where(eq(t.maintenanceJobs.id, task.maintenanceJobId))
+    .get();
+  return job ? jobMeta(job).agent : null;
 }
 
 export function preferredModelId(task: Pick<Task, 'maintenanceJobId'>): string | null {
@@ -77,6 +87,7 @@ export function createMaintenance(value: unknown) {
     meta: {
       requireCommit: input.requireCommit ?? true,
       ...(input.modelId ? { modelId: input.modelId } : {}),
+      ...(input.agent ? { agent: input.agent } : {}),
     },
   }).run();
   // Wake a finished lane so a new on_idle job can actually run.
@@ -91,13 +102,14 @@ export function updateMaintenance(id: string, value: unknown) {
     .get();
   if (!job) throw new AppError(404, 'maintenance job not found', 'not_found');
   assertModelExists(input.modelId);
-  const { requireCommit, modelId, ...fields } = input;
+  const { requireCommit, modelId, agent, ...fields } = input;
   db.update(t.maintenanceJobs).set({
     ...fields,
     meta: {
       ...job.meta,
       ...(requireCommit !== undefined ? { requireCommit } : {}),
       ...(modelId !== undefined ? (modelId ? { modelId } : { modelId: null }) : {}),
+      ...(agent !== undefined ? (agent ? { agent } : { agent: null }) : {}),
     },
     updatedAt: new Date(),
   }).where(eq(t.maintenanceJobs.id, id)).run();

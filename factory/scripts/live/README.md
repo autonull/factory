@@ -17,6 +17,7 @@ node scripts/live/verify-laneoff.mjs
 node scripts/live/verify-stale.mjs
 node scripts/live/verify-glance2.mjs
 node scripts/live/verify-models-bulk.mjs
+node scripts/live/verify-agents.mjs
 ```
 
 Requires a Chromium binary at `/usr/bin/chromium` (override with
@@ -36,6 +37,7 @@ is covered elsewhere (say so in the rig header).
 | `verify-stale.mjs` | Two-tab stale-snapshot immunity (silent mutations, burst, no reload) |
 | `verify-glance2.mjs` | Blocked-lane ⚠ (sidebar/tab title), fresh/running terminal guidance, labelled Activity filters, Models save notice |
 | `verify-models-bulk.mjs` | Models Enable/Disable filtered (P1-11): filter-scoped counts, armed disable, filter-change disarm |
+| `verify-agents.mjs` | OpenCode agent selection: project default (crunch) on work executions, Composer per-run pin (plan), terminal agent label, Settings default/stage round-trip |
 
 `harness.mjs` holds the shared scaffolding (server boot, WS caller,
 repo maker, scripted bins, browser pages, checker). New UI checks go

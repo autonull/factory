@@ -1,3 +1,4 @@
+import { resolveConfigAgent } from '@factory/shared';
 import type { Execution, Project, Task } from '@factory/shared';
 import { isFile, readTail } from '../files';
 import { findActiveExecution, latestContinueExecution, patchTaskMeta } from '../db/queries';
@@ -27,6 +28,7 @@ export async function beginReview(
       taskId: task.id,
       modelId: selection.modelId,
       providerId: selection.providerId,
+      agent: resolveConfigAgent(project.config, 'review'),
       template: 'review',
       baseSha: headSha(project.repoPath),
       reviewOfExecutionId: previous?.id ?? null,

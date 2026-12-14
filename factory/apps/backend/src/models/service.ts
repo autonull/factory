@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { and, eq, ne, sql } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import { z } from 'zod';
-import { AVAILABILITY, PROVIDER_HEALTH, PROVIDER_TYPES } from '@factory/shared';
+import { AVAILABILITY, PROVIDER_HEALTH, PROVIDER_TYPES, type AgentInfo } from '@factory/shared';
 import { db } from '../db/client';
 import * as t from '../db/schema';
 import { env } from '../config';
@@ -222,11 +222,12 @@ export function reorderModels(ids: string[]) {
   return listCatalog();
 }
 
-async function readModelIdentifiers(): Promise<string[]> {
-  // Async spawn: a synchronous call would freeze every lane for the whole
-  // discovery (up to the 15s timeout) when the operator clicks Probe.
+/** Async spawn-capture of an opencode CLI probe (15s timeout, group
+ * kill): a synchronous call would freeze every lane for the whole
+ * discovery when the operator clicks Probe. */
+function captureOpencode(args: string[], label: string, code: string, timeoutMs = 15_000): Promise<string> {
   return new Promise((resolve, reject) => {
-    const child = spawn(env.OPENCODE_BIN, ['models'], {
+    const child = spawn(env.OPENCODE_BIN, args, {
       env: childEnv(),
       detached: process.platform !== 'win32',
     });
@@ -238,14 +239,14 @@ async function readModelIdentifiers(): Promise<string[]> {
       done = true;
       clearTimeout(timer);
       if (error) reject(error);
-      else resolve([...new Set(parseModelList(stdout))]);
+      else resolve(stdout);
     };
     const timer = setTimeout(() => {
       if (child.pid) {
         try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); }
       }
-      finish(new AppError(502, 'model discovery timed out after 15s', 'discovery_failed'));
-    }, 15_000);
+      finish(new AppError(502, `${label} timed out after ${timeoutMs / 1000}s`, code));
+    }, timeoutMs);
     child.stdout?.on('data', (buffer: Buffer) => {
       if (stdout.length < 4 * 1024 * 1024) stdout += buffer.toString();
     });
@@ -253,16 +254,55 @@ async function readModelIdentifiers(): Promise<string[]> {
       if (stderr.length < 64 * 1024) stderr += buffer.toString();
     });
     child.on('error', (error) => finish(new AppError(
-      502, error.message || 'model discovery failed', 'discovery_failed',
+      502, error.message || `${label} failed`, code,
     )));
-    child.on('close', (code) => {
-      if (code !== 0) {
-        finish(new AppError(502, stderr.trim() || `model discovery exited ${code}`, 'discovery_failed'));
+    child.on('close', (exitCode) => {
+      if (exitCode !== 0) {
+        finish(new AppError(502, stderr.trim() || `${label} exited ${exitCode}`, code));
       } else {
         finish();
       }
     });
   });
+}
+
+async function readModelIdentifiers(): Promise<string[]> {
+  const stdout = await captureOpencode(['models'], 'model discovery', 'discovery_failed');
+  return [...new Set(parseModelList(stdout))];
+}
+
+/** Available OpenCode agents (`opencode debug agents`, hidden internal
+ * agents excluded) for the dashboard pickers. Probed once per process
+ * and cached (the WS handler serializes per-client messages, so a slow
+ * probe must never stall every later request on a lane mount); probe
+ * failures resolve to [] and the pickers fall back to free text. */
+let agentsCache: Promise<AgentInfo[]> | null = null;
+
+export function listAgents(): Promise<AgentInfo[]> {
+  agentsCache ??= (async () => {
+    try {
+      const stdout = await captureOpencode(['debug', 'agents'], 'agent discovery', 'agent_discovery_failed', 5_000);
+      const parsed: unknown = JSON.parse(stdout);
+      if (!Array.isArray(parsed)) return [];
+      const agents: AgentInfo[] = [];
+      for (const entry of parsed) {
+        if (!entry || typeof entry !== 'object') continue;
+        const rec = entry as Record<string, unknown>;
+        if (typeof rec.id !== 'string' || !rec.id || rec.hidden === true) continue;
+        agents.push({
+          id: rec.id,
+          name: typeof rec.name === 'string' && rec.name ? rec.name : rec.id,
+          description: typeof rec.description === 'string' ? rec.description : '',
+          mode: typeof rec.mode === 'string' ? rec.mode : '',
+        });
+      }
+      return agents;
+    } catch (error) {
+      console.error({ err: error }, 'agent discovery failed — agent pickers fall back to free text');
+      return [];
+    }
+  })();
+  return agentsCache;
 }
 
 export function syncModels(identifiers: string[]) {

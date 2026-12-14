@@ -54,6 +54,7 @@ try {
       reviewPolicy: 'disabled',
       gitPolicy: 'opencode_managed',
       maxContinuations: 3,
+      agent: 'crunch',
     },
   }) as { id: string; name: string };
   check('toy project registered', Boolean(project.id), repo);
@@ -76,7 +77,7 @@ try {
   interface SnapshotLike {
     projects: Array<{ id: string; state: string }>;
     tasksByProject: Record<string, Array<{ id: string; status: string; kind: string }>>;
-    executions: Array<{ id: string; status: string; taskId?: string | null; error?: string | null }>;
+    executions: Array<{ id: string; status: string; taskId?: string | null; error?: string | null; agent?: string | null }>;
   }
   let snapshot: SnapshotLike | null = null;
   while (Date.now() < end) {
@@ -103,6 +104,10 @@ try {
   check('executions completed', (snapshot?.executions.length ?? 0) >= 2
     && snapshot!.executions.every((e) => ['completed'].includes(e.status)),
   `${snapshot?.executions.length ?? 0} executions`);
+  check('work executions ran as the configured agent',
+    (snapshot?.executions.length ?? 0) >= 2
+    && snapshot!.executions.every((e) => e.agent === 'crunch'),
+  (snapshot?.executions ?? []).map((e) => e.agent).join(','));
 
   const log = git(['log', '--format=%s']);
   const newCommits = log.split('\n').filter((line) => line && line !== 'toy: initial').length;
@@ -115,7 +120,7 @@ try {
   check('built-in templates exposed', builtins.length >= 5
     && builtins.every((template) => template.name && template.prompt.trim()), `${builtins.length} templates`);
   const quickList = await call('prompt.quickList') as Array<{
-    name: string; prompt: string; requireCommit: boolean;
+    name: string; prompt: string; requireCommit: boolean; agent?: string;
   }>;
   const summarize = quickList.find((entry) => entry.name === 'Summarize status');
   check('Summarize status quick prompt exposed', Boolean(summarize?.prompt)
@@ -127,6 +132,7 @@ try {
       prompt: summarize.prompt,
       name: summarize.name,
       requireCommit: summarize.requireCommit,
+      ...(summarize.agent ? { agent: summarize.agent } : {}),
       front: true,
     }) as Array<{ id: string }>;
     await call('system.resume');
@@ -146,6 +152,10 @@ try {
     let output = '';
     if (quickExecutionId) {
       output = ((await call('execution.output', { id: quickExecutionId })) as { output: string }).output;
+    }
+    if (quickExecutionId) {
+      const quickExecution = await call('execution.get', { id: quickExecutionId }) as { agent?: string | null };
+      check('quick prompt ran as the plan agent', quickExecution.agent === 'plan', quickExecution.agent ?? 'none');
     }
     check('quick output summarizes branch and TODO files',
       /branch/i.test(output) && /todo|plan/i.test(output),

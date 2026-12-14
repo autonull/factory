@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import type { MaintenanceJob, Project } from '@factory/shared';
-import { useAction } from '../../hooks';
+import type { AgentInfo, MaintenanceJob, Project, QuickPrompt } from '@factory/shared';
+import { useAction, useRequest } from '../../hooks';
 import { call } from '../../realtime';
 import { useFactoryStore } from '../../store';
-import { ErrorNote, StatusNote, type QuickPrompt } from '../../lib';
+import { ErrorNote, StatusNote } from '../../lib';
 
 export function Composer({
   project,
@@ -44,6 +44,7 @@ export function Composer({
         runPlan?: string;
         repeat?: number;
         requireCommit?: boolean;
+        agent?: string;
       } | null;
     } catch {
       return null;
@@ -56,6 +57,8 @@ export function Composer({
   const [runPlan, setRunPlan] = useState(draft?.runPlan ?? '');
   const [repeat, setRepeat] = useState(draft?.repeat ?? 1);
   const [requireCommit, setRequireCommit] = useState(draft?.requireCommit ?? true);
+  const [agentText, setAgentText] = useState(draft?.agent ?? '');
+  const agents = useRequest<AgentInfo[]>('agent.list', {});
   const [notice, setNotice] = useState('');
   const planTouched = useRef(Boolean(draft?.planPath));
   const promptTouched = useRef(Boolean(draft?.promptText));
@@ -64,13 +67,13 @@ export function Composer({
     const timer = window.setTimeout(() => {
       try {
         localStorage.setItem(draftKey, JSON.stringify({
-          mode, planPath, jobId, promptText, runPlan, repeat, requireCommit,
+          mode, planPath, jobId, promptText, runPlan, repeat, requireCommit, agent: agentText,
         }));
       } catch { /* storage unavailable: draft just does not persist */ }
     }, 300);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, planPath, jobId, promptText, runPlan, repeat, requireCommit]);
+  }, [mode, planPath, jobId, promptText, runPlan, repeat, requireCommit, agentText]);
 
   // planCandidates arrive async (project.inspect); adopt the first real
   // candidate until the operator edits the field themselves.
@@ -105,7 +108,11 @@ export function Composer({
     setJobId(id);
     promptTouched.current = false;
     const job = jobs.find((candidate) => candidate.id === id);
-    if (job) setPromptText(job.prompt);
+    if (job) {
+      setPromptText(job.prompt);
+      const jobAgent = (job.meta as { agent?: unknown } | null)?.agent;
+      setAgentText(typeof jobAgent === 'string' ? jobAgent : '');
+    }
   };
 
   const run = () => {
@@ -143,6 +150,7 @@ export function Composer({
       projectId: project.id,
       prompt,
       ...(runPlan.trim() ? { planPath: runPlan.trim() } : {}),
+      ...(agentText.trim() ? { agent: agentText.trim() } : {}),
       repeat,
       requireCommit,
       name: label === 'your prompt' ? 'One-off prompt' : label,
@@ -243,7 +251,7 @@ export function Composer({
             placeholder={'Paste a prompt, like into a terminal tab.\nUse {{task.plan}} for the plan file in Options.'}
           />
           <details className="composer-options">
-            <summary className="small muted">Options — plan file, repeat, require commit</summary>
+            <summary className="small muted">Options — plan file, agent, repeat, require commit</summary>
             <div className="field-grid">
               <label>
                 Plan file (optional)
@@ -267,6 +275,21 @@ export function Composer({
                     else setRepeat(Math.min(20, value));
                   }}
                 />
+              </label>
+              <label>
+                Agent (optional)
+                <input
+                  list="composer-agents"
+                  value={agentText}
+                  onChange={(event) => setAgentText(event.target.value)}
+                  placeholder="OpenCode default"
+                  aria-label="Agent"
+                />
+                <datalist id="composer-agents">
+                  {(agents.data ?? []).map((agent) => (
+                    <option key={agent.id} value={agent.id}>{agent.description || agent.name}</option>
+                  ))}
+                </datalist>
               </label>
               <label className="row" style={{ alignSelf: 'end' }}>
                 <input
