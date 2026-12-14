@@ -89,7 +89,7 @@ export async function start() {
     closing = true;
     try {
       await app.close();
-      shutdown(signal);
+      await shutdown(signal);
     } finally {
       process.exit(0);
     }

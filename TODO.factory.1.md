@@ -191,6 +191,14 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 
 **Tests:** 52 passing.
 
+### Reliability — Graceful shutdown (2026-12-13)
+
+- [x] Execution promises are tracked from start to final status.
+- [x] Shutdown aborts active executions, waits up to 10 seconds, marks leftovers `crashed`, flushes output, then closes SQLite.
+- [x] The server close handler awaits shutdown before exiting.
+
+**Tests:** 52 passing.
+
 **Deviations (intentional, documented):**
 
 | Area | Plan | Current | Follow-up |

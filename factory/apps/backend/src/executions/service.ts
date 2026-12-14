@@ -17,6 +17,7 @@ import { kick } from '../runtime';
 import { createCliAdapter } from './adapter';
 
 const active = new Map<string, AbortController>();
+const pending = new Map<string, Promise<void>>();
 let adapter = createCliAdapter();
 
 export function setAdapter(next: typeof adapter) {
@@ -119,7 +120,7 @@ export const executions = {
 
     const log = openLogFile(executionId);
 
-    adapter.run({
+    const completion = adapter.run({
       prompt,
       model: model.identifier,
       cwd: project.repoPath,
@@ -167,7 +168,11 @@ export const executions = {
     }).catch(async (error: Error) => {
       await endLog(log.stream);
       await executions.fail(executionId, error.message);
+    }).finally(() => {
+      pending.delete(executionId);
     });
+    pending.set(executionId, completion);
+    await completion;
   },
 
   async fail(executionId: string, message: string) {
@@ -202,11 +207,16 @@ export const executions = {
     kick();
   },
 
-  stopAll(reason: string) {
-    for (const executionId of [...active.keys()]) {
-      active.get(executionId)?.abort(reason);
-      active.delete(executionId);
-    }
+  async stopAll(reason: string) {
+    const running = [...pending.values()];
+    for (const controller of active.values()) controller.abort(reason);
+    if (running.length === 0) return;
+    await Promise.race([
+      Promise.allSettled(running),
+      new Promise<void>((resolve) => {
+        setTimeout(resolve, 10_000).unref();
+      }),
+    ]);
   },
 
   hasActive(): boolean {

@@ -76,12 +76,12 @@ export function recover() {
   seedModels();
 }
 
-export function shutdown(signal: string) {
+export async function shutdown(signal: string) {
   systemState.stop();
   reconciler.stop();
   stopBackups();
+  await executions.stopAll(signal);
   flushAllOutput();
-  executions.stopAll(signal);
   const running = db.select().from(t.executions)
     .where(sql`${t.executions.status} in ('starting','running')`)
     .all();
