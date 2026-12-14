@@ -27,6 +27,10 @@ WS-only control plane, React dashboard, plain CSS, ~15.3k LOC).
   `factory:test` 85/85, `factory:toy` 17/17, `factory:pilot` 23/23.
   **Next: Stage B (B8 HUMAN pilot, G1→G3 on the smallest repo) — agent
   stops here; no real repo is touched without the operator present.**
+- **B5 compat spike done early 2026-12-14** (Stage B still HUMAN-gated and
+  untouched): SDK 1.19.6 ↔ CLI v2.5.1 `serve` mismatched on prompt shape,
+  health, wait, and server-manager stdout parsing; manual-spawn v2 `/api`
+  works raw. Verdict: keep CLI adapter per R1. Detail under B5 in §6.
 - Proven end-to-end on disposable data: verification-gated
   `factory_managed` commits, provider failover + cooldowns, Lane
   Stop/Resume on the same task, dirty-tree interventions
@@ -221,6 +225,9 @@ and the pilot itself needs only a small install kit. Revised flow:
 - **Stage C — During G4 daily driving:** B5 SDK spike (timeboxed,
   rubric below), B4 verified opportunistically at the first real
   pause, gate sheet expanded into the full runbook from pilot notes.
+  B5 compat check pulled forward and done 2026-12-14 (verdict: keep CLI;
+  see B5) — remaining B5 evidence (mid-run abort/events/permissions on
+  real work) still G4-gated.
 - **Stage D — Post-G4:** B9 as measured need dictates.
 
 - **B1 Gate sheet (minimal, Stage A) + runbook (Stage C):** for the
@@ -276,6 +283,33 @@ and the pilot itself needs only a small install kit. Revised flow:
   burden and (6) SDK↔CLI version-skew maintenance. Missing the
   compat check (SDK 1.19.6 vs CLI v2.5.1) is itself a keep-CLI
   result.
+  **Spike run early (2026-12-14, operator-directed "Continue"; toy/scratch
+  only, isolated HOME, no production code changed, no real provider call):**
+  compat check DONE, verdict **keep CLI adapter** (R1 gate not met).
+  Findings: SDK latest is still 1.19.6 and ships v1 + `/v2` clients.
+  Against local CLI v2.5.1 `serve`: (a) v1 client incompatible (SPA HTML
+  returned as data, session create 405); (b) SDK `createOpencodeServer`
+  broken — waits for `opencode server listening` stdout, v2.5.1 prints
+  `server listening on` (20s timeout observed); (c) SDK v2 `session.
+  create/list/get/messages/interrupt` work with Basic `opencode:<password>`
+  auth (`OPENCODE_SERVER_PASSWORD` preset is honored, no password line
+  printed), but SDK `prompt` shape `{prompt:{text}}` is rejected (400
+  `Missing key at ["text"]`; raw `/api/session/{id}/prompt` wants flat
+  `{text}`), `health.get` 404, `wait` 404, SSE `/event` delivered no
+  events in-window (the messages endpoint did return the structured
+  failure `{type:"provider.no-route", outcome:"failed"}`); (d) manual-spawn
+  lifecycle ready in ~0.45s, SIGTERM clean, no orphans across 5 rounds —
+  workable but strictly more burden than one-shot `opencode run`
+  (password/port/readiness/supervision; serve outlives a factory crash).
+  Rubric: (1) structured data is a real potential win via raw `/api`,
+  unproven via SDK; (2) mid-run interrupt untested (no real-model run in
+  spike); (3) failure taxonomy cleaner raw, but factory classification is
+  proven on CLI output; (4) durable server sessions untested beyond
+  create/list/get; (5) lifecycle burden higher; (6) version skew
+  demonstrated three ways in one spike. Revisit only on a version pair
+  where prompt/health/wait/server-manager agree, or as a raw-`/api`
+  adapter spike during G4 with real failure shapes. Scratch scripts:
+  `/tmp/opencode/sdk-spike/spike*.mjs` (not committed, by design).
 - **B6 Interactive-terminal prototype — CANCELLED by D1** (queued
   runs only). Revisit only if the queued model proves insufficient
   during G4; xterm + node-pty remain the candidate stack then.
