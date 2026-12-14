@@ -32,6 +32,8 @@ export interface IOpenCodeAdapter {
 const ALLOWED_ENV = [
   'PATH', 'HOME', 'LANG', 'LC_ALL', 'TERM', 'SHELL', 'TMPDIR',
   'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_CACHE_HOME', 'OPENCODE_CONFIG',
+  'HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY',
+  'http_proxy', 'https_proxy', 'no_proxy', 'NODE_USE_ENV_PROXY',
 ];
 
 export function childEnv(extra?: Record<string, string>): NodeJS.ProcessEnv {

@@ -30,14 +30,35 @@ database, so repository paths inside the database stay container-relative.
 
 ## Egress
 
-The default bridge network still allows outbound traffic. To enforce an allowlist:
+`FACTORY_EGRESS_POLICY` supports three modes:
 
-1. Put the container on an internal Docker network and route provider traffic
-   through an allowlisting proxy or host firewall.
-2. Set `FACTORY_EGRESS_POLICY=allowlist`.
-3. Set `REQUIRE_ISOLATION=true` so preflight fails while egress is open.
+- `open` — bridge network, no host filter.
+- `deny` — runs the container with `--network none`.
+- `allowlist` — requires `FACTORY_EGRESS_ALLOWLIST` and `FACTORY_EGRESS_PROXY`;
+  the script maps `host.docker.internal`, sets `HTTPS_PROXY`/`HTTP_PROXY`, and
+  sets `NODE_USE_ENV_PROXY=1`.
 
-`REQUIRE_ISOLATION=true` also requires a container marker and a non-root user.
+Start the host-managed proxy:
+
+```bash
+FACTORY_EGRESS_ALLOWLIST='api.provider.example, *.provider.example:443' \
+  pnpm factory:egress
+```
+
+Then run through an internal network:
+
+```bash
+FACTORY_ENGINE=docker \
+FACTORY_EGRESS_POLICY=allowlist \
+FACTORY_EGRESS_ALLOWLIST='api.provider.example, *.provider.example:443' \
+FACTORY_EGRESS_PROXY='http://host.docker.internal:8118' \
+FACTORY_EGRESS_NETWORK=factory-internal \
+./sandbox/run.sh
+```
+
+`FACTORY_EGRESS_NETWORK` must be a Docker network with no direct route.
+`REQUIRE_ISOLATION=true` makes preflight fail while egress is open; it also
+requires a container marker and a non-root user.
 
 ## OpenCode auth
 
@@ -47,6 +68,7 @@ SSH keys, cloud tokens, or the Docker socket.
 
 ## Limits
 
-The recipe covers process, CPU, memory, disk-mount, and capability limits. It does
-not cover a network allowlist, secret injection policy, or image provenance
-signing; keep the system paused until those are configured.
+The recipe covers process, CPU, memory, disk-mount, and capability limits. The
+proxy covers application egress on an internal network. It does not replace a host
+firewall, secret injection policy, or image provenance signing; keep the system
+paused until those are configured.

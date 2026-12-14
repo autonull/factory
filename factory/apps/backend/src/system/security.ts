@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { env } from '../config';
+import { egressDetail, egressReady, egressStatus } from './egress';
 
 export interface SecurityCheck {
   name: string;
@@ -28,6 +29,7 @@ export function securitySnapshot(): SecurityCheck[] {
   const uid = process.getuid?.();
   const container = inContainer();
   const secrets = secretNames();
+  const egress = egressStatus();
   return [
     {
       name: 'non-root user',
@@ -41,8 +43,8 @@ export function securitySnapshot(): SecurityCheck[] {
     },
     {
       name: 'egress',
-      ok: env.FACTORY_EGRESS_POLICY !== 'open',
-      detail: `FACTORY_EGRESS_POLICY=${env.FACTORY_EGRESS_POLICY}`,
+      ok: egressReady(egress),
+      detail: egressDetail(egress),
     },
     {
       name: 'secrets',

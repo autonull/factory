@@ -10,7 +10,13 @@ const minutes = Number(process.env.SOAK_MINUTES ?? '60');
 if (!Number.isFinite(minutes) || minutes <= 0) {
   throw new Error('SOAK_MINUTES must be a positive number of minutes');
 }
+const checkSeconds = Number(process.env.SOAK_CHECK_SECONDS ?? '30');
+if (!Number.isFinite(checkSeconds) || checkSeconds <= 0) {
+  throw new Error('SOAK_CHECK_SECONDS must be a positive number of seconds');
+}
 const durationMs = Math.round(minutes * 60_000);
+const checkMs = Math.round(checkSeconds * 1_000);
+const maxActive = Number(process.env.MAX_EXECUTIONS ?? '1');
 const scratch = join(root, 'data', 'soak');
 const repo = join(scratch, 'repo');
 
@@ -78,13 +84,59 @@ setAdapter({
   },
 });
 
-tasks.createTask(project.id, { path: 'TODO.md' });
-
 reconciler.start();
 systemState.resume();
+tasks.createTask(project.id, { path: 'TODO.md' });
 const startedAt = Date.now();
-while (Date.now() - startedAt < durationMs) {
-  await new Promise((resolve) => setTimeout(resolve, 1_000));
+const violations: string[] = [];
+let checks = 0;
+let peakActive = 0;
+let peakSlots = 0;
+let peakTasks = 0;
+let mismatchSeen = 0;
+
+const inspect = () => {
+  const active = activeExecutions().length;
+  const slots = db.select().from(t.providers).all()
+    .reduce((sum, provider) => sum + provider.currentConcurrency, 0);
+  const tasks = db.select().from(t.tasks).where(eq(t.tasks.projectId, project.id)).all().length;
+  const state = db.select({ state: t.projects.state }).from(t.projects)
+    .where(eq(t.projects.id, project.id)).get()?.state;
+  checks += 1;
+  peakActive = Math.max(peakActive, active);
+  peakSlots = Math.max(peakSlots, slots);
+  peakTasks = Math.max(peakTasks, tasks);
+
+  const mismatch = `active=${active} slots=${slots} max=${maxActive}`;
+  if (slots !== active || active > maxActive) {
+    mismatchSeen += 1;
+    if (mismatchSeen >= 2 && violations.length < 20) {
+      violations.push(`invariant: ${mismatch} at +${Math.round((Date.now() - startedAt) / 1000)}s`);
+    }
+  } else {
+    mismatchSeen = 0;
+  }
+
+  console.log(JSON.stringify({
+    at: new Date().toISOString(),
+    state,
+    tasks,
+    completed: db.select().from(t.tasks)
+      .where(and(eq(t.tasks.projectId, project.id), eq(t.tasks.status, 'completed')))
+      .all().length,
+    executions: db.select().from(t.executions)
+      .where(eq(t.executions.projectId, project.id)).all().length,
+    active,
+    slots,
+    checks,
+  }));
+};
+
+while (true) {
+  inspect();
+  const remaining = durationMs - (Date.now() - startedAt);
+  if (remaining <= 0) break;
+  await new Promise((resolve) => setTimeout(resolve, Math.min(checkMs, remaining)));
 }
 
 systemState.pause();
@@ -117,13 +169,23 @@ const summary = {
   activeAtEnd: activeExecutions().length,
   leakedSlots: slots,
   openInterventions: openInterventions.length,
+  checks,
+  peakActive,
+  peakSlots,
+  peakTasks,
+  violations,
   database: process.env.DB_PATH,
   repository: repo,
 };
+if (process.env.SOAK_SUMMARY) {
+  mkdirSync(dirname(process.env.SOAK_SUMMARY), { recursive: true });
+  writeFileSync(process.env.SOAK_SUMMARY, `${JSON.stringify(summary, null, 2)}\n`);
+}
 console.log(JSON.stringify(summary, null, 2));
 
 const ok = summary.activeAtEnd === 0
   && summary.leakedSlots === 0
   && summary.failed === 0
-  && summary.openInterventions === 0;
+  && summary.openInterventions === 0
+  && summary.violations.length === 0;
 process.exit(ok ? 0 : 1);

@@ -67,14 +67,22 @@ installs, starts, or assumes Docker. `sandbox/run.sh` exits unless
 When enabled, the script builds a dedicated image and runs it as a non-root user
 with a read-only root filesystem, dropped capabilities, `no-new-privileges`,
 memory/CPU/PID limits, and only `projects/`, `repos/`, and
-`factory/data/container` mounted. It does not create a network allowlist; set
-`FACTORY_EGRESS_POLICY=allowlist` after the host firewall or proxy enforces it.
+`factory/data/container` mounted. With `FACTORY_EGRESS_POLICY=allowlist` it
+requires `FACTORY_EGRESS_ALLOWLIST` and `FACTORY_EGRESS_PROXY`, points the
+container at the host proxy, and sets `NODE_USE_ENV_PROXY=1`. Pair it with an
+internal Docker network (`FACTORY_EGRESS_NETWORK`) so direct egress is blocked.
 `REQUIRE_ISOLATION=true` makes the container, egress, and secret-name checks
 blocking in preflight.
 
+`pnpm factory:egress` runs the host-managed HTTP proxy. It allows exact hosts,
+`*.domain` subdomains, and optional per-host ports, and refuses all other
+`CONNECT` and HTTP requests.
+
 `pnpm factory:soak` runs the orchestrator for a wall-clock duration on a scratch
 repository and database, then drains and checks for failed work, active
-executions, leaked slots, and open interventions.
+executions, leaked slots, and open interventions. It also samples active
+executions against reserved provider slots every `SOAK_CHECK_SECONDS` (default 30)
+and records persistent mismatches as violations.
 
 ## Status
 
@@ -89,9 +97,9 @@ executions, leaked slots, and open interventions.
 | Isolation preflight | done |
 | Container recipe | **optional** (`sandbox/run.sh`), disabled by default; explicit `FACTORY_ENGINE` required |
 | OS/container isolation | **partial** — read-only root, non-root, dropped capabilities, resource limits |
-| Network egress policy | **partial** — `FACTORY_EGRESS_POLICY` gate; allowlist remains host-managed |
+| Network egress policy | **partial** — `FACTORY_EGRESS_POLICY` gate, allowlist proxy (`pnpm factory:egress`); host network policy still required |
 | Secret-free environment | **partial** — secret-name preflight; dedicated mount still manual |
 | CPU/memory/disk quotas | **partial** — container memory, CPU, PID, and disk mounts |
 | OpenCode deny rules | **not done** |
 | Branch protection / no push creds | **manual** |
-| Wall-clock soak | **done** — `pnpm factory:soak` |
+| Wall-clock soak | **partial** — runner and invariant checks done; multi-hour validation pending |

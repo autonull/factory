@@ -163,9 +163,23 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 - [x] `pnpm factory:soak`: scratch repository and database, local adapter, wall-clock duration, pause and drain, leak/failure checks.
 - [x] 30-second soak smoke: zero active executions, leaked slots, failures, and interventions.
 - [x] Tests: security checks and preflight inclusion.
-- [ ] Multi-hour soak validation and host-managed egress allowlist remain deployment work.
+- [x] Host-managed egress allowlist proxy, preflight validation, and container wiring.
+- [ ] Multi-hour provider-backed soak validation remains deployment work.
 
 **Tests:** 48 passing.
+
+### Operational — Egress allowlist and soak invariants (2026-12-13)
+
+- [x] `FACTORY_EGRESS_ALLOWLIST` parser: exact hosts, `*.domain` subdomains, host:port, IPv6.
+- [x] `FACTORY_EGRESS_PROXY` validation with redacted preflight detail; `allowlist` requires both.
+- [x] `pnpm factory:egress`: host-managed HTTP and `CONNECT` allowlisting proxy.
+- [x] `sandbox/run.sh`: allowlist requires list and proxy, maps the host gateway, sets proxy env; `deny` uses `--network none`.
+- [x] Proxy variables forwarded to child processes with `NODE_USE_ENV_PROXY=1`.
+- [x] Soak: `SOAK_CHECK_SECONDS` samples active executions against reserved slots; persistent drift is a violation; `SOAK_SUMMARY` writes the report.
+- [x] Tests: allowlist parsing/matching, proxy allow/deny, `CONNECT` denial.
+- [ ] Multi-hour provider-backed soak run remains deployment validation.
+
+**Tests:** 52 passing.
 
 **Deviations (intentional, documented):**
 
@@ -190,8 +204,9 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 | Model order | per-project `modelPreferences` + priority | global Models queue order; per-project override removed | Add per-project overrides only if needed |
 | Agent isolation | not in plan | guarded same-user process; `factory` branches; no container | Add dedicated user/container and egress policy before unattended runs |
 | Isolation gate | not in plan | non-root, container, egress, and secret-name preflight; `REQUIRE_ISOLATION` makes them blocking | Enforce on every unattended host |
-| Container recipe | not in plan | optional `sandbox/run.sh`, disabled by default, explicit `FACTORY_ENGINE`; read-only root, caps drop, limits | Add image signing and network allowlist |
-| Wall-clock validation | multi-hour run | `pnpm factory:soak` with a scratch repo; 30-second smoke green | Run multi-hour against a provider before deployment |
+| Container recipe | not in plan | optional `sandbox/run.sh`, disabled by default, explicit `FACTORY_ENGINE`; read-only root, caps drop, limits | Add image signing |
+| Egress allowlist | host-managed | parser, preflight gate, host proxy, container proxy env; requires an internal network and host firewall | Enforce network policy and non-proxy clients |
+| Wall-clock validation | multi-hour run | `pnpm factory:soak` samples invariants every `SOAK_CHECK_SECONDS`, writes `SOAK_SUMMARY`; smoke green | Run multi-hour against a provider before deployment |
 
 **Remaining work (ordered):**
 
@@ -204,8 +219,8 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 7. **Operational batch**: bulk task add, project unregister UI, activity search, and database backups are done.
 8. **Provider and log batch**: provider add/edit/remove UI and log-file pruning are done.
 9. **Approval gate**: `human_approval` commit approval records commits and completes the task.
-10. **Isolation and soak**: security preflight, container recipe, and wall-clock soak runner are done.
-11. **Remaining optional**: multi-hour soak validation and a host-managed egress allowlist.
+10. **Isolation and soak**: security preflight, container recipe, wall-clock soak runner, and periodic invariants are done.
+11. **Remaining optional**: a multi-hour provider-backed soak run; the egress allowlist is implemented and host-managed.
 12. **UI**: Tailwind stays deferred; controls ship in plain CSS.
 
 **Known gaps after A–E:**
@@ -221,8 +236,8 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 - Server binds `0.0.0.0`; set `FACTORY_TOKEN` on any shared network.
 - Log pruning runs at startup and daily; a log for an active execution is never removed.
 - Agents run with the factory user's permissions unless launched through the container recipe; preflight only blocks isolation gaps when `REQUIRE_ISOLATION=true`.
-- Egress allowlisting is host-managed; `FACTORY_EGRESS_POLICY` records the intended policy but does not filter packets.
-- The soak runner uses a local adapter; a multi-hour provider-backed run is still deployment validation.
+- Egress allowlisting is host-managed: `pnpm factory:egress` filters application HTTP/`CONNECT` traffic, but direct-IP or non-proxy clients still need an internal network and host firewall.
+- The soak runner uses a local adapter and supports `SOAK_MINUTES`; a multi-hour provider-backed run is still deployment validation.
 - The git shim is a PATH defense; absolute-path or library-level git bypasses it.
 - The dashboard is not a hardened remote console; keep it on loopback or behind TLS/token.
 - Task add accepts one path or all detected candidates; there is no external manifest import.
@@ -2056,9 +2071,10 @@ Each milestone ends with a runnable `pnpm factory`, green `pnpm factory:test`, a
 18. [x] Optional: provider add/edit/remove UI and log-file pruning.
 19. [x] Optional: `human_approval` commit approval gate.
 20. [x] Optional: isolation preflight, container recipe, and wall-clock soak runner.
-21. [ ] Optional: multi-hour soak validation and host-managed egress allowlist.
+21. [x] Optional: host-managed egress allowlist proxy, preflight gate, and container wiring.
+22. [ ] Optional: multi-hour provider-backed soak validation.
 
-**A–E status:** complete. 48 tests pass. 6 portfolio projects registered on `factory` branches with empty queues. The system starts paused; unattended runs still need an enforced egress allowlist.
+**A–E status:** complete. 52 tests pass. 6 portfolio projects registered on `factory` branches with empty queues. The system starts paused; unattended runs still need an internal network and host firewall behind the allowlist proxy.
 
 Start:
 
