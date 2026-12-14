@@ -34,6 +34,10 @@ export function loadModel(id: string) {
   return db.select().from(t.models).where(eq(t.models.id, id)).get();
 }
 
+export function loadProvider(id: string) {
+  return db.select().from(t.providers).where(eq(t.providers.id, id)).get();
+}
+
 export function findActiveExecution(projectId: string): Execution | undefined {
   return db.select().from(t.executions)
     .where(and(

@@ -1,22 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { BackupInfo, Snapshot } from '@factory/shared';
-import { useAction, useRequest } from '../hooks';
+import { useAction, useNow, useRequest } from '../hooks';
 import { call } from '../realtime';
 import { Badge, ErrorNote, formatTime, reasonLabel, stateDot, taskLabel } from '../lib';
 import { hasCapacityWait } from '../capacity';
 import { Interventions } from '../components/Interventions';
-
-// Fleet-glance tick: elapsed times must keep advancing while only
-// execution.output events stream (those do not trigger a snapshot
-// refetch), so Overview re-renders on a local timer — no server load.
-function useNow(intervalMs = 20_000): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), intervalMs);
-    return () => clearInterval(timer);
-  }, [intervalMs]);
-  return now;
-}
 
 function elapsedLabel(startedAt: Date | string | null, now: number): string | null {
   if (!startedAt) return null;

@@ -1,5 +1,10 @@
 import { sql } from 'drizzle-orm';
 import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import {
+  AVAILABILITY, EVENT_LEVELS, EXEC_STATUSES, EXEC_TEMPLATES, INTERVENTION_STATUS,
+  PROJECT_STATES, PROVIDER_HEALTH, PROVIDER_TYPES, TASK_KINDS, TASK_STATUSES,
+  VERIFICATION_STATUS, VERIFICATION_TRIGGERS,
+} from '@factory/shared';
 import type {
   ExecutionMeta, ProjectConfig, ProjectMeta, TaskMeta, VerificationSummary,
 } from '@factory/shared';
@@ -18,10 +23,10 @@ export const providers = sqliteTable('providers', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
   connection: text('connection').notNull().default('default'),
-  type: text('type', { enum: ['api', 'local', 'openrouter', 'custom'] }).notNull().default('api'),
+  type: text('type', { enum: PROVIDER_TYPES }).notNull().default('api'),
   maxConcurrency: integer('max_concurrency').notNull().default(1),
   currentConcurrency: integer('current_concurrency').notNull().default(0),
-  health: text('health', { enum: ['unknown', 'healthy', 'degraded', 'down'] }).notNull().default('unknown'),
+  health: text('health', { enum: PROVIDER_HEALTH }).notNull().default('unknown'),
   meta: json<Record<string, unknown>>('meta').default({}),
   createdAt: ts('created_at').default(now),
   updatedAt: ts('updated_at').default(now),
@@ -36,7 +41,7 @@ export const models = sqliteTable('models', {
   displayName: text('display_name').notNull(),
   enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
   priority: integer('priority').notNull().default(100),
-  availability: text('availability', { enum: ['unknown', 'available', 'degraded', 'unavailable', 'cooldown'] })
+  availability: text('availability', { enum: AVAILABILITY })
     .notNull().default('unknown'),
   cooldownUntil: ts('cooldown_until'),
   meta: json<Record<string, unknown>>('meta').default({}),
@@ -58,10 +63,7 @@ export const projects = sqliteTable('projects', {
   packageManager: text('package_manager'),
   config: json<ProjectConfig>('config').notNull(),
   meta: json<ProjectMeta>('meta').notNull().default({}),
-  state: text('state', { enum: [
-    'idle', 'selecting', 'preparing', 'executing', 'checking', 'reviewing',
-    'verifying', 'committing', 'advancing', 'blocked', 'paused', 'finished', 'error',
-  ] }).notNull().default('idle'),
+  state: text('state', { enum: PROJECT_STATES }).notNull().default('idle'),
   enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
   currentTaskId: text('current_task_id'),
   currentExecutionId: text('current_execution_id'),
@@ -78,14 +80,11 @@ export const projects = sqliteTable('projects', {
 export const tasks = sqliteTable('tasks', {
   id: text('id').primaryKey(),
   projectId: text('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
-  kind: text('kind', { enum: ['todo', 'maintenance'] }).notNull().default('todo'),
+  kind: text('kind', { enum: TASK_KINDS }).notNull().default('todo'),
   path: text('path').notNull(),
   maintenanceJobId: text('maintenance_job_id'),
   queuePosition: integer('queue_position').notNull().default(0),
-  status: text('status', { enum: [
-    'pending', 'active', 'checking', 'reviewing', 'verifying',
-    'completed', 'blocked', 'paused', 'skipped', 'failed',
-  ] }).notNull().default('pending'),
+  status: text('status', { enum: TASK_STATUSES }).notNull().default('pending'),
   continuationCount: integer('continuation_count').notNull().default(0),
   reviewCount: integer('review_count').notNull().default(0),
   failureCount: integer('failure_count').notNull().default(0),
@@ -105,9 +104,9 @@ export const executions = sqliteTable('executions', {
   taskId: text('task_id').references(() => tasks.id, { onDelete: 'set null' }),
   modelId: text('model_id').notNull().references(() => models.id),
   providerId: text('provider_id').notNull().references(() => providers.id),
-  template: text('template', { enum: ['continue', 'review', 'maintenance'] }).notNull(),
+  template: text('template', { enum: EXEC_TEMPLATES }).notNull(),
   reviewOfExecutionId: text('review_of_execution_id'),
-  status: text('status', { enum: ['starting', 'running', 'completed', 'failed', 'stopped', 'crashed'] })
+  status: text('status', { enum: EXEC_STATUSES })
     .notNull().default('starting'),
   opencodeSessionId: text('opencode_session_id'),
   pid: integer('pid'),
@@ -134,7 +133,7 @@ export const events = sqliteTable('events', {
   projectId: text('project_id'),
   executionId: text('execution_id'),
   type: text('type').notNull(),
-  level: text('level', { enum: ['debug', 'info', 'warn', 'error'] }).notNull().default('info'),
+  level: text('level', { enum: EVENT_LEVELS }).notNull().default('info'),
   payload: json<unknown>('payload'),
   ts: ts('ts').default(now),
 }, (t) => ({
@@ -147,10 +146,10 @@ export const verificationRuns = sqliteTable('verification_runs', {
   id: text('id').primaryKey(),
   projectId: text('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
   taskId: text('task_id'),
-  trigger: text('trigger', { enum: ['initial', 'gate', 'manual'] }).notNull().default('gate'),
+  trigger: text('trigger', { enum: VERIFICATION_TRIGGERS }).notNull().default('gate'),
   baseSha: text('base_sha'),
   inputHash: text('input_hash').notNull(),
-  status: text('status', { enum: ['running', 'passed', 'failed', 'partial', 'skipped', 'error'] })
+  status: text('status', { enum: VERIFICATION_STATUS })
     .notNull().default('running'),
   summary: json<VerificationSummary>('summary'),
   startedAt: ts('started_at').default(now),
@@ -185,7 +184,7 @@ export const interventions = sqliteTable('interventions', {
   taskId: text('task_id'),
   executionId: text('execution_id'),
   reason: text('reason').notNull(),
-  status: text('status', { enum: ['open', 'resolved', 'dismissed'] }).notNull().default('open'),
+  status: text('status', { enum: INTERVENTION_STATUS }).notNull().default('open'),
   details: json<Record<string, unknown>>('details'),
   resolution: text('resolution'),
   createdAt: ts('created_at').default(now),

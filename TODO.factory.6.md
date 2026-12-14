@@ -397,3 +397,16 @@ warns in preflight), `HOST=127.0.0.1` pins loopback.
   glance2 9/9 (one p1batch attempt timed out a waitForFunction
   under the same host memory pressure; clean pass on retry).
   P0/P2 unchanged.
+- 2026-12-14 (refactor sweep 4): Drizzle schema enums now come from
+  the shared consts (12 sites; `INTERVENTION_STATUS` +
+  `VERIFICATION_TRIGGERS` added to enums, `db:generate` confirms no
+  schema change) and `InterventionStatus` types the interventions
+  service. `loadProvider` joins `db/queries.ts`; models service
+  dedups provider lookup (`providerByNameConnection` for
+  add/update duplicate checks) and `knownModelIds`. Dashboard:
+  shared `useNow(interval, active)` hook replaces Overview's local
+  timer and OutputPanel's inline interval; Settings lifts
+  `promptFields` to module scope and extracts `UnregisterSection`
+  with its own action/armed state. G0: 101 tests, toy/pilot exit 0
+  (23 named checks), tsc ×2 clean, live glance2 9/9 + laneoff 7/7.
+  P0/P2 unchanged.

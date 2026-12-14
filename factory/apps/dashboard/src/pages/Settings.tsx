@@ -24,6 +24,53 @@ function settingsKey(values: SettingsValues): string {
   ]);
 }
 
+function UnregisterSection({ projectId }: { projectId: string }) {
+  const action = useAction();
+  const { isArmed, arm } = useArmed();
+  return (
+  <section className="panel">
+    <h2>Unregister</h2>
+    <p className="muted small">
+      Remove this project. Tasks, executions, and history are deleted.
+      The repository and its branches are not touched.
+    </p>
+    <button
+      className="danger"
+      disabled={action.busy}
+      title={isArmed()
+        ? 'Click again to unregister this project (repo files are not touched)'
+        : 'Unregister this project from the factory'}
+      onClick={() => arm(() => {
+        void action.run(() => call('project.delete', { id: projectId }))
+          .then((ok) => {
+            if (ok) window.location.hash = '#/';
+          });
+      })}
+    >
+      {isArmed() ? 'Confirm unregister' : 'Unregister project'}
+    </button>
+  </section>
+  );
+}
+
+const promptFields = [
+  {
+    key: 'continuationPrompt', template: 'continue',
+    label: 'Work prompt — plan files',
+    hint: 'Runs against the queued plan file. Empty = built-in.',
+  },
+  {
+    key: 'reviewPrompt', template: 'review',
+    label: 'Review prompt',
+    hint: 'Runs only when Review is enabled below. Empty = built-in.',
+  },
+  {
+    key: 'maintenancePrompt', template: 'maintenance',
+    label: 'Prompt-job wrapper',
+    hint: 'Wraps every Prompt job. Most people leave this built-in. Empty = built-in.',
+  },
+] as const;
+
 export function Settings({ project }: { project: Project }) {
   const action = useAction();
   const defaults = useRequest<Record<string, string>>('prompt.defaults', {});
@@ -31,7 +78,6 @@ export function Settings({ project }: { project: Project }) {
   const [previewFor, setPreviewFor] = useState<string>();
   const [previewUnknown, setPreviewUnknown] = useState<string[]>([]);
   const [saved, setSaved] = useState(false);
-  const { isArmed, arm } = useArmed();
   const [activeField, setActiveField] = useState<'continuationPrompt' | 'reviewPrompt' | 'maintenancePrompt'>('continuationPrompt');
   const [form, setForm] = useState({
     reviewPolicy: project.config.reviewPolicy,
@@ -103,23 +149,7 @@ export function Settings({ project }: { project: Project }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.config]);
 
-  const promptFields = [
-    {
-      key: 'continuationPrompt', template: 'continue',
-      label: 'Work prompt — plan files',
-      hint: 'Runs against the queued plan file. Empty = built-in.',
-    },
-    {
-      key: 'reviewPrompt', template: 'review',
-      label: 'Review prompt',
-      hint: 'Runs only when Review is enabled below. Empty = built-in.',
-    },
-    {
-      key: 'maintenancePrompt', template: 'maintenance',
-      label: 'Prompt-job wrapper',
-      hint: 'Wraps every Prompt job. Most people leave this built-in. Empty = built-in.',
-    },
-  ] as const;
+
 
   const showPreview = async (template: string, prompt: string, fieldKey: string) => {
     setPreviewFor(fieldKey);
@@ -354,28 +384,7 @@ export function Settings({ project }: { project: Project }) {
         </div>
       </form>
 
-      <section className="panel">
-        <h2>Unregister</h2>
-        <p className="muted small">
-          Remove this project. Tasks, executions, and history are deleted.
-          The repository and its branches are not touched.
-        </p>
-        <button
-          className="danger"
-          disabled={action.busy}
-          title={isArmed()
-            ? 'Click again to unregister this project (repo files are not touched)'
-            : 'Unregister this project from the factory'}
-          onClick={() => arm(() => {
-            void action.run(() => call('project.delete', { id: project.id }))
-              .then((ok) => {
-                if (ok) window.location.hash = '#/';
-              });
-          })}
-        >
-          {isArmed() ? 'Confirm unregister' : 'Unregister project'}
-        </button>
-      </section>
+      <UnregisterSection projectId={project.id} />
     </div>
   );
 }

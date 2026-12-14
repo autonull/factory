@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { call, realtime } from '../../realtime';
+import { useNow } from '../../hooks';
 import { useFactoryStore } from '../../store';
 import { formatDurationMs } from '../../lib';
 
@@ -22,12 +23,7 @@ export function OutputPanel({
 }) {
   const preRef = useRef<HTMLPreElement>(null);
   const [wrap, setWrap] = useState(true);
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!running) return;
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [running]);
+  const now = useNow(1000, running);
   const elapsedLabel = running && startedAt
     ? `⏱ ${formatDurationMs(now - new Date(startedAt).getTime())}`
     : durationMs != null

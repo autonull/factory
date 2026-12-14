@@ -1,5 +1,5 @@
 import { and, desc, eq } from 'drizzle-orm';
-import type { Project, Task } from '@factory/shared';
+import type { InterventionStatus, Project, Task } from '@factory/shared';
 import { db } from '../db/client';
 import * as t from '../db/schema';
 import { loadExecution, loadProject, loadTask } from '../db/queries';
@@ -10,7 +10,7 @@ import {
 } from '../git/ops';
 import { kick } from '../runtime';
 
-export function listInterventions(status?: 'open' | 'resolved' | 'dismissed', limit = 500) {
+export function listInterventions(status?: InterventionStatus, limit = 500) {
   const bounded = Math.min(Math.max(Math.trunc(limit) || 500, 1), 500);
   const query = db.select().from(t.interventions);
   return (status ? query.where(eq(t.interventions.status, status)) : query)

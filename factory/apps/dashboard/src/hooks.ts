@@ -12,6 +12,21 @@ export function useHashRoute() {
   return hash.replace(/^#/, '') || '/';
 }
 
+/**
+ * Current time, re-rendering on an interval. Fleet-glance views use it
+ * so elapsed labels keep advancing while only execution.output events
+ * stream (those do not trigger a snapshot refetch) — no server load.
+ */
+export function useNow(intervalMs = 20_000, active = true): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!active) return;
+    const timer = setInterval(() => setNow(Date.now()), intervalMs);
+    return () => clearInterval(timer);
+  }, [intervalMs, active]);
+  return now;
+}
+
 export function useAction() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();

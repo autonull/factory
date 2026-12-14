@@ -9,6 +9,7 @@ import { env } from '../config';
 import { AppError } from '../errors';
 import { childEnv } from '../executions/adapter';
 import { parse } from '../validation';
+import { loadModel, loadProvider } from '../db/queries';
 
 const createModelSchema = z.object({
   providerId: z.string().min(1),
@@ -36,6 +37,22 @@ const createProviderSchema = z.object({
 
 const patchProviderSchema = createProviderSchema.partial();
 
+/** Provider row (id only) matching name, plus connection when given,
+ * optionally excluding one id (update's against-itself dup check). */
+function providerByNameConnection(name: string, connection?: string, excludeId?: string) {
+  return db.select({ id: t.providers.id }).from(t.providers)
+    .where(and(
+      eq(t.providers.name, name),
+      connection === undefined ? undefined : eq(t.providers.connection, connection),
+      excludeId === undefined ? undefined : sql`${t.providers.id} <> ${excludeId}`,
+    ))
+    .get();
+}
+
+function knownModelIds(): Set<string> {
+  return new Set(db.select({ id: t.models.id }).from(t.models).all().map((row) => row.id));
+}
+
 // Bulk enable/disable for catalog curation (the dashboard sends every
 // filtered row id; the imported catalog is 800+ rows).
 const setEnabledManySchema = z.object({
@@ -59,12 +76,7 @@ export function listProviders() {
 export function addProvider(value: unknown) {
   const input = parse(createProviderSchema, value);
   const connection = input.connection ?? 'default';
-  const existing = db.select({ id: t.providers.id }).from(t.providers)
-    .where(and(
-      eq(t.providers.name, input.name),
-      eq(t.providers.connection, connection),
-    ))
-    .get();
+  const existing = providerByNameConnection(input.name, connection);
   if (existing) throw new AppError(409, 'provider already exists', 'provider_exists');
   const id = ulid();
   db.insert(t.providers).values({
@@ -76,30 +88,24 @@ export function addProvider(value: unknown) {
     health: input.health ?? 'unknown',
     meta: input.meta ?? {},
   }).run();
-  return db.select().from(t.providers).where(eq(t.providers.id, id)).get();
+  return loadProvider(id);
 }
 
 export function updateProvider(id: string, value: unknown) {
   const input = parse(patchProviderSchema, value);
-  const provider = db.select().from(t.providers).where(eq(t.providers.id, id)).get();
+  const provider = loadProvider(id);
   if (!provider) throw new AppError(404, 'provider not found', 'not_found');
   if (input.name || input.connection) {
     const name = input.name ?? provider.name;
     const connection = input.connection ?? provider.connection;
-    const duplicate = db.select({ id: t.providers.id }).from(t.providers)
-      .where(and(
-        eq(t.providers.name, name),
-        eq(t.providers.connection, connection),
-        sql`${t.providers.id} <> ${id}`,
-      ))
-      .get();
+    const duplicate = providerByNameConnection(name, connection, id);
     if (duplicate) throw new AppError(409, 'provider already exists', 'provider_exists');
   }
   db.update(t.providers).set({
     ...input,
     updatedAt: new Date(),
   }).where(eq(t.providers.id, id)).run();
-  return db.select().from(t.providers).where(eq(t.providers.id, id)).get();
+  return loadProvider(id);
 }
 
 export function deleteProvider(id: string) {
@@ -143,12 +149,12 @@ export function addModel(value: unknown) {
     priority: input.priority,
     enabled: input.enabled,
   }).run();
-  return db.select().from(t.models).where(eq(t.models.id, id)).get();
+  return loadModel(id);
 }
 
 export function updateModel(id: string, value: unknown) {
   const input = parse(patchModelSchema, value);
-  const model = db.select().from(t.models).where(eq(t.models.id, id)).get();
+  const model = loadModel(id);
   if (!model) throw new AppError(404, 'model not found', 'not_found');
   db.update(t.models).set({
     ...input,
@@ -161,13 +167,13 @@ export function updateModel(id: string, value: unknown) {
         : {}),
     updatedAt: new Date(),
   }).where(eq(t.models.id, id)).run();
-  return db.select().from(t.models).where(eq(t.models.id, id)).get();
+  return loadModel(id);
 }
 
 export function setModelsEnabled(value: unknown) {
   const input = parse(setEnabledManySchema, value);
   const ids = [...new Set(input.ids)];
-  const known = new Set(db.select({ id: t.models.id }).from(t.models).all().map((row) => row.id));
+  const known = knownModelIds();
   if (ids.some((id) => !known.has(id))) {
     throw new AppError(400, 'model list contains an unknown id', 'unknown_model');
   }
@@ -203,7 +209,7 @@ export function deleteModel(id: string) {
 }
 
 export function reorderModels(ids: string[]) {
-  const known = new Set(db.select({ id: t.models.id }).from(t.models).all().map((row) => row.id));
+  const known = knownModelIds();
   if (ids.some((id) => !known.has(id))) {
     throw new AppError(400, 'model list contains an unknown id', 'unknown_model');
   }
@@ -276,7 +282,7 @@ export function syncModels(identifiers: string[]) {
         maxConcurrency: env.FACTORY_MODEL_CONCURRENCY,
         health: 'unknown',
       }).run();
-      provider = db.select().from(t.providers).where(eq(t.providers.id, providerId)).get();
+      provider = loadProvider(providerId);
     }
     if (!provider) continue;
     const existing = db.select({ id: t.models.id }).from(t.models)
