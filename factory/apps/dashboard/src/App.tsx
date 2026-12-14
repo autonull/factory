@@ -23,8 +23,24 @@ function statusTone(value: string) {
   return 'warn';
 }
 
+const BADGE_ICONS: Record<string, string> = {
+  completed: '✓', finished: '✓', passed: '✓', healthy: '●', available: '●',
+  running: '▶', active: '▶', blocked: '⚠', failed: '✗', error: '✗', crashed: '✗',
+  paused: '⏸', idle: '○', pending: '…', disconnected: '✗', unavailable: '⚠', down: '⚠',
+};
+
 function Badge({ value }: { value: string }) {
-  return <span className={`badge ${statusTone(value)}`}>{value}</span>;
+  const icon = BADGE_ICONS[value];
+  return <span className={`badge ${statusTone(value)}`}>{icon ? `${icon} ${value}` : value}</span>;
+}
+
+const CYCLING_STATES = ['selecting', 'preparing', 'executing', 'checking', 'reviewing', 'verifying', 'committing'];
+
+function stateDot(state: string): string {
+  if (CYCLING_STATES.includes(state)) return 'connected';
+  if (state === 'blocked' || state === 'error') return 'disconnected';
+  if (state === 'paused') return 'connecting';
+  return 'idle';
 }
 
 function taskLabel(task: Task): string {
@@ -112,15 +128,12 @@ function Shell({
       <aside className="sidebar">
         <div className="brand">FACTORY</div>
         <nav className="side-nav">
-          <a href="#/" className={route === '/' ? 'active' : ''}>Overview</a>
-          <a href="#/prompts" className={route === '/prompts' ? 'active' : ''}>Prompts</a>
-          <a href="#/activity" className={route === '/activity' ? 'active' : ''}>Activity</a>
-          <a href="#/models" className={route === '/models' ? 'active' : ''}>Models</a>
+          <a href="#/" className={route === '/' ? 'active' : ''}>⌂ Overview</a>
+          <a href="#/prompts" className={route === '/prompts' ? 'active' : ''}>⌘ Prompts</a>
+          <a href="#/activity" className={route === '/activity' ? 'active' : ''}>≋ Activity</a>
+          <a href="#/models" className={route === '/models' ? 'active' : ''}>⬢ Models</a>
           {snapshot?.projects.map((project) => {
-            const cycling = ['selecting', 'preparing', 'executing', 'checking', 'reviewing', 'verifying', 'committing'].includes(project.state);
-            const dot = cycling ? 'connected'
-              : project.state === 'blocked' || project.state === 'error' || project.state === 'paused' ? 'disconnected'
-              : 'connecting';
+            const dot = stateDot(project.state);
             return (
               <a
                 key={project.id}
@@ -136,6 +149,12 @@ function Shell({
         <div className="side-foot">
           <div className="side-stat"><span>{projects}</span> {projects === 1 ? 'project' : 'projects'}</div>
           <div className="side-stat"><span>{active}</span> running</div>
+          <div className="side-stat legend" aria-label="Lane state legend">
+            <span><i className="dot connected" /> run</span>
+            <span><i className="dot connecting" /> paused</span>
+            <span><i className="dot idle" /> idle</span>
+            <span><i className="dot disconnected" /> blocked</span>
+          </div>
           <button
             className="wide"
             disabled={system.busy || !snapshot}
@@ -190,7 +209,6 @@ function ProjectRows({ snapshot }: { snapshot: Snapshot }) {
   if (snapshot.projects.length === 0) {
     return <div className="empty">No projects registered yet.</div>;
   }
-  const running = ['selecting', 'preparing', 'executing', 'checking', 'reviewing', 'verifying', 'committing'];
   return (
     <div className="lane-cards">
       {snapshot.projects.map((project) => {
@@ -212,7 +230,7 @@ function ProjectRows({ snapshot }: { snapshot: Snapshot }) {
           <a className="panel lane-card" key={project.id} href={`#/projects/${project.id}`}>
             <div className="spread">
               <h3>
-                <span className={`dot ${running.includes(project.state) ? 'connected' : project.state === 'blocked' || project.state === 'error' ? 'disconnected' : project.state === 'paused' ? 'disconnected' : 'connecting'}`} />{' '}
+                <span className={`dot ${stateDot(project.state)}`} />{' '}
                 {project.name}
               </h3>
               <Badge value={project.state} />
@@ -351,8 +369,8 @@ function Overview({ snapshot }: { snapshot: Snapshot }) {
           <div>
             <h2>No projects registered yet</h2>
             <p className="muted">
-              The factory registers active projects from the portfolio at startup.
-              Add a project directory with a data.json and a local git work tree.
+              Each project is a terminal tab here: open its lane and paste prompts
+              just like in opencode — the factory queues, runs, watches, and logs them for you.
             </p>
           </div>
         </div>
@@ -502,13 +520,13 @@ function Composer({
     <section className="panel form composer composer-bar">
       <div className="segmented" role="tablist" aria-label="Prompt source">
         <button type="button" className={mode === 'plan' ? 'active' : ''} onClick={() => setMode('plan')}>
-          Continue plan
+          ▸ Continue plan
         </button>
         <button type="button" className={mode === 'job' ? 'active' : ''} onClick={() => setMode('job')}>
-          Prompt job
+          ⌘ Prompt job
         </button>
         <button type="button" className={mode === 'custom' ? 'active' : ''} onClick={() => setMode('custom')}>
-          Custom
+          ✎ Custom
         </button>
       </div>
 
@@ -520,6 +538,7 @@ function Composer({
             value={planPath}
             onChange={(event) => setPlanPath(event.target.value)}
             placeholder="TODO.md"
+            onKeyDown={(event) => { if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') { event.preventDefault(); run(); } }}
           />
           <datalist id="composer-plans">
             {planCandidates.map((file) => <option key={file} value={file} />)}
@@ -547,6 +566,7 @@ function Composer({
             value={promptText}
             onChange={(event) => setPromptText(event.target.value)}
             placeholder={'Paste a prompt, like into a terminal tab.\nUse {{task.plan}} for the plan file in Options.'}
+            onKeyDown={(event) => { if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') { event.preventDefault(); run(); } }}
           />
           <details className="composer-options">
             <summary className="small muted">Options — plan file, repeat, require commit</summary>
@@ -594,8 +614,8 @@ function Composer({
         </button>
         <span className="muted small">
           {mode === 'plan'
-            ? 'Uses the project Work prompt; loops until the plan is complete.'
-            : 'Runs after whatever is already queued in this tab.'}
+            ? 'Uses the project Work prompt; loops until the plan is complete. ⌘↵ queues.'
+            : 'Runs after whatever is already queued in this tab. ⌘↵ queues.'}
         </span>
       </div>
     </section>
@@ -643,8 +663,8 @@ function QueuePanel({
         <div className="row queue-actions">
           {task.status === 'pending' ? (
             <>
-              <button disabled={action.busy || index <= 0} onClick={() => control('task.reorder', { taskId: task.id, position: index - 1 })}>↑</button>
-              <button disabled={action.busy || index < 0 || index >= pending.length - 1} onClick={() => control('task.reorder', { taskId: task.id, position: index + 1 })}>↓</button>
+              <button disabled={action.busy || index <= 0} title="Move up" onClick={() => control('task.reorder', { taskId: task.id, position: index - 1 })}>↑</button>
+              <button disabled={action.busy || index < 0 || index >= pending.length - 1} title="Move down" onClick={() => control('task.reorder', { taskId: task.id, position: index + 1 })}>↓</button>
             </>
           ) : null}
           {['blocked', 'failed'].includes(task.status) ? (
@@ -683,7 +703,7 @@ function QueuePanel({
       </form>
       {action.error ? <div className="error small">{action.error}</div> : null}
       {pending.length === 0 && active.length === 0 ? (
-        <div className="empty">Queue is empty. Send a prompt or add a plan.</div>
+        <div className="empty">Queue is empty — paste a prompt in the composer above, add a plan file, or press ▶ Summarize status.</div>
       ) : (
         <table>
           <thead><tr><th>#</th><th>Work</th><th>Status</th><th>Attempts</th><th>Progress</th><th /></tr></thead>
@@ -842,16 +862,16 @@ function ProjectPage({ projectId }: { projectId: string }) {
             </button>
           ))}
           {['idle', 'finished'].includes(project.state) ? (
-            <button disabled={action.busy} onClick={() => control('project.start')}>Start</button>
+            <button disabled={action.busy} title="Start the lane (also resumes a paused or finished lane)" onClick={() => control('project.start')}>▷ Start</button>
           ) : null}
           {project.state === 'paused' ? (
-            <button disabled={action.busy} onClick={() => control('project.resume')}>Resume</button>
+            <button disabled={action.busy} title="Resume this lane" onClick={() => control('project.resume')}>▶ Resume</button>
           ) : (
-            <button disabled={action.busy} onClick={() => control('project.pause')}>Pause</button>
+            <button disabled={action.busy} title="Pause this lane (stops the current execution)" onClick={() => control('project.pause')}>⏸ Pause</button>
           )}
           {project.currentExecutionId ? (
-            <button disabled={action.busy} onClick={() => control('project.stopExecution')}>
-              Stop
+            <button disabled={action.busy} title="Stop the current execution" onClick={() => control('project.stopExecution')}>
+              ⏹ Stop
             </button>
           ) : null}
         </div>
@@ -889,7 +909,7 @@ function ProjectPage({ projectId }: { projectId: string }) {
         <details className="panel lane-details">
           <summary>
             <span>
-              Commits{git.data?.head.subject ? `: ${git.data.head.subject}` : ''}
+              ⎇ Commits{git.data?.head.subject ? `: ${git.data.head.subject}` : ''}
             </span>
           </summary>
           {commits.error ? <div className="error small">{commits.error}</div> : null}
@@ -913,7 +933,7 @@ function ProjectPage({ projectId }: { projectId: string }) {
         <details className="panel lane-details">
           <summary>
             <span className="row">
-              Verification
+              ✓ Verification
               {verification ? (
                 <>
                   <span className={`badge ${statusTone(verification.status)}`}>{verification.status}</span>
@@ -965,7 +985,7 @@ function ProjectPage({ projectId }: { projectId: string }) {
       </div>
 
       <details className="panel lane-details">
-        <summary>Tab details</summary>
+        <summary>▤ Tab details</summary>
         <div className="kv"><span>Progress</span><span>{done}/{tasks.length} tasks done</span></div>
         <div className="kv"><span>Now</span><span>{currentTask ? taskLabel(currentTask) : '—'}</span></div>
         <div className="kv"><span>Model</span><span>{currentModel?.identifier ?? '—'}</span></div>
@@ -990,7 +1010,7 @@ function ProjectPage({ projectId }: { projectId: string }) {
       </details>
 
       <details className="settings-details">
-        <summary>Workflow settings — prompts, stages, limits</summary>
+        <summary>⚙ Workflow settings — prompts, stages, limits</summary>
         <Settings project={project} />
       </details>
     </div>
@@ -1273,7 +1293,7 @@ function PromptJobs({
             ) : (
               <div className="row">
                 <button className="primary" disabled={action.busy || !job.enabled} onClick={() => runJob(job)}>
-                  Run{runRepeat > 1 ? ` ×${runRepeat}` : ''}
+                  ▶ Run{runRepeat > 1 ? ` ×${runRepeat}` : ''}
                 </button>
                 <button disabled={action.busy} onClick={() => void showPreview(job)}>Preview</button>
                 <button disabled={action.busy} onClick={() => { setEditingId(job.id); setCreating(false); }}>Edit</button>
@@ -1406,7 +1426,7 @@ function PromptsPage({ snapshot }: { snapshot: Snapshot }) {
                   <p className="muted small">{template.description}</p>
                   <div className="row">
                     <button disabled={action.busy || added} onClick={() => addTemplate(template)}>
-                      {added ? 'Added ✓' : 'Add to project'}
+                      {added ? '✓ Added' : '＋ Add to project'}
                     </button>
                     <button disabled={action.busy} onClick={() => void showPreview(template)}>Preview</button>
                   </div>
