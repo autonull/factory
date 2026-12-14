@@ -183,12 +183,14 @@ is queued non-interactive runs).
   end with one manual CDP probe (pause a running lane, queue custom,
   read the notice). Loose asserts only.
 - **B5 opencode SDK spike (toy-only):** alternate adapter behind
-  `IOpenCodeAdapter` in a scratch script; compare events, failure
-  shapes, and lifecycle burden vs the CLI adapter on the toy agent.
-  Report; recommend keep/switch. No production switch without D2.
-- **B6 Interactive-terminal prototype — only if D1 = interactive.**
-  xterm + node-pty behind a flag, toy repo only; judge ergonomics
-  against the queued-lane model before any commitment.
+  `IOpenCodeAdapter` in a scratch script; first check
+  SDK 1.19.6 ↔ local CLI v2.5.1 `serve` compatibility, then compare
+  events, failure shapes, abstract/abort mapping, and server
+  lifecycle burden vs the CLI adapter on the toy agent. Report;
+  recommend keep/switch. No production switch without D2.
+- **B6 Interactive-terminal prototype — CANCELLED by D1** (queued
+  runs only). Revisit only if the queued model proves insufficient
+  during G4; xterm + node-pty remain the candidate stack then.
 - **B7 Pilot profile:** `.env.pilot.example` (loopback, token unset,
   `DISABLE_PORTFOLIO_SYNC=true`, `MAX_EXECUTIONS=1`, retention caps,
   `START_PAUSED=true`) + expected-preflight notes.
@@ -210,23 +212,31 @@ is queued non-interactive runs).
 | Sync git calls stall lanes under load | Known; 30s timeouts fail loudly and ticks retry (observed pass #6). Async git is a bigger refactor — only if it bites during G4 |
 | Scope creep into interactive terminal | D1 decides once; B6 is a prototype, not a commitment |
 
-## 8. Decisions needed from the operator
+## 8. Decisions (resolved 2026-12-14)
 
-- **D1 — Interactive scope:** replace only queued/batch opencode use
-  (recommended default; keep `<pre>` lane), or also provide
-  interactive terminal sessions (triggers B6: xterm + node-pty)?
-- **D2 — Agent adapter:** after the B5 spike, switch the adapter to
-  the official opencode SDK/`serve`, or stay with the proven CLI
-  spawn adapter?
-- **D3 — Branch policy:** keep “current checked-out branch, no
-  branches created” (current design), or cut a per-lane factory
-  branch at G3 for extra blast-radius control?
-- **D4 — Concurrency:** stay `MAX_EXECUTIONS=1` through G4
-  (recommended), then trial >1?
-- **D5 — Unattended:** after G4, allow unattended runs (with the
-  `SECURITY.md` isolation recipe + soak), or keep attended-only?
-- **D6 — Exposure:** loopback-only forever (recommended), or LAN
-  with token after G4?
+- **D1 — Interactive scope: queued runs only.** No PTY/xterm;
+  B6 cancelled unless revisited after G4.
+- **D2 — Agent adapter: spike first.** B5 prototypes the official
+  SDK/`serve` behind the existing seam on toy data; keep/switch
+  decided on that evidence. Grounded locally: opencode **v2.5.1**
+  offers `serve` (v2 API + web), a managed background `service`, a
+  raw `api` subcommand, and an ACP server mode; `@opencode-ai/sdk`
+  is at 1.19.6 — the SDK↔CLI version skew is the spike’s first
+  check.
+- **D3 — Branch policy: current checked-out branch.** No branches
+  created by factory, as today.
+- **D4 — Concurrency: conservative.** `MAX_EXECUTIONS=1` through
+  the pilot and G4; revisit only after real-work proof.
+- **D5 — Unattended: attended until G4.** No unattended runs during
+  transition; revisit after G4 with the `SECURITY.md` isolation
+  recipe + soak as prerequisites.
+- **D6 — Exposure: loopback only** through the transition; LAN with
+  token only reconsidered post-G4.
+- **D7 — Harnesses: OpenCode first.** Pilot on OpenCode only; keep
+  the adapter interface harness-neutral where free. Pi (not
+  installed locally; print/RPC modes, `~/.pi/agent` config) and
+  other harnesses (aider/codex are present locally) join after G4,
+  one adapter at a time behind the same seam.
 
 ## Hard constraints (carry-over, do not violate)
 
