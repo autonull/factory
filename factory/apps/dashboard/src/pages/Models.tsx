@@ -14,6 +14,7 @@ function ProvidersPanel({
   const action = useAction();
   const [probeNotice, setProbeNotice] = useState('');
   const [savedNotice, setSavedNotice] = useState('');
+  const [armedProviderId, setArmedProviderId] = useState<string>();
   const [form, setForm] = useState({
     name: '',
     connection: 'default',
@@ -120,12 +121,20 @@ function ProvidersPanel({
                   <td>
                     <button
                       disabled={action.busy}
+                      className={armedProviderId === provider.id ? 'danger' : undefined}
+                      title={armedProviderId === provider.id
+                        ? 'Click again to remove this provider'
+                        : 'Remove this provider (delete its models first)'}
                       onClick={() => {
-                        if (!confirm(`Remove provider ${provider.name}?`)) return;
+                        if (armedProviderId !== provider.id) {
+                          setArmedProviderId(provider.id);
+                          return;
+                        }
+                        setArmedProviderId(undefined);
                         void action.run(() => call('provider.delete', { id: provider.id }));
                       }}
                     >
-                      Remove
+                      {armedProviderId === provider.id ? 'Confirm remove' : 'Remove'}
                     </button>
                   </td>
                 </tr>
@@ -253,6 +262,7 @@ function ModelRow({ model, index, ids }: {
 }) {
   const action = useAction();
   const [saved, setSaved] = useState(false);
+  const [armed, setArmed] = useState(false);
   const move = (delta: number) => {
     const target = index + delta;
     if (target < 0 || target >= ids.length) return;
@@ -310,13 +320,20 @@ function ModelRow({ model, index, ids }: {
       <td>
         <button
           disabled={action.busy}
+          className={armed ? 'danger' : undefined}
+          title={armed
+            ? 'Click again to remove this model from the queue'
+            : 'Remove this model from the queue'}
           onClick={() => {
-            if (confirm(`Remove ${model.identifier} from the model queue?`)) {
-              void action.run(() => call('model.delete', { id: model.id }));
+            if (!armed) {
+              setArmed(true);
+              return;
             }
+            setArmed(false);
+            void action.run(() => call('model.delete', { id: model.id }));
           }}
         >
-          Remove
+          {armed ? 'Confirm remove' : 'Remove'}
         </button>
       </td>
     </tr>

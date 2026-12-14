@@ -161,6 +161,22 @@ WS-only control plane, React dashboard, plain CSS, ~15.3k LOC).
   browser check 9/9 (scratch
   `/tmp/opencode/b4-verify/verify-glance2.mjs`). G0 green (96/96,
   toy 17/17, pilot 23/23, tsc clean both configs).
+- **Armed confirms everywhere + field ergonomics 2026-12-14:** the
+  last four native `confirm()` sites (provider Remove, model
+  Remove, prompt-job Delete, project Unregister) now use the house
+  two-step armed pattern (first click arms with danger styling +
+  explanatory title, second click executes; failed calls disarm via
+  the shared action error path) — zero native confirms remain,
+  matching Interventions and queue Skip/Remove. Mobile tap targets
+  completed: inputs/selects join buttons at 44px min-height under
+  the 62.5em breakpoint (textareas already tall). Keyboard focus:
+  `input/select/textarea:focus-visible` now gets the same accent
+  outline buttons/links/summaries had (mouse focus still border-
+  only). Live toy browser checks 15/15 (scratch
+  `/tmp/opencode/b4-verify/verify-armed.mjs`: arm-then-execute
+  asserted against snapshots for all four sites; 390px viewport:
+  no horizontal overflow, composer input 44px). G0 green (96/96,
+  toy 17/17, pilot 23/23, tsc clean both configs).
 - Proven end-to-end on disposable data: verification-gated
   `factory_managed` commits, provider failover + cooldowns, Lane
   Stop/Resume on the same task, dirty-tree interventions

@@ -31,6 +31,7 @@ export function Settings({ project }: { project: Project }) {
   const [previewFor, setPreviewFor] = useState<string>();
   const [previewUnknown, setPreviewUnknown] = useState<string[]>([]);
   const [saved, setSaved] = useState(false);
+  const [armedUnregister, setArmedUnregister] = useState(false);
   const [activeField, setActiveField] = useState<'continuationPrompt' | 'reviewPrompt' | 'maintenancePrompt'>('continuationPrompt');
   const [form, setForm] = useState({
     reviewPolicy: project.config.reviewPolicy,
@@ -365,15 +366,22 @@ export function Settings({ project }: { project: Project }) {
         <button
           className="danger"
           disabled={action.busy}
+          title={armedUnregister
+            ? 'Click again to unregister this project (repo files are not touched)'
+            : 'Unregister this project from the factory'}
           onClick={() => {
-            if (!confirm(`Unregister ${project.name}?`)) return;
+            if (!armedUnregister) {
+              setArmedUnregister(true);
+              return;
+            }
+            setArmedUnregister(false);
             void action.run(() => call('project.delete', { id: project.id }))
               .then((ok) => {
                 if (ok) window.location.hash = '#/';
               });
           }}
         >
-          Unregister project
+          {armedUnregister ? 'Confirm unregister' : 'Unregister project'}
         </button>
       </section>
     </div>

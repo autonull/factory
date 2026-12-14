@@ -138,6 +138,7 @@ function PromptJobs({
   const [editingId, setEditingId] = useState<string>();
   const [preview, setPreview] = useState<{ jobId: string; title: string; text: string; unknown: string[] }>();
   const [notice, setNotice] = useState('');
+  const [armedJobId, setArmedJobId] = useState<string>();
 
   const modelName = (job: MaintenanceJob) => {
     const modelId = typeof job.meta.modelId === 'string' ? job.meta.modelId : null;
@@ -302,12 +303,19 @@ function PromptJobs({
                 <button
                   className="danger"
                   disabled={action.busy}
+                  title={armedJobId === job.id
+                    ? 'Click again to delete this prompt job'
+                    : 'Delete this prompt job'}
                   onClick={() => {
-                    if (!confirm(`Delete prompt job ${job.name}?`)) return;
+                    if (armedJobId !== job.id) {
+                      setArmedJobId(job.id);
+                      return;
+                    }
+                    setArmedJobId(undefined);
                     void action.run(() => call('promptJob.delete', { id: job.id }));
                   }}
                 >
-                  Delete
+                  {armedJobId === job.id ? 'Confirm delete' : 'Delete'}
                 </button>
               </div>
             )}
