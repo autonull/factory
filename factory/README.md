@@ -22,18 +22,19 @@ pnpm factory:toy        # step 1: disposable end-to-end smoke (see below)
 cp .env.example .env
 ```
 
-Set a token, then start (the bind is loopback-only by default):
+Then start (the bind is `0.0.0.0` by default, so other LAN hosts can open
+the dashboard at `http://<this-host>:8091/`; set `HOST=127.0.0.1` in `.env`
+for loopback only):
 
 ```bash
-FACTORY_TOKEN=$(openssl rand -hex 32)   # write it into .env
 pnpm factory          # builds the dashboard, migrates, recovers, serves
-# first visit, with the token from .env appended:
-#   http://localhost:8091/?token=<token>   (stored in localStorage)
 ```
 
-For LAN access, set `HOST=0.0.0.0` **and** a `FACTORY_TOKEN` in `.env`, restart,
-and open `http://<host>:8091/?token=<token>` once. Tokenless non-loopback binds
-fail the critical auth preflight check. Portfolio auto-sync registers every active
+Recommended on a LAN bind: set a token in `.env`
+(`FACTORY_TOKEN=$(openssl rand -hex 32)`), restart, and open the dashboard
+once as `http://<host>:8091/?token=<token>` (stored in localStorage).
+Tokenless LAN binds work but warn in preflight (anyone on the network can
+then control the factory). Portfolio auto-sync registers every active
 project in `../projects/`; for a first pilot set `DISABLE_PORTFOLIO_SYNC=true`,
 register just the smallest repo via **＋ Register a repository** on Overview
 (paths may use `~/…` or be relative to the workspace root), then open its lane
@@ -164,7 +165,7 @@ See `.env.example`. Important values (changes require a restart; booleans accept
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `HOST` | `127.0.0.1` | Bind address; `0.0.0.0` exposes the LAN and then requires `FACTORY_TOKEN` |
+| `HOST` | `0.0.0.0` | Bind address; `127.0.0.1` pins loopback only |
 | `PORT` | `8091` | HTTP/WS port |
 | `DISABLE_PORTFOLIO_SYNC` | `false` | `true` = first-run/pilot mode: register repos by hand only |
 | `LOG_LEVEL` | `info` | Server log level |
@@ -176,7 +177,7 @@ See `.env.example`. Important values (changes require a restart; booleans accept
 | `PROMPT_MODE` | `argv` | `argv` or `stdin` prompt delivery |
 | `FACTORY_MODELS` | `kilo/~deepseek/deepseek-v4-flash-latest` | Seeded only when the model catalog is empty |
 | `FACTORY_MODEL_CONCURRENCY` | `1` | Provider slots for a newly seeded provider |
-| `FACTORY_TOKEN` | empty | Shared secret for `/ws`; empty disables auth (loopback bind only) |
+| `FACTORY_TOKEN` | empty | Shared secret for `/ws`; empty disables auth (preflight warns on a LAN bind) |
 | `REQUIRE_ISOLATION` | `false` | Fail preflight unless container, non-root, and non-open egress |
 | `FACTORY_CONTAINER` | `false` | Mark the process as containerized |
 | `FACTORY_EGRESS_POLICY` | `open` | `open`, `allowlist`, or `deny` |
@@ -237,8 +238,9 @@ never both. Tick in order; any gate can stop the pilot for that repo.
 
 ### Install (Stage A, one time)
 
-- [ ] `cp .env.pilot.example .env`, then edit `.env` (loopback, token unset,
-  `DISABLE_PORTFOLIO_SYNC=true`, `START_PAUSED=true`, 1 provider slot).
+- [ ] `cp .env.pilot.example .env`, then edit `.env` (LAN bind `0.0.0.0`,
+  token unset, `DISABLE_PORTFOLIO_SYNC=true`, `START_PAUSED=true`,
+  1 provider slot).
 - [ ] `./run.sh --check` — versions, `.env`, dashboard freshness; starts nothing.
 - [ ] `./run.sh` — builds the dashboard if needed, runs the server in this
   terminal. Open `http://localhost:8091/`. Ctrl-C once stops cleanly (see
@@ -246,13 +248,14 @@ never both. Tick in order; any gate can stop the pilot for that repo.
 
 ### G0 — Readiness (disposable data only)
 
-- [ ] `pnpm factory:test` green (96 passing, 2026-12-14)
+- [ ] `pnpm factory:test` green (97 passing, 2026-12-14)
 - [ ] `pnpm factory:toy` green (17 checks, 2026-12-14)
 - [ ] `pnpm factory:pilot` green (23 checks, 2026-12-14)
 - [ ] B2 restore drill recorded below
 
 Expected preflight (Overview → Re-run): `git`, `opencode`, `disk`, `models`
-ok; `auth` reads "loopback bind"; one `repo:<name>` per registered repo
+ok; `auth` warns "LAN bind without token" (or reads "token set" /
+"loopback bind"); one `repo:<name>` per registered repo
 (branch shown, clean tree). `non-root user` is critical; `container`,
 `egress`, `secrets` are informational unless `REQUIRE_ISOLATION=true`
 (pilot profile leaves it `false`).
@@ -390,7 +393,7 @@ Integration tests use a temporary SQLite database and a real git repository with
 - Git commands are argv arrays, never shell strings.
 - No automatic amend, reset, or force-push.
 - Destructive git happens only under `factory_managed`; `opencode_managed` never auto-commits.
-- The server binds `127.0.0.1` by default. A non-loopback bind without `FACTORY_TOKEN` fails the critical auth preflight check; set a token (`openssl rand -hex 32`) for any shared-network bind.
+- The server binds `0.0.0.0` by default (LAN-reachable). Without `FACTORY_TOKEN` the auth preflight check warns (non-critical) that anyone on the network can control the factory; set a token (`openssl rand -hex 32`) to require one, or `HOST=127.0.0.1` for loopback only.
 - Preflight reports **non-root user**, **container**, **egress**, and **secrets** checks. `REQUIRE_ISOLATION=true` makes the container, egress, and secret checks blocking.
 - `FACTORY_EGRESS_POLICY=allowlist` requires a non-empty `FACTORY_EGRESS_ALLOWLIST` and an `http://` `FACTORY_EGRESS_PROXY`; `deny` expects host-level blocking.
 - `pnpm factory:egress` starts the host-managed allowlisting proxy; `sandbox/run.sh` routes the container through it and blocks direct egress when the network is internal.

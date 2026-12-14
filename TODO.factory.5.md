@@ -15,7 +15,7 @@ WS-only control plane, React dashboard, plain CSS, ~15.3k LOC).
 
 ## Current state (2026-12-14)
 
-- Milestones A–E + passes #1–#6 shipped. **96 tests passing**,
+- Milestones A–E + passes #1–#6 shipped. **97 tests passing**,
   `tsc` clean (backend + dashboard + scripts), `factory:toy` green,
   `factory:pilot` green (23 checks, 2026-12-14), live-browser checks green.
 - **Stage A shipped 2026-12-14:** B3+B7 pilot install kit (`factory/run.sh`
@@ -177,6 +177,20 @@ WS-only control plane, React dashboard, plain CSS, ~15.3k LOC).
   asserted against snapshots for all four sites; 390px viewport:
   no horizontal overflow, composer input 44px). G0 green (96/96,
   toy 17/17, pilot 23/23, tsc clean both configs).
+- **LAN bind by default 2026-12-14 (operator-directed, R7):**
+  `pnpm factory` now listens on `0.0.0.0` (config default `HOST`;
+  `.env.example` / `.env.pilot.example` updated, `run.sh` prints
+  the LAN URL). Other LAN hosts open `http://<this-host>:8091/` —
+  dashboard and WS already use same-origin `location.host`.
+  Tokenless LAN auth is now a non-critical preflight *warn*
+  instead of a critical failure, so boot no longer pauses on a
+  permanently-red check (`START_PAUSED` still pauses deliberately);
+  set `FACTORY_TOKEN` to require the `?token=` handshake, or
+  `HOST=127.0.0.1` to pin loopback. Verified live with
+  `HOST`/`FACTORY_TOKEN` unset (scratch
+  `/tmp/opencode/b4-verify/verify-bind.mjs`, 6/6: HTTP 200 via
+  loopback and LAN IP, auth warn non-critical, preflight ok).
+  G0 green (97/97, toy 17/17, pilot 23/23, tsc clean both configs).
 - Proven end-to-end on disposable data: verification-gated
   `factory_managed` commits, provider failover + cooldowns, Lane
   Stop/Resume on the same task, dirty-tree interventions
@@ -587,6 +601,7 @@ and the pilot itself needs only a small install kit. Revised flow:
   recipe + soak as prerequisites.
 - **D6 — Exposure: loopback only** through the transition; LAN with
   token only reconsidered post-G4.
+  **Superseded by R7 below.**
 - **D7 — Harnesses: OpenCode first.** Pilot on OpenCode only; keep
   the adapter interface harness-neutral where free. Pi (not
   installed locally; print/RPC modes, `~/.pi/agent` config) and
@@ -624,6 +639,12 @@ and the pilot itself needs only a small install kit. Revised flow:
   “after G4” timing. OpenCode is the only harness until factory
   daily-driving is routine; Pi/aider/codex adapters are deferred
   indefinitely, revisited only when that routine exists.
+- **R7 — Bind: `0.0.0.0` by default (operator-directed
+  2026-12-14).** Supersedes D6’s loopback default: `pnpm factory`
+  listens on all interfaces so other LAN hosts can open the
+  dashboard. `FACTORY_TOKEN` remains the opt-in gate (tokenless
+  LAN warns non-critically in preflight); `HOST=127.0.0.1` still
+  pins loopback. R5’s trusted-network posture carries the risk.
 
 ## Hard constraints (carry-over, do not violate)
 

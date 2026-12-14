@@ -43,7 +43,7 @@ The current safeguards reduce accidental damage. They are not a security boundar
 9. **Audit and redaction** — keep `events`, redact secrets from logs, and prune logs as well as events.
 10. **Monitoring** — keep the system paused until preflight passes; watch interventions and stop on unexpected behavior.
 11. **Prompt injection** — treat repository text as untrusted. Do not put secrets in prompts. Review TODO instructions before queueing.
-12. **Remote access** — set `FACTORY_TOKEN` on any shared bind, or bind loopback behind a TLS reverse proxy.
+12. **Remote access** — the default bind is `0.0.0.0` (LAN-reachable): set `FACTORY_TOKEN` on any shared network you do not fully trust (tokenless binds warn in preflight), or bind loopback (`HOST=127.0.0.1`) behind a TLS reverse proxy.
 
 ## Recommended sequence
 

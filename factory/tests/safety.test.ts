@@ -74,6 +74,14 @@ describe('security preflight', () => {
     expect(names).toContain('egress');
     expect(names).toContain('secrets');
   });
+
+  it('auth check is never critical: tokenless LAN bind warns instead of failing preflight', async () => {
+    await loadModules();
+    const { runPreflight } = await import('../apps/backend/src/system/preflight');
+    const auth = runPreflight().checks.find((check) => check.name === 'auth');
+    expect(auth).toBeTruthy();
+    expect(auth!.critical).toBe(false);
+  });
 });
 
 describe('execution guards', () => {

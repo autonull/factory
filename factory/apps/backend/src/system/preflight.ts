@@ -93,6 +93,9 @@ export function runPreflight(): PreflightResult {
     );
   }
 
+  // Non-critical since the 0.0.0.0 default bind (operator direction
+  // 2026-12-14, R7): a tokenless LAN bind warns here instead of
+  // failing preflight on every boot; loopback/token still read ok.
   const loopback = ['127.0.0.1', '::1', 'localhost'].includes(env.HOST);
   check(
     checks,
@@ -100,9 +103,10 @@ export function runPreflight(): PreflightResult {
     !!env.FACTORY_TOKEN || loopback,
     loopback ? 'loopback bind'
       : env.FACTORY_TOKEN ? 'token set'
-        : 'FACTORY_TOKEN is empty on a shared bind — set a token '
-          + '(openssl rand -hex 32) or bind HOST=127.0.0.1',
-    !loopback,
+        : 'LAN bind without token — anyone on this network can control '
+          + 'the factory; set FACTORY_TOKEN (openssl rand -hex 32) to '
+          + 'require one, or HOST=127.0.0.1 for loopback only',
+    false,
   );
 
   for (const item of securitySnapshot()) {

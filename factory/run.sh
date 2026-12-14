@@ -50,7 +50,8 @@ if [ "$needs_install" = 1 ]; then
   echo "run.sh: installing dependencies (pnpm install)..."
   pnpm install
 fi
-url="http://localhost:$port/"
+lan_ip=$(hostname -I 2>/dev/null | awk '{print $1}')
+url="http://${lan_ip:-localhost}:$port/"
 if grep -qE '^FACTORY_TOKEN=.+' .env; then url="$url?token=<token from .env>"; fi
 echo "run.sh: starting factory at $url - Ctrl-C once to stop cleanly."
 if [ "$needs_build" = 1 ]; then
