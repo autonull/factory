@@ -207,6 +207,22 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 
 **Tests:** 53 passing.
 
+### Workflow revision — prompt jobs replace terminal tabs (2026-12-13)
+
+Reviewed against the operator's actual workflow: one terminal tab per
+(repo × repeated prompt). Backups and search are explicitly non-essential.
+
+- [x] One queue per project in `queuePosition` order across kinds; TODO no longer jumps ahead of queued prompt jobs. `on_idle` jobs remain a lazy fallback appended only when nothing is queued.
+- [x] **Prompt jobs** tab: create/edit/pause/delete named prompt jobs, Run now with optional plan file and repeat ×1–20, per-job preferred model, require-commit toggle, prompt preview.
+- [x] Built-in jobs seeded on demand from the operator's pasted prompts, distilled: Implement plan, Refactor and clean up, Profile hot paths, Complete planned architecture, UI/UX audit and polish.
+- [x] Workflow editor: per-prompt Load built-in / Clear / Preview, clickable variables ({{task.plan}}, {{git.branch}}, {{git.status}}, …), unknown-variable warnings, correct stage order copy.
+- [x] Retry resets continuation/failure/review counters so a blocked task can actually restart.
+- [x] Commit check: clean no-op runs pass without a commit; prompt jobs may opt out of require-commit when files change.
+- [x] Snapshot includes prompt jobs; executions and queue show job names.
+- [ ] Remaining: delta snapshots if portfolios grow; nothing else essential. Backups/search/soak are deferred as non-essential.
+
+**Tests:** 60 passing.
+
 **Deviations (intentional, documented):**
 
 | Area | Plan | Current | Follow-up |
@@ -216,18 +232,18 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 | Dashboard styling | Tailwind 3 | Plain CSS; no TanStack Query | Add Tailwind only if UI work needs it |
 | Review | `disabled`/`always` | review execution, feedback, cap, block on missing status | Add label/risk-based policies later if needed |
 | Verification | detect/run/hash/gate | detect, hash, async runner, reuse, gate, Verification tab | Real-suite parsing is heuristic; add exact framework parsers if needed |
-| Maintenance | `on_idle` scheduler | lazy `on_idle` creation with cooldown, max, and one active task | Add cron/interval schedules later |
+| Maintenance | `on_idle` scheduler | prompt jobs: manual Run (repeat, plan file, preferred model) plus lazy `on_idle` fallback | Add cron/interval schedules later |
 | `factory_managed` commit timing | after verification | stages and commits in `committing`, after the verification gate | Keep; no pre-commit hook yet |
 | Model discovery | best-effort later | `opencode models` discovery with allowlisted env; manual models preserved | Add provider-specific probes if the CLI format changes |
 | Retention | daily prune | daily prune by age plus per-project cap; start-time prune; log prune by age and project size | Add log rotation for active executions if needed |
 | Provider management | not in plan | Models page add/edit/remove providers; `provider.probe` refreshes health from `opencode models`; removal blocked by models or active executions | Add per-provider endpoint checks |
 | Overnight validation | wall-clock run | accelerated multi-task test covers failover, restart, maintenance | Run a multi-hour process when deploying |
 | Project registration | dashboard form + WS | startup sync from `projects/`, archived skipped; WS method remains | Add per-project config overrides if needed |
-| Queue population | scan and enqueue all TODO files | empty at start; candidates shown; manual add and **Add all** | Bulk import from external manifests if needed |
+| Queue population | scan and enqueue all TODO files | one unified queue in position order; empty at start; manual TODO add, **Add all**, and prompt-job runs | Bulk import from external manifests if needed |
 | Activity history | not in plan | `event.list` filters plus Activity page; newest first; **Load older** cursor | Add full-text event index if needed |
 | Backups | not in plan | SQLite online backup with `BACKUP_KEEP`, `BACKUP_INTERVAL_HOURS` schedule, and WAL/SHM cleanup | Add off-machine copies and a restore command |
 | Project removal | `DELETE /api/v1/projects/:id` | Settings **Unregister project**; WS `project.delete`; active executions block | Add archived-project cleanup policy |
-| Model order | per-project `modelPreferences` + priority | global Models queue order; per-project override removed | Add per-project overrides only if needed |
+| Model order | per-project `modelPreferences` + priority | global Models queue order; per-prompt-job preferred model falls back to queue order | Add per-project overrides only if needed |
 | Agent isolation | not in plan | guarded same-user process; `factory` branches; no container | Add dedicated user/container and egress policy before unattended runs |
 | Isolation gate | not in plan | non-root, container, egress, and secret-name preflight; `REQUIRE_ISOLATION` makes them blocking | Enforce on every unattended host |
 | Container recipe | not in plan | optional `sandbox/run.sh`, disabled by default, explicit `FACTORY_ENGINE`; read-only root, caps drop, limits | Add image signing |
@@ -246,9 +262,10 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 8. **Provider and log batch**: provider add/edit/remove UI and log-file pruning are done.
 9. **Approval gate**: `human_approval` commit approval records commits and completes the task.
 10. **Isolation and soak**: security preflight, container recipe, wall-clock soak runner, and periodic invariants are done.
-11. **Remaining optional**: a multi-hour provider-backed soak run; the egress allowlist is implemented and host-managed.
+11. **Remaining optional**: a multi-hour provider-backed soak run (only on operator request); the egress allowlist is implemented and host-managed.
 12. **UI**: Tailwind stays deferred; controls ship in plain CSS.
-13. **Backups and activity**: cursor paging and scheduled backups are done; off-machine copies, restore, and an indexed event search remain.
+13. **Prompt jobs and workflow editor**: unified queue order, manual prompt-job runs with repeat/plan/model, built-in jobs from the operator's pasted prompts, preview, and retry resets are done.
+14. **Non-essential deferred**: off-machine backups, restore command, indexed event search, delta snapshots.
 
 **Known gaps after A–E:**
 
@@ -259,7 +276,7 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 - `partial` means some suites ran and some errored; the gate treats it as a failure.
 - The suite runner uses Node scripts as fixtures; real TS/Python execution is covered only by detection tests.
 - Review verdicts depend on an output log line; a missing `STATUS:` blocks rather than guessing.
-- Maintenance runs lazily when the queue would otherwise be idle; there is no wall-clock scheduler or cron.
+- Prompt jobs run when queued manually; `on_idle` jobs are a lazy fallback when the queue would otherwise be idle. There is no wall-clock scheduler or cron.
 - Server binds `0.0.0.0`; set `FACTORY_TOKEN` on any shared network.
 - Log pruning runs at startup and daily; active execution logs are capped per run (`MAX_LOG_MB_PER_EXECUTION`) rather than pruned.
 - Agents run with the factory user's permissions unless launched through the container recipe; preflight only blocks isolation gaps when `REQUIRE_ISOLATION=true`.
@@ -269,9 +286,8 @@ Sections 4 and 9 below describe the original REST + WS design. Treat §4 as the 
 - The dashboard is not a hardened remote console; keep it on loopback or behind TLS/token.
 - Task add accepts one path or all detected candidates; there is no external manifest import.
 - Project unregister deletes factory state but does not remove the repository or its `factory` branch.
-- Backups now run on `BACKUP_INTERVAL_HOURS`; there is still no off-machine copy or restore command.
-- Activity search scans one 200-event page at a time; **Load older** pages with a cursor, but search is not indexed.
-- Models are ordered globally; there is no per-project model override anymore.
+- Backups and activity search exist but are non-essential for the terminal-tab replacement; off-machine copies, restore, and indexed search stay deferred.
+- Models are ordered globally, with an optional per-prompt-job preferred model that falls back to queue order.
 - Provider health is refreshed by `provider.probe` from `opencode models`; providers absent from that list return to `unknown`, and there is no per-endpoint network check.
 
 ---
@@ -2099,9 +2115,10 @@ Each milestone ends with a runnable `pnpm factory`, green `pnpm factory:test`, a
 19. [x] Optional: `human_approval` commit approval gate.
 20. [x] Optional: isolation preflight, container recipe, and wall-clock soak runner.
 21. [x] Optional: host-managed egress allowlist proxy, preflight gate, and container wiring.
-22. [ ] Optional: multi-hour provider-backed soak validation.
+22. [x] Workflow revision: unified queue order, prompt jobs (run/repeat/plan/model), workflow prompt editor with preview.
+23. [ ] Optional: multi-hour provider-backed soak validation (only on operator request).
 
-**A–E status:** complete. 52 tests pass. 6 portfolio projects registered on `factory` branches with empty queues. The system starts paused; unattended runs still need an internal network and host firewall behind the allowlist proxy.
+**A–E status:** complete. 60 tests pass. 6 portfolio projects registered on `factory` branches with empty queues. The system starts paused; unattended runs still need an internal network and host firewall behind the allowlist proxy.
 
 Start:
 

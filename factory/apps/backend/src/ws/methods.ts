@@ -10,12 +10,14 @@ import {
   listInterventions, listProjectInterventions, resolveIntervention,
 } from '../interventions/service';
 import {
-  createMaintenance, listMaintenance, updateMaintenance,
+  createMaintenance, deleteMaintenance, listMaintenance, runMaintenance,
+  seedPromptJobs, updateMaintenance,
 } from '../maintenance/service';
 import {
   addModel, addProvider, deleteModel, deleteProvider, discoverModels, listCatalog,
   listProviders, probeProviders, reorderModels, updateModel, updateProvider,
 } from '../models/service';
+import { defaultPrompts, previewPrompt } from '../prompts/build';
 import {
   pauseProject, resumeProject, startProject, stopExecution, stopProjectExecution,
 } from '../projects/control';
@@ -165,6 +167,7 @@ const methods: Record<string, Handler> = {
     Array.isArray(record(params).ids) ? record(params).ids as string[] : [],
   ),
   'model.discover': () => discoverModels(),
+  'prompt.defaults': () => defaultPrompts(),
   'provider.probe': () => probeProviders(),
   'provider.list': () => listProviders(),
   'provider.add': (params) => addProvider(params),
@@ -193,6 +196,22 @@ const methods: Record<string, Handler> = {
   },
   'maintenance.create': (params) => createMaintenance(params),
   'maintenance.update': (params) => updateMaintenance(id(params), params),
+  'maintenance.delete': (params) => deleteMaintenance(id(params)),
+  'maintenance.run': (params) => runMaintenance(id(params), params),
+
+  // Operator-friendly aliases: prompt jobs are maintenance jobs.
+  'promptJob.list': (params) => {
+    const projectId = record(params).projectId;
+    return listMaintenance(typeof projectId === 'string' ? projectId : undefined);
+  },
+  'promptJob.create': (params) => createMaintenance(params),
+  'promptJob.update': (params) => updateMaintenance(id(params), params),
+  'promptJob.delete': (params) => deleteMaintenance(id(params)),
+  'promptJob.run': (params) => runMaintenance(id(params), params),
+  'promptJob.seed': (params) => seedPromptJobs(
+    String(record(params).projectId ?? id(params)),
+  ),
+  'prompt.preview': (params) => previewPrompt(params),
 
   'verification.list': (params) => {
     const projectId = record(params).projectId;

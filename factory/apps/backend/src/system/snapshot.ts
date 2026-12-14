@@ -41,5 +41,6 @@ export function buildSnapshot() {
     interventions: db.select().from(t.interventions)
       .where(eq(t.interventions.status, 'open'))
       .all(),
+    maintenanceJobs: db.select().from(t.maintenanceJobs).all(),
   } as Snapshot;
 }

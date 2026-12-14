@@ -1,0 +1,157 @@
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { eq } from 'drizzle-orm';
+import { describe, expect, it } from 'vitest';
+import { createRepo, loadModules, testDbPath } from './harness';
+
+process.env.DB_PATH = testDbPath();
+
+describe('prompt jobs', () => {
+  it('seeds built-in jobs idempotently', async () => {
+    const harness = await loadModules();
+    const project = harness.projects.registerProject({
+      repoPath: createRepo({ 'README.md': '# Empty\n' }),
+    });
+
+    const first = harness.methods.callMethod('promptJob.seed', {
+      id: project.id,
+    }) as { created: number; skipped: number };
+    expect(first).toEqual({ created: 5, skipped: 0 });
+
+    const second = harness.methods.callMethod('promptJob.seed', {
+      id: project.id,
+    }) as { created: number; skipped: number };
+    expect(second).toEqual({ created: 0, skipped: 5 });
+
+    const jobs = harness.methods.callMethod('promptJob.list', {
+      projectId: project.id,
+    }) as Array<{ name: string; prompt: string }>;
+    expect(jobs.map((job) => job.name)).toContain('Implement plan');
+    expect(jobs.map((job) => job.name)).toContain('UI/UX audit and polish');
+    expect(jobs.find((job) => job.name === 'Implement plan')?.prompt)
+      .toContain('{{task.plan}}');
+  });
+
+  it('runs a job queued times with an optional plan file', async () => {
+    const harness = await loadModules();
+    const project = harness.projects.registerProject({
+      repoPath: createRepo({ 'TODO.md': '# Plan\n- [ ] work\n' }),
+    });
+    const job = harness.methods.callMethod('promptJob.create', {
+      projectId: project.id,
+      name: 'Refactor',
+      prompt: 'Refactor {{task.plan}}.',
+      schedule: 'manual',
+    }) as { id: string };
+
+    const created = harness.methods.callMethod('promptJob.run', {
+      id: job.id,
+      planPath: 'TODO.md',
+      repeat: 2,
+    }) as Array<{ id: string; kind: string; path: string; status: string; queuePosition: number }>;
+    expect(created).toHaveLength(2);
+    expect(created.map((task) => task.path)).toEqual(['TODO.md', 'TODO.md']);
+    expect(created.map((task) => task.status)).toEqual(['pending', 'pending']);
+    expect(created[1]!.queuePosition).toBe(created[0]!.queuePosition + 1);
+
+    expect(() => harness.methods.callMethod('promptJob.delete', {
+      id: job.id,
+    })).toThrow();
+
+    for (const task of created) {
+      harness.methods.callMethod('task.skip', { id: task.id });
+    }
+    expect(harness.methods.callMethod('promptJob.delete', { id: job.id })).toBe(true);
+  });
+
+  it('previews prompts and reports unknown variables', async () => {
+    const harness = await loadModules();
+    const project = harness.projects.registerProject({
+      repoPath: createRepo({ 'TODO.md': '# Plan\n- [ ] work\n' }),
+    });
+
+    const result = harness.methods.callMethod('prompt.preview', {
+      projectId: project.id,
+      template: 'continue',
+      prompt: 'Hi {{project.name}} plan={{task.plan}} oops={{nope}}',
+      planPath: 'TODO.md',
+    }) as { prompt: string; unknown: string[] };
+    expect(result.unknown).toEqual(['nope']);
+    expect(result.prompt).toContain(`Hi ${project.name}`);
+    expect(result.prompt).toContain('plan=TODO.md');
+    expect(result.prompt).toContain('oops=');
+  });
+
+  it('retry resets the counters that blocked a task', async () => {
+    const harness = await loadModules();
+    const project = harness.projects.registerProject({
+      repoPath: createRepo({ 'TODO.md': '# Plan\n- [ ] work\n' }),
+    });
+    const task = harness.methods.callMethod('task.create', {
+      projectId: project.id,
+      path: 'TODO.md',
+    }) as { id: string };
+
+    harness.db.update(harness.schema.tasks).set({
+      status: 'blocked',
+      continuationCount: 99,
+      failureCount: 3,
+      reviewCount: 2,
+    }).where(eq(harness.schema.tasks.id, task.id)).run();
+
+    const retried = harness.methods.callMethod('task.retry', {
+      id: task.id,
+    }) as { status: string; continuationCount: number; failureCount: number; reviewCount: number };
+    expect(retried.status).toBe('pending');
+    expect(retried.continuationCount).toBe(0);
+    expect(retried.failureCount).toBe(0);
+    expect(retried.reviewCount).toBe(0);
+  });
+
+  it('prefers a prompt job model over queue order', async () => {
+    const harness = await loadModules();
+    const project = harness.projects.registerProject({
+      repoPath: createRepo({ 'README.md': '# Empty\n' }),
+    });
+    const { addModel, addProvider } = await import('../apps/backend/src/models/service');
+    const { selector } = await import('../apps/backend/src/models/selector');
+    const provider = addProvider({ name: 'preferred-provider', maxConcurrency: 2 }) as { id: string };
+    const preferred = addModel({
+      providerId: provider.id,
+      identifier: 'preferred-provider/strong-model',
+      priority: 999,
+      enabled: true,
+    }) as { id: string };
+
+    expect(selector.select(project, preferred.id)?.modelId).toBe(preferred.id);
+    expect(selector.select(project)?.modelId).not.toBe(preferred.id);
+  });
+
+  it('allows no-commit prompt jobs and clean no-op runs', async () => {
+    const harness = await loadModules();
+    const repo = createRepo({ 'README.md': '# Empty\n' });
+    const project = harness.projects.registerProject({ repoPath: repo });
+    const { associateCommits } = await import('../apps/backend/src/git/associate');
+    const { headSha } = await import('../apps/backend/src/git/ops');
+    const { createMaintenance, runMaintenance } = await import('../apps/backend/src/maintenance/service');
+    const execution = { baseSha: headSha(repo) } as never;
+
+    const strict = createMaintenance({
+      projectId: project.id, name: 'strict', prompt: 'Work.', schedule: 'manual',
+    });
+    const relaxed = createMaintenance({
+      projectId: project.id, name: 'relaxed', prompt: 'Observe.',
+      schedule: 'manual', requireCommit: false,
+    });
+
+    // Clean tree, nothing changed: no commit needed either way.
+    const [strictTask] = runMaintenance(strict!.id);
+    expect(associateCommits(project, strictTask!, execution).kind).toBe('ok');
+
+    // Dirty tree, no commit: strict blocks, relaxed warns and passes.
+    writeFileSync(join(repo, 'change.txt'), 'uncommitted\n');
+    expect(associateCommits(project, strictTask!, execution).kind).toBe('intervention');
+    const [relaxedTask] = runMaintenance(relaxed!.id);
+    expect(associateCommits(project, relaxedTask!, execution).kind).toBe('ok');
+  });
+});

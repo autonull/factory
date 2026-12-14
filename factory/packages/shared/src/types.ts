@@ -7,6 +7,8 @@ export interface ProjectConfig {
   todoDir: string;
   queueOrder: 'alphabetical' | 'manual';
   continuationPrompt?: string;
+  reviewPrompt?: string;
+  maintenancePrompt?: string;
   reviewPolicy: 'disabled' | 'always';
   maxContinuations: number;
   maxReviews: number;
@@ -25,6 +27,7 @@ export interface ProjectConfig {
 
 export interface TaskMeta {
   commits?: string[];
+  promptJobName?: string;
   lastProgress?: string;
   reviewRequested?: boolean;
   review?: {
@@ -238,6 +241,7 @@ export interface Snapshot {
   models: Model[];
   providers: Provider[];
   interventions: Intervention[];
+  maintenanceJobs: MaintenanceJob[];
 }
 
 export interface CompletionResult {

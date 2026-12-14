@@ -1,6 +1,7 @@
 import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type {
-  BackupInfo, EventRecord, Intervention, Model, Project, Provider, Snapshot, Task,
+  BackupInfo, EventRecord, Intervention, MaintenanceJob, Model, Project,
+  Provider, Snapshot, Task,
 } from '@factory/shared';
 import { call, realtime } from './realtime';
 import { useFactoryStore } from './store';
@@ -24,6 +25,12 @@ function statusTone(value: string) {
 
 function Badge({ value }: { value: string }) {
   return <span className={`badge ${statusTone(value)}`}>{value}</span>;
+}
+
+function taskLabel(task: Task): string {
+  return task.kind === 'maintenance'
+    ? (task.meta.promptJobName ?? task.path)
+    : task.path;
 }
 
 function useHashRoute() {
@@ -451,7 +458,11 @@ function Queue({ project, tasks }: { project: Project; tasks: Task[] }) {
               return (
                 <tr key={task.id}>
                   <td className="small muted">{task.queuePosition}</td>
-                  <td>{task.path}</td>
+                  <td>{taskLabel(task)}
+                    {task.kind === 'maintenance' && task.path !== taskLabel(task) ? (
+                      <span className="small muted"> · {task.path}</span>
+                    ) : null}
+                  </td>
                   <td><Badge value={task.status} /></td>
                   <td>{task.continuationCount + task.failureCount}</td>
                   <td className="small muted">{task.meta.lastProgress ?? '—'}</td>
@@ -508,7 +519,7 @@ function ProjectPage({ projectId }: { projectId: string }) {
   const snapshot = useFactoryStore((state) => state.snapshot);
   const action = useAction();
   const [tab, setTab] = useState<
-    'queue' | 'executions' | 'commits' | 'verification' | 'settings'
+    'queue' | 'jobs' | 'executions' | 'commits' | 'verification' | 'workflow'
   >('queue');
   const [selectedExecutionId, setSelectedExecutionId] = useState<string>();
   const project = snapshot?.projects.find((candidate) => candidate.id === projectId);
@@ -572,7 +583,7 @@ function ProjectPage({ projectId }: { projectId: string }) {
       {action.error ? <div className="error small">{action.error}</div> : null}
 
       <div className="tabs">
-        {(['queue', 'executions', 'commits', 'verification', 'settings'] as const).map((value) => (
+        {(['queue', 'jobs', 'executions', 'commits', 'verification', 'workflow'] as const).map((value) => (
           <button
             key={value}
             className={`tab ${tab === value ? 'active' : ''}`}
@@ -584,6 +595,14 @@ function ProjectPage({ projectId }: { projectId: string }) {
       </div>
 
       {tab === 'queue' ? <Queue project={project} tasks={tasks} /> : null}
+      {tab === 'jobs' ? (
+        <PromptJobs
+          project={project}
+          jobs={(snapshot?.maintenanceJobs ?? [])
+            .filter((job) => job.projectId === project.id)}
+          models={snapshot?.models ?? []}
+        />
+      ) : null}
       {tab === 'executions' ? (
         <div className="split">
           <section className="panel">
@@ -595,7 +614,10 @@ function ProjectPage({ projectId }: { projectId: string }) {
                   {executions.map((execution) => (
                     <tr key={execution.id}>
                       <td className="small muted">{formatTime(execution.startedAt)}</td>
-                      <td>{execution.template}</td>
+                      <td>{(() => {
+                        const task = tasks.find((candidate) => candidate.id === execution.taskId);
+                        return task ? taskLabel(task) : execution.template;
+                      })()}</td>
                       <td><Badge value={execution.status} /></td>
                       <td>{execution.durationMs ? `${Math.round(execution.durationMs / 1000)}s` : '—'}</td>
                       <td>
@@ -664,15 +686,283 @@ function ProjectPage({ projectId }: { projectId: string }) {
           ) : <div className="empty">No verification has run.</div>}
         </section>
       ) : null}
-      {tab === 'settings' ? <Settings project={project} /> : null}
+      {tab === 'workflow' ? <Settings project={project} /> : null}
 
       <Interventions items={projectInterventions} />
     </div>
   );
 }
 
+const PROMPT_VARIABLE_LIST = [
+  'project.name', 'project.repoPath', 'project.maxContinuations',
+  'task.path', 'task.plan', 'task.kind', 'task.content',
+  'task.continuationCount', 'task.lastProgress', 'task.commits',
+  'task.feedback', 'git.branch', 'git.status', 'git.recent',
+  'maintenance.name', 'maintenance.description', 'maintenance.prompt',
+];
+
+function PromptJobs({
+  project,
+  jobs,
+  models,
+}: {
+  project: Project;
+  jobs: MaintenanceJob[];
+  models: Model[];
+}) {
+  const action = useAction();
+  const [planPath, setPlanPath] = useState('');
+  const [repeat, setRepeat] = useState(1);
+  const [preview, setPreview] = useState<string>();
+  const [previewUnknown, setPreviewUnknown] = useState<string[]>([]);
+  const [editingId, setEditingId] = useState<string>();
+  const [edit, setEdit] = useState({
+    name: '', description: '', prompt: '', schedule: 'manual',
+    cooldownMinutes: 1440, requireCommit: true, modelId: '',
+  });
+  const [form, setForm] = useState({
+    name: '', description: '', prompt: '', schedule: 'manual',
+    cooldownMinutes: 1440, requireCommit: true, modelId: '',
+  });
+
+  const modelName = (job: MaintenanceJob) => {
+    const modelId = typeof job.meta.modelId === 'string' ? job.meta.modelId : null;
+    return models.find((model) => model.id === modelId)?.identifier ?? 'auto';
+  };
+
+  const runJob = (job: MaintenanceJob) => {
+    void action.run(() => call('promptJob.run', {
+      id: job.id,
+      ...(planPath.trim() ? { planPath: planPath.trim() } : {}),
+      repeat,
+    }));
+  };
+
+  const showPreview = async (job: MaintenanceJob) => {
+    try {
+      const result = await call<{ prompt: string; unknown: string[] }>('prompt.preview', {
+        projectId: project.id,
+        template: 'maintenance',
+        prompt: job.prompt,
+        maintenanceJobId: job.id,
+        ...(planPath.trim() ? { planPath: planPath.trim() } : {}),
+      });
+      setPreview(result.prompt);
+      setPreviewUnknown(result.unknown);
+    } catch (failure) {
+      setPreview(`Preview failed: ${failure instanceof Error ? failure.message : String(failure)}`);
+      setPreviewUnknown([]);
+    }
+  };
+
+  const startEdit = (job: MaintenanceJob) => {
+    setEditingId(job.id);
+    setEdit({
+      name: job.name,
+      description: job.description ?? '',
+      prompt: job.prompt,
+      schedule: job.schedule,
+      cooldownMinutes: job.cooldownMinutes,
+      requireCommit: job.meta.requireCommit !== false,
+      modelId: typeof job.meta.modelId === 'string' ? job.meta.modelId : '',
+    });
+  };
+
+  const modelOptions = (value: string, onChange: (next: string) => void) => (
+    <select value={value} onChange={(event) => onChange(event.target.value)}>
+      <option value="">auto (queue order)</option>
+      {models.map((model) => (
+        <option key={model.id} value={model.id}>{model.identifier}</option>
+      ))}
+    </select>
+  );
+
+  return (
+    <div className="stack">
+      <section className="panel">
+        <h2>Prompt jobs</h2>
+        <p className="muted small">
+          Reusable prompts for this repository — the factory equivalent of a terminal tab.
+          Runs join the queue in order, after anything already queued.
+        </p>
+        <div className="queue-add">
+          <input
+            value={planPath}
+            onChange={(event) => setPlanPath(event.target.value)}
+            placeholder="Plan file for runs (optional, e.g. TODO.factory.1.md)"
+          />
+          <input
+            type="number"
+            min={1}
+            max={20}
+            value={repeat}
+            onChange={(event) => setRepeat(Math.max(1, Number(event.target.value) || 1))}
+            title="Repeat count"
+          />
+          {jobs.length === 0 ? (
+            <button
+              disabled={action.busy}
+              onClick={() => void action.run(() => call('promptJob.seed', { id: project.id }))}
+            >
+              Add built-in jobs
+            </button>
+          ) : null}
+        </div>
+        {action.error ? <div className="error small">{action.error}</div> : null}
+        {jobs.length === 0 ? (
+          <div className="empty">No prompt jobs yet. Add the built-ins or create one below.</div>
+        ) : (
+          <table>
+            <thead>
+              <tr><th>Job</th><th>Schedule</th><th>Model</th><th>Runs</th><th>Last run</th><th /></tr>
+            </thead>
+            <tbody>
+              {jobs.map((job) => (
+                <tr key={job.id}>
+                  <td>
+                    <div>{job.name} {!job.enabled ? <Badge value="paused" /> : null}</div>
+                    {job.description ? <div className="small muted">{job.description}</div> : null}
+                  </td>
+                  <td className="small">{job.schedule === 'on_idle' ? 'when idle' : 'manual'}</td>
+                  <td className="small">{modelName(job)}</td>
+                  <td>{job.executionCount}</td>
+                  <td className="small muted">{formatTime(job.lastRunAt)}</td>
+                  <td>
+                    <div className="row">
+                      <button disabled={action.busy || !job.enabled} onClick={() => runJob(job)}>
+                        Run{repeat > 1 ? ` ×${repeat}` : ''}
+                      </button>
+                      <button disabled={action.busy} onClick={() => void showPreview(job)}>
+                        Preview
+                      </button>
+                      <button
+                        disabled={action.busy}
+                        onClick={() => editingId === job.id ? setEditingId(undefined) : startEdit(job)}
+                      >
+                        {editingId === job.id ? 'Close' : 'Edit'}
+                      </button>
+                      <button
+                        disabled={action.busy}
+                        onClick={() => void action.run(() => call('promptJob.update', {
+                          id: job.id, enabled: !job.enabled,
+                        }))}
+                      >
+                        {job.enabled ? 'Pause' : 'Enable'}
+                      </button>
+                      <button
+                        disabled={action.busy}
+                        onClick={() => {
+                          if (!confirm(`Delete prompt job ${job.name}?`)) return;
+                          void action.run(() => call('promptJob.delete', { id: job.id }));
+                        }}
+                      >
+                        Delete
+                      </button>
+                    </div>
+                    {editingId === job.id ? (
+                      <div className="stack" style={{ marginTop: 8 }}>
+                        <input value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
+                        <input value={edit.description} placeholder="Description (optional)" onChange={(e) => setEdit({ ...edit, description: e.target.value })} />
+                        <textarea rows={8} value={edit.prompt} onChange={(e) => setEdit({ ...edit, prompt: e.target.value })} />
+                        <div className="row">
+                          <select value={edit.schedule} onChange={(e) => setEdit({ ...edit, schedule: e.target.value })}>
+                            <option value="manual">manual (Run button)</option>
+                            <option value="on_idle">when idle (fallback)</option>
+                          </select>
+                          {modelOptions(edit.modelId, (modelId) => setEdit({ ...edit, modelId }))}
+                          <label className="row">
+                            <input
+                              type="checkbox"
+                              checked={edit.requireCommit}
+                              onChange={(e) => setEdit({ ...edit, requireCommit: e.target.checked })}
+                            /> require commit when files change
+                          </label>
+                        </div>
+                        <div className="row">
+                          <button
+                            disabled={action.busy}
+                            onClick={() => void action.run(() => call('promptJob.update', {
+                              id: job.id, ...edit, modelId: edit.modelId || null,
+                            })).then((ok) => { if (ok) setEditingId(undefined); })}
+                          >
+                            Save job
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        {preview ? (
+          <div style={{ marginTop: 12 }}>
+            <div className="muted small">
+              Prompt preview{previewUnknown.length > 0
+                ? ` — unknown variables (rendered blank): ${previewUnknown.map((name) => `{{${name}}}`).join(', ')}`
+                : ''}
+            </div>
+            <pre className="output">{preview}</pre>
+          </div>
+        ) : null}
+      </section>
+      <form
+        className="panel form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void action.run(() => call('promptJob.create', {
+            projectId: project.id,
+            ...form,
+            description: form.description || undefined,
+            modelId: form.modelId || null,
+          })).then((ok) => {
+            if (ok) setForm({
+              name: '', description: '', prompt: '', schedule: 'manual',
+              cooldownMinutes: 1440, requireCommit: true, modelId: '',
+            });
+          });
+        }}
+      >
+        <h2>New prompt job</h2>
+        <label>
+          Name
+          <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        </label>
+        <label>
+          Description (optional)
+          <input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+        </label>
+        <label>
+          Prompt — use {'{{task.plan}}'} for the queued plan file, {'{{project.name}}'}, {'{{git.branch}}'}
+          <textarea required rows={8} value={form.prompt} onChange={(e) => setForm({ ...form, prompt: e.target.value })} />
+        </label>
+        <div className="row">
+          <select value={form.schedule} onChange={(e) => setForm({ ...form, schedule: e.target.value })}>
+            <option value="manual">manual (Run button)</option>
+            <option value="on_idle">when idle (fallback)</option>
+          </select>
+          {modelOptions(form.modelId, (modelId) => setForm({ ...form, modelId }))}
+          <label className="row">
+            <input
+              type="checkbox"
+              checked={form.requireCommit}
+              onChange={(e) => setForm({ ...form, requireCommit: e.target.checked })}
+            /> require commit when files change
+          </label>
+        </div>
+        <button type="submit" disabled={action.busy}>Create job</button>
+      </form>
+    </div>
+  );
+}
+
 function Settings({ project }: { project: Project }) {
   const action = useAction();
+  const defaults = useRequest<Record<string, string>>('prompt.defaults', {});
+  const [preview, setPreview] = useState<string>();
+  const [previewUnknown, setPreviewUnknown] = useState<string[]>([]);
+  const [activeField, setActiveField] = useState<'continuationPrompt' | 'reviewPrompt' | 'maintenancePrompt'>('continuationPrompt');
   const [form, setForm] = useState({
     reviewPolicy: project.config.reviewPolicy,
     verificationPolicy: project.config.verificationPolicy,
@@ -680,6 +970,9 @@ function Settings({ project }: { project: Project }) {
     maxContinuations: project.config.maxContinuations,
     maxReviews: project.config.maxReviews,
     maxExecutionFailures: project.config.maxExecutionFailures,
+    continuationPrompt: project.config.continuationPrompt ?? '',
+    reviewPrompt: project.config.reviewPrompt ?? '',
+    maintenancePrompt: project.config.maintenancePrompt ?? '',
   });
 
   useEffect(() => {
@@ -690,8 +983,44 @@ function Settings({ project }: { project: Project }) {
       maxContinuations: project.config.maxContinuations,
       maxReviews: project.config.maxReviews,
       maxExecutionFailures: project.config.maxExecutionFailures,
+      continuationPrompt: project.config.continuationPrompt ?? '',
+      reviewPrompt: project.config.reviewPrompt ?? '',
+      maintenancePrompt: project.config.maintenancePrompt ?? '',
     });
   }, [project.id]);
+
+  const promptFields = [
+    {
+      key: 'continuationPrompt', template: 'continue',
+      label: '1 · Work prompt (plan files)', rows: 10,
+      hint: 'Runs in the repository against the queued plan file. Empty uses the built-in.',
+    },
+    {
+      key: 'reviewPrompt', template: 'review',
+      label: '2 · Review prompt (optional stage)', rows: 6,
+      hint: 'Runs after work completes, only when Review is enabled below. Empty uses the built-in.',
+    },
+    {
+      key: 'maintenancePrompt', template: 'maintenance',
+      label: 'Prompt-job wrapper', rows: 6,
+      hint: 'Wraps each Prompt job on the Jobs tab. Most people leave this built-in. Empty uses the built-in.',
+    },
+  ] as const;
+
+  const showPreview = async (template: string, prompt: string) => {
+    try {
+      const result = await call<{ prompt: string; unknown: string[] }>('prompt.preview', {
+        projectId: project.id,
+        template,
+        ...(prompt.trim() ? { prompt } : {}),
+      });
+      setPreview(result.prompt);
+      setPreviewUnknown(result.unknown);
+    } catch (failure) {
+      setPreview(`Preview failed: ${failure instanceof Error ? failure.message : String(failure)}`);
+      setPreviewUnknown([]);
+    }
+  };
 
   return (
     <div className="stack">
@@ -705,9 +1034,80 @@ function Settings({ project }: { project: Project }) {
           }));
         }}
       >
-      <h2>Settings</h2>
+      <h2>Workflow</h2>
+      <p className="muted small">
+        Stage order: Work → Review (if enabled) → Verification (if enabled) → Commit check → Next
+        in queue. Empty prompt fields use the built-in prompt; promoting a built-in into a field
+        makes it editable per project.
+      </p>
+      {promptFields.map((field) => (
+        <div key={field.key} className="stack">
+          <label>
+            {field.label}
+            <textarea
+              rows={field.rows}
+              value={form[field.key]}
+              placeholder="Empty uses the built-in prompt."
+              onFocus={() => setActiveField(field.key)}
+              onChange={(event) => setForm({ ...form, [field.key]: event.target.value })}
+            />
+          </label>
+          <span className="muted small">{field.hint}</span>
+          <div className="row">
+            <button
+              type="button"
+              disabled={!defaults.data}
+              onClick={() => setForm({
+                ...form, [field.key]: defaults.data?.[field.template] ?? form[field.key],
+              })}
+            >
+              Load built-in
+            </button>
+            <button
+              type="button"
+              onClick={() => setForm({ ...form, [field.key]: '' })}
+            >
+              Clear (use built-in)
+            </button>
+            <button
+              type="button"
+              onClick={() => void showPreview(field.template, form[field.key])}
+            >
+              Preview
+            </button>
+          </div>
+        </div>
+      ))}
+      <div>
+        <div className="muted small">Click to insert into the focused prompt:</div>
+        <div className="row">
+          {PROMPT_VARIABLE_LIST.map((variable) => (
+            <button
+              key={variable}
+              type="button"
+              className="small"
+              onClick={() => setForm({
+                ...form,
+                [activeField]: `${form[activeField]} {{{{${variable}}}}}`,
+              })}
+            >
+              {`{{${variable}}}`}
+            </button>
+          ))}
+        </div>
+      </div>
+      {preview ? (
+        <div>
+          <div className="muted small">
+            Preview (example task){previewUnknown.length > 0
+              ? ` — unknown variables (rendered blank): ${previewUnknown.map((name) => `{{${name}}}`).join(', ')}`
+              : ''}
+          </div>
+          <pre className="output">{preview}</pre>
+        </div>
+      ) : null}
       <label>
-        Review
+        2 · Review stage
         <select
           value={form.reviewPolicy}
           onChange={(event) => setForm({
@@ -720,7 +1120,7 @@ function Settings({ project }: { project: Project }) {
         </select>
       </label>
       <label>
-        Verification
+        3 · Verification stage
         <select
           value={form.verificationPolicy}
           onChange={(event) => setForm({
@@ -734,7 +1134,7 @@ function Settings({ project }: { project: Project }) {
         </select>
       </label>
       <label>
-        Git policy
+        4 · Commit policy
         <select
           value={form.gitPolicy}
           onChange={(event) => setForm({
@@ -784,7 +1184,7 @@ function Settings({ project }: { project: Project }) {
         />
       </label>
       {action.error ? <div className="error small">{action.error}</div> : null}
-      <button type="submit" disabled={action.busy}>Save settings</button>
+      <button type="submit" disabled={action.busy}>Save workflow</button>
       </form>
       <section className="panel">
         <h2>Unregister</h2>

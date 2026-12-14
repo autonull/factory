@@ -149,11 +149,15 @@ export function updateTask(id: string, value: unknown) {
 
 export function retryTask(id: string) {
   const task = loadTask(id);
+  const { review: _review, error: _error, ...meta } = task.meta;
   db.update(t.tasks).set({
     status: 'pending',
+    // A retry restarts the loop: clear the counters that blocked it.
+    continuationCount: 0,
     failureCount: 0,
+    reviewCount: 0,
     currentExecutionId: null,
-    meta: { ...task.meta, error: undefined },
+    meta,
     updatedAt: new Date(),
   }).where(eq(t.tasks.id, task.id)).run();
   const project = db.select().from(t.projects).where(eq(t.projects.id, task.projectId)).get();
@@ -194,7 +198,6 @@ export function reorderTasks(input: { projectId: string; taskId: string; positio
   const queue = db.select({ id: t.tasks.id }).from(t.tasks)
     .where(and(
       eq(t.tasks.projectId, input.projectId),
-      eq(t.tasks.kind, 'todo'),
       eq(t.tasks.status, 'pending'),
     ))
     .orderBy(asc(t.tasks.queuePosition))

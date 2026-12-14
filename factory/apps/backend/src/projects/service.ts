@@ -16,6 +16,8 @@ export const projectConfigSchema = z.object({
   todoDir: z.string().min(1).optional(),
   queueOrder: z.enum(['alphabetical', 'manual']).optional(),
   continuationPrompt: z.string().optional(),
+  reviewPrompt: z.string().optional(),
+  maintenancePrompt: z.string().optional(),
   reviewPolicy: z.enum(['disabled', 'always']).optional(),
   maxContinuations: z.number().int().positive().optional(),
   maxReviews: z.number().int().nonnegative().optional(),

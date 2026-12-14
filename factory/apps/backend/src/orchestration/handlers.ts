@@ -17,7 +17,7 @@ import { activeExecutions } from '../executions/repository';
 import { executions } from '../executions/service';
 import { associateCommits } from '../git/associate';
 import { currentBranch, headSha, statusPorcelain } from '../git/ops';
-import { ensureMaintenanceTask } from '../maintenance/service';
+import { ensureMaintenanceTask, preferredModelId } from '../maintenance/service';
 import { selector } from '../models/selector';
 import { beginReview, markReviewOutcome, readVerdict } from '../review/service';
 import {
@@ -87,7 +87,7 @@ export async function onPreparing(project: Project) {
     }
   }
 
-  const selection = selector.select(project);
+  const selection = selector.select(project, preferredModelId(task));
   if (!selection) {
     await blockTask(project, task.id, 'no_available_model');
     return transition(project.id, 'preparing', 'blocked');
@@ -440,25 +440,17 @@ export async function onVerifying(project: Project) {
 }
 
 export function selectNextWork(project: Project): Work | null {
-  const todo = db.select().from(t.tasks)
-    .where(and(
-      eq(t.tasks.projectId, project.id),
-      eq(t.tasks.kind, 'todo'),
-      eq(t.tasks.status, 'pending'),
-    ))
-    .orderBy(asc(t.tasks.queuePosition))
-    .get();
-  if (todo) return { taskId: todo.id, kind: 'todo' };
-
+  // One queue per project: pending work runs in queuePosition order,
+  // regardless of kind. on_idle prompt jobs are appended only when
+  // nothing is already queued.
   const pending = db.select().from(t.tasks)
     .where(and(
       eq(t.tasks.projectId, project.id),
-      eq(t.tasks.kind, 'maintenance'),
       eq(t.tasks.status, 'pending'),
     ))
     .orderBy(asc(t.tasks.queuePosition))
     .get();
-  if (pending) return { taskId: pending.id, kind: 'maintenance' };
+  if (pending) return { taskId: pending.id, kind: pending.kind };
 
   const maintenance = ensureMaintenanceTask(project);
   return maintenance ? { taskId: maintenance.id, kind: 'maintenance' } : null;

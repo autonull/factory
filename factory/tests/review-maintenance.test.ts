@@ -244,14 +244,14 @@ describe('maintenance on idle', () => {
       .toBe(true);
   }, 20_000);
 
-  it('prefers implementation work over pending maintenance', async () => {
+  it('runs pending work in queue order, not by kind', async () => {
     const harness = await loadModules();
     const { db, schema: t, handlers } = harness;
     const projectId = harness.projects.registerProject({
       repoPath: createRepo({ 'README.md': '# Empty\n' }),
     }).id;
     const { createMaintenance } = await import('../apps/backend/src/maintenance/service');
-    const { createTask } = await import('../apps/backend/src/tasks/service');
+    const { createTask, reorderTasks } = await import('../apps/backend/src/tasks/service');
     createMaintenance({
       projectId,
       name: 'cleanup',
@@ -263,9 +263,12 @@ describe('maintenance on idle', () => {
     const maintenance = handlers.selectNextWork(project);
     expect(maintenance?.kind).toBe('maintenance');
 
-    createTask(projectId, { path: 'TODO-new.md' });
-    const next = handlers.selectNextWork(project);
-    expect(next?.kind).toBe('todo');
+    // Queued later, so it runs later — kind no longer jumps the queue.
+    const todo = createTask(projectId, { path: 'TODO-new.md' });
+    expect(handlers.selectNextWork(project)?.kind).toBe('maintenance');
+
+    reorderTasks({ projectId, taskId: todo.id, position: 0 });
+    expect(handlers.selectNextWork(project)?.kind).toBe('todo');
   });
 });
 

@@ -10,7 +10,7 @@ export interface Selection {
 }
 
 export const selector = {
-  select(project: Project): Selection | null {
+  select(project: Project, preferredModelId?: string | null): Selection | null {
     const rows = db.select({ model: t.models, provider: t.providers })
       .from(t.models)
       .innerJoin(t.providers, eq(t.models.providerId, t.providers.id))
@@ -25,6 +25,13 @@ export const selector = {
       .all();
 
     const ordered = rows.toSorted((left, right) => left.model.priority - right.model.priority);
+    if (preferredModelId) {
+      const index = ordered.findIndex((row) => row.model.id === preferredModelId);
+      if (index > 0) {
+        const [preferred] = ordered.splice(index, 1);
+        if (preferred) ordered.unshift(preferred);
+      }
+    }
 
     for (const { model, provider } of ordered) {
       const reserved = db.update(t.providers)
