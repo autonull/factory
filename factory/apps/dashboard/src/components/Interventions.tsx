@@ -30,9 +30,11 @@ export function Interventions({
   const action = useAction();
   const snapshot = useFactoryStore((state) => state.snapshot);
   const [confirmDismissId, setConfirmDismissId] = useState<string>();
+  const [confirmResolveId, setConfirmResolveId] = useState<string>();
   if (items.length === 0) return null;
   const resolve = (id: string, status: 'resolved' | 'dismissed') => {
     setConfirmDismissId(undefined);
+    setConfirmResolveId(undefined);
     void action.run(() => call('intervention.resolve', { id, status }));
   };
   return (
@@ -72,9 +74,25 @@ export function Interventions({
                 <td className="small muted">{formatTime(intervention.createdAt)}</td>
                 <td>
                   <div className="row">
-                    <button disabled={action.busy} onClick={() => resolve(intervention.id, 'resolved')}>
-                      {isCommitApproval ? 'Approve & commit' : 'Resolve & requeue'}
-                    </button>
+                    {confirmResolveId === intervention.id ? (
+                      <button
+                        className="danger"
+                        disabled={action.busy}
+                        onClick={() => resolve(intervention.id, 'resolved')}
+                      >
+                        {isCommitApproval ? 'Confirm approve & commit' : 'Confirm resolve & requeue'}
+                      </button>
+                    ) : (
+                      <button
+                        disabled={action.busy}
+                        onClick={() => {
+                          setConfirmDismissId(undefined);
+                          setConfirmResolveId(intervention.id);
+                        }}
+                      >
+                        {isCommitApproval ? 'Approve & commit' : 'Resolve & requeue'}
+                      </button>
+                    )}
                     {confirmDismissId === intervention.id ? (
                       <button
                         disabled={action.busy}
@@ -86,7 +104,7 @@ export function Interventions({
                     ) : (
                       <button
                         disabled={action.busy}
-                        onClick={() => setConfirmDismissId(intervention.id)}
+                        onClick={() => { setConfirmResolveId(undefined); setConfirmDismissId(intervention.id); }}
                       >
                         Dismiss
                       </button>

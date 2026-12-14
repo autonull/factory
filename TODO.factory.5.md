@@ -90,6 +90,17 @@ WS-only control plane, React dashboard, plain CSS, ~15.3k LOC).
   sequence corrected (Back up now BEFORE Stop — the backup step
   previously sat after it). G0 green (92/92, toy 17/17, pilot
   23/23, tsc clean both configs).
+- **Intervention armed confirms 2026-12-14:** Approve & commit
+  (commits the dirty tree) and Resolve & requeue (can relaunch work)
+  were one-click while the safer Dismiss needed a confirm — an
+  asymmetric misclick hazard. Both are now armed two-step confirms
+  mirroring Dismiss (`components/Interventions.tsx`, covering the
+  Overview and Lane panels; queue Skip/Remove and Unregister already
+  had confirms). Live toy check 8/8: a `human_approval` intervention
+  arm-click neither resolves nor commits, the confirm commits
+  exactly once with a clean tree; same for Resolve on a
+  `dirty_worktree` intervention. G0 green (92/92, toy 17/17, pilot
+  23/23, G1–G3 UI rehearsal still 15/15).
 - Proven end-to-end on disposable data: verification-gated
   `factory_managed` commits, provider failover + cooldowns, Lane
   Stop/Resume on the same task, dirty-tree interventions
