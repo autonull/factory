@@ -1,5 +1,15 @@
 import { spawnSync } from 'node:child_process';
+import { realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
+
+export function canonicalPath(path: string): string {
+  const absolute = resolve(path);
+  try {
+    return realpathSync(absolute);
+  } catch {
+    return absolute;
+  }
+}
 
 export class GitError extends Error {
   constructor(message: string, readonly args: string[]) {
@@ -35,7 +45,7 @@ export function isRepoRoot(repoPath: string): boolean {
   const result = git(repoPath, ['rev-parse', '--show-toplevel']);
   return result.status === 0
     && !!result.stdout
-    && resolve(result.stdout) === resolve(repoPath);
+    && canonicalPath(result.stdout) === canonicalPath(repoPath);
 }
 
 export function headSha(repoPath: string): string | null {

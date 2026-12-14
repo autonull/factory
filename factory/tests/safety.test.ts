@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
@@ -103,6 +103,29 @@ describe('execution guards', () => {
     expect(harness.db.select().from(harness.schema.interventions)
       .where(eq(harness.schema.interventions.projectId, projectId))
       .all().map((row) => row.reason)).toContain('default_branch');
+  });
+});
+
+describe('symlinked repositories', () => {
+  it('treats a symlink to a repo root as the repo root and dedupes registration', async () => {
+    const harness = await loadModules();
+    const real = createRepo({ 'TODO.md': '# Task\n- [ ] do\n' });
+    const link = join(real, '..', `repo-link-${Date.now()}`);
+    symlinkSync(real, link, 'dir');
+
+    const { isRepoRoot, canonicalPath } = await import('../apps/backend/src/git/ops');
+    expect(isRepoRoot(link)).toBe(true);
+    expect(canonicalPath(link)).toBe(canonicalPath(real));
+
+    const viaLink = harness.projects.registerProject({ repoPath: link });
+    expect(viaLink.repoPath).toBe(canonicalPath(real));
+
+    const viaReal = harness.projects.registerProject({ repoPath: real });
+    expect(viaReal.id).toBe(viaLink.id);
+
+    const all = harness.db.select().from(harness.schema.projects).all();
+    expect(all.filter((project) => canonicalPath(project.repoPath) === canonicalPath(real)))
+      .toHaveLength(1);
   });
 });
 

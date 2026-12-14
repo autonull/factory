@@ -231,6 +231,7 @@ Reviewed against the operator's actual workflow: one terminal tab per
 - [x] Real-model pass (`TOY_MODEL=nvidia/nvidia/nemotron-3-ultra-550b-a55b`): both slices completed and committed by the model.
 - [x] Bug found by toy run: git shim used CommonJS `require` under Node 26 ESM detection — every agent git call would have failed. Shim is ESM now, with an executable regression test.
 - [ ] Operator runs `pnpm factory:toy` themselves, then pilots one real project. No other code prerequisite.
+- [x] Symlinked repos (e.g. `repos/computronium -> /home/me/computronium`): paths canonicalized via `realpath` in git root checks and registration; re-registering via either spelling dedupes to one row.
 
 **Deviations (intentional, documented):**
 

@@ -6,7 +6,7 @@ import { mergeProjectConfig, type ProjectConfig } from '@factory/shared';
 import { db } from '../db/client';
 import * as t from '../db/schema';
 import { AppError } from '../errors';
-import { currentBranch, headInfo, recentCommits, statusPorcelain } from '../git/ops';
+import { canonicalPath, currentBranch, headInfo, recentCommits, statusPorcelain } from '../git/ops';
 import { kick } from '../runtime';
 import { parse } from '../validation';
 import { runVerification as runVerificationNow } from '../verification/service';
@@ -59,10 +59,11 @@ export function getProject(id: string) {
 
 export function registerProject(value: unknown) {
   const input = parse(createProjectSchema, value);
-  const repoPath = resolve(input.repoPath);
-  const existing = db.select().from(t.projects)
-    .where(eq(t.projects.repoPath, repoPath))
-    .get();
+  const repoPath = canonicalPath(input.repoPath);
+  // Match an existing row registered under a symlinked spelling of the
+  // same directory, then normalize its stored path to the real one.
+  const existing = db.select().from(t.projects).all()
+    .find((project) => canonicalPath(project.repoPath) === repoPath);
   const config = mergeProjectConfig({ ...existing?.config, ...input.config });
   const inspected = inspectProject(repoPath, config);
   const detected = { ...inspected.detected, todoFiles: inspected.todoFiles };
@@ -87,6 +88,7 @@ export function registerProject(value: unknown) {
   }
 
   db.update(t.projects).set({
+    repoPath,
     name: input.name ?? existing.name,
     description: input.description ?? existing.description,
     remoteUrl: inspected.remoteUrl,
