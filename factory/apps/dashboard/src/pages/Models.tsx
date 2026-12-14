@@ -12,6 +12,7 @@ function ProvidersPanel({
   models: Model[];
 }) {
   const action = useAction();
+  const [probeNotice, setProbeNotice] = useState('');
   const [form, setForm] = useState({
     name: '',
     connection: 'default',
@@ -29,12 +30,25 @@ function ProvidersPanel({
         <button
           disabled={action.busy}
           title="Refreshes provider health from `opencode models` and imports any newly discovered providers/models (manual entries are kept)"
-          onClick={() => void action.run(() => call('provider.probe'))}
+          onClick={() => {
+            setProbeNotice('');
+            void action.run(async () => {
+              const result = await call<{
+                discovered: number; added: number; healthy: number; updated: number;
+              }>('provider.probe');
+              setProbeNotice(
+                `Probe complete: ${result.discovered} model(s) reported, ${result.added} added, `
+                + `${result.healthy} provider(s) healthy, ${result.updated} health update(s).`,
+              );
+              return result;
+            });
+          }}
         >
           Probe &amp; discover models
         </button>
         <span className="muted small">Name/slots save when the field loses focus.</span>
         {action.error ? <span className="error small" role="alert">{action.error}</span> : null}
+        {probeNotice ? <span className="muted small" role="status">{probeNotice}</span> : null}
       </div>
       {providers.length === 0 ? (
         <div className="empty">No providers.</div>

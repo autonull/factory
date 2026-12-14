@@ -101,6 +101,16 @@ WS-only control plane, React dashboard, plain CSS, ~15.3k LOC).
   exactly once with a clean tree; same for Resolve on a
   `dirty_worktree` intervention. G0 green (92/92, toy 17/17, pilot
   23/23, G1–G3 UI rehearsal still 15/15).
+- **Probe result notice 2026-12-14:** Models → Probe & discover
+  discarded its counts, so "ran, nothing new" looked identical to
+  "did nothing". The panel now shows them in a `role=status` notice
+  (models reported / added / providers healthy / health updates,
+  cleared on re-probe), from the existing `provider.probe` result
+  (`discovered/added/healthy/updated` — server unchanged, probe is
+  already async-spawned with a 15s cap). Live toy check 5/5 with a
+  fake `opencode models` binary (2 reported/2 added → 0 added on
+  re-probe). Instance lock audited same day: already robust (PID +
+  cmdline liveness, stale takeover, instructive errors) — no change.
 - Proven end-to-end on disposable data: verification-gated
   `factory_managed` commits, provider failover + cooldowns, Lane
   Stop/Resume on the same task, dirty-tree interventions
