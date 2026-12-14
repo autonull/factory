@@ -264,21 +264,71 @@ function QueuePanel({
 }) {
   const action = useAction();
   const [path, setPath] = useState('');
+  const [dragTaskId, setDragTaskId] = useState<string>();
+  const [overTaskId, setOverTaskId] = useState<string>();
   const pending = tasks.filter((task) => task.status === 'pending')
     .toSorted((a, b) => a.queuePosition - b.queuePosition);
   const active = tasks.filter((task) => !['pending', 'completed', 'skipped'].includes(task.status));
   const history = tasks.filter((task) => task.status === 'completed')
     .toSorted((a, b) => b.queuePosition - a.queuePosition).slice(0, 5);
+  // Backend contracts differ per method: task.reorder wants
+  // { projectId, taskId, position }; task.retry/skip/delete read the task
+  // id from `id` (see ws/methods.ts). Passing { id: project.id, taskId }
+  // here silently broke ↑↓/Retry/Skip/Remove before.
   const control = (method: string, params: Record<string, unknown>) => {
-    void action.run(() => call(method, { id: project.id, ...params }));
+    void action.run(() => call(method, params));
+  };
+  const reorder = (taskId: string, position: number) => {
+    control('task.reorder', { projectId: project.id, taskId, position });
   };
   const add = (value: string) => {
     void action.run(() => call('task.create', { projectId: project.id, path: value }));
   };
 
+  const dropTask = (target: Task, index: number) => {
+    if (!dragTaskId || dragTaskId === target.id || index < 0) return;
+    // Backend position is the index in the pending list without the dragged
+    // task; dropping onto a row takes that row's position (see reorderTasks).
+    reorder(dragTaskId, index);
+  };
+  const clearDrag = () => { setDragTaskId(undefined); setOverTaskId(undefined); };
+
   const row = (task: Task, index: number) => (
-    <tr key={task.id}>
-      <td className="small muted">{index >= 0 ? index + 1 : '—'}</td>
+    <tr
+      key={task.id}
+      className={[
+        task.status === 'pending' && dragTaskId === task.id ? 'queue-dragging' : '',
+        task.status === 'pending' && overTaskId === task.id && dragTaskId !== task.id ? 'queue-drag-over' : '',
+      ].filter(Boolean).join(' ') || undefined}
+      onDragOver={task.status === 'pending' && dragTaskId && dragTaskId !== task.id ? (event) => {
+        event.preventDefault();
+        setOverTaskId(task.id);
+      } : undefined}
+      onDrop={task.status === 'pending' ? (event) => {
+        event.preventDefault();
+        dropTask(task, index);
+        clearDrag();
+      } : undefined}
+    >
+      <td className="small muted">
+        {task.status === 'pending' ? (
+          <span
+            className="queue-grip"
+            draggable={!action.busy}
+            title="Drag to reorder"
+            aria-label={`Drag ${taskLabel(task)} to reorder`}
+            onDragStart={(event) => {
+              setDragTaskId(task.id);
+              event.dataTransfer.effectAllowed = 'move';
+              event.dataTransfer.setData('text/plain', task.id);
+            }}
+            onDragEnd={clearDrag}
+          >
+            ⋮⋮
+          </span>
+        ) : null}
+        {index >= 0 ? index + 1 : '—'}
+      </td>
       <td>
         {taskLabel(task)}
         {task.kind === 'maintenance' && task.path !== taskLabel(task) ? (
@@ -293,18 +343,18 @@ function QueuePanel({
         <div className="row queue-actions">
           {task.status === 'pending' ? (
             <>
-              <button disabled={action.busy || index <= 0} title="Move up" onClick={() => control('task.reorder', { taskId: task.id, position: index - 1 })}>↑</button>
-              <button disabled={action.busy || index < 0 || index >= pending.length - 1} title="Move down" onClick={() => control('task.reorder', { taskId: task.id, position: index + 1 })}>↓</button>
+              <button disabled={action.busy || index <= 0} title="Move up" onClick={() => reorder(task.id, index - 1)}>↑</button>
+              <button disabled={action.busy || index < 0 || index >= pending.length - 1} title="Move down" onClick={() => reorder(task.id, index + 1)}>↓</button>
             </>
           ) : null}
           {['blocked', 'failed'].includes(task.status) ? (
-            <button disabled={action.busy} onClick={() => control('task.retry', { taskId: task.id })}>Retry</button>
+            <button disabled={action.busy} onClick={() => control('task.retry', { id: task.id })}>Retry</button>
           ) : null}
           {!['completed', 'skipped'].includes(task.status) ? (
-            <button disabled={action.busy} onClick={() => control('task.skip', { taskId: task.id })}>Skip</button>
+            <button disabled={action.busy} onClick={() => control('task.skip', { id: task.id })}>Skip</button>
           ) : null}
           {task.status !== 'active' ? (
-            <button disabled={action.busy} onClick={() => control('task.delete', { taskId: task.id })}>Remove</button>
+            <button disabled={action.busy} onClick={() => control('task.delete', { id: task.id })}>Remove</button>
           ) : null}
         </div>
       </td>
@@ -332,6 +382,9 @@ function QueuePanel({
         <button disabled={action.busy || !path.trim()}>Add plan</button>
       </form>
       {action.error ? <div className="error small">{action.error}</div> : null}
+      {pending.length > 1 ? (
+        <div className="muted small queue-hint">Drag ⋮⋮ to reorder, or use ↑ ↓.</div>
+      ) : null}
       {pending.length === 0 && active.length === 0 ? (
         <div className="empty">Queue is empty — paste a prompt in the composer above, add a plan file, or press ▶ Summarize status.</div>
       ) : (

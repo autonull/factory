@@ -40,18 +40,38 @@ WS-only control plane, React dashboard, plain CSS).
 
 ## UI improvement backlog (prioritized, small slices)
 
-- **Queue drag-to-reorder** — HTML5 drag on queue rows (same pattern as the
-  lane dock grips); ↑↓ remains the touch/keyboard path.
-- **Dock beyond the lane** — if lane docking proves used, reuse the pattern
-  for Overview sections (Projects / Register / Preflight / Backups).
-- **Activity links** — project filter by name (not raw id), and click an
-  event through to its lane.
-- **Find-in-terminal** — evaluate only: search/highlight inside OutputPanel
-  output, weighed against minimalist clutter.
+Shipped 2026-12-14:
+
+- **Queue drag-to-reorder** — `⋮⋮` grip on pending rows (HTML5 drag, same
+  pattern as the lane dock grips); drop takes the target row's position via
+  the existing `task.reorder`; ↑↓ remains the touch/keyboard path. Note:
+  fixing the drag exposed a pre-existing bug — QueuePanel sent
+  `{id: project.id, taskId}` to methods that require `{projectId, taskId}`
+  (reorder) or read the task id from `id` (retry/skip/delete), so
+  ↑↓/Retry/Skip/Remove were broken. Call sites now match each contract.
+- **Activity links** — project filter dropdown by name (value is still the
+  project id; backend `event.list projectId` already existed), project cell
+  links to its lane, and clicking a row (without selecting text) opens the
+  lane. The lane opens on its current/last execution, not the event's exact
+  execution — an `?execution=` deep link is a possible follow-up if the
+  pilot wants it.
+
+Evaluated, not shipped:
+
+- **Find-in-terminal** — deferred. Browser find (`⌘F`) already searches the
+  `<pre>` output; custom highlight would split streamed text nodes and add
+  chrome for little gain. Revisit only if the pilot asks.
+
+Still gated / conditional:
+
+- **Dock beyond the lane** — reuse the dock pattern for Overview sections
+  only if lane docking proves used in the pilot (no evidence yet).
 - **Split-view experiment** — two lanes side-by-side on wide screens; only
   post-pilot, only if wanted (see deferred list).
 
-Recently shipped (do not redo): terminal-first lane with dockable panels
+Recently shipped (do not redo): queue drag-to-reorder + Activity project
+filter/lane links (2026-12-14, incl. the QueuePanel param-contract fix
+above), terminal-first lane with dockable panels
 (`⛶ Layout`, persisted per device), proportional responsive CSS, keyboard
 workflow (`/`, `⌘↵`, `Alt+1-9`, `?` help), terminal wrap/elapsed/session
 bridge, in-UI repository registration, brand-free chrome (no “Factory”
@@ -91,3 +111,15 @@ labels in the UI; title is `lanes`).
 `pnpm exec tsc --noEmit` + `pnpm dashboard:build` (+ targeted tests when
 backend changes), then CDP screenshots at desktop (1600×1100) and mobile
 (390px) on a seeded temp instance — read the PNGs, fix disasters, re-shoot.
+
+2026-12-14 verification (queue drag + Activity links): `tsc` and
+`dashboard:build` pass; no backend change. Seeded temp instance (two toy
+repos, one real toy execution each so Activity has rows, then a fresh
+3-pending queue) driven over CDP: synthetic HTML5 drag reordered the server
+queue, ↓ button reordered via the same path, Activity filter narrowed to
+one project by name, project cells link to `#/projects/<id>`. Screenshots
+read at desktop and 390px mobile (`/tmp/opencode/factory-*.png`, not
+committed); mobile Activity filters wrap 2×2. Note for future harnesses:
+register/create emit no events — seed Activity by running a toy execution;
+and separate synthetic dragstart/dragover/drop with delays so React state
+flushes between events.

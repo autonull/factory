@@ -33,6 +33,7 @@ export function ActivityPage() {
     [snapshot],
   );
   const [search, setSearch] = useState('');
+  const [projectId, setProjectId] = useState('');
   const [level, setLevel] = useState('');
   const [type, setType] = useState('');
   const [older, setOlder] = useState<EventRecord[]>([]);
@@ -42,9 +43,10 @@ export function ActivityPage() {
   const deferred = useDeferredValue(search.trim());
   const filters = useMemo(() => ({
     ...(deferred ? { search: deferred } : {}),
+    ...(projectId ? { projectId } : {}),
     ...(level ? { level } : {}),
     ...(type.trim() ? { type: type.trim() } : {}),
-  }), [deferred, level, type]);
+  }), [deferred, projectId, level, type]);
   const request = useRequest<EventRecord[]>('event.list', {
     ...filters,
     limit: 200,
@@ -86,12 +88,22 @@ export function ActivityPage() {
         </div>
       </header>
       <section className="panel">
-        <div className="queue-add">
+        <div className="queue-add activity-filters">
           <input
             placeholder="Search type or payload"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
+          <select
+            aria-label="Project"
+            value={projectId}
+            onChange={(event) => setProjectId(event.target.value)}
+          >
+            <option value="">all projects</option>
+            {(snapshot?.projects ?? []).map((project) => (
+              <option key={project.id} value={project.id}>{project.name}</option>
+            ))}
+          </select>
           <input
             placeholder="Event type"
             value={type}
@@ -114,15 +126,37 @@ export function ActivityPage() {
               <tr><th>Time</th><th>Level</th><th>Type</th><th>Project</th><th>Payload</th></tr>
             </thead>
             <tbody>
-              {events.map((event) => (
-                <tr key={event.id}>
-                  <td className="small muted">{formatTime(event.ts)}</td>
-                  <td><Badge value={event.level} /></td>
-                  <td className="small">{event.type}</td>
-                  <td className="small">{event.projectId ? projectNames.get(event.projectId) ?? event.projectId : '—'}</td>
-                  <td className="small activity-payload">{formatPayload(event.payload)}</td>
-                </tr>
-              ))}
+              {events.map((event) => {
+                const projectName = event.projectId ? projectNames.get(event.projectId) : undefined;
+                const laneHref = event.projectId && projectName
+                  ? `#/projects/${encodeURIComponent(event.projectId)}`
+                  : undefined;
+                return (
+                  <tr
+                    key={event.id}
+                    className={laneHref ? 'activity-row-clickable' : undefined}
+                    title={laneHref ? `Open ${projectName} lane` : undefined}
+                    onClick={laneHref ? (click) => {
+                      const target = click.target as HTMLElement;
+                      if (target.closest('a, button')) return;
+                      if (!window.getSelection()?.isCollapsed) return;
+                      window.location.hash = laneHref;
+                    } : undefined}
+                  >
+                    <td className="small muted">{formatTime(event.ts)}</td>
+                    <td><Badge value={event.level} /></td>
+                    <td className="small">{event.type}</td>
+                    <td className="small">
+                      {event.projectId ? (
+                        laneHref
+                          ? <a href={laneHref} title={`Open ${projectName} lane`}>{projectName}</a>
+                          : projectName ?? event.projectId
+                      ) : '—'}
+                    </td>
+                    <td className="small activity-payload">{formatPayload(event.payload)}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         )}
