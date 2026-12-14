@@ -96,13 +96,16 @@ performs it. Any gate can stop the transition for that repo.
   HEAD and tree unchanged.
 - **G3 First write** (HUMAN present for the whole run): one tiny TODO
   slice, `verificationPolicy=required` against the repo’s real
-  detected suites, `gitPolicy=factory_managed`. *Exit:* one sane
-  factory commit, clean tree, repo’s own test command also green.
+  detected suites, `gitPolicy=opencode_managed` (R2: the agent
+  commits its own work; factory associates the commits and the
+  verification gate still blocks on failing suites). *Exit:* one sane
+  agent commit, clean tree, repo’s own test command also green.
 - **G4 Daily driver** (one repo): factory is the only writer for this
   repo; morning/evening routine from B1. *Exit:* ≥1 week or ≥10 tasks
   with no surprise beyond known intervention classes.
 - **G5 Scale-out**: repeat G1–G3 per repo. Only now consider
-  LAN access (D6) and unattended runs (D5).
+  unattended runs (D5). LAN binding on this trusted network needs
+  no security project (R5).
 
 **Rollback (any gate):** Pause system → confirm lane paused → inspect
 `git log`/`git status` in the repo → revert factory commits by hand if
@@ -145,9 +148,9 @@ is queued non-interactive runs).
   (event caps already bound the worst cases).
 - **diff2html** for lane diff review: defer until the pilot asks for
   in-lane diffs (commits + verification are visible today).
-- **Deployment:** systemd user unit (no new dep, journald logs,
-  restart on boot/login) over pm2-style supervision (extra daemon to
-  maintain). → **B3.**
+- **Deployment:** terminal launcher script only (R4) — no systemd,
+  no pm2. Factory runs in a dedicated terminal the operator keeps
+  open; simplest possible footprint on a development machine.
 - **Config surface:** ~30 env vars is a lot, but they are infra
   knobs; workflow config already lives in Settings. → **Ship a
   pilot-profile `.env` (B7) instead of a config rewrite.**
@@ -167,7 +170,7 @@ is queued non-interactive runs).
 | `diff2html` | (future) diff rendering | New surface to maintain | Defer |
 | Playwright (devDep) | Ad-hoc CDP probes | Brittle-suite gravity while UI moves | **No** — keep manual/loose |
 | litestream | Manual backups | Extra daemon; SQLite backup API already in tree | **No** — B2 script instead |
-| pm2 | Terminal babysitting | Second supervisor to maintain | **No** — systemd (B3) |
+| pm2 | Terminal babysitting | Second supervisor to maintain | **No** — terminal script only (R4) |
 | `simple-git` | Hand-rolled git argv layer | Weakens timeout/shim safety posture | **No** |
 
 ## 6. Remaining work (ordered; agent-doable blocks first)
@@ -180,10 +183,11 @@ is queued non-interactive runs).
   running, swap backup over `DB_PATH`, clear `-wal`/`-shm`, print next
   step) + disposable-DB drill proving a restored instance boots and
   recovers lanes sanely. Existing `better-sqlite3`; no new dep.
-- **B3 Launcher + systemd user unit:** template unit (build-if-needed
-  wrapper or prebuilt dist, `Restart=on-failure`, journal logs) +
-  README install lines. Validate with `systemd-analyze verify`;
-  installation itself is a HUMAN step.
+- **B3 Terminal launcher (R4 — no systemd/pm2):** a `factory/run.sh`
+  (or pnpm script) that builds the dashboard if needed and starts the
+  server in the operator’s terminal, with the Ctrl-C → restart +
+  backup-first sequence from the README. No service manager, no
+  autostart; factory lives and dies with that terminal.
 - **B4 Paused/blocked hint browser-verify:** close pass #6’s loose
   end with one manual CDP probe (pause a running lane, queue custom,
   read the notice). Loose asserts only.
@@ -197,14 +201,14 @@ is queued non-interactive runs).
   runs only). Revisit only if the queued model proves insufficient
   during G4; xterm + node-pty remain the candidate stack then.
 - **B7 Pilot profile:** `.env.pilot.example` (loopback, token unset,
-  `DISABLE_PORTFOLIO_SYNC=true`, provider concurrency sized to the
-  lane count, retention caps,
-  `START_PAUSED=true`) + expected-preflight notes.
+  `DISABLE_PORTFOLIO_SYNC=true`, `FACTORY_MODEL_CONCURRENCY=1` per R3
+  — raisable per provider in the Models UI whenever wanted,
+  retention caps, `START_PAUSED=true`) + expected-preflight notes.
 - **B8 HUMAN pilot:** G1–G3 on the smallest repo, operator present;
   go/no-go notes dated in this file. Then G4.
-- **B9 Post-pilot:** D6 LAN reconsideration, Activity/output
-  perf measurement (virtualize only if measured), soak still gated
-  behind D5.
+- **B9 Post-pilot:** Activity/output perf measurement (virtualize
+  only if measured); unattended runs still gated behind D5 + soak.
+  No LAN/security project (R5).
 
 ## 7. Risks
 
@@ -228,7 +232,10 @@ is queued non-interactive runs).
   offers `serve` (v2 API + web), a managed background `service`, a
   raw `api` subcommand, and an ACP server mode; `@opencode-ai/sdk`
   is at 1.19.6 — the SDK↔CLI version skew is the spike’s first
-  check.
+  check. **End-state rule (R1): evidence-gated switch** — adopt
+  SDK/`serve` only if the spike shows concrete wins (structured
+  events, permissions, cleaner abort) without lifecycle pain
+  outweighing them; the CLI adapter remains the fallback either way.
 - **D3 — Branch policy: current checked-out branch.** No branches
   created by factory, as today.
 - **D4 — Concurrency: per-project parallel (operator clarified,
@@ -255,6 +262,36 @@ is queued non-interactive runs).
   installed locally; print/RPC modes, `~/.pi/agent` config) and
   other harnesses (aider/codex are present locally) join after G4,
   one adapter at a time behind the same seam.
+  **Superseded by R6 below.**
+
+### Round 2 (2026-12-14, operator grilling)
+
+- **R1 — Adapter end-state: evidence-gated switch** (see D2). No
+  switch without demonstrated wins; CLI adapter stays as fallback.
+- **R2 — Pilot G3 policy: `verificationPolicy=required` +
+  `gitPolicy=opencode_managed`.** The agent commits its own work
+  (as in the current workflow); factory’s verification gate still
+  blocks on failing suites and associates commits. (The rehearsal’s
+  `factory_managed` path remains supported, just not the pilot
+  default.) Note the Work prompt must tell the agent to commit —
+  a silent no-commit run surfaces as `commit_missing`, not a pass.
+- **R3 — Provider slots: 1 per provider now, >1 whenever wanted.**
+  Parallel same-provider lanes serialize on the slot until raised;
+  raising is already possible per provider in the Models UI
+  (`maxConcurrency`), no code change needed someday.
+- **R4 — Supervision: terminal script only.** No systemd, no pm2.
+  B3 shrinks to a build-if-needed launcher run in a terminal.
+- **R5 — Security: add none now.** Development runs on a trusted
+  LAN; do not gate transition progress on token/container/egress
+  hardening. Existing loopback default and optional token stay as
+  they are; binding LAN when needed is acceptable on this network.
+  Unattended runs unchanged from D5 (attended until G4, then
+  revisit with soak) — R5 removes the security-project prerequisite,
+  not the attended-first sequencing.
+- **R6 — Harnesses: no second harness this era.** Supersedes D7’s
+  “after G4” timing. OpenCode is the only harness until factory
+  daily-driving is routine; Pi/aider/codex adapters are deferred
+  indefinitely, revisited only when that routine exists.
 
 ## Hard constraints (carry-over, do not violate)
 
