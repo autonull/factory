@@ -139,7 +139,9 @@ function OutputPanel({
         aria-label="Execution output"
         className={`output${wrap ? '' : ' nowrap'}`}
       >
-        {output || 'No output yet.'}
+        {output || (!executionId
+          ? 'No execution yet — queue work in the composer; live output streams here.'
+          : running ? 'Waiting for output…' : 'No output yet.')}
       </pre>
       {!pinned ? (
         <button type="button" className="small-btn jump-live" onClick={jumpToLive}>

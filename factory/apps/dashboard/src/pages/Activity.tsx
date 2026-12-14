@@ -159,6 +159,7 @@ export function ActivityPage() {
         <div className="queue-add activity-filters">
           <input
             placeholder="Search type or payload"
+            aria-label="Search events"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
@@ -174,17 +175,18 @@ export function ActivityPage() {
           </select>
           <input
             placeholder="Event type"
+            aria-label="Event type"
             value={type}
             onChange={(event) => setType(event.target.value)}
           />
-          <select value={level} onChange={(event) => setLevel(event.target.value)}>
+          <select aria-label="Level" value={level} onChange={(event) => setLevel(event.target.value)}>
             <option value="">all levels</option>
             <option value="debug">debug</option>
             <option value="info">info</option>
             <option value="warn">warn</option>
             <option value="error">error</option>
           </select>
-          <button type="button" onClick={() => {
+          <button type="button" disabled={request.loading} onClick={() => {
             // A refreshed first page shifts under any loaded-older rows;
             // drop them so rows cannot duplicate.
             setOlder([]);

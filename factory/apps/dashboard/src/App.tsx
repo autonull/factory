@@ -103,7 +103,8 @@ export function App() {
       : route.startsWith('/activity') ? 'Activity'
       : route.startsWith('/models') ? 'Models'
       : 'lanes';
-    document.title = name === 'lanes' ? 'lanes' : `${name} · lanes`;
+    const anyBlocked = snapshot?.projects.some((candidate) => ['blocked', 'error'].includes(candidate.state));
+    document.title = `${anyBlocked ? '⚠ ' : ''}${name === 'lanes' ? 'lanes' : `${name} · lanes`}`;
   }, [route, snapshot]);
 
   useEffect(() => {

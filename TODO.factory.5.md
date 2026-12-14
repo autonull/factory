@@ -145,6 +145,22 @@ WS-only control plane, React dashboard, plain CSS, ~15.3k LOC).
   `opencode models`). Live toy browser check 9/9 (scratch
   `/tmp/opencode/b4-verify/verify-lane-slotwait.mjs`). G0 green
   (96/96, toy 17/17, pilot 23/23, tsc clean both configs).
+- **Fleet-glance #2 + first-run guidance 2026-12-14 (operator
+  deferred the HUMAN pilot indefinitely; pre-pilot UI/UX hardening
+  continues in the meantime):** sidebar lanes now carry a ⚠ glyph
+  when blocked/error (matching the ⏻-off glyph; previously the
+  color dot was the only cue), and the browser tab title warns ⚠
+  on non-lane routes while any lane is blocked/error (on-lane
+  title behavior unchanged). The Lane terminal no longer blanks on
+  first visit: no execution yet → guidance to queue work in the
+  composer; running-but-silent → `Waiting for output…`. Activity
+  filter inputs/select gained aria-labels and Refresh disables
+  while loading. Models blur-saves (provider name/slots/type,
+  model priority) now confirm with a `Saved.` / `Provider saved.`
+  status notice, so raising Slots per R3 visibly lands. Live toy
+  browser check 9/9 (scratch
+  `/tmp/opencode/b4-verify/verify-glance2.mjs`). G0 green (96/96,
+  toy 17/17, pilot 23/23, tsc clean both configs).
 - Proven end-to-end on disposable data: verification-gated
   `factory_managed` commits, provider failover + cooldowns, Lane
   Stop/Resume on the same task, dirty-tree interventions
@@ -189,7 +205,7 @@ support. **Gap** = work still needed before/at cutover.
 | 3 | Register a repo | Path form; symlinks canonicalized; duplicate-safe | **Portfolio sync must be OFF** during transition or workspace projects auto-register. B7 profile sets `DISABLE_PORTFOLIO_SYNC=true`. Registration itself never writes to the repo. |
 | 4 | Preflight | Overview panel, plain-words checks | None known. |
 | 5 | Queue plan / prompt | Composer (plan / prompt-job / custom), quick prompts, drag-reorder | None known; custom-prompt queue notice is state-aware (pass #6, + lane-off branch 2026-12-14). |
-| 6 | Watch a run | Live terminal, pin/↓live verified mid-stream | Real-model output pace untested (pilot G2/G3). |
+| 6 | Watch a run | Live terminal, pin/↓live verified mid-stream | Real-model output pace untested (pilot G2/G3); empty-terminal guidance landed 2026-12-14 (see Current state). |
 | 7 | Stop / pause / resume | Lane Stop halts + pauses; Resume continues same task (rehearsed) | None known. |
 | 8 | Blocked lane | Intervention explains cause; Resolve requeues, Dismiss abandons, Retry revives | Resolved 2026-12-14: browser-verified on toy (11/11); `system.pause` live-refresh bug found & fixed (see B4). Generalized same day: silent mutations in general now emit `snapshot.changed` (see Current state). |
 | 9 | Verification fails | Required gate blocks with suite detail; advisory continues | Operator fixing code by hand mid-block: manual edits while blocked/paused are the operator's (no dispatch while paused/blocked; clean-tree gate is first-dispatch-only) — documented in the gate sheet's Pilot notes 2026-12-14; full guidance in the Stage-C runbook. |
@@ -484,6 +500,9 @@ and the pilot itself needs only a small install kit. Revised flow:
   Stage B on 2026-12-14 after a read-only inventory (six workspace
   clones all clean; smallest `sumonix`, 453 tracked files) — pilot
   starts when the operator names the repo; no repo was touched.
+  **Operator deferred Stage B indefinitely later on 2026-12-14;**
+  pre-pilot UI/UX hardening continues in the meantime (see Current
+  state). Gates unchanged when the pilot is revived.
 - **B9 Post-pilot:** Activity/output perf measurement (virtualize
   only if measured); unattended runs still gated behind D5 + soak.
   No LAN/security project (R5).

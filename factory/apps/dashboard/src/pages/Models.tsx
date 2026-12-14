@@ -13,6 +13,7 @@ function ProvidersPanel({
 }) {
   const action = useAction();
   const [probeNotice, setProbeNotice] = useState('');
+  const [savedNotice, setSavedNotice] = useState('');
   const [form, setForm] = useState({
     name: '',
     connection: 'default',
@@ -20,7 +21,9 @@ function ProvidersPanel({
     maxConcurrency: 1,
   });
   const update = (id: string, value: Record<string, unknown>) => {
-    void action.run(() => call('provider.update', { id, ...value }));
+    setSavedNotice('');
+    void action.run(() => call('provider.update', { id, ...value }))
+      .then((ok) => { if (ok) setSavedNotice('Provider saved.'); });
   };
 
   return (
@@ -48,6 +51,7 @@ function ProvidersPanel({
         </button>
         <span className="muted small">Name/slots save when the field loses focus.</span>
         {action.error ? <span className="error small" role="alert">{action.error}</span> : null}
+        {savedNotice && !action.error ? <span className="small" role="status">{savedNotice}</span> : null}
         {probeNotice ? <span className="muted small" role="status">{probeNotice}</span> : null}
       </div>
       {providers.length === 0 ? (
@@ -248,6 +252,7 @@ function ModelRow({ model, index, ids }: {
   ids: string[];
 }) {
   const action = useAction();
+  const [saved, setSaved] = useState(false);
   const move = (delta: number) => {
     const target = index + delta;
     if (target < 0 || target >= ids.length) return;
@@ -291,11 +296,14 @@ function ModelRow({ model, index, ids }: {
               return;
             }
             if (priority !== model.priority) {
-              void action.run(() => call('model.update', { id: model.id, priority }));
+              setSaved(false);
+              void action.run(() => call('model.update', { id: model.id, priority }))
+                .then((ok) => { if (ok) setSaved(true); });
             }
           }}
         />
         {action.error ? <div className="error small" role="alert">{action.error}</div> : null}
+        {saved && !action.error ? <div className="small" role="status">Saved.</div> : null}
       </td>
       <td><Badge value={model.availability} /></td>
       <td className="muted small">{formatTime(model.cooldownUntil)}</td>

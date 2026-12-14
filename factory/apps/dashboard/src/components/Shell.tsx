@@ -52,6 +52,8 @@ export function Shell({
                 title={`${project.name} — ${project.state}${project.enabled ? '' : ' — lane off'}`}
               >
                 <span className={`dot ${dot}`} /> {project.name}
+                {['blocked', 'error'].includes(project.state)
+                  ? <span title={`Lane ${project.state} — open the lane for details`}> ⚠</span> : null}
                 {!project.enabled ? <span title="Lane master switch is off"> ⏻</span> : null}
                 {index < 9 ? <span className="kbdnum" aria-hidden="true">Alt+{index + 1}</span> : null}
               </a>
