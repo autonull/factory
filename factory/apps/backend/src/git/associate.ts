@@ -13,6 +13,7 @@ export interface AssociationResult {
 }
 
 function requireCommit(task: Task): boolean {
+  if (task.meta.requireCommit === false) return false;
   if (!task.maintenanceJobId) return true;
   const job = db.select({ meta: t.maintenanceJobs.meta }).from(t.maintenanceJobs)
     .where(eq(t.maintenanceJobs.id, task.maintenanceJobId))

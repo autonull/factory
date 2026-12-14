@@ -1,6 +1,6 @@
 # Software Factory — Plan v4: Terminal-Tab UX Redesign
 
-**Status:** UI redesign drafted, not implemented. Backend A–E + prompt jobs shipped (see `TODO.factory.1.md`).
+**Status:** Lane redesign implemented and screenshot-verified (2026-12-13). Architecture revised before building: single composer (source loads text, Run sends box content), two-column lane, snapshot-only Overview cards. See Implementation progress at end.
 **Continue in a fresh session from this file.** Read `TODO.factory.1.md` progress sections for shipped history.
 **Repo:** `/home/me/bizagent`, factory app in `factory/` (pnpm, Node 26, WS-only control plane).
 
@@ -259,3 +259,32 @@ Multi-hour soak (operator-gated), off-machine backups, restore command,
 indexed event search, delta snapshot patches, Tailwind, cron schedules for
 prompt jobs, per-project model overrides, multi-tab split view side-by-side
 (lanes are switchable; simultaneous multi-lane view is a later step if wanted).
+
+---
+
+## Implementation progress (2026-12-13, fresh session)
+
+Architecture revised first (see §5 notes): one composer box instead of three
+mode forms; two-column lane (terminal+queue left, composer+status right);
+Overview cards from snapshot only (git detail stays on the lane).
+
+- [x] Crypto fix committed (`8c8fe10`).
+- [x] Backend: `task.createPrompt` — ad-hoc prompt tasks with snapshot text,
+      plan file, repeat, require-commit; `maintenance.prompt` now substitutes
+      variables inside job text (two-pass render — real bug found by test).
+      Behaviour-level test only (no brittle exact-string assertions, per operator).
+- [x] Lane page: header badges, composer (Continue plan / Prompt job / Custom,
+      one textarea), live terminal with execution picker, unified queue,
+      "This tab" status rail (branch/dirty/last commit/tests), commits +
+      verification grid, workflow settings in collapsed `<details>`.
+- [x] Prompts library page (`#/prompts`): per-project job cards, editor,
+      preview, seed built-ins. Sidebar projects are tabs with state dots.
+- [x] Verified: `tsc`, dashboard build, headless-Chromium screenshots of
+      Overview/Lane/Prompts (real-time CDP check confirmed branch/last-commit
+      panel; virtual-time screenshots can starve the git-status request —
+      artifact, not a bug).
+- [ ] Operator pilot on one real project (smallest repo, clean tree).
+- [ ] `pnpm factory:toy` re-run after UI changes (backend paths unchanged;
+      run when convenient — not a soak).
+
+**Tests:** 63 passing.

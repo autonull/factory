@@ -28,6 +28,8 @@ export interface ProjectConfig {
 export interface TaskMeta {
   commits?: string[];
   promptJobName?: string;
+  promptOverride?: string;
+  requireCommit?: boolean;
   lastProgress?: string;
   reviewRequested?: boolean;
   review?: {

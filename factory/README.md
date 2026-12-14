@@ -181,8 +181,8 @@ Milestones A (walking skeleton), B (reliability), C (verification), D (review/ma
 - Workflow: one queue per project in position order. Queue TODO plan files, or run reusable **Prompt jobs** (the terminal-tab equivalent) with an optional plan file, repeat count, and preferred model. Stages: Work → Review → Verification → Commit check → Next. The Workflow tab edits each stage prompt (built-in / clear / preview, clickable `{{variables}}`); clean no-op runs need no commit.
 - Operations: activity history and search with cursor paging, scheduled SQLite backups with retention, bulk task add, project unregister, provider management with health probes, log pruning with per-run caps, human commit approval, isolation preflight, egress allowlist proxy, wall-clock soak with invariant checks, graceful shutdown.
 - Shutdown aborts active executions, waits for them, then closes the database.
-- Dashboard: Overview with Preflight and Backups, Activity, Project (queue/prompt jobs/executions/commits/verification/workflow, live output), Models.
-- Tests: 62 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`, `auth`, `overnight`, `portfolio`, `safety`, `ops`, `egress`, `execution-log`, `prompt-jobs`).
+- Dashboard: terminal-tab lanes — Overview lane cards, per-project lane (prompt composer, live terminal, queue, commits/verification, collapsed workflow settings), Prompts library, Activity, Models.
+- Tests: 64 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`, `auth`, `overnight`, `portfolio`, `safety`, `ops`, `egress`, `execution-log`, `prompt-jobs`).
 
 Deferred: multi-hour soak validation, delta snapshot patches, off-machine backups and restore.
 

@@ -127,6 +127,38 @@ describe('prompt jobs', () => {
     expect(selector.select(project)?.modelId).not.toBe(preferred.id);
   });
 
+  it('queues a one-off prompt with snapshot text', async () => {
+    const harness = await loadModules();
+    const project = harness.projects.registerProject({
+      repoPath: createRepo({ 'TODO.md': '# Plan\n- [ ] work\n' }),
+    });
+
+    const created = harness.methods.callMethod('task.createPrompt', {
+      projectId: project.id,
+      prompt: 'Do the custom thing for {{task.plan}}.',
+      planPath: 'TODO.md',
+      requireCommit: false,
+    }) as Array<{ id: string; kind: string; path: string; meta: Record<string, unknown> }>;
+    expect(created).toHaveLength(1);
+    expect(created[0]).toMatchObject({
+      kind: 'maintenance',
+      path: 'TODO.md',
+      meta: { promptJobName: 'One-off prompt', requireCommit: false },
+    });
+    expect(created[0]!.meta.promptOverride).toContain('custom thing');
+
+    const { buildPrompt } = await import('../apps/backend/src/prompts/build');
+    const row = harness.db.select().from(harness.schema.tasks)
+      .where(eq(harness.schema.tasks.id, created[0]!.id)).get()!;
+    const rendered = buildPrompt({
+      project,
+      task: row,
+      execution: { template: 'maintenance' } as never,
+    });
+    expect(rendered).toContain('custom thing');
+    expect(rendered).toContain('TODO.md');
+  });
+
   it('reports branch, head commit, and dirty state', async () => {
     const harness = await loadModules();
     const repo = createRepo({ 'README.md': '# Empty\n' });

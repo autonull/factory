@@ -32,7 +32,7 @@ import { createBackup, listBackups } from '../system/backup';
 import { preflightSnapshot, runPreflight } from '../system/preflight';
 import { systemState } from '../system/state';
 import {
-  createTask, createTasks, deleteTask, reorderTasks, retryTask, skipTask, updateTask,
+  createPromptTask, createTask, createTasks, deleteTask, reorderTasks, retryTask, skipTask, updateTask,
 } from '../tasks/service';
 import { parse } from '../validation';
 import { getVerification, listVerification, runVerification } from '../verification/service';
@@ -127,6 +127,13 @@ const methods: Record<string, Handler> = {
       throw new AppError(400, 'projectId is required', 'validation_error');
     }
     return createTask(projectId, params);
+  },
+  'task.createPrompt': (params) => {
+    const projectId = record(params).projectId;
+    if (typeof projectId !== 'string' || !projectId) {
+      throw new AppError(400, 'projectId is required', 'validation_error');
+    }
+    return createPromptTask(projectId, params);
   },
   'task.createMany': (params) => {
     const projectId = record(params).projectId;

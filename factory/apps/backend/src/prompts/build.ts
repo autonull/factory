@@ -138,7 +138,7 @@ export function promptVars({
   const plan = task?.kind === 'todo'
     ? task.path
     : task && (task.path.includes('/') || task.path.endsWith('.md')) ? task.path : '';
-  return {
+  const vars: Record<string, string> = {
     'project.name': project.name,
     'project.repoPath': project.repoPath,
     'project.maxContinuations': String(project.config.maxContinuations),
@@ -153,10 +153,14 @@ export function promptVars({
     'git.branch': currentBranch(project.repoPath) ?? '',
     'git.status': statusPorcelain(project.repoPath).slice(0, 10_000),
     'git.recent': recentLog(project.repoPath, 10).slice(0, template === 'review' ? 40_000 : 20_000),
-    'maintenance.name': maintenance?.name ?? '',
+    'maintenance.name': maintenance?.name ?? task?.meta.promptJobName ?? '',
     'maintenance.description': maintenance?.description ?? '',
-    'maintenance.prompt': maintenance?.prompt ?? '',
+    'maintenance.prompt': task?.meta.promptOverride ?? maintenance?.prompt ?? '',
   };
+  // Job prompts may use variables themselves (e.g. {{task.plan}});
+  // substitute them before the wrapper template inserts the job text.
+  vars['maintenance.prompt'] = render(vars['maintenance.prompt']!, vars);
+  return vars;
 }
 
 export function findUnknownVariables(template: string): string[] {

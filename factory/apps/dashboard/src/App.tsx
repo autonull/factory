@@ -113,17 +113,25 @@ function Shell({
         <div className="brand">FACTORY</div>
         <nav className="side-nav">
           <a href="#/" className={route === '/' ? 'active' : ''}>Overview</a>
+          <a href="#/prompts" className={route === '/prompts' ? 'active' : ''}>Prompts</a>
           <a href="#/activity" className={route === '/activity' ? 'active' : ''}>Activity</a>
           <a href="#/models" className={route === '/models' ? 'active' : ''}>Models</a>
-          {snapshot?.projects.map((project) => (
-            <a
-              key={project.id}
-              href={`#/projects/${project.id}`}
-              className={route === `/projects/${project.id}` ? 'active child' : 'child'}
-            >
-              {project.name}
-            </a>
-          ))}
+          {snapshot?.projects.map((project) => {
+            const cycling = ['selecting', 'preparing', 'executing', 'checking', 'reviewing', 'verifying', 'committing'].includes(project.state);
+            const dot = cycling ? 'connected'
+              : project.state === 'blocked' || project.state === 'error' || project.state === 'paused' ? 'disconnected'
+              : 'connecting';
+            return (
+              <a
+                key={project.id}
+                href={`#/projects/${project.id}`}
+                className={route === `/projects/${project.id}` ? 'active child' : 'child'}
+                title={`${project.name} — ${project.state}`}
+              >
+                <span className={`dot ${dot}`} /> {project.name}
+              </a>
+            );
+          })}
         </nav>
         <div className="side-foot">
           <div className="side-stat"><span>{projects}</span> projects</div>
@@ -182,34 +190,51 @@ function ProjectRows({ snapshot }: { snapshot: Snapshot }) {
   if (snapshot.projects.length === 0) {
     return <div className="empty">No projects registered yet.</div>;
   }
+  const running = ['selecting', 'preparing', 'executing', 'checking', 'reviewing', 'verifying', 'committing'];
   return (
-    <div className="project-list">
+    <div className="lane-cards">
       {snapshot.projects.map((project) => {
         const tasks = snapshot.tasksByProject[project.id] ?? [];
         const done = tasks.filter((task) => task.status === 'completed').length;
+        const queued = tasks.filter((task) => task.status === 'pending').length;
+        const currentTask = tasks.find((task) => task.id === project.currentTaskId);
+        const currentExecution = snapshot.executions.find(
+          (execution) => execution.id === project.currentExecutionId,
+        );
+        const nextTask = tasks
+          .filter((task) => task.status === 'pending')
+          .toSorted((a, b) => a.queuePosition - b.queuePosition)[0];
+        const verification = snapshot.latestVerificationByProject[project.id];
         return (
-          <a className="project-row" key={project.id} href={`#/projects/${project.id}`}>
-            <div>
-              <div className="project-name">{project.name}</div>
-              <div className="muted small">{project.repoPath}</div>
-            </div>
-            <div className="project-state">
+          <a className="panel lane-card" key={project.id} href={`#/projects/${project.id}`}>
+            <div className="spread">
+              <h3>
+                <span className={`dot ${running.includes(project.state) ? 'connected' : project.state === 'blocked' || project.state === 'error' ? 'disconnected' : project.state === 'paused' ? 'disconnected' : 'connecting'}`} />{' '}
+                {project.name}
+              </h3>
               <Badge value={project.state} />
-              {snapshot.latestVerificationByProject[project.id] ? (
-                <Badge value={snapshot.latestVerificationByProject[project.id].status} />
-              ) : null}
             </div>
-            <div className="project-progress">
-              <Progress done={done} total={tasks.length} />
-              <div className="muted small">{done}/{tasks.length}</div>
+            <p className="small muted lane-card-line">
+              {currentTask
+                ? `${taskLabel(currentTask)}${currentExecution ? ` · ${currentExecution.template}` : ''}`
+                : 'nothing running'}
+            </p>
+            <p className="small muted lane-card-line">
+              {nextTask ? `next: ${taskLabel(nextTask)}` : 'queue empty'}
+              {verification ? <> · tests <Badge value={verification.status} /></> : null}
+            </p>
+            <div className="row spread small muted">
+              <span>{done}/{tasks.length} done · {queued} queued</span>
+              <span>{formatTime(project.updatedAt)}</span>
             </div>
-            <div className="muted small">{formatTime(project.updatedAt)}</div>
+            <Progress done={done} total={tasks.length} />
           </a>
         );
       })}
     </div>
   );
 }
+
 
 function Interventions({
   items,
@@ -392,32 +417,225 @@ function OutputPanel({ executionId }: { executionId?: string }) {
   );
 }
 
-function Queue({ project, tasks }: { project: Project; tasks: Task[] }) {
+type GitStatus = {
+  branch: string | null;
+  dirty: boolean;
+  dirtyFiles: string[];
+  head: { shortSha: string | null; subject: string | null; committedAt: string | null };
+};
+
+function Composer({
+  project,
+  jobs,
+  planCandidates,
+}: {
+  project: Project;
+  jobs: MaintenanceJob[];
+  planCandidates: string[];
+}) {
   const action = useAction();
-  const [path, setPath] = useState('');
-  const inspect = useRequest<{ todoFiles: string[] }>('project.inspect', { id: project.id });
-  const pending = tasks.filter((task) => task.status === 'pending');
-  const known = new Set(tasks.map((task) => task.path));
-  const candidates = (inspect.data?.todoFiles ?? []).filter((file) => !known.has(file));
-  const control = (method: string, params: Record<string, unknown>) => {
-    void action.run(() => call(method, { id: project.id, ...params }));
+  const [mode, setMode] = useState<'plan' | 'job' | 'custom'>('plan');
+  const [planPath, setPlanPath] = useState(planCandidates[0] ?? 'TODO.md');
+  const [jobId, setJobId] = useState('');
+  const [promptText, setPromptText] = useState('');
+  const [runPlan, setRunPlan] = useState('');
+  const [repeat, setRepeat] = useState(1);
+  const [requireCommit, setRequireCommit] = useState(true);
+
+  const selectedJob = jobs.find((job) => job.id === jobId) ?? jobs[0];
+
+  const pickJob = (id: string) => {
+    setJobId(id);
+    const job = jobs.find((candidate) => candidate.id === id);
+    if (job) setPromptText(job.prompt);
   };
-  const add = (value: string) => {
-    void action.run(async () => {
-      await call('task.create', { projectId: project.id, path: value });
-      setPath('');
-    });
-  };
-  const addMany = (values: string[]) => {
-    void action.run(() => call('task.createMany', {
+
+  const run = () => {
+    if (mode === 'plan') {
+      const path = planPath.trim();
+      if (!path) return;
+      void action.run(() => call('task.create', { projectId: project.id, path }));
+      return;
+    }
+    const prompt = promptText.trim();
+    if (!prompt) return;
+    void action.run(() => call('task.createPrompt', {
       projectId: project.id,
-      paths: values,
+      prompt,
+      ...(runPlan.trim() ? { planPath: runPlan.trim() } : {}),
+      repeat,
+      requireCommit,
+      name: mode === 'job' && selectedJob && prompt === selectedJob.prompt
+        ? selectedJob.name
+        : 'One-off prompt',
     }));
   };
 
   return (
+    <section className="panel form composer">
+      <h2>Send a prompt</h2>
+      <div className="segmented" role="tablist" aria-label="Prompt source">
+        <button type="button" className={mode === 'plan' ? 'active' : ''} onClick={() => setMode('plan')}>
+          Continue plan
+        </button>
+        <button type="button" className={mode === 'job' ? 'active' : ''} onClick={() => setMode('job')}>
+          Prompt job
+        </button>
+        <button type="button" className={mode === 'custom' ? 'active' : ''} onClick={() => setMode('custom')}>
+          Custom
+        </button>
+      </div>
+
+      {mode === 'plan' ? (
+        <>
+          <label>
+            Plan file
+            <input
+              list="composer-plans"
+              value={planPath}
+              onChange={(event) => setPlanPath(event.target.value)}
+              placeholder="TODO.md"
+            />
+            <datalist id="composer-plans">
+              {planCandidates.map((file) => <option key={file} value={file} />)}
+            </datalist>
+          </label>
+          <p className="muted small">
+            Uses the project Work prompt. Loops in this tab until the plan is
+            complete or the continuation limit hits.
+          </p>
+        </>
+      ) : (
+        <>
+          {mode === 'job' ? (
+            <label>
+              Saved job (loads its prompt — edit freely before running)
+              <select
+                value={selectedJob?.id ?? ''}
+                onChange={(event) => pickJob(event.target.value)}
+              >
+                {jobs.length === 0 ? <option value="">No jobs — add some on the Prompts page</option> : null}
+                {jobs.map((job) => (
+                  <option key={job.id} value={job.id}>{job.name}</option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          <label>
+            Prompt
+            <textarea
+              rows={7}
+              value={promptText}
+              onChange={(event) => setPromptText(event.target.value)}
+              placeholder={'Paste a prompt, like into a terminal tab.\nUse {{task.plan}} for the plan file below.'}
+            />
+          </label>
+          <div className="field-grid">
+            <label>
+              Plan file (optional)
+              <input
+                value={runPlan}
+                onChange={(event) => setRunPlan(event.target.value)}
+                placeholder="None"
+              />
+            </label>
+            <label>
+              Repeat
+              <input
+                type="number"
+                min={1}
+                max={20}
+                value={repeat}
+                onChange={(event) => setRepeat(Math.min(20, Math.max(1, Number(event.target.value) || 1)))}
+              />
+            </label>
+            <label className="row" style={{ alignSelf: 'end' }}>
+              <input
+                type="checkbox"
+                checked={requireCommit}
+                onChange={(event) => setRequireCommit(event.target.checked)}
+              />
+              Require commit if files change
+            </label>
+          </div>
+        </>
+      )}
+
+      {action.error ? <div className="error small">{action.error}</div> : null}
+      <button
+        type="button"
+        className="primary"
+        disabled={action.busy || (mode === 'plan' ? !planPath.trim() : !promptText.trim())}
+        onClick={run}
+      >
+        Queue run{mode !== 'plan' && repeat > 1 ? ` ×${repeat}` : ''} ↓
+      </button>
+      <span className="muted small">Runs after whatever is already queued in this tab.</span>
+    </section>
+  );
+}
+
+function QueuePanel({
+  project,
+  tasks,
+  candidates,
+}: {
+  project: Project;
+  tasks: Task[];
+  candidates: string[];
+}) {
+  const action = useAction();
+  const [path, setPath] = useState('');
+  const pending = tasks.filter((task) => task.status === 'pending')
+    .toSorted((a, b) => a.queuePosition - b.queuePosition);
+  const active = tasks.filter((task) => !['pending', 'completed', 'skipped'].includes(task.status));
+  const history = tasks.filter((task) => task.status === 'completed')
+    .toSorted((a, b) => b.queuePosition - a.queuePosition).slice(0, 5);
+  const control = (method: string, params: Record<string, unknown>) => {
+    void action.run(() => call(method, { id: project.id, ...params }));
+  };
+  const add = (value: string) => {
+    void action.run(() => call('task.create', { projectId: project.id, path: value }));
+  };
+
+  const row = (task: Task, index: number) => (
+    <tr key={task.id}>
+      <td className="small muted">{index >= 0 ? index + 1 : '—'}</td>
+      <td>
+        {taskLabel(task)}
+        {task.kind === 'maintenance' && task.path !== taskLabel(task) ? (
+          <span className="small muted"> · {task.path}</span>
+        ) : null}
+        <span className="small muted"> · {task.kind === 'todo' ? 'plan' : 'prompt'}</span>
+      </td>
+      <td><Badge value={task.status} /></td>
+      <td className="small muted">{task.continuationCount + task.failureCount} tries</td>
+      <td className="small muted">{task.meta.lastProgress ?? '—'}</td>
+      <td>
+        <div className="row queue-actions">
+          {task.status === 'pending' ? (
+            <>
+              <button disabled={action.busy || index <= 0} onClick={() => control('task.reorder', { taskId: task.id, position: index - 1 })}>↑</button>
+              <button disabled={action.busy || index < 0 || index >= pending.length - 1} onClick={() => control('task.reorder', { taskId: task.id, position: index + 1 })}>↓</button>
+            </>
+          ) : null}
+          {['blocked', 'failed'].includes(task.status) ? (
+            <button disabled={action.busy} onClick={() => control('task.retry', { taskId: task.id })}>Retry</button>
+          ) : null}
+          {!['completed', 'skipped'].includes(task.status) ? (
+            <button disabled={action.busy} onClick={() => control('task.skip', { taskId: task.id })}>Skip</button>
+          ) : null}
+          {task.status !== 'active' ? (
+            <button disabled={action.busy} onClick={() => control('task.delete', { taskId: task.id })}>Remove</button>
+          ) : null}
+        </div>
+      </td>
+    </tr>
+  );
+
+  return (
     <section className="panel">
-      <h2>Queue</h2>
+      <h2>Up next in this tab</h2>
       <form
         className="queue-add"
         onSubmit={(event) => {
@@ -426,96 +644,36 @@ function Queue({ project, tasks }: { project: Project; tasks: Task[] }) {
         }}
       >
         <input
-          list="todo-candidates"
+          list="queue-plans"
           value={path}
           onChange={(event) => setPath(event.target.value)}
-          placeholder="TODO.md"
-          required
+          placeholder="Add a plan file, e.g. TODO.md"
         />
-        <datalist id="todo-candidates">
+        <datalist id="queue-plans">
           {candidates.map((file) => <option key={file} value={file} />)}
         </datalist>
-        <button disabled={action.busy || !path.trim()}>Add task</button>
+        <button disabled={action.busy || !path.trim()}>Add plan</button>
       </form>
-      {candidates.length > 0 ? (
-        <div className="row small">
-          <span className="muted">Detected:</span>
-          {candidates.slice(0, 12).map((file) => (
-            <button key={file} disabled={action.busy} onClick={() => add(file)}>
-              {file}
-            </button>
-          ))}
-          {candidates.length > 1 ? (
-            <button disabled={action.busy} onClick={() => addMany(candidates)}>
-              Add all {candidates.length}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-      {tasks.length === 0 ? <div className="empty">Queue is empty. Add a TODO file above.</div> : (
+      {action.error ? <div className="error small">{action.error}</div> : null}
+      {pending.length === 0 && active.length === 0 ? (
+        <div className="empty">Queue is empty. Send a prompt or add a plan.</div>
+      ) : (
         <table>
-          <thead>
-            <tr><th>#</th><th>Task</th><th>Status</th><th>Attempts</th><th>Progress</th><th /></tr>
-          </thead>
+          <thead><tr><th>#</th><th>Work</th><th>Status</th><th>Attempts</th><th>Progress</th><th /></tr></thead>
           <tbody>
-            {tasks.map((task) => {
-              const index = pending.findIndex((candidate) => candidate.id === task.id);
-              return (
-                <tr key={task.id}>
-                  <td className="small muted">{task.queuePosition}</td>
-                  <td>{taskLabel(task)}
-                    {task.kind === 'maintenance' && task.path !== taskLabel(task) ? (
-                      <span className="small muted"> · {task.path}</span>
-                    ) : null}
-                  </td>
-                  <td><Badge value={task.status} /></td>
-                  <td>{task.continuationCount + task.failureCount}</td>
-                  <td className="small muted">{task.meta.lastProgress ?? '—'}</td>
-                  <td>
-                    <div className="row">
-                      {task.status === 'pending' ? (
-                        <>
-                          <button
-                            disabled={action.busy || index <= 0}
-                            onClick={() => control('task.reorder', {
-                              taskId: task.id,
-                              position: index - 1,
-                            })}
-                          >↑</button>
-                          <button
-                            disabled={action.busy || index < 0 || index >= pending.length - 1}
-                            onClick={() => control('task.reorder', {
-                              taskId: task.id,
-                              position: index + 1,
-                            })}
-                          >↓</button>
-                        </>
-                      ) : null}
-                      {['blocked', 'failed'].includes(task.status) ? (
-                        <button disabled={action.busy} onClick={() => control('task.retry', { taskId: task.id })}>
-                          Retry
-                        </button>
-                      ) : null}
-                      {!['completed', 'skipped', 'active'].includes(task.status) ? (
-                        <button disabled={action.busy} onClick={() => control('task.skip', { taskId: task.id })}>
-                          Skip
-                        </button>
-                      ) : null}
-                      {!['active'].includes(task.status) ? (
-                        <button disabled={action.busy} onClick={() => control('task.delete', { taskId: task.id })}>
-                          Remove
-                        </button>
-                      ) : null}
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
+            {active.map((task) => row(task, -1))}
+            {pending.map((task, index) => row(task, index))}
           </tbody>
         </table>
       )}
-      {action.error ? <div className="error small">{action.error}</div> : null}
-      {inspect.error ? <div className="error small">{inspect.error}</div> : null}
+      {history.length > 0 ? (
+        <details>
+          <summary className="small muted">Recently completed</summary>
+          <table>
+            <tbody>{history.map((task) => row(task, -1))}</tbody>
+          </table>
+        </details>
+      ) : null}
     </section>
   );
 }
@@ -523,12 +681,8 @@ function Queue({ project, tasks }: { project: Project; tasks: Task[] }) {
 function ProjectPage({ projectId }: { projectId: string }) {
   const snapshot = useFactoryStore((state) => state.snapshot);
   const action = useAction();
-  const [tab, setTab] = useState<
-    'queue' | 'jobs' | 'executions' | 'commits' | 'verification' | 'workflow'
-  >('queue');
   const [selectedExecutionId, setSelectedExecutionId] = useState<string>();
   const project = snapshot?.projects.find((candidate) => candidate.id === projectId);
-
   const tasks = useMemo(
     () => (snapshot?.tasksByProject[projectId] ?? [])
       .toSorted((left, right) => left.queuePosition - right.queuePosition),
@@ -537,26 +691,38 @@ function ProjectPage({ projectId }: { projectId: string }) {
   const executions = (snapshot?.executions ?? [])
     .filter((execution) => execution.projectId === projectId);
   const currentExecution = executions.find((execution) => execution.status === 'running')
+    ?? executions.find((execution) => execution.id === project?.currentExecutionId)
     ?? executions[0];
-  const executionId = selectedExecutionId ?? currentExecution?.id;
-  const commits = useRequest<string[]>('project.commits', { id: projectId }, tab === 'commits');
-  const git = useRequest<{
-    branch: string | null;
-    dirty: boolean;
-    dirtyFiles: string[];
-    head: { sha: string | null; shortSha: string | null; subject: string | null; committedAt: string | null };
-  }>('project.git', { id: projectId, seq: snapshot?.seq ?? 0 });
+  const selectedExecution = executions.find((execution) => execution.id === selectedExecutionId)
+    ?? currentExecution;
+  const jobs = (snapshot?.maintenanceJobs ?? []).filter((job) => job.projectId === projectId);
   const verification = snapshot?.latestVerificationByProject[projectId];
+  const git = useRequest<GitStatus>('project.git', {
+    id: projectId,
+    refreshKey: `${project?.state ?? ''}:${executions.length}`,
+  });
+  const commits = useRequest<string[]>('project.commits', {
+    id: projectId,
+    head: git.data?.head.shortSha ?? '',
+  });
+  const inspect = useRequest<{ todoFiles: string[] }>('project.inspect', { id: projectId });
+  const control = (method: string, params: Record<string, unknown> = {}) => {
+    void action.run(() => call(method, { id: project!.id, ...params }));
+  };
 
   if (!snapshot) return <div className="empty">Connecting to factory…</div>;
   if (!project) return <div className="empty">Project not found.</div>;
 
-  const control = (method: string, params: Record<string, unknown> = {}) => {
-    void action.run(() => call(method, { id: project.id, ...params }));
-  };
   const done = tasks.filter((task) => task.status === 'completed').length;
+  const currentTask = tasks.find((task) => task.id === project.currentTaskId);
+  const currentModel = snapshot.models.find(
+    (model) => model.id === selectedExecution?.modelId,
+  );
   const projectInterventions = snapshot.interventions.filter(
     (intervention) => intervention.projectId === projectId,
+  );
+  const planCandidates = (inspect.data?.todoFiles ?? []).filter(
+    (file) => !tasks.some((task) => task.path === file && task.status === 'pending'),
   );
 
   return (
@@ -569,6 +735,13 @@ function ProjectPage({ projectId }: { projectId: string }) {
         </div>
         <div className="row">
           <Badge value={project.state} />
+          {git.data ? (
+            <>
+              <Badge value={git.data.branch ?? '(detached)'} />
+              <Badge value={git.data.dirty ? 'error' : 'ok'} />
+            </>
+          ) : null}
+          {verification ? <Badge value={verification.status} /> : null}
           <button disabled={action.busy} onClick={() => control('project.start')}>Start</button>
           <button disabled={action.busy} onClick={() => control('project.pause')}>Pause</button>
           <button disabled={action.busy} onClick={() => control('project.resume')}>Resume</button>
@@ -580,120 +753,60 @@ function ProjectPage({ projectId }: { projectId: string }) {
           </button>
         </div>
       </header>
-
-      <section className="panel summary">
-        <div>
-          <div className="muted small">Progress</div>
-          <Progress done={done} total={tasks.length} />
-        </div>
-        <div><div className="muted small">Language</div>{project.language ?? 'unknown'}</div>
-        <div><div className="muted small">Package manager</div>{project.packageManager ?? 'none'}</div>
-        <div>
-          <div className="muted small">Current task</div>
-          {(() => {
-            const task = tasks.find((candidate) => candidate.id === project.currentTaskId);
-            return task ? `${taskLabel(task)} · ${task.status}` : '—';
-          })()}
-        </div>
-        <div>
-          <div className="muted small">Current execution</div>
-          {(() => {
-            const execution = executions.find((candidate) => candidate.id === project.currentExecutionId);
-            const model = snapshot.models.find((candidate) => candidate.id === execution?.modelId);
-            return execution
-              ? `${execution.template} · ${model?.identifier ?? 'model'} · since ${formatTime(execution.startedAt)}`
-              : '—';
-          })()}
-        </div>
-        <div>
-          <div className="muted small">Branch</div>
-          {git.data ? (
-            <>
-              {git.data.branch ?? '(detached)'}{' '}
-              <Badge value={git.data.dirty ? 'error' : 'ok'} />
-              <span className="small muted">
-                {git.data.dirty ? `${git.data.dirtyFiles.length} dirty` : 'clean'}
-              </span>
-            </>
-          ) : '—'}
-        </div>
-        <div>
-          <div className="muted small">Last commit</div>
-          {git.data?.head.shortSha ? (
-            <span title={git.data.head.committedAt ?? ''}>
-              <code>{git.data.head.shortSha}</code> {git.data.head.subject ?? ''}
-            </span>
-          ) : '—'}
-        </div>
-        <div>
-          <div className="muted small">Verification</div>
-          {verification ? (
-            <>
-              <Badge value={verification.status} />{' '}
-              <span className="small muted">{formatTime(verification.endedAt ?? verification.startedAt)}</span>
-            </>
-          ) : <span className="muted small">no run yet</span>}
-        </div>
-        <div><div className="muted small">Last error</div>{project.lastError ?? '—'}</div>
-      </section>
       {action.error ? <div className="error small">{action.error}</div> : null}
+      <Interventions items={projectInterventions} />
 
-      <div className="tabs">
-        {(['queue', 'jobs', 'executions', 'commits', 'verification', 'workflow'] as const).map((value) => (
-          <button
-            key={value}
-            className={`tab ${tab === value ? 'active' : ''}`}
-            onClick={() => setTab(value)}
-          >
-            {value}
-          </button>
-        ))}
+      <div className="lane-grid">
+        <div className="stack lane-main">
+          {executions.length > 0 ? (
+            <label>
+              Viewing execution
+              <select
+                value={selectedExecution?.id ?? ''}
+                onChange={(event) => setSelectedExecutionId(event.target.value)}
+              >
+                {executions.map((execution) => {
+                  const task = tasks.find((candidate) => candidate.id === execution.taskId);
+                  return (
+                    <option key={execution.id} value={execution.id}>
+                      {formatTime(execution.startedAt)} · {task ? taskLabel(task) : execution.template} · {execution.status}
+                    </option>
+                  );
+                })}
+              </select>
+            </label>
+          ) : null}
+          <OutputPanel executionId={selectedExecution?.id} />
+          <QueuePanel project={project} tasks={tasks} candidates={planCandidates} />
+        </div>
+
+        <aside className="stack lane-rail">
+          <Composer project={project} jobs={jobs} planCandidates={planCandidates} />
+          <section className="panel">
+            <h2>This tab</h2>
+            <div className="kv"><span>Progress</span><span>{done}/{tasks.length} tasks done</span></div>
+            <div className="kv"><span>Now</span><span>{currentTask ? taskLabel(currentTask) : '—'}</span></div>
+            <div className="kv"><span>Model</span><span>{currentModel?.identifier ?? '—'}</span></div>
+            <div className="kv">
+              <span>Branch</span>
+              <span>{git.data ? `${git.data.branch ?? '(detached)'} · ${git.data.dirty ? `${git.data.dirtyFiles.length} dirty files` : 'clean'}` : '—'}</span>
+            </div>
+            {git.error ? <div className="kv"><span>Git status error</span><span className="error">{git.error}</span></div> : null}
+            <div className="kv">
+              <span>Last commit</span>
+              <span>{git.data?.head.shortSha ? `${git.data.head.shortSha} ${git.data.head.subject ?? ''}` : '—'}</span>
+            </div>
+            <div className="kv">
+              <span>Tests</span>
+              <span>{verification ? `${verification.status} · ${formatTime(verification.endedAt ?? verification.startedAt)}` : 'no run yet'}</span>
+            </div>
+            {project.lastError ? <div className="kv"><span>Last error</span><span className="error">{project.lastError}</span></div> : null}
+            <div className="kv"><span>Language</span><span>{project.language ?? 'unknown'} · {project.packageManager ?? 'no pkg mgr'}</span></div>
+          </section>
+        </aside>
       </div>
 
-      {tab === 'queue' ? <Queue project={project} tasks={tasks} /> : null}
-      {tab === 'jobs' ? (
-        <PromptJobs
-          project={project}
-          jobs={(snapshot?.maintenanceJobs ?? [])
-            .filter((job) => job.projectId === project.id)}
-          models={snapshot?.models ?? []}
-        />
-      ) : null}
-      {tab === 'executions' ? (
-        <div className="split">
-          <section className="panel">
-            <h2>Executions</h2>
-            {executions.length === 0 ? <div className="empty">No executions yet.</div> : (
-              <table>
-                <thead><tr><th>Started</th><th>Work</th><th>Model</th><th>Status</th><th>Duration</th><th /></tr></thead>
-                <tbody>
-                  {executions.map((execution) => (
-                    <tr key={execution.id}>
-                      <td className="small muted">{formatTime(execution.startedAt)}</td>
-                      <td>{(() => {
-                        const task = tasks.find((candidate) => candidate.id === execution.taskId);
-                        return task ? taskLabel(task) : execution.template;
-                      })()}</td>
-                      <td className="small muted">
-                        {snapshot.models.find((model) => model.id === execution.modelId)?.identifier ?? '—'}
-                      </td>
-                      <td><Badge value={execution.status} /></td>
-                      <td>{execution.durationMs ? `${Math.round(execution.durationMs / 1000)}s` : '—'}</td>
-                      <td>
-                        <button onClick={() => setSelectedExecutionId(execution.id)}>
-                          {execution.id === executionId ? 'Live' : 'Open'}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </section>
-          <OutputPanel executionId={executionId} />
-        </div>
-      ) : null}
-      {tab === 'commits' ? (
+      <div className="split">
         <section className="panel">
           <h2>Commits</h2>
           {commits.error ? <div className="error small">{commits.error}</div> : null}
@@ -714,19 +827,12 @@ function ProjectPage({ projectId }: { projectId: string }) {
             </table>
           ) : <div className="empty">No commits.</div>}
         </section>
-      ) : null}
-      {tab === 'verification' ? (
         <section className="panel">
-          <div className="row" style={{ justifyContent: 'space-between' }}>
-            <h2>Verification</h2>
-            <div className="row">
-              <button
-                disabled={action.busy}
-                onClick={() => control('project.verification.run', { force: true })}
-              >
-                Run now
-              </button>
-            </div>
+          <div className="spread">
+            <h2 style={{ margin: 0 }}>Verification</h2>
+            <button disabled={action.busy} onClick={() => control('project.verification.run', { force: true })}>
+              Run now
+            </button>
           </div>
           {verification ? (
             <div className="stack">
@@ -738,12 +844,11 @@ function ProjectPage({ projectId }: { projectId: string }) {
               </div>
               {verification.summary?.suites.length ? (
                 <table>
-                  <thead><tr><th>Suite</th><th>Type</th><th>Status</th><th>Passed</th><th>Failed</th><th>Skipped</th><th>Time</th></tr></thead>
+                  <thead><tr><th>Suite</th><th>Status</th><th>Passed</th><th>Failed</th><th>Skipped</th><th>Time</th></tr></thead>
                   <tbody>
                     {verification.summary.suites.map((suite) => (
                       <tr key={suite.name}>
                         <td>{suite.name}</td>
-                        <td className="muted small">{suite.type}</td>
                         <td><Badge value={suite.status ?? (suite.failed > 0 ? 'failed' : 'passed')} /></td>
                         <td>{suite.passed}</td>
                         <td>{suite.failed}</td>
@@ -759,13 +864,16 @@ function ProjectPage({ projectId }: { projectId: string }) {
             </div>
           ) : <div className="empty">No verification has run.</div>}
         </section>
-      ) : null}
-      {tab === 'workflow' ? <Settings project={project} /> : null}
+      </div>
 
-      <Interventions items={projectInterventions} />
+      <details className="settings-details">
+        <summary>Workflow settings — prompts, stages, limits</summary>
+        <Settings project={project} />
+      </details>
     </div>
   );
 }
+
 
 const PROMPT_VARIABLE_LIST = [
   'project.name', 'project.repoPath', 'project.maxContinuations',
@@ -774,6 +882,120 @@ const PROMPT_VARIABLE_LIST = [
   'task.feedback', 'git.branch', 'git.status', 'git.recent',
   'maintenance.name', 'maintenance.description', 'maintenance.prompt',
 ];
+
+interface JobFormValues {
+  name: string;
+  description: string;
+  prompt: string;
+  schedule: string;
+  cooldownMinutes: number;
+  requireCommit: boolean;
+  modelId: string;
+}
+
+const EMPTY_JOB: JobFormValues = {
+  name: '',
+  description: '',
+  prompt: '',
+  schedule: 'manual',
+  cooldownMinutes: 1440,
+  requireCommit: true,
+  modelId: '',
+};
+
+function JobEditor({
+  title,
+  initial,
+  models,
+  submitLabel,
+  busy,
+  onSave,
+  onCancel,
+}: {
+  title: string;
+  initial: JobFormValues;
+  models: Model[];
+  submitLabel: string;
+  busy: boolean;
+  onSave: (values: JobFormValues) => void;
+  onCancel: () => void;
+}) {
+  const [values, setValues] = useState(initial);
+  const set = (patch: Partial<JobFormValues>) => setValues((current) => ({ ...current, ...patch }));
+
+  return (
+    <form
+      className="editor form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSave(values);
+      }}
+    >
+      <h3>{title}</h3>
+      <div className="field-grid">
+        <label>
+          Name
+          <input required value={values.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Refactor and clean up" />
+        </label>
+        <label>
+          Schedule
+          <select value={values.schedule} onChange={(e) => set({ schedule: e.target.value })}>
+            <option value="manual">Manual — runs when you click Run</option>
+            <option value="on_idle">When idle — fallback when queue is empty</option>
+          </select>
+        </label>
+        <label>
+          Preferred model
+          <select value={values.modelId} onChange={(e) => set({ modelId: e.target.value })}>
+            <option value="">Auto (queue order)</option>
+            {models.map((model) => (
+              <option key={model.id} value={model.id}>{model.identifier}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <label>
+        Description (optional)
+        <input value={values.description} onChange={(e) => set({ description: e.target.value })} />
+      </label>
+      <label>
+        Prompt
+        <textarea
+          required
+          rows={9}
+          value={values.prompt}
+          onChange={(e) => set({ prompt: e.target.value })}
+          placeholder={'Use {{task.plan}} for the queued plan file, {{project.name}} {{git.branch}} …'}
+        />
+      </label>
+      <div className="row">
+        <label className="row">
+          <input
+            type="checkbox"
+            checked={values.requireCommit}
+            onChange={(e) => set({ requireCommit: e.target.checked })}
+          />
+          Require a commit when files change
+        </label>
+        {values.schedule === 'on_idle' ? (
+          <label className="row">
+            Cooldown (minutes)
+            <input
+              type="number"
+              min={1}
+              value={values.cooldownMinutes}
+              onChange={(e) => set({ cooldownMinutes: Math.max(1, Number(e.target.value) || 1) })}
+            />
+          </label>
+        ) : null}
+      </div>
+      <div className="row">
+        <button type="submit" className="primary" disabled={busy}>{submitLabel}</button>
+        <button type="button" disabled={busy} onClick={onCancel}>Cancel</button>
+      </div>
+    </form>
+  );
+}
 
 function PromptJobs({
   project,
@@ -785,19 +1007,11 @@ function PromptJobs({
   models: Model[];
 }) {
   const action = useAction();
-  const [planPath, setPlanPath] = useState('');
-  const [repeat, setRepeat] = useState(1);
-  const [preview, setPreview] = useState<string>();
-  const [previewUnknown, setPreviewUnknown] = useState<string[]>([]);
+  const [runPlan, setRunPlan] = useState('');
+  const [runRepeat, setRunRepeat] = useState(1);
+  const [creating, setCreating] = useState(false);
   const [editingId, setEditingId] = useState<string>();
-  const [edit, setEdit] = useState({
-    name: '', description: '', prompt: '', schedule: 'manual',
-    cooldownMinutes: 1440, requireCommit: true, modelId: '',
-  });
-  const [form, setForm] = useState({
-    name: '', description: '', prompt: '', schedule: 'manual',
-    cooldownMinutes: 1440, requireCommit: true, modelId: '',
-  });
+  const [preview, setPreview] = useState<{ title: string; text: string; unknown: string[] }>();
 
   const modelName = (job: MaintenanceJob) => {
     const modelId = typeof job.meta.modelId === 'string' ? job.meta.modelId : null;
@@ -807,8 +1021,8 @@ function PromptJobs({
   const runJob = (job: MaintenanceJob) => {
     void action.run(() => call('promptJob.run', {
       id: job.id,
-      ...(planPath.trim() ? { planPath: planPath.trim() } : {}),
-      repeat,
+      ...(runPlan.trim() ? { planPath: runPlan.trim() } : {}),
+      repeat: runRepeat,
     }));
   };
 
@@ -819,214 +1033,210 @@ function PromptJobs({
         template: 'maintenance',
         prompt: job.prompt,
         maintenanceJobId: job.id,
-        ...(planPath.trim() ? { planPath: planPath.trim() } : {}),
+        ...(runPlan.trim() ? { planPath: runPlan.trim() } : {}),
       });
-      setPreview(result.prompt);
-      setPreviewUnknown(result.unknown);
+      setPreview({ title: job.name, text: result.prompt, unknown: result.unknown });
     } catch (failure) {
-      setPreview(`Preview failed: ${failure instanceof Error ? failure.message : String(failure)}`);
-      setPreviewUnknown([]);
+      setPreview({
+        title: job.name,
+        text: `Preview failed: ${failure instanceof Error ? failure.message : String(failure)}`,
+        unknown: [],
+      });
     }
   };
 
-  const startEdit = (job: MaintenanceJob) => {
-    setEditingId(job.id);
-    setEdit({
-      name: job.name,
-      description: job.description ?? '',
-      prompt: job.prompt,
-      schedule: job.schedule,
-      cooldownMinutes: job.cooldownMinutes,
-      requireCommit: job.meta.requireCommit !== false,
-      modelId: typeof job.meta.modelId === 'string' ? job.meta.modelId : '',
-    });
-  };
-
-  const modelOptions = (value: string, onChange: (next: string) => void) => (
-    <select value={value} onChange={(event) => onChange(event.target.value)}>
-      <option value="">auto (queue order)</option>
-      {models.map((model) => (
-        <option key={model.id} value={model.id}>{model.identifier}</option>
-      ))}
-    </select>
-  );
+  const toValues = (job: MaintenanceJob): JobFormValues => ({
+    name: job.name,
+    description: job.description ?? '',
+    prompt: job.prompt,
+    schedule: job.schedule,
+    cooldownMinutes: job.cooldownMinutes,
+    requireCommit: job.meta.requireCommit !== false,
+    modelId: typeof job.meta.modelId === 'string' ? job.meta.modelId : '',
+  });
 
   return (
     <div className="stack">
       <section className="panel">
-        <h2>Prompt jobs</h2>
-        <p className="muted small">
-          Reusable prompts for this repository — the factory equivalent of a terminal tab.
-          Runs join the queue in order, after anything already queued.
-        </p>
-        <div className="queue-add">
-          <input
-            value={planPath}
-            onChange={(event) => setPlanPath(event.target.value)}
-            placeholder="Plan file for runs (optional, e.g. TODO.factory.1.md)"
-          />
-          <input
-            type="number"
-            min={1}
-            max={20}
-            value={repeat}
-            onChange={(event) => setRepeat(Math.max(1, Number(event.target.value) || 1))}
-            title="Repeat count"
-          />
-          {jobs.length === 0 ? (
-            <button
-              disabled={action.busy}
-              onClick={() => void action.run(() => call('promptJob.seed', { id: project.id }))}
-            >
-              Add built-in jobs
+        <div className="spread">
+          <h2 style={{ margin: 0 }}>Prompt jobs</h2>
+          <div className="row">
+            {jobs.length === 0 ? (
+              <button
+                disabled={action.busy}
+                onClick={() => void action.run(() => call('promptJob.seed', { id: project.id }))}
+              >
+                Add built-in jobs
+              </button>
+            ) : null}
+            <button className="primary" onClick={() => { setCreating((value) => !value); setEditingId(undefined); }}>
+              {creating ? 'Close new job' : 'New prompt job'}
             </button>
-          ) : null}
-        </div>
-        {action.error ? <div className="error small">{action.error}</div> : null}
-        {jobs.length === 0 ? (
-          <div className="empty">No prompt jobs yet. Add the built-ins or create one below.</div>
-        ) : (
-          <table>
-            <thead>
-              <tr><th>Job</th><th>Schedule</th><th>Model</th><th>Runs</th><th>Last run</th><th /></tr>
-            </thead>
-            <tbody>
-              {jobs.map((job) => (
-                <tr key={job.id}>
-                  <td>
-                    <div>{job.name} {!job.enabled ? <Badge value="paused" /> : null}</div>
-                    {job.description ? <div className="small muted">{job.description}</div> : null}
-                  </td>
-                  <td className="small">{job.schedule === 'on_idle' ? 'when idle' : 'manual'}</td>
-                  <td className="small">{modelName(job)}</td>
-                  <td>{job.executionCount}</td>
-                  <td className="small muted">{formatTime(job.lastRunAt)}</td>
-                  <td>
-                    <div className="row">
-                      <button disabled={action.busy || !job.enabled} onClick={() => runJob(job)}>
-                        Run{repeat > 1 ? ` ×${repeat}` : ''}
-                      </button>
-                      <button disabled={action.busy} onClick={() => void showPreview(job)}>
-                        Preview
-                      </button>
-                      <button
-                        disabled={action.busy}
-                        onClick={() => editingId === job.id ? setEditingId(undefined) : startEdit(job)}
-                      >
-                        {editingId === job.id ? 'Close' : 'Edit'}
-                      </button>
-                      <button
-                        disabled={action.busy}
-                        onClick={() => void action.run(() => call('promptJob.update', {
-                          id: job.id, enabled: !job.enabled,
-                        }))}
-                      >
-                        {job.enabled ? 'Pause' : 'Enable'}
-                      </button>
-                      <button
-                        disabled={action.busy}
-                        onClick={() => {
-                          if (!confirm(`Delete prompt job ${job.name}?`)) return;
-                          void action.run(() => call('promptJob.delete', { id: job.id }));
-                        }}
-                      >
-                        Delete
-                      </button>
-                    </div>
-                    {editingId === job.id ? (
-                      <div className="stack" style={{ marginTop: 8 }}>
-                        <input value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
-                        <input value={edit.description} placeholder="Description (optional)" onChange={(e) => setEdit({ ...edit, description: e.target.value })} />
-                        <textarea rows={8} value={edit.prompt} onChange={(e) => setEdit({ ...edit, prompt: e.target.value })} />
-                        <div className="row">
-                          <select value={edit.schedule} onChange={(e) => setEdit({ ...edit, schedule: e.target.value })}>
-                            <option value="manual">manual (Run button)</option>
-                            <option value="on_idle">when idle (fallback)</option>
-                          </select>
-                          {modelOptions(edit.modelId, (modelId) => setEdit({ ...edit, modelId }))}
-                          <label className="row">
-                            <input
-                              type="checkbox"
-                              checked={edit.requireCommit}
-                              onChange={(e) => setEdit({ ...edit, requireCommit: e.target.checked })}
-                            /> require commit when files change
-                          </label>
-                        </div>
-                        <div className="row">
-                          <button
-                            disabled={action.busy}
-                            onClick={() => void action.run(() => call('promptJob.update', {
-                              id: job.id, ...edit, modelId: edit.modelId || null,
-                            })).then((ok) => { if (ok) setEditingId(undefined); })}
-                          >
-                            Save job
-                          </button>
-                        </div>
-                      </div>
-                    ) : null}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-        {preview ? (
-          <div style={{ marginTop: 12 }}>
-            <div className="muted small">
-              Prompt preview{previewUnknown.length > 0
-                ? ` — unknown variables (rendered blank): ${previewUnknown.map((name) => `{{${name}}}`).join(', ')}`
-                : ''}
-            </div>
-            <pre className="output">{preview}</pre>
           </div>
-        ) : null}
-      </section>
-      <form
-        className="panel form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void action.run(() => call('promptJob.create', {
-            projectId: project.id,
-            ...form,
-            description: form.description || undefined,
-            modelId: form.modelId || null,
-          })).then((ok) => {
-            if (ok) setForm({
-              name: '', description: '', prompt: '', schedule: 'manual',
-              cooldownMinutes: 1440, requireCommit: true, modelId: '',
-            });
-          });
-        }}
-      >
-        <h2>New prompt job</h2>
-        <label>
-          Name
-          <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-        </label>
-        <label>
-          Description (optional)
-          <input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-        </label>
-        <label>
-          Prompt — use {'{{task.plan}}'} for the queued plan file, {'{{project.name}}'}, {'{{git.branch}}'}
-          <textarea required rows={8} value={form.prompt} onChange={(e) => setForm({ ...form, prompt: e.target.value })} />
-        </label>
-        <div className="row">
-          <select value={form.schedule} onChange={(e) => setForm({ ...form, schedule: e.target.value })}>
-            <option value="manual">manual (Run button)</option>
-            <option value="on_idle">when idle (fallback)</option>
-          </select>
-          {modelOptions(form.modelId, (modelId) => setForm({ ...form, modelId }))}
-          <label className="row">
+        </div>
+        <p className="muted small">
+          A prompt job is a terminal tab, saved: name it once, then Run it any time.
+          Runs join this project’s queue in order.
+        </p>
+        <div className="run-bar">
+          <label>
+            Plan file for runs (optional)
             <input
-              type="checkbox"
-              checked={form.requireCommit}
-              onChange={(e) => setForm({ ...form, requireCommit: e.target.checked })}
-            /> require commit when files change
+              value={runPlan}
+              onChange={(e) => setRunPlan(e.target.value)}
+              placeholder="TODO.factory.1.md"
+            />
+          </label>
+          <label>
+            Repeat
+            <input
+              type="number"
+              min={1}
+              max={20}
+              value={runRepeat}
+              onChange={(e) => setRunRepeat(Math.min(20, Math.max(1, Number(e.target.value) || 1)))}
+            />
           </label>
         </div>
-        <button type="submit" disabled={action.busy}>Create job</button>
-      </form>
+        {action.error ? <div className="error small">{action.error}</div> : null}
+      </section>
+
+      {creating ? (
+        <JobEditor
+          key="new"
+          title="New prompt job"
+          initial={EMPTY_JOB}
+          models={models}
+          submitLabel="Create job"
+          busy={action.busy}
+          onCancel={() => setCreating(false)}
+          onSave={(values) => {
+            void action.run(() => call('promptJob.create', {
+              projectId: project.id,
+              ...values,
+              description: values.description || undefined,
+              modelId: values.modelId || null,
+            })).then((ok) => { if (ok) setCreating(false); });
+          }}
+        />
+      ) : null}
+
+      {jobs.length === 0 && !creating ? (
+        <div className="empty panel">No prompt jobs yet. Add the built-ins or create your own.</div>
+      ) : (
+        jobs.map((job) => (
+          <article className="panel job-card" key={job.id}>
+            <div className="spread">
+              <div className="row">
+                <h3>{job.name}</h3>
+                <Badge value={job.enabled ? (job.schedule === 'on_idle' ? 'when idle' : 'manual') : 'paused'} />
+                {!job.enabled ? <Badge value="error" /> : null}
+              </div>
+              <span className="small muted">{modelName(job)}</span>
+            </div>
+            {job.description ? <p className="muted small">{job.description}</p> : null}
+            <p className="small muted">
+              {job.executionCount} run{job.executionCount === 1 ? '' : 's'}
+              {job.lastRunAt ? ` · last ${formatTime(job.lastRunAt)}` : ' · never run'}
+              {' · '}{job.meta.requireCommit === false ? 'commit optional' : 'commit required if files change'}
+            </p>
+            {editingId === job.id ? (
+              <JobEditor
+                key={job.id}
+                title={`Edit ${job.name}`}
+                initial={toValues(job)}
+                models={models}
+                submitLabel="Save job"
+                busy={action.busy}
+                onCancel={() => setEditingId(undefined)}
+                onSave={(values) => {
+                  void action.run(() => call('promptJob.update', {
+                    id: job.id, ...values, modelId: values.modelId || null,
+                  })).then((ok) => { if (ok) setEditingId(undefined); });
+                }}
+              />
+            ) : (
+              <div className="row">
+                <button className="primary" disabled={action.busy || !job.enabled} onClick={() => runJob(job)}>
+                  Run{runRepeat > 1 ? ` ×${runRepeat}` : ''}
+                </button>
+                <button disabled={action.busy} onClick={() => void showPreview(job)}>Preview</button>
+                <button disabled={action.busy} onClick={() => { setEditingId(job.id); setCreating(false); }}>Edit</button>
+                <button
+                  disabled={action.busy}
+                  onClick={() => void action.run(() => call('promptJob.update', { id: job.id, enabled: !job.enabled }))}
+                >
+                  {job.enabled ? 'Pause' : 'Enable'}
+                </button>
+                <button
+                  className="danger"
+                  disabled={action.busy}
+                  onClick={() => {
+                    if (!confirm(`Delete prompt job ${job.name}?`)) return;
+                    void action.run(() => call('promptJob.delete', { id: job.id }));
+                  }}
+                >
+                  Delete
+                </button>
+              </div>
+            )}
+          </article>
+        ))
+      )}
+
+      {preview ? (
+        <section className="panel">
+          <div className="spread">
+            <h2 style={{ margin: 0 }}>Preview — {preview.title}</h2>
+            <button onClick={() => setPreview(undefined)}>Close</button>
+          </div>
+          {preview.unknown.length > 0 ? (
+            <p className="error small">
+              Unknown variables render blank: {preview.unknown.map((name) => `{{${name}}}`).join(', ')}
+            </p>
+          ) : null}
+          <pre className="output">{preview.text}</pre>
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
+
+function PromptsPage({ snapshot }: { snapshot: Snapshot }) {
+  const [projectId, setProjectId] = useState('');
+  const project = snapshot.projects.find((candidate) => candidate.id === projectId)
+    ?? snapshot.projects[0];
+
+  if (snapshot.projects.length === 0) {
+    return <div className="empty">No projects yet. Register one from the Overview flow first.</div>;
+  }
+  if (!project) return <div className="empty">No project selected.</div>;
+
+  return (
+    <div className="stack">
+      <header className="page-head">
+        <div>
+          <h1>Prompt library</h1>
+          <p className="muted small">
+            Saved prompts per project — the factory equivalent of your pasted terminal prompts.
+            Run them from a project lane’s composer, or queue them right here.
+          </p>
+        </div>
+        <label>
+          Project
+          <select value={project.id} onChange={(event) => setProjectId(event.target.value)}>
+            {snapshot.projects.map((candidate) => (
+              <option key={candidate.id} value={candidate.id}>{candidate.name}</option>
+            ))}
+          </select>
+        </label>
+      </header>
+      <PromptJobs
+        project={project}
+        jobs={snapshot.maintenanceJobs.filter((job) => job.projectId === project.id)}
+        models={snapshot.models}
+      />
     </div>
   );
 }
@@ -1066,18 +1276,18 @@ function Settings({ project }: { project: Project }) {
   const promptFields = [
     {
       key: 'continuationPrompt', template: 'continue',
-      label: '1 · Work prompt (plan files)', rows: 10,
-      hint: 'Runs in the repository against the queued plan file. Empty uses the built-in.',
+      label: 'Work prompt — plan files',
+      hint: 'Runs against the queued plan file. Empty = built-in.',
     },
     {
       key: 'reviewPrompt', template: 'review',
-      label: '2 · Review prompt (optional stage)', rows: 6,
-      hint: 'Runs after work completes, only when Review is enabled below. Empty uses the built-in.',
+      label: 'Review prompt',
+      hint: 'Runs only when Review is enabled below. Empty = built-in.',
     },
     {
       key: 'maintenancePrompt', template: 'maintenance',
-      label: 'Prompt-job wrapper', rows: 6,
-      hint: 'Wraps each Prompt job on the Jobs tab. Most people leave this built-in. Empty uses the built-in.',
+      label: 'Prompt-job wrapper',
+      hint: 'Wraps every Prompt job. Most people leave this built-in. Empty = built-in.',
     },
   ] as const;
 
@@ -1099,7 +1309,7 @@ function Settings({ project }: { project: Project }) {
   return (
     <div className="stack">
       <form
-        className="panel form"
+        className="form"
         onSubmit={(event) => {
           event.preventDefault();
           void action.run(() => call('project.update', {
@@ -1108,158 +1318,171 @@ function Settings({ project }: { project: Project }) {
           }));
         }}
       >
-      <h2>Workflow</h2>
-      <p className="muted small">
-        Stage order: Work → Review (if enabled) → Verification (if enabled) → Commit check → Next
-        in queue. Empty prompt fields use the built-in prompt; promoting a built-in into a field
-        makes it editable per project.
-      </p>
-      {promptFields.map((field) => (
-        <div key={field.key} className="stack">
-          <label>
-            {field.label}
-            <textarea
-              rows={field.rows}
-              value={form[field.key]}
-              placeholder="Empty uses the built-in prompt."
-              onFocus={() => setActiveField(field.key)}
-              onChange={(event) => setForm({ ...form, [field.key]: event.target.value })}
-            />
-          </label>
-          <span className="muted small">{field.hint}</span>
-          <div className="row">
-            <button
-              type="button"
-              disabled={!defaults.data}
-              onClick={() => setForm({
-                ...form, [field.key]: defaults.data?.[field.template] ?? form[field.key],
-              })}
-            >
-              Load built-in
-            </button>
-            <button
-              type="button"
-              onClick={() => setForm({ ...form, [field.key]: '' })}
-            >
-              Clear (use built-in)
-            </button>
-            <button
-              type="button"
-              onClick={() => void showPreview(field.template, form[field.key])}
-            >
-              Preview
-            </button>
-          </div>
-        </div>
-      ))}
-      <div>
-        <div className="muted small">Click to insert into the focused prompt:</div>
-        <div className="row">
-          {PROMPT_VARIABLE_LIST.map((variable) => (
-            <button
-              key={variable}
-              type="button"
-              className="small"
-              onClick={() => setForm({
-                ...form,
-                [activeField]: `${form[activeField]} {{{{${variable}}}}}`,
-              })}
-            >
-              {`{{${variable}}}`}
-            </button>
+        <section className="panel form">
+          <h2>Prompts</h2>
+          <p className="muted small">
+            Stage order: Work → Review → Verification → Commit check → Next in queue.
+          </p>
+          {promptFields.map((field) => (
+            <div className="stack" key={field.key} style={{ gap: 6 }}>
+              <label>
+                {field.label}
+                <textarea
+                  rows={field.key === 'continuationPrompt' ? 8 : 5}
+                  value={form[field.key]}
+                  placeholder="Empty = built-in prompt."
+                  onFocus={() => setActiveField(field.key)}
+                  onChange={(event) => setForm({ ...form, [field.key]: event.target.value })}
+                />
+              </label>
+              <div className="row spread">
+                <span className="muted small">{field.hint}</span>
+                <span className="row">
+                  <button
+                    type="button"
+                    disabled={!defaults.data}
+                    onClick={() => setForm({
+                      ...form, [field.key]: defaults.data?.[field.template] ?? form[field.key],
+                    })}
+                  >
+                    Load built-in
+                  </button>
+                  <button type="button" onClick={() => setForm({ ...form, [field.key]: '' })}>
+                    Clear
+                  </button>
+                  <button type="button" onClick={() => void showPreview(field.template, form[field.key])}>
+                    Preview
+                  </button>
+                </span>
+              </div>
+            </div>
           ))}
-        </div>
-      </div>
-      {preview ? (
-        <div>
-          <div className="muted small">
-            Preview (example task){previewUnknown.length > 0
-              ? ` — unknown variables (rendered blank): ${previewUnknown.map((name) => `{{${name}}}`).join(', ')}`
-              : ''}
+          <details>
+            <summary className="small muted">Insert a variable into the focused prompt</summary>
+            <div className="row" style={{ marginTop: 8 }}>
+              {PROMPT_VARIABLE_LIST.map((variable) => (
+                <button
+                  key={variable}
+                  type="button"
+                  className="small"
+                  onClick={() => setForm({
+                    ...form,
+                    [activeField]: `${form[activeField]} {{{{${variable}}}}}`,
+                  })}
+                >
+                  {`{{${variable}}}`}
+                </button>
+              ))}
+            </div>
+          </details>
+          {preview ? (
+            <div>
+              <div className="muted small">
+                Preview (example task){previewUnknown.length > 0
+                  ? ` — unknown variables render blank: ${previewUnknown.map((name) => `{{${name}}}`).join(', ')}`
+                  : ''}
+              </div>
+              <pre className="output">{preview}</pre>
+            </div>
+          ) : null}
+        </section>
+
+        <section className="panel form">
+          <h2>Stages</h2>
+          <div className="field-grid">
+            <label>
+              Review
+              <select
+                value={form.reviewPolicy}
+                onChange={(event) => setForm({
+                  ...form,
+                  reviewPolicy: event.target.value as typeof form.reviewPolicy,
+                })}
+              >
+                <option value="disabled">Off</option>
+                <option value="always">On — after every completed task</option>
+              </select>
+            </label>
+            <label>
+              Verification
+              <select
+                value={form.verificationPolicy}
+                onChange={(event) => setForm({
+                  ...form,
+                  verificationPolicy: event.target.value as typeof form.verificationPolicy,
+                })}
+              >
+                <option value="none">Off</option>
+                <option value="advisory">Advisory — warn, still commit</option>
+                <option value="required">Required — block on failure</option>
+              </select>
+            </label>
+            <label>
+              Commit policy
+              <select
+                value={form.gitPolicy}
+                onChange={(event) => setForm({
+                  ...form,
+                  gitPolicy: event.target.value as typeof form.gitPolicy,
+                })}
+              >
+                <option value="opencode_managed">Agent commits (factory checks)</option>
+                <option value="factory_managed">Factory commits leftovers</option>
+                <option value="human_approval">Ask me before completing</option>
+              </select>
+            </label>
           </div>
-          <pre className="output">{preview}</pre>
+        </section>
+
+        <section className="panel form">
+          <h2>Limits</h2>
+          <div className="field-grid">
+            <label>
+              Max continuations per task
+              <input
+                type="number"
+                min={1}
+                value={form.maxContinuations}
+                onChange={(event) => setForm({
+                  ...form,
+                  maxContinuations: Number(event.target.value),
+                })}
+              />
+            </label>
+            <label>
+              Max reviews per task
+              <input
+                type="number"
+                min={0}
+                value={form.maxReviews}
+                onChange={(event) => setForm({
+                  ...form,
+                  maxReviews: Number(event.target.value),
+                })}
+              />
+            </label>
+            <label>
+              Max execution failures
+              <input
+                type="number"
+                min={1}
+                value={form.maxExecutionFailures}
+                onChange={(event) => setForm({
+                  ...form,
+                  maxExecutionFailures: Number(event.target.value),
+                })}
+              />
+            </label>
+          </div>
+          <p className="muted small">Retry on a blocked task resets these counters.</p>
+        </section>
+
+        <div className="save-bar">
+          {action.error ? <span className="error small">{action.error}</span> : null}
+          <button type="submit" className="primary" disabled={action.busy}>Save workflow</button>
         </div>
-      ) : null}
-      <label>
-        2 · Review stage
-        <select
-          value={form.reviewPolicy}
-          onChange={(event) => setForm({
-            ...form,
-            reviewPolicy: event.target.value as typeof form.reviewPolicy,
-          })}
-        >
-          <option value="disabled">disabled</option>
-          <option value="always">always</option>
-        </select>
-      </label>
-      <label>
-        3 · Verification stage
-        <select
-          value={form.verificationPolicy}
-          onChange={(event) => setForm({
-            ...form,
-            verificationPolicy: event.target.value as typeof form.verificationPolicy,
-          })}
-        >
-          <option value="none">none</option>
-          <option value="advisory">advisory</option>
-          <option value="required">required</option>
-        </select>
-      </label>
-      <label>
-        4 · Commit policy
-        <select
-          value={form.gitPolicy}
-          onChange={(event) => setForm({
-            ...form,
-            gitPolicy: event.target.value as typeof form.gitPolicy,
-          })}
-        >
-          <option value="opencode_managed">opencode_managed</option>
-          <option value="factory_managed">factory_managed</option>
-          <option value="human_approval">human_approval</option>
-        </select>
-      </label>
-      <label>
-        Max continuations
-        <input
-          type="number"
-          min={1}
-          value={form.maxContinuations}
-          onChange={(event) => setForm({
-            ...form,
-            maxContinuations: Number(event.target.value),
-          })}
-        />
-      </label>
-      <label>
-        Max reviews
-        <input
-          type="number"
-          min={0}
-          value={form.maxReviews}
-          onChange={(event) => setForm({
-            ...form,
-            maxReviews: Number(event.target.value),
-          })}
-        />
-      </label>
-      <label>
-        Max execution failures
-        <input
-          type="number"
-          min={1}
-          value={form.maxExecutionFailures}
-          onChange={(event) => setForm({
-            ...form,
-            maxExecutionFailures: Number(event.target.value),
-          })}
-        />
-      </label>
-      {action.error ? <div className="error small">{action.error}</div> : null}
-      <button type="submit" disabled={action.busy}>Save workflow</button>
       </form>
+
       <section className="panel">
         <h2>Unregister</h2>
         <p className="muted small">
@@ -1283,6 +1506,7 @@ function Settings({ project }: { project: Project }) {
     </div>
   );
 }
+
 
 function ProvidersPanel({
   providers,
@@ -1731,6 +1955,8 @@ export function App() {
     page = <Loading />;
   } else if (projectMatch?.[1]) {
     page = <ProjectPage projectId={decodeURIComponent(projectMatch[1])} />;
+  } else if (route === '/prompts') {
+    page = <PromptsPage snapshot={snapshot} />;
   } else if (route === '/activity') {
     page = <ActivityPage />;
   } else if (route === '/models') {

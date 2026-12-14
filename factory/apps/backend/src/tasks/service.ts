@@ -23,6 +23,14 @@ const patchTaskSchema = z.object({
   queuePosition: z.number().int().nonnegative().optional(),
 });
 
+const createPromptTaskSchema = z.object({
+  prompt: z.string().min(1).max(100_000),
+  planPath: z.string().min(1).max(500).optional(),
+  name: z.string().min(1).max(120).optional(),
+  requireCommit: z.boolean().default(true),
+  repeat: z.number().int().min(1).max(20).default(1),
+});
+
 function loadTask(id: string) {
   const task = db.select().from(t.tasks).where(eq(t.tasks.id, id)).get();
   if (!task) throw new AppError(404, 'task not found', 'not_found');
@@ -70,6 +78,46 @@ export function createTask(projectId: string, value: unknown) {
   }).run();
   wakeAfterProjectChange(projectId);
   return loadTask(id);
+}
+
+export function createPromptTask(projectId: string, value: unknown) {
+  const input = parse(createPromptTaskSchema, value);
+  const project = db.select({ id: t.projects.id }).from(t.projects)
+    .where(eq(t.projects.id, projectId))
+    .get();
+  if (!project) throw new AppError(404, 'project not found', 'not_found');
+
+  const name = input.name?.trim() || 'One-off prompt';
+  const created: ReturnType<typeof loadTask>[] = [];
+  db.transaction((tx) => {
+    const row = tx.select({ max: sql<number>`coalesce(max(${t.tasks.queuePosition}), -1)` })
+      .from(t.tasks)
+      .where(eq(t.tasks.projectId, projectId))
+      .get();
+    let position = Number(row?.max ?? -1);
+    const repeat = input.repeat ?? 1;
+    for (let index = 0; index < repeat; index += 1) {
+      position += 1;
+      const id = ulid();
+      tx.insert(t.tasks).values({
+        id,
+        projectId,
+        kind: 'maintenance',
+        path: input.planPath?.trim() || name,
+        queuePosition: position,
+        status: 'pending',
+        meta: {
+          promptJobName: name,
+          promptOverride: input.prompt,
+          requireCommit: input.requireCommit,
+        },
+      }).run();
+      const task = tx.select().from(t.tasks).where(eq(t.tasks.id, id)).get();
+      if (task) created.push(task);
+    }
+  });
+  wakeAfterProjectChange(projectId);
+  return created;
 }
 
 export function createTasks(projectId: string, value: unknown) {
