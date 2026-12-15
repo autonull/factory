@@ -13,7 +13,7 @@ await rig(
   { prefix: 'factory-glance2-', bin: 'hang', extraEnv: { FACTORY_MODEL_CONCURRENCY: '1' } },
   async ({ scratch, boot, check, newPage, gotoHash }) => {
     const { call, snapshot, poll } = boot;
-    const mkRepo = (name) => makeRepo(scratch, name, { email: 'glance2@factory.test' }).repo;
+    const mkRepo = (name) => makeRepo(scratch, name, { email: 'glance2@factory.test' });
     const repoBlocked = mkRepo('repo-blocked');
     const repoA = mkRepo('repo-a');
     const repoB = mkRepo('repo-b');

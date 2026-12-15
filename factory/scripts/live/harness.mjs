@@ -62,7 +62,7 @@ export function makeRepo(scratch, name, { dirtyCount = 0, email = 'live@factory.
   for (let i = 1; i <= dirtyCount; i += 1) {
     writeFileSync(join(repo, `dirty-${String(i).padStart(2, '0')}.txt`), `dirty ${i}\n`);
   }
-  return { repo, git };
+  return repo;
 }
 
 // Scripted opencode stand-ins. `hang` never emits and never exits (silent
@@ -91,7 +91,7 @@ function freePort() {
 
 // Boot a disposable server and connect a WS method caller to it.
 // Returns { port, call, snapshot, poll, stop, close, logTail }.
-async function bootServer({ scratch, bin, models = 'toy/toy-model', startPaused = true, extraEnv = {} }) {
+async function bootServer({ scratch, bin, extraEnv = {} }) {
   const port = await freePort();
   const env = {
     ...process.env,
@@ -100,58 +100,84 @@ async function bootServer({ scratch, bin, models = 'toy/toy-model', startPaused 
     PORT: String(port),
     HOST: '127.0.0.1',
     FACTORY_TOKEN: '',
-    START_PAUSED: startPaused ? 'true' : 'false',
+    START_PAUSED: 'true',
     DISABLE_PORTFOLIO_SYNC: 'true',
     OPENCODE_BIN: bin,
-    FACTORY_MODELS: models,
+    FACTORY_MODELS: 'toy/toy-model',
     ...extraEnv,
   };
   const server = spawn('pnpm', ['exec', 'tsx', join(ROOT, 'apps/backend/src/main.ts')], {
-    cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true,
   });
   let serverLog = '';
   server.stdout?.on('data', (d) => { serverLog += d; });
   server.stderr?.on('data', (d) => { serverLog += d; });
+  // Group signals (detached spawn): SIGINT to the pnpm wrapper alone
+  // can orphan the tsx child; escalate to a group SIGKILL and await
+  // the actual exit, mirroring scripts/harness.ts stop().
+  const killGroup = (signal) => {
+    try { if (server.pid) process.kill(-server.pid, signal); else server.kill(signal); }
+    catch { server.kill(signal); }
+  };
+  const waitExit = (ms) => Promise.race([
+    new Promise((r) => server.once('exit', r)),
+    new Promise((r) => setTimeout(r, ms)),
+  ]);
   const stop = async () => {
-    server.kill('SIGINT');
-    await Promise.race([
-      new Promise((r) => server.once('exit', r)),
-      new Promise((r) => setTimeout(() => { server.kill('SIGKILL'); r(); }, 10_000)),
-    ]);
+    if (server.exitCode !== null) return;
+    killGroup('SIGINT');
+    await waitExit(10_000);
+    if (server.exitCode !== null) return;
+    killGroup('SIGKILL');
+    await waitExit(5_000);
   };
   const logTail = (n = 2500) => serverLog.slice(-n);
 
   try {
     for (let i = 0; i < 60; i++) {
-      try { const r = await fetch(`http://127.0.0.1:${port}/`); if (r.status === 200) break; } catch { /* */ }
+      try {
+        const r = await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(2_000) });
+        if (r.status === 200) break;
+      } catch { /* not up yet */ }
       await new Promise((r) => setTimeout(r, 500));
     }
     const socket = new WebSocket(`ws://127.0.0.1:${port}/ws`);
     await new Promise((ready, reject) => { socket.once('open', ready); socket.once('error', reject); });
     const waiters = new Map();
-    const responses = new Map();
+    let resolveHello;
     let seq = 0;
     socket.on('message', (raw) => {
       const m = JSON.parse(raw.toString());
       if (m.kind === 'ping') { socket.send(JSON.stringify({ kind: 'pong', ts: m.ts })); return; }
+      if (m.kind === 'hello') { resolveHello?.(); return; }
       if (m.kind === 'response' && m.id) {
         const w = waiters.get(m.id);
-        if (w) { waiters.delete(m.id); w(m); } else responses.set(m.id, m);
+        if (w) { waiters.delete(m.id); w(m); }
+        // No waiter: a timed-out call's late response — drop it (ids
+        // are monotonic, waiters register before send, no cache needed).
       }
     });
     const call = async (method, params = {}) => {
       const id = `r${seq += 1}`;
-      const pending = responses.get(id) ?? new Promise((res) => waiters.set(id, res));
+      const pending = new Promise((res) => waiters.set(id, res));
       socket.send(JSON.stringify({ kind: 'request', id, method, params }));
       const r = await Promise.race([
         pending,
-        new Promise((_, rej) => setTimeout(() => rej(new Error(`${method} timeout`)), 15_000)),
+        new Promise((_, rej) => setTimeout(() => {
+          waiters.delete(id);
+          rej(new Error(`${method} timeout`));
+        }, 15_000).unref()),
       ]);
       if (!r.ok) throw new Error(`${method}: ${r.error?.message ?? 'failed'}`);
       return r.result;
     };
+    // Wait for the server's hello reply instead of a fixed sleep.
+    const helloSeen = new Promise((ready) => { resolveHello = ready; });
     socket.send(JSON.stringify({ kind: 'hello', lastSeq: 0 }));
-    await new Promise((r) => setTimeout(r, 300));
+    await Promise.race([
+      helloSeen,
+      new Promise((_, rej) => setTimeout(() => rej(new Error('WS hello not answered within 15s')), 15_000).unref()),
+    ]);
     const snapshot = () => call('snapshot.get');
     const poll = async (label, fn, ms = 60_000) => {
       const t0 = Date.now();
@@ -175,38 +201,39 @@ async function bootServer({ scratch, bin, models = 'toy/toy-model', startPaused 
 // pageErrors })`. Any throw prints the server log tail and counts as a
 // failed check; browser/server always close; exits 0/1 by check results.
 // `newPage(tag?)` records pageerrors, prefixed with `tag:` when given.
-export async function rig({ prefix, bin = 'toy', models, startPaused, extraEnv } = {}, body) {
+export async function rig({ prefix, bin = 'toy', extraEnv } = {}, body) {
   const { check, results, finish } = makeChecker();
   const scratch = mkScratch(prefix ?? 'factory-live-');
   const boot = await bootServer({
     scratch,
     bin: bin === 'hang' ? hangBin(scratch) : toyBin(scratch),
-    models, startPaused, extraEnv,
-  });
-  const browser = await chromium.launch({
-    executablePath: CHROMIUM,
-    args: ['--no-sandbox', '--disable-dev-shm-usage'],
+    extraEnv,
   });
   const pageErrors = [];
-  const newPage = async (tag) => {
-    const page = await browser.newPage();
-    page.on('pageerror', (e) => pageErrors.push(
-      `${tag ? `${tag}: ` : ''}${String(e).slice(0, 200)}`,
-    ));
-    return page;
-  };
-  const gotoHash = (page, hash) =>
-    page.goto(`http://127.0.0.1:${boot.port}/#${hash}`, { waitUntil: 'domcontentloaded' });
-  const waitText = (page, text, timeout = 20_000) =>
-    page.waitForFunction((t) => document.body.innerText.includes(t), text, { timeout });
+  let browser;
   try {
+    browser = await chromium.launch({
+      executablePath: CHROMIUM,
+      args: ['--no-sandbox', '--disable-dev-shm-usage'],
+    });
+    const newPage = async (tag) => {
+      const page = await browser.newPage();
+      page.on('pageerror', (e) => pageErrors.push(
+        `${tag ? `${tag}: ` : ''}${String(e).slice(0, 200)}`,
+      ));
+      return page;
+    };
+    const gotoHash = (page, hash) =>
+      page.goto(`http://127.0.0.1:${boot.port}/#${hash}`, { waitUntil: 'domcontentloaded' });
+    const waitText = (page, text, timeout = 20_000) =>
+      page.waitForFunction((t) => document.body.innerText.includes(t), text, { timeout });
     await body({ scratch, boot, check, newPage, gotoHash, waitText });
   } catch (e) {
     console.log('ERROR', e?.stack ?? e);
     console.log('SERVER LOG TAIL\n', boot.logTail());
     results.push({ name: 'script completed', ok: false, detail: String(e?.message ?? e) });
   } finally {
-    await browser.close().catch(() => {});
+    await browser?.close().catch(() => {});
     boot.close();
     await boot.stop();
   }

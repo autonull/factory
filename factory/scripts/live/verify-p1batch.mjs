@@ -8,8 +8,8 @@ import { rig, makeRepo, TOY_CFG } from './harness.mjs';
 
 await rig({ prefix: 'factory-p1batch-', bin: 'toy' }, async ({ scratch, boot, check, newPage, gotoHash, waitText }) => {
   const { call } = boot;
-  const repo1 = makeRepo(scratch, 'repo-one').repo;
-  const repo2 = makeRepo(scratch, 'repo-two', { dirtyCount: 12 }).repo;
+  const repo1 = makeRepo(scratch, 'repo-one');
+  const repo2 = makeRepo(scratch, 'repo-two', { dirtyCount: 12 });
   const p1 = await call('project.register', { repoPath: repo1, config: TOY_CFG });
   const p2 = await call('project.register', { repoPath: repo2, config: TOY_CFG });
   // System stays START_PAUSED until the p2 dispatch below.
@@ -32,12 +32,12 @@ await rig({ prefix: 'factory-p1batch-', bin: 'toy' }, async ({ scratch, boot, ch
     null, { timeout: 20000 },
   );
   check('P1-1 paused-system notice is info (role=status)', true);
-  // Wait for the toy summarize run to finish so later steps start clean.
-  await page.waitForFunction(
-    () => document.body.innerText.includes('Status summary'),
-    null, { timeout: 20000 },
-  ).catch(() => {});
-  await new Promise((r) => setTimeout(r, 2000));
+  // Wait for the toy summarize run to finish so later steps start clean:
+  // poll server state (a swallowed DOM wait + fixed sleep hid failures).
+  await boot.poll('quick-prompt execution to complete', async () => {
+    const snap = await boot.snapshot();
+    return snap.executions.some((e) => e.projectId === p1.id && e.status === 'completed') ? true : null;
+  }, 30_000);
 
   // P1-5 + P1-1 (blocked branch): dirty repo blocks at prepare.
   await call('task.create', { projectId: p2.id, path: 'TODO.md' });

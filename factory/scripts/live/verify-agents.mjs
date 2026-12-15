@@ -7,7 +7,7 @@ import { rig, makeRepo, TOY_CFG } from './harness.mjs';
 
 await rig({ prefix: 'factory-agents-' }, async ({ scratch, boot, check, newPage, gotoHash, waitText }) => {
   const { call, poll } = boot;
-  const repo = makeRepo(scratch, 'repo-one', { email: 'agents@factory.test' }).repo;
+  const repo = makeRepo(scratch, 'repo-one', { email: 'agents@factory.test' });
   const p1 = await call('project.register', {
     repoPath: repo,
     config: { ...TOY_CFG, agent: 'crunch', stageAgents: { review: 'plan' } },

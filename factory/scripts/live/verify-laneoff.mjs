@@ -8,7 +8,7 @@ import { rig, makeRepo, TOY_CFG } from './harness.mjs';
 
 await rig({ prefix: 'factory-laneoff-', bin: 'hang' }, async ({ scratch, boot, check, newPage, gotoHash, waitText }) => {
   const { call } = boot;
-  const repo = makeRepo(scratch, 'repo-one', { email: 'laneoff@factory.test' }).repo;
+  const repo = makeRepo(scratch, 'repo-one', { email: 'laneoff@factory.test' });
   const p1 = await call('project.register', { repoPath: repo, config: TOY_CFG });
   await call('system.resume');
   await call('project.setEnabled', { id: p1.id, enabled: false });

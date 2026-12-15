@@ -9,7 +9,7 @@ import { rig, makeRepo, TOY_CFG } from './harness.mjs';
 
 await rig({ prefix: 'factory-stale-', bin: 'hang' }, async ({ scratch, boot, check, newPage, gotoHash, waitText }) => {
   const { call } = boot;
-  const mkRepo = (name) => makeRepo(scratch, name, { email: 'stale@factory.test' }).repo;
+  const mkRepo = (name) => makeRepo(scratch, name, { email: 'stale@factory.test' });
   const p1 = await call('project.register', { repoPath: mkRepo('repo-one'), config: TOY_CFG });
   await call('system.resume'); // banner starts absent; START_PAUSED=true boots paused
 
