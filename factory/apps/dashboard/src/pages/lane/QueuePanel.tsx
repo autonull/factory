@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { ACTIVE_TASK_STATUSES, type Project, type Task } from '@factory/shared';
 import { useAction, useArmed } from '../../hooks';
 import { call } from '../../realtime';
-import { ArmedButton, Badge, ErrorNote, taskLabel } from '../../lib';
+import { ArmedButton, Badge, ErrorNote, MoveButtons, taskLabel } from '../../lib';
 
 export function QueuePanel({
   project,
@@ -117,8 +117,13 @@ export function QueuePanel({
         <div className="row queue-actions">
           {isPending ? (
             <>
-              <button disabled={action.busy || index <= 0} title="Move up" aria-label={`Move ${taskLabel(task)} up`} onClick={() => reorder(task.id, index - 1)}>↑</button>
-              <button disabled={action.busy || index < 0 || index >= pending.length - 1} title="Move down" aria-label={`Move ${taskLabel(task)} down`} onClick={() => reorder(task.id, index + 1)}>↓</button>
+              <MoveButtons
+                label={taskLabel(task)}
+                busy={action.busy}
+                upDisabled={index <= 0}
+                downDisabled={index < 0 || index >= pending.length - 1}
+                onMove={(delta) => reorder(task.id, index + delta)}
+              />
             </>
           ) : null}
           {['blocked', 'failed', 'skipped'].includes(task.status) ? (

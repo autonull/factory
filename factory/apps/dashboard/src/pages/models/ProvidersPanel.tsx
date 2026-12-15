@@ -72,6 +72,7 @@ export function ProvidersPanel({
                   <td>
                     <input
                       key={provider.name}
+                      aria-label="Provider name"
                       defaultValue={provider.name}
                       title="Saved when the field loses focus"
                       onBlur={blurText(provider.name, (name) => update(provider.id, { name }))}
@@ -80,6 +81,7 @@ export function ProvidersPanel({
                   <td className="small muted">{provider.connection}</td>
                   <td>
                     <select
+                      aria-label="Provider type"
                       value={provider.type}
                       onChange={(event) => update(provider.id, {
                         type: event.target.value as Provider['type'],
@@ -91,6 +93,7 @@ export function ProvidersPanel({
                   <td>
                     <input
                       key={provider.maxConcurrency}
+                      aria-label={`Slots for ${provider.name}`}
                       type="number"
                       min={1}
                       title="Saved when the field loses focus"

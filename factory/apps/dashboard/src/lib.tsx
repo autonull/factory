@@ -108,6 +108,22 @@ export function ArmedButton({
   );
 }
 /** Inline error line (`role=alert`), rendered only when `when` is truthy. */
+/** ↑/↓ reorder pair with per-item aria labels (icon-only buttons). */
+export function MoveButtons({ label, busy, upDisabled, downDisabled, onMove }: {
+  label: string;
+  busy?: boolean;
+  upDisabled?: boolean;
+  downDisabled?: boolean;
+  onMove: (delta: 1 | -1) => void;
+}) {
+  return (
+    <>
+      <button type="button" disabled={busy || upDisabled} title={`Move ${label} up`} aria-label={`Move ${label} up`} onClick={() => onMove(-1)}>↑</button>
+      <button type="button" disabled={busy || downDisabled} title={`Move ${label} down`} aria-label={`Move ${label} down`} onClick={() => onMove(1)}>↓</button>
+    </>
+  );
+}
+
 export function ErrorNote({ when, children }: { when?: unknown; children?: ReactNode }) {
   if (!when) return null;
   return <div className="error small" role="alert">{children}</div>;

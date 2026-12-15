@@ -72,6 +72,14 @@ export function OutputPanel({
     };
   }, [executionId, connection, clear, append, hydrateRetry]);
 
+  // Navigating away from the lane unsubscribes the live execution:
+  // otherwise the server keeps streaming its output into the store
+  // for a panel that no longer exists. Remount re-hydrates and
+  // resubscribes via the effect above.
+  useEffect(() => () => {
+    realtime.subscribeExecution(undefined);
+  }, []);
+
   // Follow the tail only while pinned to the bottom; scrolling up to read
   // history unpins instead of being yanked back on every chunk.
   useEffect(() => {

@@ -3,7 +3,7 @@ import { ACTIVE_EXEC_STATUSES, ACTIVE_TASK_STATUSES, BLOCKED_AVAILABILITY, type 
 import { useAction, useRequest } from '../../hooks';
 import { call } from '../../realtime';
 import { useFactoryStore } from '../../store';
-import { Badge, ErrorNote, errorMessage, modelForExecution, readJSON, taskLabel, writeLocal } from '../../lib';
+import { Badge, ErrorNote, errorMessage, modelForExecution, MoveButtons, readJSON, taskLabel, writeLocal } from '../../lib';
 import { hasCapacityWait } from '../../capacity';
 import { Interventions } from '../../components/Interventions';
 import { Settings } from '../Settings';
@@ -337,15 +337,19 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
             className="dock-grip"
             draggable
             title="Drag to reorder"
-            aria-label={`Drag ${LANE_PANEL_LABELS[id]}`}
+            aria-hidden="true"
             onDragStart={(event) => { setDragPanel(id); event.dataTransfer.effectAllowed = 'move'; }}
             onDragEnd={() => setDragPanel(undefined)}
           >
             ⤢
           </span>
           <span>{LANE_PANEL_LABELS[id]}</span>
-          <button type="button" aria-label={`Move ${LANE_PANEL_LABELS[id]} up`} disabled={panelOrder[0] === id} onClick={() => movePanel(id, -1)}>↑</button>
-          <button type="button" aria-label={`Move ${LANE_PANEL_LABELS[id]} down`} disabled={panelOrder[panelOrder.length - 1] === id} onClick={() => movePanel(id, 1)}>↓</button>
+          <MoveButtons
+            label={LANE_PANEL_LABELS[id]}
+            upDisabled={panelOrder[0] === id}
+            downDisabled={panelOrder[panelOrder.length - 1] === id}
+            onMove={(delta) => movePanel(id, delta)}
+          />
         </div>
       ) : null}
       {node}

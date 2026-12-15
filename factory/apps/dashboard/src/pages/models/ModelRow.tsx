@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Model } from '@factory/shared';
 import { useAction, useArmed } from '../../hooks';
 import { call } from '../../realtime';
-import { ArmedButton, Badge, ErrorNote, StatusNote, blurInt, formatTime } from '../../lib';
+import { ArmedButton, Badge, ErrorNote, MoveButtons, StatusNote, blurInt, formatTime } from '../../lib';
 
 export function ModelRow({ model, index, ids }: {
   model: Model;
@@ -25,14 +25,20 @@ export function ModelRow({ model, index, ids }: {
       <td>
         <div className="row">
           <span className="muted small">{index + 1}</span>
-          <button disabled={action.busy || index === 0} onClick={() => move(-1)}>↑</button>
-          <button disabled={action.busy || index === ids.length - 1} onClick={() => move(1)}>↓</button>
+          <MoveButtons
+            label={model.identifier}
+            busy={action.busy}
+            upDisabled={index === 0}
+            downDisabled={index === ids.length - 1}
+            onMove={move}
+          />
         </div>
       </td>
       <td>{model.identifier}</td>
       <td>
         <input
           type="checkbox"
+          aria-label={`Enable ${model.identifier}`}
           checked={model.enabled}
           onChange={(event) => void action.run(() => call('model.update', {
             id: model.id,
@@ -43,6 +49,7 @@ export function ModelRow({ model, index, ids }: {
       <td>
         <input
           key={`${model.id}:${model.priority}`}
+          aria-label={`Priority for ${model.identifier}`}
           type="number"
           min={0}
           defaultValue={model.priority}
