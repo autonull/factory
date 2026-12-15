@@ -5,6 +5,7 @@ import { requireProject } from '../db/queries';
 import * as t from '../db/schema';
 import { AppError } from '../errors';
 import { executions } from '../executions/service';
+import { getExecution } from '../executions/repository';
 import { eventLog } from '../events/log';
 import { kick } from '../runtime';
 import { transition } from '../orchestration/transitions';
@@ -114,10 +115,9 @@ export async function stopProjectExecution(id: string, reason = 'human stop') {
 }
 
 export async function stopExecution(id: string, reason: string) {
-  const execution = db.select().from(t.executions).where(eq(t.executions.id, id)).get();
-  if (!execution) throw new AppError(404, 'execution not found', 'not_found');
+  const execution = getExecution(id);
   if (['starting', 'running'].includes(execution.status)) {
     await executions.stop(execution.id, reason);
   }
-  return db.select().from(t.executions).where(eq(t.executions.id, execution.id)).get();
+  return getExecution(execution.id);
 }

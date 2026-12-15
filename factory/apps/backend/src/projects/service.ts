@@ -90,6 +90,16 @@ function resolveRegisterPath(input: string): string {
   return canonicalPath(absolute);
 }
 
+/** The inspect-derived columns every write path stamps onto the row. */
+function inspectedFields(inspected: ReturnType<typeof inspectProject>) {
+  return {
+    remoteUrl: inspected.remoteUrl,
+    defaultBranch: inspected.defaultBranch,
+    language: inspected.language,
+    packageManager: inspected.packageManager,
+  };
+}
+
 export function registerProject(value: unknown) {
   const input = parse(createProjectSchema, value);
   const repoPath = resolveRegisterPath(input.repoPath);
@@ -112,10 +122,7 @@ export function registerProject(value: unknown) {
       name,
       description: input.description ?? null,
       repoPath,
-      remoteUrl: inspected.remoteUrl,
-      defaultBranch: inspected.defaultBranch,
-      language: inspected.language,
-      packageManager: inspected.packageManager,
+      ...inspectedFields(inspected),
       config,
       meta: { detected },
       state: 'idle',
@@ -130,11 +137,8 @@ export function registerProject(value: unknown) {
     repoPath,
     name: input.name ?? existing.name,
     description: input.description ?? existing.description,
-    remoteUrl: inspected.remoteUrl,
-    defaultBranch: inspected.defaultBranch,
-    language: inspected.language,
-    packageManager: inspected.packageManager,
-    config: input.config ? mergeProjectConfig({ ...existing.config, ...input.config }) : existing.config,
+    ...inspectedFields(inspected),
+    config: input.config ? config : existing.config,
     meta: { ...existing.meta, detected },
     updatedAt: new Date(),
   }).where(eq(t.projects.id, existing.id)).run();
@@ -196,10 +200,7 @@ export function inspectProjectById(id: string) {
   const inspected = inspectProject(project.repoPath, project.config);
   const detected = { ...inspected.detected, todoFiles: inspected.todoFiles };
   db.update(t.projects).set({
-    remoteUrl: inspected.remoteUrl,
-    defaultBranch: inspected.defaultBranch,
-    language: inspected.language,
-    packageManager: inspected.packageManager,
+    ...inspectedFields(inspected),
     meta: { ...project.meta, detected },
     updatedAt: new Date(),
   }).where(eq(t.projects.id, project.id)).run();

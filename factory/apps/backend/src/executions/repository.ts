@@ -3,10 +3,11 @@ import { and, desc, eq, gt, sql } from 'drizzle-orm';
 import { db } from '../db/client';
 import { readTail } from '../files';
 import * as t from '../db/schema';
+import { loadExecution, boundedLimit } from '../db/queries';
 import { AppError } from '../errors';
 
 export function listExecutions(limit = 100, projectId?: string) {
-  const bounded = Math.min(Math.max(Math.trunc(limit) || 100, 1), 500);
+  const bounded = boundedLimit(limit, 100);
   const query = db.select().from(t.executions)
     .orderBy(desc(t.executions.startedAt))
     .limit(bounded);
@@ -17,7 +18,7 @@ export function listExecutions(limit = 100, projectId?: string) {
 }
 
 export function getExecution(id: string) {
-  const execution = db.select().from(t.executions).where(eq(t.executions.id, id)).get();
+  const execution = loadExecution(id);
   if (!execution) throw new AppError(404, 'execution not found', 'not_found');
   return execution;
 }

@@ -2,7 +2,7 @@ import { and, desc, eq } from 'drizzle-orm';
 import type { InterventionStatus, Project, Task } from '@factory/shared';
 import { db } from '../db/client';
 import * as t from '../db/schema';
-import { loadExecution, loadProject, loadTask } from '../db/queries';
+import { boundedLimit, loadExecution, loadProject, loadTask, resetProjectToIdle } from '../db/queries';
 import { eventLog } from '../events/log';
 import { AppError } from '../errors';
 import {
@@ -11,7 +11,7 @@ import {
 import { kick } from '../runtime';
 
 export function listInterventions(status?: InterventionStatus, limit = 500) {
-  const bounded = Math.min(Math.max(Math.trunc(limit) || 500, 1), 500);
+  const bounded = boundedLimit(limit, 500);
   const query = db.select().from(t.interventions);
   return (status ? query.where(eq(t.interventions.status, status)) : query)
     .orderBy(desc(t.interventions.createdAt))
@@ -20,7 +20,7 @@ export function listInterventions(status?: InterventionStatus, limit = 500) {
 }
 
 export function listProjectInterventions(projectId: string, limit = 500) {
-  const bounded = Math.min(Math.max(Math.trunc(limit) || 500, 1), 500);
+  const bounded = boundedLimit(limit, 500);
   return db.select().from(t.interventions)
     .where(eq(t.interventions.projectId, projectId))
     .orderBy(desc(t.interventions.createdAt))
@@ -59,13 +59,7 @@ function approveCommit(project: Project, task: Task, interventionId: string) {
         meta: { ...execution.meta, ...(shas.length > 0 ? { commits: shas } : {}) },
       }).where(eq(t.executions.id, execution.id)).run();
     }
-    tx.update(t.projects).set({
-      state: 'idle',
-      currentTaskId: null,
-      currentExecutionId: null,
-      lastError: null,
-      updatedAt: new Date(),
-    }).where(eq(t.projects.id, project.id)).run();
+    resetProjectToIdle(project.id, tx);
   });
   eventLog.append({
     projectId: project.id,
@@ -140,13 +134,7 @@ export function resolveIntervention(
           }).where(eq(t.tasks.id, task.id)).run();
         }
       }
-      db.update(t.projects).set({
-        state: 'idle',
-        currentTaskId: null,
-        currentExecutionId: null,
-        lastError: null,
-        updatedAt: new Date(),
-      }).where(eq(t.projects.id, project.id)).run();
+      resetProjectToIdle(project.id);
       kick();
     }
   }

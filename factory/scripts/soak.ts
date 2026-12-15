@@ -1,9 +1,9 @@
-import { execFileSync } from 'node:child_process';
 import {
   mkdirSync, readFileSync, rmSync, writeFileSync,
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { makeRepo } from './harness';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const minutes = Number(process.env.SOAK_MINUTES ?? '60');
@@ -21,7 +21,6 @@ const scratch = join(root, 'data', 'soak');
 const repo = join(scratch, 'repo');
 
 rmSync(scratch, { recursive: true, force: true });
-mkdirSync(repo, { recursive: true });
 
 process.env.DB_PATH = join(scratch, 'factory.db');
 process.env.BACKUP_DIR = join(scratch, 'backups');
@@ -30,18 +29,10 @@ process.env.START_PAUSED = 'false';
 process.env.LOG_RETENTION_DAYS = '1';
 process.env.MAX_LOG_MB_PER_PROJECT = '64';
 
-function git(args: string[]) {
-  execFileSync('git', ['-C', repo, ...args], { stdio: 'ignore' });
-}
-
-git(['init', '--quiet']);
-git(['config', 'user.email', 'soak@factory.test']);
-git(['config', 'user.name', 'Factory Soak']);
-writeFileSync(join(repo, 'README.md'), '# Soak repository\n');
-writeFileSync(join(repo, 'TODO.md'), '# Soak task\n- [ ] keep iterating\n');
-git(['add', '-A']);
-git(['commit', '--quiet', '-m', 'initial']);
-git(['checkout', '--quiet', '-b', 'factory-soak']);
+makeRepo(scratch, 'repo', {
+  'README.md': '# Soak repository\n',
+  'TODO.md': '# Soak task\n- [ ] keep iterating\n',
+}, { branch: 'factory-soak', email: 'soak@factory.test', user: 'Factory Soak', message: 'initial' });
 
 const { runMigrations } = await import('../apps/backend/src/db/migrate');
 const { recover } = await import('../apps/backend/src/system/recovery');

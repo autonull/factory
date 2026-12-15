@@ -34,8 +34,49 @@ export function loadModel(id: string) {
   return db.select().from(t.models).where(eq(t.models.id, id)).get();
 }
 
+export function requireModel(id: string) {
+  const model = loadModel(id);
+  if (!model) throw new AppError(404, 'model not found', 'not_found');
+  return model;
+}
+
 export function loadProvider(id: string) {
   return db.select().from(t.providers).where(eq(t.providers.id, id)).get();
+}
+
+export function requireProvider(id: string) {
+  const provider = loadProvider(id);
+  if (!provider) throw new AppError(404, 'provider not found', 'not_found');
+  return provider;
+}
+
+export function loadVerificationRun(id: string) {
+  return db.select().from(t.verificationRuns).where(eq(t.verificationRuns.id, id)).get();
+}
+
+export function requireVerificationRun(id: string) {
+  const run = loadVerificationRun(id);
+  if (!run) throw new AppError(404, 'verification run not found', 'not_found');
+  return run;
+}
+
+/** Clamp a client-supplied list limit to [1, max] (fallback when absent/NaN). */
+export function boundedLimit(limit: number, fallback: number, max = 500): number {
+  return Math.min(Math.max(Math.trunc(limit) || fallback, 1), max);
+}
+
+/** Return a lane to idle with no current work pointers (retry/resolve paths). */
+export function resetProjectToIdle(
+  projectId: string,
+  exec: Pick<typeof db, 'update'> = db,
+) {
+  exec.update(t.projects).set({
+    state: 'idle',
+    currentTaskId: null,
+    currentExecutionId: null,
+    lastError: null,
+    updatedAt: new Date(),
+  }).where(eq(t.projects.id, projectId)).run();
 }
 
 export function loadMaintenanceJob(id: string) {

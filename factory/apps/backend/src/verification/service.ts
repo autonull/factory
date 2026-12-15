@@ -6,7 +6,7 @@ import type {
 import { db } from '../db/client';
 import * as t from '../db/schema';
 import { env } from '../config';
-import { findActiveExecution, loadProject, patchTaskMeta } from '../db/queries';
+import { findActiveExecution, loadProject, patchTaskMeta, requireProject, requireVerificationRun } from '../db/queries';
 import { AppError } from '../errors';
 import { eventLog } from '../events/log';
 import { headSha } from '../git/ops';
@@ -104,13 +104,19 @@ function finish(
   kick();
 }
 
+function setCurrentVerificationRun(projectId: string, runId: string) {
+  db.update(t.projects)
+    .set({ currentVerificationRunId: runId, updatedAt: new Date() })
+    .where(eq(t.projects.id, projectId))
+    .run();
+}
+
 export function beginVerification(
   projectId: string,
   trigger: 'initial' | 'gate' | 'manual' = 'gate',
   force = false,
 ): BeginVerificationResult {
-  const project = loadProject(projectId);
-  if (!project) throw new AppError(404, 'project not found', 'not_found');
+  const project = requireProject(projectId);
 
   // Manual runs race agent edits in the same worktree; the gate path
   // (trigger 'gate') only runs with no active execution by construction.
@@ -143,10 +149,7 @@ export function beginVerification(
   if (!force) {
     const reused = findReusable(project.id, hash);
     if (reused) {
-      db.update(t.projects)
-        .set({ currentVerificationRunId: reused.id, updatedAt: new Date() })
-        .where(eq(t.projects.id, project.id))
-        .run();
+      setCurrentVerificationRun(project.id, reused.id);
       patchVerificationMeta(reused.taskId, reused);
       eventLog.append({
         projectId: project.id,
@@ -175,10 +178,7 @@ export function beginVerification(
       : {}),
   }).returning().all()[0] as VerificationRun;
 
-  db.update(t.projects)
-    .set({ currentVerificationRunId: id, updatedAt: new Date() })
-    .where(eq(t.projects.id, project.id))
-    .run();
+  setCurrentVerificationRun(project.id, id);
   patchVerificationMeta(taskId, row);
 
   if (suites.length === 0) {
@@ -265,11 +265,7 @@ export function listVerification(projectId?: string) {
 }
 
 export function getVerification(id: string) {
-  const run = db.select().from(t.verificationRuns)
-    .where(eq(t.verificationRuns.id, id))
-    .get();
-  if (!run) throw new AppError(404, 'verification run not found', 'not_found');
-  return run;
+  return requireVerificationRun(id);
 }
 
 export function runVerification(projectId: string, force = false) {

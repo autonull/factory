@@ -9,7 +9,7 @@ import { env } from '../config';
 import { AppError } from '../errors';
 import { childEnv } from '../executions/adapter';
 import { parse } from '../validation';
-import { loadModel, loadProvider } from '../db/queries';
+import { loadModel, loadProvider, requireModel, requireProvider } from '../db/queries';
 
 const createModelSchema = z.object({
   providerId: z.string().min(1),
@@ -93,8 +93,7 @@ export function addProvider(value: unknown) {
 
 export function updateProvider(id: string, value: unknown) {
   const input = parse(patchProviderSchema, value);
-  const provider = loadProvider(id);
-  if (!provider) throw new AppError(404, 'provider not found', 'not_found');
+  const provider = requireProvider(id);
   if (input.name || input.connection) {
     const name = input.name ?? provider.name;
     const connection = input.connection ?? provider.connection;
@@ -109,10 +108,7 @@ export function updateProvider(id: string, value: unknown) {
 }
 
 export function deleteProvider(id: string) {
-  const provider = db.select({ id: t.providers.id }).from(t.providers)
-    .where(eq(t.providers.id, id))
-    .get();
-  if (!provider) throw new AppError(404, 'provider not found', 'not_found');
+  requireProvider(id);
   const model = db.select({ id: t.models.id }).from(t.models)
     .where(eq(t.models.providerId, id))
     .get();
@@ -130,9 +126,7 @@ export function deleteProvider(id: string) {
 
 export function addModel(value: unknown) {
   const input = parse(createModelSchema, value);
-  const provider = db.select({ id: t.providers.id }).from(t.providers)
-    .where(eq(t.providers.id, input.providerId))
-    .get();
+  const provider = loadProvider(input.providerId);
   if (!provider) throw new AppError(400, 'provider not found', 'provider_missing');
   const duplicate = db.select({ id: t.models.id }).from(t.models)
     .where(and(eq(t.models.providerId, provider.id), eq(t.models.identifier, input.identifier)))
@@ -154,8 +148,7 @@ export function addModel(value: unknown) {
 
 export function updateModel(id: string, value: unknown) {
   const input = parse(patchModelSchema, value);
-  const model = loadModel(id);
-  if (!model) throw new AppError(404, 'model not found', 'not_found');
+  requireModel(id);
   db.update(t.models).set({
     ...input,
     // A manual cooldown with no expiry would exclude the model forever
@@ -191,10 +184,7 @@ export function setModelsEnabled(value: unknown) {
 }
 
 export function deleteModel(id: string) {
-  const model = db.select({ id: t.models.id }).from(t.models)
-    .where(eq(t.models.id, id))
-    .get();
-  if (!model) throw new AppError(404, 'model not found', 'not_found');
+  requireModel(id);
   const used = db.select({ id: t.executions.id }).from(t.executions)
     .where(eq(t.executions.modelId, id))
     .get();

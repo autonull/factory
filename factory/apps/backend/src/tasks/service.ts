@@ -3,7 +3,7 @@ import { ulid } from 'ulid';
 import { z } from 'zod';
 import { ACTIVE_TASK_STATUSES, TASK_STATUSES, type Task } from '@factory/shared';
 import { db } from '../db/client';
-import { loadProject, requireProject, requireTask } from '../db/queries';
+import { loadProject, requireProject, requireTask, resetProjectToIdle } from '../db/queries';
 import * as t from '../db/schema';
 import { AppError } from '../errors';
 import { kick } from '../runtime';
@@ -279,15 +279,9 @@ export function retryTask(id: string) {
     meta,
     updatedAt: new Date(),
   }).where(eq(t.tasks.id, task.id)).run();
-  const project = db.select().from(t.projects).where(eq(t.projects.id, task.projectId)).get();
+  const project = loadProject(task.projectId);
   if (project?.currentTaskId === task.id && ['blocked', 'error'].includes(project.state)) {
-    db.update(t.projects).set({
-      state: 'idle',
-      currentTaskId: null,
-      currentExecutionId: null,
-      lastError: null,
-      updatedAt: new Date(),
-    }).where(eq(t.projects.id, project.id)).run();
+    resetProjectToIdle(project.id);
   }
   // wakeAfterProjectChange also un-finishes a finished lane, so a retried
   // task on a finished project actually runs instead of sitting pending.
