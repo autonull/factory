@@ -23,17 +23,17 @@ export function Interventions({ items }: { items: Intervention[] }) {
   const action = useAction();
   const snapshot = useFactoryStore((state) => state.snapshot);
   const armed = useArmed();
-  const { disarm } = armed;
   if (items.length === 0) return null;
+  // No explicit disarm needed: useArmed.arm disarms before invoking
+  // the confirm action, and resolve is only called from ArmedButtons.
   const resolve = (id: string, status: InterventionDecision) => {
-    disarm();
     void action.run(() => call('intervention.resolve', { id, status }));
   };
   return (
     <section className="panel">
       <h2>Interventions</h2>
       <table>
-        <thead><tr><th>Reason</th><th>Project / task</th><th>Created</th><th /></tr></thead>
+        <thead><tr><th>Reason</th><th>Project / task</th><th>Created</th><th aria-label="Actions" /></tr></thead>
         <tbody>
           {items.map((intervention) => {
             const project = snapshot?.projects.find((candidate) => candidate.id === intervention.projectId);

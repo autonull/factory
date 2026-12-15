@@ -200,7 +200,7 @@ export function QueuePanel({
         <div className="empty">Queue is empty — paste a prompt in the composer above, add a plan file, or press ▶ Summarize status.</div>
       ) : (
         <table>
-          <thead><tr><th>#</th><th>Work</th><th>Status</th><th>Attempts</th><th>Progress</th><th /></tr></thead>
+          <thead><tr><th>#</th><th>Work</th><th>Status</th><th>Attempts</th><th>Progress</th><th aria-label="Actions" /></tr></thead>
           <tbody>
             {active.map((task) => row(task, -1))}
             {pending.map((task, index) => row(task, index))}

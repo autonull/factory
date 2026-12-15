@@ -56,7 +56,7 @@ export function modelForExecution(models: Model[], execution: Execution | null |
 
 export { laneHref, parseProjectRoute } from './routes';
 
-export function statusTone(value: string) {
+function statusTone(value: string) {
   if (['completed', 'finished', 'healthy', 'available', 'passed', 'connected'].includes(value)) {
     return 'ok';
   }
@@ -109,7 +109,6 @@ export function ArmedButton({
     </button>
   );
 }
-/** Inline error line (`role=alert`), rendered only when `when` is truthy. */
 /** ↑/↓ reorder pair with per-item aria labels (icon-only buttons). */
 export function MoveButtons({ label, busy, upDisabled, downDisabled, onMove }: {
   label: string;
@@ -126,6 +125,7 @@ export function MoveButtons({ label, busy, upDisabled, downDisabled, onMove }: {
   );
 }
 
+/** Inline error line (`role=alert`), rendered only when `when` is truthy. */
 export function ErrorNote({ when, children }: { when?: unknown; children?: ReactNode }) {
   if (!when) return null;
   return <div className="error small" role="alert">{children}</div>;

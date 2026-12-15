@@ -54,7 +54,7 @@ export function ProvidersPanel({
       ) : (
         <table>
           <thead>
-            <tr><th>Name</th><th>Connection</th><th>Type</th><th>Slots</th><th>Health</th><th>Models</th><th /></tr>
+            <tr><th>Name</th><th>Connection</th><th>Type</th><th>Slots</th><th>Health</th><th>Models</th><th aria-label="Actions" /></tr>
           </thead>
           <tbody>
             {providers.map((provider) => {
@@ -64,7 +64,7 @@ export function ProvidersPanel({
                   <td>
                     <input
                       key={provider.name}
-                      aria-label="Provider name"
+                      aria-label={`Provider name for ${provider.name}`}
                       defaultValue={provider.name}
                       title="Saved when the field loses focus"
                       onBlur={blurText(provider.name, (name) => update(provider.id, { name }))}
@@ -73,7 +73,7 @@ export function ProvidersPanel({
                   <td className="small muted">{provider.connection}</td>
                   <td>
                     <select
-                      aria-label="Provider type"
+                      aria-label={`Provider type for ${provider.name}`}
                       value={provider.type}
                       onChange={(event) => update(provider.id, {
                         type: event.target.value as Provider['type'],

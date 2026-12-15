@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ACTIVE_EXEC_STATUSES, type BackupInfo, type Snapshot } from '@factory/shared';
 import { useAction, useNow, useRequest } from '../hooks';
 import { call } from '../realtime';
@@ -35,7 +35,14 @@ function Progress({ done, total }: { done: number; total: number }) {
   const percent = total === 0 ? 0 : Math.round((done / total) * 100);
   return (
     <div className="progress" title={`${done}/${total}`}>
-      <div style={{ width: `${percent}%` }} />
+      <div
+        role="progressbar"
+        aria-label="Tasks done"
+        aria-valuemin={0}
+        aria-valuemax={total}
+        aria-valuenow={done}
+        style={{ width: `${percent}%` }}
+      />
     </div>
   );
 }
@@ -209,6 +216,7 @@ export function Overview({ snapshot }: { snapshot: Snapshot }) {
   const register = useAction();
   const resume = useAction();
   const [repoPath, setRepoPath] = useState('');
+  const registerDetailsRef = useRef<HTMLDetailsElement>(null);
   return (
     <div className="stack">
       <header className="page-head">
@@ -250,7 +258,7 @@ export function Overview({ snapshot }: { snapshot: Snapshot }) {
               type="button"
               className="primary"
               onClick={() => {
-                const details = document.querySelector<HTMLDetailsElement>('.register-details');
+                const details = registerDetailsRef.current;
                 details?.setAttribute('open', '');
                 details?.querySelector<HTMLInputElement>('input')?.focus();
                 details?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -266,7 +274,7 @@ export function Overview({ snapshot }: { snapshot: Snapshot }) {
           <ProjectRows snapshot={snapshot} now={now} />
         </section>
       )}
-      <details className="panel lane-details register-details">
+      <details ref={registerDetailsRef} className="panel lane-details register-details">
         <summary>
           <span>＋ Register a repository</span>
           <span className="muted small">path on this machine</span>

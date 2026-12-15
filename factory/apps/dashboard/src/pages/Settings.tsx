@@ -173,7 +173,6 @@ export function Settings({ project }: { project: Project }) {
   }, [formDirty]);
 
 
-  const patchForm = (patch: Partial<SettingsValues>) => setForm((f) => ({ ...f, ...patch }));
   const updateForm = <K extends keyof SettingsValues>(key: K, value: SettingsValues[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
   const setStageAgent = (stage: 'continue' | 'review' | 'maintenance', value: string) => {
@@ -188,7 +187,7 @@ export function Settings({ project }: { project: Project }) {
   };
 
   const agentFields = [
-    { label: 'Default agent (all stages)', placeholder: 'OpenCode default', value: form.agent ?? '', onChange: (value: string) => patchForm({ agent: value }) },
+    { label: 'Default agent (all stages)', placeholder: 'OpenCode default', value: form.agent ?? '', onChange: (value: string) => updateForm('agent', value) },
     { label: 'Work agent', placeholder: 'Default agent', value: form.stageAgents?.continue ?? '', onChange: (value: string) => setStageAgent('continue', value) },
     { label: 'Review agent', placeholder: 'Default agent', value: form.stageAgents?.review ?? '', onChange: (value: string) => setStageAgent('review', value) },
     { label: 'Prompt-job agent', placeholder: 'Default agent', value: form.stageAgents?.maintenance ?? '', onChange: (value: string) => setStageAgent('maintenance', value) },
@@ -382,9 +381,7 @@ export function Settings({ project }: { project: Project }) {
           <ErrorNote when={action.error}>{action.error}</ErrorNote>
           <ErrorNote when={defaults.error}>Built-in prompts failed to load: {defaults.error}</ErrorNote>
           <ErrorNote when={agents.error}>Agent list failed to load (free text still works): {agents.error}</ErrorNote>
-          {limitsInvalid ? (
-            <span className="error small">Fill in every limit (empty fields cannot be saved).</span>
-          ) : null}
+          <ErrorNote when={limitsInvalid}>Fill in every limit (empty fields cannot be saved).</ErrorNote>
           <StatusNote when={saved && !action.error}>Saved.</StatusNote>
           <button type="submit" className="primary" disabled={action.busy || limitsInvalid}>Save workflow</button>
         </div>

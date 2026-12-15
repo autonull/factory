@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { ACTIVE_EXEC_STATUSES, type Snapshot } from '@factory/shared';
 import { useAction } from '../hooks';
 import { call } from '../realtime';
-import { useFactoryStore } from '../store';
+import { useFactoryStore, type Connection } from '../store';
 import { ErrorNote, isBlockedState, laneHref, parseProjectRoute, stateDot } from '../lib';
 
 export function Shell({
@@ -12,7 +12,7 @@ export function Shell({
   children,
 }: {
   snapshot?: Snapshot;
-  connection: string;
+  connection: Connection;
   route: string;
   children: ReactNode;
 }) {

@@ -116,7 +116,7 @@ export function ModelsPage({ snapshot }: { snapshot: Snapshot }) {
         <StatusNote when={bulkNotice && !action.error}>{bulkNotice}</StatusNote>
         <table>
           <thead>
-            <tr><th>Order</th><th>Identifier</th><th>Enabled</th><th>Priority</th><th>Availability</th><th>Cooldown</th><th /></tr>
+            <tr><th>Order</th><th>Identifier</th><th>Enabled</th><th>Priority</th><th>Availability</th><th>Cooldown</th><th aria-label="Actions" /></tr>
           </thead>
           <tbody>
             {sorted.length === 0 ? (
