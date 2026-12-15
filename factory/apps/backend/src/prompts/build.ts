@@ -98,7 +98,7 @@ export function promptTemplate(
 }
 
 
-export function promptVars({
+function promptVars({
   project,
   task,
   template,
@@ -144,7 +144,7 @@ export function promptVars({
   return vars;
 }
 
-export function findUnknownVariables(template: string): string[] {
+function findUnknownVariables(template: string): string[] {
   const known = new Set<string>(PROMPT_VARIABLES);
   const found = new Set<string>();
   for (const match of template.matchAll(/\{\{\s*([\w.]+)\s*\}\}/g)) {

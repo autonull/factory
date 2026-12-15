@@ -5,7 +5,7 @@ import type {
 import { isFile } from '../../files';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { db } from '../../db/client';
-import { findActiveExecution, loadProject, loadTask } from '../../db/queries';
+import { findActiveExecution, loadTask } from '../../db/queries';
 import { eventLog } from '../../events/log';
 import { executions } from '../../executions/service';
 import { headSha, isRepoRoot, statusPorcelain } from '../../git/ops';
@@ -177,15 +177,4 @@ export function selectNextWork(project: Project): Work | null {
 
   const maintenance = ensureMaintenanceTask(project);
   return maintenance ? { taskId: maintenance.id, kind: 'maintenance' } : null;
-}
-
-export function hasEligibleWork(project: Project): boolean {
-  return selectNextWork(project) !== null;
-}
-
-export async function wakeProject(projectId: string, kick: () => void) {
-  const project = loadProject(projectId);
-  if (!project) return;
-  if (project.state === 'finished') transition(project.id, 'finished', 'idle');
-  if (project.state === 'idle') kick();
 }

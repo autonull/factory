@@ -1,3 +1,4 @@
+import { TERMINAL_EXEC_STATUSES } from '@factory/shared';
 import type {
   Project, Task, VerificationRun,
 } from '@factory/shared';
@@ -73,7 +74,7 @@ export async function onReviewing(project: Project) {
     clearCurrent(project);
     return transition(project.id, 'reviewing', 'preparing');
   }
-  if (!['completed', 'failed', 'crashed', 'stopped'].includes(execution.status)) return;
+  if (!TERMINAL_EXEC_STATUSES.includes(execution.status)) return;
 
   selector.releaseForExecution(execution.id);
   const cycle = task.reviewCount + 1;

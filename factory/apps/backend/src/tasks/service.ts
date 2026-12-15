@@ -1,7 +1,7 @@
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import { z } from 'zod';
-import { ACTIVE_TASK_STATUSES, TASK_STATUSES, type Task } from '@factory/shared';
+import { ACTIVE_EXEC_STATUSES, ACTIVE_TASK_STATUSES, TASK_STATUSES, TERMINAL_TASK_STATUSES, type Task } from '@factory/shared';
 import { db } from '../db/client';
 import { loadProject, requireProject, requireTask, resetProjectToIdle } from '../db/queries';
 import * as t from '../db/schema';
@@ -41,7 +41,7 @@ function assertNotRunning(task: Task) {
     || db.select({ id: t.executions.id }).from(t.executions)
       .where(and(
         eq(t.executions.taskId, task.id),
-        sql`${t.executions.status} in ('starting','running')`,
+        inArray(t.executions.status, ACTIVE_EXEC_STATUSES),
       ))
       .get();
   if (running) {
@@ -151,7 +151,7 @@ export function createTask(projectId: string, value: unknown) {
     .where(and(
       eq(t.tasks.projectId, projectId),
       eq(t.tasks.path, input.path),
-      sql`${t.tasks.status} not in ('completed','skipped','failed')`,
+      notInArray(t.tasks.status, TERMINAL_TASK_STATUSES),
     ))
     .get();
   if (existing) throw new AppError(409, 'task is already queued', 'task_exists');
@@ -209,7 +209,7 @@ export function createTasks(projectId: string, value: unknown) {
   const activePaths = new Set(db.select({ path: t.tasks.path }).from(t.tasks)
     .where(and(
       eq(t.tasks.projectId, projectId),
-      sql`${t.tasks.status} not in ('completed','skipped','failed')`,
+      notInArray(t.tasks.status, TERMINAL_TASK_STATUSES),
     ))
     .all()
     .map((row) => row.path));

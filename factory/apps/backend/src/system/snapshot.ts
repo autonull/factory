@@ -1,4 +1,5 @@
-import { and, desc, eq, max, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, max, notInArray } from 'drizzle-orm';
+import { ACTIVE_EXEC_STATUSES, TERMINAL_TASK_STATUSES } from '@factory/shared';
 import type { Snapshot } from '@factory/shared';
 import { db } from '../db/client';
 import * as t from '../db/schema';
@@ -6,7 +7,6 @@ import { eventLog } from '../events/log';
 import { preflightSnapshot } from './preflight';
 import { systemState } from './state';
 
-const TERMINAL_TASK_STATUSES = ['completed', 'skipped', 'failed'];
 const TERMINAL_TASKS_PER_PROJECT = 50;
 
 export function buildSnapshot() {
@@ -14,16 +14,13 @@ export function buildSnapshot() {
 
   // Snapshot cost must stay bounded as history grows: all live tasks plus a
   // capped tail of terminal tasks per project (the lane shows recent history).
-  const terminalList = sql.join(
-    TERMINAL_TASK_STATUSES.map((status) => sql`${status}`), sql`, `,
-  );
   const tasks = db.select().from(t.tasks)
-    .where(sql`${t.tasks.status} not in (${terminalList})`)
+    .where(notInArray(t.tasks.status, TERMINAL_TASK_STATUSES))
     .all();
   for (const project of projects) {
     tasks.push(...db.select().from(t.tasks)
       .where(and(eq(t.tasks.projectId, project.id),
-        sql`${t.tasks.status} in (${terminalList})`))
+        inArray(t.tasks.status, TERMINAL_TASK_STATUSES)))
       .orderBy(desc(t.tasks.updatedAt))
       .limit(TERMINAL_TASKS_PER_PROJECT)
       .all());
@@ -38,7 +35,7 @@ export function buildSnapshot() {
     .limit(100)
     .all();
   const active = db.select().from(t.executions)
-    .where(sql`${t.executions.status} in ('starting','running')`)
+    .where(inArray(t.executions.status, ACTIVE_EXEC_STATUSES))
     .all();
   const mergedExecutions = [...active, ...executions]
     .filter((execution, index, list) => list.findIndex((item) => item.id === execution.id) === index);

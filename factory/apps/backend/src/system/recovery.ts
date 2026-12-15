@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { basename } from 'node:path';
-import { eq, sql } from 'drizzle-orm';
+import { ACTIVE_EXEC_STATUSES, ACTIVE_TASK_STATUSES } from '@factory/shared';
+import { eq, inArray, sql } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import { env } from '../config';
 import { db, sqlite } from '../db/client';
@@ -82,7 +83,7 @@ function killOrphan(pid: number | null): OrphanOutcome {
 
 export function recover(): { crashed: number } {
   const running = db.select().from(t.executions)
-    .where(sql`${t.executions.status} in ('starting','running')`)
+    .where(inArray(t.executions.status, ACTIVE_EXEC_STATUSES))
     .all();
   const stranded = new Map<string, OrphanOutcome>();
   for (const execution of running) {
@@ -143,7 +144,7 @@ export function recover(): { crashed: number } {
     status: 'pending',
     currentExecutionId: null,
     updatedAt: new Date(),
-  }).where(sql`${t.tasks.status} in ('active','checking','reviewing','verifying')`).run();
+  }).where(inArray(t.tasks.status, ACTIVE_TASK_STATUSES)).run();
 
   db.update(t.verificationRuns).set({
     status: 'error',
@@ -179,7 +180,7 @@ export async function shutdown(signal: string) {
   await executions.stopAll(signal);
   flushAllOutput();
   const running = db.select().from(t.executions)
-    .where(sql`${t.executions.status} in ('starting','running')`)
+    .where(inArray(t.executions.status, ACTIVE_EXEC_STATUSES))
     .all();
   for (const execution of running) {
     db.update(t.executions).set({

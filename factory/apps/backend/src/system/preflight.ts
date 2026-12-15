@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { statfsSync } from 'node:fs';
+import { BLOCKED_AVAILABILITY } from '@factory/shared';
 import { eq } from 'drizzle-orm';
 import { env, paths } from '../config';
 import { db } from '../db/client';
@@ -67,7 +68,7 @@ export function runPreflight(): PreflightResult {
   );
 
   const models = db.select().from(t.models).all()
-    .filter((model) => model.enabled && !['unavailable', 'cooldown'].includes(model.availability));
+    .filter((model) => model.enabled && !BLOCKED_AVAILABILITY.includes(model.availability));
   check(checks, 'models', models.length > 0, `${models.length} available model(s)`);
 
   const projects = db.select().from(t.projects).all();

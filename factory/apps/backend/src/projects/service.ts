@@ -1,5 +1,5 @@
 import { isAbsolute, resolve } from 'node:path';
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { asc, desc, eq } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import { z } from 'zod';
 import {
@@ -7,7 +7,7 @@ import {
 } from '@factory/shared';
 import { factoryRoot } from '../config';
 import { db } from '../db/client';
-import { requireProject } from '../db/queries';
+import { findActiveExecution, requireProject } from '../db/queries';
 import * as t from '../db/schema';
 import { AppError } from '../errors';
 import {
@@ -183,13 +183,7 @@ export function updateProject(id: string, value: unknown) {
 
 export function deleteProject(id: string) {
   const project = getProject(id);
-  const active = db.select({ id: t.executions.id }).from(t.executions)
-    .where(and(
-      eq(t.executions.projectId, id),
-      sql`${t.executions.status} in ('starting','running')`,
-    ))
-    .get();
-  if (active) throw new AppError(409, 'project has an active execution', 'execution_active');
+  if (findActiveExecution(id)) throw new AppError(409, 'project has an active execution', 'execution_active');
   db.delete(t.projects).where(eq(t.projects.id, id)).run();
   // Tombstone: portfolio auto-sync must not resurrect an unregistered repo.
   const tombstones = unregisteredRepoPaths();

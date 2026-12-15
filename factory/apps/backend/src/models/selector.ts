@@ -1,4 +1,5 @@
 import { and, asc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { ACTIVE_EXEC_STATUSES, BLOCKED_AVAILABILITY } from '@factory/shared';
 import type { Project } from '@factory/shared';
 import { db } from '../db/client';
 import * as t from '../db/schema';
@@ -18,7 +19,7 @@ function sweepExpiredCooldowns() {
   db.update(t.models)
     .set({ availability: 'available', cooldownUntil: null, updatedAt: now })
     .where(and(
-      inArray(t.models.availability, ['cooldown', 'unavailable']),
+      inArray(t.models.availability, BLOCKED_AVAILABILITY),
       lt(t.models.cooldownUntil, now),
     ))
     .run();
@@ -29,7 +30,7 @@ function sweepExpiredCooldowns() {
     const stillCooling = db.select({ id: t.models.id }).from(t.models)
       .where(and(
         eq(t.models.providerId, provider.id),
-        inArray(t.models.availability, ['cooldown', 'unavailable']),
+        inArray(t.models.availability, BLOCKED_AVAILABILITY),
         gt(t.models.cooldownUntil, now),
       ))
       .get();
@@ -214,7 +215,7 @@ export const selector = {
       count: sql<number>`count(*)`,
     })
       .from(t.executions)
-      .where(sql`${t.executions.status} in ('starting','running')`)
+      .where(inArray(t.executions.status, ACTIVE_EXEC_STATUSES))
       .groupBy(t.executions.providerId)
       .all();
     for (const row of rows) {

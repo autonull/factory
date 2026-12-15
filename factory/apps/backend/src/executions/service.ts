@@ -272,7 +272,4 @@ export const executions = {
     ]);
   },
 
-  hasActive(): boolean {
-    return active.size > 0;
-  },
 };

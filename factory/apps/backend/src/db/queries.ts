@@ -1,4 +1,5 @@
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { ACTIVE_EXEC_STATUSES } from '@factory/shared';
 import type { Execution, Project, Task, TaskMeta } from '@factory/shared';
 import { db } from './client';
 import { AppError } from '../errors';
@@ -50,7 +51,7 @@ export function requireProvider(id: string) {
   return provider;
 }
 
-export function loadVerificationRun(id: string) {
+function loadVerificationRun(id: string) {
   return db.select().from(t.verificationRuns).where(eq(t.verificationRuns.id, id)).get();
 }
 
@@ -93,7 +94,7 @@ export function findActiveExecution(projectId: string): Execution | undefined {
   return db.select().from(t.executions)
     .where(and(
       eq(t.executions.projectId, projectId),
-      sql`${t.executions.status} in ('starting','running')`,
+      inArray(t.executions.status, ACTIVE_EXEC_STATUSES),
     ))
     .get() as Execution | undefined;
 }

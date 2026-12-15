@@ -1,5 +1,6 @@
 import { statSync } from 'node:fs';
-import { and, desc, eq, gt, sql } from 'drizzle-orm';
+import { ACTIVE_EXEC_STATUSES } from '@factory/shared';
+import { and, desc, eq, gt, inArray } from 'drizzle-orm';
 import { db } from '../db/client';
 import { readTail } from '../files';
 import * as t from '../db/schema';
@@ -25,7 +26,7 @@ export function getExecution(id: string) {
 
 export function activeExecutions() {
   return db.select().from(t.executions)
-    .where(sql`${t.executions.status} in ('starting','running')`)
+    .where(inArray(t.executions.status, ACTIVE_EXEC_STATUSES))
     .all();
 }
 

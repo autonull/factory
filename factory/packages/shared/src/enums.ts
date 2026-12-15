@@ -51,8 +51,18 @@ export type GitPolicy = (typeof GIT_POLICIES)[number];
 
 export const ACTIVE_EXEC_STATUSES: readonly ExecStatus[] = ['starting', 'running'];
 
-/** Task statuses with an execution in flight (not pending/terminal). */
-export const ACTIVE_TASK_STATUSES: readonly TaskStatus[] = ['active', 'checking', 'reviewing', 'verifying'];
+/** Task statuses with an execution in flight (not pending/terminal).
+ * Mutable-typed (not `readonly`) so drizzle `inArray` accepts the list. */
+export const ACTIVE_TASK_STATUSES: TaskStatus[] = ['active', 'checking', 'reviewing', 'verifying'];
+
+/** Task statuses that never run again (snapshot shows only a capped tail). */
+export const TERMINAL_TASK_STATUSES: TaskStatus[] = ['completed', 'skipped', 'failed'];
+
+/** Execution statuses after which the row is immutable history. */
+export const TERMINAL_EXEC_STATUSES: readonly ExecStatus[] = ['completed', 'failed', 'crashed', 'stopped'];
+
+/** Model availabilities excluded from selection until they recover. */
+export const BLOCKED_AVAILABILITY: readonly Availability[] = ['cooldown', 'unavailable'];
 
 export const EVENT_LEVELS = ['debug', 'info', 'warn', 'error'] as const;
 export type EventLevel = (typeof EVENT_LEVELS)[number];

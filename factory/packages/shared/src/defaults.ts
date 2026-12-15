@@ -1,7 +1,7 @@
 import type { ExecTemplate } from './enums';
 import type { ProjectConfig } from './types';
 
-export const DEFAULT_PROJECT_CONFIG: ProjectConfig = {
+const DEFAULT_PROJECT_CONFIG: ProjectConfig = {
   todoDir: '.',
   reviewPolicy: 'disabled',
   maxContinuations: 6,

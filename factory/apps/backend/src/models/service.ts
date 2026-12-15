@@ -1,8 +1,8 @@
 import { spawn } from 'node:child_process';
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import { z } from 'zod';
-import { AVAILABILITY, PROVIDER_HEALTH, PROVIDER_TYPES, type AgentInfo } from '@factory/shared';
+import { ACTIVE_EXEC_STATUSES, AVAILABILITY, PROVIDER_HEALTH, PROVIDER_TYPES, type AgentInfo } from '@factory/shared';
 import { db } from '../db/client';
 import * as t from '../db/schema';
 import { env } from '../config';
@@ -116,7 +116,7 @@ export function deleteProvider(id: string) {
   const active = db.select({ id: t.executions.id }).from(t.executions)
     .where(and(
       eq(t.executions.providerId, id),
-      sql`${t.executions.status} in ('starting','running')`,
+      inArray(t.executions.status, ACTIVE_EXEC_STATUSES),
     ))
     .get();
   if (active) throw new AppError(409, 'provider has an active execution', 'execution_active');

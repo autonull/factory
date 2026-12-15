@@ -1,5 +1,6 @@
 import { readdirSync, statSync, unlinkSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { ACTIVE_EXEC_STATUSES } from '@factory/shared';
 import { lt } from 'drizzle-orm';
 import { db, sqlite } from '../db/client';
 import * as t from '../db/schema';
@@ -56,7 +57,7 @@ export function pruneLogs(now = new Date(), dir = paths.logs): { deleted: number
     if (!run.outputRef) continue;
     byRef.set(resolve(run.outputRef), {
       projectId: run.projectId,
-      active: run.status === 'starting' || run.status === 'running',
+      active: ACTIVE_EXEC_STATUSES.includes(run.status),
     });
   }
 
