@@ -28,7 +28,7 @@ await rig({ prefix: 'factory-p1batch-', bin: 'toy' }, async ({ scratch, boot, ch
   // P1-1 (info branch): quick prompt on paused system says it resumed it.
   await page.getByRole('button', { name: /Summarize status/ }).click();
   await page.waitForFunction(
-    () => document.querySelector('.composer-bar [role="status"]')?.textContent.includes('system resumed to run it now'),
+    () => document.querySelector('.prompt-line [role="status"]')?.textContent.includes('system resumed to run it now'),
     null, { timeout: 20000 },
   );
   check('P1-1 paused-system notice is info (role=status)', true);
@@ -40,7 +40,7 @@ await rig({ prefix: 'factory-p1batch-', bin: 'toy' }, async ({ scratch, boot, ch
   }, 30_000);
 
   // P1-5 + P1-1 (blocked branch): dirty repo blocks at prepare.
-  await call('task.create', { projectId: p2.id, path: 'TODO.md' });
+  await call('turn.create', { projectId: p2.id, path: 'TODO.md' });
   await call('project.start', { id: p2.id });
   await gotoHash(page, `/projects/${p2.id}`);
   await page.waitForFunction(
@@ -53,17 +53,18 @@ await rig({ prefix: 'factory-p1batch-', bin: 'toy' }, async ({ scratch, boot, ch
 
   await page.getByRole('button', { name: /Summarize status/ }).click();
   await page.waitForFunction(
-    () => document.querySelector('.composer-bar [role="alert"]')?.textContent.includes('but this lane is blocked'),
+    () => document.querySelector('.prompt-line [role="alert"]')?.textContent.includes('but this lane is blocked'),
     null, { timeout: 20000 },
   );
-  const blockedNotice = (await page.textContent('.composer-bar [role="alert"]')) ?? '';
+  const blockedNotice = (await page.textContent('.prompt-line [role="alert"]')) ?? '';
   check('P1-1 blocked notice names intervention remedy', blockedNotice.includes('Resolve the open intervention'));
   check('P1-1 blocked notice does not say press Start', !blockedNotice.includes('press Start'), JSON.stringify(blockedNotice));
 
-  // P1-7 queue input aria-label (expand the Queue details first).
-  await page.locator('.lane-details summary', { hasText: 'Up next' }).first().click();
-  const queueLabel = await page.locator('input[aria-label="Plan file to add"]').count();
-  check('P1-7 queue input has aria-label', queueLabel === 1, `count=${queueLabel}`);
+  // P1-7 successor (`.8` S4): the old QueuePanel add-plan input is gone;
+  // the prompt-line plan-file input (Plan & repeat disclosure) stays labelled.
+  await page.locator('.prompt-disclosure summary', { hasText: 'Plan & repeat' }).click();
+  const queueLabel = await page.getByLabel(/Plan file/).count();
+  check('P1-7 prompt-line plan input is labelled', queueLabel === 1, `count=${queueLabel}`);
 
   // P1-4: Activity tap-to-expand.
   await gotoHash(page, '/activity');

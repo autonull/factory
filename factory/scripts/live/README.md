@@ -29,13 +29,14 @@ is covered elsewhere (say so in the rig header).
 | Rig | Covers |
 |---|---|
 | `verify-p1batch.mjs` | Quick-prompt notices per lane state (P1-1), inline dirty-file list (P1-5), segmented/queue a11y (P1-7), Activity payload expand (P1-4) |
-| `verify-laneoff.mjs` | ⏻-off lane composer + quick-prompt hints, header switch |
+| `verify-laneoff.mjs` | ⏻-off lane prompt-line + quick-prompt hints, header switch |
 | `verify-stale.mjs` | Two-tab stale-snapshot immunity (silent mutations, burst, no reload) |
-| `verify-glance2.mjs` | Blocked-lane ⚠ (sidebar/tab title), fresh/running terminal guidance, labelled Activity filters, Models save notice |
+| `verify-glance2.mjs` | Blocked-lane ⚠ (sidebar/tab title), fresh/running transcript guidance, labelled Activity filters, Models save notice |
 | `verify-models-bulk.mjs` | Models Enable/Disable filtered (P1-11): filter-scoped counts, armed disable, filter-change disarm |
-| `verify-agents.mjs` | OpenCode agent selection: project default (crunch) on work executions, Composer per-run pin (plan), terminal agent label, Settings default/stage round-trip |
-| `verify-ui-polish.mjs` | UI polish tranches (TODO.factory.7 P1-1): badge tones, Preflight/Backups disclosures, Models filter height, compact terminals, plan chips, `{{task.plan}}` warning, armed Load-built-in + caret insert, Activity pause-live, mobile stacked queue rows |
-| `verify-layout.mjs` | Lane Layout mode (TODO.factory.7 P1-5): ↑↓ panel reorder persists across reload, Reset layout, Done exits |
+| `verify-agents.mjs` | OpenCode agent selection: project default (crunch) on work executions, prompt-line per-run pin (plan), transcript agent label, Settings default/stage round-trip |
+| `verify-ui-polish.mjs` | UI polish tranches (TODO.factory.7 P1-1; lane ported in `.8` S4): badge tones, Preflight/Backups disclosures, Models filter height, compact transcript, plan starters + queued chips, `{{task.plan}}` warning, armed Load-built-in + caret insert, Activity pause-live, mobile queued chips fit |
+Deleted with Layout mode in `.8` S4: `verify-layout.mjs` (its
+persistence behavior has no successor — there is no layout state).
 
 `harness.mjs` holds the shared scaffolding (server boot, WS caller,
 repo maker, scripted bins, browser pages, checker). New UI checks go

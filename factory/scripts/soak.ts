@@ -40,7 +40,7 @@ const { db } = await import('../apps/backend/src/db/client');
 const t = await import('../apps/backend/src/db/schema');
 const { and, eq } = await import('drizzle-orm');
 const projects = await import('../apps/backend/src/projects/service');
-const tasks = await import('../apps/backend/src/tasks/service');
+const tasks = await import('../apps/backend/src/turns/service');
 const { setAdapter } = await import('../apps/backend/src/executions/service');
 const { activeExecutions } = await import('../apps/backend/src/executions/repository');
 const { reconciler } = await import('../apps/backend/src/orchestration/reconciler');
@@ -78,7 +78,7 @@ setAdapter({
 
 reconciler.start();
 systemState.resume();
-tasks.createTask(project.id, { path: 'TODO.md' });
+tasks.createTurn(project.id, { path: 'TODO.md' });
 const startedAt = Date.now();
 const violations: string[] = [];
 let checks = 0;
@@ -91,7 +91,7 @@ const inspect = () => {
   const active = activeExecutions().length;
   const slots = db.select().from(t.providers).all()
     .reduce((sum, provider) => sum + provider.currentConcurrency, 0);
-  const tasks = db.select().from(t.tasks).where(eq(t.tasks.projectId, project.id)).all().length;
+  const tasks = db.select().from(t.turns).where(eq(t.turns.projectId, project.id)).all().length;
   const state = db.select({ state: t.projects.state }).from(t.projects)
     .where(eq(t.projects.id, project.id)).get()?.state;
   checks += 1;
@@ -113,8 +113,8 @@ const inspect = () => {
     at: new Date().toISOString(),
     state,
     tasks,
-    completed: db.select().from(t.tasks)
-      .where(and(eq(t.tasks.projectId, project.id), eq(t.tasks.status, 'completed')))
+    completed: db.select().from(t.turns)
+      .where(and(eq(t.turns.projectId, project.id), eq(t.turns.status, 'completed')))
       .all().length,
     executions: db.select().from(t.executions)
       .where(eq(t.executions.projectId, project.id)).all().length,
@@ -139,7 +139,7 @@ while (activeExecutions().length > 0 && Date.now() - drainStart < 120_000) {
 reconciler.stop();
 systemState.stop();
 
-const allTasks = db.select().from(t.tasks).where(eq(t.tasks.projectId, project.id)).all();
+const allTasks = db.select().from(t.turns).where(eq(t.turns.projectId, project.id)).all();
 const executions = db.select().from(t.executions)
   .where(eq(t.executions.projectId, project.id))
   .all();

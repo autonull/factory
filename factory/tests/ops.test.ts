@@ -21,7 +21,7 @@ describe('activity history', () => {
     const second = registerRepo(harness, { 'TODO.md': '# B\n- [ ] two\n' });
 
     harness.eventLog.append({
-      type: 'task.started',
+      type: 'turn.started',
       level: 'info',
       projectId: first.id,
       payload: { path: 'TODO.md' },
@@ -34,13 +34,13 @@ describe('activity history', () => {
     });
 
     const all = harness.methods.callMethod('event.list', { limit: 10 }) as EventRecord[];
-    expect(all.map((event) => event.type)).toEqual(['execution.failed', 'task.started']);
+    expect(all.map((event) => event.type)).toEqual(['execution.failed', 'turn.started']);
 
     const older = harness.methods.callMethod('event.list', {
       limit: 10,
       before: all[0]!.id,
     }) as EventRecord[];
-    expect(older.map((event) => event.type)).toEqual(['task.started']);
+    expect(older.map((event) => event.type)).toEqual(['turn.started']);
 
     const newer = harness.methods.callMethod('event.list', {
       limit: 10,
@@ -54,7 +54,7 @@ describe('activity history', () => {
     const project = harness.methods.callMethod('event.list', {
       projectId: first.id,
     }) as EventRecord[];
-    expect(project.map((event) => event.type)).toEqual(['task.started']);
+    expect(project.map((event) => event.type)).toEqual(['turn.started']);
 
     const searched = harness.methods.callMethod('event.list', {
       search: 'provider exploded',
@@ -62,9 +62,9 @@ describe('activity history', () => {
     expect(searched.map((event) => event.type)).toEqual(['execution.failed']);
 
     const typed = harness.methods.callMethod('event.list', {
-      type: 'task.st',
+      type: 'turn.st',
     }) as EventRecord[];
-    expect(typed.map((event) => event.type)).toEqual(['task.started']);
+    expect(typed.map((event) => event.type)).toEqual(['turn.started']);
   });
 });
 
@@ -72,11 +72,11 @@ describe('bulk task add', () => {
   it('adds new tasks, skips known paths, and keeps queue positions', async () => {
     const harness = await loadModules();
     const project = registerRepo(harness, { 'README.md': '# Queue\n' });
-    harness.methods.callMethod('task.create', {
+    harness.methods.callMethod('turn.create', {
       projectId: project.id,
       path: 'TODO-a.md',
     });
-    const result = harness.methods.callMethod('task.createMany', {
+    const result = harness.methods.callMethod('turn.createMany', {
       projectId: project.id,
       paths: ['TODO-a.md', 'TODO-b.md', 'TODO-b.md'],
     }) as {
@@ -171,7 +171,7 @@ describe('database backups', () => {
     ).all() as Array<{ name: string }>;
     check.close();
     expect(tables.map((table) => table.name)).toEqual(expect.arrayContaining([
-      'projects', 'tasks', 'executions', 'events', 'models',
+      'projects', 'turns', 'executions', 'events', 'models',
     ]));
 
     await new Promise((resolve) => setTimeout(resolve, 5));
@@ -216,7 +216,7 @@ describe('instance lock and model lifecycle', () => {
     const harness = await loadModules();
     const { db, schema: t } = harness;
     const { eq } = await import('drizzle-orm');
-    const project = registerRepo(harness, { 'TODO.md': '# Task\n- [ ] do\n' });
+    const project = registerRepo(harness, { 'TODO.md': '# Turn\n- [ ] do\n' });
     const model = db.select().from(t.models).get()!;
     insertExecution(harness, {
       id: 'exec-model-history', projectId: project.id, modelId: model.id,

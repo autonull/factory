@@ -126,7 +126,7 @@ describe('security preflight', () => {
 describe('execution guards', () => {
   it('blocks a dirty work tree', async () => {
     const harness = await loadModules();
-    const repo = createRepo({ 'TODO.md': '# Task\n- [ ] do\n' });
+    const repo = createRepo({ 'TODO.md': '# Turn\n- [ ] do\n' });
     writeFileSync(join(repo, 'dirty.txt'), 'uncommitted\n');
     const projectId = harness.projects.registerProject({ repoPath: repo }).id;
     enqueue(harness, projectId, ['TODO.md']);
@@ -141,7 +141,7 @@ describe('execution guards', () => {
     const harness = await loadModules();
     const { completionAdapter } = await import('./harness');
     harness.setAdapter(completionAdapter());
-    const repo = createRepo({ 'TODO.md': '# Task\n- [ ] do\n' });
+    const repo = createRepo({ 'TODO.md': '# Turn\n- [ ] do\n' });
     const heads = execFileSync('git', [
       '-C', repo, 'for-each-ref', '--format=%(refname:short)', 'refs/heads',
     ], { encoding: 'utf8' }).trim().split('\n');
@@ -167,7 +167,7 @@ describe('execution guards', () => {
 describe('symlinked repositories', () => {
   it('treats a symlink to a repo root as the repo root and dedupes registration', async () => {
     const harness = await loadModules();
-    const real = createRepo({ 'TODO.md': '# Task\n- [ ] do\n' });
+    const real = createRepo({ 'TODO.md': '# Turn\n- [ ] do\n' });
     const link = join(real, '..', `repo-link-${Date.now()}`);
     symlinkSync(real, link, 'dir');
 

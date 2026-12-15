@@ -1,17 +1,17 @@
 import { TERMINAL_EXEC_STATUSES } from '@factory/shared';
 import type {
-  Project, Task, VerificationRun,
+  Project, Turn, VerificationRun,
 } from '@factory/shared';
-import { loadExecution, loadTask, patchProject, requireVerificationRun } from '../../db/queries';
+import { loadExecution, loadTurn, patchProject, requireVerificationRun } from '../../db/queries';
 import { eventLog } from '../../events/log';
 import { selector } from '../../models/selector';
 import { markReviewOutcome, readVerdict } from '../../review/service';
 import { beginVerification, missingRequiredSuites, requiredSatisfied } from '../../verification/service';
 import { needsVerification } from '../../gates/service';
 import { transition } from '../transitions';
-import { blockTask, clearCurrent, clearCurrentExecution, createIntervention, setTaskStatus } from './shared';
+import { blockTask, clearCurrent, clearCurrentExecution, createIntervention, setTurnStatus } from './shared';
 
-export async function startVerification(project: Project, task: Task) {
+export async function startVerification(project: Project, task: Turn) {
   if (!needsVerification(project, task)) {
     transition(project.id, project.state, 'committing');
     return;
@@ -19,7 +19,7 @@ export async function startVerification(project: Project, task: Task) {
 
   const verification = beginVerification(project.id, 'gate');
   if (verification.run.status === 'running') {
-    setTaskStatus(task.id, 'verifying');
+    setTurnStatus(task.id, 'verifying');
     transition(project.id, project.state, 'verifying');
     return;
   }
@@ -31,7 +31,7 @@ export async function startVerification(project: Project, task: Task) {
 
 async function verificationFailure(
   project: Project,
-  task: Task,
+  task: Turn,
   run: VerificationRun,
 ) {
   if (project.config.verificationPolicy === 'advisory') {
@@ -43,12 +43,12 @@ async function verificationFailure(
     return transition(project.id, project.state, 'committing');
   }
 
-  setTaskStatus(task.id, 'blocked');
+  setTurnStatus(task.id, 'blocked');
   const reason = run.status === 'error' ? 'verification_unavailable' : 'verification_failed';
   const missingSuites = missingRequiredSuites(project, run);
   await createIntervention(project, {
     reason,
-    taskId: task.id,
+    turnId: task.id,
     runId: run.id,
     status: run.status,
     ...(missingSuites.length > 0 ? { missingSuites } : {}),
@@ -58,7 +58,7 @@ async function verificationFailure(
 
 export async function onReviewing(project: Project) {
   const execution = loadExecution(project.currentExecutionId);
-  const task = loadTask(execution?.taskId ?? project.currentTaskId);
+  const task = loadTurn(execution?.turnId ?? project.currentTurnId);
   if (!task || !execution) {
     clearCurrent(project);
     return transition(project.id, 'reviewing', 'preparing');
@@ -87,7 +87,7 @@ export async function onReviewing(project: Project) {
   }
 
   markReviewOutcome(task.id, 'changes_requested', cycle, verdict.feedback);
-  setTaskStatus(task.id, 'pending', { reviewCount: cycle, currentExecutionId: null });
+  setTurnStatus(task.id, 'pending', { reviewCount: cycle, currentExecutionId: null });
 
   if (cycle >= project.config.maxReviews) {
     return blockTask(project, task.id, 'review_limit', {}, 'reviewing');
@@ -102,7 +102,7 @@ export async function onVerifying(project: Project) {
   } catch {
     run = null;
   }
-  const task = loadTask(project.currentTaskId);
+  const task = loadTurn(project.currentTurnId);
   if (!run || run.status === 'running') return;
 
   if (!task) {

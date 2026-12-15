@@ -68,8 +68,8 @@ describe('per-project parallelism', () => {
     await harness.methods.callMethod('project.resume', { id: projectA.id });
     await runToCompletion([projectA.id, projectB.id]);
 
-    const tasksA = db.select().from(t.tasks).where(eq(t.tasks.projectId, projectA.id)).all();
-    const tasksB = db.select().from(t.tasks).where(eq(t.tasks.projectId, projectB.id)).all();
+    const tasksA = db.select().from(t.turns).where(eq(t.turns.projectId, projectA.id)).all();
+    const tasksB = db.select().from(t.turns).where(eq(t.turns.projectId, projectB.id)).all();
     expect(tasksA.every((task) => task.status === 'completed')).toBe(true);
     expect(tasksB.every((task) => task.status === 'completed')).toBe(true);
     expect(load(projectA.id).enabled).toBe(true);

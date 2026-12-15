@@ -1,10 +1,10 @@
-import { ACTIVE_TASK_STATUSES, resolveConfigAgent } from '@factory/shared';
+import { ACTIVE_TURN_STATUSES, resolveConfigAgent } from '@factory/shared';
 import type {
-  DispatchKind, Project, Task,
+  DispatchKind, Project, Turn,
 } from '@factory/shared';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { db } from '../../db/client';
-import { findActiveExecution, loadTask } from '../../db/queries';
+import { findActiveExecution, loadTurn } from '../../db/queries';
 import { eventLog } from '../../events/log';
 import { executions } from '../../executions/service';
 import { headSha } from '../../git/ops';
@@ -16,28 +16,28 @@ import { transition } from '../transitions';
 import * as t from '../../db/schema';
 import { blockTask, clearCurrent, setCurrentExecution, setCurrentTask } from './shared';
 
-export type Work = { taskId: string; kind: 'todo' | 'maintenance' };
+export type Work = { turnId: string; kind: 'todo' | 'maintenance' };
 
 /** Statuses a handler may pick the lane's current task up in. */
-const DISPATCHABLE_STATUSES: readonly string[] = ['pending', ...ACTIVE_TASK_STATUSES];
+const DISPATCHABLE_STATUSES: readonly string[] = ['pending', ...ACTIVE_TURN_STATUSES];
 
 /** The lane's current task when `accept`able, else the next queued work. */
-function currentOrNextWork(project: Project, accept: (task: Task) => boolean): Work | null {
-  const current = project.currentTaskId ? loadTask(project.currentTaskId) : null;
+function currentOrNextWork(project: Project, accept: (task: Turn) => boolean): Work | null {
+  const current = project.currentTurnId ? loadTurn(project.currentTurnId) : null;
   return current && accept(current)
-    ? { taskId: current.id, kind: current.kind }
+    ? { turnId: current.id, kind: current.kind }
     : selectNextWork(project);
 }
 
 export async function onIdle(project: Project) {
-  // A task interrupted by pause keeps currentTaskId (reset to pending);
+  // A task interrupted by pause keeps currentTurnId (reset to pending);
   // resume it before queue order so pause/resume continues the same work.
   const work = currentOrNextWork(project, (task) => task.status === 'pending');
   if (!work) {
     clearCurrent(project);
     return transition(project.id, 'idle', 'finished');
   }
-  setCurrentTask(project.id, work.taskId);
+  setCurrentTask(project.id, work.turnId);
   transition(project.id, 'idle', 'selecting');
 }
 
@@ -47,7 +47,7 @@ export async function onSelecting(project: Project) {
     clearCurrent(project);
     return transition(project.id, 'selecting', 'finished');
   }
-  if (project.currentTaskId !== work.taskId) setCurrentTask(project.id, work.taskId);
+  if (project.currentTurnId !== work.turnId) setCurrentTask(project.id, work.turnId);
   transition(project.id, 'selecting', 'preparing');
 }
 
@@ -64,7 +64,7 @@ export async function onPreparing(project: Project) {
   // each lane has a master enable switch honoured here and in the tick.
   if (!project.enabled) return;
 
-  const task = loadTask(project.currentTaskId);
+  const task = loadTurn(project.currentTurnId);
   if (!task || !DISPATCHABLE_STATUSES.includes(task.status)) {
     clearCurrent(project);
     return transition(project.id, 'preparing', 'selecting');
@@ -90,7 +90,7 @@ export async function onPreparing(project: Project) {
         projectId: project.id,
         type: 'context.warn',
         level: 'warn',
-        payload: { taskId: task.id, gate: decision.gate, ...decision.details },
+        payload: { turnId: task.id, gate: decision.gate, ...decision.details },
       });
     }
   }
@@ -115,7 +115,7 @@ export async function onPreparing(project: Project) {
       type: 'model.fallback',
       level: 'warn',
       payload: {
-        taskId: task.id,
+        turnId: task.id,
         preferredModelId: preferredId,
         selectedModelId: selection.modelId,
         selectedIdentifier: selection.identifier,
@@ -131,20 +131,20 @@ export async function onPreparing(project: Project) {
     || resolveConfigAgent(project.config, template);
   const execution = await executions.createReserved(selection, {
     projectId: project.id,
-    taskId: task.id,
+    turnId: task.id,
     agent,
     template,
     baseSha: headSha(project.repoPath),
   });
 
-  db.update(t.tasks)
+  db.update(t.turns)
     .set({
-      executionCount: sql`${t.tasks.executionCount} + 1`,
+      executionCount: sql`${t.turns.executionCount} + 1`,
       currentExecutionId: execution.id,
       status: 'active',
       updatedAt: new Date(),
     })
-    .where(eq(t.tasks.id, task.id))
+    .where(eq(t.turns.id, task.id))
     .run();
   setCurrentExecution(project.id, execution.id);
   if (!transition(project.id, 'preparing', 'executing')) {
@@ -159,15 +159,15 @@ export function selectNextWork(project: Project): Work | null {
   // One queue per project: pending work runs in queuePosition order,
   // regardless of kind. on_idle prompt jobs are appended only when
   // nothing is already queued.
-  const pending = db.select().from(t.tasks)
+  const pending = db.select().from(t.turns)
     .where(and(
-      eq(t.tasks.projectId, project.id),
-      eq(t.tasks.status, 'pending'),
+      eq(t.turns.projectId, project.id),
+      eq(t.turns.status, 'pending'),
     ))
-    .orderBy(asc(t.tasks.queuePosition))
+    .orderBy(asc(t.turns.queuePosition))
     .get();
-  if (pending) return { taskId: pending.id, kind: pending.kind };
+  if (pending) return { turnId: pending.id, kind: pending.kind };
 
   const maintenance = ensureMaintenanceTask(project);
-  return maintenance ? { taskId: maintenance.id, kind: 'maintenance' } : null;
+  return maintenance ? { turnId: maintenance.id, kind: 'maintenance' } : null;
 }

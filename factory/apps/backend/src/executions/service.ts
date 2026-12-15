@@ -6,7 +6,7 @@ import type { DispatchKind, ExecTemplate, Execution } from '@factory/shared';
 import { env } from '../config';
 import { db } from '../db/client';
 import * as t from '../db/schema';
-import { loadExecution, loadModel, loadProject, loadTask, patchProject, patchTask } from '../db/queries';
+import { loadExecution, loadModel, loadProject, loadTurn, patchProject, patchTurn } from '../db/queries';
 import { errorMessage } from '../errors';
 import { queueOutput, flushOutput } from '../events/coalesce';
 import { eventLog } from '../events/log';
@@ -112,7 +112,7 @@ function finishExecution(
 
 interface CreateExecutionInput {
   projectId: string;
-  taskId: string;
+  turnId: string;
   modelId: string;
   providerId: string;
   agent?: string | null;
@@ -131,7 +131,7 @@ export const executions = {
       const row = tx.insert(t.executions).values({
         id,
         projectId: input.projectId,
-        taskId: input.taskId,
+        turnId: input.turnId,
         modelId: input.modelId,
         providerId: input.providerId,
         agent: input.agent ?? null,
@@ -147,9 +147,9 @@ export const executions = {
         .set({ currentExecutionId: id, updatedAt: new Date() })
         .where(eq(t.projects.id, input.projectId))
         .run();
-      tx.update(t.tasks)
+      tx.update(t.turns)
         .set({ currentExecutionId: id, status: 'active', updatedAt: new Date() })
-        .where(eq(t.tasks.id, input.taskId))
+        .where(eq(t.turns.id, input.turnId))
         .run();
       return row as Execution;
     });
@@ -181,7 +181,7 @@ export const executions = {
     // below, before the first await, so this check is race-free.
     if (execution.status !== 'starting' || pending.has(executionId)) return;
     const project = loadProject(execution.projectId);
-    const task = loadTask(execution.taskId);
+    const task = loadTurn(execution.turnId);
     const model = loadModel(execution.modelId);
     if (!project || !model) {
       await executions.fail(executionId, 'missing project or model');
@@ -394,8 +394,8 @@ export const executions = {
           payload: { reason },
         });
         if (execution) {
-          if (execution.taskId) {
-            patchTask(execution.taskId, { status: 'blocked' });
+          if (execution.turnId) {
+            patchTurn(execution.turnId, { status: 'blocked' });
           }
           patchProject(execution.projectId, {
             state: 'blocked',
@@ -403,7 +403,7 @@ export const executions = {
           });
           insertIntervention({
             projectId: execution.projectId,
-            taskId: execution.taskId,
+            turnId: execution.turnId,
             executionId,
             reason: 'execution_stop_timeout',
             details: { message: reason },

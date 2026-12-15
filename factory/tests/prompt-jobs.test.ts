@@ -95,7 +95,7 @@ describe('prompt jobs', () => {
     })).toThrow();
 
     for (const task of created) {
-      harness.methods.callMethod('task.skip', { id: task.id });
+      harness.methods.callMethod('turn.skip', { id: task.id });
     }
     expect(harness.methods.callMethod('promptJob.delete', { id: job.id })).toBe(true);
   });
@@ -119,19 +119,19 @@ describe('prompt jobs', () => {
   it('retry resets the counters that blocked a task', async () => {
     const harness = await loadModules();
     const project = registerRepo(harness, { 'TODO.md': '# Plan\n- [ ] work\n' });
-    const task = harness.methods.callMethod('task.create', {
+    const task = harness.methods.callMethod('turn.create', {
       projectId: project.id,
       path: 'TODO.md',
     }) as { id: string };
 
-    harness.db.update(harness.schema.tasks).set({
+    harness.db.update(harness.schema.turns).set({
       status: 'blocked',
       continuationCount: 99,
       failureCount: 3,
       reviewCount: 2,
-    }).where(eq(harness.schema.tasks.id, task.id)).run();
+    }).where(eq(harness.schema.turns.id, task.id)).run();
 
-    const retried = harness.methods.callMethod('task.retry', {
+    const retried = harness.methods.callMethod('turn.retry', {
       id: task.id,
     }) as { status: string; continuationCount: number; failureCount: number; reviewCount: number };
     expect(retried.status).toBe('pending');
@@ -161,7 +161,7 @@ describe('prompt jobs', () => {
     const harness = await loadModules();
     const project = registerRepo(harness, { 'TODO.md': '# Plan\n- [ ] work\n' });
 
-    const created = harness.methods.callMethod('task.createPrompt', {
+    const created = harness.methods.callMethod('turn.createPrompt', {
       projectId: project.id,
       prompt: 'Summarize this.',
       agent: 'plan',
@@ -186,7 +186,7 @@ describe('prompt jobs', () => {
     const harness = await loadModules();
     const project = registerRepo(harness, { 'TODO.md': '# Plan\n- [ ] work\n' });
 
-    const created = harness.methods.callMethod('task.createPrompt', {
+    const created = harness.methods.callMethod('turn.createPrompt', {
       projectId: project.id,
       prompt: 'Do the custom thing for {{task.plan}}.',
       planPath: 'TODO.md',
@@ -201,8 +201,8 @@ describe('prompt jobs', () => {
     expect(created[0]!.meta.promptOverride).toContain('custom thing');
 
     const { buildPrompt } = await import('../apps/backend/src/prompts/build');
-    const row = harness.db.select().from(harness.schema.tasks)
-      .where(eq(harness.schema.tasks.id, created[0]!.id)).get()!;
+    const row = harness.db.select().from(harness.schema.turns)
+      .where(eq(harness.schema.turns.id, created[0]!.id)).get()!;
     const rendered = buildPrompt({
       project,
       task: row,
@@ -240,11 +240,11 @@ describe('prompt jobs', () => {
   it('queues a front one-off prompt ahead of pending work', async () => {
     const harness = await loadModules();
     const project = registerRepo(harness, { 'TODO.md': '# Plan\n- [ ] work\n' });
-    const queued = harness.methods.callMethod('task.create', {
+    const queued = harness.methods.callMethod('turn.create', {
       projectId: project.id, path: 'TODO.md',
     }) as { id: string; queuePosition: number };
 
-    const front = harness.methods.callMethod('task.createPrompt', {
+    const front = harness.methods.callMethod('turn.createPrompt', {
       projectId: project.id,
       prompt: 'Summarize status without edits.',
       name: 'Summarize status',
@@ -256,7 +256,7 @@ describe('prompt jobs', () => {
     expect(front[1]!.queuePosition).toBe(front[0]!.queuePosition + 1);
     expect(front[0]!.meta.requireCommit).toBe(false);
 
-    const after = harness.methods.callMethod('project.tasks', {
+    const after = harness.methods.callMethod('project.turns', {
       id: project.id,
     }) as Array<{ id: string; status: string; queuePosition: number }>;
     const pending = after.filter((t) => t.status === 'pending')

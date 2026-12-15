@@ -360,7 +360,7 @@ export function Settings({ project }: { project: Project }) {
         <section className="panel form">
           <h2>Agents</h2>
           <p className="muted small">
-            OpenCode agent per stage. Empty = OpenCode default. Composer per-run
+            OpenCode agent per stage. Empty = OpenCode default. Prompt-line per-run
             pins and prompt-job agents override these. Read-only agents (e.g. plan)
             cannot edit files — best for Review and quick prompts.
           </p>

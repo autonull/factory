@@ -13,6 +13,7 @@ export function OutputPanel({
   running = false,
   historical = false,
   durationMs,
+  bare = false,
 }: {
   executionId?: string;
   title?: string;
@@ -22,6 +23,9 @@ export function OutputPanel({
   running?: boolean;
   historical?: boolean;
   durationMs?: number | null;
+  /** Transcript turn blocks render their own header; bare skips the
+   * terminal header row (hydrate/pin/streaming behavior unchanged). */
+  bare?: boolean;
 }) {
   const preRef = useRef<HTMLPreElement>(null);
   const [wrap, setWrap] = useState(true);
@@ -110,7 +114,8 @@ export function OutputPanel({
   };
 
   return (
-    <section className="panel output-panel">
+    <section className={bare ? 'output-panel' : 'panel output-panel'}>
+      {bare ? null : (
       <div className="spread terminal-head">
         <div className="row">
           <h2 style={{ margin: 0, textTransform: 'none' }}>{title}</h2>
@@ -139,6 +144,15 @@ export function OutputPanel({
           {picker ?? <span className="muted small">{executionId ?? 'no execution'}</span>}
         </div>
       </div>
+      )}
+      {bare && hydrateError ? (
+        <span className="row" role="alert">
+          <span className="error small">Output failed to load: {hydrateError}</span>
+          <button type="button" className="small-btn" onClick={() => setHydrateRetry((value) => value + 1)}>
+            Retry
+          </button>
+        </span>
+      ) : null}
       <pre
         ref={preRef}
         style={compactHeight ? { height: compactHeight, minHeight: 0 } : undefined}
@@ -148,7 +162,7 @@ export function OutputPanel({
         className={`output${wrap ? '' : ' nowrap'}${executionId ? '' : ' is-empty'}`}
       >
         {output || (!executionId
-          ? 'No execution yet — queue work in the composer; live output streams here.'
+          ? 'No execution yet — queue work in the prompt line below; live output streams here.'
           : running ? 'Waiting for output…' : 'No output yet.')}
       </pre>
       {!pinned ? (

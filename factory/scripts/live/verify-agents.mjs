@@ -1,7 +1,7 @@
 // OpenCode agent selection live check (toy only): a project-level
 // default agent (crunch) applies to work executions, a per-run pin
-// from the Composer overrides it (plan), the Lane terminal names the
-// agent beside the model, and Settings round-trips the default +
+// from the prompt line overrides it (plan), the transcript turn
+// summary names the agent beside the model, and Settings round-trips the default +
 // per-stage agents. Manual script — see ./README.md.
 import { rig, makeRepo, TOY_CFG } from './harness.mjs';
 
@@ -13,7 +13,7 @@ await rig({ prefix: 'factory-agents-' }, async ({ scratch, boot, check, newPage,
     config: { ...TOY_CFG, agent: 'crunch', stageAgents: { review: 'plan' } },
   });
   await call('system.resume');
-  await call('task.create', { projectId: p1.id, path: 'TODO.md' });
+  await call('turn.create', { projectId: p1.id, path: 'TODO.md' });
   await call('project.start', { id: p1.id });
 
   const executionsOf = async () => {
@@ -29,19 +29,18 @@ await rig({ prefix: 'factory-agents-' }, async ({ scratch, boot, check, newPage,
   const page = await newPage();
   await gotoHash(page, `/projects/${p1.id}`);
   await waitText(page, '· crunch', 20000);
-  check('lane terminal shows agent next to model', true);
+  check('transcript turn summary shows agent next to model', true);
 
-  // Per-run pin: Composer Custom mode + Agent field.
-  await page.getByRole('button', { name: /Custom/ }).click();
-  await page.fill('#composer-prompt', 'agents rig probe prompt');
-  await page.locator('.composer-options summary').click();
+  // Per-run pin: prompt line + Agent disclosure.
+  await page.fill('#prompt-line-input', 'agents rig probe prompt');
+  await page.locator('.prompt-disclosure summary', { hasText: 'Agent' }).click();
   await page.getByLabel('Agent', { exact: true }).fill('plan');
-  await page.getByRole('button', { name: /Queue run/ }).click();
+  await page.getByRole('button', { name: /Send/ }).click();
   const pinned = await poll('pinned agent execution', async () => {
     const execs = await executionsOf();
     return execs.find((e) => e.agent === 'plan') ?? null;
   });
-  check('composer per-run pin ran as plan', Boolean(pinned), pinned?.agent);
+  check('prompt-line per-run pin ran as plan', Boolean(pinned), pinned?.agent);
 
   // Settings round-trip: default + per-stage agents from registration.
   const defaultAgent = await page.getByLabel('Default agent (all stages)').inputValue();

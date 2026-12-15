@@ -1,6 +1,8 @@
-import type { ReactNode } from 'react';
-import type { Execution, Project, Snapshot, Task } from '@factory/shared';
-import { Badge, ErrorNote, formatTime, taskLabel } from '../../lib';
+import { useState, type ReactNode } from 'react';
+import type { Execution, Project, Snapshot, Turn } from '@factory/shared';
+import { useAction } from '../../hooks';
+import { call } from '../../realtime';
+import { Badge, ErrorNote, formatTime, gaugeText, turnLabel } from '../../lib';
 
 type Verification = NonNullable<Snapshot['latestVerificationByProject'][string]>;
 
@@ -61,12 +63,12 @@ export function VerificationPanel({
   verification,
   busy,
   onRunNow,
-  viewedTaskId,
+  viewedTurnId,
 }: {
   verification?: Verification;
   busy: boolean;
   onRunNow: () => void;
-  viewedTaskId?: string | null;
+  viewedTurnId?: string | null;
 }) {
   return (
     <details className="panel lane-details">
@@ -101,9 +103,9 @@ export function VerificationPanel({
             <span className="muted small">
               {verification.trigger} · {formatTime(verification.endedAt ?? verification.startedAt)}
             </span>
-            {viewedTaskId && verification.taskId === viewedTaskId
-              ? <span className="muted small">for the viewed task</span>
-              : <span className="muted small">latest for this project (may not match the viewed run)</span>}
+            {viewedTurnId && verification.turnId === viewedTurnId
+              ? <span className="muted small">for the viewed turn</span>
+              : <span className="muted small">latest for this project (may not match the latest turn)</span>}
           </div>
           {verification.summary?.suites.length ? (
             <table>
@@ -137,47 +139,37 @@ export type GitStatus = {
   head: { shortSha: string | null; subject: string | null; committedAt: string | null };
 };
 
+/** Jump-to-turn select (`.8` §3): rendered by the transcript only
+ * when turns exceed a screenful. Load errors are the caller's to show. */
 export function ExecutionPicker({
   executions,
   selectedId,
   onSelect,
-  tasks,
-  historyError,
-  linkedError,
-  linkedId,
+  turns,
 }: {
   executions: Execution[];
   selectedId?: string;
   onSelect: (id: string) => void;
-  tasks: Task[];
-  historyError?: string;
-  linkedError?: string;
-  linkedId?: string;
+  turns: Turn[];
 }) {
-  const taskById = new Map(tasks.map((task) => [task.id, task]));
+  const turnById = new Map(turns.map((turn) => [turn.id, turn]));
   return (
-    <>
-      <select
-        className="execution-picker"
-        aria-label="Viewing execution"
-        title="Viewing execution"
-        value={selectedId ?? ''}
-        onChange={(event) => onSelect(event.target.value)}
-      >
-        {executions.map((execution) => {
-          const task = execution.taskId ? taskById.get(execution.taskId) : undefined;
-          return (
-            <option key={execution.id} value={execution.id}>
-              {formatTime(execution.startedAt)} · {task ? taskLabel(task) : execution.template} · {execution.status === 'completed' ? 'done' : execution.status}
-            </option>
-          );
-        })}
-      </select>
-      <ErrorNote when={historyError}>Execution history failed to load: {historyError}</ErrorNote>
-      <ErrorNote when={linkedError && linkedId}>
-        Linked execution could not be loaded ({linkedError}) — showing the current run instead.
-      </ErrorNote>
-    </>
+    <select
+      className="execution-picker"
+      aria-label="Jump to turn"
+      title="Jump to turn"
+      value={selectedId ?? ''}
+      onChange={(event) => onSelect(event.target.value)}
+    >
+      {executions.map((execution) => {
+        const turn = execution.turnId ? turnById.get(execution.turnId) : undefined;
+        return (
+          <option key={execution.id} value={execution.id}>
+            {formatTime(execution.startedAt)} · {turn ? turnLabel(turn) : execution.template} · {execution.status === 'completed' ? 'done' : execution.status}
+          </option>
+        );
+      })}
+    </select>
   );
 }
 
@@ -188,7 +180,7 @@ export function TabDetailsPanel({
   verification,
   done,
   total,
-  currentTask,
+  currentTurn,
   modelIdentifier,
   sessionId,
 }: {
@@ -198,13 +190,13 @@ export function TabDetailsPanel({
   verification?: Verification;
   done: number;
   total: number;
-  currentTask?: Task;
+  currentTurn?: Turn;
   modelIdentifier?: string;
   sessionId?: string | null;
 }) {
   const rows: Array<[string, ReactNode] | null> = [
-    ['Progress', `${done}/${total} tasks done`],
-    ['Now', currentTask ? taskLabel(currentTask) : '—'],
+    ['Progress', `${done}/${total} turns done`],
+    ['Now', currentTurn ? turnLabel(currentTurn) : '—'],
     ['Model', modelIdentifier ?? '—'],
     sessionId ? ['OpenCode session', <span title="Continue this exact session in a terminal tab">{sessionId}</span>] : null,
     ['Branch', <span title={git?.dirtyFiles.join('\n') || undefined}>{git ? `${git.branch ?? '(detached)'} · ${git.dirty ? `${git.dirtyFiles.length} dirty files` : 'clean'}` : '—'}</span>],
@@ -223,6 +215,145 @@ export function TabDetailsPanel({
       {rows.filter((row): row is [string, ReactNode] => row !== null).map(([label, value]) => (
         <div className="kv" key={label}><span>{label}</span><span>{value}</span></div>
       ))}
+    </details>
+  );
+}
+
+/**
+ * Session disclosure (`.8` §3, S4): the lane thread's facts — current
+ * session, branch list with switch (adopt either direction), model/
+ * agent, context numbers, orphaned-session remedy, adopt-by-id.
+ * Wrap up & hand off rides S5; Export rides a later slice.
+ */
+export function SessionPanel({
+  project,
+  modelIdentifier,
+  agentLabel,
+  allowModelChangeInSession,
+}: {
+  project: Project;
+  modelIdentifier?: string;
+  agentLabel?: string;
+  allowModelChangeInSession: boolean;
+}) {
+  const action = useAction();
+  const [adoptText, setAdoptText] = useState('');
+  const session = project.meta.session;
+  const current = session?.currentSessionId;
+  const gauge = gaugeText(session);
+  const adopt = (sessionId: string) => {
+    const id = sessionId.trim();
+    if (!id) return;
+    void action.run(() => call('session.adopt', { id: project.id, sessionId: id }))
+      .then((ok) => { if (ok) setAdoptText(''); });
+  };
+  const short = (id: string) => (id.length > 12 ? `${id.slice(0, 12)}…` : id);
+  return (
+    <details className="panel lane-details session-details">
+      <summary>
+        <span>
+          Session{current ? <> — <strong>{short(current)}</strong></> : ' — none yet'}
+          {gauge ? <span className="muted small"> · {gauge}</span> : null}
+        </span>
+      </summary>
+      <div className="kv">
+        <span>Current session</span>
+        <span title={current ?? undefined}>{current ?? 'none — first dispatch starts Fresh'}</span>
+      </div>
+      <div className="kv">
+        <span>Context</span>
+        <span>
+          {gauge ?? 'no reading yet'}
+          {session?.contextTokens !== undefined && !session.contextLimit
+            ? <span className="muted small"> · limit unknown for this model — absolute tokens only</span>
+            : null}
+        </span>
+      </div>
+      <div className="kv">
+        <span>Session model</span>
+        <span>{session?.lastModelIdentifier ?? modelIdentifier ?? '—'}</span>
+      </div>
+      <div className="kv">
+        <span>Agent</span>
+        <span>{agentLabel ?? '—'}</span>
+      </div>
+      <div className="kv">
+        <span>Model change in session</span>
+        <span>{allowModelChangeInSession ? 'allowed (global)' : 'Fork on model change (global)'}</span>
+      </div>
+      {session?.orphanedSessionId ? (
+        <div className="kv">
+          <span>Orphaned session</span>
+          <span>
+            <span title={session.orphanedSessionId}>{short(session.orphanedSessionId)}</span>{' '}
+            <span className="muted small">(repo moved)</span>{' '}
+            <button
+              type="button"
+              className="small-btn"
+              disabled={action.busy}
+              title="Point this lane back at the orphaned session"
+              onClick={() => adopt(session.orphanedSessionId!)}
+            >
+              Adopt
+            </button>
+          </span>
+        </div>
+      ) : null}
+      {(session?.branches?.length ?? 0) > 0 ? (
+        <div className="session-branches">
+          <div className="muted small">Branches</div>
+          {session!.branches!.map((branch) => (
+            <div className="kv" key={branch.sessionId}>
+              <span title={branch.sessionId}>
+                {short(branch.sessionId)}
+                {branch.parentSessionId
+                  ? <span className="muted small"> from {short(branch.parentSessionId)}</span>
+                  : null}
+              </span>
+              <span>
+                <span className="muted small">
+                  {branch.modelIdentifier ? `${branch.modelIdentifier} · ` : ''}
+                  {formatTime(branch.at)}
+                </span>{' '}
+                {branch.sessionId === current ? (
+                  <span className="badge run">current</span>
+                ) : (
+                  <button
+                    type="button"
+                    className="small-btn"
+                    disabled={action.busy}
+                    title="Make this branch the lane's current session (Continue then follows it)"
+                    onClick={() => adopt(branch.sessionId)}
+                  >
+                    Switch
+                  </button>
+                )}
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : null}
+      <form
+        className="session-adopt row"
+        onSubmit={(event) => {
+          event.preventDefault();
+          adopt(adoptText);
+        }}
+      >
+        <input
+          aria-label="Session id to adopt"
+          style={{ flex: '1 1 12rem' }}
+          placeholder="Adopt by session id, e.g. ses_…"
+          value={adoptText}
+          onChange={(event) => setAdoptText(event.target.value)}
+        />
+        <button type="submit" disabled={action.busy || !adoptText.trim()}>Adopt session</button>
+      </form>
+      <p className="muted small session-adopt-warn">
+        Adopting points this lane at that thread — make sure no other lane or terminal
+        is writing to it (one writer per session).
+      </p>
+      <ErrorNote when={action.error}>{action.error}</ErrorNote>
     </details>
   );
 }

@@ -8,7 +8,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Project, Snapshot, Task } from '@factory/shared';
+import type { Project, Snapshot, Turn } from '@factory/shared';
 import {
   connectWsClient, createChecks, ensureDashboardBuilt, executionsOf, factoryRoot as root, freePort,
   gitIn, makeRepo as scratchRepo, pidAlive as alive, projectOf, scratchServerEnv, sleep, spawnFactoryServer, tasksOf, toyBinPath, waitForPoll, waitForServer,
@@ -106,7 +106,7 @@ try {
         modelPreferences: ['pilot/nocommit'], maxTurnsPerRun: 3, maxTurnsPerItem: 3,
       },
     });
-    await call('task.create', { projectId: project.id, path: 'TODO.md' });
+    await call('turn.create', { projectId: project.id, path: 'TODO.md' });
     await call('system.resume');
     await call('project.start', { id: project.id });
     const snap = await waitFor('verification-gated task to complete', (s) => {
@@ -130,7 +130,7 @@ try {
       repoPath: repo,
       config: pilotConfig(['pilotfail/fail503', 'pilot/toy']),
     });
-    const task = await call<Task>('task.create', { projectId: project.id, path: 'TODO.md' });
+    const task = await call<Turn>('turn.create', { projectId: project.id, path: 'TODO.md' });
     await call('project.start', { id: project.id });
     const snap = await waitFor('failover task to complete', (s) => {
       const found = tasksOf(s, project.id).find((t) => t.id === task.id);
@@ -159,7 +159,7 @@ try {
       repoPath: repo,
       config: pilotConfig(['pilot/toy']),
     });
-    const taskA = await call<Task>('task.create', { projectId: project.id, path: 'TODO-a.md' });
+    const taskA = await call<Turn>('turn.create', { projectId: project.id, path: 'TODO-a.md' });
 
     writeFileSync(join(repo, 'operator.txt'), 'operator edit\n');
     await call('project.start', { id: project.id });
@@ -180,7 +180,7 @@ try {
     check('Dismiss abandons the task and unblocks the lane', Boolean(dismissedSnap));
 
     rmSync(join(repo, 'operator.txt'));
-    await call('task.retry', { id: taskA.id });
+    await call('turn.retry', { id: taskA.id });
     await call('project.start', { id: project.id });
     await waitFor('retried task to complete', (s) => {
       const task = tasksOf(s, project.id).find((t) => t.id === taskA.id);
@@ -188,7 +188,7 @@ try {
     }, client);
     check('Retry from queue revives a dismissed task', commitsSince(repo).length === 1);
 
-    const taskB = await call<Task>('task.create', { projectId: project.id, path: 'TODO-b.md' });
+    const taskB = await call<Turn>('turn.create', { projectId: project.id, path: 'TODO-b.md' });
     writeFileSync(join(repo, 'operator.txt'), 'operator edit again\n');
     await call('system.resume');
     await call('project.start', { id: project.id });
@@ -220,7 +220,7 @@ try {
       repoPath: repo,
       config: pilotConfig(['pilot/slow']),
     });
-    const task = await call<Task>('task.create', { projectId: project.id, path: 'TODO.md' });
+    const task = await call<Turn>('turn.create', { projectId: project.id, path: 'TODO.md' });
     await call('project.start', { id: project.id });
     await waitFor('slow execution to be running', (s) =>
       executionsOf(s, task.id).some((e) => ['starting', 'running'].includes(e.status)) ? s : null, client);
@@ -256,7 +256,7 @@ try {
       repoPath: repo,
       config: pilotConfig(['pilot/slow']),
     });
-    const task = await call<Task>('task.create', { projectId: project.id, path: 'TODO.md' });
+    const task = await call<Turn>('turn.create', { projectId: project.id, path: 'TODO.md' });
     await call('project.start', { id: project.id });
     const runningSnap = await waitFor('restart-stage execution to be running', (s) =>
       executionsOf(s, task.id).some((e) => ['starting', 'running'].includes(e.status)) ? s : null, client);

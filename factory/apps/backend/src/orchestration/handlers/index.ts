@@ -1,4 +1,4 @@
-export { createIntervention, setTaskStatus } from './shared';
+export { createIntervention, setTurnStatus } from './shared';
 export { onIdle, onPreparing, onSelecting, selectNextWork } from './prepare';
 export { onExecuting } from './execute';
 export { onChecking } from './check';

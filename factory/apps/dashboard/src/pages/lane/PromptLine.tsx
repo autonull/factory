@@ -1,0 +1,366 @@
+import { useEffect, useRef, useState } from 'react';
+import type { AgentInfo, DispatchKind, MaintenanceJob, Project, QuickPrompt } from '@factory/shared';
+import { useAction, useRequest } from '../../hooks';
+import { call } from '../../realtime';
+import { useFactoryStore } from '../../store';
+import {
+  AgentOptions, ErrorNote, PlanChips, StatusNote, blurInt, gaugeText, readJSON, removeLocal, writeLocal,
+} from '../../lib';
+import type { QuickNotice } from '../../notices';
+
+/**
+ * Prompt line (`.8` §3): the lane's only input mode — starters
+ * (plan chips, quick prompts, prompt jobs), one prompt textarea,
+ * Continue/Fresh/Fork dispatch, small disclosures for plan file,
+ * agent and require-commit. Sticky to the bottom of the lane column
+ * (see `.lane-bottom` in ProjectPage/styles).
+ */
+export function PromptLine({
+  project,
+  jobs,
+  planCandidates,
+  planCandidatesError,
+  modelsAvailable,
+  quickPrompts,
+  quickBlocked,
+  quickBusy,
+  quickNotice,
+  quickError,
+  onQuickPrompt,
+}: {
+  project: Project;
+  jobs: MaintenanceJob[];
+  planCandidates: string[];
+  planCandidatesError?: string;
+  modelsAvailable: boolean;
+  quickPrompts: QuickPrompt[];
+  quickBlocked: boolean;
+  quickBusy: boolean;
+  quickNotice?: QuickNotice;
+  quickError?: string;
+  onQuickPrompt: (quick: QuickPrompt) => void;
+}) {
+  const action = useAction();
+  const systemPaused = useFactoryStore((state) => state.snapshot?.system.paused);
+  // Drafts are keyed by project (the prompt line must never leak across
+  // lanes) and persisted locally so a lane switch cannot destroy a
+  // long pasted prompt.
+  const draftKey = `promptline:${project.id}`;
+  const [draft] = useState(() => readJSON<{
+    promptText?: string;
+    planPath?: string;
+    repeat?: number;
+    requireCommit?: boolean;
+    agent?: string;
+    dispatch?: DispatchKind;
+  }>(draftKey));
+  const [promptText, setPromptText] = useState(draft?.promptText ?? '');
+  const [planPath, setPlanPath] = useState(draft?.planPath ?? planCandidates[0] ?? '');
+  const [repeat, setRepeat] = useState(draft?.repeat ?? 1);
+  const [requireCommit, setRequireCommit] = useState(draft?.requireCommit ?? true);
+  const [agentText, setAgentText] = useState(draft?.agent ?? '');
+  // Per-prompt session dispatch (`.8` §2.1): persisted per lane;
+  // default Continue once a lane session exists, else Fresh.
+  // Quick prompts bypass this toggle (always Fresh, §2.4).
+  const laneSession = project.meta.session;
+  const [dispatch, setDispatch] = useState<DispatchKind>(
+    draft?.dispatch ?? (laneSession?.currentSessionId ? 'continue' : 'fresh'),
+  );
+  const agents = useRequest<AgentInfo[]>('agent.list', {});
+  const [notice, setNotice] = useState('');
+  const [jobLabel, setJobLabel] = useState('');
+  const loadedJobPrompt = useRef('');
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      writeLocal(draftKey, JSON.stringify({
+        promptText, planPath, repeat, requireCommit, agent: agentText, dispatch,
+      }));
+    }, 300);
+    return () => window.clearTimeout(timer);
+    // draftKey is stable per mount (PromptLine is keyed by project.id).
+  }, [promptText, planPath, repeat, requireCommit, agentText, dispatch, draftKey]);
+
+  // planCandidates arrive async (project.inspect); adopt the first real
+  // candidate until the operator edits the field themselves.
+  const planTouched = useRef(Boolean(draft?.planPath));
+  useEffect(() => {
+    if (!planTouched.current && planCandidates.length > 0
+      && !planCandidates.includes(planPath)) {
+      setPlanPath(planCandidates[0]!);
+    }
+  }, [planCandidates, planPath]);
+
+  // Global '/' shortcut: focus the prompt textarea.
+  useEffect(() => {
+    const onFocus = () => {
+      window.setTimeout(() => document.getElementById('prompt-line-input')?.focus(), 50);
+    };
+    window.addEventListener('factory:focus-prompt-line', onFocus);
+    return () => window.removeEventListener('factory:focus-prompt-line', onFocus);
+  }, []);
+
+  const pickJob = (id: string) => {
+    const job = jobs.find((candidate) => candidate.id === id);
+    if (!job) return;
+    loadedJobPrompt.current = job.prompt;
+    setJobLabel(job.name);
+    setPromptText(job.prompt);
+    const jobAgent = (job.meta as { agent?: unknown } | null)?.agent;
+    setAgentText(typeof jobAgent === 'string' ? jobAgent : '');
+  };
+
+  // Queueing alone does not start anything on a paused/blocked lane or
+  // a paused system: say so in the confirmation instead of letting the
+  // queued prompt sit silently. (A finished lane needs no hint:
+  // creating a turn un-finishes it and the reconciler picks the work
+  // up on its own.)
+  const startHint = !project.enabled
+    ? ' Turn the lane on (⏻) first — a disabled lane cannot run queued work.'
+    : project.state === 'blocked'
+      ? ' Resolve the open intervention first — a blocked lane cannot run it.'
+      : systemPaused && project.state === 'paused'
+        ? ' Resume the system and Resume this lane to run it.'
+        : systemPaused
+          ? ' Resume the system to run it.'
+          : project.state === 'paused'
+            ? ' Press Resume to run it now.'
+            : '';
+
+  const queuePlan = (path: string) => {
+    setNotice('');
+    void action.run(() => call('turn.create', { projectId: project.id, path, dispatch }))
+      .then((ok) => {
+        if (ok) setNotice(`Queued plan ${path} — it runs in queue order.${startHint}`);
+      });
+  };
+
+  const send = () => {
+    const prompt = promptText.trim();
+    if (!prompt) return;
+    const label = jobLabel && prompt === loadedJobPrompt.current ? jobLabel : 'One-off prompt';
+    setNotice('');
+    void action.run(() => call('turn.createPrompt', {
+      projectId: project.id,
+      prompt,
+      ...(planPath.trim() ? { planPath: planPath.trim() } : {}),
+      ...(agentText.trim() ? { agent: agentText.trim() } : {}),
+      repeat,
+      requireCommit,
+      dispatch,
+      name: label,
+    })).then((ok) => {
+      if (!ok) return;
+      setNotice(`Queued ${label === 'One-off prompt' ? 'your prompt' : label}${repeat > 1 ? ` ×${repeat}` : ''} — runs after whatever is already queued.${startHint}`);
+      setPromptText('');
+      setJobLabel('');
+      loadedJobPrompt.current = '';
+      removeLocal(draftKey);
+    });
+  };
+
+  const gauge = gaugeText(laneSession);
+
+  return (
+    <section
+      className="panel prompt-line"
+      onKeyDown={(event) => {
+        if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+          event.preventDefault();
+          send();
+        }
+      }}
+    >
+      <div className="row prompt-starters">
+        <span className="muted small">Starters:</span>
+        <PlanChips
+          candidates={planCandidates}
+          label="Plan"
+          onPick={queuePlan}
+        />
+        {planCandidates.length > 1 ? (
+          <button
+            type="button"
+            disabled={action.busy}
+            title={`Queue every detected plan: ${planCandidates.join(', ')}`}
+            onClick={() => {
+              setNotice('');
+              void action.run(() => call('turn.createMany', { projectId: project.id, paths: planCandidates }))
+                .then((ok) => {
+                  if (ok) setNotice(`Queued all ${planCandidates.length} detected plans — they run in queue order.${startHint}`);
+                });
+            }}
+          >
+            Queue all {planCandidates.length}
+          </button>
+        ) : null}
+        {quickPrompts.map((quick) => (
+          <button
+            key={quick.name}
+            type="button"
+            disabled={quickBusy || !quick.prompt}
+            title={quickBlocked
+              ? 'Queues at the front; runs after you resolve the open intervention.'
+              : `Run “${quick.name}” now — no mode picking, no resume steps.`}
+            onClick={() => onQuickPrompt(quick)}
+          >
+            ▶ {quick.name}
+          </button>
+        ))}
+        <select
+          aria-label="Prompt job starter"
+          title="Load a saved prompt job into the prompt line"
+          value=""
+          disabled={jobs.length === 0}
+          onChange={(event) => pickJob(event.target.value)}
+        >
+          <option value="">{jobs.length === 0 ? '⌘ No prompt jobs' : '⌘ Prompt job…'}</option>
+          {jobs.map((job) => (
+            <option key={job.id} value={job.id}>{job.name}</option>
+          ))}
+        </select>
+      </div>
+      <ErrorNote when={planCandidatesError}>
+        Plan detection failed ({planCandidatesError}) — type a plan path in “Plan & repeat” below.
+      </ErrorNote>
+      <ErrorNote when={quickError}>Quick prompts failed to load: {quickError}</ErrorNote>
+      <ErrorNote when={quickNotice?.tone === 'error'}>{quickNotice?.text}</ErrorNote>
+      <StatusNote when={quickNotice?.tone === 'info'}>{quickNotice?.text}</StatusNote>
+
+      <textarea
+        id="prompt-line-input"
+        aria-label="Prompt"
+        rows={2}
+        value={promptText}
+        onChange={(event) => {
+          setPromptText(event.target.value);
+          if (jobLabel && event.target.value !== loadedJobPrompt.current) setJobLabel('');
+        }}
+        placeholder={'Type the next prompt…\n⌘↵ sends. Use {{task.plan}} for the plan file in “Plan & repeat”.'}
+      />
+
+      <div className="row prompt-dispatch-row">
+        <div className="segmented" role="group" aria-label="Session dispatch">
+          {([
+            ['continue', laneSession?.currentSessionId ? `Continue ${laneSession.currentSessionId.slice(0, 12)}…` : 'Continue', 'Continue this lane\'s OpenCode session (keeps its context)'],
+            ['fresh', 'Fresh', 'Start a new OpenCode session (becomes the lane session)'],
+            ['fork', 'Fork', 'Branch the lane session — experiment without disturbing the thread'],
+          ] as const).map(([id, label, title]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={dispatch === id}
+              className={dispatch === id ? 'active' : ''}
+              title={title}
+              onClick={() => setDispatch(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {gauge ? (
+          <span className="muted small ctx-gauge" title="Latest-step context occupancy of the lane session">{gauge}</span>
+        ) : null}
+        <button
+          type="button"
+          className="primary prompt-send"
+          disabled={action.busy || !promptText.trim() || Number.isNaN(repeat)}
+          onClick={send}
+        >
+          Send{repeat > 1 ? ` ×${repeat}` : ''} ⌘↵
+        </button>
+      </div>
+
+      <div className="row prompt-disclosures">
+        <details className="prompt-disclosure">
+          <summary className="small muted">Plan &amp; repeat</summary>
+          <div className="field-grid two prompt-disclosure-body">
+            <label>
+              Plan file (optional)
+              <input
+                list="prompt-plans"
+                value={planPath}
+                onChange={(event) => {
+                  planTouched.current = true;
+                  setPlanPath(event.target.value);
+                }}
+                placeholder="None"
+              />
+              <datalist id="prompt-plans">
+                {planCandidates.map((file) => <option key={file} value={file} />)}
+              </datalist>
+              {planPath.trim() ? (
+                <button
+                  type="button"
+                  disabled={action.busy}
+                  title="Queue this plan file as a turn (any path, not just detected ones)"
+                  onClick={() => queuePlan(planPath.trim())}
+                >
+                  Queue this plan
+                </button>
+              ) : null}
+            </label>
+            <label>
+              Repeat
+              <input
+                type="number"
+                min={1}
+                max={20}
+                value={Number.isNaN(repeat) ? '' : repeat}
+                onChange={(event) => setRepeat(
+                  event.target.value.trim() === '' ? Number.NaN : Number(event.target.value),
+                )}
+                onBlur={blurInt(
+                  Number.isNaN(repeat) ? 1 : repeat,
+                  1,
+                  (value) => setRepeat(Math.min(20, value)),
+                )}
+              />
+            </label>
+          </div>
+        </details>
+        <details className="prompt-disclosure">
+          <summary className="small muted">Agent</summary>
+          <div className="prompt-disclosure-body">
+            <input
+              style={{ width: '100%' }}
+              list="prompt-agents"
+              value={agentText}
+              onChange={(event) => setAgentText(event.target.value)}
+              placeholder="OpenCode default"
+              aria-label="Agent"
+            />
+            <AgentOptions agents={agents.data} id="prompt-agents" />
+          </div>
+        </details>
+        <details className="prompt-disclosure">
+          <summary className="small muted">Require commit</summary>
+          <div className="prompt-disclosure-body">
+            <label className="row">
+              <input
+                type="checkbox"
+                checked={requireCommit}
+                onChange={(event) => setRequireCommit(event.target.checked)}
+              />
+              Require commit if files change
+            </label>
+          </div>
+        </details>
+      </div>
+
+      <ErrorNote when={action.error}>{action.error}</ErrorNote>
+      <StatusNote when={notice && !action.error}>{notice}</StatusNote>
+      <ErrorNote when={!modelsAvailable}>
+        No enabled, available model — queued runs will block until one is enabled on the Models page.
+      </ErrorNote>
+      {promptText.includes('{{task.plan}}') && !planPath.trim() ? (
+        <div className="warn-text small" role="status">
+          This prompt uses {'{{task.plan}}'} but no plan file is set in “Plan &amp; repeat” — it renders blank. Set one, or remove the variable.
+        </div>
+      ) : null}
+      <span className="muted small">
+        Plan starters loop until the plan is complete; typed prompts run after whatever is already queued.
+      </span>
+    </section>
+  );
+}

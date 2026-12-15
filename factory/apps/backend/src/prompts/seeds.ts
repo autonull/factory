@@ -78,7 +78,7 @@ Plan file: {{task.plan}}
 
 /**
  * One-click, read-only prompts shown in the lane header. The dashboard
- * queues these at the front (task.createPrompt with front: true), then
+ * queues these at the front (turn.createPrompt with front: true), then
  * resumes the system and starts the project — the operator never has to
  * know about paused/system state.
  */

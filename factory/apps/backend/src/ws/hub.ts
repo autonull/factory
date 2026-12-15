@@ -68,7 +68,7 @@ function interested(client: Client, message: WsServerMessage): boolean {
 }
 
 function topicOf(type: string): Topic {
-  if (type.startsWith('project.') || type.startsWith('task.')) return 'projects';
+  if (type.startsWith('project.') || type.startsWith('turn.')) return 'projects';
   if (type.startsWith('execution.')) return 'executions';
   if (type.startsWith('verification.')) return 'verification';
   if (type.startsWith('model.') || type.startsWith('provider.')) return 'models';

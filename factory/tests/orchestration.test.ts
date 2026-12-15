@@ -15,14 +15,14 @@ describe('walking skeleton', () => {
       'TODO-b.md': '# B\n- [ ] second\n',
     });
 
-    const before = harness.db.select().from(t.tasks)
-      .where(eq(t.tasks.projectId, project.id))
+    const before = harness.db.select().from(t.turns)
+      .where(eq(t.turns.projectId, project.id))
       .all();
     expect(before).toHaveLength(0);
     enqueue(harness, project.id, ['TODO-a.md', 'TODO-b.md']);
 
-    const tasks = harness.db.select().from(t.tasks)
-      .where(eq(t.tasks.projectId, project.id))
+    const tasks = harness.db.select().from(t.turns)
+      .where(eq(t.turns.projectId, project.id))
       .all();
     expect(tasks.map((task) => task.path)).toEqual(['TODO-a.md', 'TODO-b.md']);
 
@@ -33,8 +33,8 @@ describe('walking skeleton', () => {
       .get();
     expect(finished?.state).toBe('finished');
 
-    const completed = harness.db.select().from(t.tasks)
-      .where(eq(t.tasks.projectId, project.id))
+    const completed = harness.db.select().from(t.turns)
+      .where(eq(t.turns.projectId, project.id))
       .all();
     expect(completed.every((task) => task.status === 'completed')).toBe(true);
     expect(completed.every((task) => (task.meta.commits?.length ?? 0) > 0)).toBe(true);

@@ -1,11 +1,12 @@
-// UI polish tranche checks (toy only, TODO.factory.7 P1-1): badge
-// tone semantics, Preflight/Backups disclosures, Models filter row
-// height (the descendant-checkbox stretch regression), compact
-// terminals, plan chips, {{task.plan}} blank warning, armed
-// Load-built-in + caret variable insert, Activity pause-live, and
-// stacked mobile queue rows. Behavior-level only — see ./README.md;
-// relax an assertion here only when the behavior is covered
-// elsewhere, and say so in the check name.
+// UI polish checks (toy only, TODO.factory.7 P1-1; lane surface ported
+// to the transcript screen in `.8` S4): badge tone semantics,
+// Preflight/Backups disclosures, Models filter row height (the
+// descendant-checkbox stretch regression), compact transcript,
+// plan starters, {{task.plan}} blank warning, armed Load-built-in +
+// caret variable insert, Activity pause-live, and mobile queued
+// chips. Behavior-level only — see ./README.md; relax an assertion
+// here only when the behavior is covered elsewhere, and say so in
+// the check name.
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -18,8 +19,8 @@ await rig({ prefix: 'factory-ui-polish-', bin: 'toy' }, async ({ scratch, boot, 
   execFileSync('git', ['-C', repo, 'add', '-A']);
   execFileSync('git', ['-C', repo, 'commit', '--quiet', '-m', 'live: second plan']);
   const project = await call('project.register', { repoPath: repo, config: TOY_CFG });
-  // No task queued yet: plan candidates must still list both files
-  // for the composer chips check below.
+  // No turn queued yet: plan candidates must still list both files
+  // for the prompt-line starter check below.
 
   const page = await newPage();
   await gotoHash(page, '/');
@@ -79,36 +80,48 @@ await rig({ prefix: 'factory-ui-polish-', bin: 'toy' }, async ({ scratch, boot, 
     filterHeights.length > 0 && filterHeights.every((h) => h < 80),
     `heights=${filterHeights.join(',')}`);
 
-  // Lane: fresh terminal compact; chips; plan warning; queue chips.
+  // Lane: fresh transcript compact; starters; plan warning; queued chips.
   await gotoHash(page, `/projects/${project.id}`);
   await waitText(page, 'No execution yet');
   const freshH = await page.evaluate(() =>
     Math.round(document.querySelector('.output-panel .output')?.getBoundingClientRect().height ?? -1));
-  check('never-run terminal is compact', freshH > 0 && freshH < 200, `height=${freshH}`);
+  check('never-run transcript is compact', freshH > 0 && freshH < 200, `height=${freshH}`);
   await page.waitForFunction(
-    () => [...document.querySelectorAll('.composer-bar button')].some((b) => b.textContent === 'TODO2.md'),
+    () => [...document.querySelectorAll('.prompt-line button')].some((b) => b.textContent === 'TODO2.md'),
     null, { timeout: 15000 },
   );
-  check('composer shows detected-plan chips', (await page.getByRole('button', { name: 'TODO2.md' }).count()) >= 1);
+  check('prompt line shows detected-plan starters', (await page.getByRole('button', { name: 'TODO2.md' }).count()) >= 1);
 
-  await page.getByRole('button', { name: /Custom/ }).click();
-  await page.locator('#composer-prompt').fill('Run {{task.plan}} please');
+  // {{task.plan}} warning: clear the plan file first (the prompt line
+  // auto-adopts the first candidate), then type the variable.
+  await page.locator('.prompt-disclosure summary', { hasText: 'Plan & repeat' }).click();
+  await page.getByLabel(/Plan file/).fill('');
+  await page.fill('#prompt-line-input', 'Run {{task.plan}} please');
   await page.waitForFunction(
     () => document.body.innerText.includes('renders blank'),
     null, { timeout: 10000 },
   );
   check('{{task.plan}} without plan file warns', true);
-  await page.getByText(/Options — plan file/).click();
-  await page.locator('.composer-options input').first().fill('TODO.md');
+  await page.getByLabel(/Plan file/).fill('TODO.md');
   await page.waitForFunction(
     () => !document.body.innerText.includes('renders blank'),
     null, { timeout: 10000 },
   );
   check('warning clears once a plan file is set', true);
 
-  await page.getByText(/Up next:/).click();
-  await waitText(page, 'Queue detected:');
-  check('queue panel shows click-to-queue chips', true);
+  // Plan starter queues a turn; with the system paused the turn stays
+  // pending so its chip is stable mid-check (no dispatch race).
+  await call('system.pause');
+  try {
+    await page.getByRole('button', { name: 'TODO2.md' }).click();
+    await page.waitForFunction(
+      () => document.querySelector('.turn-chips')?.textContent.includes('TODO2.md') ?? false,
+      null, { timeout: 15000 },
+    );
+    check('plan starter queues a turn shown as a chip', true);
+  } finally {
+    await call('system.resume');
+  }
 
   // Settings: caret insert, then armed Load-built-in.
   await page.getByText(/Workflow settings/).click();
@@ -139,8 +152,7 @@ await rig({ prefix: 'factory-ui-polish-', bin: 'toy' }, async ({ scratch, boot, 
   );
   check('armed Load-built-in replaces with the built-in prompt', true);
 
-  // Quick prompt completes; finished short output shrinks the terminal.
-  await page.getByRole('button', { name: /Continue plan/ }).click().catch(() => {});
+  // Quick prompt completes; finished short output shrinks the block.
   await gotoHash(page, `/projects/${project.id}`);
   await page.getByRole('button', { name: /Summarize status/ }).click();
   await poll('quick prompt completes', async () => {
@@ -159,7 +171,7 @@ await rig({ prefix: 'factory-ui-polish-', bin: 'toy' }, async ({ scratch, boot, 
   );
   const doneH = await page.evaluate(() =>
     Math.round(document.querySelector('.output-panel .output')?.getBoundingClientRect().height ?? -1));
-  check('finished short output terminal is content-height', doneH > 0 && doneH < 300, `height=${doneH}`);
+  check('finished short output block is content-height', doneH > 0 && doneH < 300, `height=${doneH}`);
 
   // Activity pause-live.
   await gotoHash(page, '/activity');
@@ -168,20 +180,19 @@ await rig({ prefix: 'factory-ui-polish-', bin: 'toy' }, async ({ scratch, boot, 
   await waitText(page, 'Live paused');
   check('Activity pause-live stops the tail with a notice', true);
 
-  // Mobile: queue rows stack (block layout), no side-scroll needed.
-  await call('task.create', { projectId: project.id, path: 'TODO.md' });
+  // Mobile: queued chips fit the viewport (no table, no side-scroll).
+  // System paused so the queued turn stays pending/stable mid-check.
+  await call('system.pause');
+  await call('turn.create', { projectId: project.id, path: 'TODO.md' });
   const mobile = await newPage('mobile');
   await mobile.setViewportSize({ width: 390, height: 844 });
   await gotoHash(mobile, `/projects/${project.id}`);
   await mobile.waitForFunction(
-    () => document.body.innerText.includes('Up next:'),
+    () => document.querySelector('.turn-chips')?.textContent.includes('TODO.md') ?? false,
     null, { timeout: 30000 },
   );
-  await mobile.getByText(/Up next:/).click();
-  await mobile.waitForTimeout(600);
-  const rowDisplay = await mobile.evaluate(() => {
-    const tr = document.querySelector('table.stack-table tbody tr');
-    return tr ? getComputedStyle(tr).display : 'none';
-  });
-  check('mobile queue rows stack as blocks', rowDisplay === 'block', rowDisplay);
+  const overflow = await mobile.evaluate(() =>
+    document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  check('mobile queued chips fit without side-scroll', overflow <= 1, `overflow=${overflow}`);
+  await call('system.resume');
 });

@@ -56,7 +56,7 @@ describe('websocket control plane', () => {
     expect(hello.protocol).toBe(2);
     expect(hello.snapshot.projects).toEqual([]);
 
-    const repo = createRepo({ 'TODO.md': '# Task\n- [ ] do\n' });
+    const repo = createRepo({ 'TODO.md': '# Turn\n- [ ] do\n' });
     const registered = await ws.request('register', 'project.register', { repoPath: repo });
     if (!registered.ok) throw new Error(registered.error.message);
 

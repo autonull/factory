@@ -1,40 +1,24 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ACTIVE_EXEC_STATUSES, ACTIVE_TASK_STATUSES, type Execution, type QuickPrompt } from '@factory/shared';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ACTIVE_EXEC_STATUSES, ACTIVE_TURN_STATUSES, type Execution, type QuickPrompt } from '@factory/shared';
 import { useAction, useRequest } from '../../hooks';
 import { call } from '../../realtime';
 import { useFactoryStore } from '../../store';
-import { Badge, ErrorNote, errorMessage, laneHref, modelForExecution, MoveButtons, readJSON, taskLabel, writeLocal } from '../../lib';
+import { Badge, ErrorNote, errorMessage, gaugeText, laneHref, modelForExecution } from '../../lib';
 import { hasCapacityWait, hasSelectableModel } from '../../capacity';
 import { quickNoticeFor, type QuickNotice } from '../../notices';
 import { Interventions } from '../../components/Interventions';
 import { Settings } from '../Settings';
-import { OutputPanel } from './OutputPanel';
-import { Composer } from './Composer';
-import { QueuePanel } from './QueuePanel';
-import { CommitsPanel, ExecutionPicker, TabDetailsPanel, VerificationPanel, type GitStatus } from './panels';
+import { Transcript } from './Transcript';
+import { PromptLine } from './PromptLine';
+import { TurnChips } from './TurnChips';
+import { CommitsPanel, SessionPanel, TabDetailsPanel, VerificationPanel, type GitStatus } from './panels';
 
-type LanePanelId = 'terminal' | 'composer' | 'queue' | 'secondary' | 'tabdetails' | 'settings';
-
-const LANE_PANEL_IDS: LanePanelId[] = ['terminal', 'composer', 'queue', 'secondary', 'tabdetails', 'settings'];
-
-const LANE_PANEL_LABELS: Record<LanePanelId, string> = {
-  terminal: 'Terminal',
-  composer: 'Composer',
-  queue: 'Queue',
-  secondary: 'Commits & Verification',
-  tabdetails: 'Tab details',
-  settings: 'Workflow settings',
-};
-
-function loadLaneOrder(): LanePanelId[] {
-  const parsed = readJSON<unknown>('factory-lane-order');
-  if (Array.isArray(parsed)) {
-    const valid = parsed.filter((id): id is LanePanelId => LANE_PANEL_IDS.includes(id as LanePanelId));
-    return [...valid, ...LANE_PANEL_IDS.filter((id) => !valid.includes(id))];
-  }
-  return [...LANE_PANEL_IDS];
-}
-
+/**
+ * Transcript lane screen (`.8` §3): status strip, transcript
+ * scrollback, progressive disclosures (Checks / Session / Lane
+ * details / Workflow), and the prompt line sticky at the bottom of
+ * the lane column. No dock, no Layout mode — one column at any width.
+ */
 export function ProjectPage({ projectId, initialExecutionId }: { projectId: string; initialExecutionId?: string }) {
   const snapshot = useFactoryStore((state) => state.snapshot);
   const action = useAction();
@@ -43,34 +27,9 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
   const stopAction = useAction();
   const [quickNotice, setQuickNotice] = useState<QuickNotice>();
   const [selectedExecutionId, setSelectedExecutionId] = useState<string | undefined>(initialExecutionId);
-  const [panelOrder, setPanelOrder] = useState<LanePanelId[]>(loadLaneOrder);
-  const [layoutMode, setLayoutMode] = useState(false);
-  const [dragPanel, setDragPanel] = useState<LanePanelId>();
-  useEffect(() => {
-    writeLocal('factory-lane-order', JSON.stringify(panelOrder));
-  }, [panelOrder]);
-  const movePanel = (id: LanePanelId, dir: -1 | 1) => {
-    setPanelOrder((current) => {
-      const next = [...current];
-      const from = next.indexOf(id);
-      const to = from + dir;
-      if (from < 0 || to < 0 || to >= next.length) return current;
-      [next[from], next[to]] = [next[to]!, next[from]!];
-      return next;
-    });
-  };
-  const dropPanel = (target: LanePanelId) => {
-    if (!dragPanel || dragPanel === target) return;
-    setPanelOrder((current) => {
-      const next = current.filter((id) => id !== dragPanel);
-      next.splice(next.indexOf(target), 0, dragPanel);
-      return next;
-    });
-    setDragPanel(undefined);
-  };
   const project = snapshot?.projects.find((candidate) => candidate.id === projectId);
-  const tasks = useMemo(
-    () => (snapshot?.tasksByProject[projectId] ?? [])
+  const turns = useMemo(
+    () => (snapshot?.turnsByProject[projectId] ?? [])
       .toSorted((left, right) => left.queuePosition - right.queuePosition),
     [snapshot, projectId],
   );
@@ -78,7 +37,7 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
     .filter((execution) => execution.projectId === projectId);
   // The snapshot carries only the newest 100 executions across ALL lanes;
   // on a busy night another lane's runs push this lane's history out of
-  // the picker. Fetch this project's own history (bounded server-side)
+  // the transcript. Fetch this project's own history (bounded server-side)
   // and merge, snapshot rows winning on freshness.
   const history = useRequest<Execution[]>('execution.list', {
     projectId,
@@ -131,9 +90,12 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
   const fetchedLinked = linkedExecution.data?.id === initialExecutionId
     ? linkedExecution.data
     : undefined;
-  const pickerExecutions = fetchedLinked && !executions.some((candidate) => candidate.id === fetchedLinked.id)
-    ? [fetchedLinked, ...executions]
-    : executions;
+  const transcriptExecutions = useMemo(() => {
+    const merged = fetchedLinked && !executions.some((candidate) => candidate.id === fetchedLinked.id)
+      ? [fetchedLinked, ...executions]
+      : executions;
+    return [...merged].reverse();
+  }, [executions, fetchedLinked]);
   const selectedExecution = executions.find((execution) => execution.id === selectedExecutionId)
     ?? fetchedLinked
     ?? currentExecution;
@@ -152,36 +114,33 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
   const control = (method: string, params: Record<string, unknown> = {}) => {
     void action.run(() => call(method, { id: project!.id, ...params }));
   };
-
   if (!snapshot) return <div className="empty">Connecting…</div>;
   if (!project) return <div className="empty">Project not found.</div>;
 
-  const done = tasks.filter((task) => task.status === 'completed').length;
-  const currentTask = tasks.find((task) => task.id === project.currentTaskId);
-  const selectedTask = tasks.find((task) => task.id === selectedExecution?.taskId);
+  const done = turns.filter((turn) => turn.status === 'completed').length;
+  const currentTurn = turns.find((turn) => turn.id === project.currentTurnId);
+  const selectedTurn = turns.find((turn) => turn.id === selectedExecution?.turnId);
   const currentModel = modelForExecution(snapshot.models, selectedExecution);
   const projectInterventions = snapshot.interventions.filter(
     (intervention) => intervention.projectId === projectId,
   );
   const blocked = project.state === 'blocked' || projectInterventions.length > 0;
   const planCandidates = (inspect.data?.todoFiles ?? []).filter(
-    (file) => !tasks.some((task) => task.path === file && task.status === 'pending'),
+    (file) => !turns.some((turn) => turn.path === file && turn.status === 'pending'),
   );
-  // `tasks` is already queuePosition-sorted above; filtering preserves order.
-  const pendingTasks = tasks.filter((task) => task.status === 'pending');
-  const nextTask = pendingTasks[0];
+  const gauge = gaugeText(project.meta.session);
   const quickList = quickPrompts.data ?? [{ name: 'Summarize status', prompt: '', requireCommit: false }];
   const runQuickPrompt = (quick: QuickPrompt) => {
     if (!quick.prompt) return;
     setSelectedExecutionId(undefined);
     setQuickNotice(undefined);
     // Run-now semantics (P1-1 decision): a quick prompt deliberately
-    // resumes a paused system and starts the lane — unlike the composer
+    // resumes a paused system and starts the lane — unlike the prompt-line
     // queue path, which only hints. The notice must say so when it
     // resumed the system, and name the real remedy per failure branch.
     const wasSystemPaused = snapshot.system.paused;
     void action.run(async () => {
-      await call('task.createPrompt', {
+      await call('turn.createPrompt', {
         projectId: project.id,
         prompt: quick.prompt,
         name: quick.name,
@@ -213,138 +172,16 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
       }
     });
   };
-  const executionPicker = pickerExecutions.length > 0 ? (
-    <ExecutionPicker
-      executions={pickerExecutions}
-      selectedId={selectedExecution?.id}
-      onSelect={(id) => {
-        setSelectedExecutionId(id);
-        // Keep the viewed execution in the URL (refresh/share/deep-link
-        // safe) without firing hashchange — replaceState is silent.
-        const next = laneHref(projectId, id);
-        window.history.replaceState({}, '', next);
-      }}
-      tasks={tasks}
-      historyError={history.error}
-      linkedError={linkedExecution.error}
-      linkedId={initialExecutionId}
-    />
-  ) : undefined;
-
-  const lanePanels: Record<LanePanelId, ReactNode> = {
-    terminal: (
-      <OutputPanel
-        historical={Boolean(selectedExecution && currentExecution && selectedExecution.id !== currentExecution.id)}
-        running={selectedExecution ? ACTIVE_EXEC_STATUSES.includes(selectedExecution.status) : false}
-        startedAt={selectedExecution?.startedAt}
-        durationMs={selectedExecution?.durationMs}
-        executionId={selectedExecution?.id}
-        title={selectedTask ? taskLabel(selectedTask) : 'Terminal'}
-        modelLabel={currentModel ? `${currentModel.identifier}${selectedExecution?.agent ? ` · ${selectedExecution.agent}` : ''}` : undefined}
-        picker={executionPicker}
-      />
-    ),
-    composer: (
-      <Composer
-        key={project.id}
-        project={project}
-        jobs={jobs}
-        planCandidates={planCandidates}
-        modelsAvailable={hasSelectableModel(snapshot)}
-        quickPrompts={quickList}
-        quickBlocked={blocked}
-        quickBusy={action.busy}
-        quickNotice={quickNotice}
-        quickError={quickPrompts.error}
-        onQuickPrompt={runQuickPrompt}
-      />
-    ),
-    queue: (
-      <details className="panel lane-details">
-        <summary>
-          <span>
-            {nextTask
-              ? <>Up next: <strong>{taskLabel(nextTask)}</strong> · {pendingTasks.length} queued · {done} done</>
-              : <>Up next: nothing queued · {done} done</>}
-          </span>
-        </summary>
-        <QueuePanel key={project.id} project={project} tasks={tasks} candidates={planCandidates} candidatesError={inspect.error} />
-      </details>
-    ),
-    secondary: (
-      <div className="split">
-        <CommitsPanel
-          subject={git.data?.head.subject}
-          error={commits.error}
-          loading={commits.loading}
-          commits={commits.data}
-          runCommits={selectedExecution?.meta.commits ?? selectedTask?.meta.commits}
-          selectedCompleted={Boolean(selectedExecution && selectedExecution.status === 'completed')}
-        />
-        <VerificationPanel
-          verification={verification}
-          busy={action.busy}
-          onRunNow={() => control('project.verification.run', { force: true })}
-          viewedTaskId={selectedExecution?.taskId}
-        />
-      </div>
-    ),
-    tabdetails: (
-      <TabDetailsPanel
-        project={project}
-        git={git.data}
-        gitError={git.error}
-        verification={verification}
-        done={done}
-        total={tasks.length}
-        currentTask={currentTask}
-        modelIdentifier={currentModel?.identifier}
-        sessionId={selectedExecution?.opencodeSessionId}
-      />
-    ),
-    settings: (
-      <details className="settings-details">
-        <summary>⚙ Workflow settings — prompts, stages, limits</summary>
-        <Settings key={project.id} project={project} />
-      </details>
-    ),
+  const selectExecution = (id: string) => {
+    setSelectedExecutionId(id);
+    // Keep the viewed execution in the URL (refresh/share/deep-link
+    // safe) without firing hashchange — replaceState is silent.
+    const next = laneHref(projectId, id);
+    window.history.replaceState({}, '', next);
   };
 
-  const renderPanel = (id: LanePanelId, node: ReactNode) => (
-    <div
-      key={id}
-      className={`dock-panel${layoutMode ? ' dock-editing' : ''}`}
-      data-panel={id}
-      onDragOver={(event) => event.preventDefault()}
-      onDrop={(event) => { event.preventDefault(); dropPanel(id); }}
-    >
-      {layoutMode ? (
-        <div className="dock-bar">
-          <span
-            className="dock-grip"
-            draggable
-            title="Drag to reorder"
-            aria-hidden="true"
-            onDragStart={(event) => { setDragPanel(id); event.dataTransfer.effectAllowed = 'move'; }}
-            onDragEnd={() => setDragPanel(undefined)}
-          >
-            ⤢
-          </span>
-          <span>{LANE_PANEL_LABELS[id]}</span>
-          <MoveButtons
-            label={LANE_PANEL_LABELS[id]}
-            upDisabled={panelOrder[0] === id}
-            downDisabled={panelOrder[panelOrder.length - 1] === id}
-            onMove={(delta) => movePanel(id, delta)}
-          />
-        </div>
-      ) : null}
-      {node}
-    </div>
-  );
-
   return (
-    <div className="stack">
+    <div className="stack lane-screen">
       <header className="lane-head">
         <div className="row lane-head-main">
           <span className="crumbs"><a href="#/">Overview</a> /</span>
@@ -360,17 +197,9 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
           {verification ? (
             <Badge value={verification.status} label={`tests ${verification.status}`} />
           ) : null}
+          {gauge ? <span className="muted small ctx-gauge" title="Lane session context occupancy">{gauge}</span> : null}
         </div>
         <div className="row lane-controls">
-          <button
-            type="button"
-            className="ghost"
-            aria-pressed={layoutMode}
-            title="Customize panel layout on this device"
-            onClick={() => setLayoutMode((value) => !value)}
-          >
-            ⛶ Layout
-          </button>
           {['idle', 'finished', 'error'].includes(project.state) ? (
             <button className="primary" disabled={action.busy} title="Start the lane (also resumes a paused or finished lane)" onClick={() => control('project.start')}>▷ Start</button>
           ) : null}
@@ -391,7 +220,7 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
                call (stopProjectExecution delegates to pauseProject).
                It keeps the independent stopAction busy flag so a slow
                queue action can never disable the halt button. */
-            <button className="halt" disabled={stopAction.busy} title="Pause this lane (stops the current execution; Resume continues the same task)" onClick={() => void stopAction.run(() => call('project.pause', { id: project.id }))}>⏸ Pause</button>
+            <button className="halt" disabled={stopAction.busy} title="Pause this lane (stops the current execution; Resume continues the same turn)" onClick={() => void stopAction.run(() => call('project.pause', { id: project.id }))}>⏸ Pause</button>
           )}
         </div>
         {blocked ? (
@@ -401,7 +230,7 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
         ) : null}
         {waitingForSlot ? (
           <p className="muted small lane-slot-note">
-            Waiting for a provider slot — retries automatically when one frees. Raise Slots in Models to run same-provider lanes in parallel.
+            Waiting for a provider slot — retries automatically when one frees. Raise Multiplicity in Models to run same-provider lanes in parallel.
           </p>
         ) : null}
         <ErrorNote when={stopAction.error}>Pause failed: {stopAction.error}</ErrorNote>
@@ -423,13 +252,13 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
           <span className="error small">
             Execution {selectedExecution.status}{selectedExecution.error ? `: ${selectedExecution.error}` : ''}
           </span>
-          {selectedTask && !ACTIVE_TASK_STATUSES.includes(selectedTask.status) ? (
+          {selectedTurn && !ACTIVE_TURN_STATUSES.includes(selectedTurn.status) ? (
             <button
               type="button"
               disabled={action.busy}
-              onClick={() => control('task.retry', { id: selectedTask.id })}
+              onClick={() => control('turn.retry', { id: selectedTurn.id })}
             >
-              Retry task
+              Retry turn
             </button>
           ) : null}
         </div>
@@ -437,14 +266,85 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
       <ErrorNote when={action.error}>{action.error}</ErrorNote>
       <Interventions items={projectInterventions} />
 
-      {layoutMode ? (
-        <div className="panel dock-hint row">
-          <span className="muted small">⤢ Drag panels by their grip, or use ↑ ↓ — order is saved on this device.</span>
-          <button type="button" onClick={() => setPanelOrder([...LANE_PANEL_IDS])}>Reset layout</button>
-          <button type="button" className="primary" onClick={() => setLayoutMode(false)}>Done</button>
+      <Transcript
+        executions={transcriptExecutions}
+        turns={turns}
+        models={snapshot.models}
+        selectedId={selectedExecution?.id}
+        currentId={currentExecution?.id}
+        verificationTurnId={verification?.turnId}
+        verificationStatus={verification?.status}
+        onSelect={selectExecution}
+        historyError={history.error}
+        linkedError={linkedExecution.error}
+        linkedId={initialExecutionId}
+      />
+
+      <details className="panel lane-details checks-details">
+        <summary>
+          <span>
+            ✓ Checks — tests {verification?.status ?? 'none'} · ⎇ {commits.data?.length ?? 0} commit{(commits.data?.length ?? 0) === 1 ? '' : 's'}
+          </span>
+        </summary>
+        <div className="split checks-split">
+          <CommitsPanel
+            subject={git.data?.head.subject}
+            error={commits.error}
+            loading={commits.loading}
+            commits={commits.data}
+            runCommits={currentExecution?.meta.commits ?? currentTurn?.meta.commits}
+            selectedCompleted={Boolean(currentExecution && currentExecution.status === 'completed')}
+          />
+          <VerificationPanel
+            verification={verification}
+            busy={action.busy}
+            onRunNow={() => control('project.verification.run', { force: true })}
+            viewedTurnId={currentExecution?.turnId}
+          />
         </div>
-      ) : null}
-      {panelOrder.map((id) => renderPanel(id, lanePanels[id]))}
+      </details>
+
+      <SessionPanel
+        project={project}
+        modelIdentifier={currentModel?.identifier}
+        agentLabel={selectedExecution?.agent ?? project.config.agent}
+        allowModelChangeInSession={snapshot.system.allowModelChangeInSession}
+      />
+
+      <TabDetailsPanel
+        project={project}
+        git={git.data}
+        gitError={git.error}
+        verification={verification}
+        done={done}
+        total={turns.length}
+        currentTurn={currentTurn}
+        modelIdentifier={currentModel?.identifier}
+        sessionId={project.meta.session?.currentSessionId}
+      />
+
+      <details className="settings-details">
+        <summary>⚙ Workflow settings — prompts, stages, limits</summary>
+        <Settings key={project.id} project={project} />
+      </details>
+
+      <div className="lane-bottom">
+        <TurnChips project={project} turns={turns} />
+        <PromptLine
+          key={project.id}
+          project={project}
+          jobs={jobs}
+          planCandidates={planCandidates}
+          planCandidatesError={inspect.error}
+          modelsAvailable={hasSelectableModel(snapshot)}
+          quickPrompts={quickList}
+          quickBlocked={blocked}
+          quickBusy={action.busy}
+          quickNotice={quickNotice}
+          quickError={quickPrompts.error}
+          onQuickPrompt={runQuickPrompt}
+        />
+      </div>
     </div>
   );
 }

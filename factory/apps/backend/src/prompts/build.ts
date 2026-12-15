@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { EXEC_TEMPLATES, PROMPT_VARIABLES } from '@factory/shared';
-import type { ExecTemplate, Execution, Project, Task } from '@factory/shared';
-import { loadMaintenanceJob, loadTask, requireProject } from '../db/queries';
+import type { ExecTemplate, Execution, Project, Turn } from '@factory/shared';
+import { loadMaintenanceJob, loadTurn, requireProject } from '../db/queries';
 import { currentBranch, logSinceSha, recentLog, statusPorcelain } from '../git/ops';
 import { deriveWork } from '../workitems/parse';
 import { render } from './render';
@@ -10,7 +10,7 @@ import { isFile, readHead, resolveInRepo } from '../files';
 
 interface PromptContext {
   project: Project;
-  task: Task | null;
+  task: Turn | null;
   execution: Execution;
   /** Resolved session dispatch (`.8` S2): continue/fork turns use the
    * short delta template — the agent already has the context. */
@@ -21,8 +21,8 @@ const BUILT_IN = `You are completing one task in an autonomous software factory.
 
 Project: {{project.name}}
 Repository: {{project.repoPath}}
-Task file: {{task.path}}
-Task kind: {{task.kind}}
+Turn file: {{task.path}}
+Turn kind: {{task.kind}}
 Turns this run: {{task.turnsThisRun}} / {{project.maxTurnsPerRun}}
 
 The task file follows.
@@ -77,7 +77,7 @@ Instructions:
 
 const REVIEW = `Review the work for {{task.path}} in {{project.name}}.
 
-Task:
+Turn:
 {{task.content}}
 
 Recent commits:
@@ -131,7 +131,7 @@ function promptVars({
   baseSha,
 }: {
   project: Project;
-  task: Task | null;
+  task: Turn | null;
   template: ExecTemplate;
   session?: PromptContext['session'];
   baseSha?: string | null;
@@ -234,7 +234,7 @@ const previewSchema = z.object({
   projectId: z.string().min(1),
   template: z.enum(EXEC_TEMPLATES).default('continue'),
   prompt: z.string().optional(),
-  taskId: z.string().optional(),
+  turnId: z.string().optional(),
   maintenanceJobId: z.string().nullable().optional(),
   planPath: z.string().optional(),
 });
@@ -243,9 +243,9 @@ export function previewPrompt(value: unknown) {
   const input = parse(previewSchema, value ?? {});
   const project = requireProject(input.projectId);
 
-  let task: Task | null = null;
-  if (input.taskId) {
-    task = loadTask(input.taskId) ?? null;
+  let task: Turn | null = null;
+  if (input.turnId) {
+    task = loadTurn(input.turnId) ?? null;
   } else {
     task = {
       id: 'preview',
@@ -263,7 +263,7 @@ export function previewPrompt(value: unknown) {
       meta: {},
       createdAt: null,
       updatedAt: null,
-    } as Task;
+    } as Turn;
   }
 
   const templateName = input.template ?? 'continue';

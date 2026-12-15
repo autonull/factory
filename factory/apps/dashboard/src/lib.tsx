@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { AgentInfo, Execution, Model, Task } from '@factory/shared';
+import type { AgentInfo, Execution, LaneSession, Model, Turn } from '@factory/shared';
 
 export { errorMessage } from '@factory/shared';
 
@@ -34,7 +34,7 @@ export function formatDurationMs(ms: number): string {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
 
-/** Clickable detected-plan chips: Composer picks one, Queue queues it on click. */
+/** Clickable detected-plan chips: prompt-line starters queue one on click. */
 export function PlanChips({ candidates, active, label = 'Detected:', onPick }: {
   candidates: string[];
   active?: string;
@@ -60,7 +60,7 @@ export function PlanChips({ candidates, active, label = 'Detected:', onPick }: {
   );
 }
 
-/** `<datalist>` of OpenCode agents for `list="…"` inputs (Settings/Composer). */
+/** `<datalist>` of OpenCode agents for `list="…"` inputs (Settings/PromptLine). */
 export function AgentOptions({ agents, id }: { agents: AgentInfo[] | undefined; id: string }) {
   return (
     <datalist id={id}>
@@ -186,13 +186,39 @@ export function stateDot(state: string): string {
   return 'idle';
 }
 
-export function taskLabel(task: Task): string {
-  if (task.kind !== 'maintenance') return task.path;
-  const name = task.meta.promptJobName;
+export function turnLabel(turn: Turn): string {
+  if (turn.kind !== 'maintenance') return turn.path;
+  const name = turn.meta.promptJobName;
   // One-off pasted prompts share a generic name; the prompt's first line is
   // the only thing that tells queued one-offs apart.
   if (name && name !== 'One-off prompt') return name;
-  return task.meta.promptPreview ?? name ?? task.path;
+  return turn.meta.promptPreview ?? name ?? turn.path;
+}
+
+/** Compact token count: `850`, `9.4k`, `1.2M` (gauge readouts, §3 strip). */
+export function formatTokens(value?: number): string {
+  if (value === undefined) return '—';
+  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
+  if (value >= 1000) return `${(value / 1000).toFixed(1)}k`;
+  return String(value);
+}
+
+/** 5-block occupancy bar for a percent (0–100); empty when unknown. */
+export function ctxBar(percent?: number): string {
+  if (percent === undefined || !Number.isFinite(percent)) return '';
+  const filled = Math.max(0, Math.min(5, Math.round((percent / 100) * 5)));
+  return '▓'.repeat(filled) + '░'.repeat(5 - filled);
+}
+
+/** One-line ctx gauge for the status strip / dispatch toggle, or
+ * undefined when the lane session has no reading yet. Unknown limit ⇒
+ * absolute tokens only, never a fabricated percent (§2.3). */
+export function gaugeText(session?: LaneSession): string | undefined {
+  if (session?.contextTokens === undefined) return undefined;
+  const tokens = formatTokens(session.contextTokens);
+  if (!session.contextLimit) return `ctx ${tokens}`;
+  const percent = Math.round((session.contextTokens / session.contextLimit) * 100);
+  return `ctx ${ctxBar(percent)} ${percent}% · ${tokens}/${formatTokens(session.contextLimit)}`;
 }
 
 export function reasonLabel(reason: string): string {

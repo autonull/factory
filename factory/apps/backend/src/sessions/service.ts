@@ -217,6 +217,44 @@ export function clearLaneSession(projectId: string, opts: { orphan?: boolean } =
   });
 }
 
+/** Pure adoption transition (§2.7 external adoption + branch switching,
+ * S4 Session disclosure): re-point the lane at `sessionId`. The gauge
+ * is cleared — occupancy of an adopted/foreign thread is unknown until
+ * its next turn records a reading. */
+export function sessionAfterAdoption(
+  current: LaneSession | undefined,
+  sessionId: string,
+  now = new Date().toISOString(),
+): LaneSession {
+  const branches = [...(current?.branches ?? [])];
+  if (!branches.some((branch) => branch.sessionId === sessionId)) {
+    branches.push({ sessionId, at: now });
+  }
+  const {
+    orphanedSessionId: _orphan, orphanedAt: _orphanAt,
+    contextTokens: _tokens, contextLimit: _limit, ...rest
+  } = current ?? {};
+  return {
+    ...rest,
+    currentSessionId: sessionId,
+    branchId: sessionId,
+    ...(current?.lastModelIdentifier ? { lastModelIdentifier: current.lastModelIdentifier } : {}),
+    branches: branches.slice(-MAX_BRANCHES),
+    updatedAt: now,
+  };
+}
+
+/** Adopt an existing session id as the lane's current thread (branch
+ * switch or external adoption). Existence is re-checked at dispatch
+ * (§2.8.3 guard) — adopting a gone session surfaces `session_missing`
+ * with its remedy instead of failing silently here. */
+export function adoptLaneSession(projectId: string, sessionId: string): void {
+  const project = loadProject(projectId);
+  if (!project) return;
+  const session = sessionAfterAdoption(project.meta.session, sessionId);
+  patchProject(projectId, { meta: { ...project.meta, session } });
+}
+
 /** Pure repo-move transition used by project registration (§2.8.3):
  * the session lived in the old repo's store, so it stops being the
  * current pointer and is surfaced as orphaned instead. */

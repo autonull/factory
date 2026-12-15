@@ -12,7 +12,7 @@ process.env.DB_PATH = testDbPath();
  * rows — the setup seven recovery tests below repeat verbatim. */
 function queuedTask(
   harness: Harness,
-  files: Record<string, string> = { 'TODO.md': '# Task\n- [ ] do\n' },
+  files: Record<string, string> = { 'TODO.md': '# Turn\n- [ ] do\n' },
   paths: string[] = ['TODO.md'],
 ) {
   const { db, schema: t } = harness;
@@ -20,7 +20,7 @@ function queuedTask(
   enqueue(harness, projectId, paths);
   return {
     projectId,
-    task: db.select().from(t.tasks).where(eq(t.tasks.projectId, projectId)).get()!,
+    task: db.select().from(t.turns).where(eq(t.turns.projectId, projectId)).get()!,
     provider: db.select().from(t.providers).get()!,
     model: db.select().from(t.models).get()!,
   };
@@ -30,19 +30,19 @@ function queuedTask(
 function plantRunning(
   harness: Harness,
   id: string,
-  setup: { projectId: string; taskId: string; modelId: string; providerId: string },
+  setup: { projectId: string; turnId: string; modelId: string; providerId: string },
   opts: { state?: Project['state']; activeTask?: boolean; executionCount?: number; concurrency?: number } = {},
 ) {
   const { db, schema: t } = harness;
   insertExecution(harness, { id, ...setup });
   if (opts.activeTask) {
-    db.update(t.tasks).set({
+    db.update(t.turns).set({
       status: 'active', currentExecutionId: id,
       ...(opts.executionCount ? { executionCount: opts.executionCount } : {}),
-    }).where(eq(t.tasks.id, setup.taskId)).run();
+    }).where(eq(t.turns.id, setup.turnId)).run();
   }
   if (opts.state) {
-    db.update(t.projects).set({ state: opts.state, currentTaskId: setup.taskId, currentExecutionId: id })
+    db.update(t.projects).set({ state: opts.state, currentTurnId: setup.turnId, currentExecutionId: id })
       .where(eq(t.projects.id, setup.projectId)).run();
   }
   if (opts.concurrency) db.update(t.providers).set({ currentConcurrency: opts.concurrency }).run();
@@ -51,7 +51,7 @@ describe('model selection and recovery', () => {
   it('reserves and releases slots idempotently, then fails over', async () => {
     const harness = await loadModules();
     const { db, schema: t, selector } = harness;
-    const project = registerRepo(harness, { 'TODO.md': '# Task\n- [ ] do\n' });
+    const project = registerRepo(harness, { 'TODO.md': '# Turn\n- [ ] do\n' });
     const loaded = harness.db.select().from(t.projects)
       .where(eq(t.projects.id, project.id))
       .get()!;
@@ -100,15 +100,15 @@ describe('model selection and recovery', () => {
     const { db, schema: t } = harness;
     const { projectId, task, provider, model } = queuedTask(harness);
 
-    plantRunning(harness, 'exec-stale', { projectId, taskId: task.id, modelId: model.id, providerId: provider.id }, { state: 'executing', activeTask: true, concurrency: 1 });
+    plantRunning(harness, 'exec-stale', { projectId, turnId: task.id, modelId: model.id, providerId: provider.id }, { state: 'executing', activeTask: true, concurrency: 1 });
 
     harness.recover();
 
     expect(db.select().from(t.projects).where(eq(t.projects.id, projectId)).get())
-      .toMatchObject({ state: 'idle', currentExecutionId: null, currentTaskId: null });
+      .toMatchObject({ state: 'idle', currentExecutionId: null, currentTurnId: null });
     expect(db.select().from(t.executions).where(eq(t.executions.id, 'exec-stale')).get())
       .toMatchObject({ status: 'crashed' });
-    expect(db.select().from(t.tasks).where(eq(t.tasks.id, task.id)).get())
+    expect(db.select().from(t.turns).where(eq(t.turns.id, task.id)).get())
       .toMatchObject({ status: 'pending' });
     expect(db.select().from(t.providers).where(eq(t.providers.id, provider.id)).get()
       ?.currentConcurrency).toBe(0);
@@ -118,7 +118,7 @@ describe('model selection and recovery', () => {
   it('does not kill a recycled pid and blocks the lane instead', async () => {
     const harness = await loadModules();
     const { db, schema: t } = harness;
-    const project = registerRepo(harness, { 'TODO.md': '# Task\n- [ ] do\n' });
+    const project = registerRepo(harness, { 'TODO.md': '# Turn\n- [ ] do\n' });
     const provider = db.select().from(t.providers).get()!;
     const model = db.select().from(t.models).get()!;
 
@@ -181,15 +181,15 @@ describe('model selection and recovery', () => {
   it('makes intervention resolution idempotent', async () => {
     const harness = await loadModules();
     const { db, schema: t } = harness;
-    const project = registerRepo(harness, { 'TODO.md': '# Task\n- [ ] do\n' });
+    const project = registerRepo(harness, { 'TODO.md': '# Turn\n- [ ] do\n' });
     enqueue(harness, project.id, ['TODO.md']);
-    const task = db.select().from(t.tasks).where(eq(t.tasks.projectId, project.id)).get()!;
+    const task = db.select().from(t.turns).where(eq(t.turns.projectId, project.id)).get()!;
     db.update(t.projects).set({ state: 'blocked' }).where(eq(t.projects.id, project.id)).run();
-    db.update(t.tasks).set({ status: 'blocked' }).where(eq(t.tasks.id, task.id)).run();
+    db.update(t.turns).set({ status: 'blocked' }).where(eq(t.turns.id, task.id)).run();
     db.insert(t.interventions).values({
       id: 'iv-once',
       projectId: project.id,
-      taskId: task.id,
+      turnId: task.id,
       reason: 'execution_failure_limit',
       status: 'open',
     }).run();
@@ -199,7 +199,7 @@ describe('model selection and recovery', () => {
       .toMatchObject({ status: 'resolved' });
     expect(db.select().from(t.projects).where(eq(t.projects.id, project.id)).get())
       .toMatchObject({ state: 'idle' });
-    expect(db.select().from(t.tasks).where(eq(t.tasks.id, task.id)).get())
+    expect(db.select().from(t.turns).where(eq(t.turns.id, task.id)).get())
       .toMatchObject({ status: 'pending' });
 
     // A second, contradictory decision (double-click / second tab) must
@@ -240,7 +240,7 @@ describe('model selection and recovery', () => {
     const primary = db.select().from(t.models).get()!;
     const { modelId: backup } = addBackupModel(harness);
 
-    const project = registerRepo(harness, { 'TODO.md': '# Task\n- [ ] do\n' });
+    const project = registerRepo(harness, { 'TODO.md': '# Turn\n- [ ] do\n' });
     enqueue(harness, project.id, ['TODO.md']);
     const finished = await driveToState(harness, project.id, 'finished');
     expect(finished.state).toBe('finished');
@@ -263,7 +263,7 @@ describe('model selection and recovery', () => {
     const { db, schema: t } = harness;
     const { projectId, task, provider, model } = queuedTask(harness);
 
-    plantRunning(harness, 'exec-active', { projectId, taskId: task.id, modelId: model.id, providerId: provider.id }, { state: 'preparing', activeTask: true });
+    plantRunning(harness, 'exec-active', { projectId, turnId: task.id, modelId: model.id, providerId: provider.id }, { state: 'preparing', activeTask: true });
 
     const loaded = db.select().from(t.projects).where(eq(t.projects.id, projectId)).get()!;
     await harness.handlers.onPreparing(loaded);
@@ -287,7 +287,7 @@ describe('model selection and recovery', () => {
       ['TODO-a.md', 'TODO-b.md'],
     );
 
-    plantRunning(harness, 'exec-interrupted', { projectId, taskId: task.id, modelId: model.id, providerId: provider.id }, { state: 'executing', activeTask: true, concurrency: 1 });
+    plantRunning(harness, 'exec-interrupted', { projectId, turnId: task.id, modelId: model.id, providerId: provider.id }, { state: 'executing', activeTask: true, concurrency: 1 });
 
     harness.recover();
     expect(db.select().from(t.providers).where(eq(t.providers.id, provider.id)).get()
@@ -310,7 +310,7 @@ describe('model selection and recovery', () => {
     const harness = await loadModules();
     const { db, schema: t } = harness;
     const { projectId, task, provider, model } = queuedTask(harness);
-    plantRunning(harness, 'exec-running', { projectId, taskId: task.id, modelId: model.id, providerId: provider.id }, { state: 'executing' });
+    plantRunning(harness, 'exec-running', { projectId, turnId: task.id, modelId: model.id, providerId: provider.id }, { state: 'executing' });
 
     const { pauseProject } = await import('../apps/backend/src/projects/control');
     await pauseProject(projectId);
@@ -325,15 +325,15 @@ describe('model selection and recovery', () => {
     const { db, schema: t } = harness;
     harness.setAdapter(completionAdapter());
     const { projectId, task, provider, model } = queuedTask(harness);
-    plantRunning(harness, 'exec-paused-task', { projectId, taskId: task.id, modelId: model.id, providerId: provider.id }, { state: 'executing', activeTask: true, executionCount: 1 });
+    plantRunning(harness, 'exec-paused-task', { projectId, turnId: task.id, modelId: model.id, providerId: provider.id }, { state: 'executing', activeTask: true, executionCount: 1 });
 
     const { pauseProject, resumeProject } = await import('../apps/backend/src/projects/control');
     await pauseProject(projectId);
-    expect(db.select().from(t.tasks).where(eq(t.tasks.id, task.id)).get()?.status).toBe('pending');
+    expect(db.select().from(t.turns).where(eq(t.turns.id, task.id)).get()?.status).toBe('pending');
 
     resumeProject(projectId);
     await driveToState(harness, projectId, 'finished');
-    expect(db.select().from(t.tasks).where(eq(t.tasks.id, task.id)).get()?.status).toBe('completed');
+    expect(db.select().from(t.turns).where(eq(t.turns.id, task.id)).get()?.status).toBe('completed');
   }, 20_000);
 
   it('stopping a lane pauses it so the task does not restart', async () => {
@@ -341,13 +341,13 @@ describe('model selection and recovery', () => {
     const { db, schema: t } = harness;
     harness.setAdapter(completionAdapter());
     const { projectId, task, provider, model } = queuedTask(harness);
-    plantRunning(harness, 'exec-stop-task', { projectId, taskId: task.id, modelId: model.id, providerId: provider.id }, { state: 'executing', activeTask: true });
+    plantRunning(harness, 'exec-stop-task', { projectId, turnId: task.id, modelId: model.id, providerId: provider.id }, { state: 'executing', activeTask: true });
 
     const { stopProjectExecution } = await import('../apps/backend/src/projects/control');
     await stopProjectExecution(projectId);
     expect(db.select().from(t.projects).where(eq(t.projects.id, projectId)).get()?.state)
       .toBe('paused');
-    expect(db.select().from(t.tasks).where(eq(t.tasks.id, task.id)).get()?.status).toBe('pending');
+    expect(db.select().from(t.turns).where(eq(t.turns.id, task.id)).get()?.status).toBe('pending');
     const executions = db.select().from(t.executions)
       .where(eq(t.executions.projectId, projectId)).all();
     expect(executions).toHaveLength(1);
@@ -357,12 +357,12 @@ describe('model selection and recovery', () => {
     const harness = await loadModules();
     const { db, schema: t } = harness;
     const { projectId, task, provider, model } = queuedTask(harness);
-    plantRunning(harness, 'exec-guard-task', { projectId, taskId: task.id, modelId: model.id, providerId: provider.id }, { activeTask: true });
+    plantRunning(harness, 'exec-guard-task', { projectId, turnId: task.id, modelId: model.id, providerId: provider.id }, { activeTask: true });
 
-    const { skipTask, retryTask } = await import('../apps/backend/src/tasks/service');
-    expect(() => skipTask(task.id)).toThrow(/running execution/);
-    expect(() => retryTask(task.id)).toThrow(/running execution/);
-    expect(db.select().from(t.tasks).where(eq(t.tasks.id, task.id)).get()?.status).toBe('active');
+    const { skipTurn, retryTurn } = await import('../apps/backend/src/turns/service');
+    expect(() => skipTurn(task.id)).toThrow(/running execution/);
+    expect(() => retryTurn(task.id)).toThrow(/running execution/);
+    expect(db.select().from(t.turns).where(eq(t.turns.id, task.id)).get()?.status).toBe('active');
   });
 
   it('watchdog timeout does not overwrite the stop-timeout lane block', async () => {
@@ -380,7 +380,7 @@ describe('model selection and recovery', () => {
     const { executions } = await import('../apps/backend/src/executions/service');
     const execution = await executions.create({
       projectId,
-      taskId: task.id,
+      turnId: task.id,
       modelId: selection.modelId,
       providerId: selection.providerId,
       template: 'continue',
@@ -400,7 +400,7 @@ describe('model selection and recovery', () => {
 
     expect(db.select().from(t.projects).where(eq(t.projects.id, projectId)).get()?.state)
       .toBe('blocked');
-    const blockedTask = db.select().from(t.tasks).where(eq(t.tasks.id, task.id)).get()!;
+    const blockedTask = db.select().from(t.turns).where(eq(t.turns.id, task.id)).get()!;
     expect(blockedTask.status).toBe('blocked');
     expect(blockedTask.failureCount).toBe(0);
     expect(db.select().from(t.interventions)
@@ -416,7 +416,7 @@ describe('model selection and recovery', () => {
     const { db, schema: t } = harness;
     const { projectId, task, model, provider } = queuedTask(harness);
     insertExecution(harness, {
-      id: 'exec-output-cap', projectId, taskId: task.id,
+      id: 'exec-output-cap', projectId, turnId: task.id,
       modelId: model.id, providerId: provider.id,
     });
     // 700k chars but 2.1MB of UTF-8: a character-counted 2M budget
@@ -442,7 +442,7 @@ describe('model selection and recovery', () => {
     const stale = new Date('2026-01-01T00:00:00Z');
     db.update(t.projects).set({ state: 'finished', updatedAt: stale })
       .where(eq(t.projects.id, projectId)).run();
-    const { wakeAfterProjectChange } = await import('../apps/backend/src/tasks/service');
+    const { wakeAfterProjectChange } = await import('../apps/backend/src/turns/service');
     wakeAfterProjectChange(projectId);
     const row = db.select().from(t.projects).where(eq(t.projects.id, projectId)).get()!;
     expect(row.state).toBe('idle');
@@ -469,7 +469,7 @@ describe('model selection and recovery', () => {
         db.select().from(t.projects).where(eq(t.projects.id, projectId)).get()!,
       )!;
       const execution = await executions.create({
-        projectId, taskId: task.id,
+        projectId, turnId: task.id,
         modelId: selection.modelId, providerId: selection.providerId,
         template: 'continue', baseSha: null,
       });
@@ -494,7 +494,7 @@ describe('model selection and recovery', () => {
         db.select().from(t.projects).where(eq(t.projects.id, projectId)).get()!,
       )!;
       const execution = await executions.create({
-        projectId, taskId: task.id,
+        projectId, turnId: task.id,
         modelId: selection.modelId, providerId: selection.providerId,
         template: 'continue', baseSha: null,
       });

@@ -16,7 +16,7 @@ describe('portfolio sync', () => {
   it('registers active projects, skips archived, and is idempotent', async () => {
     const harness = await loadModules();
     const root = mkdtempSync(join(tmpdir(), 'factory-portfolio-'));
-    createRepo({ 'TODO.md': '# Task\n- [ ] do\n' }, { dir: join(root, 'repos', 'active') });
+    createRepo({ 'TODO.md': '# Turn\n- [ ] do\n' }, { dir: join(root, 'repos', 'active') });
     entry(root, 'active', {
       id: 'active',
       name: 'Active Project',
@@ -38,13 +38,13 @@ describe('portfolio sync', () => {
       .where(eq(harness.schema.projects.name, 'Active Project'))
       .get()!;
     expect(project.repoPath).toBe(join(root, 'repos', 'active'));
-    expect(harness.db.select().from(harness.schema.tasks)
-      .where(eq(harness.schema.tasks.projectId, project.id))
+    expect(harness.db.select().from(harness.schema.turns)
+      .where(eq(harness.schema.turns.projectId, project.id))
       .all()).toHaveLength(0);
 
     syncPortfolioProjects(root);
-    expect(harness.db.select().from(harness.schema.tasks)
-      .where(eq(harness.schema.tasks.projectId, project.id))
+    expect(harness.db.select().from(harness.schema.turns)
+      .where(eq(harness.schema.turns.projectId, project.id))
       .all()).toHaveLength(0);
   });
 });

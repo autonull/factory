@@ -1,8 +1,8 @@
 import { and, desc, eq } from 'drizzle-orm';
-import type { InterventionDecision, InterventionStatus, Project, Task } from '@factory/shared';
+import type { InterventionDecision, InterventionStatus, Project, Turn } from '@factory/shared';
 import { db } from '../db/client';
 import * as t from '../db/schema';
-import { boundedLimit, loadExecution, loadIntervention, loadProject, loadTask, requireIntervention, resetProjectToIdle, resetTaskForRetry } from '../db/queries';
+import { boundedLimit, loadExecution, loadIntervention, loadProject, loadTurn, requireIntervention, resetProjectToIdle, resetTurnForRetry } from '../db/queries';
 import { eventLog } from '../events/log';
 import { commitExecutionLeftovers } from '../git/associate';
 import { kick } from '../runtime';
@@ -23,19 +23,19 @@ export function listProjectInterventions(projectId: string, limit = 500) {
   return listWhere(eq(t.interventions.projectId, projectId), limit);
 }
 
-function approveCommit(project: Project, task: Task, interventionId: string) {
+function approveCommit(project: Project, task: Turn, interventionId: string) {
   const execution = loadExecution(task.currentExecutionId ?? project.currentExecutionId);
   const shas = commitExecutionLeftovers(
     project, execution, `factory: approved ${task.path}`,
   );
 
   db.transaction((tx) => {
-    tx.update(t.tasks).set({
+    tx.update(t.turns).set({
       status: 'completed',
       currentExecutionId: null,
       updatedAt: new Date(),
       meta: { ...task.meta, ...(shas.length > 0 ? { commits: shas } : {}) },
-    }).where(eq(t.tasks.id, task.id)).run();
+    }).where(eq(t.turns.id, task.id)).run();
     if (execution) {
       tx.update(t.executions).set({
         meta: { ...execution.meta, ...(shas.length > 0 ? { commits: shas } : {}) },
@@ -46,7 +46,7 @@ function approveCommit(project: Project, task: Task, interventionId: string) {
   eventLog.append({
     projectId: project.id,
     type: 'commit.approved',
-    payload: { interventionId, taskId: task.id, commits: shas },
+    payload: { interventionId, turnId: task.id, commits: shas },
   });
   kick();
 }
@@ -81,7 +81,7 @@ export function resolveIntervention(
     const project = loadProject(intervention.projectId);
     if (project?.state === 'blocked') {
       if (intervention.reason === 'commit_approval_required' && status === 'resolved') {
-        const task = loadTask(intervention.taskId ?? project.currentTaskId);
+        const task = loadTurn(intervention.turnId ?? project.currentTurnId);
         if (task) {
           try {
             approveCommit(project, task, intervention.id);
@@ -99,8 +99,8 @@ export function resolveIntervention(
       // blocked task (counters reset like Retry) instead of stranding it.
       // Dismiss abandons it: the task stays blocked, Retry in Queue revives it.
       if (status === 'resolved') {
-        const task = loadTask(intervention.taskId ?? project.currentTaskId);
-        if (task && task.status === 'blocked') resetTaskForRetry(task);
+        const task = loadTurn(intervention.turnId ?? project.currentTurnId);
+        if (task && task.status === 'blocked') resetTurnForRetry(task);
       }
       resetProjectToIdle(project.id);
       kick();

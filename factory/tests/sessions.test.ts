@@ -159,9 +159,9 @@ describe('session dispatch end-to-end (S2)', () => {
     harness.setAdapter({
       async run(options) {
         seen.push(options);
-        // completionAdapter keys completion off `Task file:`; delta
+        // completionAdapter keys completion off `Turn file:`; delta
         // prompts name the file via `Plan file:` — mark complete either way.
-        const match = options.prompt.match(/(?:Task file|Plan file): (.+)/);
+        const match = options.prompt.match(/(?:Turn file|Plan file): (.+)/);
         if (match?.[1]) {
           const file = join(options.cwd, match[1].trim());
           try {
@@ -177,7 +177,7 @@ describe('session dispatch end-to-end (S2)', () => {
       },
     });
     const project = harness.projects.registerProject({
-      repoPath: createRepo({ 'TODO.md': '# Task\n- [ ] do the thing\n' }),
+      repoPath: createRepo({ 'TODO.md': '# Turn\n- [ ] do the thing\n' }),
     });
     const metaSession = () => harness.db.select().from(harness.schema.projects)
       .where(eq(harness.schema.projects.id, project.id)).get()!.meta.session;
@@ -185,7 +185,7 @@ describe('session dispatch end-to-end (S2)', () => {
       .where(eq(harness.schema.executions.projectId, project.id)).all();
 
     // Turn 1: explicit Fresh (no lane session yet).
-    harness.methods.callMethod('task.create', { projectId: project.id, path: 'TODO.md', dispatch: 'fresh' });
+    harness.methods.callMethod('turn.create', { projectId: project.id, path: 'TODO.md', dispatch: 'fresh' });
     await driveToState(harness, project.id, 'finished');
     expect(seen[0]!.session).toBeUndefined();
     expect(seen[0]!.prompt).toContain('Progress from the previous attempt:');
@@ -194,7 +194,7 @@ describe('session dispatch end-to-end (S2)', () => {
     expect(first.meta.dispatch).toBe('fresh');
 
     // Turn 2: Continue — same session, short delta prompt, turn-linked.
-    harness.methods.callMethod('task.create', { projectId: project.id, path: 'TODO.md', dispatch: 'continue' });
+    harness.methods.callMethod('turn.create', { projectId: project.id, path: 'TODO.md', dispatch: 'continue' });
     await driveToState(harness, project.id, 'finished');
     const cont = seen[seen.length - 1]!;
     expect(cont.session).toEqual({ id: 'ses_e2e1', fork: false });
@@ -208,7 +208,7 @@ describe('session dispatch end-to-end (S2)', () => {
     expect(metaSession()?.currentSessionId).toBe('ses_e2e1');
 
     // Turn 3: Fork — branches, lane pointer unchanged.
-    harness.methods.callMethod('task.create', { projectId: project.id, path: 'TODO.md', dispatch: 'fork' });
+    harness.methods.callMethod('turn.create', { projectId: project.id, path: 'TODO.md', dispatch: 'fork' });
     await driveToState(harness, project.id, 'finished');
     const forkRun = seen[seen.length - 1]!;
     expect(forkRun.session).toEqual({ id: 'ses_e2e1', fork: true });
@@ -216,5 +216,26 @@ describe('session dispatch end-to-end (S2)', () => {
     expect(metaSession()?.branches).toContainEqual(expect.objectContaining({
       sessionId: 'ses_fork1', parentSessionId: 'ses_e2e1',
     }));
+  });
+});
+
+describe('session adoption (`.8` §2.7, S4 Session disclosure)', () => {
+  it('re-points the lane, clears the gauge, lists the branch, drops the orphan', async () => {
+    const { sessionAfterAdoption } = await sessions();
+    const next = sessionAfterAdoption({
+      currentSessionId: 'ses_old', branchId: 'ses_old',
+      contextTokens: 9000, contextLimit: 10000, orphanedSessionId: 'ses_orph',
+      branches: [{ sessionId: 'ses_old', at: 't' }],
+    }, 'ses_ext');
+    expect(next.currentSessionId).toBe('ses_ext');
+    expect(next.branchId).toBe('ses_ext');
+    expect(next.contextTokens).toBeUndefined();
+    expect(next.contextLimit).toBeUndefined();
+    expect(next.orphanedSessionId).toBeUndefined();
+    expect(next.branches).toContainEqual(expect.objectContaining({ sessionId: 'ses_ext' }));
+    // Adopting a known branch does not duplicate its listing.
+    const again = sessionAfterAdoption(next, 'ses_old');
+    expect(again.branches?.filter((branch) => branch.sessionId === 'ses_old')).toHaveLength(1);
+    expect(again.currentSessionId).toBe('ses_old');
   });
 });

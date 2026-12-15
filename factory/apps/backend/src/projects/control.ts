@@ -1,5 +1,5 @@
-import { ACTIVE_EXEC_STATUSES, ACTIVE_TASK_STATUSES, type Project } from '@factory/shared';
-import { loadTask, patchProject, patchTask, requireExecution, requireProject } from '../db/queries';
+import { ACTIVE_EXEC_STATUSES, ACTIVE_TURN_STATUSES, type Project } from '@factory/shared';
+import { loadTurn, patchProject, patchTurn, requireExecution, requireProject } from '../db/queries';
 import { AppError } from '../errors';
 import { executions } from '../executions/service';
 import { eventLog } from '../events/log';
@@ -8,10 +8,10 @@ import { transition } from '../orchestration/transitions';
 import { abortVerificationForProject } from '../verification/service';
 
 function resetCurrentTaskToPending(project: Project) {
-  if (!project.currentTaskId) return;
-  const task = loadTask(project.currentTaskId);
-  if (task && ACTIVE_TASK_STATUSES.includes(task.status)) {
-    patchTask(task.id, { status: 'pending', currentExecutionId: null });
+  if (!project.currentTurnId) return;
+  const task = loadTurn(project.currentTurnId);
+  if (task && ACTIVE_TURN_STATUSES.includes(task.status)) {
+    patchTurn(task.id, { status: 'pending', currentExecutionId: null });
   }
 }
 

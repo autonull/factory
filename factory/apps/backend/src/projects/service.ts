@@ -209,9 +209,9 @@ export function inspectProjectById(id: string) {
 }
 
 export function listProjectTasks(id: string) {
-  return db.select().from(t.tasks)
-    .where(eq(t.tasks.projectId, id))
-    .orderBy(asc(t.tasks.queuePosition))
+  return db.select().from(t.turns)
+    .where(eq(t.turns.projectId, id))
+    .orderBy(asc(t.turns.queuePosition))
     .all();
 }
 

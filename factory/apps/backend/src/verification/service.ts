@@ -6,7 +6,7 @@ import type {
 import { db } from '../db/client';
 import * as t from '../db/schema';
 import { env } from '../config';
-import { findActiveExecution, loadProject, patchProject, patchTaskMeta, requireProject } from '../db/queries';
+import { findActiveExecution, loadProject, patchProject, patchTurnMeta, requireProject } from '../db/queries';
 import { AppError, errorMessage } from '../errors';
 import { eventLog } from '../events/log';
 import { headSha } from '../git/ops';
@@ -65,12 +65,12 @@ function findReusable(projectId: string, hash: string) {
     .get() as VerificationRun | undefined;
 }
 
-function patchVerificationMeta(taskId: string | null, run: VerificationRun) {
-  if (!taskId) return;
+function patchVerificationMeta(turnId: string | null, run: VerificationRun) {
+  if (!turnId) return;
   const status = run.status === 'running' ? 'pending'
     : run.status === 'partial' ? 'failed'
     : run.status;
-  patchTaskMeta(taskId, {
+  patchTurnMeta(turnId, {
     verification: { status, runId: run.id },
   });
 }
@@ -94,7 +94,7 @@ function finish(
   }).where(eq(t.verificationRuns.id, runId)).returning().all()[0] as VerificationRun | undefined;
   if (!run) return;
 
-  patchVerificationMeta(run.taskId, run);
+  patchVerificationMeta(run.turnId, run);
   eventLog.append({
     projectId: run.projectId,
     type: 'verification.finished',
@@ -153,7 +153,7 @@ export function beginVerification(
     const reused = findReusable(project.id, hash);
     if (reused) {
       setCurrentVerificationRun(project.id, reused.id);
-      patchVerificationMeta(reused.taskId, reused);
+      patchVerificationMeta(reused.turnId, reused);
       eventLog.append({
         projectId: project.id,
         type: 'verification.reused',
@@ -164,11 +164,11 @@ export function beginVerification(
   }
 
   const id = ulid();
-  const taskId = project.currentTaskId;
+  const turnId = project.currentTurnId;
   const row = db.insert(t.verificationRuns).values({
     id,
     projectId: project.id,
-    taskId,
+    turnId,
     trigger,
     baseSha,
     inputHash: hash,
@@ -182,7 +182,7 @@ export function beginVerification(
   }).returning().all()[0] as VerificationRun;
 
   setCurrentVerificationRun(project.id, id);
-  patchVerificationMeta(taskId, row);
+  patchVerificationMeta(turnId, row);
 
   if (suites.length === 0) {
     eventLog.append({

@@ -31,8 +31,8 @@ describe('overnight simulation', () => {
       maxSteps: 200,
       onStep: (current) => {
         if (!restarted && ['idle', 'selecting', 'preparing'].includes(current.state)
-            && db.select().from(t.tasks)
-              .where(eq(t.tasks.projectId, project.id))
+            && db.select().from(t.turns)
+              .where(eq(t.turns.projectId, project.id))
               .all()
               .some((task) => task.status === 'completed')) {
           restarted = true;
@@ -49,8 +49,8 @@ describe('overnight simulation', () => {
     expect(finished.state).toBe('finished');
     expect(restarted).toBe(true);
 
-    const tasks = db.select().from(t.tasks)
-      .where(eq(t.tasks.projectId, project.id))
+    const tasks = db.select().from(t.turns)
+      .where(eq(t.turns.projectId, project.id))
       .all();
     expect(tasks.filter((task) => task.kind === 'todo')).toHaveLength(3);
     expect(tasks.filter((task) => task.kind === 'todo')

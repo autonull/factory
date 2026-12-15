@@ -1,4 +1,4 @@
-import type { DispatchKind, Project, Task } from '@factory/shared';
+import type { DispatchKind, Project, Turn } from '@factory/shared';
 import { isFile, readHead, resolveInRepo } from '../files';
 import { isRepoRoot, porcelainFiles } from '../git/ops';
 import { gaugeFor, laneSessionOf } from '../sessions/service';
@@ -50,7 +50,7 @@ export interface GeneratorState {
   turnsForItem: number;
 }
 
-export function generatorStateOf(task: Task): GeneratorState {
+export function generatorStateOf(task: Turn): GeneratorState {
   return task.meta.generator ?? {
     // Seed from the legacy counter so in-flight tasks keep their
     // accumulated turns across the S3 cutover.
@@ -67,7 +67,7 @@ export function generatorStateOf(task: Task): GeneratorState {
  */
 export function generatorAdvance(
   project: Project,
-  task: Task,
+  task: Turn,
   derivation: WorkDerivation,
 ): { state: GeneratorState; decision: GateDecision } {
   const prior = task.meta.generator;
@@ -104,7 +104,7 @@ export function generatorAdvance(
 
 /** Derive work for a todo task's plan file (bounded read, mirroring
  * completion detection's scan cap). */
-export function deriveTaskWork(project: Project, task: Task): WorkDerivation {
+export function deriveTaskWork(project: Project, task: Turn): WorkDerivation {
   const path = resolveInRepo(project.repoPath, task.path);
   const content = isFile(path) ? (readHead(path, 2_000_000) ?? '') : '';
   return deriveWork(content);
@@ -114,7 +114,7 @@ export function deriveTaskWork(project: Project, task: Task): WorkDerivation {
  * `block`, logs `warn`s, and proceeds past the rest. */
 export function preDispatchGates(
   project: Project,
-  task: Task,
+  task: Turn,
   ctx: PreDispatchContext,
 ): GateDecision[] {
   const decisions: GateDecision[] = [];
@@ -194,7 +194,7 @@ export function preDispatchGates(
 
 /** Review-limit guard (post-run): a changes-requested verdict at
  * the review cap blocks instead of dispatching another cycle. */
-export function reviewLimitGuard(project: Project, task: Task): GateDecision {
+export function reviewLimitGuard(project: Project, task: Turn): GateDecision {
   if (task.meta.review?.outcome === 'changes_requested'
     && task.reviewCount >= project.config.maxReviews) {
     return {
@@ -208,7 +208,7 @@ export function reviewLimitGuard(project: Project, task: Task): GateDecision {
 /** Verification gate predicate (post-run): policy none ⇒ never;
  * advisory skips maintenance turns. Suite satisfaction itself
  * stays in `verification/service`. */
-export function needsVerification(project: Project, task: Task): boolean {
+export function needsVerification(project: Project, task: Turn): boolean {
   if (project.config.verificationPolicy === 'none') return false;
   if (project.config.verificationPolicy === 'advisory' && task.kind === 'maintenance') return false;
   return true;
@@ -216,7 +216,7 @@ export function needsVerification(project: Project, task: Task): boolean {
 
 /** Probe dirty files for the clean-tree gate (first dispatch only,
  * mirroring the pre-S3 probe cost). */
-export function probeDirtyFiles(project: Project, task: Task): string[] {
+export function probeDirtyFiles(project: Project, task: Turn): string[] {
   if (project.config.requireCleanWorktree === false || task.executionCount !== 0) return [];
   return porcelainFiles(project.repoPath).slice(0, 50);
 }

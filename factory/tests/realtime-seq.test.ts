@@ -42,7 +42,7 @@ describe('dashboard snapshot sequencing', () => {
     for (const method of ['system.preflight', 'project.git', 'project.commits', 'provider.probe', 'model.discover']) {
       expect(callTimeoutMs(method)).toBeGreaterThanOrEqual(60_000);
     }
-    expect(callTimeoutMs('task.create')).toBe(30_000);
+    expect(callTimeoutMs('turn.create')).toBe(30_000);
   });
 });
 
@@ -164,7 +164,7 @@ describe('activity payload formatting', () => {
   });
 
   it('shows a snapshot.changed method bare, without JSON punctuation', () => {
-    expect(formatPayload({ method: 'task.createMany' })).toBe('task.createMany');
+    expect(formatPayload({ method: 'turn.createMany' })).toBe('turn.createMany');
     expect(formatPayload({ method: 'system.resume', seq: 3 })).toBe('system.resume');
   });
 });

@@ -4,14 +4,14 @@ export const PROJECT_STATES = [
 ] as const;
 export type ProjectState = (typeof PROJECT_STATES)[number];
 
-export const TASK_STATUSES = [
+export const TURN_STATUSES = [
   'pending', 'active', 'checking', 'reviewing', 'verifying',
   'completed', 'blocked', 'paused', 'skipped', 'failed',
 ] as const;
-export type TaskStatus = (typeof TASK_STATUSES)[number];
+export type TurnStatus = (typeof TURN_STATUSES)[number];
 
-export const TASK_KINDS = ['todo', 'maintenance'] as const;
-export type TaskKind = (typeof TASK_KINDS)[number];
+export const TURN_KINDS = ['todo', 'maintenance'] as const;
+export type TurnKind = (typeof TURN_KINDS)[number];
 
 export const EXEC_STATUSES = ['starting', 'running', 'completed', 'failed', 'stopped', 'crashed'] as const;
 export type ExecStatus = (typeof EXEC_STATUSES)[number];
@@ -64,12 +64,12 @@ export type GitPolicy = (typeof GIT_POLICIES)[number];
 
 export const ACTIVE_EXEC_STATUSES: readonly ExecStatus[] = ['starting', 'running'];
 
-/** Task statuses with an execution in flight (not pending/terminal).
+/** Turn statuses with an execution in flight (not pending/terminal).
  * Mutable-typed (not `readonly`) so drizzle `inArray` accepts the list. */
-export const ACTIVE_TASK_STATUSES: TaskStatus[] = ['active', 'checking', 'reviewing', 'verifying'];
+export const ACTIVE_TURN_STATUSES: TurnStatus[] = ['active', 'checking', 'reviewing', 'verifying'];
 
-/** Task statuses that never run again (snapshot shows only a capped tail). */
-export const TERMINAL_TASK_STATUSES: TaskStatus[] = ['completed', 'skipped', 'failed'];
+/** Turn statuses that never run again (snapshot shows only a capped tail). */
+export const TERMINAL_TURN_STATUSES: TurnStatus[] = ['completed', 'skipped', 'failed'];
 
 /** Execution statuses after which the row is immutable history. */
 export const TERMINAL_EXEC_STATUSES: readonly ExecStatus[] = ['completed', 'failed', 'crashed', 'stopped'];

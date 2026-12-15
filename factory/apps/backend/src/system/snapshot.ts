@@ -1,5 +1,5 @@
 import { and, desc, eq, inArray, max, notInArray } from 'drizzle-orm';
-import { ACTIVE_EXEC_STATUSES, TERMINAL_TASK_STATUSES } from '@factory/shared';
+import { ACTIVE_EXEC_STATUSES, TERMINAL_TURN_STATUSES } from '@factory/shared';
 import type { Snapshot } from '@factory/shared';
 import { env } from '../config';
 import { db } from '../db/client';
@@ -15,20 +15,20 @@ export function buildSnapshot() {
 
   // Snapshot cost must stay bounded as history grows: all live tasks plus a
   // capped tail of terminal tasks per project (the lane shows recent history).
-  const tasks = db.select().from(t.tasks)
-    .where(notInArray(t.tasks.status, TERMINAL_TASK_STATUSES))
+  const tasks = db.select().from(t.turns)
+    .where(notInArray(t.turns.status, TERMINAL_TURN_STATUSES))
     .all();
   for (const project of projects) {
-    tasks.push(...db.select().from(t.tasks)
-      .where(and(eq(t.tasks.projectId, project.id),
-        inArray(t.tasks.status, TERMINAL_TASK_STATUSES)))
-      .orderBy(desc(t.tasks.updatedAt))
+    tasks.push(...db.select().from(t.turns)
+      .where(and(eq(t.turns.projectId, project.id),
+        inArray(t.turns.status, TERMINAL_TURN_STATUSES)))
+      .orderBy(desc(t.turns.updatedAt))
       .limit(TERMINAL_TASKS_PER_PROJECT)
       .all());
   }
-  const tasksByProject: Record<string, typeof tasks> = {};
+  const turnsByProject: Record<string, typeof tasks> = {};
   for (const task of tasks) {
-    (tasksByProject[task.projectId] ??= []).push(task);
+    (turnsByProject[task.projectId] ??= []).push(task);
   }
 
   const executions = db.select().from(t.executions)
@@ -77,7 +77,7 @@ export function buildSnapshot() {
         : null,
     },
     projects,
-    tasksByProject,
+    turnsByProject,
     executions: mergedExecutions,
     latestVerificationByProject,
     models: db.select().from(t.models).all(),

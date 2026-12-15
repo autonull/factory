@@ -1,15 +1,15 @@
 import { and, asc, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import { z } from 'zod';
-import { ACTIVE_EXEC_STATUSES, ACTIVE_TASK_STATUSES, DISPATCH_KINDS, TASK_STATUSES, TERMINAL_TASK_STATUSES, TURN_FLAVORS, type Task } from '@factory/shared';
+import { ACTIVE_EXEC_STATUSES, ACTIVE_TURN_STATUSES, DISPATCH_KINDS, TURN_STATUSES, TERMINAL_TURN_STATUSES, TURN_FLAVORS, type Turn } from '@factory/shared';
 import { db } from '../db/client';
-import { loadProject, patchProject, patchTask, requireProject, requireTask, resetProjectToIdle, resetTaskForRetry } from '../db/queries';
+import { loadProject, patchProject, patchTurn, requireProject, requireTurn, resetProjectToIdle, resetTurnForRetry } from '../db/queries';
 import * as t from '../db/schema';
 import { AppError } from '../errors';
 import { kick } from '../runtime';
 import { parse } from '../validation';
 
-const createTaskSchema = z.object({
+const createTurnSchema = z.object({
   path: z.string().min(1),
   kind: z.enum(['todo', 'maintenance']).default('todo'),
   queuePosition: z.number().int().nonnegative().optional(),
@@ -17,16 +17,16 @@ const createTaskSchema = z.object({
   flavor: z.enum(TURN_FLAVORS).optional(),
 });
 
-const createTasksSchema = z.object({
+const createTurnsSchema = z.object({
   paths: z.array(z.string().min(1)).min(1).max(200),
 });
 
-const patchTaskSchema = z.object({
-  status: z.enum(TASK_STATUSES).optional(),
+const patchTurnSchema = z.object({
+  status: z.enum(TURN_STATUSES).optional(),
   queuePosition: z.number().int().nonnegative().optional(),
 });
 
-const createPromptTaskSchema = z.object({
+const createPromptTurnSchema = z.object({
   prompt: z.string().min(1).max(100_000),
   planPath: z.string().min(1).max(500).optional(),
   // Prompt-job names can exceed 120 chars; stored task names truncate to 120.
@@ -39,12 +39,12 @@ const createPromptTaskSchema = z.object({
   flavor: z.enum(TURN_FLAVORS).optional(),
 });
 
-function assertNotRunning(task: Task) {
+function assertNotRunning(task: Turn) {
   const running = task.currentExecutionId
-    || ACTIVE_TASK_STATUSES.includes(task.status)
+    || ACTIVE_TURN_STATUSES.includes(task.status)
     || db.select({ id: t.executions.id }).from(t.executions)
       .where(and(
-        eq(t.executions.taskId, task.id),
+        eq(t.executions.turnId, task.id),
         inArray(t.executions.status, ACTIVE_EXEC_STATUSES),
       ))
       .get();
@@ -52,26 +52,26 @@ function assertNotRunning(task: Task) {
     throw new AppError(
       409,
       'task has a running execution — stop it first (Stop pauses the lane)',
-      'task_active',
+      'turn_active',
     );
   }
 }
 
-function dismissTaskInterventions(taskId: string) {
+function dismissTaskInterventions(turnId: string) {
   db.update(t.interventions)
     .set({ status: 'dismissed', resolvedAt: new Date() })
-    .where(and(eq(t.interventions.taskId, taskId), eq(t.interventions.status, 'open')))
+    .where(and(eq(t.interventions.turnId, turnId), eq(t.interventions.status, 'open')))
     .run();
 }
 
 /** Clear the project's current pointers when they name this task
  * (delete/skip path; blocked lanes also un-block to idle). */
-function clearProjectCurrent(task: Task) {
+function clearProjectCurrent(task: Turn) {
   const project = loadProject(task.projectId);
-  if (project?.currentTaskId === task.id) {
+  if (project?.currentTurnId === task.id) {
     patchProject(project.id, {
       ...(project.state === 'blocked' ? { state: 'idle' as const } : {}),
-      currentTaskId: null,
+      currentTurnId: null,
       currentExecutionId: null,
     });
   }
@@ -88,9 +88,9 @@ type QueueExec = Pick<typeof db, 'select' | 'insert' | 'update'>;
 
 /** Highest queue position for a project (-1 when the queue is empty). */
 export function maxQueuePosition(projectId: string, exec: QueueExec = db): number {
-  const row = exec.select({ value: sql<number>`coalesce(max(${t.tasks.queuePosition}), -1)` })
-    .from(t.tasks)
-    .where(eq(t.tasks.projectId, projectId))
+  const row = exec.select({ value: sql<number>`coalesce(max(${t.turns.queuePosition}), -1)` })
+    .from(t.turns)
+    .where(eq(t.turns.projectId, projectId))
     .get();
   return Number(row?.value ?? -1);
 }
@@ -104,37 +104,37 @@ export function nextQueuePosition(projectId: string, exec: QueueExec = db): numb
  * shift pending work back by `repeat` so new tasks take the front slots.
  */
 function frontQueueStart(tx: QueueExec, projectId: string, repeat: number): number {
-  const firstPending = tx.select({ pos: t.tasks.queuePosition }).from(t.tasks)
+  const firstPending = tx.select({ pos: t.turns.queuePosition }).from(t.turns)
     .where(and(
-      eq(t.tasks.projectId, projectId),
-      eq(t.tasks.status, 'pending'),
+      eq(t.turns.projectId, projectId),
+      eq(t.turns.status, 'pending'),
     ))
-    .orderBy(asc(t.tasks.queuePosition))
+    .orderBy(asc(t.turns.queuePosition))
     .get();
   if (!firstPending) return maxQueuePosition(projectId, tx);
-  tx.update(t.tasks)
-    .set({ queuePosition: sql`${t.tasks.queuePosition} + ${repeat}` })
+  tx.update(t.turns)
+    .set({ queuePosition: sql`${t.turns.queuePosition} + ${repeat}` })
     .where(and(
-      eq(t.tasks.projectId, projectId),
-      eq(t.tasks.status, 'pending'),
+      eq(t.turns.projectId, projectId),
+      eq(t.turns.status, 'pending'),
     ))
     .run();
   return firstPending.pos - 1;
 }
 
-export function insertQueuedTask(
+export function insertQueuedTurn(
   tx: QueueExec = db,
   values: {
     projectId: string;
-    kind: Task['kind'];
+    kind: Turn['kind'];
     path: string;
     queuePosition: number;
     maintenanceJobId?: string | null;
-    meta?: Task['meta'];
+    meta?: Turn['meta'];
   },
-): Task {
+): Turn {
   const id = ulid();
-  return tx.insert(t.tasks).values({
+  return tx.insert(t.turns).values({
     id,
     projectId: values.projectId,
     kind: values.kind,
@@ -143,22 +143,22 @@ export function insertQueuedTask(
     status: 'pending',
     ...(values.maintenanceJobId !== undefined ? { maintenanceJobId: values.maintenanceJobId } : {}),
     ...(values.meta !== undefined ? { meta: values.meta } : {}),
-  }).returning().all()[0] as Task;
+  }).returning().all()[0] as Turn;
 }
 
-export function createTask(projectId: string, value: unknown) {
-  const input = parse(createTaskSchema, value);
+export function createTurn(projectId: string, value: unknown) {
+  const input = parse(createTurnSchema, value);
   requireProject(projectId);
-  const existing = db.select({ id: t.tasks.id }).from(t.tasks)
+  const existing = db.select({ id: t.turns.id }).from(t.turns)
     .where(and(
-      eq(t.tasks.projectId, projectId),
-      eq(t.tasks.path, input.path),
-      notInArray(t.tasks.status, TERMINAL_TASK_STATUSES),
+      eq(t.turns.projectId, projectId),
+      eq(t.turns.path, input.path),
+      notInArray(t.turns.status, TERMINAL_TURN_STATUSES),
     ))
     .get();
   if (existing) throw new AppError(409, 'task is already queued', 'task_exists');
 
-  const task = insertQueuedTask(db, {
+  const task = insertQueuedTurn(db, {
     projectId,
     kind: input.kind ?? 'todo',
     path: input.path,
@@ -176,14 +176,14 @@ export function createTask(projectId: string, value: unknown) {
   return task;
 }
 
-export function createPromptTask(projectId: string, value: unknown) {
-  const input = parse(createPromptTaskSchema, value);
+export function createPromptTurn(projectId: string, value: unknown) {
+  const input = parse(createPromptTurnSchema, value);
   requireProject(projectId);
 
   const name = (input.name?.trim() || 'One-off prompt').slice(0, 120);
   const promptPreview = input.prompt.split('\n').map((line) => line.trim())
     .find(Boolean)?.slice(0, 80);
-  const created: Task[] = [];
+  const created: Turn[] = [];
   db.transaction((tx) => {
     const repeat = input.repeat ?? 1;
     let position = input.front
@@ -191,7 +191,7 @@ export function createPromptTask(projectId: string, value: unknown) {
       : maxQueuePosition(projectId, tx);
     for (let index = 0; index < repeat; index += 1) {
       position += 1;
-      created.push(insertQueuedTask(tx, {
+      created.push(insertQueuedTurn(tx, {
         projectId,
         kind: 'maintenance',
         path: input.planPath?.trim() || name,
@@ -212,18 +212,18 @@ export function createPromptTask(projectId: string, value: unknown) {
   return created;
 }
 
-export function createTasks(projectId: string, value: unknown) {
-  const input = parse(createTasksSchema, value);
+export function createTurns(projectId: string, value: unknown) {
+  const input = parse(createTurnsSchema, value);
   requireProject(projectId);
-  const activePaths = new Set(db.select({ path: t.tasks.path }).from(t.tasks)
+  const activePaths = new Set(db.select({ path: t.turns.path }).from(t.turns)
     .where(and(
-      eq(t.tasks.projectId, projectId),
-      notInArray(t.tasks.status, TERMINAL_TASK_STATUSES),
+      eq(t.turns.projectId, projectId),
+      notInArray(t.turns.status, TERMINAL_TURN_STATUSES),
     ))
     .all()
     .map((row) => row.path));
   let max = maxQueuePosition(projectId);
-  const created: Task[] = [];
+  const created: Turn[] = [];
   const skipped: Array<{ path: string; reason: string }> = [];
   db.transaction((tx) => {
     for (const path of input.paths) {
@@ -233,7 +233,7 @@ export function createTasks(projectId: string, value: unknown) {
       }
       activePaths.add(path);
       max += 1;
-      created.push(insertQueuedTask(tx, {
+      created.push(insertQueuedTurn(tx, {
         projectId,
         kind: 'todo',
         path,
@@ -245,71 +245,71 @@ export function createTasks(projectId: string, value: unknown) {
   return { created, skipped };
 }
 
-export function deleteTask(id: string) {
-  const task = requireTask(id);
+export function deleteTurn(id: string) {
+  const task = requireTurn(id);
   assertNotRunning(task);
   dismissTaskInterventions(task.id);
-  db.delete(t.tasks).where(eq(t.tasks.id, task.id)).run();
+  db.delete(t.turns).where(eq(t.turns.id, task.id)).run();
   clearProjectCurrent(task);
   wakeAfterProjectChange(task.projectId);
   return true;
 }
 
-export function updateTask(id: string, value: unknown) {
-  const input = parse(patchTaskSchema, value);
-  const task = requireTask(id);
-  patchTask(task.id, {
+export function updateTurn(id: string, value: unknown) {
+  const input = parse(patchTurnSchema, value);
+  const task = requireTurn(id);
+  patchTurn(task.id, {
     ...(input.status ? { status: input.status } : {}),
     ...(input.queuePosition !== undefined ? { queuePosition: input.queuePosition } : {}),
   });
   wakeAfterProjectChange(task.projectId);
-  return requireTask(task.id);
+  return requireTurn(task.id);
 }
 
-export function retryTask(id: string) {
-  const task = requireTask(id);
+export function retryTurn(id: string) {
+  const task = requireTurn(id);
   assertNotRunning(task);
   // A retry restarts the loop: clear the counters that blocked it.
-  resetTaskForRetry(task);
+  resetTurnForRetry(task);
   const project = loadProject(task.projectId);
-  if (project?.currentTaskId === task.id && ['blocked', 'error'].includes(project.state)) {
+  if (project?.currentTurnId === task.id && ['blocked', 'error'].includes(project.state)) {
     resetProjectToIdle(project.id);
   }
   // wakeAfterProjectChange also un-finishes a finished lane, so a retried
   // task on a finished project actually runs instead of sitting pending.
   wakeAfterProjectChange(task.projectId);
-  return requireTask(task.id);
+  return requireTurn(task.id);
 }
 
-export function skipTask(id: string) {
-  const task = requireTask(id);
+export function skipTurn(id: string) {
+  const task = requireTurn(id);
   assertNotRunning(task);
   dismissTaskInterventions(task.id);
-  patchTask(task.id, { status: 'skipped', currentExecutionId: null });
+  patchTurn(task.id, { status: 'skipped', currentExecutionId: null });
   clearProjectCurrent(task);
   wakeAfterProjectChange(task.projectId);
-  return requireTask(task.id);
+  return requireTurn(task.id);
 }
 
-export function reorderTasks(input: { projectId: string; taskId: string; position: number }) {
-  const queue = db.select({ id: t.tasks.id, queuePosition: t.tasks.queuePosition }).from(t.tasks)
+export function reorderTurns(input: { projectId: string; turnId: string; position: number }) {
+  const queue = db.select({ id: t.turns.id, queuePosition: t.turns.queuePosition }).from(t.turns)
     .where(and(
-      eq(t.tasks.projectId, input.projectId),
-      eq(t.tasks.status, 'pending'),
+      eq(t.turns.projectId, input.projectId),
+      eq(t.turns.status, 'pending'),
     ))
-    .orderBy(asc(t.tasks.queuePosition))
+    .orderBy(asc(t.turns.queuePosition))
     .all();
-  if (!queue.some((task) => task.id === input.taskId)) {
+  if (!queue.some((task) => task.id === input.turnId)) {
     throw new AppError(400, 'task is not pending in this queue', 'not_queued');
   }
   const current = new Map(queue.map((task) => [task.id, task.queuePosition]));
-  const ids = queue.map((task) => task.id).filter((id) => id !== input.taskId);
-  ids.splice(Math.min(input.position, ids.length), 0, input.taskId);
+  const ids = queue.map((task) => task.id).filter((id) => id !== input.turnId);
+  ids.splice(Math.min(input.position, ids.length), 0, input.turnId);
   db.transaction((tx) => {
     ids.forEach((id, position) => {
       if (current.get(id) === position) return;
-      tx.update(t.tasks).set({ queuePosition: position, updatedAt: new Date() })
-        .where(eq(t.tasks.id, id))
+      tx.update(t.turns).set({ queuePosition: position, updatedAt: new Date() })
+        .where(eq(t.turns.id, id))
         .run();
     });
   });

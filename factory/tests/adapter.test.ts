@@ -198,7 +198,7 @@ describe('execution session persistence (S1)', () => {
       },
     });
     const project = harness.projects.registerProject({
-      repoPath: createRepo({ 'TODO.md': '# Task\n- [ ] do\n' }),
+      repoPath: createRepo({ 'TODO.md': '# Turn\n- [ ] do\n' }),
     });
     enqueue(harness, project.id, ['TODO.md']);
     await driveToState(harness, project.id, 'finished');

@@ -40,17 +40,23 @@ register just the smallest repo via **＋ Register a repository** on Overview
 (paths may use `~/…` or be relative to the workspace root), then open its lane
 and click **▶ Summarize status**.
 
-Each queued turn picks a session dispatch in the composer
-(**Continue** / **Fresh** / **Fork**, persisted per lane): Continue runs in the
-lane's existing OpenCode session with a short delta prompt, Fresh starts a new
-session from the plan-file bootstrap (and becomes the lane session), Fork
-branches the session without disturbing the thread. Quick prompts always run
-Fresh. The latest-step context gauge (tokens vs the model's window, absolute
-tokens when the window is unknown) follows the session id on the Continue
-toggle.
+The lane is a single-column transcript screen: status strip, turn blocks
+(prompt line, streamed output, commits/tests/duration summary), progressively
+disclosed Checks / Session / Lane details / Workflow settings, queued-turn
+chips, and the prompt line sticky at the bottom. Its starters queue detected
+plan files, run one-click quick prompts such as “▶ Summarize status”, or load
+a **Prompt job** into the line — there are no composer modes. Each queued
+turn picks a session dispatch on the prompt line (**Continue** / **Fresh** /
+**Fork**, persisted per lane): Continue runs in the lane's existing OpenCode
+session with a short delta prompt, Fresh starts a new session from the
+plan-file bootstrap (and becomes the lane session), Fork branches the session
+without disturbing the thread. Quick prompts always run Fresh. The
+latest-step context gauge (tokens vs the model's window, absolute tokens
+when the window is unknown) follows the session id on the Continue toggle
+and the status strip.
 
-The queue starts **empty**. Open a project, pick a detected TODO file, or use
-**Add all N** in the Queue panel to queue every candidate. The system also starts
+The queue starts **empty**. Open a project, click a detected plan starter (or
+**Queue all N**), or type any path in “Plan & repeat” and **Queue this plan**. The system also starts
 **paused**; review Preflight (Re-run button on Overview), then resume deliberately —
 from the lane's paused banner, Overview, or the sidebar. See `SECURITY.md` before
 unattended runs.
@@ -132,7 +138,7 @@ process (e.g. `~/.config/opencode/agents/crunch.md`, built-ins `build` /
 `plan` / `explore`); the Settings pickers list them via `agent.list`
 (`opencode debug agents`). Resolution order, highest first:
 
-1. Per-run pin — Composer Agent field (prompt tasks) or a quick prompt's
+1. Per-run pin — prompt-line Agent disclosure (prompt turns) or a quick prompt's
    pinned agent (`Summarize status` runs as read-only `plan`).
 2. Prompt-job agent (`meta.agent`, set via `promptJob.create/update`).
 3. Per-stage project config (`stageAgents.{continue,review,maintenance}`
@@ -403,10 +409,10 @@ Milestones A (walking skeleton), B (reliability), C (verification), D (review/ma
 - Hardening: retention prune, WS drop/close limits, settings tab, model discovery, optional `FACTORY_TOKEN` auth.
 - Safety: starts paused, preflight report, one execution at a time, clean-tree guard, destructive git shim. No branch requirements: agents run on your current branch, like a terminal tab.
 - Overnight simulation: todos, failover, restart, maintenance, no leaked slots.
-- Workflow: one queue per project in position order. Queue TODO plan files, or run reusable **Prompt jobs** (the terminal-tab equivalent) with an optional plan file, repeat count, and preferred model. Built-in jobs are seeded per project from backend config (`apps/backend/src/prompts/seeds.ts`) and run from the lane composer's Prompt-job mode — there is no prompt-editor screen; edit definitions in config. Stages: Work → Review → Verification → Commit check → Next. Collapsed Workflow settings in the lane edit each stage prompt (built-in / clear / preview, clickable `{{variables}}`); clean no-op runs need no commit.
+- Workflow: one queue per project in position order. Queue TODO plan files, or run reusable **Prompt jobs** (the terminal-tab equivalent) with an optional plan file, repeat count, and preferred model. Built-in jobs are seeded per project from backend config (`apps/backend/src/prompts/seeds.ts`) and run from the lane prompt-line Prompt-job starter — there is no prompt-editor screen; edit definitions in config. Stages: Work → Review → Verification → Commit check → Next. Collapsed Workflow settings in the lane edit each stage prompt (built-in / clear / preview, clickable `{{variables}}`); clean no-op runs need no commit.
 - Operations: activity history and search with cursor paging, scheduled SQLite backups with retention, bulk task add, project unregister, provider management with health probes, log pruning with per-run caps, human commit approval, isolation preflight, egress allowlist proxy, wall-clock soak with invariant checks, graceful shutdown.
 - Shutdown aborts active executions, waits for them, then closes the database.
-- Dashboard: terminal-tab lanes — Overview lane cards; per-project lane is terminal-first (compact header (single Pause halting button), dominant live terminal, composer input bar directly below it with one-click quick prompts such as “▶ Summarize status”, and queue/commits/verification/tab-details/workflow-settings progressively disclosed in collapsed panels; proportional responsive layout (rem/em/vw/clamp CSS, no fixed-px) and reorderable lane panels via ⛶ Layout mode, saved per device; keyboard shortcuts `?` `/` `Alt+1-9` with help overlay, terminal wrap/elapsed controls, in-UI repository registration, Overview cards showing lane-off (⏻), blocked-intervention reason and running elapsed, last-known-state disconnect banner; the terminal collapses while a lane has never run so the composer stays above the fold, and Overview Preflight collapses while passing (failures/warnings stay in its summary)); Activity, Models (full OpenCode catalog auto-imported at first boot, discovered models disabled until enabled, searchable/filterable); finished runs shrink the terminal to their output, and Activity can pause its live tail.
+- Dashboard: terminal-tab lanes — Overview lane cards; per-project lane is a single-column transcript screen (status strip with state/branch/clean/tests/context gauge and the single Pause halting button; turn blocks with prompt, streamed output and a commits/tests/duration summary, expanding the viewed turn; a jump-to-turn select only past a screenful of turns; Checks, Session, tab-details and workflow-settings progressively disclosed in collapsed panels; queued turns as chips with reorder/remove; and the prompt line sticky at the bottom — plan/quick-prompt/job starters, one textarea (⌘↵ sends), Continue/Fresh/Fork dispatch, and small Plan & repeat / Agent / Require commit disclosures; proportional responsive layout (rem/em/vw/clamp CSS, no fixed-px), no panels to arrange; keyboard shortcuts `?` `/` `Alt+1-9` with help overlay, in-UI repository registration, Overview cards showing lane-off (⏻), blocked-intervention reason and running elapsed, last-known-state disconnect banner; the transcript collapses while a lane has never run so the prompt line stays above the fold, and Overview Preflight collapses while passing (failures/warnings stay in its summary)); Activity, Models (full OpenCode catalog auto-imported at first boot, discovered models disabled until enabled, searchable/filterable); finished turns shrink to their output, and Activity can pause its live tail.
 - Tests: 130 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`, `auth`, `overnight`, `portfolio`, `safety`, `ops`, `egress`, `execution-log`, `prompt-jobs`, `realtime-seq`, `concurrency`, `capacity-wait`).
 - Operator actions: Lane **Pause** stops the execution and pauses the lane (no auto-restart); Pause→Resume continues the same task; Skip/Retry refuse while a task is running; intervention **Resolve** re-queues its task with counters reset, **Dismiss** abandons it (Resolve/Approve/Dismiss are all armed two-step confirms); reconciler errors surface as `project.error` events and block the lane after 3 consecutive failures instead of looping silently.
 

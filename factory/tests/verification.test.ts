@@ -12,7 +12,7 @@ describe('verification', () => {
     const harness = await loadModules();
     const repo = createRepo({
       'package.json': JSON.stringify({ name: 'fixture' }),
-      'TODO.md': '# Task\n- [ ] do\n',
+      'TODO.md': '# Turn\n- [ ] do\n',
     });
     const project = harness.projects.registerProject({
       repoPath: repo,
@@ -40,7 +40,7 @@ describe('verification', () => {
     const harness = await loadModules();
     const repo = createRepo({
       'package.json': JSON.stringify({ name: 'fixture' }),
-      'TODO.md': '# Task\n- [ ] do\n',
+      'TODO.md': '# Turn\n- [ ] do\n',
     });
     const project = harness.projects.registerProject({
       repoPath: repo,
@@ -61,7 +61,7 @@ describe('verification', () => {
 
   it('skips when the project has no detected suites', async () => {
     const harness = await loadModules();
-    const project = registerRepo(harness, { 'TODO.md': '# Task\n- [ ] do\n' }, { verificationPolicy: 'required' });
+    const project = registerRepo(harness, { 'TODO.md': '# Turn\n- [ ] do\n' }, { verificationPolicy: 'required' });
     const { beginVerification } = await import('../apps/backend/src/verification/service');
     const result = beginVerification(project.id, 'gate');
     expect(result.run.status).toBe('skipped');
@@ -73,14 +73,14 @@ describe('verification', () => {
   it('blocks the project when a required suite fails', async () => {
     const harness = await loadModules();
     harness.setAdapter(completionAdapter());
-    const project = registerRepo(harness, { 'package.json': '{}', 'TODO.md': '# Task\n- [ ] do\n' }, { verificationPolicy: 'required', verificationRequiredSuites: ['unit'] });
+    const project = registerRepo(harness, { 'package.json': '{}', 'TODO.md': '# Turn\n- [ ] do\n' }, { verificationPolicy: 'required', verificationRequiredSuites: ['unit'] });
     setProjectSuites(harness, project.id, [nodeSuite('console.log("Tests: 1 failed"); process.exit(1)')]);
     enqueue(harness, project.id, ['TODO.md']);
 
     const blocked = await driveToState(harness, project.id, 'blocked');
     expect(blocked.state).toBe('blocked');
-    const task = harness.db.select().from(harness.schema.tasks)
-      .where(eq(harness.schema.tasks.projectId, project.id))
+    const task = harness.db.select().from(harness.schema.turns)
+      .where(eq(harness.schema.turns.projectId, project.id))
       .get()!;
     expect(task.status).toBe('blocked');
     expect(harness.db.select().from(harness.schema.interventions)
@@ -91,7 +91,7 @@ describe('verification', () => {
   it('passes the gate and finishes the project', async () => {
     const harness = await loadModules();
     harness.setAdapter(completionAdapter());
-    const project = registerRepo(harness, { 'package.json': '{}', 'TODO.md': '# Task\n- [ ] do\n' }, { verificationPolicy: 'required', verificationRequiredSuites: ['unit'] });
+    const project = registerRepo(harness, { 'package.json': '{}', 'TODO.md': '# Turn\n- [ ] do\n' }, { verificationPolicy: 'required', verificationRequiredSuites: ['unit'] });
     setProjectSuites(harness, project.id, [nodeSuite('console.log("Tests: 1 passed")')]);
     enqueue(harness, project.id, ['TODO.md']);
 
@@ -106,7 +106,7 @@ describe('verification', () => {
   it('continues past a failing suite in advisory mode', async () => {
     const harness = await loadModules();
     harness.setAdapter(completionAdapter());
-    const project = registerRepo(harness, { 'package.json': '{}', 'TODO.md': '# Task\n- [ ] do\n' }, { verificationPolicy: 'advisory' });
+    const project = registerRepo(harness, { 'package.json': '{}', 'TODO.md': '# Turn\n- [ ] do\n' }, { verificationPolicy: 'advisory' });
     setProjectSuites(harness, project.id, [nodeSuite('console.log("Tests: 1 failed"); process.exit(1)')]);
     enqueue(harness, project.id, ['TODO.md']);
 

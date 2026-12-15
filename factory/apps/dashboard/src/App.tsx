@@ -126,10 +126,10 @@ export function App() {
       if (typing || event.metaKey || event.ctrlKey) return;
       if (event.key === '/') {
         event.preventDefault();
-        // Let the lane composer switch to Custom mode and focus its
-        // textarea; fall back to whatever prompt-ish field exists.
-        window.dispatchEvent(new CustomEvent('factory:focus-composer'));
-        const field = document.getElementById('composer-prompt') ?? document.getElementById('composer-plan');
+        // Focus the lane prompt line's textarea (the PromptLine also
+        // listens for the event when the fallback id is absent).
+        window.dispatchEvent(new CustomEvent('factory:focus-prompt-line'));
+        const field = document.getElementById('prompt-line-input');
         field?.focus();
       } else if (event.key === '?') {
         setShowHelp((value) => !value);

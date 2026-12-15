@@ -2,11 +2,11 @@ import { sql } from 'drizzle-orm';
 import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import {
   AVAILABILITY, EVENT_LEVELS, EXEC_STATUSES, EXEC_TEMPLATES, INTERVENTION_STATUS,
-  PROJECT_STATES, PROVIDER_HEALTH, PROVIDER_TYPES, TASK_KINDS, TASK_STATUSES,
+  PROJECT_STATES, PROVIDER_HEALTH, PROVIDER_TYPES, TURN_KINDS, TURN_STATUSES,
   VERIFICATION_STATUS, VERIFICATION_TRIGGERS,
 } from '@factory/shared';
 import type {
-  ExecutionMeta, ProjectConfig, ProjectMeta, TaskMeta, VerificationSummary,
+  ExecutionMeta, ProjectConfig, ProjectMeta, TurnMeta, VerificationSummary,
 } from '@factory/shared';
 
 const now = sql`(unixepoch() * 1000)`;
@@ -65,7 +65,7 @@ export const projects = sqliteTable('projects', {
   meta: json<ProjectMeta>('meta').notNull().default({}),
   state: text('state', { enum: PROJECT_STATES }).notNull().default('idle'),
   enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
-  currentTaskId: text('current_task_id'),
+  currentTurnId: text('current_turn_id'),
   currentExecutionId: text('current_execution_id'),
   currentVerificationRunId: text('current_verification_run_id'),
   lastError: text('last_error'),
@@ -77,31 +77,31 @@ export const projects = sqliteTable('projects', {
   state: index('projects_state_idx').on(t.state),
 }));
 
-export const tasks = sqliteTable('tasks', {
+export const turns = sqliteTable('turns', {
   id: text('id').primaryKey(),
   projectId: text('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
-  kind: text('kind', { enum: TASK_KINDS }).notNull().default('todo'),
+  kind: text('kind', { enum: TURN_KINDS }).notNull().default('todo'),
   path: text('path').notNull(),
   maintenanceJobId: text('maintenance_job_id'),
   queuePosition: integer('queue_position').notNull().default(0),
-  status: text('status', { enum: TASK_STATUSES }).notNull().default('pending'),
+  status: text('status', { enum: TURN_STATUSES }).notNull().default('pending'),
   continuationCount: integer('continuation_count').notNull().default(0),
   reviewCount: integer('review_count').notNull().default(0),
   failureCount: integer('failure_count').notNull().default(0),
   executionCount: integer('execution_count').notNull().default(0),
   currentExecutionId: text('current_execution_id'),
-  meta: json<TaskMeta>('meta').notNull().default({}),
+  meta: json<TurnMeta>('meta').notNull().default({}),
   createdAt: ts('created_at').default(now),
   updatedAt: ts('updated_at').default(now),
 }, (t) => ({
-  queue: index('tasks_queue_idx').on(t.projectId, t.kind, t.status, t.queuePosition),
-  status: index('tasks_status_idx').on(t.status),
+  queue: index('turns_queue_idx').on(t.projectId, t.kind, t.status, t.queuePosition),
+  status: index('turns_status_idx').on(t.status),
 }));
 
 export const executions = sqliteTable('executions', {
   id: text('id').primaryKey(),
   projectId: text('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
-  taskId: text('task_id').references(() => tasks.id, { onDelete: 'set null' }),
+  turnId: text('turn_id').references(() => turns.id, { onDelete: 'set null' }),
   modelId: text('model_id').notNull().references(() => models.id),
   providerId: text('provider_id').notNull().references(() => providers.id),
   agent: text('agent'),
@@ -125,7 +125,7 @@ export const executions = sqliteTable('executions', {
   durationMs: integer('duration_ms'),
 }, (t) => ({
   project: index('executions_project_idx').on(t.projectId),
-  task: index('executions_task_idx').on(t.taskId),
+  turn: index('executions_turn_idx').on(t.turnId),
   status: index('executions_status_idx').on(t.status),
 }));
 
@@ -146,7 +146,7 @@ export const events = sqliteTable('events', {
 export const verificationRuns = sqliteTable('verification_runs', {
   id: text('id').primaryKey(),
   projectId: text('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
-  taskId: text('task_id'),
+  turnId: text('turn_id'),
   trigger: text('trigger', { enum: VERIFICATION_TRIGGERS }).notNull().default('gate'),
   baseSha: text('base_sha'),
   inputHash: text('input_hash').notNull(),
@@ -182,7 +182,7 @@ export const maintenanceJobs = sqliteTable('maintenance_jobs', {
 export const interventions = sqliteTable('interventions', {
   id: text('id').primaryKey(),
   projectId: text('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
-  taskId: text('task_id'),
+  turnId: text('turn_id'),
   executionId: text('execution_id'),
   reason: text('reason').notNull(),
   status: text('status', { enum: INTERVENTION_STATUS }).notNull().default('open'),

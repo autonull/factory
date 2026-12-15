@@ -8,7 +8,7 @@ import { registerKick } from '../runtime';
 import { systemState } from '../system/state';
 import {
   createIntervention, onAdvancing, onChecking, onCommitting, onExecuting, onIdle,
-  onPreparing, onReviewing, onSelecting, onVerifying, setTaskStatus,
+  onPreparing, onReviewing, onSelecting, onVerifying, setTurnStatus,
 } from './handlers/index';
 import { ALLOWED, transition } from './transitions';
 
@@ -106,10 +106,10 @@ class Reconciler {
         payload: { state: project.state, consecutiveFailures: count, error: message },
       });
       if (count >= 3 && ALLOWED[project.state]?.includes('blocked')) {
-        if (project.currentTaskId) setTaskStatus(project.currentTaskId, 'blocked');
+        if (project.currentTurnId) setTurnStatus(project.currentTurnId, 'blocked');
         void createIntervention(project, {
           reason: 'reconciler_error',
-          ...(project.currentTaskId ? { taskId: project.currentTaskId } : {}),
+          ...(project.currentTurnId ? { turnId: project.currentTurnId } : {}),
           error: message,
           state: project.state,
         }).catch(() => undefined);

@@ -26,7 +26,7 @@ await rig(
 
     // Blocked lane: dirty tree at first dispatch -> intervention.
     appendFileSync(join(repoBlocked, 'README.md'), 'dirty edit\n');
-    await call('task.create', { projectId: pBlocked.id, path: 'TODO.md' });
+    await call('turn.create', { projectId: pBlocked.id, path: 'TODO.md' });
     await call('project.start', { id: pBlocked.id });
     await poll('blocked lane in snapshot', async () => {
       const s = await snapshot();
@@ -35,8 +35,8 @@ await rig(
     check('setup: lane blocked (dirty tree)', true);
 
     // Slot pair so lane A has a silent running execution.
-    await call('task.create', { projectId: pA.id, path: 'TODO.md' });
-    await call('task.create', { projectId: pB.id, path: 'TODO.md' });
+    await call('turn.create', { projectId: pA.id, path: 'TODO.md' });
+    await call('turn.create', { projectId: pB.id, path: 'TODO.md' });
     await call('project.start', { id: pA.id });
     await call('project.start', { id: pB.id });
     await poll('A running + B preparing', async () => {

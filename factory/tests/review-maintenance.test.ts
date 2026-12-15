@@ -68,14 +68,14 @@ describe('review stage', () => {
     const prompts: string[] = [];
     harness.setAdapter(reviewAdapter(prompts, 2));
 
-    const project = registerRepo(harness, { 'TODO.md': '# Task\n- [ ] do\n' }, { reviewPolicy: 'always', maxReviews: 3, verificationPolicy: 'none' });
+    const project = registerRepo(harness, { 'TODO.md': '# Turn\n- [ ] do\n' }, { reviewPolicy: 'always', maxReviews: 3, verificationPolicy: 'none' });
     enqueue(harness, project.id, ['TODO.md']);
 
     const finished = await driveToState(harness, project.id, 'finished');
     expect(finished.state).toBe('finished');
 
-    const task = harness.db.select().from(harness.schema.tasks)
-      .where(eq(harness.schema.tasks.projectId, project.id))
+    const task = harness.db.select().from(harness.schema.turns)
+      .where(eq(harness.schema.turns.projectId, project.id))
       .get()!;
     expect(task.reviewCount).toBe(1);
     expect(task.meta.review?.outcome).toBe('approved');
@@ -88,7 +88,7 @@ describe('review stage', () => {
     const harness = await loadModules();
     harness.setAdapter(reviewAdapter([], 99));
 
-    const project = registerRepo(harness, { 'TODO.md': '# Task\n- [ ] do\n' }, { reviewPolicy: 'always', maxReviews: 1, verificationPolicy: 'none' });
+    const project = registerRepo(harness, { 'TODO.md': '# Turn\n- [ ] do\n' }, { reviewPolicy: 'always', maxReviews: 1, verificationPolicy: 'none' });
     enqueue(harness, project.id, ['TODO.md']);
 
     const blocked = await driveToState(harness, project.id, 'blocked');
@@ -112,7 +112,7 @@ describe('review stage', () => {
       },
     });
 
-    const project = registerRepo(harness, { 'TODO.md': '# Task\n- [ ] do\n' }, { reviewPolicy: 'always', maxReviews: 2, verificationPolicy: 'none' });
+    const project = registerRepo(harness, { 'TODO.md': '# Turn\n- [ ] do\n' }, { reviewPolicy: 'always', maxReviews: 2, verificationPolicy: 'none' });
     enqueue(harness, project.id, ['TODO.md']);
 
     const blocked = await driveToState(harness, project.id, 'blocked');
@@ -129,7 +129,7 @@ describe('git policies', () => {
     const { readFileSync } = await import('node:fs');
     harness.setAdapter({
       async run(options) {
-        const match = options.prompt.match(/Task file: (.+)/);
+        const match = options.prompt.match(/Turn file: (.+)/);
         if (match?.[1]) {
           const file = join(options.cwd, match[1].trim());
           writeFileSync(file, `${readFileSync(file, 'utf8')}\n<!-- factory:status: complete -->\n`);
@@ -141,7 +141,7 @@ describe('git policies', () => {
       },
     });
 
-    const project = registerRepo(harness, { 'package.json': '{}', 'TODO.md': '# Task\n- [ ] do\n' }, { gitPolicy: 'factory_managed', verificationPolicy: 'required', verificationRequiredSuites: ['unit'], });
+    const project = registerRepo(harness, { 'package.json': '{}', 'TODO.md': '# Turn\n- [ ] do\n' }, { gitPolicy: 'factory_managed', verificationPolicy: 'required', verificationRequiredSuites: ['unit'], });
     enqueue(harness, project.id, ['TODO.md']);
     setProjectSuites(harness, project.id, [nodeSuite('console.log("Tests: 1 passed")')]);
 
@@ -157,7 +157,7 @@ describe('git policies', () => {
     const harness = await loadModules();
     harness.setAdapter(completionAdapter());
 
-    const project = registerRepo(harness, { 'TODO.md': '# Task\n- [ ] do\n' }, { gitPolicy: 'human_approval', verificationPolicy: 'none' });
+    const project = registerRepo(harness, { 'TODO.md': '# Turn\n- [ ] do\n' }, { gitPolicy: 'human_approval', verificationPolicy: 'none' });
     enqueue(harness, project.id, ['TODO.md']);
 
     const blocked = await driveToState(harness, project.id, 'blocked');
@@ -173,8 +173,8 @@ describe('git policies', () => {
     }) as { status: string };
     expect(resolved.status).toBe('resolved');
 
-    const task = harness.db.select().from(harness.schema.tasks)
-      .where(eq(harness.schema.tasks.projectId, project.id))
+    const task = harness.db.select().from(harness.schema.turns)
+      .where(eq(harness.schema.turns.projectId, project.id))
       .get()!;
     expect(task.status).toBe('completed');
     expect(task.meta.commits?.length).toBeGreaterThan(0);
@@ -183,7 +183,7 @@ describe('git policies', () => {
       .where(eq(harness.schema.projects.id, project.id))
       .get()!;
     expect(after.state).toBe('idle');
-    expect(after.currentTaskId).toBeNull();
+    expect(after.currentTurnId).toBeNull();
   }, 20_000);
 });
 
@@ -212,8 +212,8 @@ describe('maintenance on idle', () => {
     const finished = await driveToState(harness, project.id, 'finished');
     expect(finished.state).toBe('finished');
 
-    const task = harness.db.select().from(harness.schema.tasks)
-      .where(eq(harness.schema.tasks.projectId, project.id))
+    const task = harness.db.select().from(harness.schema.turns)
+      .where(eq(harness.schema.turns.projectId, project.id))
       .get()!;
     expect(task.kind).toBe('maintenance');
     expect(task.status).toBe('completed');
@@ -232,7 +232,7 @@ describe('maintenance on idle', () => {
     const { db, schema: t, handlers } = harness;
     const projectId = registerRepo(harness, { 'README.md': '# Empty\n' }).id;
     const { createMaintenance } = await import('../apps/backend/src/maintenance/service');
-    const { createTask, reorderTasks } = await import('../apps/backend/src/tasks/service');
+    const { createTurn, reorderTurns } = await import('../apps/backend/src/turns/service');
     createMaintenance({
       projectId,
       name: 'cleanup',
@@ -245,18 +245,18 @@ describe('maintenance on idle', () => {
     expect(maintenance?.kind).toBe('maintenance');
 
     // Queued later, so it runs later — kind no longer jumps the queue.
-    const todo = createTask(projectId, { path: 'TODO-new.md' });
+    const todo = createTurn(projectId, { path: 'TODO-new.md' });
     expect(handlers.selectNextWork(project)?.kind).toBe('maintenance');
 
-    reorderTasks({ projectId, taskId: todo.id, position: 0 });
+    reorderTurns({ projectId, turnId: todo.id, position: 0 });
     expect(handlers.selectNextWork(project)?.kind).toBe('todo');
 
     // Re-applying the same move rewrites nothing (updatedAt stamps stay).
     const stale = new Date('2026-01-01T00:00:00Z');
-    db.update(t.tasks).set({ updatedAt: stale })
-      .where(eq(t.tasks.projectId, projectId)).run();
-    reorderTasks({ projectId, taskId: todo.id, position: 0 });
-    for (const row of db.select().from(t.tasks).where(eq(t.tasks.projectId, projectId)).all()) {
+    db.update(t.turns).set({ updatedAt: stale })
+      .where(eq(t.turns.projectId, projectId)).run();
+    reorderTurns({ projectId, turnId: todo.id, position: 0 });
+    for (const row of db.select().from(t.turns).where(eq(t.turns.projectId, projectId)).all()) {
       expect(row.updatedAt?.getTime()).toBe(stale.getTime());
     }
   });

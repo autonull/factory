@@ -36,8 +36,9 @@ import { createBackup, listBackups } from '../system/backup';
 import { preflightSnapshot, runPreflight } from '../system/preflight';
 import { systemState } from '../system/state';
 import {
-  createPromptTask, createTask, createTasks, deleteTask, reorderTasks, retryTask, skipTask, updateTask,
-} from '../tasks/service';
+  createPromptTurn, createTurn, createTurns, deleteTurn, reorderTurns, retryTurn, skipTurn, updateTurn,
+} from '../turns/service';
+import { adoptLaneSession } from '../sessions/service';
 import { parse } from '../validation';
 import { listVerification, runVerification } from '../verification/service';
 
@@ -80,7 +81,7 @@ const listMaintenanceHandler = (params: unknown) => listMaintenance(optString(pa
 
 const reorderSchema = z.object({
   projectId: z.string().min(1),
-  taskId: z.string().min(1),
+  turnId: z.string().min(1),
   position: z.number().int().nonnegative(),
 });
 
@@ -134,7 +135,7 @@ const methods: Record<string, Handler> = {
     return true;
   },
   'project.inspect': (params) => inspectProjectById(id(params)),
-  'project.tasks': (params) => listProjectTasks(id(params)),
+  'project.turns': (params) => listProjectTasks(id(params)),
   'project.commits': (params) => projectCommits(id(params)),
   'project.git': (params) => projectGitStatus(id(params)),
   'project.verification': (params) => listVerification(id(params)),
@@ -160,23 +161,31 @@ const methods: Record<string, Handler> = {
     return setProjectEnabled(id(params), enabled);
   },
 
-  'task.create': (params) => {
+  'turn.create': (params) => {
     const projectId = requiredString(params, 'projectId');
-    return createTask(projectId, params);
+    return createTurn(projectId, params);
   },
-  'task.createPrompt': (params) => {
+  'turn.createPrompt': (params) => {
     const projectId = requiredString(params, 'projectId');
-    return createPromptTask(projectId, params);
+    return createPromptTurn(projectId, params);
   },
-  'task.createMany': (params) => {
+  'turn.createMany': (params) => {
     const projectId = requiredString(params, 'projectId');
-    return createTasks(projectId, params);
+    return createTurns(projectId, params);
   },
-  'task.update': (params) => updateTask(id(params), params),
-  'task.retry': (params) => retryTask(id(params)),
-  'task.skip': (params) => skipTask(id(params)),
-  'task.delete': (params) => deleteTask(id(params)),
-  'task.reorder': (params) => reorderTasks(parse(reorderSchema, params)),
+  'turn.update': (params) => updateTurn(id(params), params),
+  'turn.retry': (params) => retryTurn(id(params)),
+  'turn.skip': (params) => skipTurn(id(params)),
+  'turn.delete': (params) => deleteTurn(id(params)),
+  'turn.reorder': (params) => reorderTurns(parse(reorderSchema, params)),
+
+  // Session disclosure adopt/switch (`.8` §2.7/§3): re-point the lane
+  // thread at an existing session id (a listed branch or an external
+  // session — one-writer warning lives in the UI copy).
+  'session.adopt': (params) => {
+    adoptLaneSession(id(params), requiredString(params, 'sessionId').trim());
+    return true;
+  },
 
   'execution.list': (params) => {
     const limit = Number(record(params).limit ?? 100);
@@ -265,7 +274,7 @@ const methods: Record<string, Handler> = {
 const READ_ONLY_METHODS = new Set([
   'system.health', 'system.state', 'system.preflight', 'system.backups',
   'snapshot.get', 'event.list',
-  'project.list', 'project.get', 'project.tasks',
+  'project.list', 'project.get', 'project.turns',
   'project.commits', 'project.git', 'project.verification',
   'execution.list', 'execution.get', 'execution.active', 'execution.events',
   'execution.output',

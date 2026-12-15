@@ -1,14 +1,14 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import { z } from 'zod';
-import { ACTIVE_TASK_STATUSES, type Project, type Task } from '@factory/shared';
+import { ACTIVE_TURN_STATUSES, type Project, type Turn } from '@factory/shared';
 import { db } from '../db/client';
 import { loadMaintenanceJob, loadModel, requireMaintenanceJob, requireProject } from '../db/queries';
 import * as t from '../db/schema';
 import { AppError } from '../errors';
 import { parse } from '../validation';
 import { BUILT_IN_PROMPT_JOBS } from '../prompts/seeds';
-import { insertQueuedTask, maxQueuePosition, nextQueuePosition, wakeAfterProjectChange } from '../tasks/service';
+import { insertQueuedTurn, maxQueuePosition, nextQueuePosition, wakeAfterProjectChange } from '../turns/service';
 
 const createSchema = z.object({
   projectId: z.string().min(1),
@@ -50,15 +50,15 @@ export function jobMetaForJobId(jobId: string) {
   return job ? jobMeta(job) : null;
 }
 
-function jobMetaForTask(task: Pick<Task, 'maintenanceJobId'>) {
+function jobMetaForTask(task: Pick<Turn, 'maintenanceJobId'>) {
   return task.maintenanceJobId ? jobMetaForJobId(task.maintenanceJobId) : null;
 }
 
-export function preferredAgent(task: Pick<Task, 'maintenanceJobId'>): string | null {
+export function preferredAgent(task: Pick<Turn, 'maintenanceJobId'>): string | null {
   return jobMetaForTask(task)?.agent ?? null;
 }
 
-export function preferredModelId(task: Pick<Task, 'maintenanceJobId'>): string | null {
+export function preferredModelId(task: Pick<Turn, 'maintenanceJobId'>): string | null {
   return jobMetaForTask(task)?.modelId ?? null;
 }
 
@@ -115,10 +115,10 @@ export function updateMaintenance(id: string, value: unknown) {
 
 export function deleteMaintenance(id: string) {
   requireMaintenanceJob(id);
-  const queued = db.select({ id: t.tasks.id }).from(t.tasks)
+  const queued = db.select({ id: t.turns.id }).from(t.turns)
     .where(and(
-      eq(t.tasks.maintenanceJobId, id),
-      inArray(t.tasks.status, ACTIVE_STATUSES),
+      eq(t.turns.maintenanceJobId, id),
+      inArray(t.turns.status, ACTIVE_STATUSES),
     ))
     .get();
   if (queued) throw new AppError(409, 'prompt job has queued or active work', 'job_active');
@@ -134,13 +134,13 @@ export function runMaintenance(id: string, value: unknown = {}) {
     throw new AppError(409, 'prompt job reached its run limit', 'job_limit');
   }
 
-  const created: Task[] = [];
+  const created: Turn[] = [];
   db.transaction((tx) => {
     let position = maxQueuePosition(job.projectId, tx);
     const repeat = input.repeat ?? 1;
     for (let index = 0; index < repeat; index += 1) {
       position += 1;
-      created.push(insertQueuedTask(tx, {
+      created.push(insertQueuedTurn(tx, {
         projectId: job.projectId,
         kind: 'maintenance',
         path: input.planPath?.trim() || job.name,
@@ -197,9 +197,9 @@ export function seedPromptJobs(projectId: string) {
 // Blocked/paused tasks still represent this job's work: without them an
 // on_idle job whose task blocked (or was skipped while blocked) would be
 // re-created immediately, and deleting the job would strand its task.
-const ACTIVE_STATUSES = ['pending', ...ACTIVE_TASK_STATUSES, 'blocked', 'paused'] as const;
+const ACTIVE_STATUSES = ['pending', ...ACTIVE_TURN_STATUSES, 'blocked', 'paused'] as const;
 
-export function ensureMaintenanceTask(project: Project): Task | null {
+export function ensureMaintenanceTask(project: Project): Turn | null {
   const jobs = db.select().from(t.maintenanceJobs)
     .where(and(
       eq(t.maintenanceJobs.projectId, project.id),
@@ -213,16 +213,16 @@ export function ensureMaintenanceTask(project: Project): Task | null {
     const cutoff = new Date(Date.now() - job.cooldownMinutes * 60_000);
     if (job.lastRunAt && job.lastRunAt > cutoff) continue;
 
-    const existing = db.select({ id: t.tasks.id }).from(t.tasks)
+    const existing = db.select({ id: t.turns.id }).from(t.turns)
       .where(and(
-        eq(t.tasks.projectId, project.id),
-        eq(t.tasks.maintenanceJobId, job.id),
-        inArray(t.tasks.status, ACTIVE_STATUSES),
+        eq(t.turns.projectId, project.id),
+        eq(t.turns.maintenanceJobId, job.id),
+        inArray(t.turns.status, ACTIVE_STATUSES),
       ))
       .get();
     if (existing) continue;
 
-    const task = insertQueuedTask(db, {
+    const task = insertQueuedTurn(db, {
       projectId: project.id,
       kind: 'maintenance',
       path: job.name,

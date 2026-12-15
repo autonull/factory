@@ -30,8 +30,8 @@ describe('provider-slot capacity wait', () => {
     enqueue(harness, projectB.id, ['TODO.md']);
 
     const load = (id: string) => projectById(harness, id);
-    const taskOf = (projectId: string) => db.select().from(t.tasks)
-      .where(eq(t.tasks.projectId, projectId)).all()
+    const taskOf = (projectId: string) => db.select().from(t.turns)
+      .where(eq(t.turns.projectId, projectId)).all()
       .find((task) => task.path === 'TODO.md')!;
     const activeOf = (id: string) => activeExecutionsOf(harness, id);
     async function driveUntil(id: string, done: () => boolean, maxSteps = 400) {
@@ -94,8 +94,8 @@ describe('provider-slot capacity wait', () => {
     await driveToState(harness, project.id, 'blocked', { maxSteps: 40 });
     expect(harness.selector.hasCapacityWait()).toBe(false);
     expect(load(project.id).state).toBe('blocked');
-    const task = db.select().from(t.tasks)
-      .where(eq(t.tasks.projectId, project.id)).all()
+    const task = db.select().from(t.turns)
+      .where(eq(t.turns.projectId, project.id)).all()
       .find((item) => item.path === 'TODO.md')!;
     expect(task.status).toBe('blocked');
     const interventions = db.select().from(t.interventions)

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { ACTIVE_EXEC_STATUSES, type BackupInfo, type Snapshot } from '@factory/shared';
 import { useAction, useDisclosure, useNow, useRequest } from '../hooks';
 import { call } from '../realtime';
-import { Badge, ErrorNote, formatAgo, formatTime, laneHref, modelForExecution, reasonLabel, stateDot, taskLabel } from '../lib';
+import { Badge, ErrorNote, formatAgo, formatTime, laneHref, modelForExecution, reasonLabel, stateDot, turnLabel } from '../lib';
 import { hasCapacityWait } from '../capacity';
 import { Interventions } from '../components/Interventions';
 
@@ -17,8 +17,8 @@ function elapsedLabel(startedAt: Date | string | null, now: number): string | nu
 }
 
 function Stats({ snapshot }: { snapshot: Snapshot }) {
-  const tasks = Object.values(snapshot.tasksByProject).flat();
-  const pending = tasks.filter((task) => task.status === 'pending').length;
+  const turns = Object.values(snapshot.turnsByProject).flat();
+  const pending = turns.filter((turn) => turn.status === 'pending').length;
   const active = snapshot.executions.filter((execution) => ACTIVE_EXEC_STATUSES.includes(execution.status)).length;
 
   return (
@@ -37,7 +37,7 @@ function Progress({ done, total }: { done: number; total: number }) {
     <div className="progress" title={`${done}/${total}`}>
       <div
         role="progressbar"
-        aria-label="Tasks done"
+        aria-label="Turns done"
         aria-valuemin={0}
         aria-valuemax={total}
         aria-valuenow={done}
@@ -55,16 +55,16 @@ function ProjectRows({ snapshot, now }: { snapshot: Snapshot; now: number }) {
   return (
     <div className="lane-cards">
       {snapshot.projects.map((project) => {
-        const tasks = snapshot.tasksByProject[project.id] ?? [];
-        const done = tasks.filter((task) => task.status === 'completed').length;
-        const queued = tasks.filter((task) => task.status === 'pending').length;
-        const currentTask = tasks.find((task) => task.id === project.currentTaskId);
+        const turns = snapshot.turnsByProject[project.id] ?? [];
+        const done = turns.filter((turn) => turn.status === 'completed').length;
+        const queued = turns.filter((turn) => turn.status === 'pending').length;
+        const currentTurn = turns.find((turn) => turn.id === project.currentTurnId);
         const currentExecution = snapshot.executions.find(
           (execution) => execution.id === project.currentExecutionId,
         );
         const currentModel = modelForExecution(snapshot.models, currentExecution);
-        const nextTask = tasks
-          .filter((task) => task.status === 'pending')
+        const nextTurn = turns
+          .filter((turn) => turn.status === 'pending')
           .toSorted((a, b) => a.queuePosition - b.queuePosition)[0];
         const verification = snapshot.latestVerificationByProject[project.id];
         const intervention = snapshot.interventions.find((item) => item.projectId === project.id);
@@ -85,8 +85,8 @@ function ProjectRows({ snapshot, now }: { snapshot: Snapshot; now: number }) {
               </span>
             </div>
             <p className="small muted lane-card-line">
-              {currentTask
-                ? `${taskLabel(currentTask)}${currentModel ? ` · ${currentModel.identifier}` : currentExecution ? ` · ${currentExecution.template}` : ''}${elapsed ? ` · ${elapsed}` : ''}${waitingForSlot ? ' · waiting for provider slot' : ''}`
+              {currentTurn
+                ? `${turnLabel(currentTurn)}${currentModel ? ` · ${currentModel.identifier}` : currentExecution ? ` · ${currentExecution.template}` : ''}${elapsed ? ` · ${elapsed}` : ''}${waitingForSlot ? ' · waiting for provider slot' : ''}`
                 : `nothing running${waitingForSlot ? ' · waiting for provider slot' : ''}`}
             </p>
             {intervention ? (
@@ -96,14 +96,14 @@ function ProjectRows({ snapshot, now }: { snapshot: Snapshot; now: number }) {
               </p>
             ) : null}
             <p className="small muted lane-card-line">
-              {nextTask ? `next: ${taskLabel(nextTask)}` : 'queue empty'}
+              {nextTurn ? `next: ${turnLabel(nextTurn)}` : 'queue empty'}
               {verification ? <> · tests <Badge value={verification.status} /></> : null}
             </p>
             <div className="row spread small muted">
-              <span>{done}/{tasks.length} done · {queued} queued</span>
+              <span>{done}/{turns.length} done · {queued} queued</span>
               <span title={formatTime(project.updatedAt)}>{formatAgo(project.updatedAt, now)}</span>
             </div>
-            <Progress done={done} total={tasks.length} />
+            <Progress done={done} total={turns.length} />
           </a>
         );
       })}

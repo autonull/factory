@@ -1,6 +1,6 @@
 import type {
   Availability, DispatchKind, ExecStatus, ExecTemplate, GitPolicy, InterventionStatus, ProjectState,
-  ProviderHealth, ProviderType, ReviewPolicy, TaskKind, TaskStatus, TurnFlavor,
+  ProviderHealth, ProviderType, ReviewPolicy, TurnKind, TurnStatus, TurnFlavor,
   VerificationPolicy, VerificationStatus, VerificationTrigger,
 } from './enums';
 
@@ -31,8 +31,8 @@ export interface ProjectConfig {
   env: Record<string, string>;
 }
 
-export interface TaskMeta {
-  /** Per-run OpenCode agent pin (Composer / task.createPrompt). */
+export interface TurnMeta {
+  /** Per-run OpenCode agent pin (prompt line / turn.createPrompt). */
   agent?: string;
   commits?: string[];
   promptJobName?: string;
@@ -161,7 +161,7 @@ export interface Project {
   meta: ProjectMeta;
   state: ProjectState;
   enabled: boolean;
-  currentTaskId: string | null;
+  currentTurnId: string | null;
   currentExecutionId: string | null;
   currentVerificationRunId: string | null;
   lastError: string | null;
@@ -170,20 +170,20 @@ export interface Project {
   updatedAt: Date | null;
 }
 
-export interface Task {
+export interface Turn {
   id: string;
   projectId: string;
-  kind: TaskKind;
+  kind: TurnKind;
   path: string;
   maintenanceJobId: string | null;
   queuePosition: number;
-  status: TaskStatus;
+  status: TurnStatus;
   continuationCount: number;
   reviewCount: number;
   failureCount: number;
   executionCount: number;
   currentExecutionId: string | null;
-  meta: TaskMeta;
+  meta: TurnMeta;
   createdAt: Date | null;
   updatedAt: Date | null;
 }
@@ -191,7 +191,7 @@ export interface Task {
 export interface Execution {
   id: string;
   projectId: string;
-  taskId: string | null;
+  turnId: string | null;
   modelId: string;
   providerId: string;
   /** OpenCode agent this execution ran as (null = OpenCode default). */
@@ -245,7 +245,7 @@ export interface Model {
 export interface VerificationRun {
   id: string;
   projectId: string;
-  taskId: string | null;
+  turnId: string | null;
   trigger: VerificationTrigger;
   baseSha: string | null;
   inputHash: string;
@@ -292,7 +292,7 @@ export interface MaintenanceJob {
 export interface Intervention {
   id: string;
   projectId: string;
-  taskId: string | null;
+  turnId: string | null;
   executionId: string | null;
   reason: string;
   status: InterventionStatus;
@@ -329,7 +329,7 @@ export interface Snapshot {
     preflight?: { ok: boolean; at: string; failed: string[] } | null;
   };
   projects: Project[];
-  tasksByProject: Record<string, Task[]>;
+  turnsByProject: Record<string, Turn[]>;
   executions: Execution[];
   latestVerificationByProject: Record<string, VerificationRun>;
   models: Model[];

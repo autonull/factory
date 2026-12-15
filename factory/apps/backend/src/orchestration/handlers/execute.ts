@@ -1,11 +1,11 @@
 import {
   TERMINAL_EXEC_STATUSES, type Execution, type Project,
 } from '@factory/shared';
-import { loadExecution, loadTask, patchProject, patchTaskMeta } from '../../db/queries';
+import { loadExecution, loadTurn, patchProject, patchTurnMeta } from '../../db/queries';
 import { executions } from '../../executions/service';
 import { selector } from '../../models/selector';
 import { transition } from '../transitions';
-import { blockTask, clearCurrent, clearCurrentExecution, setTaskStatus } from './shared';
+import { blockTask, clearCurrent, clearCurrentExecution, setTurnStatus } from './shared';
 
 export async function onExecuting(project: Project) {
   if (!project.currentExecutionId) return transition(project.id, 'executing', 'preparing');
@@ -18,8 +18,8 @@ export async function onExecuting(project: Project) {
 
   if (execution.status === 'stopped') {
     selector.releaseForExecution(execution.id);
-    if (execution.taskId) {
-      setTaskStatus(execution.taskId, 'pending', { currentExecutionId: null });
+    if (execution.turnId) {
+      setTurnStatus(execution.turnId, 'pending', { currentExecutionId: null });
     }
     clearCurrentExecution(project);
     return transition(project.id, 'executing', 'preparing');
@@ -44,15 +44,15 @@ export async function onExecuting(project: Project) {
 
 async function executionFailure(project: Project, execution: Execution) {
   selector.releaseForExecution(execution.id);
-  const task = loadTask(execution.taskId ?? project.currentTaskId);
+  const task = loadTurn(execution.turnId ?? project.currentTurnId);
   if (!task) {
     clearCurrent(project);
     return transition(project.id, 'executing', 'preparing');
   }
 
   const failureCount = task.failureCount + 1;
-  setTaskStatus(task.id, 'pending', { currentExecutionId: null, failureCount });
-  patchTaskMeta(task.id, {
+  setTurnStatus(task.id, 'pending', { currentExecutionId: null, failureCount });
+  patchTurnMeta(task.id, {
     error: { message: execution.error ?? 'execution failed', at: new Date().toISOString() },
   });
   patchProject(project.id, {

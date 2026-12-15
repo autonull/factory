@@ -2,13 +2,13 @@ import type { Intervention, InterventionDecision } from '@factory/shared';
 import { useAction, useArmed } from '../hooks';
 import { call } from '../realtime';
 import { useFactoryStore } from '../store';
-import { ArmedButton, Badge, ErrorNote, formatTime, laneHref, reasonLabel, taskLabel } from '../lib';
+import { ArmedButton, Badge, ErrorNote, formatTime, laneHref, reasonLabel, turnLabel } from '../lib';
 
 function detailLines(intervention: Intervention): string[] {
   const details = intervention.details ?? {};
   const lines: string[] = [];
   for (const [key, value] of Object.entries(details)) {
-    if (['reason', 'taskId', 'taskPath'].includes(key)) continue;
+    if (['reason', 'turnId', 'taskPath'].includes(key)) continue;
     if (Array.isArray(value)) {
       if (value.length > 0) lines.push(`${key}: ${value.slice(0, 8).join(', ')}${value.length > 8 ? '…' : ''}`);
     } else if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
@@ -37,9 +37,9 @@ export function Interventions({ items }: { items: Intervention[] }) {
         <tbody>
           {items.map((intervention) => {
             const project = snapshot?.projects.find((candidate) => candidate.id === intervention.projectId);
-            const task = intervention.taskId
-              ? snapshot?.tasksByProject[intervention.projectId]?.find(
-                (candidate) => candidate.id === intervention.taskId,
+            const task = intervention.turnId
+              ? snapshot?.turnsByProject[intervention.projectId]?.find(
+                (candidate) => candidate.id === intervention.turnId,
               )
               : undefined;
             // Dirty-worktree blocks name the exact files to clean: show
@@ -83,7 +83,7 @@ export function Interventions({ items }: { items: Intervention[] }) {
                   ) : '—'}
                   <span className="muted">
                     {' · '}
-                    {task ? taskLabel(task) : String(intervention.details?.taskPath ?? '—')}
+                    {task ? turnLabel(task) : String(intervention.details?.taskPath ?? '—')}
                   </span>
                 </td>
                 <td className="small muted hide-mobile">{formatTime(intervention.createdAt)}</td>

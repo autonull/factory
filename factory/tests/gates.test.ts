@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { mergeProjectConfig, type Project, type Task } from '@factory/shared';
+import { mergeProjectConfig, type Project, type Turn } from '@factory/shared';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import type { AdapterRunOptions } from '../apps/backend/src/executions/adapter';
@@ -23,7 +23,7 @@ function stubProject(repoPath: string, over: Partial<Project> = {}): Project {
   } as Project;
 }
 
-function stubTask(over: Partial<Task> = {}): Task {
+function stubTask(over: Partial<Turn> = {}): Turn {
   return {
     id: 't1',
     projectId: 'p1',
@@ -41,7 +41,7 @@ function stubTask(over: Partial<Task> = {}): Task {
     createdAt: null,
     updatedAt: null,
     ...over,
-  } as Task;
+  } as Turn;
 }
 
 describe('pre-dispatch gate chain (S3)', () => {
@@ -159,8 +159,8 @@ describe('continue-plan generator guardrails (S3)', () => {
     expect(harness.db.select().from(harness.schema.interventions)
       .where(eq(harness.schema.interventions.projectId, project.id))
       .all().map((row) => row.reason)).toContain('generator_limit');
-    const task = harness.db.select().from(harness.schema.tasks)
-      .where(eq(harness.schema.tasks.projectId, project.id)).get()!;
+    const task = harness.db.select().from(harness.schema.turns)
+      .where(eq(harness.schema.turns.projectId, project.id)).get()!;
     expect(task.meta.generator?.turnsThisRun).toBe(2);
     const executions = harness.db.select().from(harness.schema.executions)
       .where(eq(harness.schema.executions.projectId, project.id)).all();

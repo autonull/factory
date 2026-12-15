@@ -3,16 +3,16 @@ import type {
 } from '@factory/shared';
 import { eq, sql } from 'drizzle-orm';
 import { db } from '../../db/client';
-import { latestContinueExecution, loadTask, patchTaskMeta } from '../../db/queries';
+import { latestContinueExecution, loadTurn, patchTurnMeta } from '../../db/queries';
 import { eventLog } from '../../events/log';
 import { associateCommits } from '../../git/associate';
 import { transition } from '../transitions';
 import * as t from '../../db/schema';
-import { clearCurrent, clearCurrentExecution, createIntervention, setTaskStatus } from './shared';
+import { clearCurrent, clearCurrentExecution, createIntervention, setTurnStatus } from './shared';
 import { selectNextWork } from './prepare';
 
 export async function onCommitting(project: Project) {
-  const task = loadTask(project.currentTaskId);
+  const task = loadTurn(project.currentTurnId);
   if (!task) return transition(project.id, 'committing', 'advancing');
 
   const execution = latestContinueExecution(project.id, task.id);
@@ -20,7 +20,7 @@ export async function onCommitting(project: Project) {
   if (result.kind === 'intervention') {
     await createIntervention(project, {
       reason: result.reason ?? 'commit_intervention',
-      taskId: task.id,
+      turnId: task.id,
       ...result.details,
     });
     return transition(project.id, 'committing', 'blocked');
@@ -31,7 +31,7 @@ export async function onCommitting(project: Project) {
       projectId: project.id,
       type: 'commit.warning',
       level: 'warn',
-      payload: { taskId: task.id, warning: result.warning },
+      payload: { turnId: task.id, warning: result.warning },
     });
   }
   if (result.shas.length === 0) {
@@ -43,10 +43,10 @@ export async function onCommitting(project: Project) {
       projectId: project.id,
       type: 'commit.no_changes',
       level: 'info',
-      payload: { taskId: task.id, executionId: execution?.id ?? null },
+      payload: { turnId: task.id, executionId: execution?.id ?? null },
     });
   }
-  patchTaskMeta(task.id, { commits: result.shas, commitWarning: result.warning });
+  patchTurnMeta(task.id, { commits: result.shas, commitWarning: result.warning });
   if (execution && result.shas.length > 0) {
     db.update(t.executions).set({
       meta: { ...execution.meta, commits: result.shas },
@@ -57,9 +57,9 @@ export async function onCommitting(project: Project) {
 }
 
 export async function onAdvancing(project: Project) {
-  const task = loadTask(project.currentTaskId);
+  const task = loadTurn(project.currentTurnId);
   if (task) {
-    setTaskStatus(task.id, 'completed', { currentExecutionId: null });
+    setTurnStatus(task.id, 'completed', { currentExecutionId: null });
     if (task.maintenanceJobId) {
       db.update(t.maintenanceJobs).set({
         lastRunAt: new Date(),
@@ -71,7 +71,7 @@ export async function onAdvancing(project: Project) {
 
   const more = selectNextWork({
     ...project,
-    currentTaskId: null,
+    currentTurnId: null,
     currentExecutionId: null,
   }) !== null;
   transition(project.id, 'advancing', more ? 'selecting' : 'finished');

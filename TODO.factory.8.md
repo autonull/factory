@@ -524,6 +524,17 @@ table, execution picker as a header select, `.7` P1-5 split.
   disclosures as specified; Layout mode/dock removed with
   `verify-layout.mjs`. `verify-ui-polish` updated to the new
   surface (relaxed where behavior moved, per §1.5 of `.7`).
+  **Done 2026-12-15 with two amendments** — (1) the deferred
+  Task→Turn physical rename landed here: `turns/` module, `turns`
+  table (migration `0003`), `turn.*` WS methods, `Turn`/`TurnMeta`/
+  `TurnStatus` types, `turnsByProject` snapshot field,
+  `currentTurnId`/`turnId` fields; `kind` (`todo|maintenance`) stays
+  distinct from `flavor`, and `{{task.*}}` prompt variables keep
+  their names (§3: "the `{{task.plan}}` warning stays"). (2) The
+  Session disclosure ships display + adopt/switch (new
+  `session.adopt` method); **Wrap up & hand off rides S5 and
+  Export a later slice** — neither button ships half-built in S4.
+  See §7 S4 entry.
 - **S5 — Wrap-up & hand off.** Wrap-up prompt template + action,
   `TODO<N>.md` sequence discovery in `prompts/build.ts` (next-file
   suggestion), Fresh-seeded continue turn after handoff, gauge
@@ -804,3 +815,64 @@ in the Dashboard bullet, multiplicity named in Safety.
   deferred Task→Turn rename riding the same dashboard surgery;
   `verify-layout.mjs` deleted with Layout mode; `verify-ui-polish`
   + `verify-glance2` ported behavior-level first.
+- 2026-12-15: **S4 landed (two amendments — see S4 bullet).**
+  Physical Task→Turn rename (free pre-pilot window, now closed):
+  `turns/service.ts` replaces `tasks/`; DB table `tasks`→`turns`
+  via hand-written migration `0003_slim_kree_renamed_turns`
+  (table + `task_id`→`turn_id` on executions/verification_runs/
+  interventions + `current_task_id`→`current_turn_id` + index
+  renames; snapshot 0003 + journal). WS `task.*`→`turn.*`,
+  events `task.started`→`turn.started` / `task.state.changed`→
+  `turn.state.changed`, types `Task`→`Turn` / `TaskMeta`→`TurnMeta`
+  / `TaskStatus`→`TurnStatus` / `TaskKind`→`TurnKind` (values
+  unchanged), snapshot `tasksByProject`→`turnsByProject`, error
+  code `task_active`→`turn_active`. Kept by ruling: prompt
+  variables stay `{{task.*}}` (§3 warning text + Settings inserts
+  unchanged), and `kind` stays `kind` — flavor lives in meta and
+  stamping, kind is the queue-source distinction. Backend handler
+  locals still read `task` in places (mechanical churn avoided;
+  exported names/types/fields/methods all renamed). Screen (§3):
+  status strip (state/branch/clean/tests/`ctx` gauge + lane
+  controls, Layout button gone), Transcript (turn blocks — prompt
+  line, flavor/live badges, one-line summary with commits/tests/
+  duration/model/agent/dispatch; only the viewed turn mounts
+  `OutputPanel` (gained `bare` mode) so live subscription/pin
+  behavior is unchanged; jump-to-turn select only past 5 turns),
+  Checks disclosure (Commits + Verification merged, summary carries
+  tests status + commit count), Session disclosure (current id,
+  context/model/agent, global model-change option, orphaned-session
+  Adopt, branch list with Switch, adopt-by-id form with the
+  one-writer warning; new `session.adopt` + pure
+  `sessionAfterAdoption` — gauge cleared, branch listed, orphan
+  dropped; existence re-checked at dispatch per §2.8.3), Lane
+  details (now fed the lane session id), Workflow settings
+  (unchanged content). QueuePanel table → `TurnChips` (pending
+  chips with ↑↓ + armed remove; blocked/failed/paused/skipped
+  attention rows with Retry/Remove; renders nothing when empty).
+  Composer modes deleted → `PromptLine`: starters (plan chips
+  click-to-queue + `Queue all N` via `turn.createMany`, quick
+  prompts, Prompt-job select loading the prompt), one textarea
+  (⌘↵ sends; `/` shortcut retargeted), Continue/Fresh/Fork toggle
+  with session short-id + gauge, and three small disclosures
+  (Plan & repeat — incl. `Queue this plan` for arbitrary paths,
+  preserving the dropped QueuePanel add-form; Agent; Require
+  commit). Lane bottom (chips + prompt line) is `position: sticky;
+  bottom: 0` last in the column. Dock/Layout CSS + queue-grip
+  drag styles deleted; `verify-layout.mjs` deleted with the
+  feature. Rigs ported behavior-level: `verify-ui-polish` 19/19
+  (starter chip queues a chip-visible turn under paused system;
+  mobile check now chips-fit-no-overflow), `verify-glance2` 9/9,
+  `verify-agents` 6/6, `verify-laneoff` 7/7, `verify-p1batch`
+  14/14, `verify-stale` 11/11, `verify-models-bulk` 9/9. Tests:
+  suite 157/157 (+1 adoption pure test), toy G0 18, pilot G0 22,
+  typechecks both clean, dashboard builds. README: Dashboard
+  bullet + Quick-start rewritten for the transcript screen (§6 S4
+  row; stale Composer/queue-panel wording swept). **Next: S5** —
+  wrap-up prompt template + action (Session disclosure gains the
+  Wrap up & hand off button), `TODO<N>.md` sequence discovery in
+  `prompts/build.ts`, Fresh-seeded continue turn after handoff,
+  gauge thresholds (§2.3) wired to hints/defaults, factory-
+  synthetic handoff fallback (§2.8.1), live rig (shrink toy session
+  past threshold → wrap up → assert sequence file + Fresh landing).
+  Export (session export plumbing) remains unsliced — pick up only
+  when the Session disclosure needs it.

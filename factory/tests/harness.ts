@@ -53,7 +53,7 @@ export function enqueue(
   paths: string[],
 ) {
   for (const path of paths) {
-    harness.methods.callMethod('task.create', { projectId, path });
+    harness.methods.callMethod('turn.create', { projectId, path });
   }
 }
 
@@ -107,7 +107,7 @@ export function registerRepo(
 export function completionAdapter(): IOpenCodeAdapter {
   return {
     async run(options: AdapterRunOptions): Promise<AdapterRunResult> {
-      const match = options.prompt.match(/Task file: (.+)/);
+      const match = options.prompt.match(/Turn file: (.+)/);
       if (match?.[1]) {
         const file = join(options.cwd, match[1].trim());
         writeFileSync(file, `${readIfPresent(file)}\n<!-- factory:status: complete -->\n`);
@@ -310,7 +310,7 @@ export function insertExecution(
     projectId: string;
     modelId: string;
     providerId: string;
-    taskId?: string | null;
+    turnId?: string | null;
     status?: ExecStatus;
     pid?: number | null;
   },
@@ -320,7 +320,7 @@ export function insertExecution(
     projectId: values.projectId,
     modelId: values.modelId,
     providerId: values.providerId,
-    taskId: values.taskId ?? null,
+    turnId: values.turnId ?? null,
     template: 'continue',
     status: values.status ?? 'running',
     pid: values.pid ?? null,

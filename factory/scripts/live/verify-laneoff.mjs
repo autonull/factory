@@ -1,4 +1,4 @@
-// Lane-off hint live check (toy only): on a ⏻-off lane the composer
+// Lane-off hint live check (toy only): on a ⏻-off lane the prompt-line
 // notice must say to turn the lane on (not "Press Resume"), a quick
 // prompt must explain why its auto-start will not run, and re-enabling
 // via the header switch clears the lane-off hint.
@@ -19,19 +19,18 @@ await rig({ prefix: 'factory-laneoff-', bin: 'hang' }, async ({ scratch, boot, c
   check('setup: lane page shows ⏻ Lane off', true);
 
   const queueCustom = async (text) => {
-    const before = ((await page.textContent('.composer-bar [role="status"]').catch(() => '')) ?? '').trim();
-    await page.getByRole('button', { name: /Custom/ }).click();
-    await page.fill('#composer-prompt', text);
-    await page.getByRole('button', { name: /Queue run/ }).click();
+    const before = ((await page.textContent('.prompt-line [role="status"]').catch(() => '')) ?? '').trim();
+    await page.fill('#prompt-line-input', text);
+    await page.getByRole('button', { name: /Send/ }).click();
     // Wait for the notice to CHANGE (the previous notice also says "Queued").
     await page.waitForFunction((prev) => {
-      const el = document.querySelector('.composer-bar [role="status"]');
+      const el = document.querySelector('.prompt-line [role="status"]');
       return el && el.textContent.trim() !== prev && el.textContent.includes('Queued');
     }, before, { timeout: 15000 });
-    return (await page.textContent('.composer-bar [role="status"]'))?.trim() ?? '';
+    return (await page.textContent('.prompt-line [role="status"]'))?.trim() ?? '';
   };
 
-  // C1: composer hint on disabled lane names the master switch, not Resume
+  // C1: prompt-line hint on disabled lane names the master switch, not Resume
   let notice = await queueCustom('laneoff probe one');
   check('C1 disabled hint says turn lane on', notice.includes('Turn the lane on (⏻) first'), JSON.stringify(notice));
   check('C1 no misleading Resume remedy', !notice.includes('Press Resume'));

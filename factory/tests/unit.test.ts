@@ -11,14 +11,14 @@ import { createRepo as harnessCreateRepo, nodeSuite } from './harness';
 const createRepo = (files: Record<string, string>) => harnessCreateRepo(files, { git: false });
 import { promptTemplate } from '../apps/backend/src/prompts/build';
 import { render } from '../apps/backend/src/prompts/render';
-import { mergeProjectConfig, resolveConfigAgent, type Task } from '@factory/shared';
+import { mergeProjectConfig, resolveConfigAgent, type Turn } from '@factory/shared';
 import { headBytes, isFile, readHead, readHeadBytes, readTail, tailBytes } from '../apps/backend/src/files';
 import { pidAlive, processGroupAlive } from '../apps/backend/src/system/process';
 import { startTimer } from '../apps/backend/src/system/timer';
 import { porcelainFiles, runGit } from '../apps/backend/src/git/ops';
 import { runSuites } from '../apps/backend/src/verification/runner';
 
-const task = (path: string): Task => ({
+const task = (path: string): Turn => ({
   id: 't',
   projectId: 'p',
   kind: 'todo',
@@ -39,7 +39,7 @@ const task = (path: string): Task => ({
 describe('completion detection', () => {
   it('prefers the explicit marker over unchecked boxes', () => {
     const repo = createRepo({
-      'TODO.md': '# Task\n- [ ] still open\n<!-- factory:status: complete -->\n',
+      'TODO.md': '# Turn\n- [ ] still open\n<!-- factory:status: complete -->\n',
     });
     expect(detectCompletion(repo, task('TODO.md'))).toMatchObject({
       complete: true,
@@ -55,10 +55,10 @@ describe('completion detection', () => {
   });
 
   it('ignores markers quoted in code fences or blockquotes', () => {
-    const fenced = '# Task\n- [ ] open\n```\n<!-- factory:status: complete -->\n```\n';
+    const fenced = '# Turn\n- [ ] open\n```\n<!-- factory:status: complete -->\n```\n';
     expect(detectCompletion(createRepo({ 'TODO.md': fenced }), task('TODO.md')).complete)
       .toBe(false);
-    const quoted = '# Task\n- [ ] open\n> <!-- factory:status: complete -->\n';
+    const quoted = '# Turn\n- [ ] open\n> <!-- factory:status: complete -->\n';
     expect(detectCompletion(createRepo({ 'TODO.md': quoted }), task('TODO.md')).complete)
       .toBe(false);
   });

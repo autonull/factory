@@ -1,7 +1,7 @@
 import { resolveConfigAgent } from '@factory/shared';
-import type { Execution, Project, Task } from '@factory/shared';
+import type { Execution, Project, Turn } from '@factory/shared';
 import { isFile, readTail } from '../files';
-import { findActiveExecution, latestContinueExecution, patchTaskMeta } from '../db/queries';
+import { findActiveExecution, latestContinueExecution, patchTurnMeta } from '../db/queries';
 import { executions } from '../executions/service';
 import { headSha } from '../git/ops';
 import { selector } from '../models/selector';
@@ -13,7 +13,7 @@ interface ReviewVerdict {
 
 export async function beginReview(
   project: Project,
-  task: Task,
+  task: Turn,
 ): Promise<Execution | null> {
   const active = findActiveExecution(project.id);
   if (active && active.template === 'review') return active;
@@ -24,7 +24,7 @@ export async function beginReview(
   const previous = latestContinueExecution(project.id, task.id);
   const execution = await executions.createReserved(selection, {
     projectId: project.id,
-    taskId: task.id,
+    turnId: task.id,
     // Fork-for-review (`.8` S3): the reviewer branches from the lane
     // session head under a read-only agent (`plan` unless the
     // operator configured a stage/project agent), so its context
@@ -37,7 +37,7 @@ export async function beginReview(
     baseSha: headSha(project.repoPath),
     reviewOfExecutionId: previous?.id ?? null,
   });
-  patchTaskMeta(task.id, {
+  patchTurnMeta(task.id, {
     review: {
       outcome: 'pending',
       cycle: task.reviewCount + 1,
@@ -66,12 +66,12 @@ export function readVerdict(execution: Execution): ReviewVerdict {
 }
 
 export function markReviewOutcome(
-  taskId: string,
+  turnId: string,
   outcome: 'approved' | 'changes_requested' | 'error',
   cycle: number,
   feedback?: string,
 ) {
-  patchTaskMeta(taskId, {
+  patchTurnMeta(turnId, {
     review: {
       outcome,
       cycle,

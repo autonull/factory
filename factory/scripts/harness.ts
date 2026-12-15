@@ -57,9 +57,9 @@ export function makeRepo(
 
 /** Snapshot accessors shared by the toy/pilot drivers. */
 export const projectOf = (snap: Snapshot, id: string) => snap.projects.find((p) => p.id === id);
-export const tasksOf = (snap: Snapshot, id: string) => snap.tasksByProject[id] ?? [];
-export const executionsOf = (snap: Snapshot, taskId: string) =>
-  snap.executions.filter((e) => e.taskId === taskId);
+export const tasksOf = (snap: Snapshot, id: string) => snap.turnsByProject[id] ?? [];
+export const executionsOf = (snap: Snapshot, turnId: string) =>
+  snap.executions.filter((e) => e.turnId === turnId);
 
 /** Poll `read` until it returns a truthy value or the deadline passes. */
 export async function waitForPoll<T>(

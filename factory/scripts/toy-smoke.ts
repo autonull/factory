@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Execution, Project, Snapshot, Task } from '@factory/shared';
+import type { Execution, Project, Snapshot, Turn } from '@factory/shared';
 import {
   connectWsClient, createChecks, ensureDashboardBuilt, factoryRoot as root, freePort,
   gitIn, makeRepo, projectOf, scratchServerEnv, spawnFactoryServer, tasksOf, toyBinPath, waitForPoll, waitForServer,
@@ -52,7 +52,7 @@ try {
   });
   check('toy project registered', Boolean(project.id), repo);
 
-  await call('task.create', { projectId: project.id, path: 'TODO.md' });
+  await call('turn.create', { projectId: project.id, path: 'TODO.md' });
   await call('promptJob.seed', { id: project.id });
   const jobs = await call<Array<{ id: string; name: string }>>('promptJob.list', { projectId: project.id });
   const refactor = jobs.find((job) => job.name === 'Refactor and clean up');
@@ -117,7 +117,7 @@ try {
     && summarize?.requireCommit === false);
   if (summarize) {
     const headBefore = git(['rev-parse', 'HEAD']);
-    const created = await call<Task[]>('task.createPrompt', {
+    const created = await call<Turn[]>('turn.createPrompt', {
       projectId: project.id,
       prompt: summarize.prompt,
       name: summarize.name,
@@ -134,7 +134,7 @@ try {
       await waitForPoll('quick prompt to complete', async () => {
         const current = await call<Snapshot>('snapshot.get');
         quickTask = tasksOf(current, project.id).find((task) => task.id === created[0]?.id);
-        quickExecutionId = current.executions.find((e) => e.taskId === created[0]?.id)?.id;
+        quickExecutionId = current.executions.find((e) => e.turnId === created[0]?.id)?.id;
         return quickTask?.status === 'completed' ? quickTask : null;
       }, { timeoutMs, intervalMs: 500 });
     } catch { /* timeout: the check below reports the status */ }

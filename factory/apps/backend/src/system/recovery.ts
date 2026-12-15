@@ -1,10 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { basename } from 'node:path';
-import { ACTIVE_EXEC_STATUSES, ACTIVE_TASK_STATUSES } from '@factory/shared';
+import { ACTIVE_EXEC_STATUSES, ACTIVE_TURN_STATUSES } from '@factory/shared';
 import { eq, inArray, sql } from 'drizzle-orm';
 import { env } from '../config';
 import { db, sqlite } from '../db/client';
-import { patchProject, patchTask } from '../db/queries';
+import { patchProject, patchTurn } from '../db/queries';
 import * as t from '../db/schema';
 import { flushAllOutput } from '../events/coalesce';
 import { executions } from '../executions/service';
@@ -110,7 +110,7 @@ export function recover(): { crashed: number } {
     const execution = running.find((candidate) => candidate.projectId === projectId);
     insertIntervention({
       projectId,
-      taskId: execution?.taskId ?? null,
+      turnId: execution?.turnId ?? null,
       executionId: execution?.id ?? null,
       reason,
       details: { pid: execution?.pid ?? null, message },
@@ -119,7 +119,7 @@ export function recover(): { crashed: number } {
 
   db.update(t.projects).set({
     state: 'idle',
-    currentTaskId: null,
+    currentTurnId: null,
     currentExecutionId: null,
     currentVerificationRunId: null,
     updatedAt: new Date(),
@@ -127,11 +127,11 @@ export function recover(): { crashed: number } {
     'selecting','preparing','executing','checking','reviewing','verifying','committing','advancing'
   )`).run();
 
-  db.update(t.tasks).set({
+  db.update(t.turns).set({
     status: 'pending',
     currentExecutionId: null,
     updatedAt: new Date(),
-  }).where(inArray(t.tasks.status, ACTIVE_TASK_STATUSES)).run();
+  }).where(inArray(t.turns.status, ACTIVE_TURN_STATUSES)).run();
 
   db.update(t.verificationRuns).set({
     status: 'error',
@@ -139,10 +139,10 @@ export function recover(): { crashed: number } {
     summary: { v: 1, suites: [], note: 'interrupted by restart' },
   }).where(eq(t.verificationRuns.status, 'running')).run();
 
-  const tasks = db.select().from(t.tasks).all();
+  const tasks = db.select().from(t.turns).all();
   for (const task of tasks) {
     if (task.meta.review?.outcome === 'pending') {
-      patchTask(task.id, {
+      patchTurn(task.id, {
         meta: { ...task.meta, review: { ...task.meta.review, outcome: 'error' } },
       });
     }

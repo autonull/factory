@@ -166,7 +166,7 @@ if (model.includes('chatty')) {
     await new Promise((resolvePromise) => setTimeout(resolvePromise, 50));
   }
 }
-let target = pick('Task file');
+let target = pick('Turn file');
 if (!target || target === '{{task.path}}') target = '';
 const plan = pick('Plan file');
 if (plan && plan !== '{{task.plan}}' && existsSync(join(cwd, plan))) target = plan;

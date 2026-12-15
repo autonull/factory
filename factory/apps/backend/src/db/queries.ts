@@ -1,6 +1,6 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { ACTIVE_EXEC_STATUSES } from '@factory/shared';
-import type { Execution, Project, Task, TaskMeta } from '@factory/shared';
+import type { Execution, Project, Turn, TurnMeta } from '@factory/shared';
 import { ulid } from 'ulid';
 import { db } from './client';
 import { env } from '../config';
@@ -20,13 +20,13 @@ export function requireProject(id: string): Project {
   return requireRow(loadProject(id), 'project');
 }
 
-export function loadTask(id: string | null | undefined): Task | undefined {
+export function loadTurn(id: string | null | undefined): Turn | undefined {
   if (!id) return undefined;
-  return db.select().from(t.tasks).where(eq(t.tasks.id, id)).get() as Task | undefined;
+  return db.select().from(t.turns).where(eq(t.turns.id, id)).get() as Turn | undefined;
 }
 
-export function requireTask(id: string): Task {
-  return requireRow(loadTask(id), 'task');
+export function requireTurn(id: string): Turn {
+  return requireRow(loadTurn(id), 'task');
 }
 
 export function loadExecution(id: string | null | undefined): Execution | undefined {
@@ -70,7 +70,7 @@ export function resetProjectToIdle(
 ) {
   exec.update(t.projects).set({
     state: 'idle',
-    currentTaskId: null,
+    currentTurnId: null,
     currentExecutionId: null,
     lastError: null,
     updatedAt: new Date(),
@@ -94,11 +94,11 @@ export function findActiveExecution(projectId: string): Execution | undefined {
     .get() as Execution | undefined;
 }
 
-export function latestContinueExecution(projectId: string, taskId?: string | null): Execution | undefined {
+export function latestContinueExecution(projectId: string, turnId?: string | null): Execution | undefined {
   return db.select().from(t.executions)
     .where(and(
       eq(t.executions.projectId, projectId),
-      taskId ? eq(t.executions.taskId, taskId) : sql`1 = 1`,
+      turnId ? eq(t.executions.turnId, turnId) : sql`1 = 1`,
       eq(t.executions.template, 'continue'),
     ))
     .orderBy(desc(t.executions.startedAt))
@@ -153,9 +153,9 @@ export function setSetting(key: string, value: unknown) {
  * Reset a blocked/failed task to pending for a fresh loop: counters that
  * blocked it cleared, stale review/error meta dropped (retry + resolve).
  */
-export function resetTaskForRetry(task: Task) {
+export function resetTurnForRetry(task: Turn) {
   const { review: _review, error: _error, generator: _generator, ...meta } = task.meta;
-  db.update(t.tasks).set({
+  db.update(t.turns).set({
     status: 'pending',
     continuationCount: 0,
     failureCount: 0,
@@ -163,15 +163,15 @@ export function resetTaskForRetry(task: Task) {
     currentExecutionId: null,
     meta,
     updatedAt: new Date(),
-  }).where(eq(t.tasks.id, task.id)).run();
+  }).where(eq(t.turns.id, task.id)).run();
 }
 
-export function patchTaskMeta(taskId: string, patch: Partial<TaskMeta>) {
-  const task = loadTask(taskId);
+export function patchTurnMeta(turnId: string, patch: Partial<TurnMeta>) {
+  const task = loadTurn(turnId);
   if (!task) return;
-  db.update(t.tasks)
+  db.update(t.turns)
     .set({ meta: { ...task.meta, ...patch }, updatedAt: new Date() })
-    .where(eq(t.tasks.id, taskId))
+    .where(eq(t.turns.id, turnId))
     .run();
 }
 
@@ -187,13 +187,13 @@ export function patchProject(
 }
 
 /** Patch a task row by id (stamps updatedAt); see patchProject. */
-export function patchTask(
+export function patchTurn(
   id: string,
-  patch: Partial<typeof t.tasks.$inferInsert>,
+  patch: Partial<typeof t.turns.$inferInsert>,
   exec: Pick<typeof db, 'update'> = db,
 ) {
-  exec.update(t.tasks).set({ ...patch, updatedAt: new Date() })
-    .where(eq(t.tasks.id, id)).run();
+  exec.update(t.turns).set({ ...patch, updatedAt: new Date() })
+    .where(eq(t.turns.id, id)).run();
 }
 
-export type TaskPatch = Partial<typeof t.tasks.$inferInsert>;
+export type TurnPatch = Partial<typeof t.turns.$inferInsert>;

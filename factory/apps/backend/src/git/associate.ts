@@ -1,4 +1,4 @@
-import type { Execution, Project, Task } from '@factory/shared';
+import type { Execution, Project, Turn } from '@factory/shared';
 import { jobMetaForJobId } from '../maintenance/service';
 import {
   changedFiles, commitAll, executionCommits, headSha, statusPorcelain,
@@ -36,7 +36,7 @@ export function commitExecutionLeftovers(
   return shas;
 }
 
-function requireCommit(task: Task): boolean {
+function requireCommit(task: Turn): boolean {
   if (task.meta.requireCommit === false) return false;
   if (!task.maintenanceJobId) return true;
   return jobMetaForJobId(task.maintenanceJobId)?.requireCommit !== false;
@@ -44,7 +44,7 @@ function requireCommit(task: Task): boolean {
 
 export function associateCommits(
   project: Project,
-  task: Task,
+  task: Turn,
   execution: Execution | undefined,
 ): AssociationResult {
   const base = execution?.baseSha ?? null;
