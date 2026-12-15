@@ -1,11 +1,19 @@
-import { and, asc, eq, inArray, notInArray, sql } from 'drizzle-orm';
+import { appendFileSync, writeFileSync } from 'node:fs';
+import { and, asc, eq, gte, inArray, notInArray, sql } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import { z } from 'zod';
-import { ACTIVE_EXEC_STATUSES, ACTIVE_TURN_STATUSES, DISPATCH_KINDS, TURN_STATUSES, TERMINAL_TURN_STATUSES, TURN_FLAVORS, type Turn } from '@factory/shared';
+import { ACTIVE_EXEC_STATUSES, ACTIVE_TURN_STATUSES, DISPATCH_KINDS, TURN_STATUSES, TERMINAL_TURN_STATUSES, TURN_FLAVORS, type Project, type Turn } from '@factory/shared';
 import { db } from '../db/client';
-import { loadProject, patchProject, patchTurn, requireProject, requireTurn, resetProjectToIdle, resetTurnForRetry } from '../db/queries';
+import { loadProject, loadTurn, patchProject, patchTurn, requireProject, requireTurn, resetProjectToIdle, resetTurnForRetry } from '../db/queries';
 import * as t from '../db/schema';
 import { AppError } from '../errors';
+import { eventLog } from '../events/log';
+import { isFile, listSequencePlanFiles, readHead, resolveInRepo } from '../files';
+import { CONTEXT_BLOCK_PERCENT } from '../gates/service';
+import { changedFiles, commitAll, porcelainFiles } from '../git/ops';
+import { WRAP_UP_PROMPT } from '../prompts/seeds';
+import { endLaneSessionForHandoff, gaugeFor, laneSessionOf, renderSyntheticHandoff, type HandoffFacts } from '../sessions/service';
+import { deriveWork, highestSequencePlanFile, nextSequencePlanFile } from '../workitems/parse';
 import { kick } from '../runtime';
 import { parse } from '../validation';
 
@@ -318,3 +326,163 @@ export function reorderTurns(input: { projectId: string; turnId: string; positio
 }
 
 export { wakeAfterProjectChange };
+
+// --- Wrap up & hand off (`.8` §2.8.1, S5) ----------------------------------
+
+export type WrapUpResult =
+  | { mode: 'agent'; turn: Turn }
+  | { mode: 'synthetic'; file: string; turn: Turn };
+
+/**
+ * Queue the Fresh-seeded continue turn that follows a handoff: a
+ * todo turn on the highest plan-sequence file now on disk (the file
+ * the wrap-up agent wrote, or the synthetic file), dispatched Fresh
+ * so it seeds a new session from the plan. Skips when an identical
+ * pending turn already exists. Returns the turn, or null when the
+ * session had already ended / nothing to seed.
+ */
+export function enqueueFreshHandoffTurn(projectId: string): Turn | null {
+  const project = loadProject(projectId);
+  if (!project) return null;
+  const target = highestSequencePlanFile(listSequencePlanFiles(project.repoPath)) ?? 'TODO.md';
+  const existing = db.select({ id: t.turns.id }).from(t.turns)
+    .where(and(
+      eq(t.turns.projectId, projectId),
+      eq(t.turns.kind, 'todo'),
+      eq(t.turns.path, target),
+      eq(t.turns.status, 'pending'),
+    ))
+    .get();
+  if (existing) return loadTurn(existing.id) ?? null;
+  const turn = insertQueuedTurn(db, {
+    projectId,
+    kind: 'todo',
+    path: target,
+    queuePosition: nextQueuePosition(projectId),
+    meta: { dispatch: 'fresh', flavor: 'continue-plan' },
+  });
+  wakeAfterProjectChange(projectId);
+  return turn;
+}
+
+/** Deterministic facts for the synthetic handoff (§2.8.1). */
+function syntheticHandoffFacts(project: Project): HandoffFacts {
+  const session = laneSessionOf(project);
+  const branchIds = (session?.branches ?? []).map((branch) => branch.sessionId);
+  const since = (session?.branches ?? [])[0]?.at;
+  const sinceDate = since ? new Date(since) : null;
+  const rows = sinceDate && !Number.isNaN(sinceDate.getTime())
+    ? db.select().from(t.executions)
+      .where(and(eq(t.executions.projectId, project.id), gte(t.executions.startedAt, sinceDate)))
+      .orderBy(asc(t.executions.startedAt)).all()
+    : db.select().from(t.executions)
+      .where(eq(t.executions.projectId, project.id))
+      .orderBy(asc(t.executions.startedAt)).all();
+  const inSession = branchIds.length > 0
+    ? rows.filter((row) => row.opencodeSessionId && branchIds.includes(row.opencodeSessionId))
+    : rows;
+  const scoped = inSession.length > 0 ? inSession : rows;
+  const turnPaths = new Map(
+    db.select({ id: t.turns.id, path: t.turns.path }).from(t.turns)
+      .where(eq(t.turns.projectId, project.id)).all()
+      .map((row) => [row.id, row.path]),
+  );
+  const commits: string[] = [];
+  for (const row of scoped) {
+    for (const sha of row.meta.commits ?? []) {
+      if (!commits.includes(sha)) commits.push(sha);
+    }
+  }
+  const sequence = listSequencePlanFiles(project.repoPath);
+  const currentPlan = highestSequencePlanFile(sequence) ?? 'TODO.md';
+  const currentPath = resolveInRepo(project.repoPath, currentPlan);
+  const derivation = deriveWork(isFile(currentPath) ? (readHead(currentPath, 200_000) ?? '') : '');
+  const firstBaseSha = scoped.find((row) => row.baseSha)?.baseSha ?? null;
+  return {
+    endedSessionId: session?.currentSessionId ?? '(none)',
+    branchCount: branchIds.length,
+    turnsRun: scoped.length,
+    commits,
+    filesChanged: changedFiles(project.repoPath, firstBaseSha),
+    dirtyFiles: porcelainFiles(project.repoPath),
+    currentPlanFile: currentPlan,
+    remainingItems: derivation.items.filter((item) => !item.done).map((item) => item.text),
+    recentTurns: scoped.slice(-3).map((row) =>
+      `${row.template}/${row.status} ${row.turnId ? (turnPaths.get(row.turnId) ?? row.turnId) : row.template}`),
+  };
+}
+
+/**
+ * Wrap up & hand off (`.8` §2.8.1): below the red threshold this
+ * queues the agent-curated wrap-up turn (Continue dispatch,
+ * flavor `wrap-up`); at ≥90% (or forced) the wrap-up turn itself
+ * may not fit, so Factory writes the synthetic handoff from
+ * deterministic facts, ends the session, commits the handoff file
+ * (so the Fresh turn's clean-tree gate passes), and queues the
+ * Fresh-seeded turn on it. The agent path ends the session and
+ * queues the same Fresh turn from orchestration when the wrap-up
+ * turn completes (`onAdvancing`).
+ */
+export function createWrapUpTurn(projectId: string, opts: { forceSynthetic?: boolean } = {}): WrapUpResult {
+  const project = requireProject(projectId);
+  const session = laneSessionOf(project);
+  const gauge = gaugeFor(session?.contextTokens, session?.contextLimit);
+  const synthetic = opts.forceSynthetic === true
+    || (gauge.percent !== undefined && gauge.percent >= CONTEXT_BLOCK_PERCENT);
+
+  if (synthetic) {
+    const facts = syntheticHandoffFacts(project);
+    const file = nextSequencePlanFile(listSequencePlanFiles(project.repoPath));
+    const targetPath = resolveInRepo(project.repoPath, file);
+    const section = renderSyntheticHandoff(facts);
+    if (isFile(targetPath)) {
+      appendFileSync(targetPath, `\n${section}`);
+    } else {
+      writeFileSync(targetPath, `# ${file.replace(/\.md$/, '')}\n\n${section}`);
+    }
+    try {
+      commitAll(project.repoPath, `factory: synthetic handoff to ${file}`, [file]);
+    } catch {
+      // Identity/git failures must not lose the handoff: the file is
+      // written; the Fresh turn's clean-tree gate will surface any
+      // uncommitted state as its usual intervention.
+    }
+    endLaneSessionForHandoff(projectId);
+    const turn = enqueueFreshHandoffTurn(projectId);
+    if (!turn) throw new AppError(500, 'handoff file written but the Fresh turn could not be queued', 'handoff_enqueue_failed');
+    eventLog.append({
+      projectId,
+      type: 'session.handoff',
+      payload: { mode: 'synthetic', file, turnId: turn.id },
+    });
+    wakeAfterProjectChange(projectId);
+    return { mode: 'synthetic', file, turn };
+  }
+
+  const pending = db.select().from(t.turns)
+    .where(and(
+      eq(t.turns.projectId, projectId),
+      eq(t.turns.status, 'pending'),
+      sql`json_extract(${t.turns.meta}, '$.flavor') = 'wrap-up'`,
+    ))
+    .get();
+  if (pending) return { mode: 'agent', turn: pending as Turn };
+
+  const currentPlan = highestSequencePlanFile(listSequencePlanFiles(project.repoPath)) ?? 'TODO.md';
+  const turn = insertQueuedTurn(db, {
+    projectId,
+    kind: 'maintenance',
+    path: currentPlan,
+    queuePosition: nextQueuePosition(projectId),
+    meta: {
+      promptJobName: 'Wrap up & hand off',
+      promptOverride: WRAP_UP_PROMPT,
+      promptPreview: 'Wrap up this session and hand off to a fresh one.',
+      requireCommit: true,
+      dispatch: 'continue',
+      flavor: 'wrap-up',
+    },
+  });
+  wakeAfterProjectChange(projectId);
+  return { mode: 'agent', turn };
+}

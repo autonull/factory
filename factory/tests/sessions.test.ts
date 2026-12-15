@@ -1,9 +1,10 @@
+import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { deriveWork, parseWorkItems } from '../apps/backend/src/workitems/parse';
+import { deriveWork, highestSequencePlanFile, nextSequencePlanFile, parseWorkItems, sequenceNumberOf } from '../apps/backend/src/workitems/parse';
 import type { AdapterRunOptions } from '../apps/backend/src/executions/adapter';
 import {
   completionAdapter, createRepo, driveToState, loadModules, testDbPath,
@@ -237,5 +238,118 @@ describe('session adoption (`.8` §2.7, S4 Session disclosure)', () => {
     const again = sessionAfterAdoption(next, 'ses_old');
     expect(again.branches?.filter((branch) => branch.sessionId === 'ses_old')).toHaveLength(1);
     expect(again.currentSessionId).toBe('ses_old');
+  });
+});
+
+describe('plan sequence discovery (`.8` §2.2/S5)', () => {
+  it('numbers TODO.md as 1 and finds the next/highest sequence file', () => {
+    expect(sequenceNumberOf('TODO.md')).toBe(1);
+    expect(sequenceNumberOf('TODO12.md')).toBe(12);
+    expect(sequenceNumberOf('notes.md')).toBeNull();
+    expect(nextSequencePlanFile([])).toBe('TODO.md');
+    expect(nextSequencePlanFile(['TODO.md'])).toBe('TODO2.md');
+    expect(nextSequencePlanFile(['TODO.md', 'TODO2.md', 'TODO10.md', 'README.md'])).toBe('TODO11.md');
+    expect(highestSequencePlanFile(['TODO2.md', 'TODO.md'])).toBe('TODO2.md');
+    expect(highestSequencePlanFile(['README.md'])).toBeNull();
+  });
+});
+
+describe('synthetic handoff rendering (§2.8.1, S5)', () => {
+  it('renders deterministic facts + carried-over remaining items', async () => {
+    const { renderSyntheticHandoff } = await sessions();
+    const text = renderSyntheticHandoff({
+      endedSessionId: 'ses_full', branchCount: 2, turnsRun: 5,
+      commits: ['abc1234', 'def5678'], filesChanged: ['src/a.ts'], dirtyFiles: [],
+      currentPlanFile: 'TODO.md', remainingItems: ['ship it'],
+      recentTurns: ['continue/completed TODO.md'],
+    });
+    expect(text).toContain('ses_full');
+    expect(text).toContain('Turns run in session: 5');
+    expect(text).toContain('abc1234');
+    expect(text).toContain('- [ ] ship it');
+    expect(text).toContain('carried from TODO.md');
+  });
+});
+
+describe('wrap up & hand off end-to-end (`.8` S5)', () => {
+  it('agent mode: wrap-up Continue turn ends the session and seeds a Fresh turn', async () => {
+    const harness = await loadModules();
+    const inner = completionAdapter();
+    const seen: AdapterRunOptions[] = [];
+    harness.setAdapter({
+      async run(options) {
+        seen.push(options);
+        const result = await inner.run(options);
+        return { ...result, sessionID: 'ses_wrap1', contextTokens: 4000 };
+      },
+    });
+    const project = harness.projects.registerProject({
+      repoPath: createRepo({ 'TODO.md': '# Wrap\n- [ ] do the thing\n' }),
+    });
+    const metaSession = () => harness.db.select().from(harness.schema.projects)
+      .where(eq(harness.schema.projects.id, project.id)).get()!.meta.session;
+    const execRows = () => harness.db.select().from(harness.schema.executions)
+      .where(eq(harness.schema.executions.projectId, project.id)).all();
+
+    harness.methods.callMethod('turn.create', { projectId: project.id, path: 'TODO.md', dispatch: 'fresh' });
+    await driveToState(harness, project.id, 'finished');
+    expect(metaSession()?.currentSessionId).toBe('ses_wrap1');
+
+    const queued = harness.methods.callMethod('turn.wrapUp', { id: project.id }) as { mode: string };
+    expect(queued.mode).toBe('agent');
+    await driveToState(harness, project.id, 'finished');
+
+    const wrapPrompt = seen.find((options) => options.prompt.includes('Wrap up this session'))!;
+    expect(wrapPrompt.session).toEqual({ id: 'ses_wrap1', fork: false });
+    expect(wrapPrompt.prompt).toContain('TODO2.md');
+    const wrapExec = execRows().find((row) => row.meta.flavor === 'wrap-up')!;
+    expect(wrapExec.meta.dispatch).toBe('continue');
+    expect(wrapExec.meta.requestedSessionId).toBe('ses_wrap1');
+    // Handoff seeded exactly one Fresh turn after the wrap-up (which
+    // the second driveToState runs to completion).
+    const freshExecs = execRows().filter((row) => row.meta.dispatch === 'fresh');
+    expect(freshExecs).toHaveLength(2);
+    expect(freshExecs[1]!.meta.requestedSessionId).toBeUndefined();
+  });
+
+  it('synthetic mode at >=90%: writes TODO2.md from facts, commits it, ends session, queues Fresh', async () => {
+    const harness = await loadModules();
+    harness.setAdapter(completionAdapter());
+    const repoPath = createRepo({
+      'TODO.md': '# Wrap\n- [x] done thing\n- [ ] remaining thing\n',
+    });
+    const project = harness.projects.registerProject({ repoPath });
+    harness.db.update(harness.schema.projects).set({
+      meta: {
+        session: {
+          currentSessionId: 'ses_full', branchId: 'ses_full',
+          contextTokens: 950, contextLimit: 1000, lastModelIdentifier: 'x/y',
+          branches: [{ sessionId: 'ses_full', modelIdentifier: 'x/y', at: new Date().toISOString() }],
+        },
+      },
+    }).where(eq(harness.schema.projects.id, project.id)).run();
+
+    const result = harness.methods.callMethod('turn.wrapUp', { id: project.id }) as { mode: string; file: string };
+    expect(result).toMatchObject({ mode: 'synthetic', file: 'TODO2.md' });
+    const handoff = readFileSync(join(repoPath, 'TODO2.md'), 'utf8');
+    expect(handoff).toContain('synthetic handoff');
+    expect(handoff).toContain('- [ ] remaining thing');
+    expect(handoff).not.toContain('- [ ] done thing');
+    const subject = execFileSync('git', ['-C', repoPath, 'log', '-1', '--format=%s'], { encoding: 'utf8' });
+    expect(subject).toContain('synthetic handoff');
+    const metaSession = harness.db.select().from(harness.schema.projects)
+      .where(eq(harness.schema.projects.id, project.id)).get()!.meta.session;
+    expect(metaSession?.currentSessionId).toBeUndefined();
+    const pending = harness.db.select().from(harness.schema.turns)
+      .where(eq(harness.schema.turns.projectId, project.id)).all()
+      .filter((row) => row.status === 'pending');
+    expect(pending).toContainEqual(expect.objectContaining({
+      path: 'TODO2.md', meta: expect.objectContaining({ dispatch: 'fresh' }),
+    }));
+
+    await driveToState(harness, project.id, 'finished');
+    const execRows = harness.db.select().from(harness.schema.executions)
+      .where(eq(harness.schema.executions.projectId, project.id)).all();
+    expect(execRows.some((row) => row.meta.dispatch === 'fresh')).toBe(true);
   });
 });

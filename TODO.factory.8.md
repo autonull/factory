@@ -543,6 +543,12 @@ table, execution picker as a header select, `.7` P1-5 split.
   append from turn/commit/file facts, no model call). Live rig:
   shrink a toy session past threshold, wrap up, assert the
   sequence file exists and the next turn lands Fresh on it.
+  **Done 2026-12-15.** One method, mode by gauge: `turn.wrapUp`
+  queues the agent-curated wrap-up turn below 90% (completion hook
+  in `onAdvancing` ends the session + seeds the Fresh turn);
+  at ≥90% (or forced) it writes the synthetic handoff itself,
+  commits it scoped, ends the session, and seeds the same Fresh
+  turn. See §7 S5 entry.
 - **S6 — Cleanup.** Workflow settings → disclosure (content
   unchanged); README lane description rewritten; `.7` P1-6
   (Settings extraction) lands only if S6 makes it natural — do
@@ -876,3 +882,56 @@ in the Dashboard bullet, multiplicity named in Safety.
   past threshold → wrap up → assert sequence file + Fresh landing).
   Export (session export plumbing) remains unsliced — pick up only
   when the Session disclosure needs it.
+- 2026-12-15: **S5 landed.** `turn.wrapUp` (turns/service): below the
+  red threshold it queues the agent wrap-up turn (promptOverride =
+  new `WRAP_UP_PROMPT` seed, flavor `wrap-up`, dispatch Continue,
+  requireCommit) unless one is already pending; at ≥90% of the
+  models.dev limit (or `forceSynthetic`) it takes the §2.8.1
+  synthetic path — `renderSyntheticHandoff` (sessions/, pure) from
+  deterministic facts (ended session + branch count, turns run in
+  the session window, recorded commits, files changed since the
+  first session execution's baseSha, dirty files, unchecked items
+  carried from the highest sequence file, last-3-turn one-liners)
+  appended to / created as the next `TODO<N>.md`, committed scoped
+  via `commitAll` (so the Fresh turn's clean-tree gate passes;
+  commit failure never loses the written file), session ended via
+  `sessionAfterHandoff`/`endLaneSessionForHandoff`, Fresh-seeded
+  todo turn queued (`enqueueFreshHandoffTurn`: highest sequence
+  file on disk, dispatch fresh, flavor continue-plan, deduped
+  against an identical pending turn). Agent path completes the
+  same transition in `onAdvancing` (flavor `wrap-up` → end session
+  + `enqueueFreshHandoffTurn` + `session.handoff` event; synthetic
+  emits the same event from the method). Sequence discovery:
+  `nextSequencePlanFile`/`highestSequencePlanFile`/
+  `sequenceNumberOf` pure in workitems/parse (helper-home
+  amendment: §4 said prompts/build.ts; build consumes it for the
+  new lazy `work.nextFile` prompt var — disk listing via
+  `listSequencePlanFiles` in files.ts). §2.3 wiring: PromptLine
+  shows the ~70% consider-wrap-up hint and, at ≥90% with
+  Continue/Fork selected, the inline nearly-full warning with a
+  **Use Fresh seeded** button (suggestion only — nothing
+  auto-switches); Session disclosure gains the Wrap up & hand off
+  button (synthetic label/behavior at ≥90%, disabled with no live
+  session). Overflow guard: `isContextOverflowError`
+  (models/classify; rate-limit "too many tokens" deliberately not
+  matched) — a Continue/Fork execution refused for context length
+  now blocks `context_full` naming the synthetic/Fresh remedy
+  instead of retry-looping (executionFailure). Tests: sequence
+  matrix + synthetic render pure, agent-mode e2e (wrap prompt
+  carries TODO2.md via work.nextFile; session ended; exactly one
+  seeded Fresh execution follows) + synthetic e2e (TODO2.md facts,
+  scoped commit subject, pointer cleared, Fresh turn queued →
+  completes) in sessions.test.ts, classifier asserts in unit.test;
+  suite 161/161, toy G0 18, pilot G0 22, typechecks clean. Live
+  rig `verify-wrapup.mjs` 6/6 (temp models.dev catalog seeds an
+  8500 limit so the toy Continue reading lands ≥90%; prompt-line
+  warning, synthetic button, TODO2.md facts, Fresh execution on
+  TODO2.md); full `factory:live` 8 rigs green (81 checks). README:
+  Quick-start gauge paragraph + Safety threshold bullet rewritten
+  (§6 S5 row). **Next: S6** — cleanup: Workflow settings already
+  sits in a disclosure (landed pre-.8; verify, don't rebuild),
+  README lane description final pass (intro line session-centric
+  reframing, dashboard line, Deferred line, G0 counts), adapter
+  JSON parsing text-tail simplification if S0 allows; `.7` P1-6
+  Settings extraction only if S6 makes it natural — do not force.
+  Export (session export plumbing) still unsliced, by design.

@@ -3,10 +3,10 @@ import { EXEC_TEMPLATES, PROMPT_VARIABLES } from '@factory/shared';
 import type { ExecTemplate, Execution, Project, Turn } from '@factory/shared';
 import { loadMaintenanceJob, loadTurn, requireProject } from '../db/queries';
 import { currentBranch, logSinceSha, recentLog, statusPorcelain } from '../git/ops';
-import { deriveWork } from '../workitems/parse';
+import { deriveWork, nextSequencePlanFile } from '../workitems/parse';
 import { render } from './render';
 import { parse } from '../validation';
-import { isFile, readHead, resolveInRepo } from '../files';
+import { isFile, listSequencePlanFiles, readHead, resolveInRepo } from '../files';
 
 interface PromptContext {
   project: Project;
@@ -192,6 +192,13 @@ function promptVars({
     return derivation.total > 0 ? 'none — every checkbox is checked' : '(no plan items found)';
   });
   lazy('work.remaining', () => String(deriveWork(vars['task.content'] ?? '').remaining));
+  // Handoff sequence discovery (`.8` S5): the next TODO<N>.md after the
+  // highest on disk (falls back to the task's own plan path).
+  lazy('work.nextFile', () => {
+    const onDisk = listSequencePlanFiles(project.repoPath);
+    if (onDisk.length > 0) return nextSequencePlanFile(onDisk);
+    return nextSequencePlanFile(task?.path ? [task.path] : []);
+  });
   // Job prompts may use variables themselves (e.g. {{task.plan}});
   // substitute them before the wrapper template inserts the job text.
   vars['maintenance.prompt'] = render(vars['maintenance.prompt']!, vars);

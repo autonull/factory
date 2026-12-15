@@ -53,7 +53,13 @@ plan-file bootstrap (and becomes the lane session), Fork branches the session
 without disturbing the thread. Quick prompts always run Fresh. The
 latest-step context gauge (tokens vs the model's window, absolute tokens
 when the window is unknown) follows the session id on the Continue toggle
-and the status strip.
+and the status strip. At ~70% the prompt line hints to wrap up; at ~90% it
+warns inline (nothing auto-switches) and the gate blocks Continue/Fork.
+**Wrap up & hand off** (Session disclosure) ends the session cleanly: below
+90% an agent-curated turn collects remaining work into the next
+`TODO<N>.md` sequence file, at ≥90% Factory writes that handoff itself from
+recorded facts (no model call) and commits it — either way a Fresh turn
+seeded from the plan files follows automatically.
 
 The queue starts **empty**. Open a project, click a detected plan starter (or
 **Queue all N**), or type any path in “Plan & repeat” and **Queue this plan**. The system also starts
@@ -434,7 +440,7 @@ Integration tests use a temporary SQLite database and a real git repository with
 
 - Starts paused; inspect Preflight in the dashboard before resuming.
 - One execution per project at a time; projects run in parallel, bounded by per-provider multiplicity (concurrency slots, default 1 per provider: the dispatcher reaches for the next model in the queue whose provider has room). A lane that finds every selectable provider at its cap waits in `preparing` (the Overview card and Lane header name the wait) and retries on the next tick automatically; only a genuine no-model outage (provider down, models cooling, or none enabled) blocks with an intervention. Each lane has a master enable switch (⏻ Lane on/off). Preflight checks `git`, `opencode`, disk, models, repos, and auth.
-- A lane session measured at ~90% of its model's context window blocks Continue/Fork dispatch with a `context_full` intervention (a warn hint at ~70%); collect remaining work into the plan file (Wrap up & hand off) or queue a Fresh turn — nothing auto-switches silently. Idle session threads never consume provider multiplicity; only running turns do.
+- A lane session measured at ~90% of its model's context window blocks Continue/Fork dispatch with a `context_full` intervention (a warn hint at ~70%, prompt-line hint only — no behavior change); a provider context-length refusal on a Continue/Fork execution blocks the same way instead of retry-looping. Remedies are named, never silent: **Wrap up & hand off** in the Session disclosure (agent-curated below 90%, factory-synthetic — deterministic facts written to the next `TODO<N>.md` and committed, no model call — at ≥90%), or a Fresh turn seeded from the plan file. Idle session threads never consume provider multiplicity; only running turns do.
 - Refuses dirty work trees at a task's first dispatch (internal continuations and failover retries inherit the previous attempt's edits). Works on whatever branch is checked out.
 - PATH shim blocks `git push`, `reset --hard`, `clean`, `rebase`, `remote set-url`, and branch deletion.
 - Child processes receive an allowlisted environment; provider keys are never forwarded.

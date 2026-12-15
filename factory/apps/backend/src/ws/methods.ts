@@ -36,7 +36,7 @@ import { createBackup, listBackups } from '../system/backup';
 import { preflightSnapshot, runPreflight } from '../system/preflight';
 import { systemState } from '../system/state';
 import {
-  createPromptTurn, createTurn, createTurns, deleteTurn, reorderTurns, retryTurn, skipTurn, updateTurn,
+  createPromptTurn, createTurn, createTurns, createWrapUpTurn, deleteTurn, reorderTurns, retryTurn, skipTurn, updateTurn,
 } from '../turns/service';
 import { adoptLaneSession } from '../sessions/service';
 import { parse } from '../validation';
@@ -178,6 +178,12 @@ const methods: Record<string, Handler> = {
   'turn.skip': (params) => skipTurn(id(params)),
   'turn.delete': (params) => deleteTurn(id(params)),
   'turn.reorder': (params) => reorderTurns(parse(reorderSchema, params)),
+
+  // Wrap up & hand off (`.8` §2.8.1/S5): agent-curated Continue turn
+  // below the red threshold; factory-synthetic handoff at ≥90%.
+  'turn.wrapUp': (params) => createWrapUpTurn(id(params), {
+    forceSynthetic: boolParam(params, 'forceSynthetic'),
+  }),
 
   // Session disclosure adopt/switch (`.8` §2.7/§3): re-point the lane
   // thread at an existing session id (a listed branch or an external

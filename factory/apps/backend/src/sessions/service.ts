@@ -217,6 +217,74 @@ export function clearLaneSession(projectId: string, opts: { orphan?: boolean } =
   });
 }
 
+/** Pure handoff transition (`.8` S5): the lane session ends — current
+ * pointer + gauge cleared, branch history kept for the record and
+ * for adoption. The next Fresh turn becomes current on completion
+ * via `recordExecutionSession`. */
+export function sessionAfterHandoff(
+  current: LaneSession | undefined,
+  now = new Date().toISOString(),
+): LaneSession {
+  const {
+    currentSessionId: _current, branchId: _branch,
+    contextTokens: _tokens, contextLimit: _limit,
+    lastModelIdentifier: _model, ...rest
+  } = current ?? {};
+  return { ...rest, updatedAt: now };
+}
+
+/** End the lane session after a wrap-up (agent turn completed or
+ * synthetic handoff written). */
+export function endLaneSessionForHandoff(projectId: string): void {
+  const project = loadProject(projectId);
+  if (!project?.meta.session?.currentSessionId) return;
+  const session = sessionAfterHandoff(project.meta.session);
+  patchProject(projectId, { meta: { ...project.meta, session } });
+}
+
+export interface HandoffFacts {
+  endedSessionId: string;
+  branchCount: number;
+  turnsRun: number;
+  /** Commit shas recorded by the session's executions, in order. */
+  commits: string[];
+  filesChanged: string[];
+  dirtyFiles: string[];
+  currentPlanFile: string;
+  /** Unchecked checkbox texts carried over from the current plan. */
+  remainingItems: string[];
+  /** Recent turn one-liners (`template/status label`). */
+  recentTurns: string[];
+}
+
+/** Factory-synthetic handoff section (`.8` §2.8.1): deterministic
+ * facts only — written when the session is too full for an
+ * agent-curated wrap-up turn to fit. No model call. */
+export function renderSyntheticHandoff(facts: HandoffFacts, now = new Date().toISOString()): string {
+  const list = (items: string[]) => (items.length > 0 ? items.map((item) => `- ${item}`).join('\n') : '- none recorded');
+  return [
+    `## Handoff — ${now}`,
+    '',
+    'Written by Factory (synthetic handoff: session context nearly full, no model call). A fresh session continues from this file.',
+    '',
+    '### Session facts',
+    `- Ended session: ${facts.endedSessionId} (${facts.branchCount} branch${facts.branchCount === 1 ? '' : 'es'})`,
+    `- Turns run in session: ${facts.turnsRun}`,
+    `- Commits: ${facts.commits.length > 0 ? facts.commits.join(', ') : 'none recorded'}`,
+    `- Files changed: ${facts.filesChanged.length > 0 ? facts.filesChanged.join(', ') : 'none recorded'}`,
+    `- Dirty working tree: ${facts.dirtyFiles.length > 0 ? facts.dirtyFiles.join(', ') : 'clean'}`,
+    '',
+    `### Remaining work (carried from ${facts.currentPlanFile})`,
+    facts.remainingItems.length > 0
+      ? facts.remainingItems.map((item) => `- [ ] ${item}`).join('\n')
+      : '- (no unchecked items were recorded — re-check the plan file above)',
+    '',
+    '### Recent turns',
+    list(facts.recentTurns),
+    '',
+  ].join('\n');
+}
+
 /** Pure adoption transition (§2.7 external adoption + branch switching,
  * S4 Session disclosure): re-point the lane at `sessionId`. The gauge
  * is cleared — occupancy of an adopted/foreign thread is unknown until

@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { detectCompletion } from '../apps/backend/src/orchestration/completion';
-import { classifyError, displayNameOf, providerNameOf } from '../apps/backend/src/models/classify';
+import { classifyError, displayNameOf, isContextOverflowError, providerNameOf } from '../apps/backend/src/models/classify';
 import { createRepo as harnessCreateRepo, nodeSuite } from './harness';
 /** Scratch dirs only (no git): the completion/file unit tests below. */
 const createRepo = (files: Record<string, string>) => harnessCreateRepo(files, { git: false });
@@ -242,6 +242,11 @@ describe('failure classification', () => {
     expect(classifyError('ECONNREFUSED')).toBe('network');
     expect(classifyError('model not found')).toBe('model_unavailable');
     expect(classifyError('TypeError: x is undefined')).toBe('coding');
+    // Overflow guard (§2.3/S5): provider context refusals classify apart from coding.
+    expect(isContextOverflowError('context_length_exceeded: maximum context length is 200000 tokens')).toBe(true);
+    expect(isContextOverflowError('Prompt is too long')).toBe(true);
+    expect(isContextOverflowError('429 too many tokens per minute')).toBe(false);
+    expect(isContextOverflowError('TypeError: x is undefined')).toBe(false);
   });
 });
 

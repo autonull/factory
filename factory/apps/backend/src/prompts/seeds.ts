@@ -107,3 +107,25 @@ Inspect the repository (README and instructions files, plan/TODO files, package/
 Do not edit any files and do not commit. End with exactly 3 next steps.`,
   },
 ];
+
+/**
+ * Agent-curated wrap-up prompt (`.8` §2.8.1, S5): queued as a
+ * Continue-prompt turn in the lane's current session so the agent —
+ * which holds the context — collects remaining work into the next
+ * plan-sequence file. Rendered with the usual variables
+ * (`work.nextFile` = sequence discovery in prompts/build.ts).
+ * When the session is already too full for this turn to fit, the
+ * factory-synthetic fallback (turns/service) writes the handoff
+ * itself from deterministic facts instead.
+ */
+export const WRAP_UP_PROMPT = `Wrap up this session and hand off to a fresh one.
+
+This OpenCode session ({{session.id}}) is nearly full. A new session will continue from the plan files alone, so your job now is to leave a complete, accurate record — do not start new feature work.
+
+Remaining unchecked items in the current plan: {{work.remaining}}
+Next incomplete item: {{work.next}}
+
+1. Update the current plan file ({{task.plan}}): check off everything that is actually done, and record progress, discoveries, decisions and blockers the next session needs. Be honest — only check what is verified done.
+2. Create or update the next plan file in sequence, {{work.nextFile}}: carry over every remaining unchecked item verbatim as checkboxes, ordered as they should be attempted, then add a short handoff section (where the work left off, relevant commits, gotchas). Keep it focused: remaining work only.
+3. Commit logical changes with clear messages when the update is complete. Do not amend, reset, or force-push. Run only targeted checks for what you changed, batched.
+4. End your final message with a short summary: what state the work is in, what remains in {{work.nextFile}}, and any blockers.`;

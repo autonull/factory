@@ -4,7 +4,8 @@ import { useAction, useRequest } from '../../hooks';
 import { call } from '../../realtime';
 import { useFactoryStore } from '../../store';
 import {
-  AgentOptions, ErrorNote, PlanChips, StatusNote, blurInt, gaugeText, readJSON, removeLocal, writeLocal,
+  AgentOptions, CONTEXT_BLOCK_PERCENT, CONTEXT_WARN_PERCENT, ErrorNote, PlanChips, StatusNote, blurInt,
+  gaugePercent, gaugeText, readJSON, removeLocal, writeLocal,
 } from '../../lib';
 import type { QuickNotice } from '../../notices';
 
@@ -160,6 +161,9 @@ export function PromptLine({
   };
 
   const gauge = gaugeText(laneSession);
+  const percent = gaugePercent(laneSession);
+  const nearlyFull = percent !== undefined && percent >= CONTEXT_BLOCK_PERCENT
+    && (dispatch === 'continue' || dispatch === 'fork');
 
   return (
     <section
@@ -270,6 +274,27 @@ export function PromptLine({
           Send{repeat > 1 ? ` ×${repeat}` : ''} ⌘↵
         </button>
       </div>
+
+      {nearlyFull ? (
+        <div className="warn-text small row" role="status">
+          <span>
+            Session nearly full ({percent}%) — a Continue/Fork dispatch will be blocked by
+            the context gate. Fresh seeded from the plan file is recommended, or wrap up first.
+          </span>
+          <button
+            type="button"
+            className="small-btn"
+            title="Switch this prompt to a Fresh session seeded from the plan file (nothing switches silently — your call)"
+            onClick={() => setDispatch('fresh')}
+          >
+            Use Fresh seeded
+          </button>
+        </div>
+      ) : percent !== undefined && percent >= CONTEXT_WARN_PERCENT ? (
+        <div className="muted small" role="status">
+          Context {percent}% — consider Wrap up &amp; hand off after this turn (Session disclosure below the transcript).
+        </div>
+      ) : null}
 
       <div className="row prompt-disclosures">
         <details className="prompt-disclosure">

@@ -3,7 +3,9 @@ import {
 } from '@factory/shared';
 import { loadExecution, loadTurn, patchProject, patchTurnMeta } from '../../db/queries';
 import { executions } from '../../executions/service';
+import { isContextOverflowError } from '../../models/classify';
 import { selector } from '../../models/selector';
+import { gaugeFor, laneSessionOf } from '../../sessions/service';
 import { transition } from '../transitions';
 import { blockTask, clearCurrent, clearCurrentExecution, setTurnStatus } from './shared';
 
@@ -48,6 +50,25 @@ async function executionFailure(project: Project, execution: Execution) {
   if (!task) {
     clearCurrent(project);
     return transition(project.id, 'executing', 'preparing');
+  }
+
+  // Overflow guard (§2.3): a Continue/Fork the provider refused for
+  // context length must not retry-loop into the same full session —
+  // block with the wrap-up/Fresh remedy named (synthetic handoff at
+  // this point; the Session disclosure button runs it).
+  const dispatch = execution.meta.dispatch;
+  if (execution.error && (dispatch === 'continue' || dispatch === 'fork')
+    && isContextOverflowError(execution.error)) {
+    patchTurnMeta(task.id, {
+      error: { message: execution.error, at: new Date().toISOString() },
+    });
+    const gauge = gaugeFor(laneSessionOf(project)?.contextTokens, laneSessionOf(project)?.contextLimit);
+    clearCurrentExecution(project);
+    return blockTask(project, task.id, 'context_full', {
+      percent: gauge.percent, contextTokens: gauge.contextTokens, limit: gauge.limit,
+      remedy: 'Wrap up & hand off (synthetic at this point), or queue a Fresh turn seeded from the plan file',
+      overflowRefused: true,
+    }, 'executing');
   }
 
   const failureCount = task.failureCount + 1;

@@ -8,6 +8,8 @@ import { eventLog } from '../../events/log';
 import { associateCommits } from '../../git/associate';
 import { transition } from '../transitions';
 import * as t from '../../db/schema';
+import { endLaneSessionForHandoff } from '../../sessions/service';
+import { enqueueFreshHandoffTurn } from '../../turns/service';
 import { clearCurrent, clearCurrentExecution, createIntervention, setTurnStatus } from './shared';
 import { selectNextWork } from './prepare';
 
@@ -65,6 +67,18 @@ export async function onAdvancing(project: Project) {
         lastRunAt: new Date(),
         executionCount: sql`${t.maintenanceJobs.executionCount} + 1`,
       }).where(eq(t.maintenanceJobs.id, task.maintenanceJobId)).run();
+    }
+    // Agent-curated wrap-up completed (`.8` S5): end the lane session
+    // and seed the Fresh turn on the highest plan file now on disk —
+    // the file the wrap-up turn wrote (or created in sequence).
+    if (task.meta.flavor === 'wrap-up') {
+      endLaneSessionForHandoff(project.id);
+      enqueueFreshHandoffTurn(project.id);
+      eventLog.append({
+        projectId: project.id,
+        type: 'session.handoff',
+        payload: { mode: 'agent', turnId: task.id },
+      });
     }
   }
   clearCurrent(project);

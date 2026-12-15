@@ -56,6 +56,39 @@ export function parseWorkItems(content: string): WorkItem[] {
   return items;
 }
 
+const SEQUENCE_FILE = /^TODO(?:(\d+))?\.md$/;
+
+/** Sequence number of a plan file basename: TODO.md = 1, TODO2.md = 2. */
+export function sequenceNumberOf(file: string): number | null {
+  const base = file.split('/').at(-1) ?? file;
+  const match = SEQUENCE_FILE.exec(base);
+  if (!match) return null;
+  return match[1] === undefined ? 1 : Number(match[1]);
+}
+
+/** Highest existing plan-sequence file (`TODO<N>.md`), or null. */
+export function highestSequencePlanFile(files: string[]): string | null {
+  let best: { file: string; n: number } | null = null;
+  for (const file of files) {
+    const n = sequenceNumberOf(file);
+    if (n !== null && (!best || n > best.n)) best = { file, n };
+  }
+  return best?.file ?? null;
+}
+
+/**
+ * Next plan file in the `TODO<N>.md` sequence (`.8` §2.2/S5): one past
+ * the highest existing (`TODO.md` when none exist yet). Handoff
+ * targets this file so a Fresh session starts on a small, focused
+ * plan instead of re-reading the whole history.
+ */
+export function nextSequencePlanFile(files: string[]): string {
+  const highest = highestSequencePlanFile(files);
+  if (!highest) return 'TODO.md';
+  const n = (sequenceNumberOf(highest) ?? 1) + 1;
+  return n === 2 ? 'TODO2.md' : `TODO${n}.md`;
+}
+
 export function deriveWork(content: string): WorkDerivation {
   const items = parseWorkItems(content);
   const done = items.filter((item) => item.done).length;

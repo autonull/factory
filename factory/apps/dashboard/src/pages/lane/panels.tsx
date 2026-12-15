@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import type { Execution, Project, Snapshot, Turn } from '@factory/shared';
 import { useAction } from '../../hooks';
 import { call } from '../../realtime';
-import { Badge, ErrorNote, formatTime, gaugeText, turnLabel } from '../../lib';
+import { Badge, CONTEXT_BLOCK_PERCENT, ErrorNote, formatTime, gaugePercent, gaugeText, StatusNote, turnLabel } from '../../lib';
 
 type Verification = NonNullable<Snapshot['latestVerificationByProject'][string]>;
 
@@ -222,8 +222,9 @@ export function TabDetailsPanel({
 /**
  * Session disclosure (`.8` §3, S4): the lane thread's facts — current
  * session, branch list with switch (adopt either direction), model/
- * agent, context numbers, orphaned-session remedy, adopt-by-id.
- * Wrap up & hand off rides S5; Export rides a later slice.
+ * agent, context numbers, orphaned-session remedy, adopt-by-id,
+ * and Wrap up & hand off (`.8` S5: agent turn below the red
+ * threshold, factory-synthetic at ≥90%). Export rides a later slice.
  */
 export function SessionPanel({
   project,
@@ -238,9 +239,24 @@ export function SessionPanel({
 }) {
   const action = useAction();
   const [adoptText, setAdoptText] = useState('');
+  const [notice, setNotice] = useState('');
   const session = project.meta.session;
   const current = session?.currentSessionId;
   const gauge = gaugeText(session);
+  const percent = gaugePercent(session);
+  const synthetic = percent !== undefined && percent >= CONTEXT_BLOCK_PERCENT;
+  const wrapUp = () => {
+    setNotice('');
+    void action.run(async () => {
+      const result = await call<{ mode: string; file?: string }>('turn.wrapUp', {
+        id: project.id,
+        ...(synthetic ? { forceSynthetic: true } : {}),
+      });
+      setNotice(result.mode === 'synthetic'
+        ? `Handoff written to ${result.file ?? 'the next plan file'} — session ended, Fresh turn queued on it.`
+        : 'Wrap-up turn queued in this session — when it completes, the session ends and a Fresh turn is seeded on the next plan file.');
+    });
+  };
   const adopt = (sessionId: string) => {
     const id = sessionId.trim();
     if (!id) return;
@@ -333,6 +349,27 @@ export function SessionPanel({
           ))}
         </div>
       ) : null}
+      <div className="row session-wrapup">
+        <button
+          type="button"
+          className="primary"
+          disabled={action.busy || !current}
+          title={!current
+            ? 'No live session to wrap up — the next dispatch starts Fresh'
+            : synthetic
+              ? 'Session nearly full: Factory writes the handoff from recorded facts (no model call), ends the session, and queues a Fresh turn on the next plan file'
+              : 'Queue a wrap-up turn in this session: the agent collects remaining work into the next plan file (TODO<N+1>.md), then a Fresh turn continues there'}
+          onClick={wrapUp}
+        >
+          {synthetic ? 'Wrap up & hand off (synthetic)' : 'Wrap up & hand off'}
+        </button>
+        <span className="muted small">
+          {synthetic
+            ? 'Context ≥90% — the agent wrap-up may not fit; synthetic handoff writes facts only.'
+            : 'Ends this session cleanly and continues Fresh from the plan files.'}
+        </span>
+      </div>
+      <StatusNote when={notice && !action.error}>{notice}</StatusNote>
       <form
         className="session-adopt row"
         onSubmit={(event) => {

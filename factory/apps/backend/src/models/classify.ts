@@ -10,6 +10,15 @@ export function displayNameOf(identifier: string): string {
 type FailureKind =
   | 'auth' | 'rate_limit' | 'provider_outage' | 'model_unavailable' | 'network' | 'coding';
 
+/** Provider refused the prompt for context length (`.8` §2.3 overflow
+ * guard): distinct from generic coding failures — retrying the same
+ * session can only refuse again, so handlers block with a
+ * wrap-up/Fresh remedy instead of looping. */
+export function isContextOverflowError(message: string): boolean {
+  return /context.{0,40}(length|window|limit|exceed|overflow|full|too|maximum)|maximum context|prompt is too long|input.{0,30}too long|max.*context.*tokens/i
+    .test(message);
+}
+
 export function classifyError(message: string): FailureKind {
   const value = message.toLowerCase();
   if (/401|403|unauthor|authenticat|api key/.test(value)) return 'auth';

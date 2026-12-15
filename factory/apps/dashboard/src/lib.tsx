@@ -210,6 +210,17 @@ export function ctxBar(percent?: number): string {
   return '▓'.repeat(filled) + '░'.repeat(5 - filled);
 }
 
+/** Context-gauge thresholds (`.8` §2.3) — display mirror; the gates
+ * chain (`gates/service.ts`) owns enforcement. */
+export const CONTEXT_WARN_PERCENT = 70;
+export const CONTEXT_BLOCK_PERCENT = 90;
+
+/** Occupancy percent of the lane session gauge, when both readings exist. */
+export function gaugePercent(session?: LaneSession): number | undefined {
+  if (session?.contextTokens === undefined || !session.contextLimit) return undefined;
+  return Math.round((session.contextTokens / session.contextLimit) * 100);
+}
+
 /** One-line ctx gauge for the status strip / dispatch toggle, or
  * undefined when the lane session has no reading yet. Unknown limit ⇒
  * absolute tokens only, never a fabricated percent (§2.3). */

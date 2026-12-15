@@ -35,6 +35,7 @@ is covered elsewhere (say so in the rig header).
 | `verify-models-bulk.mjs` | Models Enable/Disable filtered (P1-11): filter-scoped counts, armed disable, filter-change disarm |
 | `verify-agents.mjs` | OpenCode agent selection: project default (crunch) on work executions, prompt-line per-run pin (plan), transcript agent label, Settings default/stage round-trip |
 | `verify-ui-polish.mjs` | UI polish tranches (TODO.factory.7 P1-1; lane ported in `.8` S4): badge tones, Preflight/Backups disclosures, Models filter height, compact transcript, plan starters + queued chips, `{{task.plan}}` warning, armed Load-built-in + caret insert, Activity pause-live, mobile queued chips fit |
+| `verify-wrapup.mjs` | Wrap up & hand off (`.8` S5): gauge ≥90% warns inline, synthetic handoff writes + commits `TODO2.md`, session ends, next turn lands Fresh on it |
 Deleted with Layout mode in `.8` S4: `verify-layout.mjs` (its
 persistence behavior has no successor — there is no layout state).
 

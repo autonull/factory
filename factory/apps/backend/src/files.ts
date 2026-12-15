@@ -1,4 +1,4 @@
-import { closeSync, fstatSync, openSync, readSync, statSync } from 'node:fs';
+import { closeSync, fstatSync, openSync, readdirSync, readSync, statSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
 
 /** Resolve a repo-relative path against the repo root (absolute passes through). */
@@ -9,6 +9,17 @@ export function resolveInRepo(repoPath: string, path: string): string {
 // Bounded file reads for operator/agent-controlled files (TODOs, logs):
 // reading a whole file that an agent may have grown to gigabytes would
 // OOM the factory from a routine prompt build or completion check.
+
+/** Repo-root `TODO<N>.md` sequence files present on disk (sorted). */
+export function listSequencePlanFiles(repoPath: string): string[] {
+  try {
+    return readdirSync(repoPath)
+      .filter((name) => /^TODO(?:\d+)?\.md$/.test(name) && isFile(resolve(repoPath, name)))
+      .toSorted();
+  } catch {
+    return [];
+  }
+}
 
 export function isFile(path: string): boolean {
   try {

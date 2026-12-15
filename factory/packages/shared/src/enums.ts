@@ -90,6 +90,6 @@ export const PROMPT_VARIABLES = [
   'task.path', 'task.plan', 'task.kind', 'task.content',
   'task.continuationCount', 'task.turnsThisRun', 'task.lastProgress', 'task.commits',
   'task.feedback', 'git.branch', 'git.status', 'git.recent', 'git.since',
-  'session.id', 'work.next', 'work.remaining',
+  'session.id', 'work.next', 'work.remaining', 'work.nextFile',
   'maintenance.name', 'maintenance.description', 'maintenance.prompt',
 ] as const;
