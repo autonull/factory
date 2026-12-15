@@ -3,7 +3,7 @@ import { EVENT_LEVELS, type EventRecord } from '@factory/shared';
 import { useRequest } from '../hooks';
 import { call } from '../realtime';
 import { useFactoryStore } from '../store';
-import { Badge, ErrorNote, errorMessage, formatTime } from '../lib';
+import { Badge, ErrorNote, errorMessage, formatTime, laneHref } from '../lib';
 import { formatPayload, fullPayload } from '../payload';
 function hashQuery(): URLSearchParams {
   const hash = window.location.hash;
@@ -19,8 +19,8 @@ const ActivityRow = memo(function ActivityRow({
   projectName?: string;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const laneHref = event.projectId && projectName
-    ? `#/projects/${encodeURIComponent(event.projectId)}${event.executionId ? `?execution=${encodeURIComponent(event.executionId)}` : ''}`
+  const lane = event.projectId && projectName
+    ? laneHref(event.projectId, event.executionId ?? undefined)
     : undefined;
   const full = fullPayload(event.payload);
   const short = formatPayload(event.payload);
@@ -29,13 +29,13 @@ const ActivityRow = memo(function ActivityRow({
   const expandable = short.endsWith('…');
   return (
     <tr
-      className={laneHref ? 'activity-row-clickable' : undefined}
-      title={laneHref ? `Open ${projectName} lane` : undefined}
-      onClick={laneHref ? (click) => {
+      className={lane ? 'activity-row-clickable' : undefined}
+      title={lane ? `Open ${projectName} lane` : undefined}
+      onClick={lane ? (click) => {
         const target = click.target as HTMLElement;
         if (target.closest('a, button')) return;
         if (!window.getSelection()?.isCollapsed) return;
-        window.location.hash = laneHref;
+        window.location.hash = lane;
       } : undefined}
     >
       <td className="small muted">{formatTime(event.ts)}</td>
@@ -43,8 +43,8 @@ const ActivityRow = memo(function ActivityRow({
       <td className="small">{event.type}</td>
       <td className="small">
         {event.projectId ? (
-          laneHref
-            ? <a href={laneHref} title={`Open ${projectName} lane`}>{projectName}</a>
+          lane
+            ? <a href={lane} title={`Open ${projectName} lane`}>{projectName}</a>
             : projectName ?? event.projectId
         ) : '—'}
       </td>

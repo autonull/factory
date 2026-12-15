@@ -54,6 +54,8 @@ export function modelForExecution(models: Model[], execution: Execution | null |
   return models.find((model) => model.id === execution?.modelId);
 }
 
+export { laneHref, parseProjectRoute } from './routes';
+
 export function statusTone(value: string) {
   if (['completed', 'finished', 'healthy', 'available', 'passed', 'connected'].includes(value)) {
     return 'ok';

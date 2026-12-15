@@ -3,7 +3,7 @@ import { ACTIVE_EXEC_STATUSES, ACTIVE_TASK_STATUSES, type Execution, type QuickP
 import { useAction, useRequest } from '../../hooks';
 import { call } from '../../realtime';
 import { useFactoryStore } from '../../store';
-import { Badge, ErrorNote, errorMessage, modelForExecution, MoveButtons, readJSON, taskLabel, writeLocal } from '../../lib';
+import { Badge, ErrorNote, errorMessage, laneHref, modelForExecution, MoveButtons, readJSON, taskLabel, writeLocal } from '../../lib';
 import { hasCapacityWait, hasSelectableModel } from '../../capacity';
 import { Interventions } from '../../components/Interventions';
 import { Settings } from '../Settings';
@@ -230,9 +230,7 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
         setSelectedExecutionId(id);
         // Keep the viewed execution in the URL (refresh/share/deep-link
         // safe) without firing hashchange — replaceState is silent.
-        const next = id
-          ? `#/projects/${projectId}?execution=${encodeURIComponent(id)}`
-          : `#/projects/${projectId}`;
+        const next = laneHref(projectId, id);
         window.history.replaceState({}, '', next);
       }}
       tasks={tasks}

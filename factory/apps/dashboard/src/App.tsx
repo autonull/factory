@@ -7,15 +7,7 @@ import { Overview } from './pages/Overview';
 import { ProjectPage } from './pages/lane/ProjectPage';
 import { ActivityPage } from './pages/Activity';
 import { ModelsPage } from './pages/models/ModelsPage';
-import { isBlockedState, isCyclingState, removeLocal } from './lib';
-
-function safeDecode(value: string): string {
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return value;
-  }
-}
+import { isBlockedState, isCyclingState, laneHref, parseProjectRoute, removeLocal } from './lib';
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { error?: Error }> {
   state: { error?: Error } = {};
@@ -86,10 +78,10 @@ export function App() {
 
   // Tab-bar title: a blocked lane must be visible without switching tabs.
   useEffect(() => {
-    const match = route.match(/^\/projects\/([^/?]+)/);
-    if (match?.[1]) {
+    const lane = parseProjectRoute(route);
+    if (lane) {
       const project = snapshot?.projects.find(
-        (candidate) => candidate.id === safeDecode(match[1]!),
+        (candidate) => candidate.id === lane.projectId,
       );
       const state = project?.state ?? '';
       const prefix = isBlockedState(state) ? '⚠ '
@@ -112,7 +104,7 @@ export function App() {
   const firstProjectId = snapshot?.projects[0]?.id;
   useEffect(() => {
     if (!route.startsWith('/prompts')) return;
-    window.location.hash = firstProjectId ? `#/projects/${firstProjectId}` : '#/';
+    window.location.hash = firstProjectId ? laneHref(firstProjectId) : '#/';
   }, [route, firstProjectId]);
 
   useEffect(() => {
@@ -125,7 +117,7 @@ export function App() {
       if (event.altKey && digit) {
         const projects = useFactoryStore.getState().snapshot?.projects ?? [];
         const target = projects[Number(digit) - 1];
-        if (target) { event.preventDefault(); window.location.hash = `#/projects/${target.id}`; }
+        if (target) { event.preventDefault(); window.location.hash = laneHref(target.id); }
         return;
       }
       const el = event.target as HTMLElement | null;
@@ -146,16 +138,16 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const path = route.split('?')[0] ?? route;
-  const projectMatch = route.match(/^\/projects\/([^/?]+)(?:\?execution=([^&]+))?$/);
+  const path = route.split('?')[0];
+  const lane = parseProjectRoute(route);
   let page: ReactNode;
   if (!snapshot) {
     page = <Loading />;
-  } else if (projectMatch?.[1]) {
+  } else if (lane) {
     page = (
       <ProjectPage
-        projectId={safeDecode(projectMatch[1])}
-        initialExecutionId={projectMatch[2] ? safeDecode(projectMatch[2]) : undefined}
+        projectId={lane.projectId}
+        initialExecutionId={lane.executionId}
       />
     );
   } else if (path === '/prompts') {

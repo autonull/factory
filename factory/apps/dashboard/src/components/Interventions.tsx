@@ -2,7 +2,7 @@ import type { Intervention, InterventionDecision } from '@factory/shared';
 import { useAction, useArmed } from '../hooks';
 import { call } from '../realtime';
 import { useFactoryStore } from '../store';
-import { ArmedButton, Badge, ErrorNote, formatTime, reasonLabel, taskLabel } from '../lib';
+import { ArmedButton, Badge, ErrorNote, formatTime, laneHref, reasonLabel, taskLabel } from '../lib';
 
 function detailLines(intervention: Intervention): string[] {
   const details = intervention.details ?? {};
@@ -77,7 +77,7 @@ export function Interventions({ items }: { items: Intervention[] }) {
                 </td>
                 <td className="small">
                   {project ? (
-                    <a href={`#/projects/${project.id}`} title={`Open ${project.name} lane`}>
+                    <a href={laneHref(project.id)} title={`Open ${project.name} lane`}>
                       {project.name}
                     </a>
                   ) : '—'}

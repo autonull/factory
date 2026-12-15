@@ -3,7 +3,7 @@ import { ACTIVE_EXEC_STATUSES, type Snapshot } from '@factory/shared';
 import { useAction } from '../hooks';
 import { call } from '../realtime';
 import { useFactoryStore } from '../store';
-import { ErrorNote, isBlockedState, stateDot } from '../lib';
+import { ErrorNote, isBlockedState, laneHref, parseProjectRoute, stateDot } from '../lib';
 
 export function Shell({
   snapshot,
@@ -20,6 +20,7 @@ export function Shell({
   const error = useFactoryStore((state) => state.error);
   const paused = snapshot?.system.paused;
   const path = route.split('?')[0];
+  const activeProjectId = parseProjectRoute(path)?.projectId;
   const projects = snapshot?.projects.length ?? 0;
   const active = snapshot?.executions.filter((execution) => ACTIVE_EXEC_STATUSES.includes(execution.status)).length ?? 0;
 
@@ -45,8 +46,8 @@ export function Shell({
             return (
               <a
                 key={project.id}
-                href={`#/projects/${project.id}`}
-                className={path === `/projects/${project.id}` ? 'active child' : 'child'}
+                href={laneHref(project.id)}
+                className={activeProjectId === project.id ? 'active child' : 'child'}
                 title={`${project.name} — ${project.state}${project.enabled ? '' : ' — lane off'}`}
               >
                 <span className={`dot ${dot}`} /> {project.name}

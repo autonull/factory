@@ -3,6 +3,7 @@ import type { Snapshot } from '@factory/shared';
 import { applySnapshot, callTimeoutMs } from '../apps/dashboard/src/realtime';
 import { useFactoryStore } from '../apps/dashboard/src/store';
 import { hasCapacityWait, hasSelectableModel } from '../apps/dashboard/src/capacity';
+import { laneHref, parseProjectRoute } from '../apps/dashboard/src/routes';
 import { formatPayload } from '../apps/dashboard/src/payload';
 
 function snapshot(seq: number): Snapshot {
@@ -93,6 +94,24 @@ describe('dashboard capacity mirror (hasCapacityWait)', () => {
     })]), now)).toBe(true);
     // A missing provider row cannot be selected against.
     expect(hasSelectableModel(snap([], [model()]), now)).toBe(false);
+  });
+});
+
+describe('lane routes', () => {
+  it('builds and parses lane hrefs, encoding ids', () => {
+    expect(laneHref('demo')).toBe('#/projects/demo');
+    expect(laneHref('demo', 'exec 1')).toBe('#/projects/demo?execution=exec%201');
+    expect(parseProjectRoute('/projects/demo')).toEqual({ projectId: 'demo', executionId: undefined });
+    expect(parseProjectRoute('/projects/demo?execution=exec%201'))
+      .toEqual({ projectId: 'demo', executionId: 'exec 1' });
+    expect(parseProjectRoute(laneHref('a/b').slice(1))).toEqual({ projectId: 'a/b', executionId: undefined });
+  });
+
+  it('rejects non-lane routes', () => {
+    expect(parseProjectRoute('/')).toBeUndefined();
+    expect(parseProjectRoute('/activity')).toBeUndefined();
+    expect(parseProjectRoute('/projects/')).toBeUndefined();
+    expect(parseProjectRoute('/projects/demo/extra')).toBeUndefined();
   });
 });
 

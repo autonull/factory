@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ACTIVE_EXEC_STATUSES, type BackupInfo, type Snapshot } from '@factory/shared';
 import { useAction, useNow, useRequest } from '../hooks';
 import { call } from '../realtime';
-import { Badge, ErrorNote, formatTime, modelForExecution, reasonLabel, stateDot, taskLabel } from '../lib';
+import { Badge, ErrorNote, formatTime, laneHref, modelForExecution, reasonLabel, stateDot, taskLabel } from '../lib';
 import { hasCapacityWait } from '../capacity';
 import { Interventions } from '../components/Interventions';
 
@@ -66,7 +66,7 @@ function ProjectRows({ snapshot, now }: { snapshot: Snapshot; now: number }) {
           : null;
         const waitingForSlot = capacityWait && project.state === 'preparing' && !elapsed;
         return (
-          <a className="panel lane-card" key={project.id} href={`#/projects/${project.id}`}>
+          <a className="panel lane-card" key={project.id} href={laneHref(project.id)}>
             <div className="spread">
               <h3>
                 <span className={`dot ${stateDot(project.state)}`} />{' '}
@@ -243,7 +243,7 @@ export function Overview({ snapshot }: { snapshot: Snapshot }) {
             }).then((ok) => {
               if (ok && newProjectId) {
                 setRepoPath('');
-                window.location.hash = `#/projects/${newProjectId}`;
+                window.location.hash = laneHref(newProjectId);
               }
             });
           }}
