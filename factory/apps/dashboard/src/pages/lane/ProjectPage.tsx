@@ -11,7 +11,7 @@ import { Settings } from '../Settings';
 import { Transcript } from './Transcript';
 import { PromptLine } from './PromptLine';
 import { TurnChips } from './TurnChips';
-import { CommitsPanel, SessionPanel, TabDetailsPanel, VerificationPanel, type GitStatus } from './panels';
+import { CommitsPanel, PanelSection, ProjectPanel, SessionPanel, VerificationPanel, type GitStatus } from './panels';
 
 /**
  * Transcript lane screen (`.8` §3): status strip, transcript
@@ -297,13 +297,15 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
         linkedId={initialExecutionId}
       />
 
-      <details className="panel lane-details checks-details">
+      <details className="panel lane-details consolidated-details">
         <summary>
           <span>
-            ✓ Checks — tests {verification?.status ?? 'none'} · ⎇ {commits.data?.length ?? 0} commit{(commits.data?.length ?? 0) === 1 ? '' : 's'}
+            Details — tests {verification?.status ?? 'none'} · {commits.data?.length ?? 0} commit{(commits.data?.length ?? 0) === 1 ? '' : 's'}
+            {project.meta.session?.currentSessionId ? <> · session {project.meta.session.currentSessionId.slice(0, 12)}…</> : null}
+            {gauge ? <> · {gauge}</> : null}
           </span>
         </summary>
-        <div className="split checks-split">
+        <PanelSection title="Checks">
           <CommitsPanel
             subject={git.data?.head.subject}
             error={commits.error}
@@ -318,31 +320,31 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
             onRunNow={() => control('project.verification.run', { force: true })}
             viewedTurnId={currentExecution?.turnId}
           />
-        </div>
-      </details>
-
-      <SessionPanel
-        project={project}
-        modelIdentifier={currentModel?.identifier}
-        agentLabel={selectedExecution?.agent ?? project.config.agent}
-        allowModelChangeInSession={snapshot.system.allowModelChangeInSession}
-      />
-
-      <TabDetailsPanel
-        project={project}
-        git={git.data}
-        gitError={git.error}
-        verification={verification}
-        done={done}
-        total={turns.length}
-        currentTurn={currentTurn}
-        modelIdentifier={currentModel?.identifier}
-        sessionId={project.meta.session?.currentSessionId}
-      />
-
-      <details className="settings-details">
-        <summary>⚙ Workflow settings — prompts, stages, limits</summary>
-        <Settings key={project.id} project={project} />
+        </PanelSection>
+        <PanelSection title="Session">
+          <SessionPanel
+            project={project}
+            modelIdentifier={currentModel?.identifier}
+            agentLabel={selectedExecution?.agent ?? project.config.agent}
+            allowModelChangeInSession={snapshot.system.allowModelChangeInSession}
+          />
+        </PanelSection>
+        <PanelSection title="Project">
+          <ProjectPanel
+            project={project}
+            git={git.data}
+            gitError={git.error}
+            verification={verification}
+            done={done}
+            total={turns.length}
+            currentTurn={currentTurn}
+            modelIdentifier={currentModel?.identifier}
+            sessionId={project.meta.session?.currentSessionId}
+          />
+        </PanelSection>
+        <PanelSection title="Run settings">
+          <Settings key={project.id} project={project} />
+        </PanelSection>
       </details>
 
       <div className="lane-bottom">

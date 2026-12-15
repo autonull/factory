@@ -1,10 +1,22 @@
 import { useState, type ReactNode } from 'react';
 import type { Execution, Project, Snapshot, Turn } from '@factory/shared';
-import { useAction } from '../../hooks';
+import { useAction, useArmed } from '../../hooks';
 import { call } from '../../realtime';
-import { Badge, CONTEXT_BLOCK_PERCENT, ErrorNote, formatTime, gaugePercent, gaugeText, StatusNote, turnLabel } from '../../lib';
+import { ArmedButton, Badge, CONTEXT_BLOCK_PERCENT, ErrorNote, formatTime, gaugePercent, gaugeText, StatusNote, turnLabel } from '../../lib';
 
 type Verification = NonNullable<Snapshot['latestVerificationByProject'][string]>;
+
+/** One titled section inside the lane's single Details disclosure
+ * (`.9` R4): every secondary surface renders through this wrapper
+ * instead of stacking its own `<details>`. */
+export function PanelSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="panel-section">
+      <h3>{title}</h3>
+      {children}
+    </section>
+  );
+}
 
 export function CommitsPanel({
   subject,
@@ -22,12 +34,8 @@ export function CommitsPanel({
   selectedCompleted: boolean;
 }) {
   return (
-    <details className="panel lane-details">
-      <summary>
-        <span>
-          ⎇ Commits{subject ? `: ${subject}` : ''}
-        </span>
-      </summary>
+    <div className="stack">
+      {subject ? <div className="muted small">Latest commit: {subject}</div> : null}
       <ErrorNote when={error}>{error}</ErrorNote>
       {runCommits?.length ? (
         <div className="row small">
@@ -55,7 +63,7 @@ export function CommitsPanel({
             </tbody>
           </table>
         ) : <div className="empty">No commits.</div>}
-    </details>
+    </div>
   );
 }
 
@@ -71,64 +79,49 @@ export function VerificationPanel({
   viewedTurnId?: string | null;
 }) {
   return (
-    <details className="panel lane-details">
-      <summary>
-        <span className="row">
-          ✓ Verification
-          {verification ? (
-            <>
-              <Badge value={verification.status} />
-              <span className="muted small">{formatTime(verification.endedAt ?? verification.startedAt)}</span>
-            </>
-          ) : <span className="muted small">no run yet</span>}
-        </span>
+    <div className="stack">
+      <div className="row">
+        <Badge value={verification?.status ?? 'none'} label={verification?.status ?? 'no run yet'} />
+        {verification ? (
+          <span className="muted small">
+            {verification.trigger} · {formatTime(verification.endedAt ?? verification.startedAt)}
+            {viewedTurnId && verification.turnId === viewedTurnId
+              ? ' · for the viewed turn'
+              : ' · latest for this project (may not match the latest turn)'}
+          </span>
+        ) : null}
         <button
           disabled={busy || verification?.status === 'running'}
           title={verification?.status === 'running'
             ? 'Verification is already running'
             : 'Force a fresh verification run now'}
-          onClick={(event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            onRunNow();
-          }}
+          onClick={onRunNow}
         >
-          Run now
+          Run verification now
         </button>
-      </summary>
+      </div>
       {verification ? (
-        <div className="stack">
-          <div className="row">
-            <Badge value={verification.status} />
-            <span className="muted small">
-              {verification.trigger} · {formatTime(verification.endedAt ?? verification.startedAt)}
-            </span>
-            {viewedTurnId && verification.turnId === viewedTurnId
-              ? <span className="muted small">for the viewed turn</span>
-              : <span className="muted small">latest for this project (may not match the latest turn)</span>}
-          </div>
-          {verification.summary?.suites.length ? (
-            <table>
-              <thead><tr><th>Suite</th><th>Status</th><th>Passed</th><th>Failed</th><th>Skipped</th><th>Time</th></tr></thead>
-              <tbody>
-                {verification.summary.suites.map((suite) => (
-                  <tr key={suite.name}>
-                    <td>{suite.name}</td>
-                    <td><Badge value={suite.status ?? (suite.failed > 0 ? 'failed' : 'passed')} /></td>
-                    <td>{suite.passed}</td>
-                    <td>{suite.failed}</td>
-                    <td>{suite.skipped}</td>
-                    <td>{Math.round(suite.durationMs / 1000)}s</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            <div className="muted small">{verification.summary?.note ?? 'No suites detected.'}</div>
-          )}
-        </div>
+        verification.summary?.suites.length ? (
+          <table>
+            <thead><tr><th>Suite</th><th>Status</th><th>Passed</th><th>Failed</th><th>Skipped</th><th>Time</th></tr></thead>
+            <tbody>
+              {verification.summary.suites.map((suite) => (
+                <tr key={suite.name}>
+                  <td>{suite.name}</td>
+                  <td><Badge value={suite.status ?? (suite.failed > 0 ? 'failed' : 'passed')} /></td>
+                  <td>{suite.passed}</td>
+                  <td>{suite.failed}</td>
+                  <td>{suite.skipped}</td>
+                  <td>{Math.round(suite.durationMs / 1000)}s</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <div className="muted small">{verification.summary?.note ?? 'No suites detected.'}</div>
+        )
       ) : <div className="empty">No verification has run.</div>}
-    </details>
+    </div>
   );
 }
 
@@ -173,7 +166,37 @@ export function ExecutionPicker({
   );
 }
 
-export function TabDetailsPanel({
+function UnregisterSection({ projectId }: { projectId: string }) {
+  const action = useAction();
+  const armed = useArmed();
+  return (
+    <div className="stack">
+      <h4>Unregister</h4>
+      <p className="muted small">
+        Remove this project. Turns, executions, and history are deleted.
+        The repository and its branches are not touched.
+      </p>
+      <ArmedButton
+        armed={armed}
+        busy={action.busy}
+        className="danger"
+        label="Unregister project"
+        confirmLabel="Confirm unregister"
+        title="Unregister this project from the factory"
+        confirmTitle="Click again to unregister this project (repo files are not touched)"
+        onConfirm={() => {
+          void action.run(() => call('project.delete', { id: projectId }))
+            .then((ok) => {
+              if (ok) window.location.hash = '#/';
+            });
+        }}
+      />
+      <ErrorNote when={action.error}>{action.error}</ErrorNote>
+    </div>
+  );
+}
+
+export function ProjectPanel({
   project,
   git,
   gitError,
@@ -210,21 +233,22 @@ export function TabDetailsPanel({
     ['Updated', formatTime(project.updatedAt)],
   ];
   return (
-    <details className="panel lane-details">
-      <summary>▤ Tab details</summary>
+    <div className="stack">
       {rows.filter((row): row is [string, ReactNode] => row !== null).map(([label, value]) => (
         <div className="kv" key={label}><span>{label}</span><span>{value}</span></div>
       ))}
-    </details>
+      <UnregisterSection projectId={project.id} />
+    </div>
   );
 }
 
 /**
- * Session disclosure (`.8` §3, S4): the lane thread's facts — current
- * session, branch list with switch (adopt either direction), model/
- * agent, context numbers, orphaned-session remedy, adopt-by-id,
- * and Wrap up & hand off (`.8` S5: agent turn below the red
- * threshold, factory-synthetic at ≥90%). Export rides a later slice.
+ * Session section (`.8` §3/S4 facts, `.9` R4 placement): the lane
+ * thread's facts — current session, branch list with switch
+ * (adopt either direction), model/agent, context numbers,
+ * orphaned-session remedy, adopt-by-id, and Wrap up & hand off
+ * (`.8` S5: agent turn below the red threshold, factory-synthetic
+ * at ≥90%). Export rides a later slice.
  */
 export function SessionPanel({
   project,
@@ -265,13 +289,7 @@ export function SessionPanel({
   };
   const short = (id: string) => (id.length > 12 ? `${id.slice(0, 12)}…` : id);
   return (
-    <details className="panel lane-details session-details">
-      <summary>
-        <span>
-          Session{current ? <> — <strong>{short(current)}</strong></> : ' — none yet'}
-          {gauge ? <span className="muted small"> · {gauge}</span> : null}
-        </span>
-      </summary>
+    <div className="stack">
       <div className="kv">
         <span>Current session</span>
         <span title={current ?? undefined}>{current ?? 'none — first dispatch starts Fresh'}</span>
@@ -391,6 +409,6 @@ export function SessionPanel({
         is writing to it (one writer per session).
       </p>
       <ErrorNote when={action.error}>{action.error}</ErrorNote>
-    </details>
+    </div>
   );
 }

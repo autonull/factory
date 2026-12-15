@@ -132,6 +132,16 @@ Load-built-in, Unregister, bulk-remove).
   Checks flat, Session, Project (ex-Tab details; Unregister
   moves to its end), Run settings (ex-Workflow). `panels.tsx`,
   `Settings.tsx`, `ProjectPage.tsx` assembly.
+  **Done 2026-12-15** — four stacked disclosures (incl.
+  details-in-details Checks) replaced by ONE Details disclosure
+  with a fact-carrying summary (tests · commits · session ·
+  ctx); all panels render through shared `PanelSection`;
+  Commits/Verification flattened (Run-now button into content);
+  Tab details → ProjectPanel ("Project") with UnregisterSection
+  relocated to its end (also fixes its stale "Tasks" copy);
+  Workflow settings → Run settings section. Rig ports: wrapup
+  + ui-polish open Details by summary text. Full G0: live
+  81/81, suite 167, toy 18, pilot 22.
 - **R5 — CSS cleanup + README.** Dead lane classes removed;
   README lane/dashboard wording follows shipped behavior only.
 
@@ -188,3 +198,16 @@ per slice with numbers (protocol `.7` §1).
   agents clicked summary "Agent", now "Options"), laneoff
   hint text without ⏻. tsc ×2 clean, build clean, rigs
   19/19 + 14/14 + 7/7 + 6/6. **Next: R4** disclosures.
+- 2026-12-15: **R4 landed.** `panels.tsx` rewritten around one
+  shared `PanelSection` wrapper: Commits/Verification flattened
+  (no nested details; Run-now in content), SessionPanel content
+  unchanged minus its own disclosure chrome, TabDetailsPanel →
+  ProjectPanel with UnregisterSection relocated from
+  `Settings.tsx` to the Project section end, `Settings` rendered
+  as the Run settings section. `ProjectPage` assembles ONE
+  Details disclosure whose summary carries live facts (tests ·
+  commits · session · ctx). PromptLine's "Session disclosure"
+  hint now says Details. Rig ports: wrapup + ui-polish open
+  Details via summary. Verified: tsc ×2 clean, build clean,
+  full live 81/81 exit 0, suite 167, toy 18, pilot 22.
+  **Next: R5** CSS/README cleanup.

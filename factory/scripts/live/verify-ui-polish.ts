@@ -125,7 +125,7 @@ await rig({ prefix: 'factory-ui-polish-', bin: 'toy' }, async ({ scratch, boot, 
   }
 
   // Settings: caret insert, then armed Load-built-in.
-  await page.getByText(/Workflow settings/).click();
+  await page.locator('summary', { hasText: 'Details' }).first().click();
   const workPrompt = page.getByPlaceholder('Empty = built-in prompt.').first();
   await workPrompt.click();
   await workPrompt.fill('Do X now');

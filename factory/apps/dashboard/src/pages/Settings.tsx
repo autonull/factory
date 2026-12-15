@@ -5,7 +5,7 @@ import {
 } from '@factory/shared';
 import { useAction, useArmed, useRequest } from '../hooks';
 import { call } from '../realtime';
-import { AgentOptions, ArmedButton, ErrorNote, StatusNote } from '../lib';
+import { AgentOptions, ErrorNote, StatusNote } from '../lib';
 import { PromptFields } from './PromptFields';
 
 type SettingsValues = {
@@ -54,34 +54,6 @@ function settingsKey(values: SettingsValues): string {
   ]);
 }
 
-function UnregisterSection({ projectId }: { projectId: string }) {
-  const action = useAction();
-  const armed = useArmed();
-  return (
-  <section className="panel">
-    <h2>Unregister</h2>
-    <p className="muted small">
-      Remove this project. Tasks, executions, and history are deleted.
-      The repository and its branches are not touched.
-    </p>
-    <ArmedButton
-      armed={armed}
-      busy={action.busy}
-      className="danger"
-      label="Unregister project"
-      confirmLabel="Confirm unregister"
-      title="Unregister this project from the factory"
-      confirmTitle="Click again to unregister this project (repo files are not touched)"
-      onConfirm={() => {
-        void action.run(() => call('project.delete', { id: projectId }))
-          .then((ok) => {
-            if (ok) window.location.hash = '#/';
-          });
-      }}
-    />
-  </section>
-  );
-}
 
 // Policy options single-source the shared enums: the label records
 // are keyed by the policy unions, so a new backend policy fails tsc
@@ -303,7 +275,6 @@ export function Settings({ project }: { project: Project }) {
         </div>
       </form>
 
-      <UnregisterSection projectId={project.id} />
     </div>
   );
 }

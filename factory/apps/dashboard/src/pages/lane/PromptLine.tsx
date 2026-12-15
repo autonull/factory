@@ -306,7 +306,7 @@ export function PromptLine({
         </div>
       ) : percent !== undefined && percent >= CONTEXT_WARN_PERCENT ? (
         <div className="muted small" role="status">
-          Context {percent}% — consider Wrap up &amp; hand off after this turn (Session disclosure below the transcript).
+          Context {percent}% — consider Wrap up &amp; hand off after this turn (in Details below the transcript).
         </div>
       ) : null}
 
