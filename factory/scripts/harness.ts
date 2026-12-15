@@ -9,10 +9,11 @@ import { createServer, request as httpRequest } from 'node:http';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
+import type { Snapshot } from '@factory/shared';
 
 import { killProcessGroup, pidAlive } from '../apps/backend/src/system/process';
 
-export { killProcessGroup, pidAlive };
+export { pidAlive };
 
 export const factoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -53,6 +54,12 @@ export function makeRepo(
   gitIn(repo, ['commit', '--quiet', '-m', identity.message]);
   return repo;
 }
+
+/** Snapshot accessors shared by the toy/pilot drivers. */
+export const projectOf = (snap: Snapshot, id: string) => snap.projects.find((p) => p.id === id);
+export const tasksOf = (snap: Snapshot, id: string) => snap.tasksByProject[id] ?? [];
+export const executionsOf = (snap: Snapshot, taskId: string) =>
+  snap.executions.filter((e) => e.taskId === taskId);
 
 /** Poll `read` until it returns a truthy value or the deadline passes. */
 export async function waitForPoll<T>(
@@ -163,7 +170,10 @@ export function spawnFactoryServer(
       ]);
       if (proc.exitCode === null) {
         signalGroup('SIGKILL');
-        await sleep(500);
+        await Promise.race([
+          new Promise((resolvePromise) => proc.once('exit', resolvePromise)),
+          sleep(5_000),
+        ]);
       }
     },
   };
@@ -171,11 +181,15 @@ export function spawnFactoryServer(
 
 function fetchRoot(port: number): Promise<{ status: number; body: string }> {
   return new Promise((resolvePromise, reject) => {
-    httpRequest({ host: '127.0.0.1', port, path: '/' }, (response) => {
+    const req = httpRequest({ host: '127.0.0.1', port, path: '/' }, (response) => {
       let body = '';
       response.on('data', (chunk) => { body += chunk; });
       response.on('end', () => resolvePromise({ status: response.statusCode ?? 0, body }));
-    }).on('error', reject).end();
+    });
+    req.on('error', reject);
+    // Per-request timeout: a hung fetch must not bypass the caller's deadline.
+    req.setTimeout(2_000, () => req.destroy(new Error('fetchRoot timed out')));
+    req.end();
   });
 }
 
@@ -200,7 +214,6 @@ export async function waitForServer(
 }
 
 export interface WsClient {
-  socket: WebSocket;
   call: <T>(method: string, params?: Record<string, unknown>) => Promise<T>;
   close: () => void;
 }
@@ -220,38 +233,55 @@ export async function connectWsClient(port: number, timeoutMs = 20_000): Promise
     socket.once('open', ready);
     socket.once('error', reject);
   });
-  const responses = new Map<string, WsResponse>();
   const waiters = new Map<string, (value: never) => void>();
+  let resolveHello: (() => void) | undefined;
   socket.on('message', (raw) => {
     const message = JSON.parse(raw.toString()) as WsResponse;
     if (message.kind === 'ping') {
       socket.send(JSON.stringify({ kind: 'pong', ts: message.ts }));
       return;
     }
+    if (message.kind === 'hello') {
+      resolveHello?.();
+      return;
+    }
     if (message.kind === 'response' && message.id) {
       const waiter = waiters.get(message.id);
-      if (waiter) waiter(message as never);
-      else responses.set(message.id, message);
+      if (waiter) {
+        waiters.delete(message.id);
+        waiter(message as never);
+      }
+      // A response with no waiter belongs to a timed-out call: drop it.
+      // (Ids are monotonic and waiters register before send, so no
+      // early-response cache is needed.)
     }
   });
   let sequence = 0;
   const call = async <T>(method: string, params: Record<string, unknown> = {}): Promise<T> => {
     const id = `r${sequence += 1}`;
-    const existing = responses.get(id);
-    const pending = existing
-      ? Promise.resolve(existing)
-      : new Promise<never>((ready) => waiters.set(id, ready));
+    const pending = new Promise<never>((ready) => waiters.set(id, ready));
     socket.send(JSON.stringify({ kind: 'request', id, method, params }));
     const response = await Promise.race([
       pending,
       new Promise<never>((_, reject) => {
-        setTimeout(() => reject(new Error(`${method}: no response within ${timeoutMs / 1000}s`)), timeoutMs).unref();
+        setTimeout(() => {
+          waiters.delete(id);
+          reject(new Error(`${method}: no response within ${timeoutMs / 1000}s`));
+        }, timeoutMs).unref();
       }),
     ]) as WsResponse;
     if (!response.ok) throw new Error(`${method}: ${response.error?.message ?? 'failed'}`);
     return response.result as T;
   };
+  // Wait for the server's hello reply instead of a fixed sleep: the
+  // server answers synchronously, and a blind 300ms races slow hosts.
+  const helloSeen = new Promise<void>((ready) => { resolveHello = ready; });
   socket.send(JSON.stringify({ kind: 'hello', lastSeq: 0 }));
-  await sleep(300);
-  return { socket, call, close: () => socket.close() };
+  await Promise.race([
+    helloSeen,
+    sleep(timeoutMs).then(() => {
+      throw new Error(`WS hello not answered within ${timeoutMs / 1000}s`);
+    }),
+  ]);
+  return { call, close: () => socket.close() };
 }

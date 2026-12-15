@@ -10,8 +10,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Project, Snapshot, Task } from '@factory/shared';
 import {
-  connectWsClient, createChecks, ensureDashboardBuilt, factoryRoot as root, freePort,
-  gitIn, makeRepo as scratchRepo, pidAlive as alive, scratchServerEnv, sleep, spawnFactoryServer, toyBinPath, waitForPoll, waitForServer,
+  connectWsClient, createChecks, ensureDashboardBuilt, executionsOf, factoryRoot as root, freePort,
+  gitIn, makeRepo as scratchRepo, pidAlive as alive, projectOf, scratchServerEnv, sleep, spawnFactoryServer, tasksOf, toyBinPath, waitForPoll, waitForServer,
   type ServerHandle, type WsClient,
 } from './harness';
 
@@ -32,8 +32,8 @@ const pilotConfig = (modelPreferences: string[]) => ({
 function commitsSince(repo: string): string[] {
   return git(repo, ['log', '--format=%s']).split('\n').filter((line) => line && line !== 'pilot: initial');
 }
-const port = await freePort();
 ensureDashboardBuilt(root);
+const port = await freePort();
 const serverEnv = scratchServerEnv(scratch, port, {
   OPENCODE_BIN: toyBin,
   FACTORY_MODEL_CONCURRENCY: '5',
@@ -68,11 +68,6 @@ async function waitFor<T>(
       JSON.stringify(last).slice(0, 600)}`);
   }
 }
-
-const projectOf = (snap: Snapshot, id: string) => snap.projects.find((p) => p.id === id);
-const tasksOf = (snap: Snapshot, id: string) => snap.tasksByProject[id] ?? [];
-const executionsOf = (snap: Snapshot, taskId: string) =>
-  snap.executions.filter((e) => e.taskId === taskId);
 
 let client: WsClient | null = null;
 try {
@@ -272,7 +267,6 @@ try {
     client!.close();
     client = null;
     await killServer('SIGKILL');
-    await sleep(500);
 
     await startServer();
     client = await connectWsClient(port);

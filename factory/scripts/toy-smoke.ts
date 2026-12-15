@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { Execution, Project, Snapshot, Task } from '@factory/shared';
 import {
   connectWsClient, createChecks, ensureDashboardBuilt, factoryRoot as root, freePort,
-  gitIn, makeRepo, scratchServerEnv, spawnFactoryServer, toyBinPath, waitForPoll, waitForServer,
+  gitIn, makeRepo, projectOf, scratchServerEnv, spawnFactoryServer, tasksOf, toyBinPath, waitForPoll, waitForServer,
 } from './harness';
 
 const keep = process.env.TOY_KEEP === '1';
@@ -17,9 +17,9 @@ const repo = makeRepo(scratch, 'repo', {
 }, { branch: 'factory', email: 'toy@factory.test', user: 'Factory Toy', message: 'toy: initial' });
 const git = (args: string[]) => gitIn(repo, args);
 
+ensureDashboardBuilt(root);
 const port = await freePort();
 const realModel = process.env.TOY_MODEL;
-ensureDashboardBuilt(root);
 const env = scratchServerEnv(scratch, port, {
   OPENCODE_BIN: realModel ? (process.env.TOY_OPENCODE_BIN ?? 'opencode') : toyBin,
   FACTORY_MODELS: realModel ?? 'toy/toy-model',
@@ -70,26 +70,26 @@ try {
   try {
     snapshot = await waitForPoll('toy tasks to complete', async () => {
       const current = await call<Snapshot>('snapshot.get');
-      const tasks = current.tasksByProject[project.id] ?? [];
+      const tasks = tasksOf(current, project.id);
       if (polls++ % 10 === 0) {
         console.log('poll:', JSON.stringify({
-          state: current.projects.find((p) => p.id === project.id)?.state,
+          state: projectOf(current, project.id)?.state,
           tasks: tasks.map((t) => `${t.kind}:${t.status}`),
           executions: (current.executions ?? []).map((e) => `${e.status}:${e.error ?? ''}`),
           interventions: current.interventions.map((item) => item.reason),
         }));
       }
       const done = tasks.length >= 2 && tasks.every((task) => task.status === 'completed');
-      const finished = current.projects.find((p) => p.id === project.id)?.state === 'finished';
+      const finished = projectOf(current, project.id)?.state === 'finished';
       return done && finished ? current : null;
     }, { timeoutMs, intervalMs: 500 });
   } catch { /* timeout: fetch once more so the checks report what finished */ 
     snapshot = await call<Snapshot>('snapshot.get');
   }
-  const tasks = snapshot?.tasksByProject[project.id] ?? [];
+  const tasks = snapshot ? tasksOf(snapshot, project.id) : [];
   check('TODO task completed', tasks.some((t) => t.kind === 'todo' && t.status === 'completed'));
   check('prompt job task completed', tasks.some((t) => t.kind === 'maintenance' && t.status === 'completed'));
-  check('project finished', snapshot?.projects.find((p) => p.id === project.id)?.state === 'finished');
+  check('project finished', Boolean(snapshot && projectOf(snapshot, project.id)?.state === 'finished'));
   check('executions completed', (snapshot?.executions.length ?? 0) >= 2
     && snapshot!.executions.every((e) => ['completed'].includes(e.status)),
   `${snapshot?.executions.length ?? 0} executions`);
@@ -132,7 +132,7 @@ try {
     try {
       await waitForPoll('quick prompt to complete', async () => {
         const current = await call<Snapshot>('snapshot.get');
-        quickTask = (current.tasksByProject[project.id] ?? []).find((task) => task.id === created[0]?.id);
+        quickTask = tasksOf(current, project.id).find((task) => task.id === created[0]?.id);
         quickExecutionId = current.executions.find((e) => e.taskId === created[0]?.id)?.id;
         return quickTask?.status === 'completed' ? quickTask : null;
       }, { timeoutMs, intervalMs: 500 });
