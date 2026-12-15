@@ -7,6 +7,7 @@ import { Overview } from './pages/Overview';
 import { ProjectPage } from './pages/lane/ProjectPage';
 import { ActivityPage } from './pages/Activity';
 import { ModelsPage } from './pages/models/ModelsPage';
+import { removeLocal } from './lib';
 
 function safeDecode(value: string): string {
   try {
@@ -185,7 +186,7 @@ export function App() {
           <button
             type="button"
             onClick={() => {
-              try { localStorage.removeItem('factory.token'); } catch { /* ignore */ }
+              removeLocal('factory.token');
               window.location.reload();
             }}
           >

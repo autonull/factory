@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Execution, Project, Snapshot, Task } from '@factory/shared';
 import { Badge, ErrorNote, formatTime, statusTone, taskLabel } from '../../lib';
 
@@ -201,33 +202,27 @@ export function TabDetailsPanel({
   modelIdentifier?: string;
   sessionId?: string | null;
 }) {
+  const rows: Array<[string, ReactNode] | null> = [
+    ['Progress', `${done}/${total} tasks done`],
+    ['Now', currentTask ? taskLabel(currentTask) : '—'],
+    ['Model', modelIdentifier ?? '—'],
+    sessionId ? ['OpenCode session', <span title="Continue this exact session in a terminal tab">{sessionId}</span>] : null,
+    ['Branch', <span title={git?.dirtyFiles.join('\n') || undefined}>{git ? `${git.branch ?? '(detached)'} · ${git.dirty ? `${git.dirtyFiles.length} dirty files` : 'clean'}` : '—'}</span>],
+    gitError ? ['Git status error', <span className="error">{gitError}</span>] : null,
+    ['Last commit', git?.head.shortSha ? `${git.head.shortSha} ${git.head.subject ?? ''}` : '—'],
+    ['Tests', verification ? `${verification.status} · ${formatTime(verification.endedAt ?? verification.startedAt)}` : 'no run yet'],
+    project.lastError ? ['Last error', <span className="error">{project.lastError}</span>] : null,
+    ['Language', `${project.language ?? 'unknown'} · ${project.packageManager ?? 'no pkg mgr'}`],
+    ['Repository', <span title={project.repoPath}>{project.repoPath}</span>],
+    ['Created', formatTime(project.createdAt)],
+    ['Updated', formatTime(project.updatedAt)],
+  ];
   return (
     <details className="panel lane-details">
       <summary>▤ Tab details</summary>
-      <div className="kv"><span>Progress</span><span>{done}/{total} tasks done</span></div>
-      <div className="kv"><span>Now</span><span>{currentTask ? taskLabel(currentTask) : '—'}</span></div>
-      <div className="kv"><span>Model</span><span>{modelIdentifier ?? '—'}</span></div>
-      {sessionId ? (
-        <div className="kv"><span>OpenCode session</span><span title="Continue this exact session in a terminal tab">{sessionId}</span></div>
-      ) : null}
-      <div className="kv">
-        <span>Branch</span>
-        <span title={git?.dirtyFiles.join('\n') || undefined}>{git ? `${git.branch ?? '(detached)'} · ${git.dirty ? `${git.dirtyFiles.length} dirty files` : 'clean'}` : '—'}</span>
-      </div>
-      {gitError ? <div className="kv"><span>Git status error</span><span className="error">{gitError}</span></div> : null}
-      <div className="kv">
-        <span>Last commit</span>
-        <span>{git?.head.shortSha ? `${git.head.shortSha} ${git.head.subject ?? ''}` : '—'}</span>
-      </div>
-      <div className="kv">
-        <span>Tests</span>
-        <span>{verification ? `${verification.status} · ${formatTime(verification.endedAt ?? verification.startedAt)}` : 'no run yet'}</span>
-      </div>
-      {project.lastError ? <div className="kv"><span>Last error</span><span className="error">{project.lastError}</span></div> : null}
-      <div className="kv"><span>Language</span><span>{project.language ?? 'unknown'} · {project.packageManager ?? 'no pkg mgr'}</span></div>
-      <div className="kv"><span>Repository</span><span title={project.repoPath}>{project.repoPath}</span></div>
-      <div className="kv"><span>Created</span><span>{formatTime(project.createdAt)}</span></div>
-      <div className="kv"><span>Updated</span><span>{formatTime(project.updatedAt)}</span></div>
+      {rows.filter((row): row is [string, ReactNode] => row !== null).map(([label, value]) => (
+        <div className="kv" key={label}><span>{label}</span><span>{value}</span></div>
+      ))}
     </details>
   );
 }

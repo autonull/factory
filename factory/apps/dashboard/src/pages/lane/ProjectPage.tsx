@@ -3,7 +3,7 @@ import { ACTIVE_EXEC_STATUSES, ACTIVE_TASK_STATUSES, type Execution, type QuickP
 import { useAction, useRequest } from '../../hooks';
 import { call } from '../../realtime';
 import { useFactoryStore } from '../../store';
-import { Badge, ErrorNote, errorMessage, modelForExecution, statusTone, taskLabel } from '../../lib';
+import { Badge, ErrorNote, errorMessage, modelForExecution, readJSON, statusTone, taskLabel, writeLocal } from '../../lib';
 import { hasCapacityWait } from '../../capacity';
 import { Interventions } from '../../components/Interventions';
 import { Settings } from '../Settings';
@@ -26,16 +26,11 @@ const LANE_PANEL_LABELS: Record<LanePanelId, string> = {
 };
 
 function loadLaneOrder(): LanePanelId[] {
-  try {
-    const raw = localStorage.getItem('factory-lane-order');
-    if (raw) {
-      const parsed = JSON.parse(raw) as unknown;
-      if (Array.isArray(parsed)) {
-        const valid = parsed.filter((id): id is LanePanelId => LANE_PANEL_IDS.includes(id as LanePanelId));
-        return [...valid, ...LANE_PANEL_IDS.filter((id) => !valid.includes(id))];
-      }
-    }
-  } catch { /* storage unavailable (private mode) — use default order */ }
+  const parsed = readJSON<unknown>('factory-lane-order');
+  if (Array.isArray(parsed)) {
+    const valid = parsed.filter((id): id is LanePanelId => LANE_PANEL_IDS.includes(id as LanePanelId));
+    return [...valid, ...LANE_PANEL_IDS.filter((id) => !valid.includes(id))];
+  }
   return [...LANE_PANEL_IDS];
 }
 
@@ -51,7 +46,7 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
   const [layoutMode, setLayoutMode] = useState(false);
   const [dragPanel, setDragPanel] = useState<LanePanelId>();
   useEffect(() => {
-    try { localStorage.setItem('factory-lane-order', JSON.stringify(panelOrder)); } catch { /* ignore */ }
+    writeLocal('factory-lane-order', JSON.stringify(panelOrder));
   }, [panelOrder]);
   const movePanel = (id: LanePanelId, dir: -1 | 1) => {
     setPanelOrder((current) => {

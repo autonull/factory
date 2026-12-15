@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Model } from '@factory/shared';
 import { useAction, useArmed } from '../../hooks';
 import { call } from '../../realtime';
-import { ArmedButton, Badge, ErrorNote, StatusNote, formatTime } from '../../lib';
+import { ArmedButton, Badge, ErrorNote, StatusNote, blurInt, formatTime } from '../../lib';
 
 export function ModelRow({ model, index, ids }: {
   model: Model;
@@ -47,19 +47,11 @@ export function ModelRow({ model, index, ids }: {
           min={0}
           defaultValue={model.priority}
           title="Selection priority (lower runs first); saved on blur. Clearing the field reverts instead of sending 0."
-          onBlur={(event) => {
-            const raw = event.target.value.trim();
-            const priority = Number(raw);
-            if (raw === '' || !Number.isInteger(priority) || priority < 0) {
-              event.target.value = String(model.priority);
-              return;
-            }
-            if (priority !== model.priority) {
-              setSaved(false);
-              void action.run(() => call('model.update', { id: model.id, priority }))
-                .then((ok) => { if (ok) setSaved(true); });
-            }
-          }}
+          onBlur={blurInt(model.priority, 0, (priority) => {
+            setSaved(false);
+            void action.run(() => call('model.update', { id: model.id, priority }))
+              .then((ok) => { if (ok) setSaved(true); });
+          })}
         />
         <ErrorNote when={action.error}>{action.error}</ErrorNote>
         <StatusNote when={saved && !action.error}>Saved.</StatusNote>

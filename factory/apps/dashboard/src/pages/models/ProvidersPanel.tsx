@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { PROVIDER_TYPES, type Model, type Provider } from '@factory/shared';
 import { useAction, useArmed } from '../../hooks';
 import { call } from '../../realtime';
-import { ArmedButton, Badge, ErrorNote, StatusNote } from '../../lib';
+import { ArmedButton, Badge, ErrorNote, StatusNote, blurInt, blurText } from '../../lib';
 
 export function ProvidersPanel({
   providers,
@@ -74,14 +74,7 @@ export function ProvidersPanel({
                       key={provider.name}
                       defaultValue={provider.name}
                       title="Saved when the field loses focus"
-                      onBlur={(event) => {
-                        const name = event.target.value.trim();
-                        if (!name) {
-                          event.target.value = provider.name;
-                          return;
-                        }
-                        if (name !== provider.name) update(provider.id, { name });
-                      }}
+                      onBlur={blurText(provider.name, (name) => update(provider.id, { name }))}
                     />
                   </td>
                   <td className="small muted">{provider.connection}</td>
@@ -102,17 +95,7 @@ export function ProvidersPanel({
                       min={1}
                       title="Saved when the field loses focus"
                       defaultValue={provider.maxConcurrency}
-                      onBlur={(event) => {
-                        const raw = event.target.value.trim();
-                        const maxConcurrency = Number(raw);
-                        if (raw === '' || !Number.isInteger(maxConcurrency) || maxConcurrency < 1) {
-                          event.target.value = String(provider.maxConcurrency);
-                          return;
-                        }
-                        if (maxConcurrency !== provider.maxConcurrency) {
-                          update(provider.id, { maxConcurrency });
-                        }
-                      }}
+                      onBlur={blurInt(provider.maxConcurrency, 1, (maxConcurrency) => update(provider.id, { maxConcurrency }))}
                     />
                   </td>
                   <td><Badge value={provider.health} /></td>

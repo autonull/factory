@@ -12,6 +12,42 @@ export function formatTime(value: Date | string | number | null | undefined) {
   return date.toISOString().replace('T', ' ').slice(0, 19);
 }
 
+/** localStorage read (null when unavailable — storage throws in private mode). */
+export function readLocal(key: string): string | null {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+export function writeLocal(key: string, value: string) {
+  try { localStorage.setItem(key, value); } catch { /* storage unavailable: does not persist */ }
+}
+export function removeLocal(key: string) {
+  try { localStorage.removeItem(key); } catch { /* storage unavailable */ }
+}
+export function readJSON<T>(key: string): T | null {
+  try { return JSON.parse(readLocal(key) ?? 'null') as T | null; } catch { return null; }
+}
+/** onBlur for numeric fields: revert empty/invalid/below-min to current, else save when changed. */
+export function blurInt(current: number, min: number, save: (value: number) => void) {
+  return (event: { target: { value: string } }) => {
+    const raw = event.target.value.trim();
+    const value = Number(raw);
+    if (raw === '' || !Number.isInteger(value) || value < min) {
+      event.target.value = String(current);
+      return;
+    }
+    if (value !== current) save(value);
+  };
+}
+/** onBlur for text fields: revert empty to current, else save the trimmed value when changed. */
+export function blurText(current: string, save: (value: string) => void) {
+  return (event: { target: { value: string } }) => {
+    const value = event.target.value.trim();
+    if (!value) {
+      event.target.value = current;
+      return;
+    }
+    if (value !== current) save(value);
+  };
+}
 export function formatDurationMs(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000));
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;

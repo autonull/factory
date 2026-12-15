@@ -1,5 +1,6 @@
 import type { Snapshot, WsClientMessage, WsServerMessage } from '@factory/shared';
 import { useFactoryStore } from './store';
+import { readLocal, writeLocal } from './lib';
 
 interface Pending {
   resolve: (value: unknown) => void;
@@ -71,17 +72,13 @@ function scheduleSnapshot() {
 function authToken(): string {
   const query = new URLSearchParams(location.search).get('token');
   if (query) {
-    try { localStorage.setItem('factory.token', query); } catch { /* private mode */ }
+    writeLocal('factory.token', query);
     // Don't leave the credential in the address bar / browser history.
     const url = new URL(location.href);
     url.searchParams.delete('token');
     window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
   }
-  try {
-    return query ?? localStorage.getItem('factory.token') ?? '';
-  } catch {
-    return query ?? '';
-  }
+  return query ?? readLocal('factory.token') ?? '';
 }
 
 let lastInboundAt = 0;

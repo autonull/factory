@@ -3,7 +3,7 @@ import type { AgentInfo, MaintenanceJob, Project, QuickPrompt } from '@factory/s
 import { useAction, useRequest } from '../../hooks';
 import { call } from '../../realtime';
 import { useFactoryStore } from '../../store';
-import { AgentOptions, ErrorNote, StatusNote } from '../../lib';
+import { AgentOptions, ErrorNote, StatusNote, readJSON, removeLocal, writeLocal } from '../../lib';
 
 export function Composer({
   project,
@@ -34,22 +34,16 @@ export function Composer({
   // lanes) and persisted locally so a lane switch — including the
   // Alt+1-9 peek — cannot destroy a long pasted prompt.
   const draftKey = `composer:${project.id}`;
-  const [draft] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem(draftKey) ?? 'null') as {
-        mode?: 'plan' | 'job' | 'custom';
-        planPath?: string;
-        jobId?: string;
-        promptText?: string;
-        runPlan?: string;
-        repeat?: number;
-        requireCommit?: boolean;
-        agent?: string;
-      } | null;
-    } catch {
-      return null;
-    }
-  });
+  const [draft] = useState(() => readJSON<{
+    mode?: 'plan' | 'job' | 'custom';
+    planPath?: string;
+    jobId?: string;
+    promptText?: string;
+    runPlan?: string;
+    repeat?: number;
+    requireCommit?: boolean;
+    agent?: string;
+  }>(draftKey));
   const [mode, setMode] = useState<'plan' | 'job' | 'custom'>(draft?.mode ?? 'plan');
   const [planPath, setPlanPath] = useState(draft?.planPath ?? (planCandidates[0] ?? 'TODO.md'));
   const [jobId, setJobId] = useState(draft?.jobId ?? '');
@@ -65,11 +59,9 @@ export function Composer({
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      try {
-        localStorage.setItem(draftKey, JSON.stringify({
-          mode, planPath, jobId, promptText, runPlan, repeat, requireCommit, agent: agentText,
-        }));
-      } catch { /* storage unavailable: draft just does not persist */ }
+      writeLocal(draftKey, JSON.stringify({
+        mode, planPath, jobId, promptText, runPlan, repeat, requireCommit, agent: agentText,
+      }));
     }, 300);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -159,7 +151,7 @@ export function Composer({
       setNotice(`Queued ${label}${repeat > 1 ? ` ×${repeat}` : ''} — runs after whatever is already queued.${startHint}`);
       setPromptText('');
       promptTouched.current = false;
-      try { localStorage.removeItem(draftKey); } catch { /* ignore */ }
+      removeLocal(draftKey);
     });
   };
 
