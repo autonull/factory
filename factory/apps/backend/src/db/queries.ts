@@ -7,14 +7,17 @@ import { env } from '../config';
 import { AppError } from '../errors';
 import * as t from './schema';
 
+function requireRow<T>(row: T | undefined, label: string): T {
+  if (!row) throw new AppError(404, `${label} not found`, 'not_found');
+  return row;
+}
+
 export function loadProject(id: string): Project | undefined {
   return db.select().from(t.projects).where(eq(t.projects.id, id)).get() as Project | undefined;
 }
 
 export function requireProject(id: string): Project {
-  const project = loadProject(id);
-  if (!project) throw new AppError(404, 'project not found', 'not_found');
-  return project;
+  return requireRow(loadProject(id), 'project');
 }
 
 export function loadTask(id: string | null | undefined): Task | undefined {
@@ -23,9 +26,7 @@ export function loadTask(id: string | null | undefined): Task | undefined {
 }
 
 export function requireTask(id: string): Task {
-  const task = loadTask(id);
-  if (!task) throw new AppError(404, 'task not found', 'not_found');
-  return task;
+  return requireRow(loadTask(id), 'task');
 }
 
 export function loadExecution(id: string | null | undefined): Execution | undefined {
@@ -38,9 +39,7 @@ export function loadModel(id: string) {
 }
 
 export function requireModel(id: string) {
-  const model = loadModel(id);
-  if (!model) throw new AppError(404, 'model not found', 'not_found');
-  return model;
+  return requireRow(loadModel(id), 'model');
 }
 
 export function loadProvider(id: string) {
@@ -48,9 +47,7 @@ export function loadProvider(id: string) {
 }
 
 export function requireProvider(id: string) {
-  const provider = loadProvider(id);
-  if (!provider) throw new AppError(404, 'provider not found', 'not_found');
-  return provider;
+  return requireRow(loadProvider(id), 'provider');
 }
 
 function loadVerificationRun(id: string) {
@@ -58,9 +55,7 @@ function loadVerificationRun(id: string) {
 }
 
 export function requireVerificationRun(id: string) {
-  const run = loadVerificationRun(id);
-  if (!run) throw new AppError(404, 'verification run not found', 'not_found');
-  return run;
+  return requireRow(loadVerificationRun(id), 'verification run');
 }
 
 /** Clamp a client-supplied list limit to [1, max] (fallback when absent/NaN). */
@@ -87,9 +82,7 @@ export function loadMaintenanceJob(id: string) {
 }
 
 export function requireMaintenanceJob(id: string) {
-  const job = loadMaintenanceJob(id);
-  if (!job) throw new AppError(404, 'maintenance job not found', 'not_found');
-  return job;
+  return requireRow(loadMaintenanceJob(id), 'maintenance job');
 }
 
 export function findActiveExecution(projectId: string): Execution | undefined {
@@ -112,6 +105,18 @@ export function latestContinueExecution(projectId: string, taskId?: string | nul
     .get() as Execution | undefined;
 }
 
+export function requireExecution(id: string): Execution {
+  return requireRow(loadExecution(id), 'execution');
+}
+
+export function loadIntervention(id: string) {
+  return db.select().from(t.interventions).where(eq(t.interventions.id, id)).get();
+}
+
+export function requireIntervention(id: string) {
+  return requireRow(loadIntervention(id), 'intervention');
+}
+
 /** Provider row for `name` (first by that name), creating a default custom provider when absent. */
 export function ensureProviderByName(name: string) {
   const existing = db.select().from(t.providers).where(eq(t.providers.name, name)).get();
@@ -127,24 +132,13 @@ export function ensureProviderByName(name: string) {
   }).run();
   return loadProvider(id);
 }
-export function requireExecution(id: string): Execution {
-  const execution = loadExecution(id);
-  if (!execution) throw new AppError(404, 'execution not found', 'not_found');
-  return execution;
-}
-export function loadIntervention(id: string) {
-  return db.select().from(t.interventions).where(eq(t.interventions.id, id)).get();
-}
-export function requireIntervention(id: string) {
-  const intervention = loadIntervention(id);
-  if (!intervention) throw new AppError(404, 'intervention not found', 'not_found');
-  return intervention;
-}
+
 /** Settings KV read: the JSON value stored for `key`, if any. */
 export function getSetting<T>(key: string): T | undefined {
   const row = db.select().from(t.settings).where(eq(t.settings.key, key)).get();
   return row?.value as T | undefined;
 }
+
 /** Settings KV write (upsert). */
 export function setSetting(key: string, value: unknown) {
   db.insert(t.settings).values({ key, value })
@@ -154,6 +148,7 @@ export function setSetting(key: string, value: unknown) {
     })
     .run();
 }
+
 /**
  * Reset a blocked/failed task to pending for a fresh loop: counters that
  * blocked it cleared, stale review/error meta dropped (retry + resolve).
@@ -170,6 +165,7 @@ export function resetTaskForRetry(task: Task) {
     updatedAt: new Date(),
   }).where(eq(t.tasks.id, task.id)).run();
 }
+
 export function patchTaskMeta(taskId: string, patch: Partial<TaskMeta>) {
   const task = loadTask(taskId);
   if (!task) return;

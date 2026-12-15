@@ -131,7 +131,7 @@ export function insertQueuedTask(
   },
 ): Task {
   const id = ulid();
-  tx.insert(t.tasks).values({
+  return tx.insert(t.tasks).values({
     id,
     projectId: values.projectId,
     kind: values.kind,
@@ -140,8 +140,7 @@ export function insertQueuedTask(
     status: 'pending',
     ...(values.maintenanceJobId !== undefined ? { maintenanceJobId: values.maintenanceJobId } : {}),
     ...(values.meta !== undefined ? { meta: values.meta } : {}),
-  }).run();
-  return tx.select().from(t.tasks).where(eq(t.tasks.id, id)).get() as Task;
+  }).returning().all()[0] as Task;
 }
 
 export function createTask(projectId: string, value: unknown) {
@@ -211,7 +210,7 @@ export function createTasks(projectId: string, value: unknown) {
     .all()
     .map((row) => row.path));
   let max = maxQueuePosition(projectId);
-  const created: string[] = [];
+  const created: Task[] = [];
   const skipped: Array<{ path: string; reason: string }> = [];
   for (const path of input.paths) {
     if (activePaths.has(path)) {
@@ -225,13 +224,10 @@ export function createTasks(projectId: string, value: unknown) {
       kind: 'todo',
       path,
       queuePosition: max,
-    }).id);
+    }));
   }
   wakeAfterProjectChange(projectId);
-  return {
-    created: created.map((id) => requireTask(id)),
-    skipped,
-  };
+  return { created, skipped };
 }
 
 export function deleteTask(id: string) {
