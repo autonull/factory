@@ -338,7 +338,7 @@ export async function probeProviders(): Promise<{
   for (const provider of db.select().from(t.providers).all()) {
     const health = healthy.has(provider.name) ? 'healthy' : 'unknown';
     if (health !== provider.health) {
-      db.update(t.providers).set({ health }).where(eq(t.providers.id, provider.id)).run();
+      db.update(t.providers).set({ health, updatedAt: new Date() }).where(eq(t.providers.id, provider.id)).run();
       updated += 1;
     }
   }

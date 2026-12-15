@@ -6,7 +6,7 @@ import type {
 import { db } from '../db/client';
 import * as t from '../db/schema';
 import { env } from '../config';
-import { findActiveExecution, loadProject, patchTaskMeta, requireProject } from '../db/queries';
+import { findActiveExecution, loadProject, patchProject, patchTaskMeta, requireProject } from '../db/queries';
 import { AppError, errorMessage } from '../errors';
 import { eventLog } from '../events/log';
 import { headSha } from '../git/ops';
@@ -105,10 +105,7 @@ function finish(
 }
 
 function setCurrentVerificationRun(projectId: string, runId: string) {
-  db.update(t.projects)
-    .set({ currentVerificationRunId: runId, updatedAt: new Date() })
-    .where(eq(t.projects.id, projectId))
-    .run();
+  patchProject(projectId, { currentVerificationRunId: runId });
 }
 
 export function beginVerification(

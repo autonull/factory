@@ -4,6 +4,7 @@ import { ACTIVE_EXEC_STATUSES, ACTIVE_TASK_STATUSES } from '@factory/shared';
 import { eq, inArray, sql } from 'drizzle-orm';
 import { env } from '../config';
 import { db, sqlite } from '../db/client';
+import { patchProject, patchTask } from '../db/queries';
 import * as t from '../db/schema';
 import { flushAllOutput } from '../events/coalesce';
 import { executions } from '../executions/service';
@@ -101,12 +102,11 @@ export function recover(): { crashed: number } {
     const message = outcome === 'survived'
       ? 'previous agent process is still running after restart; lane blocked so it cannot share the worktree with a new execution'
       : 'recorded agent pid no longer looks like an agent process (pid may have been reused); lane blocked for a human decision';
-    db.update(t.projects).set({
+    patchProject(projectId, {
       state: 'blocked',
       currentExecutionId: null,
       lastError: message,
-      updatedAt: new Date(),
-    }).where(eq(t.projects.id, projectId)).run();
+    });
     const execution = running.find((candidate) => candidate.projectId === projectId);
     insertIntervention({
       projectId,
@@ -142,10 +142,9 @@ export function recover(): { crashed: number } {
   const tasks = db.select().from(t.tasks).all();
   for (const task of tasks) {
     if (task.meta.review?.outcome === 'pending') {
-      db.update(t.tasks).set({
+      patchTask(task.id, {
         meta: { ...task.meta, review: { ...task.meta.review, outcome: 'error' } },
-        updatedAt: new Date(),
-      }).where(eq(t.tasks.id, task.id)).run();
+      });
     }
   }
 

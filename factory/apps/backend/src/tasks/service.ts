@@ -3,7 +3,7 @@ import { ulid } from 'ulid';
 import { z } from 'zod';
 import { ACTIVE_EXEC_STATUSES, ACTIVE_TASK_STATUSES, TASK_STATUSES, TERMINAL_TASK_STATUSES, type Task } from '@factory/shared';
 import { db } from '../db/client';
-import { loadProject, requireProject, requireTask, resetProjectToIdle, resetTaskForRetry } from '../db/queries';
+import { loadProject, patchProject, patchTask, requireProject, requireTask, resetProjectToIdle, resetTaskForRetry } from '../db/queries';
 import * as t from '../db/schema';
 import { AppError } from '../errors';
 import { kick } from '../runtime';
@@ -65,18 +65,17 @@ function dismissTaskInterventions(taskId: string) {
 function clearProjectCurrent(task: Task) {
   const project = loadProject(task.projectId);
   if (project?.currentTaskId === task.id) {
-    db.update(t.projects).set({
+    patchProject(project.id, {
       ...(project.state === 'blocked' ? { state: 'idle' as const } : {}),
       currentTaskId: null,
       currentExecutionId: null,
-      updatedAt: new Date(),
-    }).where(eq(t.projects.id, project.id)).run();
+    });
   }
 }
 
 function wakeAfterProjectChange(projectId: string) {
   if (loadProject(projectId)?.state === 'finished') {
-    db.update(t.projects).set({ state: 'idle' }).where(eq(t.projects.id, projectId)).run();
+    patchProject(projectId, { state: 'idle' });
   }
   kick();
 }
@@ -247,11 +246,10 @@ export function deleteTask(id: string) {
 export function updateTask(id: string, value: unknown) {
   const input = parse(patchTaskSchema, value);
   const task = requireTask(id);
-  db.update(t.tasks).set({
+  patchTask(task.id, {
     ...(input.status ? { status: input.status } : {}),
     ...(input.queuePosition !== undefined ? { queuePosition: input.queuePosition } : {}),
-    updatedAt: new Date(),
-  }).where(eq(t.tasks.id, task.id)).run();
+  });
   wakeAfterProjectChange(task.projectId);
   return requireTask(task.id);
 }
@@ -275,11 +273,7 @@ export function skipTask(id: string) {
   const task = requireTask(id);
   assertNotRunning(task);
   dismissTaskInterventions(task.id);
-  db.update(t.tasks).set({
-    status: 'skipped',
-    currentExecutionId: null,
-    updatedAt: new Date(),
-  }).where(eq(t.tasks.id, task.id)).run();
+  patchTask(task.id, { status: 'skipped', currentExecutionId: null });
   clearProjectCurrent(task);
   wakeAfterProjectChange(task.projectId);
   return requireTask(task.id);

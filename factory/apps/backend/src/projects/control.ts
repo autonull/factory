@@ -1,8 +1,5 @@
-import { eq } from 'drizzle-orm';
 import { ACTIVE_EXEC_STATUSES, ACTIVE_TASK_STATUSES, type Project } from '@factory/shared';
-import { db } from '../db/client';
-import { loadTask, requireExecution, requireProject } from '../db/queries';
-import * as t from '../db/schema';
+import { loadTask, patchProject, patchTask, requireExecution, requireProject } from '../db/queries';
 import { AppError } from '../errors';
 import { executions } from '../executions/service';
 import { eventLog } from '../events/log';
@@ -14,10 +11,7 @@ function resetCurrentTaskToPending(project: Project) {
   if (!project.currentTaskId) return;
   const task = loadTask(project.currentTaskId);
   if (task && ACTIVE_TASK_STATUSES.includes(task.status)) {
-    db.update(t.tasks)
-      .set({ status: 'pending', currentExecutionId: null, updatedAt: new Date() })
-      .where(eq(t.tasks.id, task.id))
-      .run();
+    patchTask(task.id, { status: 'pending', currentExecutionId: null });
   }
 }
 
@@ -39,10 +33,7 @@ export async function pauseProject(id: string, reason = 'human pause') {
     throw new AppError(409, 'project keeps changing state — try pausing again', 'pause_conflict');
   }
   resetCurrentTaskToPending(project);
-  db.update(t.projects)
-    .set({ currentExecutionId: null, updatedAt: new Date() })
-    .where(eq(t.projects.id, id))
-    .run();
+  patchProject(id, { currentExecutionId: null });
   if (project.currentExecutionId) await executions.stop(project.currentExecutionId, reason);
   return requireProject(id);
 }
@@ -57,10 +48,7 @@ export async function pauseProject(id: string, reason = 'human pause') {
 export async function setProjectEnabled(id: string, enabled: boolean) {
   const project = requireProject(id);
   if (project.enabled === enabled) return project;
-  db.update(t.projects)
-    .set({ enabled, updatedAt: new Date() })
-    .where(eq(t.projects.id, id))
-    .run();
+  patchProject(id, { enabled });
   eventLog.append({
     projectId: id,
     type: enabled ? 'project.enabled' : 'project.disabled',

@@ -6,7 +6,7 @@ import type { ExecTemplate, Execution } from '@factory/shared';
 import { env } from '../config';
 import { db } from '../db/client';
 import * as t from '../db/schema';
-import { loadExecution, loadModel, loadProject, loadTask } from '../db/queries';
+import { loadExecution, loadModel, loadProject, loadTask, patchProject, patchTask } from '../db/queries';
 import { errorMessage } from '../errors';
 import { queueOutput, flushOutput } from '../events/coalesce';
 import { eventLog } from '../events/log';
@@ -288,14 +288,12 @@ export const executions = {
         });
         if (execution) {
           if (execution.taskId) {
-            db.update(t.tasks).set({ status: 'blocked', updatedAt: new Date() })
-              .where(eq(t.tasks.id, execution.taskId)).run();
+            patchTask(execution.taskId, { status: 'blocked' });
           }
-          db.update(t.projects).set({
+          patchProject(execution.projectId, {
             state: 'blocked',
             lastError: 'previous execution did not stop within the grace period',
-            updatedAt: new Date(),
-          }).where(eq(t.projects.id, execution.projectId)).run();
+          });
           insertIntervention({
             projectId: execution.projectId,
             taskId: execution.taskId,

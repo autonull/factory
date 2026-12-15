@@ -7,7 +7,7 @@ import {
 } from '@factory/shared';
 import { factoryRoot } from '../config';
 import { db } from '../db/client';
-import { findActiveExecution, getSetting, requireProject, setSetting } from '../db/queries';
+import { findActiveExecution, getSetting, patchProject, requireProject, setSetting } from '../db/queries';
 import * as t from '../db/schema';
 import { AppError } from '../errors';
 import {
@@ -128,15 +128,14 @@ export function registerProject(value: unknown) {
     return requireProject(id);
   }
 
-  db.update(t.projects).set({
+  patchProject(existing.id, {
     repoPath,
     name: input.name ?? existing.name,
     description: input.description ?? existing.description,
     ...inspectedFields(inspected),
     config: input.config ? config : existing.config,
     meta: { ...existing.meta, detected },
-    updatedAt: new Date(),
-  }).where(eq(t.projects.id, existing.id)).run();
+  });
   return requireProject(existing.id);
 }
 
@@ -165,12 +164,11 @@ export function updateProject(id: string, value: unknown) {
   const config: ProjectConfig | undefined = input.config
     ? mergeProjectConfig({ ...project.config, ...input.config })
     : undefined;
-  db.update(t.projects).set({
+  patchProject(project.id, {
     ...(input.name ? { name: input.name } : {}),
     ...(input.description !== undefined ? { description: input.description } : {}),
     ...(config ? { config } : {}),
-    updatedAt: new Date(),
-  }).where(eq(t.projects.id, project.id)).run();
+  });
   return requireProject(project.id);
 }
 
@@ -188,11 +186,10 @@ export function inspectProjectById(id: string) {
   const project = requireProject(id);
   const inspected = inspectProject(project.repoPath, project.config);
   const detected = { ...inspected.detected, todoFiles: inspected.todoFiles };
-  db.update(t.projects).set({
+  patchProject(project.id, {
     ...inspectedFields(inspected),
     meta: { ...project.meta, detected },
-    updatedAt: new Date(),
-  }).where(eq(t.projects.id, project.id)).run();
+  });
   return { projectId: project.id, todoFiles: inspected.todoFiles, inspected };
 }
 

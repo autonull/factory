@@ -412,6 +412,20 @@ describe('model selection and recovery', () => {
     await started;
   }, 30_000);
 
+  it('wakeAfterProjectChange un-finishes a lane and stamps updatedAt', async () => {
+    const harness = await loadModules();
+    const { db, schema: t } = harness;
+    const { projectId } = queuedTask(harness);
+    const stale = new Date('2026-01-01T00:00:00Z');
+    db.update(t.projects).set({ state: 'finished', updatedAt: stale })
+      .where(eq(t.projects.id, projectId)).run();
+    const { wakeAfterProjectChange } = await import('../apps/backend/src/tasks/service');
+    wakeAfterProjectChange(projectId);
+    const row = db.select().from(t.projects).where(eq(t.projects.id, projectId)).get()!;
+    expect(row.state).toBe('idle');
+    expect(row.updatedAt.getTime()).toBeGreaterThan(stale.getTime());
+  });
+
   it('start() is not re-entrant and a synchronously throwing adapter fails cleanly', async () => {
     const harness = await loadModules();
     const { db, schema: t, selector } = harness;
