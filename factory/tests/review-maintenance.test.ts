@@ -1,8 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
+import type { Execution } from '@factory/shared';
 import type {
   AdapterRunOptions, AdapterRunResult,
 } from '../apps/backend/src/executions/adapter';
@@ -42,6 +44,25 @@ function reviewAdapter(prompts: string[], approveAfter: number) {
 }
 
 describe('review stage', () => {
+  it('readVerdict uses the final STATUS line, not one quoted earlier', async () => {
+    await loadModules();
+    const { readVerdict } = await import('../apps/backend/src/review/service');
+    const file = join(mkdtempSync(join(tmpdir(), 'factory-verdict-')), 'review.log');
+    writeFileSync(file, [
+      'I should end my reply with STATUS: approved if the work is good,',
+      'or STATUS: changes_requested if it is not.',
+      'Checking the parser edge case…',
+      'STATUS: changes_requested',
+      'Missing a null check in the parser.',
+      '',
+    ].join('\n'));
+    expect(readVerdict({ outputRef: file } as unknown as Execution)).toEqual({
+      outcome: 'changes_requested',
+      feedback: 'Missing a null check in the parser.',
+    });
+  });
+
+
   it('feeds changes back into the next continue prompt, then approves', async () => {
     const harness = await loadModules();
     const prompts: string[] = [];

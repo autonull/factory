@@ -53,7 +53,10 @@ export function readVerdict(execution: Execution): ReviewVerdict {
   if (!path || !isFile(path)) return { outcome: 'missing' };
   const text = readTail(path, 200_000) ?? '';
 
-  const match = /STATUS:\s*(approved|changes[_ ]requested)/i.exec(text);
+  // The verdict is the LAST STATUS line: agents routinely quote the
+  // "end with STATUS: …" instruction earlier in the log, and the first
+  // match would approve on the strength of the quoted instruction.
+  const match = [...text.matchAll(/STATUS:\s*(approved|changes[_ ]requested)/gi)].at(-1);
   if (!match) return { outcome: 'missing' };
   const outcome = match[1]!.toLowerCase().includes('approved')
     ? 'approved'
