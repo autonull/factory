@@ -31,9 +31,9 @@ export function OutputPanel({
   const [wrap, setWrap] = useState(true);
   const now = useNow(1000, running);
   const elapsedLabel = running && startedAt
-    ? `⏱ ${formatDurationMs(now - new Date(startedAt).getTime())}`
+    ? formatDurationMs(now - new Date(startedAt).getTime())
     : durationMs != null
-      ? `⏱ ${formatDurationMs(durationMs)}`
+      ? formatDurationMs(durationMs)
       : '';
   const output = useFactoryStore((state) => (
     executionId ? state.outputs[executionId] ?? '' : ''

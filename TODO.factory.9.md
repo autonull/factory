@@ -144,6 +144,13 @@ Load-built-in, Unregister, bulk-remove).
   81/81, suite 167, toy 18, pilot 22.
 - **R5 — CSS cleanup + README.** Dead lane classes removed;
   README lane/dashboard wording follows shipped behavior only.
+  **Done 2026-12-15** — dead CSS removed (`.checks-split`,
+  `.settings-details`, blocked/slot notes); remaining lane
+  glyphs dropped (sidebar lane-off ⏻ → "off" text, Overview
+  badge, OutputPanel ⏱); README lane/dashboard/architecture
+  wording rewritten to shipped R1–R4 behavior. Status-badge
+  icons in `lib.tsx` deliberately retained (status encoding
+  like sidebar dots, everywhere, not lane decoration).
 
 Each slice: typecheck + build + affected rigs + G0 once, commit
 per slice with numbers (protocol `.7` §1).
@@ -211,3 +218,23 @@ per slice with numbers (protocol `.7` §1).
   Details via summary. Verified: tsc ×2 clean, build clean,
   full live 81/81 exit 0, suite 167, toy 18, pilot 22.
   **Next: R5** CSS/README cleanup.
+- 2026-12-15: **R5 landed — plan v11 complete (R0–R5).** Dead
+  lane CSS removed; last lane glyph decorations dropped
+  (sidebar/Overview lane-off indicators now read "off",
+  OutputPanel duration is plain text); README lane, dashboard,
+  and architecture lines rewritten to shipped behavior.
+  Verified: tsc ×2 clean, build clean, live 81/81 exit 0,
+  suite 167, toy 18, pilot 22.
+  Capabilities retained/grown: every WS method, control, and
+  rig behavior from before survives (rigs ported, never
+  weakened — check counts identical: 6/9/7/9/14/11/19/6=81);
+  grew: status sentence + remedy-first states, Options active-
+  choice summary, Details fact summary, labeled transcript
+  facts. Component unification along the way: shared
+  `PanelSection` disclosure wrapper, `PromptFields` (P1-6),
+  `transitionWithRetry` + bulk turn insert (P1-10),
+  `runCaptured` core (P1-8) — panels now compose instead of
+  each hand-rolling disclosure chrome. Right next step is the
+  operator's look (toy first, then pilot G1–G3 when ready);
+  remaining backlog unchanged: pilot P0 (HUMAN-gated), P2 on
+  triggers, Session Export unsliced by design.

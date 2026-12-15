@@ -41,10 +41,10 @@ register just the smallest repo via **＋ Register a repository** on Overview
 and click **▶ Summarize status**.
 
 The lane is a single-column transcript screen: a plain-language status line with quiet facts (branch, tree, tests, context), turn blocks
-(prompt line, streamed output, commits/tests/duration summary), progressively
-disclosed Checks / Session / Lane details / Workflow settings, queued-turn
+(prompt line, labeled fact row, streamed output), one Details disclosure
+(Checks / Session / Project / Run settings), queued-turn
 chips, and the prompt line sticky at the bottom. Its starters queue detected
-plan files, run one-click quick prompts such as “▶ Summarize status”, or load
+plan files, run one-click quick prompts such as “Summarize status”, or load
 a **Prompt job** into the line — there are no composer modes. Each queued
 turn picks a session dispatch on the prompt line (**Continue** / **Fresh** /
 **Fork**, persisted per lane): Continue runs in the lane's existing OpenCode
@@ -53,9 +53,9 @@ plan-file bootstrap (and becomes the lane session), Fork branches the session
 without disturbing the thread. Quick prompts always run Fresh. The
 latest-step context gauge (tokens vs the model's window, absolute tokens
 when the window is unknown) follows the session id on the Continue toggle
-and the status strip. At ~70% the prompt line hints to wrap up; at ~90% it
+and the prompt line. At ~70% the prompt line hints to wrap up; at ~90% it
 warns inline (nothing auto-switches) and the gate blocks Continue/Fork.
-**Wrap up & hand off** (Session disclosure) ends the session cleanly: below
+**Wrap up & hand off** (Details → Session) ends the session cleanly: below
 90% an agent-curated turn collects remaining work into the next
 `TODO<N>.md` sequence file, at ≥90% Factory writes that handoff itself from
 recorded facts (no model call) and commits it — either way a Fresh turn
@@ -390,8 +390,8 @@ the server runs; stop first (see Data and logs).
 - `apps/backend/src/system` — recovery, shutdown, snapshot, preflight, retention, backups, shared spawn-capture core (`runCaptured`).
 - `apps/backend/src/git` — commit association, repo checks, destructive-command shim.
 - `apps/dashboard` — React 18 + Vite + Zustand; no HTTP client. Single-column
-  transcript lane screen (status strip, turn blocks, Checks/Session/Lane-details/
-  Workflow-settings disclosures, prompt line sticky at the bottom). Snapshot
+  transcript lane screen (status sentence, turn cards, one Details disclosure,
+  prompt line sticky at the bottom). Snapshot
   application is seq-guarded (`apps/dashboard/src/realtime.ts`): an older
   snapshot never regresses state (forced only on hello/reconnect resync),
   and overlapping refreshes coalesce into one in-flight fetch.
@@ -420,7 +420,7 @@ Milestones A (walking skeleton), B (reliability), C (verification), D (review/ma
 - Workflow: one turn queue per project in position order. Queue TODO plan files, or run reusable **Prompt jobs** (the terminal-tab equivalent) with an optional plan file, repeat count, and preferred model. Built-in jobs are seeded per project from backend config (`apps/backend/src/prompts/seeds.ts`) and run from the lane prompt-line Prompt-job starter — there is no prompt-editor screen; edit definitions in config. Stages: Work → Review → Verification → Commit check → Next. Collapsed Workflow settings in the lane edit each stage prompt (built-in / clear / preview, clickable `{{variables}}`); clean no-op runs need no commit.
 - Operations: activity history and search with cursor paging, scheduled SQLite backups with retention, bulk turn add, project unregister, provider management with health probes, log pruning with per-run caps, human commit approval, isolation preflight, egress allowlist proxy, wall-clock soak with invariant checks, graceful shutdown.
 - Shutdown aborts active executions, waits for them, then closes the database.
-- Dashboard: terminal-tab lanes — Overview lane cards; per-project lane is a single-column transcript screen (plain-language status sentence with quiet branch/tree/tests/context facts and outcome-labeled Start/Resume/Pause + Lane on/off controls; turn blocks with prompt, streamed output and a commits/tests/duration summary, expanding the viewed turn; a jump-to-turn select only past a screenful of turns; Checks, Session, tab-details and workflow-settings progressively disclosed in collapsed panels; queued turns as chips with reorder/remove; and the prompt line sticky at the bottom — plan/quick-prompt/job starters, one textarea (⌘↵ sends), Continue/Fresh/Fork dispatch, and small Plan & repeat / Agent / Require commit disclosures; proportional responsive layout (rem/em/vw/clamp CSS, no fixed-px), no panels to arrange; keyboard shortcuts `?` `/` `Alt+1-9` with help overlay, in-UI repository registration, Overview cards showing lane-off (⏻), blocked-intervention reason and running elapsed, last-known-state disconnect banner; the transcript collapses while a lane has never run so the prompt line stays above the fold, and Overview Preflight collapses while passing (failures/warnings stay in its summary)); Activity, Models (full OpenCode catalog auto-imported at first boot, discovered models disabled until enabled, searchable/filterable); finished turns shrink to their output, and Activity can pause its live tail.
+- Dashboard: terminal-tab lanes — Overview lane cards; per-project lane is a single-column transcript screen (plain-language status sentence with quiet branch/tree/tests/context facts and outcome-labeled Start/Resume/Pause + Lane on/off controls; turn blocks with prompt, labeled facts and streamed output, expanding the viewed turn; a jump-to-turn select only past a screenful of turns; Checks/Session/Project/Run settings inside one Details disclosure whose summary carries live facts; queued turns as chips with reorder/remove; and the prompt line sticky at the bottom — plan/quick-prompt/job starters, one textarea (⌘↵ sends), Continue/Fresh/Fork dispatch (described in place), and one Options disclosure (plan/repeat/agent/commit, summarized when closed); proportional responsive layout (rem/em/vw/clamp CSS, no fixed-px), no panels to arrange; keyboard shortcuts `?` `/` `Alt+1-9` with help overlay, in-UI repository registration, Overview cards showing lane-off state, blocked-intervention reason and running elapsed, last-known-state disconnect banner; the transcript collapses while a lane has never run so the prompt line stays above the fold, and Overview Preflight collapses while passing (failures/warnings stay in its summary)); Activity, Models (full OpenCode catalog auto-imported at first boot, discovered models disabled until enabled, searchable/filterable); finished turns shrink to their output, and Activity can pause its live tail.
 - Tests: 167 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`, `auth`, `overnight`, `portfolio`, `safety`, `ops`, `egress`, `execution-log`, `prompt-jobs`, `realtime-seq`, `concurrency`, `capacity-wait`, `adapter`, `coalesce`, `gates`, `log-file`, `sessions`).
 - Operator actions: Lane **Pause** stops the execution and pauses the lane (no auto-restart); Pause→Resume continues the same turn; Skip/Retry refuse while a turn is running; intervention **Resolve** re-queues its turn with counters reset, **Dismiss** abandons it (Resolve/Approve/Dismiss are all armed two-step confirms); reconciler errors surface as `project.error` events and block the lane after 3 consecutive failures instead of looping silently.
 

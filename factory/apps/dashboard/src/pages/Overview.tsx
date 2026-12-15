@@ -81,7 +81,7 @@ function ProjectRows({ snapshot, now }: { snapshot: Snapshot; now: number }) {
               </h3>
               <span>
                 <Badge value={project.state} />{' '}
-                {!project.enabled ? <span className="badge" title="Lane master switch is off">⏻ off</span> : null}
+                {!project.enabled ? <span className="badge" title="Lane master switch is off">off</span> : null}
               </span>
             </div>
             <p className="small muted lane-card-line">
