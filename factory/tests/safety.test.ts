@@ -99,6 +99,21 @@ describe('security preflight', () => {
     expect(names).toContain('secrets');
   });
 
+  it('reports a missing git binary as a failed check instead of throwing', async () => {
+    await loadModules();
+    const { runPreflight } = await import('../apps/backend/src/system/preflight');
+    const savedPath = process.env.PATH;
+    process.env.PATH = '';
+    try {
+      const git = runPreflight().checks.find((check) => check.name === 'git');
+      expect(git).toBeTruthy();
+      expect(git!.ok).toBe(false);
+      expect(git!.detail).toBeTruthy();
+    } finally {
+      process.env.PATH = savedPath;
+    }
+  });
+
   it('auth check is never critical: tokenless LAN bind warns instead of failing preflight', async () => {
     await loadModules();
     const { runPreflight } = await import('../apps/backend/src/system/preflight');

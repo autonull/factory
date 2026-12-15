@@ -39,7 +39,12 @@ export function runPreflight(): PreflightResult {
   const checks: PreflightCheck[] = [];
 
   const git = spawnSync('git', ['--version'], { encoding: 'utf8', timeout: 5_000 });
-  check(checks, 'git', git.status === 0, (git.stdout || git.stderr).trim() || 'missing');
+  check(
+    checks,
+    'git',
+    git.status === 0,
+    (git.stdout || git.stderr || git.error?.message || 'missing').trim(),
+  );
 
   const opencode = spawnSync(env.OPENCODE_BIN, ['--version'], {
     encoding: 'utf8',
