@@ -154,7 +154,7 @@ export function setSetting(key: string, value: unknown) {
  * blocked it cleared, stale review/error meta dropped (retry + resolve).
  */
 export function resetTaskForRetry(task: Task) {
-  const { review: _review, error: _error, ...meta } = task.meta;
+  const { review: _review, error: _error, generator: _generator, ...meta } = task.meta;
   db.update(t.tasks).set({
     status: 'pending',
     continuationCount: 0,

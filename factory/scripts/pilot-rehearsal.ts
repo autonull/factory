@@ -27,7 +27,7 @@ const makeRepo = (name: string, files: Record<string, string>) =>
   scratchRepo(scratch, name, files, PILOT_REPO);
 const pilotConfig = (modelPreferences: string[]) => ({
   verificationPolicy: 'none', gitPolicy: 'opencode_managed', reviewPolicy: 'disabled',
-  modelPreferences, maxContinuations: 3,
+  modelPreferences, maxTurnsPerRun: 3, maxTurnsPerItem: 3,
 });
 function commitsSince(repo: string): string[] {
   return git(repo, ['log', '--format=%s']).split('\n').filter((line) => line && line !== 'pilot: initial');
@@ -103,7 +103,7 @@ try {
       config: {
         verificationPolicy: 'required', verificationRequiredSuites: ['build'],
         gitPolicy: 'factory_managed', reviewPolicy: 'disabled',
-        modelPreferences: ['pilot/nocommit'], maxContinuations: 3,
+        modelPreferences: ['pilot/nocommit'], maxTurnsPerRun: 3, maxTurnsPerItem: 3,
       },
     });
     await call('task.create', { projectId: project.id, path: 'TODO.md' });

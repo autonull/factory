@@ -7,14 +7,9 @@ import { eventLog } from '../../events/log';
 import { selector } from '../../models/selector';
 import { markReviewOutcome, readVerdict } from '../../review/service';
 import { beginVerification, missingRequiredSuites, requiredSatisfied } from '../../verification/service';
+import { needsVerification } from '../../gates/service';
 import { transition } from '../transitions';
 import { blockTask, clearCurrent, clearCurrentExecution, createIntervention, setTaskStatus } from './shared';
-
-function needsVerification(project: Project, task: Task): boolean {
-  if (project.config.verificationPolicy === 'none') return false;
-  if (project.config.verificationPolicy === 'advisory' && task.kind === 'maintenance') return false;
-  return true;
-}
 
 export async function startVerification(project: Project, task: Task) {
   if (!needsVerification(project, task)) {

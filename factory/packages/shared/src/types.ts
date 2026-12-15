@@ -10,7 +10,10 @@ export interface ProjectConfig {
   reviewPrompt?: string;
   maintenancePrompt?: string;
   reviewPolicy: ReviewPolicy;
-  maxContinuations: number;
+  /** Continue-plan generator guardrail: max turns per run (`.8` S3). */
+  maxTurnsPerRun: number;
+  /** Continue-plan generator guardrail: max turns on one plan item. */
+  maxTurnsPerItem: number;
   maxReviews: number;
   maxExecutionFailures: number;
   verificationPolicy: VerificationPolicy;
@@ -54,6 +57,12 @@ export interface TaskMeta {
   dispatch?: DispatchKind;
   /** Turn flavor when the creator knows it (`.8` §2.5). */
   flavor?: TurnFlavor;
+  /** Continue-plan generator counters (`.8` S3; `gates/` owns them). */
+  generator?: {
+    turnsThisRun: number;
+    itemOrdinal?: number;
+    turnsForItem: number;
+  };
 }
 
 export interface ExecutionMeta {
@@ -75,6 +84,11 @@ export interface ExecutionMeta {
   requestedSessionId?: string;
   /** Previous execution in this lane's thread (turn link, `.8` §2.5). */
   continuesExecutionId?: string;
+  /** Creator-pinned dispatch override (fork-for-review, `.8` S3);
+   * wins over the task's requested dispatch at start resolution. */
+  dispatchOverride?: DispatchKind;
+  /** Resolved turn flavor stamped at start (`.8` §2.5). */
+  flavor?: TurnFlavor;
 }
 
 export interface AgentInfo {

@@ -111,7 +111,7 @@ Current portfolio: Computronium, Notention, SeNARS, SpaceGraphJS, Sumonix, Trike
 
 The Models page defines providers and the model queue:
 
-- Add, rename, retype, resize slots, or remove a provider.
+- Add, rename, retype, resize multiplicity (concurrent-turn slots), or remove a provider.
 - Provider removal is blocked while models or an active execution reference it.
 - Top to bottom is the order jobs try models.
 - Move a model up or down to change its priority.
@@ -144,7 +144,10 @@ it beside the model. Read-only agents such as `plan` cannot edit files —
 use them for Review, quick prompts, and other no-change runs, not for
 Work continuations. Unlike models, agents are not catalog rows: there is
 no slot/cooldown/failover semantics, and an unknown agent id fails the
-run at spawn.
+run at spawn. Review turns fork the lane session (branch from its head,
+read-only `plan` agent unless a stage/project agent is configured) so
+reviewer context never pollutes the thread; the verdict returns as a
+Continue feedback turn carrying the review text.
 
 ## Commands
 
@@ -208,7 +211,7 @@ See `.env.example`. Important values (changes require a restart; booleans accept
 | `OPENCODE_BIN` | `opencode` | CLI executable |
 | `PROMPT_MODE` | `argv` | `argv` or `stdin` prompt delivery |
 | `FACTORY_MODELS` | `kilo/~deepseek/deepseek-v4-flash-latest` | Seeded only when the model catalog is empty |
-| `FACTORY_MODEL_CONCURRENCY` | `1` | Provider slots for a newly seeded provider |
+| `FACTORY_MODEL_CONCURRENCY` | `1` | Provider multiplicity seeded for a newly created provider |
 | `FACTORY_ALLOW_MODEL_CHANGE_IN_SESSION` | `true` | Global: allow a turn to Continue the lane session under a different model (gauge re-bases); `false` dispatches Fork on model change instead |
 | `FACTORY_TOKEN` | empty | Shared secret for `/ws`; empty disables auth (preflight warns on a LAN bind) |
 | `REQUIRE_ISOLATION` | `false` | Fail preflight unless container, non-root, and non-open egress |
@@ -304,13 +307,14 @@ ok; `auth` warns "LAN bind without token" (or reads "token set" /
 
 - [ ] Stop the old opencode process for this repo — the one-writer rule
   starts here.
-- [ ] Run only ▶ Summarize status (`requireCommit=false`).
+- [ ] Run only ▶ Summarize status (`requireCommit=false`) — a Fresh
+  read-only quick turn, never a continuation of any lane session.
 - [ ] Exit: output correct; `git log -1` and `git status` unchanged.
 
 ### G3 — First write (HUMAN present for the whole run)
 
-- [ ] One tiny TODO slice, `verificationPolicy=required` against the repo's
-  real detected suites, `gitPolicy=opencode_managed` (R2). The Work prompt
+- [ ] One tiny TODO slice as a directive turn, `verificationPolicy=required`
+  against the repo's real detected suites, `gitPolicy=opencode_managed` (R2). The Work prompt
   must tell the agent to commit — a silent no-commit run surfaces as
   `commit_missing`, not a pass. In the UI: lane → Workflow settings →
   Verification = Required (block on failure) — the factory default is Off
@@ -361,6 +365,7 @@ the server runs; stop first (see Data and logs).
 - `apps/backend/src/executions` — OpenCode CLI adapter (JSON-event capture: session id and per-step tokens recorded on each execution; optional `-s`/`--fork` session dispatch), execution service, read side.
 - `apps/backend/src/sessions` — lane session thread: dispatch resolution (Continue/Fresh/Fork + model-change rule), gauge vs models.dev limits, branch/orphan bookkeeping in `projects.meta.session`.
 - `apps/backend/src/workitems` — plan-file parsing + work derivation (checkboxes, next item, completion) — derived, never stored.
+- `apps/backend/src/gates` — ordered gate chain around dispatch/completion (repo/todo, generator limits, context threshold, clean-tree-on-first-dispatch, review limit, verification need); handlers apply decisions, gates never create work.
 - `apps/backend/src/ws` — hub, hello/replay, subscriptions, request methods.
   A mutating method that appended no event of its own gets one generic
   `snapshot.changed` event appended after it, so other dashboards refresh
@@ -423,6 +428,7 @@ Integration tests use a temporary SQLite database and a real git repository with
 
 - Starts paused; inspect Preflight in the dashboard before resuming.
 - One execution per project at a time; projects run in parallel, bounded by per-provider multiplicity (concurrency slots, default 1 per provider: the dispatcher reaches for the next model in the queue whose provider has room). A lane that finds every selectable provider at its cap waits in `preparing` (the Overview card and Lane header name the wait) and retries on the next tick automatically; only a genuine no-model outage (provider down, models cooling, or none enabled) blocks with an intervention. Each lane has a master enable switch (⏻ Lane on/off). Preflight checks `git`, `opencode`, disk, models, repos, and auth.
+- A lane session measured at ~90% of its model's context window blocks Continue/Fork dispatch with a `context_full` intervention (a warn hint at ~70%); collect remaining work into the plan file (Wrap up & hand off) or queue a Fresh turn — nothing auto-switches silently. Idle session threads never consume provider multiplicity; only running turns do.
 - Refuses dirty work trees at a task's first dispatch (internal continuations and failover retries inherit the previous attempt's edits). Works on whatever branch is checked out.
 - PATH shim blocks `git push`, `reset --hard`, `clean`, `rebase`, `remote set-url`, and branch deletion.
 - Child processes receive an allowlisted environment; provider keys are never forwarded.

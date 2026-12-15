@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { and, desc, eq, ne } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import { TERMINAL_EXEC_STATUSES } from '@factory/shared';
-import type { ExecTemplate, Execution } from '@factory/shared';
+import type { DispatchKind, ExecTemplate, Execution } from '@factory/shared';
 import { env } from '../config';
 import { db } from '../db/client';
 import * as t from '../db/schema';
@@ -120,6 +120,8 @@ interface CreateExecutionInput {
   baseSha?: string | null;
   reviewOfExecutionId?: string | null;
   streamingEnabled?: boolean;
+  /** Creator-pinned dispatch (fork-for-review); wins over task dispatch. */
+  dispatchOverride?: DispatchKind;
 }
 
 export const executions = {
@@ -137,6 +139,7 @@ export const executions = {
         baseSha: input.baseSha ?? null,
         reviewOfExecutionId: input.reviewOfExecutionId ?? null,
         streamingEnabled: input.streamingEnabled ?? true,
+        ...(input.dispatchOverride ? { meta: { dispatchOverride: input.dispatchOverride } } : {}),
         status: 'starting',
       }).returning().all()[0];
       if (!row) throw new Error('execution insert returned no row');
@@ -191,7 +194,7 @@ export const executions = {
     // a vanished session is guarded explicitly when the adapter can
     // probe — classified `session_missing`, never a silent Fresh.
     const resolved = resolveDispatch({
-      requested: task?.meta.dispatch,
+      requested: execution.meta.dispatchOverride ?? task?.meta.dispatch,
       session: laneSessionOf(project),
       modelIdentifier: model.identifier,
       allowModelChangeInSession: env.FACTORY_ALLOW_MODEL_CHANGE_IN_SESSION,
@@ -247,6 +250,14 @@ export const executions = {
           dispatch: resolved.dispatch,
           ...(resolved.sessionId ? { requestedSessionId: resolved.sessionId } : {}),
           ...(previous ? { continuesExecutionId: previous.id } : {}),
+          ...((() => {
+            const flavor = execution.template === 'review'
+              ? 'review' as const
+              : execution.template === 'continue' && task?.meta.review?.outcome === 'changes_requested'
+                ? 'feedback' as const
+                : task?.meta.flavor;
+            return flavor ? { flavor } : {};
+          })()),
         },
       })
       .where(eq(t.executions.id, executionId))

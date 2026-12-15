@@ -514,6 +514,11 @@ table, execution picker as a header select, `.7` P1-5 split.
   by the continue-plan generator over workitems. Existing
   behavior preserved gate-by-gate; toy + pilot rehearsal cover
   both paths before any screen change.
+  **Done 2026-12-15 with one amendment** — the Task→Turn physical
+  rename moves again, to **S4** (the screen rewrite replaces the
+  Composer/QueuePanel dashboard surfaces that call `task.*`
+  anyway; backend rename rides that surgery). Turn semantics are
+  already on the records (S2/S3). See §7 S3 entry.
 - **S4 — Transcript lane screen.** §3 layout lands; `OutputPanel`
   streaming reused per turn; QueuePanel table → turn chips;
   disclosures as specified; Layout mode/dock removed with
@@ -757,3 +762,45 @@ in the Dashboard bullet, multiplicity named in Safety.
   S3). **Next: S3** — gates extraction + continue-plan generator
   over `workitems/` (guardrails §2.7) + the deferred Task→Turn
   rename + fork-for-review.
+- 2026-12-15: **S3 landed (rename deferred to S4 — see S3 bullet).**
+  `gates/service.ts` is the ordered chain (§2.5 axis 3): pre-dispatch
+  `preDispatchGates` (repo → todo → generator/failure limits →
+  context threshold → clean-tree), `generatorAdvance` counters,
+  `reviewLimitGuard`, `needsVerification`. Handlers apply decisions
+  (`blockTask` reasons unchanged where they existed); paused/enabled
+  stay upstream waits, multiplicity stays the selector (§2.6,
+  queue-order reach; slot-full = preparing wait, never a block) —
+  now named **Multiplicity** in the Providers UI. Two rulings from
+  the pilot rehearsal: (1) clean-tree keys on **first dispatch**
+  (`executionCount===0`) exactly as today (§2.8.4) — NOT on
+  session-Fresh dispatch; my first cut keyed on resolved dispatch
+  and pilot stage 4 (second dirty block after a session existed)
+  caught it. (2) Context gate: ≥90% blocks Continue/Fork with
+  `context_full` intervention naming the wrap-up/Fresh remedy;
+  ≥70% logs `context.warn`; Fresh never blocked; unknown limit ⇒
+  no percent ⇒ no gate. Continue-plan generator replaces
+  `maxContinuations`: config `maxTurnsPerRun` (6) +
+  `maxTurnsPerItem` (3, derived next-item ordinal from
+  `workitems/`; no-item sentinel -1), counters in
+  `TaskMeta.generator`, `continuationCount` column mirrors
+  `turnsThisRun` for display, retry resets both; old
+  `continuation_limit` reason retired → `generator_limit`.
+  Prompt var is now `task.turnsThisRun`/`project.maxTurnsPerRun`.
+  Fork-for-review: `beginReview` pins `dispatchOverride:'fork'` +
+  read-only `plan` agent when no stage/project agent is configured;
+  executions stamp resolved `flavor` (review/feedback/creator);
+  the Continue feedback turn's delta prompt appends the verdict
+  text ("Review feedback to address:") since the fork never
+  entered the main thread. Failover across models already follows
+  the §2.7 resolver (S2) — unchanged. Tests: `gates.test.ts` +8
+  (gate matrix incl. context 70/90 + clean-tree first-dispatch,
+  generator advance/per-item/per-run, generator-limit e2e,
+  fork-review e2e asserting session fork + `plan` agent + feedback
+  delta + branch bookkeeping); suite 156/156, toy G0 18, pilot
+  G0 22, typechecks clean, `verify-ui-polish` 19/19. README:
+  Agents fork-for-review, G2/G3 turn wording, Safety context-full
+  bullet, Architecture `gates/` bullet, Multiplicity naming (§6
+  S3 row). **Next: S4** — transcript lane screen (§3) + the
+  deferred Task→Turn rename riding the same dashboard surgery;
+  `verify-layout.mjs` deleted with Layout mode; `verify-ui-polish`
+  + `verify-glance2` ported behavior-level first.

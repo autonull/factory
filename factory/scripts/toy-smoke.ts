@@ -45,7 +45,8 @@ try {
       verificationPolicy: 'none',
       reviewPolicy: 'disabled',
       gitPolicy: 'opencode_managed',
-      maxContinuations: 3,
+      maxTurnsPerRun: 3,
+      maxTurnsPerItem: 3,
       agent: 'crunch',
     },
   });

@@ -54,7 +54,7 @@ export function ProvidersPanel({
       ) : (
         <table className="providers-table">
           <thead>
-            <tr><th>Name</th><th>Connection</th><th>Type</th><th>Slots</th><th>Health</th><th>Models</th><th aria-label="Actions" /></tr>
+            <tr><th>Name</th><th>Connection</th><th>Type</th><th>Multiplicity</th><th>Health</th><th>Models</th><th aria-label="Actions" /></tr>
           </thead>
           <tbody>
             {providers.map((provider) => {
@@ -85,7 +85,7 @@ export function ProvidersPanel({
                   <td>
                     <input
                       key={provider.maxConcurrency}
-                      aria-label={`Slots for ${provider.name}`}
+                      aria-label={`Multiplicity for ${provider.name}`}
                       type="number"
                       min={1}
                       title="Saved when the field loses focus"

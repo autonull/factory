@@ -25,8 +25,15 @@ export async function beginReview(
   const execution = await executions.createReserved(selection, {
     projectId: project.id,
     taskId: task.id,
-    agent: resolveConfigAgent(project.config, 'review'),
+    // Fork-for-review (`.8` S3): the reviewer branches from the lane
+    // session head under a read-only agent (`plan` unless the
+    // operator configured a stage/project agent), so its context
+    // never pollutes the thread; the verdict returns as a Continue
+    // feedback turn. No lane session ⇒ resolveDispatch degrades
+    // the fork to Fresh.
+    agent: resolveConfigAgent(project.config, 'review') ?? 'plan',
     template: 'review',
+    dispatchOverride: 'fork',
     baseSha: headSha(project.repoPath),
     reviewOfExecutionId: previous?.id ?? null,
   });

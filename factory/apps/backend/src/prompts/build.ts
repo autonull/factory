@@ -23,7 +23,7 @@ Project: {{project.name}}
 Repository: {{project.repoPath}}
 Task file: {{task.path}}
 Task kind: {{task.kind}}
-Continuation: {{task.continuationCount}} / {{project.maxContinuations}}
+Turns this run: {{task.turnsThisRun}} / {{project.maxTurnsPerRun}}
 
 The task file follows.
 
@@ -146,11 +146,13 @@ function promptVars({
   const vars: Record<string, string> = {
     'project.name': project.name,
     'project.repoPath': project.repoPath,
-    'project.maxContinuations': String(project.config.maxContinuations),
+    'project.maxTurnsPerRun': String(project.config.maxTurnsPerRun),
+    'project.maxTurnsPerItem': String(project.config.maxTurnsPerItem),
     'task.path': task?.path ?? '',
     'task.plan': plan,
     'task.kind': task?.kind ?? '',
     'task.continuationCount': String(task?.continuationCount ?? 0),
+    'task.turnsThisRun': String(task?.meta.generator?.turnsThisRun ?? task?.continuationCount ?? 0),
     'task.lastProgress': task?.meta.lastProgress ?? '',
     'task.commits': (task?.meta.commits ?? []).join(', '),
     'task.feedback': task?.meta.review?.feedback ?? '',
@@ -213,13 +215,19 @@ export function buildPrompt({ project, task, execution, session }: PromptContext
   // fork-for-review is S3's.
   const continuing = (session?.dispatch === 'continue' || session?.dispatch === 'fork')
     && execution.template === 'continue';
-  return render(continuing ? DELTA : promptTemplate(project, execution.template), promptVars({
+  const rendered = render(continuing ? DELTA : promptTemplate(project, execution.template), promptVars({
     project,
     task,
     template: execution.template,
     session,
     baseSha: execution.baseSha ?? null,
   }));
+  // A forked review's verdict never entered the main thread — the
+  // feedback turn must carry it explicitly (`.8` §2.5 axis 1).
+  const feedback = continuing && task?.meta.review?.outcome === 'changes_requested'
+    ? task.meta.review.feedback?.trim()
+    : undefined;
+  return feedback ? `${rendered}\n\nReview feedback to address:\n${feedback}` : rendered;
 }
 
 const previewSchema = z.object({

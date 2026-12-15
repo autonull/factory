@@ -174,8 +174,8 @@ describe('model selection and recovery', () => {
     })).toThrow(/executionTimeoutMs/);
     expect(() => harness.methods.callMethod('project.update', {
       id: first.id,
-      config: { maxContinuations: 10_000 },
-    })).toThrow(/maxContinuations/);
+      config: { maxTurnsPerRun: 10_000 },
+    })).toThrow(/maxTurnsPerRun/);
   });
 
   it('makes intervention resolution idempotent', async () => {

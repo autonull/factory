@@ -1,14 +1,15 @@
 import { ACTIVE_TASK_STATUSES, resolveConfigAgent } from '@factory/shared';
 import type {
-  Project, Task,
+  DispatchKind, Project, Task,
 } from '@factory/shared';
-import { isFile, resolveInRepo } from '../../files';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { db } from '../../db/client';
 import { findActiveExecution, loadTask } from '../../db/queries';
 import { eventLog } from '../../events/log';
 import { executions } from '../../executions/service';
-import { headSha, isRepoRoot, porcelainFiles } from '../../git/ops';
+import { headSha } from '../../git/ops';
+import { preDispatchGates, probeDirtyFiles } from '../../gates/service';
+import { laneSessionOf } from '../../sessions/service';
 import { ensureMaintenanceTask, preferredAgent, preferredModelId } from '../../maintenance/service';
 import { selector } from '../../models/selector';
 import { transition } from '../transitions';
@@ -69,25 +70,33 @@ export async function onPreparing(project: Project) {
     return transition(project.id, 'preparing', 'selecting');
   }
 
-  if (!isRepoRoot(project.repoPath)) {
-    return blockTask(project, task.id, 'repo_missing', { repoPath: project.repoPath }, 'preparing');
+  // Pre-dispatch gate chain (`.8` S3, `gates/`): repo → todo →
+  // generator/failure limits → context threshold →
+  // clean-tree-on-fresh. Multiplicity is the selector below
+  // (queue-order reach across providers, §2.6): slot-full is a
+  // wait there, never a block here.
+  const gateDispatch: DispatchKind = task.meta.dispatch === 'fresh' || task.meta.dispatch === 'fork'
+    ? task.meta.dispatch
+    : laneSessionOf(project)?.currentSessionId
+      ? 'continue'
+      : 'fresh';
+  const decisions = preDispatchGates(project, task, {
+    dispatch: gateDispatch,
+    dirtyFiles: probeDirtyFiles(project, task),
+  });
+  for (const decision of decisions) {
+    if (decision.action === 'warn') {
+      eventLog.append({
+        projectId: project.id,
+        type: 'context.warn',
+        level: 'warn',
+        payload: { taskId: task.id, gate: decision.gate, ...decision.details },
+      });
+    }
   }
-  if (task.kind === 'todo' && !isFile(resolveInRepo(project.repoPath, task.path))) {
-    return blockTask(project, task.id, 'todo_missing', {}, 'preparing');
-  }
-  if (task.continuationCount >= project.config.maxContinuations
-      || task.failureCount >= project.config.maxExecutionFailures) {
-    return blockTask(project, task.id, 'retry_limit', {}, 'preparing');
-  }
-  // Clean-tree gate applies to a task's first dispatch only. Internal
-  // continuations/failover retries inherit the previous attempt's partial
-  // edits by design; blocking them here would defeat model failover.
-  // (Operator Retry resets executionCount, so a manual retry re-checks.)
-  const dirtyFiles = project.config.requireCleanWorktree !== false && task.executionCount === 0
-    ? porcelainFiles(project.repoPath).slice(0, 50)
-    : [];
-  if (dirtyFiles.length > 0) {
-    return blockTask(project, task.id, 'dirty_worktree', { dirtyFiles }, 'preparing');
+  const blocked = decisions.find((decision) => decision.action === 'block');
+  if (blocked) {
+    return blockTask(project, task.id, blocked.reason!, blocked.details ?? {}, 'preparing');
   }
 
   const preferredId = preferredModelId(task);

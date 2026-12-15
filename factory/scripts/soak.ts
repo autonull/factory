@@ -55,7 +55,8 @@ const project = projects.registerProject({
   config: {
     verificationPolicy: 'none',
     reviewPolicy: 'disabled',
-    maxContinuations: 1_000_000,
+    maxTurnsPerRun: 1_000_000,
+    maxTurnsPerItem: 1_000_000,
     executionTimeoutMs: 60_000,
   },
 });

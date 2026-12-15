@@ -11,7 +11,8 @@ type SettingsValues = {
   reviewPolicy: string;
   verificationPolicy: string;
   gitPolicy: string;
-  maxContinuations: number;
+  maxTurnsPerRun: number;
+  maxTurnsPerItem: number;
   maxReviews: number;
   maxExecutionFailures: number;
   continuationPrompt?: string;
@@ -26,7 +27,8 @@ function formFromConfig(config: Project['config']) {
     reviewPolicy: config.reviewPolicy,
     verificationPolicy: config.verificationPolicy,
     gitPolicy: config.gitPolicy,
-    maxContinuations: config.maxContinuations,
+    maxTurnsPerRun: config.maxTurnsPerRun,
+    maxTurnsPerItem: config.maxTurnsPerItem,
     maxReviews: config.maxReviews,
     maxExecutionFailures: config.maxExecutionFailures,
     continuationPrompt: config.continuationPrompt ?? '',
@@ -44,7 +46,7 @@ function formFromConfig(config: Project['config']) {
 function settingsKey(values: SettingsValues): string {
   return JSON.stringify([
     values.reviewPolicy, values.verificationPolicy, values.gitPolicy,
-    values.maxContinuations, values.maxReviews, values.maxExecutionFailures,
+    values.maxTurnsPerRun, values.maxTurnsPerItem, values.maxReviews, values.maxExecutionFailures,
     values.continuationPrompt ?? '', values.reviewPrompt ?? '', values.maintenancePrompt ?? '',
     values.agent ?? '',
     values.stageAgents?.continue ?? '', values.stageAgents?.review ?? '', values.stageAgents?.maintenance ?? '',
@@ -121,7 +123,8 @@ const policyFields = [
   { key: 'gitPolicy', label: 'Commit policy', options: GIT_POLICIES.map((value) => [value, GIT_LABELS[value]] as const) },
 ] as const;
 const limitFields = [
-  { key: 'maxContinuations', label: 'Max continuations per task', min: 1, max: 100 },
+  { key: 'maxTurnsPerRun', label: 'Max turns per run (plan generator)', min: 1, max: 100 },
+  { key: 'maxTurnsPerItem', label: 'Max turns per plan item', min: 1, max: 100 },
   { key: 'maxReviews', label: 'Max reviews per task', min: 0, max: 20 },
   { key: 'maxExecutionFailures', label: 'Max execution failures', min: 1, max: 50 },
 ] as const;
@@ -138,7 +141,7 @@ export function Settings({ project }: { project: Project }) {
   const [activeField, setActiveField] = useState<'continuationPrompt' | 'reviewPrompt' | 'maintenancePrompt'>('continuationPrompt');
   const [form, setForm] = useState<SettingsValues>(() => formFromConfig(project.config));
 
-  const limitsInvalid = [form.maxContinuations, form.maxReviews, form.maxExecutionFailures]
+  const limitsInvalid = [form.maxTurnsPerRun, form.maxTurnsPerItem, form.maxReviews, form.maxExecutionFailures]
     .some((value) => Number.isNaN(value));
 
   // Baseline = the config the form last agreed with (mount or own save).

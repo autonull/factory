@@ -27,7 +27,8 @@ const projectConfigSchema = z.object({
   // Upper bounds: absurd values (a typo'd extra digit) must fail validation
   // instead of silently disabling caps — a timeout above 2^31ms overflows
   // Node's setTimeout and fires after ~1ms.
-  maxContinuations: z.number().int().positive().max(100).optional(),
+  maxTurnsPerRun: z.number().int().positive().max(100).optional(),
+  maxTurnsPerItem: z.number().int().positive().max(100).optional(),
   maxReviews: z.number().int().nonnegative().max(20).optional(),
   maxExecutionFailures: z.number().int().positive().max(50).optional(),
   verificationPolicy: z.enum(VERIFICATION_POLICIES).optional(),

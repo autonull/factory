@@ -4,7 +4,8 @@ import type { ProjectConfig } from './types';
 const DEFAULT_PROJECT_CONFIG: ProjectConfig = {
   todoDir: '.',
   reviewPolicy: 'disabled',
-  maxContinuations: 6,
+  maxTurnsPerRun: 6,
+  maxTurnsPerItem: 3,
   maxReviews: 2,
   maxExecutionFailures: 3,
   verificationPolicy: 'none',

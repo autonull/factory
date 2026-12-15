@@ -3,6 +3,7 @@ import type {
 } from '@factory/shared';
 import { loadExecution, loadTask, patchTask, patchTaskMeta } from '../../db/queries';
 import { executions } from '../../executions/service';
+import { deriveTaskWork, generatorAdvance, reviewLimitGuard } from '../../gates/service';
 import { selector } from '../../models/selector';
 import { beginReview } from '../../review/service';
 import { detectCompletion } from '../completion';
@@ -31,12 +32,20 @@ export async function onChecking(project: Project) {
   patchTaskMeta(task.id, { lastProgress: result.summary });
 
   if (!result.complete) {
-    const continuationCount = task.continuationCount + 1;
-    setTaskStatus(task.id, 'pending', { currentExecutionId: null, continuationCount });
+    // Continue-plan generator (`.8` S3): advance guardrail counters
+    // over derived work; the gate blocks when a limit is reached.
+    // `continuationCount` column mirrors turnsThisRun for display.
+    const derivation = deriveTaskWork(project, task);
+    const { state, decision } = generatorAdvance(project, task, derivation);
+    patchTaskMeta(task.id, { generator: state });
+    setTaskStatus(task.id, 'pending', {
+      currentExecutionId: null,
+      continuationCount: state.turnsThisRun,
+    });
     clearCurrentExecution(project);
 
-    if (continuationCount >= project.config.maxContinuations) {
-      return blockTask(project, task.id, 'continuation_limit', {}, 'checking');
+    if (decision.action === 'block') {
+      return blockTask(project, task.id, decision.reason!, decision.details ?? {}, 'checking');
     }
     return transition(project.id, 'checking', 'preparing');
   }
@@ -45,9 +54,9 @@ export async function onChecking(project: Project) {
 
   if (project.config.reviewPolicy === 'always'
       && task.meta.review?.outcome !== 'approved') {
-    if (task.meta.review?.outcome === 'changes_requested'
-        && task.reviewCount >= project.config.maxReviews) {
-      return blockTask(project, task.id, 'review_limit', {}, 'checking');
+    const reviewGuard = reviewLimitGuard(project, task);
+    if (reviewGuard.action === 'block') {
+      return blockTask(project, task.id, reviewGuard.reason!, reviewGuard.details ?? {}, 'checking');
     }
 
     const review = await beginReview(project, task);
