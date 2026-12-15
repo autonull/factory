@@ -3,7 +3,7 @@ import type { AgentInfo, MaintenanceJob, Project, QuickPrompt } from '@factory/s
 import { useAction, useRequest } from '../../hooks';
 import { call } from '../../realtime';
 import { useFactoryStore } from '../../store';
-import { ErrorNote, StatusNote } from '../../lib';
+import { AgentOptions, ErrorNote, StatusNote } from '../../lib';
 
 export function Composer({
   project,
@@ -285,11 +285,7 @@ export function Composer({
                   placeholder="OpenCode default"
                   aria-label="Agent"
                 />
-                <datalist id="composer-agents">
-                  {(agents.data ?? []).map((agent) => (
-                    <option key={agent.id} value={agent.id}>{agent.description || agent.name}</option>
-                  ))}
-                </datalist>
+                <AgentOptions agents={agents.data} id="composer-agents" />
               </label>
               <label className="row" style={{ alignSelf: 'end' }}>
                 <input

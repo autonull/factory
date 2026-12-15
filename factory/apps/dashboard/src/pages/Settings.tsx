@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { PROMPT_VARIABLES, type AgentInfo, type Project } from '@factory/shared';
 import { useAction, useArmed, useRequest } from '../hooks';
 import { call } from '../realtime';
-import { ErrorNote, StatusNote, errorMessage } from '../lib';
+import { AgentOptions, ErrorNote, StatusNote, errorMessage } from '../lib';
 
 type SettingsValues = {
   reviewPolicy: string;
@@ -331,11 +331,7 @@ export function Settings({ project }: { project: Project }) {
             pins and prompt-job agents override these. Read-only agents (e.g. plan)
             cannot edit files — best for Review and quick prompts.
           </p>
-          <datalist id="agent-options">
-            {(agents.data ?? []).map((agent) => (
-              <option key={agent.id} value={agent.id}>{agent.description || agent.name}</option>
-            ))}
-          </datalist>
+          <AgentOptions agents={agents.data} id="agent-options" />
           <div className="field-grid">
             {agentFields.map((field) => (
               <label key={field.label}>

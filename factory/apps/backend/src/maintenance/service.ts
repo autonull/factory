@@ -45,12 +45,13 @@ export function jobMeta(job: { meta: Record<string, unknown> | null }) {
   };
 }
 
-function jobMetaForTask(task: Pick<Task, 'maintenanceJobId'>) {
-  if (!task.maintenanceJobId) return null;
-  const job = db.select({ meta: t.maintenanceJobs.meta }).from(t.maintenanceJobs)
-    .where(eq(t.maintenanceJobs.id, task.maintenanceJobId))
-    .get();
+export function jobMetaForJobId(jobId: string) {
+  const job = loadMaintenanceJob(jobId);
   return job ? jobMeta(job) : null;
+}
+
+function jobMetaForTask(task: Pick<Task, 'maintenanceJobId'>) {
+  return task.maintenanceJobId ? jobMetaForJobId(task.maintenanceJobId) : null;
 }
 
 export function preferredAgent(task: Pick<Task, 'maintenanceJobId'>): string | null {

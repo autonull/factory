@@ -67,25 +67,27 @@ export function QueuePanel({
   };
   const clearDrag = () => { setDragTaskId(undefined); setOverTaskId(undefined); };
 
-  const row = (task: Task, index: number) => (
+  const row = (task: Task, index: number) => {
+    const isPending = task.status === 'pending';
+    return (
     <tr
       key={task.id}
       className={[
-        task.status === 'pending' && dragTaskId === task.id ? 'queue-dragging' : '',
-        task.status === 'pending' && overTaskId === task.id && dragTaskId !== task.id ? 'queue-drag-over' : '',
+        isPending && dragTaskId === task.id ? 'queue-dragging' : '',
+        isPending && overTaskId === task.id && dragTaskId !== task.id ? 'queue-drag-over' : '',
       ].filter(Boolean).join(' ') || undefined}
-      onDragOver={task.status === 'pending' && dragTaskId && dragTaskId !== task.id ? (event) => {
+      onDragOver={isPending && dragTaskId && dragTaskId !== task.id ? (event) => {
         event.preventDefault();
         setOverTaskId(task.id);
       } : undefined}
-      onDrop={task.status === 'pending' ? (event) => {
+      onDrop={isPending ? (event) => {
         event.preventDefault();
         dropTask(task, index);
         clearDrag();
       } : undefined}
     >
       <td className="small muted">
-        {task.status === 'pending' ? (
+        {isPending ? (
           <span
             className="queue-grip"
             draggable={!action.busy}
@@ -115,7 +117,7 @@ export function QueuePanel({
       <td className="small muted">{task.meta.lastProgress ?? '—'}</td>
       <td>
         <div className="row queue-actions">
-          {task.status === 'pending' ? (
+          {isPending ? (
             <>
               <button disabled={action.busy || index <= 0} title="Move up" aria-label={`Move ${taskLabel(task)} up`} onClick={() => reorder(task.id, index - 1)}>↑</button>
               <button disabled={action.busy || index < 0 || index >= pending.length - 1} title="Move down" aria-label={`Move ${taskLabel(task)} down`} onClick={() => reorder(task.id, index + 1)}>↓</button>
@@ -148,7 +150,8 @@ export function QueuePanel({
         </div>
       </td>
     </tr>
-  );
+    );
+  };
 
   return (
     <div ref={queueRef} tabIndex={-1}>

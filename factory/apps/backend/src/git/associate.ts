@@ -1,7 +1,5 @@
-import { eq } from 'drizzle-orm';
 import type { Execution, Project, Task } from '@factory/shared';
-import { db } from '../db/client';
-import * as t from '../db/schema';
+import { jobMetaForJobId } from '../maintenance/service';
 import {
   changedFiles, commitAll, headSha, isAncestor, logSince, revList, statusPorcelain,
 } from './ops';
@@ -17,10 +15,7 @@ export interface AssociationResult {
 function requireCommit(task: Task): boolean {
   if (task.meta.requireCommit === false) return false;
   if (!task.maintenanceJobId) return true;
-  const job = db.select({ meta: t.maintenanceJobs.meta }).from(t.maintenanceJobs)
-    .where(eq(t.maintenanceJobs.id, task.maintenanceJobId))
-    .get();
-  return job?.meta?.requireCommit !== false;
+  return jobMetaForJobId(task.maintenanceJobId)?.requireCommit !== false;
 }
 
 export function associateCommits(
