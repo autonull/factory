@@ -4,9 +4,7 @@ import { db } from '../db/client';
 import * as t from '../db/schema';
 import { boundedLimit, loadExecution, loadIntervention, loadProject, loadTask, requireIntervention, resetProjectToIdle, resetTaskForRetry } from '../db/queries';
 import { eventLog } from '../events/log';
-import {
-  changedFiles, commitAll, executionCommits, headSha, statusPorcelain,
-} from '../git/ops';
+import { commitExecutionLeftovers } from '../git/associate';
 import { kick } from '../runtime';
 
 function listWhere(condition: ReturnType<typeof eq> | undefined, limit: number) {
@@ -27,17 +25,9 @@ export function listProjectInterventions(projectId: string, limit = 500) {
 
 function approveCommit(project: Project, task: Task, interventionId: string) {
   const execution = loadExecution(task.currentExecutionId ?? project.currentExecutionId);
-  const since = (execution?.startedAt ?? new Date()).toISOString();
-  const base = execution?.baseSha ?? null;
-  const head = headSha(project.repoPath);
-  let shas = executionCommits(project.repoPath, base, since, head);
-  if (shas.length === 0 && statusPorcelain(project.repoPath)) {
-    // Scope the approval commit to paths changed since the execution
-    // base instead of sweeping the whole tree with `git add -A`.
-    const paths = changedFiles(project.repoPath, base);
-    const sha = commitAll(project.repoPath, `factory: approved ${task.path}`, paths);
-    if (sha) shas = [sha];
-  }
+  const shas = commitExecutionLeftovers(
+    project, execution, `factory: approved ${task.path}`,
+  );
 
   db.transaction((tx) => {
     tx.update(t.tasks).set({

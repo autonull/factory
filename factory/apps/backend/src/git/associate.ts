@@ -12,6 +12,30 @@ interface AssociationResult {
   details?: Record<string, unknown>;
 }
 
+/**
+ * Commits an execution produced (rev-list/log since its start), and
+ * when it produced none but the tree is dirty, commits the leftovers
+ * scoped to paths changed since the execution base — never a blind
+ * `add -A` sweep of unrelated mid-run user edits. Shared by the
+ * factory_managed completion path and human-approval commit.
+ */
+export function commitExecutionLeftovers(
+  project: Project,
+  execution: Execution | null | undefined,
+  message: string,
+): string[] {
+  const base = execution?.baseSha ?? null;
+  const head = headSha(project.repoPath);
+  const since = (execution?.startedAt ?? new Date()).toISOString();
+  let shas = executionCommits(project.repoPath, base, since, head);
+  if (shas.length === 0 && statusPorcelain(project.repoPath) !== '') {
+    const paths = changedFiles(project.repoPath, base);
+    const sha = commitAll(project.repoPath, message, paths);
+    if (sha) shas = [sha];
+  }
+  return shas;
+}
+
 function requireCommit(task: Task): boolean {
   if (task.meta.requireCommit === false) return false;
   if (!task.maintenanceJobId) return true;
@@ -43,11 +67,7 @@ export function associateCommits(
   }
 
   if (project.config.gitPolicy === 'factory_managed' && shas.length === 0) {
-    // Stage only paths changed since the execution base — never sweep
-    // unrelated mid-run user edits into the task commit with `add -A`.
-    const paths = changedFiles(project.repoPath, base);
-    const sha = commitAll(project.repoPath, `factory: complete ${task.path}`, paths);
-    if (sha) shas = [sha];
+    shas = commitExecutionLeftovers(project, execution, `factory: complete ${task.path}`);
   }
 
   if (project.config.gitPolicy === 'opencode_managed' && shas.length === 0) {
