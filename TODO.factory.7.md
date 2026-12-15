@@ -190,7 +190,12 @@ Unchanged from `.6` §2 P0; restated so this plan reads standalone:
    Reset layout, Done exits. Only then split `ProjectPage`
    (largest dashboard file; header controls and dock rendering
    are the seams). No visual change intended.
-6. **Settings Prompts extraction.** Sweep-#3 deferral: extract
+6. **Settings Prompts extraction. DONE 2026-12-15 (dedicated
+   slice, operator-directed)** — prompt-fields block extracted to
+   `pages/PromptFields.tsx` owning preview/active-field/refs/
+   caret-insert/showPreview; adopt-reset via `adoptKey` effect
+   (dirty/conflict baseline semantics in parent untouched).
+   Sweep-#3 deferral: extract
    the prompt-fields block only with its preview-reset coupling
    to the adopt-effect understood and covered (dirty/conflict
    baseline semantics are load-bearing — sweep #2 fixed a
@@ -490,3 +495,27 @@ by disabled-by-default · scope creep via D1/R1 triggers). New:
   closed: every item done, deferred with reason (P1-6), or
   assessed-skipped (P1-12). Remaining overall: pilot P0
   (HUMAN-gated) + P2 gated items on their triggers.
+- 2026-12-15: **P1-6 done** (operator-directed dedicated slice;
+  the two prior deferrals were against forcing it as a cleanup
+  rider — as the picked item with rig coverage it lands
+  cleanly). Prompt-fields block (textarea ×3, hint row,
+  Load-built-in armed/plain/disabled tri-state, Clear, Preview
+  + unknown-vars notice, variable-insert disclosure) extracted
+  from `Settings.tsx` (431→~310 lines) to
+  `pages/PromptFields.tsx`. Coupling handled explicitly:
+  preview state moved into the child; the parent adopt-effect
+  (clean-form external-save adoption) bumps `adoptKey` where it
+  used to clear preview inline, and the child clears on
+  `adoptKey` change — same trigger points, no remount, focus
+  preserved (the Reload-saved-values button deliberately does
+  NOT bump it, matching prior behavior). Caret-insert refs +
+  `activeField` moved with the block; armed Load-built-in
+  receives parent `armed`/`busy` (arm keys unchanged:
+  `load-builtin:<field>`). Dirty/conflict baseline logic,
+  save flow, and UnregisterSection untouched in parent.
+  Verified: tsc ×2 clean, dashboard build clean, ui-polish
+  19/19 (caret insert + armed Load-built-in are rig-asserted
+  through the extracted component), full `factory:live` 81/81
+  across 8 rigs exit 0, suite 167, toy 18, pilot 22. `.7` P1
+  list now fully closed — remaining: pilot P0 (HUMAN-gated),
+  P2 on triggers.
