@@ -6,6 +6,7 @@ import { hasCapacityWait, hasSelectableModel } from '../apps/dashboard/src/capac
 import { laneHref, parseProjectRoute } from '../apps/dashboard/src/routes';
 import { quickNoticeFor } from '../apps/dashboard/src/notices';
 import { formatPayload } from '../apps/dashboard/src/payload';
+import { formatAgo, formatTime } from '../apps/dashboard/src/time';
 
 function snapshot(seq: number): Snapshot {
   return { seq } as Snapshot;
@@ -160,5 +161,32 @@ describe('activity payload formatting', () => {
     expect(formatPayload({ status: 'completed', exitCode: 0 })).toBe('completed · exit 0');
     expect(formatPayload({ status: 'failed', exitCode: null })).toBe('failed');
     expect(formatPayload({ status: 'failed' })).toBe('failed');
+  });
+
+  it('shows a snapshot.changed method bare, without JSON punctuation', () => {
+    expect(formatPayload({ method: 'task.createMany' })).toBe('task.createMany');
+    expect(formatPayload({ method: 'system.resume', seq: 3 })).toBe('system.resume');
+  });
+});
+
+describe('dashboard time formatting', () => {
+  // Built from local components, so expectations hold in any timezone:
+  // the renderer must show local wall-clock, not the old UTC rendering.
+  const stamp = new Date(2026, 0, 2, 3, 4, 5);
+  const now = new Date(2026, 0, 2, 12, 0, 0).getTime();
+
+  it('formats local time and falls back to an em dash', () => {
+    expect(formatTime(stamp)).toBe('2026-01-02 03:04:05');
+    expect(formatTime(null)).toBe('—');
+    expect(formatTime('not-a-date')).toBe('—');
+  });
+
+  it('renders compact relative stamps, then the absolute time', () => {
+    expect(formatAgo(now - 10_000, now)).toBe('just now');
+    expect(formatAgo(now - 5 * 60_000, now)).toBe('5m ago');
+    expect(formatAgo(now - 3 * 3600_000, now)).toBe('3h ago');
+    expect(formatAgo(now - 2 * 86400_000, now)).toBe('2d ago');
+    expect(formatAgo(stamp, now + 30 * 86400_000)).toBe(formatTime(stamp));
+    expect(formatAgo(undefined, now)).toBe('—');
   });
 });

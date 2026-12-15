@@ -8,6 +8,7 @@ export function AddModel({ providers }: { providers: Snapshot['providers'] }) {
   const action = useAction();
   const [picked, setPicked] = useState('');
   const providerId = picked || providers[0]?.id || '';
+  const providerName = providers.find((provider) => provider.id === providerId)?.name;
   const [identifier, setIdentifier] = useState('');
 
   return (
@@ -38,10 +39,13 @@ export function AddModel({ providers }: { providers: Snapshot['providers'] }) {
         <input
           value={identifier}
           onChange={(event) => setIdentifier(event.target.value)}
-          placeholder="kilo/~anthropic/claude-sonnet-latest"
+          placeholder={providerName ? `${providerName}/<model-id>` : 'provider/<model-id>'}
           required
         />
       </label>
+      <p className="muted small">
+        Full id as <code>opencode models</code> prints it, prefix included — the prefix must match the Provider above.
+      </p>
       <button disabled={action.busy || !identifier || !providerId}>Add model</button>
       <ErrorNote when={action.error}>{action.error}</ErrorNote>
     </form>

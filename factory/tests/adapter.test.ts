@@ -2,8 +2,11 @@ import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
 import type { AdapterRunResult } from '../apps/backend/src/executions/adapter';
-import { testDbPath } from './harness';
+import {
+  completionAdapter, createRepo, driveToState, enqueue, loadModules, testDbPath,
+} from './harness';
 
 process.env.DB_PATH = testDbPath();
 
@@ -15,12 +18,21 @@ function fakeBin(script: string): string {
   return bin;
 }
 
-async function runFake(script: string, timeoutMs: number) {
+function fakeNodeBin(body: string): string {
+  const dir = mkdtempSync(join(tmpdir(), 'factory-fakebin-'));
+  const bin = join(dir, 'fake-opencode');
+  writeFileSync(bin, `#!/usr/bin/env node\n${body}\n`);
+  chmodSync(bin, 0o755);
+  return bin;
+}
+
+async function runFake(script: string, timeoutMs: number, session?: { id?: string; fork?: boolean }) {
   const { createCliAdapter } = await import('../apps/backend/src/executions/adapter');
   const events: Array<{ kind: string; data: unknown }> = [];
   const result: AdapterRunResult = await createCliAdapter(fakeBin(script)).run({
     prompt: 'probe',
     model: 'fake/model',
+    session,
     cwd: mkdtempSync(join(tmpdir(), 'factory-adapter-cwd-')),
     timeoutMs,
     signal: new AbortController().signal,
@@ -57,4 +69,131 @@ describe('CLI adapter output decoding', () => {
     expect(result.status).toBe('timeout');
     expect(Date.now() - started).toBeLessThan(15_000);
   }, 20_000);
+});
+
+/** Fake bin emitting the S0-verified `--format json` shape (`.8` §7):
+ * argv echoed as a plain line, then step_start/text/step_finish —
+ * or a single error event when `fail` is set in the script body. */
+async function runJsonFake(sessionID: string, extraBody = '', session?: { id?: string; fork?: boolean }) {
+  const { createCliAdapter } = await import('../apps/backend/src/executions/adapter');
+  const body = `
+console.log('argv:' + process.argv.slice(2).join(' '));
+const sid = ${JSON.stringify(sessionID)};
+const ev = (type, part) => console.log(JSON.stringify({ type, timestamp: 1, sessionID: sid, part }));
+${extraBody}
+`;
+  const events: Array<{ kind: string; data: unknown }> = [];
+  const result: AdapterRunResult = await createCliAdapter(fakeNodeBin(body)).run({
+    prompt: 'probe',
+    model: 'fake/model',
+    session,
+    cwd: mkdtempSync(join(tmpdir(), 'factory-adapter-cwd-')),
+    timeoutMs: 5_000,
+    signal: new AbortController().signal,
+    onEvent: (event) => events.push(event),
+  });
+  return {
+    result,
+    stdout: events.filter((e) => e.kind === 'stdout').map((e) => String(e.data)).join(''),
+  };
+}
+
+const okEvents = `
+ev('step_start', { id: 'prt_1', sessionID: sid, messageID: 'msg_1', type: 'step-start' });
+ev('text', { id: 'prt_2', sessionID: sid, messageID: 'msg_1', type: 'text', text: 'hello from agent\\n' });
+ev('step_finish', { id: 'prt_3', sessionID: sid, messageID: 'msg_1', type: 'step-finish', reason: 'stop', cost: 0.5, tokens: { input: 300, output: 12, reasoning: 4, cache: { read: 7000, write: 9 } } });
+`;
+
+describe('CLI adapter session capture (S1, TODO.factory.8)', () => {
+  it('declares the full session capability set', async () => {
+    const { createCliAdapter } = await import('../apps/backend/src/executions/adapter');
+    expect(createCliAdapter('opencode').capabilities).toEqual({
+      sessionContinue: true,
+      fork: true,
+      contextTokens: true,
+      structuredEvents: true,
+      agentProfiles: true,
+      usage: true,
+    });
+  });
+
+  it('fresh run: --format json, no -s/--fork; sessionID + usage captured, text forwarded', async () => {
+    const { result, stdout } = await runJsonFake('ses_fresh1', okEvents);
+    expect(result.status).toBe('completed');
+    expect(stdout).toContain('--format json');
+    expect(stdout).not.toContain('-s ses_');
+    expect(stdout).not.toContain('--fork');
+    expect(stdout).toContain('hello from agent\n');
+    expect(stdout).not.toContain('step_finish');
+    expect(result.sessionID).toBe('ses_fresh1');
+    expect(result.usage).toEqual({
+      input: 300, output: 12, reasoning: 4, cacheRead: 7000, cacheWrite: 9, cost: 0.5,
+    });
+    expect(result.contextTokens).toBe(7300);
+  });
+
+  it('continue run: passes -s <id> without --fork and echoes the same session', async () => {
+    const { result, stdout } = await runJsonFake('ses_lane1', okEvents, { id: 'ses_lane1' });
+    expect(result.status).toBe('completed');
+    expect(stdout).toContain('-s ses_lane1');
+    expect(stdout).not.toContain('--fork');
+    expect(result.sessionID).toBe('ses_lane1');
+    expect(result.contextTokens).toBe(7300);
+  });
+
+  it('fork run: passes -s <id> --fork and records the NEW session id from events', async () => {
+    const { result, stdout } = await runJsonFake('ses_forked1', okEvents, { id: 'ses_lane1', fork: true });
+    expect(result.status).toBe('completed');
+    expect(stdout).toContain('-s ses_lane1 --fork');
+    expect(result.sessionID).toBe('ses_forked1');
+  });
+
+  it('error event: sessionID captured, message surfaced in the failure error', async () => {
+    const failEvents = `
+console.log(JSON.stringify({ type: 'error', timestamp: 1, sessionID: sid, error: { type: 'provider.no-route', message: 'Model unavailable: fake/model' } }));
+process.exit(1);
+`;
+    const { result } = await runJsonFake('ses_err1', failEvents);
+    expect(result.status).toBe('failed');
+    expect(result.error).toContain('Model unavailable: fake/model');
+    expect(result.sessionID).toBe('ses_err1');
+    expect(result.usage).toBeUndefined();
+  });
+
+  it('ignores a fork flag with no session id (never forks the implicit last session)', async () => {
+    const { stdout } = await runJsonFake('ses_fresh2', okEvents, { fork: true });
+    expect(stdout).not.toContain('--fork');
+    expect(stdout).not.toContain('-s ses_');
+  });
+});
+
+describe('execution session persistence (S1)', () => {
+  it('stamps opencodeSessionId + usage/contextTokens on the finished execution row', async () => {
+    const harness = await loadModules();
+    const inner = completionAdapter();
+    harness.setAdapter({
+      async run(options) {
+        return {
+          ...(await inner.run(options)),
+          sessionID: 'ses_e2e1',
+          usage: { input: 300, output: 12, reasoning: 4, cacheRead: 7000, cacheWrite: 9, cost: 0.5 },
+          contextTokens: 7300,
+        };
+      },
+    });
+    const project = harness.projects.registerProject({
+      repoPath: createRepo({ 'TODO.md': '# Task\n- [ ] do\n' }),
+    });
+    enqueue(harness, project.id, ['TODO.md']);
+    await driveToState(harness, project.id, 'finished');
+    const rows = harness.db.select().from(harness.schema.executions)
+      .where(eq(harness.schema.executions.projectId, project.id)).all();
+    const done = rows.find((row) => row.status === 'completed');
+    expect(done).toBeTruthy();
+    expect(done!.opencodeSessionId).toBe('ses_e2e1');
+    expect(done!.meta.usage).toEqual({
+      input: 300, output: 12, reasoning: 4, cacheRead: 7000, cacheWrite: 9, cost: 0.5,
+    });
+    expect(done!.meta.contextTokens).toBe(7300);
+  });
 });

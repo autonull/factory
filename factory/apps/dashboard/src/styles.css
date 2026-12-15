@@ -57,8 +57,12 @@ label { display: flex; flex-direction: column; gap: 0.3125rem; font-size: 0.75re
 .side-nav a.active { background: var(--panel-2); color: var(--text); border-left: 0.125rem solid var(--accent); }
 .side-nav a.child { padding-left: 1.375rem; font-size: 0.8125rem; }
 .side-foot { margin-top: auto; display: flex; flex-direction: column; gap: 0.625rem; }
-.side-stat { display: flex; justify-content: space-between; gap: 0.5rem; color: var(--muted); font-size: 0.75rem; }
+.side-stat { color: var(--muted); font-size: 0.75rem; padding: 0 0.125rem; white-space: nowrap; }
 .side-stat span { color: var(--text); font-weight: 700; }
+.brand { display: flex; flex-direction: column; gap: 0.125rem; padding: 0 0.625rem; line-height: 1.15; }
+.brand strong { font-size: 1.05rem; letter-spacing: -0.02em; }
+.brand span { color: var(--muted); font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.12em; }
+.side-group { margin-top: 0.75rem; padding: 0 0.625rem; color: var(--muted); font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em; }
 .connection { display: flex; align-items: center; gap: 0.5rem; color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; }
 .wide { width: 100%; }
 .dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; display: inline-block; background: var(--muted); }
@@ -73,8 +77,10 @@ label { display: flex; flex-direction: column; gap: 0.3125rem; font-size: 0.75re
 .content { padding: clamp(1rem, 2.5vw, 1.625rem) clamp(1rem, 3vw, 1.875rem) clamp(2rem, 5vw, 3.75rem); max-width: min(93.75rem, 100%); width: 100%; }
 .stack { display: flex; flex-direction: column; gap: 1rem; }
 .row { display: flex; align-items: center; gap: 0.4375rem; flex-wrap: wrap; }
-.queue-add { display: flex; gap: 0.5rem; margin-bottom: 0.75rem; }
-.queue-add input { flex: 1; }
+/* Inline checkbox labels use .row, but the label base is column direction. */
+label.row { flex-direction: row; }
+.queue-add { display: flex; gap: 0.5rem; margin-bottom: 0.75rem; align-items: center; }
+.queue-add > input { flex: 1; }
 .spread { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
 .muted { color: var(--muted); }
 .small { font-size: 0.75rem; }
@@ -85,7 +91,7 @@ label { display: flex; flex-direction: column; gap: 0.3125rem; font-size: 0.75re
 .activity-expand { margin-left: 0.4rem; white-space: nowrap; }
 .dirty-file-list ul { margin: 0.25rem 0 0; padding-left: 1.1rem; max-height: 10rem; overflow: auto; }
 .banner { padding: 0.625rem 0.875rem; border: 0.0625rem solid #5a2b2b; border-radius: 0.5rem; background: #1a0f0f; margin-bottom: 0.75rem; }
-.empty { color: var(--muted); padding: 1.5rem 0; text-align: center; }
+.empty { color: var(--muted); padding: 1.25rem 0; text-align: center; }
 .loading { min-height: 60vh; display: grid; place-items: center; gap: 0.875rem; color: var(--muted); }
 .spinner { width: 1.75rem; height: 1.75rem; border: 0.125rem solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -98,9 +104,10 @@ label { display: flex; flex-direction: column; gap: 0.3125rem; font-size: 0.75re
 .panel { background: var(--panel); border: 0.0625rem solid var(--border); border-radius: 0.625rem; padding: 1rem; }
 .panel h2 { margin: 0 0 0.75rem; font-size: 0.8125rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 
-.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: 0.75rem; }
-.stat { background: var(--panel); border: 0.0625rem solid var(--border); border-radius: 0.625rem; padding: 1rem; color: var(--muted); font-size: 0.75rem; }
-.stat span { display: block; color: var(--text); font-size: 1.875rem; font-weight: 800; line-height: 1.1; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--panel); border: 0.0625rem solid var(--border); border-radius: 0.625rem; overflow: hidden; }
+.stat { padding: 0.75rem 1rem; color: var(--muted); font-size: 0.75rem; border-left: 0.0625rem solid var(--border); }
+.stat:first-child { border-left: none; }
+.stat span { display: block; color: var(--text); font-size: 1.5rem; font-weight: 800; line-height: 1.1; }
 
 .overview-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(14rem, 26%); gap: 1rem; align-items: start; }
 .hero { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 1.75rem; align-items: center; padding: 1.75rem; border: 0.0625rem solid var(--border); border-radius: 0.75rem; background: radial-gradient(circle at 20% 10%, #12202a, var(--panel)); }
@@ -117,12 +124,15 @@ th, td { text-align: left; padding: 0.5rem 0.5625rem; border-bottom: 0.0625rem s
 th { color: var(--muted); font-weight: 500; font-size: 0.6875rem; letter-spacing: 0.06em; text-transform: uppercase; }
 tr:last-child td { border-bottom: none; }
 td input[type="number"] { width: 4.875rem; }
-td input[type="checkbox"] { width: auto; }
+input[type="checkbox"] { width: auto; height: auto; min-height: 0; flex: none; accent-color: var(--accent); }
 
 .badge { display: inline-block; padding: 0.125rem 0.5rem; border-radius: 999rem; border: 0.0625rem solid var(--border); font-size: 0.75rem; white-space: nowrap; }
 .badge.ok { color: var(--ok); border-color: #285845; background: rgba(101, 214, 166, .08); }
 .badge.warn { color: var(--warn); border-color: #5a4a23; background: rgba(244, 201, 93, .08); }
 .badge.bad { color: var(--bad); border-color: #5a2b2b; background: rgba(255, 115, 115, .08); }
+.badge.neutral { color: var(--muted); background: rgba(140, 154, 168, .08); }
+.badge.run { color: var(--accent); border-color: #1f4b57; background: rgba(110, 231, 255, .08); }
+.warn-text { color: var(--warn); }
 
 
 .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
@@ -135,6 +145,9 @@ td input[type="checkbox"] { width: auto; }
 .terminal-head { gap: 0.75rem; margin-bottom: 0.625rem; }
 .execution-picker { width: min(30rem, 44vw); font-size: 0.75rem; padding: 0.3125rem 0.5rem; }
 .output-panel .output { height: min(54dvh, 35rem); min-height: 26rem; }
+/* Nothing has run yet: a full-height void pushes the composer (the
+   next action) below the fold on laptops. */
+.output-panel .output.is-empty { height: auto; min-height: 6.5rem; }
 .composer-bar { gap: 0.625rem; padding: 0.75rem 1rem; }
 .composer-bar textarea { min-height: 4rem; }
 .composer-options .field-grid { margin-top: 0.625rem; }
@@ -147,6 +160,13 @@ td input[type="checkbox"] { width: auto; }
 .lane-card-line { margin: 0.5rem 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lane-card .progress { margin-top: 0.5rem; }
 .field-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; }
+.field-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+button.switch-on { border-color: #285845; color: var(--ok); background: rgba(101, 214, 166, .08); }
+button.halt { border-color: #5a4a23; color: var(--warn); }
+button.halt:hover:not(:disabled) { border-color: var(--warn); }
+button.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+button.ghost:hover:not(:disabled) { color: var(--text); border-color: var(--border); }
+.summary-title { font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .primary { background: var(--accent); border-color: var(--accent); color: #06202a; font-weight: 700; }
 .primary:hover:not(:disabled) { border-color: var(--accent); filter: brightness(1.12); }
 .kv { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.375rem 0; border-bottom: 0.0625rem solid var(--border); font-size: 0.8125rem; }
@@ -159,13 +179,17 @@ td input[type="checkbox"] { width: auto; }
 tr.queue-dragging { opacity: 0.55; }
 tr.queue-drag-over td { box-shadow: inset 0 0.125rem 0 var(--accent); background: var(--panel-2); }
 .activity-filters { flex-wrap: wrap; }
-.activity-filters input { flex: 1 1 10rem; }
-.activity-filters select { flex: 1 1 9rem; min-width: 0; }
+/* Direct children only: the descendant form also matched the nested
+   "Enabled only" checkbox, whose 10rem basis stretched the whole row. */
+.activity-filters > input { flex: 1 1 10rem; }
+.activity-filters > select { flex: 1 1 9rem; min-width: 0; }
+.activity-filters > label { flex: none; white-space: nowrap; }
 tr.activity-row-clickable { cursor: pointer; }
 tr.activity-row-clickable:hover td { background: var(--panel-2); }
 .kv span:first-child { color: var(--muted); }
 .kv span:last-child { text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.segmented { display: flex; gap: 0.25rem; }
+.segmented { display: flex; gap: 0.25rem; flex-wrap: nowrap; }
+.segmented button { white-space: nowrap; }
 .segmented button.active { border-color: var(--accent); color: var(--accent); background: rgba(110, 231, 255, .08); }
 .save-bar {
   position: sticky; bottom: 0.75rem; display: flex; justify-content: flex-end; align-items: center; gap: 0.625rem;
@@ -184,7 +208,7 @@ details summary:hover { color: var(--accent); }
 }
 
 @media (max-width: 68.75em) {
-  .field-grid { grid-template-columns: 1fr; }
+  .field-grid, .field-grid.two { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 62.5em) {
@@ -207,6 +231,9 @@ details summary:hover { color: var(--accent); }
   .lane-controls { flex-wrap: wrap; }
   .overview-grid, .hero, .split { grid-template-columns: 1fr; }
   .stats { grid-template-columns: repeat(2, 1fr); }
+  .stat:nth-child(3) { border-left: none; }
+  .stat:nth-child(n+3) { border-top: 0.0625rem solid var(--border); }
+  .brand, .side-group { display: none; }
     .output-panel .output { min-height: 19rem; height: 46dvh; }
   .terminal-head { flex-direction: column; align-items: stretch; }
   .execution-picker { width: 100%; max-width: 100%; }
@@ -246,10 +273,44 @@ kbd { border: 0.0625rem solid var(--border); border-bottom-width: 0.125rem; bord
 @media (max-width: 40rem) {
   .content { padding-inline: 0.75rem; }
   .panel { padding: 0.875rem; }
-  .segmented button { flex: 1 1 30%; font-size: 0.78rem; }
+  .segmented button { flex: 1 1 0; min-width: 0; font-size: 0.62rem; padding-inline: 0.25rem; }
+  .queue-add { flex-wrap: wrap; }
+  .queue-add > input { flex: 1 1 100%; }
+  .hide-mobile { display: none; }
   table { display: block; overflow-x: auto; }
+  /* Stacked rows instead of horizontal scroll: actions stay reachable
+     without sideways scrolling (Queue / Interventions). */
+  table.stack-table { display: block; overflow: visible; }
+  table.stack-table thead { display: none; }
+  table.stack-table tbody, table.stack-table tr { display: block; }
+  table.stack-table tr { border: 0.0625rem solid var(--border); border-radius: 0.5rem; padding: 0.5rem; margin-bottom: 0.5rem; }
+  table.stack-table td { display: block; border-bottom: none; padding: 0.25rem; }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lane-card-line { white-space: normal; }
   .queue-actions { flex-wrap: wrap; }
   .activity-payload { overflow-wrap: normal; word-break: normal; min-width: 14rem; }
 }
+
+/* Disclosure affordance for every <details>: an absolutely-positioned
+   marker (not a flex item, so space-between summaries keep their
+   layout) that rotates open. Summaries reserve room with padding. */
+details > summary { position: relative; padding-left: 1.15rem; list-style: none; }
+details > summary::marker { content: none; }
+.lane-details > summary, .settings-details > summary { padding-left: 1.15rem; }
+details > summary::before {
+  content: '▸'; position: absolute; left: 0.125rem; top: 0.45em;
+  color: var(--muted); font-size: 1.2em; line-height: 1; transition: transform .15s ease, color .15s ease;
+}
+details[open] > summary::before { transform: rotate(90deg); }
+details > summary:hover::before { color: var(--accent); }
+
+.cell-note { min-height: 1.15em; }
+.providers-table { table-layout: fixed; }
+.providers-table th:nth-child(1) { width: 26%; }
+.providers-table th:nth-child(2) { width: 13%; }
+.providers-table th:nth-child(3) { width: 17%; }
+.providers-table th:nth-child(4) { width: 10%; }
+.providers-table th:nth-child(5) { width: 13%; }
+.providers-table th:nth-child(6) { width: 8%; }
+.providers-table select { width: 100%; }
+.providers-table td:nth-child(2) { overflow-wrap: anywhere; }

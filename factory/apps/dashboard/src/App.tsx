@@ -40,6 +40,7 @@ function Loading() {
         Still trying — is the server running? If a token is set, open this
         page once with ?token=… appended to the URL.
       </div>
+      <button type="button" onClick={() => window.location.reload()}>Reload</button>
     </div>
   );
 }

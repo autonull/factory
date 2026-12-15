@@ -3,7 +3,7 @@ import type { AgentInfo, MaintenanceJob, Project, QuickPrompt } from '@factory/s
 import { useAction, useRequest } from '../../hooks';
 import { call } from '../../realtime';
 import { useFactoryStore } from '../../store';
-import { AgentOptions, ErrorNote, StatusNote, blurInt, readJSON, removeLocal, writeLocal } from '../../lib';
+import { AgentOptions, ErrorNote, PlanChips, StatusNote, blurInt, readJSON, removeLocal, writeLocal } from '../../lib';
 import type { QuickNotice } from '../../notices';
 
 export function Composer({
@@ -217,6 +217,16 @@ export function Composer({
           <datalist id="composer-plans">
             {planCandidates.map((file) => <option key={file} value={file} />)}
           </datalist>
+          {planCandidates.length > 1 ? (
+            <PlanChips
+              candidates={planCandidates}
+              active={planPath}
+              onPick={(file) => {
+                planTouched.current = true;
+                setPlanPath(file);
+              }}
+            />
+          ) : null}
         </label>
       ) : (
         <>
@@ -302,6 +312,11 @@ export function Composer({
       <ErrorNote when={!modelsAvailable}>
         No enabled, available model — queued runs will block until one is enabled on the Models page.
       </ErrorNote>
+      {mode !== 'plan' && promptText.includes('{{task.plan}}') && !runPlan.trim() ? (
+        <div className="warn-text small" role="status">
+          This prompt uses {'{{task.plan}}'} but no plan file is set in Options — it renders blank. Set one, or remove the variable.
+        </div>
+      ) : null}
       <div className="row">
         <button
           type="button"
@@ -311,7 +326,7 @@ export function Composer({
             : !promptText.trim() || Number.isNaN(repeat))}
           onClick={run}
         >
-          Queue run{mode !== 'plan' && repeat > 1 ? ` ×${repeat}` : ''} ↓
+          Queue run{mode !== 'plan' && repeat > 1 ? ` ×${repeat}` : ''}
         </button>
         <span className="muted small">
           {mode === 'plan'

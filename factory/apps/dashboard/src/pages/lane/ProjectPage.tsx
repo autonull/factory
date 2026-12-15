@@ -230,6 +230,7 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
   const lanePanels: Record<LanePanelId, ReactNode> = {
     terminal: (
       <OutputPanel
+        historical={Boolean(selectedExecution && currentExecution && selectedExecution.id !== currentExecution.id)}
         running={selectedExecution ? ACTIVE_EXEC_STATUSES.includes(selectedExecution.status) : false}
         startedAt={selectedExecution?.startedAt}
         durationMs={selectedExecution?.durationMs}
@@ -262,7 +263,6 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
               ? <>Up next: <strong>{taskLabel(nextTask)}</strong> · {pendingTasks.length} queued · {done} done</>
               : <>Up next: nothing queued · {done} done</>}
           </span>
-          <span className="muted small">expand</span>
         </summary>
         <QueuePanel key={project.id} project={project} tasks={tasks} candidates={planCandidates} candidatesError={inspect.error} />
       </details>
@@ -360,6 +360,7 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
         <div className="row lane-controls">
           <button
             type="button"
+            className="ghost"
             aria-pressed={layoutMode}
             title="Customize panel layout on this device"
             onClick={() => setLayoutMode((value) => !value)}
@@ -367,9 +368,10 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
             ⛶ Layout
           </button>
           {['idle', 'finished', 'error'].includes(project.state) ? (
-            <button disabled={action.busy} title="Start the lane (also resumes a paused or finished lane)" onClick={() => control('project.start')}>▷ Start</button>
+            <button className="primary" disabled={action.busy} title="Start the lane (also resumes a paused or finished lane)" onClick={() => control('project.start')}>▷ Start</button>
           ) : null}
           <button
+            className={project.enabled ? 'switch-on' : undefined}
             aria-pressed={project.enabled}
             title={project.enabled
               ? 'Disable this lane (master switch): stops its current run and parks it until re-enabled'
@@ -379,13 +381,13 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
             {project.enabled ? '⏻ Lane on' : '⏻ Lane off'}
           </button>
           {project.state === 'paused' ? (
-            <button disabled={action.busy} title="Resume this lane" onClick={() => control('project.resume')}>▶ Resume</button>
+            <button className="primary" disabled={action.busy} title="Resume this lane" onClick={() => control('project.resume')}>▶ Resume</button>
           ) : ['idle', 'finished', 'blocked', 'error'].includes(project.state) ? null : (
             /* One halting button: Pause and Stop were the same backend
                call (stopProjectExecution delegates to pauseProject).
                It keeps the independent stopAction busy flag so a slow
                queue action can never disable the halt button. */
-            <button disabled={stopAction.busy} title="Pause this lane (stops the current execution; Resume continues the same task)" onClick={() => void stopAction.run(() => call('project.pause', { id: project.id }))}>⏸ Pause</button>
+            <button className="halt" disabled={stopAction.busy} title="Pause this lane (stops the current execution; Resume continues the same task)" onClick={() => void stopAction.run(() => call('project.pause', { id: project.id }))}>⏸ Pause</button>
           )}
         </div>
         {blocked ? (

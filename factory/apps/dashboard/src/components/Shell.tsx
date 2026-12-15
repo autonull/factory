@@ -37,10 +37,12 @@ export function Shell({
         Skip to content
       </a>
       <aside className="sidebar">
-        <nav className="side-nav">
+        <div className="brand"><strong>lanes</strong><span>Software Factory</span></div>
+        <nav className="side-nav" aria-label="Primary">
           <a href="#/" className={path === '/' ? 'active' : ''}>⌂ Overview</a>
           <a href="#/activity" className={path === '/activity' ? 'active' : ''}>≋ Activity</a>
           <a href="#/models" className={path === '/models' ? 'active' : ''}>⬢ Models</a>
+          {snapshot && snapshot.projects.length > 0 ? <div className="side-group">Projects</div> : null}
           {snapshot?.projects.map((project, index) => {
             const dot = stateDot(project.state);
             return (
@@ -60,8 +62,7 @@ export function Shell({
           })}
         </nav>
         <div className="side-foot">
-          <div className="side-stat"><span>{projects}</span> {projects === 1 ? 'project' : 'projects'}</div>
-          <div className="side-stat"><span>{active}</span> running</div>
+          <div className="side-stat"><span>{projects}</span> {projects === 1 ? 'project' : 'projects'} · <span>{active}</span> running</div>
           <div className="side-stat legend" aria-label="Lane state legend">
             <span><i className="dot connected" /> run</span>
             <span><i className="dot connecting" /> paused</span>
@@ -69,7 +70,7 @@ export function Shell({
             <span><i className="dot disconnected" /> blocked</span>
           </div>
           <button
-            className="wide"
+            className={paused ? 'wide primary' : 'wide'}
             disabled={system.busy || !snapshot}
             onClick={() => void system.run(() => call(
               paused ? 'system.resume' : 'system.pause',

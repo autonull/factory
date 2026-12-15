@@ -34,6 +34,8 @@ is covered elsewhere (say so in the rig header).
 | `verify-glance2.mjs` | Blocked-lane ⚠ (sidebar/tab title), fresh/running terminal guidance, labelled Activity filters, Models save notice |
 | `verify-models-bulk.mjs` | Models Enable/Disable filtered (P1-11): filter-scoped counts, armed disable, filter-change disarm |
 | `verify-agents.mjs` | OpenCode agent selection: project default (crunch) on work executions, Composer per-run pin (plan), terminal agent label, Settings default/stage round-trip |
+| `verify-ui-polish.mjs` | UI polish tranches (TODO.factory.7 P1-1): badge tones, Preflight/Backups disclosures, Models filter height, compact terminals, plan chips, `{{task.plan}}` warning, armed Load-built-in + caret insert, Activity pause-live, mobile stacked queue rows |
+| `verify-layout.mjs` | Lane Layout mode (TODO.factory.7 P1-5): ↑↓ panel reorder persists across reload, Reset layout, Done exits |
 
 `harness.mjs` holds the shared scaffolding (server boot, WS caller,
 repo maker, scripted bins, browser pages, checker). New UI checks go

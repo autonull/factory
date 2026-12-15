@@ -52,7 +52,7 @@ export function ProvidersPanel({
       {providers.length === 0 ? (
         <div className="empty">No providers.</div>
       ) : (
-        <table>
+        <table className="providers-table">
           <thead>
             <tr><th>Name</th><th>Connection</th><th>Type</th><th>Slots</th><th>Health</th><th>Models</th><th aria-label="Actions" /></tr>
           </thead>
@@ -120,6 +120,7 @@ export function ProvidersPanel({
 
 function AddProviderForm() {
   const addAction = useAction();
+  const [open, setOpen] = useState(false);
   const [form, setForm] = useState({
     name: '',
     connection: 'default',
@@ -128,61 +129,66 @@ function AddProviderForm() {
   });
   const updateForm = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
   return (
-    <>
+    <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary className="small muted">Add provider</summary>
       <form
         className="form"
+        style={{ marginTop: '0.75rem' }}
         onSubmit={(event) => {
           event.preventDefault();
-          void addAction.run(async () => {
-            await call('provider.add', form);
-            updateForm({ name: '' });
+          void addAction.run(() => call('provider.add', form)).then((ok) => {
+            if (ok) {
+              updateForm({ name: '' });
+              setOpen(false);
+            }
           });
         }}
       >
-        <h2>Add provider</h2>
-        <label>
-          Name
-          <input
-            value={form.name}
-            onChange={(event) => updateForm({ name: event.target.value })}
-            required
-          />
-        </label>
-        <label>
-          Connection
-          <input
-            value={form.connection}
-            onChange={(event) => updateForm({ connection: event.target.value })}
-            required
-          />
-        </label>
-        <label>
-          Type
-          <select
-            value={form.type}
-            onChange={(event) => updateForm({
-              type: event.target.value as Provider['type'],
-            })}
-          >
-            {PROVIDER_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
-          </select>
-        </label>
-        <label>
-          Max concurrency
-          <input
-            type="number"
-            min={1}
-            value={form.maxConcurrency}
-            onChange={(event) => updateForm({
-              maxConcurrency: Number(event.target.value),
-            })}
-          />
-        </label>
+        <div className="field-grid two">
+          <label>
+            Name
+            <input
+              value={form.name}
+              onChange={(event) => updateForm({ name: event.target.value })}
+              required
+            />
+          </label>
+          <label>
+            Connection
+            <input
+              value={form.connection}
+              onChange={(event) => updateForm({ connection: event.target.value })}
+              required
+            />
+          </label>
+          <label>
+            Type
+            <select
+              value={form.type}
+              onChange={(event) => updateForm({
+                type: event.target.value as Provider['type'],
+              })}
+            >
+              {PROVIDER_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
+            </select>
+          </label>
+          <label>
+            Max concurrency
+            <input
+              type="number"
+              min={1}
+              value={form.maxConcurrency}
+              onChange={(event) => updateForm({
+                maxConcurrency: Number(event.target.value),
+              })}
+            />
+          </label>
+        </div>
         <button disabled={addAction.busy || !form.name.trim() || !form.connection.trim()}>
           Add provider
         </button>
       </form>
       <ErrorNote when={addAction.error}>{addAction.error}</ErrorNote>
-    </>
+    </details>
   );
 }

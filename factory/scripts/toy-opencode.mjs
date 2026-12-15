@@ -2,8 +2,14 @@
 // Toy OpenCode stand-in for factory:toy validation. No model calls.
 // Mimics an agent finishing one slice: checks a box in the plan file,
 // appends progress, and commits. Usage: toy-opencode.mjs run --model X "<prompt>"
+// With `--format json` it mirrors the real CLI's JSON event shape
+// (verified S0, TODO.factory.8.md §7): every event carries a top-level
+// `sessionID`; `step_start` comes first, `text` events carry the output
+// text, and `step_finish` carries per-step `tokens` + `cost`. `-s <id>`
+// continues that session (echoed back), `--fork` mints a new session id,
+// and a fresh run mints one — exactly as `opencode run` does.
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -22,9 +28,80 @@ const prompt = process.argv.at(-1) ?? '';
 const modelIndex = process.argv.indexOf('--model');
 const model = modelIndex >= 0 ? (process.argv[modelIndex + 1] ?? '') : '';
 const agentIndex = process.argv.indexOf('--agent');
-console.log(`toy agent=${agentIndex >= 0 ? (process.argv[agentIndex + 1] ?? '') : 'default'}`);
+
+// --- JSON event mirror (S0 shape) -------------------------------------
+const formatIndex = process.argv.indexOf('--format');
+const jsonMode = formatIndex >= 0 && process.argv[formatIndex + 1] === 'json';
+const sessionIndex = Math.max(process.argv.indexOf('--session'), process.argv.indexOf('-s'));
+const requestedSession = sessionIndex >= 0 ? (process.argv[sessionIndex + 1] ?? '') : '';
+const fork = process.argv.includes('--fork');
+const sessionID = fork || !requestedSession
+  ? `ses_toy${randomUUID().replace(/-/g, '').slice(0, 20)}`
+  : requestedSession;
+const continued = Boolean(requestedSession) && !fork;
+const messageID = `msg_toy${randomUUID().replace(/-/g, '').slice(0, 12)}`;
+let partSeq = 0;
+const emit = (type, part) => {
+  console.log(JSON.stringify({ type, timestamp: Date.now(), sessionID, part }));
+};
+const say = (text) => {
+  if (!jsonMode) {
+    console.log(text);
+    return;
+  }
+  partSeq += 1;
+  emit('text', {
+    id: `prt_toy${messageID.slice(7)}${partSeq}`,
+    sessionID,
+    messageID,
+    type: 'text',
+    // Toy output is line-oriented (plain mode added `\n` per line);
+    // keep the reconstructed log identical across both modes.
+    text: text.endsWith('\n') ? text : `${text}\n`,
+    time: { start: Date.now(), end: Date.now() },
+  });
+};
+const finishOk = () => {
+  if (jsonMode) {
+    emit('step_finish', {
+      id: `prt_toy${messageID.slice(7)}finish`,
+      sessionID,
+      messageID,
+      type: 'step-finish',
+      reason: 'stop',
+      snapshot: 'toy',
+      cost: 0,
+      tokens: {
+        input: continued || fork ? 387 : 1000,
+        output: 10,
+        reasoning: 0,
+        cache: { read: continued || fork ? 8000 : 0, write: 0 },
+      },
+    });
+  }
+};
+if (jsonMode) {
+  emit('step_start', {
+    id: `prt_toy${messageID.slice(7)}start`,
+    sessionID,
+    messageID,
+    type: 'step-start',
+    snapshot: 'toy',
+  });
+}
+
+say(`toy agent=${agentIndex >= 0 ? (process.argv[agentIndex + 1] ?? '') : 'default'}`);
 if (model.includes('fail503')) {
-  console.error('503 service unavailable');
+  if (jsonMode) {
+    console.log(JSON.stringify({
+      type: 'error',
+      timestamp: Date.now(),
+      sessionID,
+      error: { type: 'provider.failure', message: '503 service unavailable' },
+    }));
+  } else {
+    console.error('503 service unavailable');
+  }
   process.exit(1);
 }
 if (model.includes('slow') && !/do not edit any files/i.test(prompt)) {
@@ -51,24 +128,25 @@ if (/do not edit any files/i.test(prompt)) {
     }
   };
   const todos = readdirSync(cwd).filter((name) => name.endsWith('.md') && /todo|plan/i.test(name));
-  console.log('Status summary');
-  console.log(`Branch: ${gitOut(['branch', '--show-current'])}`);
+  say('Status summary');
+  say(`Branch: ${gitOut(['branch', '--show-current'])}`);
   const dirty = gitOut(['status', '--porcelain']);
-  console.log(`Working tree: ${dirty ? `${dirty.split('\n').length} dirty file(s)` : 'clean'}`);
-  console.log(`Last commits:\n${gitOut(['log', '--oneline', '-3'])}`);
-  console.log(`TODO/plan files: ${todos.join(', ') || 'none'}`);
+  say(`Working tree: ${dirty ? `${dirty.split('\n').length} dirty file(s)` : 'clean'}`);
+  say(`Last commits:\n${gitOut(['log', '--oneline', '-3'])}`);
+  say(`TODO/plan files: ${todos.join(', ') || 'none'}`);
   for (const name of todos) {
     const open = readFileSync(join(cwd, name), 'utf8').split('\n').filter((line) => /- \[ \]/.test(line)).length;
-    console.log(`${name}: ${open} open item(s)`);
+    say(`${name}: ${open} open item(s)`);
   }
-  console.log('Next steps:\n1. Review the current plan.\n2. Run targeted checks.\n3. Continue the next queued slice.');
+  say('Next steps:\n1. Review the current plan.\n2. Run targeted checks.\n3. Continue the next queued slice.');
+  finishOk();
   process.exit(0);
 }
 // `chatty` streams numbered lines for ~30s before the normal edit +
 // commit below, so UI live-scroll behaviour (pin, ↓ live) is testable.
 if (model.includes('chatty')) {
   for (let i = 1; i <= 600; i += 1) {
-    console.log(`chatty line ${String(i).padStart(4, '0')}`);
+    say(`chatty line ${String(i).padStart(4, '0')}`);
     await new Promise((resolvePromise) => setTimeout(resolvePromise, 50));
   }
 }
@@ -88,7 +166,8 @@ if (/- \[ \]/.test(content)) {
 content += `- toy: completed at ${new Date().toISOString()}\n`;
 writeFileSync(path, content);
 if (model.includes('nocommit')) {
-  console.log(`toy agent updated ${target} (nocommit: factory commits)`);
+  say(`toy agent updated ${target} (nocommit: factory commits)`);
+  finishOk();
   process.exit(0);
 }
 
@@ -97,4 +176,5 @@ const status = execFileSync('git', ['status', '--porcelain'], { cwd, encoding: '
 if (status.trim()) {
   execFileSync('git', ['commit', '--quiet', '-m', 'toy: complete slice'], { cwd, stdio: 'ignore' });
 }
-console.log(`toy agent updated ${target} and committed`);
+say(`toy agent updated ${target} and committed`);
+finishOk();

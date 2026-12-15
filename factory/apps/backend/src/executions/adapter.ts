@@ -15,6 +15,14 @@ export interface AdapterRunOptions {
   model: string;
   /** OpenCode agent id (`--agent`); omitted when null/empty. */
   agent?: string | null;
+  /**
+   * Session dispatch (TODO.factory.8 S1): `id` continues that session
+   * (`-s <id>`); `fork` branches it first (`--fork`, new session id in
+   * the result). Omitted = Fresh run. Adapters without the session
+   * capability ignore this and run Fresh — degradation is structural,
+   * never branch-on-tool-identity above this layer.
+   */
+  session?: { id?: string | null; fork?: boolean } | null;
   cwd: string;
   env?: Record<string, string>;
   timeoutMs: number;
@@ -23,15 +31,43 @@ export interface AdapterRunOptions {
   onSpawn?: (pid: number) => void;
 }
 
+/** Per-step token usage normalized across providers (cache accounting
+ * differs by provider; Factory never sums raw fields — `.8` §2.7). */
+export interface AdapterUsage {
+  input: number;
+  output: number;
+  reasoning: number;
+  cacheRead: number;
+  cacheWrite: number;
+  cost?: number;
+}
+
 export interface AdapterRunResult {
   status: 'completed' | 'failed' | 'stopped' | 'timeout';
   exitCode: number | null;
   durationMs: number;
   error?: string;
+  /** Session the run actually executed in (captured from JSON events). */
+  sessionID?: string;
+  /** Latest completed step's usage, when the tool reported tokens. */
+  usage?: AdapterUsage;
+  /** Latest-step occupancy: `usage.input + usage.cacheRead`. */
+  contextTokens?: number;
+}
+
+export interface AdapterCapabilities {
+  sessionContinue: boolean;
+  fork: boolean;
+  contextTokens: boolean;
+  structuredEvents: boolean;
+  agentProfiles: boolean;
+  usage: boolean;
 }
 
 export interface IOpenCodeAdapter {
   run(options: AdapterRunOptions): Promise<AdapterRunResult>;
+  /** Optional capability probe (`.8` §2.9); absent = no declared support. */
+  capabilities?: AdapterCapabilities;
 }
 
 const ALLOWED_ENV = [
@@ -53,8 +89,20 @@ export function childEnv(extra?: Record<string, string>): NodeJS.ProcessEnv {
   return { ...env, ...(extra ?? {}) };
 }
 
+function num(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+}
+
 export function createCliAdapter(bin = env.OPENCODE_BIN): IOpenCodeAdapter {
   return {
+    capabilities: {
+      sessionContinue: true,
+      fork: true,
+      contextTokens: true,
+      structuredEvents: true,
+      agentProfiles: true,
+      usage: true,
+    },
     run(options) {
       const startedAt = Date.now();
       const initialMode = env.PROMPT_MODE === 'stdin' ? 'stdin' : 'argv';
@@ -64,8 +112,19 @@ export function createCliAdapter(bin = env.OPENCODE_BIN): IOpenCodeAdapter {
       ): Promise<AdapterRunResult> => new Promise((resolve) => {
         let settled = false;
         let stderrTail = '';
-        const args = ['run', '--model', options.model];
+        // JSON events are the capture path (S0 verdict, `.8` §7):
+        // sessionID + per-step tokens ride every event. Plain text
+        // lines (older bins, scripted fakes) pass through untouched.
+        let capturedSessionID: string | undefined;
+        let latestUsage: AdapterUsage | undefined;
+        let capturedError: string | undefined;
+        const args = ['run', '--format', 'json', '--model', options.model];
         if (options.agent) args.push('--agent', options.agent);
+        // Fork only ever with an explicit id — never `-c`/last-session.
+        if (options.session?.id) {
+          args.push('-s', options.session.id);
+          if (options.session.fork) args.push('--fork');
+        }
         if (mode === 'argv') args.push(options.prompt);
 
         const child = spawn(bin, args, {
@@ -113,12 +172,66 @@ export function createCliAdapter(bin = env.OPENCODE_BIN): IOpenCodeAdapter {
         const emitDecoded = (kind: 'stdout' | 'stderr', text: string) => {
           if (text) options.onEvent({ kind, data: text, ts: Date.now() });
         };
+        // Stdout arrives as JSONL in `--format json` mode, split at
+        // arbitrary byte boundaries: buffer to whole lines, capture
+        // sessionID/tokens/error from events, and forward only text
+        // parts downstream (log/UI contract unchanged). A line that
+        // is not a JSON event is plain output — pass it through.
+        let stdoutBuffer = '';
+        const handleStdoutLine = (line: string) => {
+          let event: { type?: unknown; sessionID?: unknown; part?: Record<string, unknown>; error?: { message?: unknown } };
+          try {
+            event = JSON.parse(line) as typeof event;
+          } catch {
+            emitDecoded('stdout', `${line}\n`);
+            return;
+          }
+          if (!event || typeof event.type !== 'string') {
+            emitDecoded('stdout', `${line}\n`);
+            return;
+          }
+          if (typeof event.sessionID === 'string' && event.sessionID) {
+            capturedSessionID = event.sessionID;
+          }
+          const part = event.part;
+          if (event.type === 'text' && part?.type === 'text' && typeof part.text === 'string') {
+            emitDecoded('stdout', part.text);
+          } else if (event.type === 'step_finish' && part?.type === 'step-finish') {
+            const tokens = part.tokens as { input?: unknown; output?: unknown; reasoning?: unknown; cache?: { read?: unknown; write?: unknown } } | undefined;
+            if (tokens) {
+              latestUsage = {
+                input: num(tokens.input),
+                output: num(tokens.output),
+                reasoning: num(tokens.reasoning),
+                cacheRead: num(tokens.cache?.read),
+                cacheWrite: num(tokens.cache?.write),
+                ...(typeof part.cost === 'number' ? { cost: part.cost } : {}),
+              };
+            }
+          } else if (event.type === 'error' && typeof event.error?.message === 'string') {
+            capturedError = event.error.message;
+          }
+        };
+        const drainStdoutLines = (final: boolean) => {
+          let newline = stdoutBuffer.indexOf('\n');
+          while (newline >= 0) {
+            handleStdoutLine(stdoutBuffer.slice(0, newline).replace(/\r$/, ''));
+            stdoutBuffer = stdoutBuffer.slice(newline + 1);
+            newline = stdoutBuffer.indexOf('\n');
+          }
+          if (final && stdoutBuffer) {
+            handleStdoutLine(stdoutBuffer.replace(/\r$/, ''));
+            stdoutBuffer = '';
+          }
+        };
         const flushDecoders = () => {
-          emitDecoded('stdout', stdoutDecoder.end());
+          stdoutBuffer += stdoutDecoder.end();
+          drainStdoutLines(true);
           emitDecoded('stderr', stderrDecoder.end());
         };
         child.stdout?.on('data', (buffer: Buffer) => {
-          emitDecoded('stdout', stdoutDecoder.write(buffer));
+          stdoutBuffer += stdoutDecoder.write(buffer);
+          drainStdoutLines(false);
         });
         child.stderr?.on('data', (buffer: Buffer) => {
           const text = stderrDecoder.write(buffer);
@@ -145,8 +258,23 @@ export function createCliAdapter(bin = env.OPENCODE_BIN): IOpenCodeAdapter {
             resolve(attempt('stdin', true));
             return;
           }
-          options.onEvent({ kind: 'finished', data: { status, exitCode }, ts: Date.now() });
-          resolve({ status, exitCode, durationMs: Date.now() - startedAt, error });
+          const contextTokens = latestUsage
+            ? latestUsage.input + latestUsage.cacheRead
+            : undefined;
+          options.onEvent({
+            kind: 'finished',
+            data: { status, exitCode, sessionID: capturedSessionID, contextTokens },
+            ts: Date.now(),
+          });
+          resolve({
+            status,
+            exitCode,
+            durationMs: Date.now() - startedAt,
+            error,
+            ...(capturedSessionID ? { sessionID: capturedSessionID } : {}),
+            ...(latestUsage ? { usage: latestUsage } : {}),
+            ...(contextTokens !== undefined ? { contextTokens } : {}),
+          });
         };
 
         child.on('error', (error) => {
@@ -159,7 +287,10 @@ export function createCliAdapter(bin = env.OPENCODE_BIN): IOpenCodeAdapter {
           if (killed) return finish('timeout', code, 'timeout');
           if (code === 0) return finish('completed', code, undefined);
           const tail = stderrTail.replace(/\s+/g, ' ').trim().slice(-1_000);
-          finish('failed', code, tail ? `exit ${code}: ${tail}` : `exit ${code}`);
+          // In JSON mode failures arrive as error events on stdout,
+          // not on stderr — surface that message when stderr is empty.
+          const detail = tail || capturedError;
+          finish('failed', code, detail ? `exit ${code}: ${detail}` : `exit ${code}`);
         });
       });
       return attempt(initialMode, false);

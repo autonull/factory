@@ -32,8 +32,8 @@ export function Interventions({ items }: { items: Intervention[] }) {
   return (
     <section className="panel">
       <h2>Interventions</h2>
-      <table>
-        <thead><tr><th>Reason</th><th>Project / task</th><th>Created</th><th aria-label="Actions" /></tr></thead>
+      <table className="stack-table">
+        <thead><tr><th>Reason</th><th>Project / task</th><th className="hide-mobile">Created</th><th aria-label="Actions" /></tr></thead>
         <tbody>
           {items.map((intervention) => {
             const project = snapshot?.projects.find((candidate) => candidate.id === intervention.projectId);
@@ -86,7 +86,7 @@ export function Interventions({ items }: { items: Intervention[] }) {
                     {task ? taskLabel(task) : String(intervention.details?.taskPath ?? '—')}
                   </span>
                 </td>
-                <td className="small muted">{formatTime(intervention.createdAt)}</td>
+                <td className="small muted hide-mobile">{formatTime(intervention.createdAt)}</td>
                 <td>
                   <div className="row">
                     <ArmedButton

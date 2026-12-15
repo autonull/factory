@@ -13,6 +13,7 @@ export function formatPayload(payload: unknown) {
     const record = payload as Record<string, unknown>;
     const str = (key: string) => (typeof record[key] === 'string' ? record[key] : undefined);
     if (str('chunk')) return truncate(str('chunk')!.replace(/\s+/g, ' ').trim());
+    if (str('method')) return str('method')!;
     if (str('from') && str('to')) return `${str('from')} → ${str('to')}`;
     if (str('status')) return record.exitCode != null ? `${str('status')} · exit ${String(record.exitCode)}` : str('status')!;
     if (str('template') && str('model')) return `${str('template')} · ${str('model')}`;

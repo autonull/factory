@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
 import { ACTIVE_EXEC_STATUSES, type BackupInfo, type Snapshot } from '@factory/shared';
-import { useAction, useNow, useRequest } from '../hooks';
+import { useAction, useDisclosure, useNow, useRequest } from '../hooks';
 import { call } from '../realtime';
-import { Badge, ErrorNote, formatTime, laneHref, modelForExecution, reasonLabel, stateDot, taskLabel } from '../lib';
+import { Badge, ErrorNote, formatAgo, formatTime, laneHref, modelForExecution, reasonLabel, stateDot, taskLabel } from '../lib';
 import { hasCapacityWait } from '../capacity';
 import { Interventions } from '../components/Interventions';
 
@@ -101,7 +101,7 @@ function ProjectRows({ snapshot, now }: { snapshot: Snapshot; now: number }) {
             </p>
             <div className="row spread small muted">
               <span>{done}/{tasks.length} done · {queued} queued</span>
-              <span>{formatTime(project.updatedAt)}</span>
+              <span title={formatTime(project.updatedAt)}>{formatAgo(project.updatedAt, now)}</span>
             </div>
             <Progress done={done} total={tasks.length} />
           </a>
@@ -117,14 +117,31 @@ function Backups() {
   const [last, setLast] = useState<{ name: string; bytes: number }>();
   const backups = useRequest<BackupInfo[]>('system.backups', { v: tick });
   const latest = backups.data?.slice(0, 5) ?? [];
+  // Collapsed at rest; a fresh backup opens the panel (useDisclosure).
+  const disclosure = useDisclosure(Boolean(last));
 
   return (
-    <section className="panel">
-      <div className="spread">
-        <h2>Backups</h2>
+    <details
+      className="panel lane-details"
+      open={disclosure.open}
+      onToggle={disclosure.onToggle}
+    >
+      <summary>
+        <span className="row">
+          <span className="summary-title">Backups</span>
+          {backups.data ? (
+            <span className="muted small">
+              {backups.data.length === 0
+                ? 'none yet'
+                : `${backups.data.length} saved · latest ${formatTime(backups.data[0]!.createdAt)}`}
+            </span>
+          ) : null}
+        </span>
         <button
           disabled={action.busy}
-          onClick={() => {
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
             void action.run(async () => {
               const result = await call<{ name: string; bytes: number }>('system.backup');
               setLast(result);
@@ -134,7 +151,7 @@ function Backups() {
         >
           Back up now
         </button>
-      </div>
+      </summary>
       {last ? (
         <p className="muted small">
           Created {last.name} ({Math.round(last.bytes / 1024)} KB).
@@ -158,7 +175,7 @@ function Backups() {
         </table>
       )}
       <ErrorNote when={action.error}>{action.error}</ErrorNote>
-    </section>
+    </details>
   );
 }
 
@@ -169,26 +186,41 @@ function Preflight() {
     at: string;
     checks: Array<{ name: string; ok: boolean; critical: boolean; detail: string }>;
   }>('system.preflight', tick > 0 ? { run: true, tick } : {});
+  const data = preflight.data;
+  const warnings = data?.checks.filter((check) => !check.ok && !check.critical).length ?? 0;
+  // Passing preflight is background noise once checked — collapse it and
+  // keep the verdict in the summary; failures (or a load error) open.
+  const disclosure = useDisclosure(Boolean(preflight.error || (data && !data.ok)));
   return (
-    <section className="panel">
-      <div className="spread">
-        <h2>Preflight</h2>
-        <div className="row">
-          {preflight.data ? (
+    <details
+      className="panel lane-details"
+      open={disclosure.open}
+      onToggle={disclosure.onToggle}
+    >
+      <summary>
+        <span className="row">
+          <span className="summary-title">Preflight</span>
+          {data ? (
             <>
-              <Badge value={preflight.data.ok ? 'passed' : 'blocked'} />
-              <span className="muted small">{formatTime(preflight.data.at)}</span>
+              <Badge value={data.ok ? 'passed' : 'blocked'} />
+              <span className="muted small">
+                {data.checks.length} checks{warnings ? ` · ${warnings} warning${warnings === 1 ? '' : 's'}` : ''} · {formatTime(data.at)}
+              </span>
             </>
           ) : null}
-          <button
-            type="button"
-            disabled={preflight.loading}
-            onClick={() => setTick((value) => value + 1)}
-          >
-            {preflight.loading ? 'Checking…' : 'Re-run'}
-          </button>
-        </div>
-      </div>
+        </span>
+        <button
+          type="button"
+          disabled={preflight.loading}
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            setTick((value) => value + 1);
+          }}
+        >
+          {preflight.loading ? 'Checking…' : 'Re-run'}
+        </button>
+      </summary>
       {preflight.error ? (
         <ErrorNote when={preflight.error}>Preflight failed to load: {preflight.error}</ErrorNote>
       ) : preflight.data ? (
@@ -207,7 +239,7 @@ function Preflight() {
       ) : (
         <div className="empty">{preflight.loading ? 'Checking…' : 'No preflight result yet — click Re-run.'}</div>
       )}
-    </section>
+    </details>
   );
 }
 
@@ -245,7 +277,7 @@ export function Overview({ snapshot }: { snapshot: Snapshot }) {
           </p>
         </div>
       </header>
-      <Stats snapshot={snapshot} />
+      {snapshot.projects.length > 0 ? <Stats snapshot={snapshot} /> : null}
       {snapshot.projects.length === 0 ? (
         <div className="hero">
           <div>
@@ -269,14 +301,14 @@ export function Overview({ snapshot }: { snapshot: Snapshot }) {
           </div>
         </div>
       ) : (
-        <section className="panel">
-          <h2>Projects</h2>
+        <section className="stack">
+          <h2 className="summary-title">Projects</h2>
           <ProjectRows snapshot={snapshot} now={now} />
         </section>
       )}
       <details ref={registerDetailsRef} className="panel lane-details register-details">
         <summary>
-          <span>＋ Register a repository</span>
+          <span>+ Register a repository</span>
           <span className="muted small">path on this machine</span>
         </summary>
         <form

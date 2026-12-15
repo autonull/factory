@@ -11,6 +11,7 @@ export function OutputPanel({
   picker,
   startedAt,
   running = false,
+  historical = false,
   durationMs,
 }: {
   executionId?: string;
@@ -19,6 +20,7 @@ export function OutputPanel({
   picker?: ReactNode;
   startedAt?: Date | string | null;
   running?: boolean;
+  historical?: boolean;
   durationMs?: number | null;
 }) {
   const preRef = useRef<HTMLPreElement>(null);
@@ -88,6 +90,13 @@ export function OutputPanel({
     }
   }, [output, pinned]);
 
+  // A finished short output should not hold a live-sized terminal open:
+  // shrink to its line count (wrapped visual lines still scroll inside).
+  const lineCount = output ? output.split('\n').length : 0;
+  const compactHeight = !running && executionId && output
+    ? `${Math.min(Math.max(lineCount + 1, 6), 34)}em`
+    : undefined;
+
   const onScrollOutput = () => {
     const pre = preRef.current;
     if (!pre) return;
@@ -105,6 +114,7 @@ export function OutputPanel({
       <div className="spread terminal-head">
         <div className="row">
           <h2 style={{ margin: 0, textTransform: 'none' }}>{title}</h2>
+          {historical ? <span className="badge neutral">history</span> : null}
           {modelLabel ? <span className="muted small">{modelLabel}</span> : null}
           {elapsedLabel ? <span className="muted small elapsed">{elapsedLabel}</span> : null}
         </div>
@@ -124,17 +134,18 @@ export function OutputPanel({
             title={wrap ? 'Wrapped lines — click for horizontal scroll' : 'Horizontal scroll — click to wrap'}
             onClick={() => setWrap((value) => !value)}
           >
-            {wrap ? '↩ wrap' : '↔ scroll'}
+            {wrap ? '↩ Wrapped' : '↔ Scroll'}
           </button>
           {picker ?? <span className="muted small">{executionId ?? 'no execution'}</span>}
         </div>
       </div>
       <pre
         ref={preRef}
+        style={compactHeight ? { height: compactHeight, minHeight: 0 } : undefined}
         onScroll={onScrollOutput}
         tabIndex={0}
         aria-label="Execution output"
-        className={`output${wrap ? '' : ' nowrap'}`}
+        className={`output${wrap ? '' : ' nowrap'}${executionId ? '' : ' is-empty'}`}
       >
         {output || (!executionId
           ? 'No execution yet — queue work in the composer; live output streams here.'

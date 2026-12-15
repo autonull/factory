@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   GIT_POLICIES, PROMPT_VARIABLES, REVIEW_POLICIES, VERIFICATION_POLICIES,
   type AgentInfo, type GitPolicy, type Project, type ReviewPolicy, type VerificationPolicy,
@@ -128,6 +128,7 @@ const limitFields = [
 
 export function Settings({ project }: { project: Project }) {
   const action = useAction();
+  const armed = useArmed();
   const defaults = useRequest<Record<string, string>>('prompt.defaults', {});
   const agents = useRequest<AgentInfo[]>('agent.list', {});
   const [preview, setPreview] = useState<string>();
@@ -175,6 +176,23 @@ export function Settings({ project }: { project: Project }) {
 
   const updateForm = <K extends keyof SettingsValues>(key: K, value: SettingsValues[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
+  const promptRefs = useRef<Partial<Record<string, HTMLTextAreaElement | null>>>({});
+  // Insert at the caret (the old append-at-end buried variables after
+  // long built-in prompts), spacing off word characters, then restore
+  // focus + caret after the inserted token.
+  const insertVariable = (variable: string) => {
+    const field = promptRefs.current[activeField];
+    const value = form[activeField] ?? '';
+    const start = field?.selectionStart ?? value.length;
+    const end = field?.selectionEnd ?? start;
+    const pad = (ch: string | undefined) => (ch && /[\w}]/.test(ch) ? ' ' : '');
+    const text = `${pad(value[start - 1])}{{${variable}}}${pad(value[end])}`;
+    updateForm(activeField, `${value.slice(0, start)}${text}${value.slice(end)}`);
+    requestAnimationFrame(() => {
+      field?.focus();
+      field?.setSelectionRange(start + text.length, start + text.length);
+    });
+  };
   const setStageAgent = (stage: 'continue' | 'review' | 'maintenance', value: string) => {
     setForm((f) => ({
       ...f,
@@ -244,6 +262,7 @@ export function Settings({ project }: { project: Project }) {
               <label>
                 {field.label}
                 <textarea
+                  ref={(el) => { promptRefs.current[field.key] = el; }}
                   rows={field.key === 'continuationPrompt' ? 8 : 5}
                   value={form[field.key]}
                   placeholder="Empty = built-in prompt."
@@ -254,13 +273,28 @@ export function Settings({ project }: { project: Project }) {
               <div className="row spread">
                 <span className="muted small">{field.hint}</span>
                 <span className="row">
-                  <button
-                    type="button"
-                    disabled={!defaults.data}
-                    onClick={() => updateForm(field.key, defaults.data?.[field.template] ?? form[field.key] ?? '')}
-                  >
-                    Load built-in
-                  </button>
+                  {defaults.data && (form[field.key] ?? '') === defaults.data[field.template] ? (
+                    <button type="button" disabled title="Already the built-in prompt">Load built-in</button>
+                  ) : (form[field.key] ?? '') ? (
+                    <ArmedButton
+                      armed={armed}
+                      armKey={`load-builtin:${field.key}`}
+                      busy={action.busy}
+                      label="Load built-in"
+                      confirmLabel="Confirm replace"
+                      title="Replace this prompt with the built-in (then Save to keep it)"
+                      confirmTitle="Click again to replace this prompt with the built-in"
+                      onConfirm={() => updateForm(field.key, defaults.data?.[field.template] ?? '')}
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={!defaults.data}
+                      onClick={() => updateForm(field.key, defaults.data?.[field.template] ?? form[field.key] ?? '')}
+                    >
+                      Load built-in
+                    </button>
+                  )}
                   <button type="button" onClick={() => updateForm(field.key, '')}>
                     Clear
                   </button>
@@ -292,7 +326,7 @@ export function Settings({ project }: { project: Project }) {
                   key={variable}
                   type="button"
                   className="small"
-                  onClick={() => updateForm(activeField, `${form[activeField]} {{{{${variable}}}}}`)}
+                  onClick={() => insertVariable(variable)}
                 >
                   {`{{${variable}}}`}
                 </button>
@@ -328,7 +362,7 @@ export function Settings({ project }: { project: Project }) {
             cannot edit files — best for Review and quick prompts.
           </p>
           <AgentOptions agents={agents.data} id="agent-options" />
-          <div className="field-grid">
+          <div className="field-grid two">
             {agentFields.map((field) => (
               <label key={field.label}>
                 {field.label}
@@ -382,8 +416,9 @@ export function Settings({ project }: { project: Project }) {
           <ErrorNote when={defaults.error}>Built-in prompts failed to load: {defaults.error}</ErrorNote>
           <ErrorNote when={agents.error}>Agent list failed to load (free text still works): {agents.error}</ErrorNote>
           <ErrorNote when={limitsInvalid}>Fill in every limit (empty fields cannot be saved).</ErrorNote>
-          <StatusNote when={saved && !action.error}>Saved.</StatusNote>
-          <button type="submit" className="primary" disabled={action.busy || limitsInvalid}>Save workflow</button>
+          <StatusNote when={saved && !action.error && !formDirty}>Saved.</StatusNote>
+          {formDirty ? <span className="warn-text small">● Unsaved changes</span> : null}
+          <button type="submit" className="primary" disabled={action.busy || limitsInvalid || !formDirty}>Save workflow</button>
         </div>
       </form>
 

@@ -64,7 +64,8 @@ export function ModelsPage({ snapshot }: { snapshot: Snapshot }) {
         <h2>Models</h2>
         <p className="muted small">
           Top to bottom is the selection queue (enabled models only — jobs use the first
-          available). Imported models start disabled: tick Enabled to queue one, or
+          available). Order ↑↓ and the Priority number set the same queue (lower runs
+          first). Imported models start disabled: tick Enabled to queue one, or
           filter (e.g. by provider) and use Enable filtered for the whole set.
         </p>
         <div className="queue-add activity-filters">
@@ -92,22 +93,26 @@ export function ModelsPage({ snapshot }: { snapshot: Snapshot }) {
             />
             Enabled only
           </label>
-          <button
-            disabled={action.busy || enableCount === 0}
-            title="Enable every disabled model matching the current filter"
-            onClick={() => bulkSetEnabled(true)}
-          >
-            Enable {enableCount} filtered
-          </button>
-          <ArmedButton
-            armed={{ isArmed: disableArmed, arm: armDisable }}
-            busy={action.busy || disableCount === 0}
-            label={`Disable ${disableCount} filtered`}
-            confirmLabel={`Confirm disable ${disableCount}`}
-            title="Disable every enabled model matching the filter — queued runs block if no enabled, available model remains"
-            confirmTitle="Click again to disable every enabled model matching the filter"
-            onConfirm={() => bulkSetEnabled(false)}
-          />
+          {enableCount > 0 ? (
+            <button
+              disabled={action.busy}
+              title="Enable every disabled model matching the current filter"
+              onClick={() => bulkSetEnabled(true)}
+            >
+              Enable {enableCount} filtered
+            </button>
+          ) : null}
+          {disableCount > 0 ? (
+            <ArmedButton
+              armed={{ isArmed: disableArmed, arm: armDisable }}
+              busy={action.busy}
+              label={`Disable ${disableCount} filtered`}
+              confirmLabel={`Confirm disable ${disableCount}`}
+              title="Disable every enabled model matching the filter — queued runs block if no enabled, available model remains"
+              confirmTitle="Click again to disable every enabled model matching the filter"
+              onConfirm={() => bulkSetEnabled(false)}
+            />
+          ) : null}
           <span className="muted small" role="status">
             Showing {filtered.length} of {sorted.length} · {enabledCount} enabled
           </span>

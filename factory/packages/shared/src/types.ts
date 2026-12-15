@@ -53,6 +53,17 @@ export interface TaskMeta {
 
 export interface ExecutionMeta {
   commits?: string[];
+  /** Latest-step token usage normalized by the adapter (`.8` S1). */
+  usage?: {
+    input: number;
+    output: number;
+    reasoning: number;
+    cacheRead: number;
+    cacheWrite: number;
+    cost?: number;
+  };
+  /** Latest-step occupancy: `usage.input + usage.cacheRead`. */
+  contextTokens?: number;
 }
 
 export interface AgentInfo {

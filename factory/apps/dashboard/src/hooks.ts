@@ -1,7 +1,19 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type SyntheticEvent } from 'react';
 import { call, realtime } from './realtime';
 import { useFactoryStore } from './store';
 import { errorMessage } from './lib';
+
+/**
+ * Controlled `<details>` disclosure: starts at `autoOpen` (failure /
+ * fresh-result states) until the user toggles it, then the user's
+ * choice sticks across refetches. Shared by Preflight and Backups.
+ */
+export function useDisclosure(autoOpen: boolean) {
+  const [open, setOpen] = useState<boolean>();
+  const onToggle = (event: SyntheticEvent<HTMLDetailsElement>) =>
+    setOpen(event.currentTarget.open);
+  return { open: open ?? autoOpen, onToggle };
+}
 
 export function useHashRoute() {
   const [hash, setHash] = useState(window.location.hash || '#/');

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { ACTIVE_TASK_STATUSES, type Project, type Task } from '@factory/shared';
 import { useAction, useArmed } from '../../hooks';
 import { call } from '../../realtime';
-import { ArmedButton, Badge, ErrorNote, MoveButtons, taskLabel } from '../../lib';
+import { ArmedButton, Badge, ErrorNote, MoveButtons, PlanChips, taskLabel } from '../../lib';
 
 export function QueuePanel({
   project,
@@ -111,8 +111,8 @@ export function QueuePanel({
         <span className="small muted"> · {task.kind === 'todo' ? 'plan' : 'prompt'}</span>
       </td>
       <td><Badge value={task.status} /></td>
-      <td className="small muted">{task.continuationCount + task.failureCount} tries</td>
-      <td className="small muted">{task.meta.lastProgress ?? '—'}</td>
+      <td className="small muted hide-mobile">{task.continuationCount + task.failureCount} tries</td>
+      <td className="small muted hide-mobile">{task.meta.lastProgress ?? '—'}</td>
       <td>
         <div className="row queue-actions">
           {isPending ? (
@@ -192,6 +192,7 @@ export function QueuePanel({
           </button>
         ) : null}
       </form>
+      <PlanChips candidates={candidates} label="Queue detected:" onPick={add} />
       <ErrorNote when={action.error}>{action.error}</ErrorNote>
       {pending.length > 1 ? (
         <div className="muted small queue-hint">Drag ⋮⋮ to reorder, or use ↑ ↓.</div>
@@ -199,8 +200,8 @@ export function QueuePanel({
       {pending.length === 0 && active.length === 0 ? (
         <div className="empty">Queue is empty — paste a prompt in the composer above, add a plan file, or press ▶ Summarize status.</div>
       ) : (
-        <table>
-          <thead><tr><th>#</th><th>Work</th><th>Status</th><th>Attempts</th><th>Progress</th><th aria-label="Actions" /></tr></thead>
+        <table className="stack-table">
+          <thead><tr><th>#</th><th>Work</th><th>Status</th><th className="hide-mobile">Attempts</th><th className="hide-mobile">Progress</th><th aria-label="Actions" /></tr></thead>
           <tbody>
             {active.map((task) => row(task, -1))}
             {pending.map((task, index) => row(task, index))}
@@ -210,7 +211,7 @@ export function QueuePanel({
       {history.length > 0 ? (
         <details>
           <summary className="small muted">Recently completed</summary>
-          <table>
+          <table className="stack-table">
             <tbody>{history.map((task) => row(task, -1))}</tbody>
           </table>
         </details>

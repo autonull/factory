@@ -271,9 +271,9 @@ never both. Tick in order; any gate can stop the pilot for that repo.
 
 ### G0 — Readiness (disposable data only)
 
-- [ ] `pnpm factory:test` green (98 passing, 2026-12-14)
-- [ ] `pnpm factory:toy` green (17 checks, 2026-12-14)
-- [ ] `pnpm factory:pilot` green (23 checks, 2026-12-14)
+- [ ] `pnpm factory:test` green (130 passing, 2026-12-15)
+- [ ] `pnpm factory:toy` green (18 checks, 2026-12-15)
+- [ ] `pnpm factory:pilot` green (22 checks, 2026-12-15)
 - [ ] B2 restore drill recorded below
 
 Expected preflight (Overview → Re-run): `git`, `opencode`, `disk`, `models`
@@ -348,7 +348,7 @@ the server runs; stop first (see Data and logs).
 
 - `apps/backend/src/db` — 10-table schema, migrations, queries.
 - `apps/backend/src/orchestration` — transition table, reconciler, phase handlers (`handlers/`), completion detection.
-- `apps/backend/src/executions` — OpenCode CLI adapter, execution service, read side.
+- `apps/backend/src/executions` — OpenCode CLI adapter (JSON-event capture: session id and per-step tokens recorded on each execution; optional `-s`/`--fork` session dispatch), execution service, read side.
 - `apps/backend/src/ws` — hub, hello/replay, subscriptions, request methods.
   A mutating method that appended no event of its own gets one generic
   `snapshot.changed` event appended after it, so other dashboards refresh
@@ -389,8 +389,8 @@ Milestones A (walking skeleton), B (reliability), C (verification), D (review/ma
 - Workflow: one queue per project in position order. Queue TODO plan files, or run reusable **Prompt jobs** (the terminal-tab equivalent) with an optional plan file, repeat count, and preferred model. Built-in jobs are seeded per project from backend config (`apps/backend/src/prompts/seeds.ts`) and run from the lane composer's Prompt-job mode — there is no prompt-editor screen; edit definitions in config. Stages: Work → Review → Verification → Commit check → Next. Collapsed Workflow settings in the lane edit each stage prompt (built-in / clear / preview, clickable `{{variables}}`); clean no-op runs need no commit.
 - Operations: activity history and search with cursor paging, scheduled SQLite backups with retention, bulk task add, project unregister, provider management with health probes, log pruning with per-run caps, human commit approval, isolation preflight, egress allowlist proxy, wall-clock soak with invariant checks, graceful shutdown.
 - Shutdown aborts active executions, waits for them, then closes the database.
-- Dashboard: terminal-tab lanes — Overview lane cards; per-project lane is terminal-first (compact header (single Pause halting button), dominant live terminal, composer input bar directly below it with one-click quick prompts such as “▶ Summarize status”, and queue/commits/verification/tab-details/workflow-settings progressively disclosed in collapsed panels; proportional responsive layout (rem/em/vw/clamp CSS, no fixed-px) and reorderable lane panels via ⛶ Layout mode, saved per device; keyboard shortcuts `?` `/` `Alt+1-9` with help overlay, terminal wrap/elapsed controls, in-UI repository registration, Overview cards showing lane-off (⏻), blocked-intervention reason and running elapsed, last-known-state disconnect banner); Activity, Models (full OpenCode catalog auto-imported at first boot, discovered models disabled until enabled, searchable/filterable).
-- Tests: 98 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`, `auth`, `overnight`, `portfolio`, `safety`, `ops`, `egress`, `execution-log`, `prompt-jobs`, `realtime-seq`, `concurrency`, `capacity-wait`).
+- Dashboard: terminal-tab lanes — Overview lane cards; per-project lane is terminal-first (compact header (single Pause halting button), dominant live terminal, composer input bar directly below it with one-click quick prompts such as “▶ Summarize status”, and queue/commits/verification/tab-details/workflow-settings progressively disclosed in collapsed panels; proportional responsive layout (rem/em/vw/clamp CSS, no fixed-px) and reorderable lane panels via ⛶ Layout mode, saved per device; keyboard shortcuts `?` `/` `Alt+1-9` with help overlay, terminal wrap/elapsed controls, in-UI repository registration, Overview cards showing lane-off (⏻), blocked-intervention reason and running elapsed, last-known-state disconnect banner; the terminal collapses while a lane has never run so the composer stays above the fold, and Overview Preflight collapses while passing (failures/warnings stay in its summary)); Activity, Models (full OpenCode catalog auto-imported at first boot, discovered models disabled until enabled, searchable/filterable); finished runs shrink the terminal to their output, and Activity can pause its live tail.
+- Tests: 130 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`, `auth`, `overnight`, `portfolio`, `safety`, `ops`, `egress`, `execution-log`, `prompt-jobs`, `realtime-seq`, `concurrency`, `capacity-wait`).
 - Operator actions: Lane **Pause** stops the execution and pauses the lane (no auto-restart); Pause→Resume continues the same task; Skip/Retry refuse while a task is running; intervention **Resolve** re-queues its task with counters reset, **Dismiss** abandons it (Resolve/Approve/Dismiss are all armed two-step confirms); reconciler errors surface as `project.error` events and block the lane after 3 consecutive failures instead of looping silently.
 
 Deferred: multi-hour soak validation, delta snapshot patches, off-machine backups and restore.
@@ -402,14 +402,15 @@ pnpm factory:test   # unit/integration suite (temp DB + scripted adapter)
 pnpm factory:toy    # real server + fake agent smoke (dashboard HTTP 200)
 pnpm factory:pilot  # pilot rehearsal: failover, verification gate, dirty
                     # block, stop/resume, SIGKILL restart — disposable data
+pnpm factory:live   # manual browser rigs (8, not CI; see scripts/live/README.md)
 ```
 
-Integration tests use a temporary SQLite database and a real git repository with a scripted adapter. They assert state, manual queue advancement, completion, commit association, model failover and reorder, duplicate-start protection, restart recovery, verification reuse and gating, review feedback/caps, maintenance, events, and WS request/reply. No UI snapshots.
+Integration tests use a temporary SQLite database and a real git repository with a scripted adapter. They assert state, manual queue advancement, completion, commit association, model failover and reorder, duplicate-start protection, restart recovery, verification reuse and gating, review feedback/caps, maintenance, events, and WS request/reply. No UI snapshots. Dashboard behavior the suite intentionally omits is covered by the manual live rigs above (loose, behavior-level assertions; port faithfully when behavior intentionally changes).
 
 ## Safety
 
 - Starts paused; inspect Preflight in the dashboard before resuming.
-- One execution per project at a time; projects run in parallel, bounded by per-provider concurrency slots. A lane that finds every selectable provider at its slot cap waits in `preparing` (the Overview card and Lane header name the wait) and retries on the next tick automatically; only a genuine no-model outage (provider down, models cooling, or none enabled) blocks with an intervention. Each lane has a master enable switch (⏻ Lane on/off). Preflight checks `git`, `opencode`, disk, models, repos, and auth.
+- One execution per project at a time; projects run in parallel, bounded by per-provider multiplicity (concurrency slots, default 1 per provider: the dispatcher reaches for the next model in the queue whose provider has room). A lane that finds every selectable provider at its cap waits in `preparing` (the Overview card and Lane header name the wait) and retries on the next tick automatically; only a genuine no-model outage (provider down, models cooling, or none enabled) blocks with an intervention. Each lane has a master enable switch (⏻ Lane on/off). Preflight checks `git`, `opencode`, disk, models, repos, and auth.
 - Refuses dirty work trees at a task's first dispatch (internal continuations and failover retries inherit the previous attempt's edits). Works on whatever branch is checked out.
 - PATH shim blocks `git push`, `reset --hard`, `clean`, `rebase`, `remote set-url`, and branch deletion.
 - Child processes receive an allowlisted environment; provider keys are never forwarded.

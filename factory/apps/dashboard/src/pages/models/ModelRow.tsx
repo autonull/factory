@@ -60,8 +60,10 @@ export function ModelRow({ model, index, ids }: {
               .then((ok) => { if (ok) setSaved(true); });
           })}
         />
-        <ErrorNote when={action.error}>{action.error}</ErrorNote>
-        <StatusNote when={saved && !action.error}>Saved.</StatusNote>
+        <div className="cell-note">
+          <ErrorNote when={action.error}>{action.error}</ErrorNote>
+          <StatusNote when={saved && !action.error}>Saved.</StatusNote>
+        </div>
       </td>
       <td><Badge value={model.availability} /></td>
       <td className="muted small">{formatTime(model.cooldownUntil)}</td>

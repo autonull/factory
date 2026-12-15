@@ -90,6 +90,7 @@ export function ActivityPage() {
     }, 400);
     return () => window.clearTimeout(timer);
   }, [search, projectId, level, type]);
+  const [live, setLive] = useState(true);
   const [older, setOlder] = useState<EventRecord[]>([]);
   const [loading, setLoading] = useState(false);
   const [exhausted, setExhausted] = useState(false);
@@ -104,11 +105,13 @@ export function ActivityPage() {
   }), [deferred, projectId, level, type]);
   // Live tail: while only the first page is loaded, new snapshot seqs (new
   // events elsewhere) refetch — Activity otherwise freezes on mount.
+  // Pausing live drops the seq trigger so rows stop shifting under a
+  // reader; the manual Refresh (refreshTick) still refetches on demand.
   const request = useRequest<EventRecord[]>('event.list', {
     ...filters,
     limit: 200,
     refreshTick,
-    ...(older.length === 0 ? { snapshotSeq: snapshot?.seq ?? 0 } : {}),
+    ...(live && older.length === 0 ? { snapshotSeq: snapshot?.seq ?? 0 } : {}),
   }, true, true);
   const events = [...(request.data ?? []), ...older];
 
@@ -184,6 +187,17 @@ export function ActivityPage() {
           }}>
             Refresh
           </button>
+          <button
+            type="button"
+            aria-pressed={live}
+            title={live
+              ? 'Pause the live tail so rows stop shifting while you read (Refresh still works)'
+              : 'Resume following new events automatically'}
+            onClick={() => setLive((value) => !value)}
+          >
+            {live ? '❚❚ Pause live' : '▶ Resume live'}
+          </button>
+          {!live ? <span className="muted small" role="status">Live paused — Refresh to update.</span> : null}
         </div>
         <ErrorNote when={request.error}>{request.error}</ErrorNote>
         {events.length === 0 ? (

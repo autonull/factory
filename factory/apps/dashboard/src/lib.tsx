@@ -3,12 +3,7 @@ import type { AgentInfo, Execution, Model, Task } from '@factory/shared';
 
 export { errorMessage } from '@factory/shared';
 
-export function formatTime(value: Date | string | number | null | undefined) {
-  if (value == null || value === '') return '—';
-  const date = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(date.getTime())) return '—';
-  return date.toISOString().replace('T', ' ').slice(0, 19);
-}
+export { formatAgo, formatTime } from './time';
 
 export { readLocal, writeLocal, removeLocal, readJSON } from './storage';
 /** onBlur for numeric fields: revert empty/invalid/below-min to current, else save when changed. */
@@ -39,6 +34,32 @@ export function formatDurationMs(ms: number): string {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
 
+/** Clickable detected-plan chips: Composer picks one, Queue queues it on click. */
+export function PlanChips({ candidates, active, label = 'Detected:', onPick }: {
+  candidates: string[];
+  active?: string;
+  label?: string;
+  onPick: (file: string) => void;
+}) {
+  if (candidates.length === 0) return null;
+  return (
+    <span className="row">
+      <span className="muted small">{label}</span>
+      {candidates.map((file) => (
+        <button
+          key={file}
+          type="button"
+          className="small-btn"
+          aria-pressed={active === undefined ? undefined : active === file}
+          onClick={() => onPick(file)}
+        >
+          {file}
+        </button>
+      ))}
+    </span>
+  );
+}
+
 /** `<datalist>` of OpenCode agents for `list="…"` inputs (Settings/Composer). */
 export function AgentOptions({ agents, id }: { agents: AgentInfo[] | undefined; id: string }) {
   return (
@@ -63,13 +84,22 @@ function statusTone(value: string) {
   if (['blocked', 'failed', 'crashed', 'error', 'down', 'unavailable', 'disconnected'].includes(value)) {
     return 'bad';
   }
-  return 'warn';
+  // Actively cycling lanes are progress, not a warning; paused is the only
+  // attention state here. Everything else (idle, info, pending, unknown…)
+  // is neutral — the old amber fallback made normal states look broken.
+  if (['selecting', 'preparing', 'executing', 'checking', 'reviewing', 'verifying', 'committing', 'advancing', 'running', 'active'].includes(value)) {
+    return 'run';
+  }
+  if (['warn', 'paused'].includes(value)) return 'warn';
+  return 'neutral';
 }
 
 const BADGE_ICONS: Record<string, string> = {
-  completed: '✓', finished: '✓', passed: '✓', healthy: '●', available: '●',
-  running: '▶', active: '▶', advancing: '▶', blocked: '⚠', failed: '✗', error: '✗', crashed: '✗',
-  paused: '⏸', idle: '○', pending: '…', disconnected: '✗', unavailable: '⚠', down: '⚠',
+  completed: '✓', finished: '✓', passed: '✓', healthy: '●', available: '●', clean: '✓',
+  running: '▶', active: '▶', executing: '▶', advancing: '▶', verifying: '✓', checking: '✓',
+  committing: '⎇', reviewing: '◐', preparing: '…', selecting: '…', queued: '…',
+  blocked: '⚠', failed: '✗', error: '✗', crashed: '✗',
+  paused: '⏸', idle: '○', pending: '…', skipped: '↷', disconnected: '✗', unavailable: '⚠', down: '⚠',
 };
 
 export function Badge({ value, label }: { value: string; label?: string }) {

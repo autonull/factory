@@ -47,9 +47,23 @@ function finishExecution(
     headSha?: string | null;
     modelId?: string;
     projectId?: string;
+    opencodeSessionId?: string;
+    usage?: Execution['meta']['usage'];
+    contextTokens?: number;
   },
 ) {
   try {
+    // Merge usage into existing meta (commits etc. are stamped elsewhere).
+    const metaPatch = (result.usage || result.contextTokens !== undefined)
+      ? (() => {
+        const current = loadExecution(executionId)?.meta ?? {};
+        return {
+          ...current,
+          ...(result.usage ? { usage: result.usage } : {}),
+          ...(result.contextTokens !== undefined ? { contextTokens: result.contextTokens } : {}),
+        };
+      })()
+      : undefined;
     db.update(t.executions).set({
       status: result.status,
       error: result.error ?? null,
@@ -58,6 +72,8 @@ function finishExecution(
       ...(result.durationMs !== undefined ? { durationMs: result.durationMs } : {}),
       ...(result.outputRef !== undefined ? { outputRef: result.outputRef } : {}),
       ...(result.headSha !== undefined ? { headSha: result.headSha } : {}),
+      ...(result.opencodeSessionId ? { opencodeSessionId: result.opencodeSessionId } : {}),
+      ...(metaPatch ? { meta: metaPatch } : {}),
     }).where(eq(t.executions.id, executionId)).run();
   } finally {
     // Slot/active cleanup must happen even if the status update failed
@@ -85,6 +101,8 @@ function finishExecution(
         status: result.status,
         ...(result.exitCode !== undefined ? { exitCode: result.exitCode } : {}),
         ...(result.error ? { error: result.error } : {}),
+        ...(result.opencodeSessionId ? { sessionID: result.opencodeSessionId } : {}),
+        ...(result.contextTokens !== undefined ? { contextTokens: result.contextTokens } : {}),
       },
     });
   }
@@ -235,6 +253,9 @@ export const executions = {
         outputRef: log.path,
         modelId: execution.modelId,
         projectId: execution.projectId,
+        opencodeSessionId: result.sessionID,
+        usage: result.usage,
+        contextTokens: result.contextTokens,
       });
     }).catch(async (error) => {
       await endLog(log.stream);
