@@ -136,6 +136,12 @@ export const executions = {
   async start(executionId: string) {
     const execution = loadExecution(executionId);
     if (!execution) return;
+    // Re-entry guard: a second start() (e.g. beginReview handing back
+    // an already-active review) would re-spawn the agent and orphan
+    // the first AbortController, which stop() could no longer reach.
+    // Status flips to 'running' and pending is set synchronously
+    // below, before the first await, so this check is race-free.
+    if (execution.status !== 'starting' || pending.has(executionId)) return;
     const project = loadProject(execution.projectId);
     const task = loadTask(execution.taskId);
     const model = loadModel(execution.modelId);
@@ -170,26 +176,35 @@ export const executions = {
     const logLimit = env.MAX_LOG_MB_PER_EXECUTION * 1024 * 1024;
     let logState: LogWriter = { bytes: 0, truncated: false };
 
-    const completion = adapter.run({
-      prompt,
-      model: model.identifier,
-      agent: execution.agent,
-      cwd: project.repoPath,
-      env: project.config.env,
-      timeoutMs: project.config.executionTimeoutMs,
-      signal: controller.signal,
-      onSpawn: (pid) => {
-        db.update(t.executions).set({ pid }).where(eq(t.executions.id, executionId)).run();
-      },
-      onEvent: (event) => {
-        if (event.kind !== 'stdout' && event.kind !== 'stderr') return;
-        const chunk = String(event.data);
-        logState = writeLogChunk(log.stream, chunk, logState, logLimit);
-        if (execution.streamingEnabled && project.config.streamingEnabled) {
-          queueOutput(execution.projectId, executionId, chunk);
-        }
-      },
-    }).then(async (result) => {
+    // A synchronously-throwing adapter must take the same fail path
+    // as an async rejection — callers fire-and-forget start(), and an
+    // unhandled rejection would terminate the process.
+    let runPromise: ReturnType<typeof adapter.run>;
+    try {
+      runPromise = adapter.run({
+        prompt,
+        model: model.identifier,
+        agent: execution.agent,
+        cwd: project.repoPath,
+        env: project.config.env,
+        timeoutMs: project.config.executionTimeoutMs,
+        signal: controller.signal,
+        onSpawn: (pid) => {
+          db.update(t.executions).set({ pid }).where(eq(t.executions.id, executionId)).run();
+        },
+        onEvent: (event) => {
+          if (event.kind !== 'stdout' && event.kind !== 'stderr') return;
+          const chunk = String(event.data);
+          logState = writeLogChunk(log.stream, chunk, logState, logLimit);
+          if (execution.streamingEnabled && project.config.streamingEnabled) {
+            queueOutput(execution.projectId, executionId, chunk);
+          }
+        },
+      });
+    } catch (error) {
+      runPromise = Promise.reject(error);
+    }
+    const completion = runPromise.then(async (result) => {
       flushOutput(executionId);
       const status = result.status === 'completed' ? 'completed'
         : result.status === 'stopped' ? 'stopped'
@@ -216,14 +231,22 @@ export const executions = {
   },
 
   async fail(executionId: string, message: string) {
-    const execution = loadExecution(executionId);
-    const project = execution ? loadProject(execution.projectId) : null;
-    finishExecution(executionId, {
-      status: 'failed',
-      error: message,
-      ...(project ? { headSha: headSha(project.repoPath) } : {}),
-      projectId: execution?.projectId,
-    });
+    try {
+      const execution = loadExecution(executionId);
+      const project = execution ? loadProject(execution.projectId) : null;
+      finishExecution(executionId, {
+        status: 'failed',
+        error: message,
+        ...(project ? { headSha: headSha(project.repoPath) } : {}),
+        projectId: execution?.projectId,
+      });
+    } catch {
+      // finishExecution releases the slot/active entry in its finally
+      // even when the status update throws; boot-time recomputation
+      // repairs the row. fail() must never reject: start() callers
+      // are fire-and-forget, and an unhandled rejection kills the
+      // process.
+    }
   },
 
   async stop(executionId: string, reason: string) {

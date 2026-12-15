@@ -411,5 +411,63 @@ describe('model selection and recovery', () => {
     releaseRun({ status: 'stopped', exitCode: null, durationMs: 1, error: 'stopped' });
     await started;
   }, 30_000);
+
+  it('start() is not re-entrant and a synchronously throwing adapter fails cleanly', async () => {
+    const harness = await loadModules();
+    const { db, schema: t, selector } = harness;
+    const { executions } = await import('../apps/backend/src/executions/service');
+
+    // Double start: the second call must not spawn a second agent.
+    {
+      const { projectId, task, provider } = queuedTask(harness);
+      let calls = 0;
+      let releaseRun: (result: AdapterRunResult) => void = () => {};
+      harness.setAdapter({
+        run: () => {
+          calls += 1;
+          return new Promise<AdapterRunResult>((resolve) => { releaseRun = resolve; });
+        },
+      });
+      const selection = selector.select(
+        db.select().from(t.projects).where(eq(t.projects.id, projectId)).get()!,
+      )!;
+      const execution = await executions.create({
+        projectId, taskId: task.id,
+        modelId: selection.modelId, providerId: selection.providerId,
+        template: 'continue', baseSha: null,
+      });
+      const first = executions.start(execution.id);
+      const second = executions.start(execution.id);
+      releaseRun({ status: 'completed', exitCode: 0, durationMs: 1 });
+      await Promise.all([first, second]);
+      expect(calls).toBe(1);
+      expect(db.select().from(t.executions).where(eq(t.executions.id, execution.id)).get()?.status)
+        .toBe('completed');
+      expect(db.select().from(t.providers).where(eq(t.providers.id, provider.id)).get()
+        ?.currentConcurrency).toBe(0);
+    }
+
+    // Synchronous adapter throw: resolves through fail(), slot released.
+    {
+      const { projectId, task, provider } = queuedTask(harness);
+      harness.setAdapter({
+        run: () => { throw new Error('spawn boom'); },
+      });
+      const selection = selector.select(
+        db.select().from(t.projects).where(eq(t.projects.id, projectId)).get()!,
+      )!;
+      const execution = await executions.create({
+        projectId, taskId: task.id,
+        modelId: selection.modelId, providerId: selection.providerId,
+        template: 'continue', baseSha: null,
+      });
+      await executions.start(execution.id);
+      const row = db.select().from(t.executions).where(eq(t.executions.id, execution.id)).get()!;
+      expect(row.status).toBe('failed');
+      expect(row.error).toContain('spawn boom');
+      expect(db.select().from(t.providers).where(eq(t.providers.id, provider.id)).get()
+        ?.currentConcurrency).toBe(0);
+    }
+  }, 20_000);
 });
 
