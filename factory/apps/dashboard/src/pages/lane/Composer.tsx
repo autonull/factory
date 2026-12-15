@@ -157,7 +157,7 @@ export function Composer({
 
   return (
     <section
-      className="panel form composer composer-bar"
+      className="panel form composer-bar"
       onKeyDown={(event) => {
         if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
           event.preventDefault();

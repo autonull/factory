@@ -3,6 +3,7 @@ import type { Snapshot } from '@factory/shared';
 import { applySnapshot, callTimeoutMs } from '../apps/dashboard/src/realtime';
 import { useFactoryStore } from '../apps/dashboard/src/store';
 import { hasCapacityWait } from '../apps/dashboard/src/capacity';
+import { formatPayload } from '../apps/dashboard/src/pages/Activity';
 
 function snapshot(seq: number): Snapshot {
   return { seq } as Snapshot;
@@ -73,5 +74,16 @@ describe('dashboard capacity mirror (hasCapacityWait)', () => {
     expect(hasCapacityWait(snap([provider()], [model({
       availability: 'cooldown', cooldownUntil: new Date(now - 60_000),
     })]), now)).toBe(true);
+  });
+});
+
+// The backend sends exitCode as a number (executions/service.ts); the
+// Activity payload formatter must not require a string to display it.
+describe('activity payload formatting', () => {
+  it('shows a numeric exit code alongside the status', () => {
+    expect(formatPayload({ status: 'failed', exitCode: 1 })).toBe('failed · exit 1');
+    expect(formatPayload({ status: 'completed', exitCode: 0 })).toBe('completed · exit 0');
+    expect(formatPayload({ status: 'failed', exitCode: null })).toBe('failed');
+    expect(formatPayload({ status: 'failed' })).toBe('failed');
   });
 });

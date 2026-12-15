@@ -427,7 +427,7 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
         </div>
       ) : null}
       {selectedExecution && ['failed', 'crashed'].includes(selectedExecution.status) ? (
-        <div className="panel row execution-failed-banner" role="alert">
+        <div className="panel row" role="alert">
           <span className="error small">
             Execution {selectedExecution.status}{selectedExecution.error ? `: ${selectedExecution.error}` : ''}
           </span>

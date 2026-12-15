@@ -12,7 +12,7 @@ function fullPayload(payload: unknown): string {
   return JSON.stringify(payload) ?? String(payload);
 }
 
-function formatPayload(payload: unknown) {
+export function formatPayload(payload: unknown) {
   if (payload == null) return '—';
   if (typeof payload === 'string') return truncate(payload);
   if (typeof payload === 'object') {
@@ -20,7 +20,7 @@ function formatPayload(payload: unknown) {
     const str = (key: string) => (typeof record[key] === 'string' ? record[key] : undefined);
     if (str('chunk')) return truncate(str('chunk')!.replace(/\s+/g, ' ').trim());
     if (str('from') && str('to')) return `${str('from')} → ${str('to')}`;
-    if (str('status')) return str('exitCode') !== undefined ? `${str('status')} · exit ${String(record.exitCode)}` : str('status')!;
+    if (str('status')) return record.exitCode != null ? `${str('status')} · exit ${String(record.exitCode)}` : str('status')!;
     if (str('template') && str('model')) return `${str('template')} · ${str('model')}`;
     if (str('reason')) return str('reason')!;
   }
