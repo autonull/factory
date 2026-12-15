@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { PROMPT_VARIABLES, type AgentInfo, type Project } from '@factory/shared';
 import { useAction, useArmed, useRequest } from '../hooks';
 import { call } from '../realtime';
-import { ErrorNote, StatusNote } from '../lib';
+import { ErrorNote, StatusNote, errorMessage } from '../lib';
 
 type SettingsValues = {
   reviewPolicy: string;
@@ -174,7 +174,7 @@ export function Settings({ project }: { project: Project }) {
       setPreview(result.prompt);
       setPreviewUnknown(result.unknown);
     } catch (failure) {
-      setPreview(`Preview failed: ${failure instanceof Error ? failure.message : String(failure)}`);
+      setPreview(`Preview failed: ${errorMessage(failure)}`);
       setPreviewUnknown([]);
     }
   };

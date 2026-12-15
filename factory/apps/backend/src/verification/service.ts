@@ -7,7 +7,7 @@ import { db } from '../db/client';
 import * as t from '../db/schema';
 import { env } from '../config';
 import { findActiveExecution, loadProject, patchTaskMeta, requireProject, requireVerificationRun } from '../db/queries';
-import { AppError } from '../errors';
+import { AppError, errorMessage } from '../errors';
 import { eventLog } from '../events/log';
 import { headSha } from '../git/ops';
 import { kick } from '../runtime';
@@ -225,7 +225,7 @@ export function beginVerification(
           status = 'error';
           summary = {
             ...summary,
-            note: `verification recheck failed: ${error instanceof Error ? error.message : String(error)}`,
+            note: `verification recheck failed: ${errorMessage(error)}`,
           };
         }
       }

@@ -1,5 +1,6 @@
 import { isIP } from 'node:net';
 import { env } from '../config';
+import { errorMessage } from '../errors';
 
 export interface EgressEntry {
   host: string;
@@ -134,7 +135,7 @@ export function egressStatus(): EgressStatus {
     try {
       entries = parseEgressAllowlist(env.FACTORY_EGRESS_ALLOWLIST);
     } catch (error) {
-      problems.push(error instanceof Error ? error.message : String(error));
+      problems.push(errorMessage(error));
     }
     if (entries.length === 0 && problems.length === 0) {
       problems.push('FACTORY_EGRESS_ALLOWLIST is empty');

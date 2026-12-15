@@ -42,21 +42,30 @@ function sweepExpiredCooldowns() {
   }
 }
 
+/** Enabled, not cooling/down models joined to their provider —
+ * the shared eligibility base for select() and hasCapacityWait(). */
+function eligibleRows({ requireCapacity }: { requireCapacity: boolean }) {
+  const conditions = [
+    eq(t.models.enabled, true),
+    sql`${t.models.availability} not in ('unavailable','cooldown')`,
+    sql`${t.providers.health} != 'down'`,
+    or(isNull(t.models.cooldownUntil), lt(t.models.cooldownUntil, new Date())),
+  ];
+  if (requireCapacity) {
+    conditions.push(lt(t.providers.currentConcurrency, t.providers.maxConcurrency));
+  }
+  return db.select({ model: t.models, provider: t.providers })
+    .from(t.models)
+    .innerJoin(t.providers, eq(t.models.providerId, t.providers.id))
+    .where(and(...conditions))
+    .orderBy(asc(t.models.priority))
+    .all();
+}
+
 export const selector = {
   select(project: Project, preferredModelId?: string | null): Selection | null {
     sweepExpiredCooldowns();
-    const rows = db.select({ model: t.models, provider: t.providers })
-      .from(t.models)
-      .innerJoin(t.providers, eq(t.models.providerId, t.providers.id))
-      .where(and(
-        eq(t.models.enabled, true),
-        sql`${t.models.availability} not in ('unavailable','cooldown')`,
-        sql`${t.providers.health} != 'down'`,
-        lt(t.providers.currentConcurrency, t.providers.maxConcurrency),
-        or(isNull(t.models.cooldownUntil), lt(t.models.cooldownUntil, new Date())),
-      ))
-      .orderBy(asc(t.models.priority))
-      .all();
+    const rows = eligibleRows({ requireCapacity: true });
 
     const preferences = project.config.modelPreferences ?? [];
     const preferenceRank = (identifier: string) => {
@@ -102,16 +111,7 @@ export const selector = {
    * so those still block with a `no_available_model` intervention. */
   hasCapacityWait() {
     sweepExpiredCooldowns();
-    const rows = db.select({ provider: t.providers })
-      .from(t.models)
-      .innerJoin(t.providers, eq(t.models.providerId, t.providers.id))
-      .where(and(
-        eq(t.models.enabled, true),
-        sql`${t.models.availability} not in ('unavailable','cooldown')`,
-        sql`${t.providers.health} != 'down'`,
-        or(isNull(t.models.cooldownUntil), lt(t.models.cooldownUntil, new Date())),
-      ))
-      .all();
+    const rows = eligibleRows({ requireCapacity: false });
     return rows.length > 0
       && rows.every(({ provider }) => provider.currentConcurrency >= provider.maxConcurrency);
   },

@@ -3,6 +3,7 @@ import { statfsSync } from 'node:fs';
 import { eq } from 'drizzle-orm';
 import { env, paths } from '../config';
 import { db } from '../db/client';
+import { errorMessage } from '../errors';
 import * as t from '../db/schema';
 import { childEnv } from '../executions/adapter';
 import { currentBranch, isRepoRoot, statusPorcelain } from '../git/ops';
@@ -80,7 +81,7 @@ export function runPreflight(): PreflightResult {
       dirty = tree && statusPorcelain(project.repoPath) !== '';
       branch = tree ? currentBranch(project.repoPath) : null;
     } catch (error) {
-      gitError = error instanceof Error ? error.message : String(error);
+      gitError = errorMessage(error);
     }
     check(
       checks,

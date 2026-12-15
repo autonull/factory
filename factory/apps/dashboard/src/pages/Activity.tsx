@@ -3,7 +3,7 @@ import type { EventRecord } from '@factory/shared';
 import { useRequest } from '../hooks';
 import { call } from '../realtime';
 import { useFactoryStore } from '../store';
-import { Badge, formatTime } from '../lib';
+import { Badge, errorMessage, formatTime } from '../lib';
 
 function fullPayload(payload: unknown): string {
   if (payload == null) return '—';
@@ -159,7 +159,7 @@ export function ActivityPage() {
       setOlder((current) => [...current, ...page]);
       if (page.length < 200) setExhausted(true);
     } catch (failure) {
-      setLoadError(failure instanceof Error ? failure.message : String(failure));
+      setLoadError(errorMessage(failure));
     } finally {
       setLoading(false);
     }

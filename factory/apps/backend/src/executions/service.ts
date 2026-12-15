@@ -6,6 +6,7 @@ import { env } from '../config';
 import { db } from '../db/client';
 import * as t from '../db/schema';
 import { loadExecution, loadModel, loadProject, loadTask } from '../db/queries';
+import { errorMessage } from '../errors';
 import { queueOutput, flushOutput } from '../events/coalesce';
 import { eventLog } from '../events/log';
 import { headSha } from '../git/ops';
@@ -84,7 +85,7 @@ export const executions = {
     try {
       prompt = buildPrompt({ project, task: task ?? null, execution });
     } catch (error) {
-      await executions.fail(executionId, `prompt: ${(error as Error).message}`);
+      await executions.fail(executionId, `prompt: ${errorMessage(error)}`);
       return;
     }
 

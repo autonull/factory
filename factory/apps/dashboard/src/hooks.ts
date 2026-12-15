@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { call, realtime } from './realtime';
 import { useFactoryStore } from './store';
+import { errorMessage } from './lib';
 
 export function useHashRoute() {
   const [hash, setHash] = useState(window.location.hash || '#/');
@@ -39,7 +40,7 @@ export function useAction() {
       await action();
       ok = true;
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure));
+      setError(errorMessage(failure));
     }
     // A failed snapshot refresh (e.g. a dropped socket) does not undo a
     // mutation that already applied; the hello snapshot on reconnect

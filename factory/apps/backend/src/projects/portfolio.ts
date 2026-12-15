@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { factoryRoot } from '../config';
+import { errorMessage } from '../errors';
 import { canonicalPath, isRepoRoot } from '../git/ops';
 import { registerProject, unregisteredRepoPaths } from './service';
 
@@ -66,7 +67,7 @@ export function syncPortfolioProjects(
       });
       result.registered.push(slug);
     } catch (error) {
-      result.skipped.push(`${slug}: ${(error as Error).message}`);
+      result.skipped.push(`${slug}: ${errorMessage(error)}`);
     }
   }
   return result;

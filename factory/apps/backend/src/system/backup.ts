@@ -4,6 +4,7 @@ import type { BackupInfo } from '@factory/shared';
 import { env, paths } from '../config';
 import { startTimer, type DailyTimer } from './timer';
 import { sqlite } from '../db/client';
+import { errorMessage } from '../errors';
 import { eventLog } from '../events/log';
 
 function backupFile(name: string) {
@@ -35,7 +36,7 @@ export function startBackups() {
       eventLog.append({
         type: 'system.backup.failed',
         level: 'error',
-        payload: { error: error instanceof Error ? error.message : String(error) },
+        payload: { error: errorMessage(error) },
       });
     } catch (appendError) {
       console.error({ err: appendError }, 'backup failed and its event could not be recorded');

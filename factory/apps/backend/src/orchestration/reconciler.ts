@@ -2,6 +2,7 @@ import { and, eq, notInArray } from 'drizzle-orm';
 import { db } from '../db/client';
 import * as t from '../db/schema';
 import { loadProject } from '../db/queries';
+import { errorMessage } from '../errors';
 import { eventLog } from '../events/log';
 import { registerKick } from '../runtime';
 import { systemState } from '../system/state';
@@ -93,7 +94,7 @@ class Reconciler {
     try {
       const project = loadProject(projectId);
       if (!project) return;
-      const message = error instanceof Error ? error.message : String(error);
+      const message = errorMessage(error);
       const previous = this.failures.get(projectId);
       const count = previous?.state === project.state ? previous.count + 1 : 1;
       this.failures.set(projectId, { count, state: project.state });

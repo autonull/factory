@@ -3,7 +3,7 @@ import { ACTIVE_TASK_STATUSES, type Execution, type QuickPrompt } from '@factory
 import { useAction, useRequest } from '../../hooks';
 import { call } from '../../realtime';
 import { useFactoryStore } from '../../store';
-import { Badge, ErrorNote, statusTone, taskLabel } from '../../lib';
+import { Badge, ErrorNote, errorMessage, statusTone, taskLabel } from '../../lib';
 import { hasCapacityWait } from '../../capacity';
 import { Interventions } from '../../components/Interventions';
 import { Settings } from '../Settings';
@@ -218,7 +218,7 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
       } catch (failure) {
         // The prompt IS queued (front of queue); only the start failed.
         // Say so instead of inviting a duplicate re-click.
-        const message = failure instanceof Error ? failure.message : String(failure);
+        const message = errorMessage(failure);
         const resumedNote = resumedSystem ? ' The system was resumed.' : '';
         setQuickNotice({
           tone: 'error',

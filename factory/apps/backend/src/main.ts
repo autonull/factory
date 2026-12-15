@@ -11,7 +11,7 @@ import * as t from './db/schema';
 import { discoverModels } from './models/service';
 import { authorized } from './auth';
 import { runMigrations } from './db/migrate';
-import { AppError } from './errors';
+import { AppError, errorMessage } from './errors';
 import { eventLog, setBroadcaster } from './events/log';
 import { reconciler } from './orchestration/reconciler';
 import { syncPortfolioProjects } from './projects/portfolio';
@@ -86,7 +86,7 @@ export async function buildServer(): Promise<FastifyInstance> {
 
   app.setErrorHandler((error, request, reply) => {
     const status = error instanceof AppError ? error.statusCode : 500;
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorMessage(error);
     if (status >= 500) request.log.error({ err: error }, 'request failed');
     reply.code(status).send({
       error: error instanceof AppError ? error.code : 'internal_error',

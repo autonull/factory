@@ -1,6 +1,10 @@
 import type { ReactNode } from 'react';
 import type { Task } from '@factory/shared';
 
+export function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 export function formatTime(value: Date | string | number | null | undefined) {
   if (value == null || value === '') return '—';
   const date = value instanceof Date ? value : new Date(value);
