@@ -318,7 +318,7 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
     settings: (
       <details className="settings-details">
         <summary>⚙ Workflow settings — prompts, stages, limits</summary>
-        <Settings project={project} />
+        <Settings key={project.id} project={project} />
       </details>
     ),
   };

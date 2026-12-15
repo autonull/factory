@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { PROMPT_VARIABLES, type AgentInfo, type Project } from '@factory/shared';
 import { useAction, useArmed, useRequest } from '../hooks';
 import { call } from '../realtime';
@@ -109,43 +109,37 @@ export function Settings({ project }: { project: Project }) {
   const limitsInvalid = [form.maxContinuations, form.maxReviews, form.maxExecutionFailures]
     .some((value) => Number.isNaN(value));
 
+  // Baseline = the config the form last agreed with (mount or own save).
+  // Dirtiness and conflicts are measured against it, never against the
+  // live snapshot config: an external save must not make a clean form
+  // read as edited. Settings is keyed by project.id at the call site,
+  // so mount state always starts from the right project's config.
+  const [baselineKey, setBaselineKey] = useState(() => settingsKey(project.config));
+  const configKey = settingsKey(project.config);
+  const formDirty = settingsKey(form) !== baselineKey;
+  // Two tabs editing the same workflow would silently last-save-wins:
+  // if the saved config moved under a dirty form, say so before saving.
+  const conflict = formDirty && configKey !== baselineKey;
+
+  // Saved elsewhere while this form was clean: adopt silently.
   useEffect(() => {
+    if (formDirty || configKey === baselineKey) return;
+    setBaselineKey(configKey);
     setForm(formFromConfig(project.config));
     setPreview(undefined);
     setPreviewFor(undefined);
     setPreviewUnknown([]);
-    setSaved(false);
-    baselineRef.current = settingsKey(project.config);
-    setConflict(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [project.id]);
+  }, [project.config, configKey, baselineKey, formDirty]);
 
   // Warn before losing unsaved workflow edits to a tab close/refresh.
   // (Route changes unmount silently by design; closing the tab is the
   // destructive case worth one prompt.)
-  const formDirty = settingsKey(form) !== settingsKey(project.config);
   useEffect(() => {
     if (!formDirty) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [formDirty]);
-
-  // Two tabs editing the same workflow would silently last-save-wins:
-  // if the saved config changes under a dirty form, say so before saving.
-  const [conflict, setConflict] = useState(false);
-  const baselineRef = useRef(settingsKey(project.config));
-  const formDirtyRef = useRef(formDirty);
-  useEffect(() => {
-    formDirtyRef.current = formDirty;
-  }, [formDirty]);
-  useEffect(() => {
-    if (settingsKey(project.config) !== baselineRef.current && formDirtyRef.current) {
-      setConflict(true);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [project.config]);
-
 
 
   const patchForm = (patch: Partial<SettingsValues>) => setForm((f) => ({ ...f, ...patch }));
@@ -216,8 +210,7 @@ export function Settings({ project }: { project: Project }) {
           })).then((ok) => {
             if (ok) {
               setSaved(true);
-              baselineRef.current = settingsKey({ ...project.config, ...form });
-              setConflict(false);
+              setBaselineKey(settingsKey({ ...project.config, ...form }));
             }
           });
         }}
@@ -359,8 +352,7 @@ export function Settings({ project }: { project: Project }) {
               type="button"
               onClick={() => {
                 setForm(formFromConfig(project.config));
-                baselineRef.current = settingsKey(project.config);
-                setConflict(false);
+                setBaselineKey(configKey);
               }}
             >
               Reload saved values
