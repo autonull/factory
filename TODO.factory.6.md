@@ -479,3 +479,44 @@ warns in preflight), `HOST=127.0.0.1` pins loopback.
   built): long-function splits, `useAction` invoke/notice
   unification, live-rig TS conversion — complexity-neutral or
   gated per P2. P0/P2 unchanged.
+- 2026-12-15 (refactor/cleanup sweep #2, 16 commits `81d5b42..ae9f4ee`
+  + this log): survey-first per "reduce code size and complexity"
+  (three parallel area surveys + duplication/dead-code scans;
+  baseline 105 tests). This pass weighted correctness fixes and
+  single-sourcing over raw line count: net TS/TSX +176 lines
+  (15,653 → 15,829; production +76, tests +80, scripts +20),
+  bought with five bug fixes — `executions.stop()` overwriting
+  terminal statuses, Activity exit code never rendering (number
+  vs string check), Settings false-dirty/conflict against the
+  live config, byte caps enforced in characters (log +
+  coalesce multibyte overshoot/surrogate splits), and
+  porcelain rename paths (`old -> new`) feeding scoped commits
+  (now `-z` parsing) — plus approval-commit `add -A` sweep when
+  no base SHA (unified onto associate semantics via
+  `executionCommits`). Dedupe/single-source: `requireRow` +
+  `patchProject`/`patchTask` (setTaskStatus folds its
+  follow-up write), `errorMessage` in shared (last `any` gone
+  with the typed WS script client; pilot/toy on shared
+  Snapshot types), shim blocklist as serialized data (tested
+  copy == enforced copy), lazy prompt vars (continue template
+  no longer spawns git or fails on git timeouts it never
+  uses), selector/recovery/main not-found/two-arm helpers,
+  Badge label + `isCyclingState`/`isBlockedState`/
+  `BLOCKED_AVAILABILITY` predicates, shared `MoveButtons`,
+  live-rig `gotoHash`/`waitText` + central page-error assert,
+  `driveToState` as a loop over `stepProject`, ~27 internal
+  exports unexported, dead shared meta fields removed,
+  `pnpm typecheck`/`test` entrypoints, root-declared `ws`,
+  `.env*`/DB-sidecar ignores, run.sh+harness dashboard
+  freshness incl. shared package, sandbox `FACTORY_PORT` +
+  `.dockerignore`. G0: 111 tests (6 new: payload exit codes,
+  byte caps ×3, porcelain rename, shim-enforced blocklist),
+  toy 19/19, pilot ok, live 56/56 across 6 rigs, tsc ×2 clean,
+  dashboard build clean. Deferred (noted, not built):
+  long-function splits, `useAction` onSuccess unification and
+  CollapsiblePanel (complexity-neutral per sweep #1),
+  live-rig TS conversion (sweep #1 deferral stands),
+  runCapture extraction for captureOpencode/runner (needs a
+  capture test first), generic loadById (drizzle typing cost),
+  vitest setup-file DB_PATH (net-0, per-file lines are clearer).
+  P0/P2 unchanged.
