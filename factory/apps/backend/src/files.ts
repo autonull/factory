@@ -45,3 +45,30 @@ export function readHeadBytes(path: string, maxBytes: number): Buffer | null {
 export function readTail(path: string, maxBytes: number): string | null {
   return readRange(path, true, maxBytes)?.toString('utf8') ?? null;
 }
+
+/** First `maxBytes` bytes of `text`, never splitting a code point. */
+export function headBytes(text: string, maxBytes: number): string {
+  let bytes = 0;
+  let end = 0;
+  for (const char of text) {
+    const size = Buffer.byteLength(char);
+    if (bytes + size > maxBytes) break;
+    bytes += size;
+    end += char.length;
+  }
+  return text.slice(0, end);
+}
+
+/** Last `maxBytes` bytes of `text`, never splitting a code point. */
+export function tailBytes(text: string, maxBytes: number): string {
+  const chars = [...text];
+  let bytes = 0;
+  let start = chars.length;
+  for (let i = chars.length - 1; i >= 0; i -= 1) {
+    const size = Buffer.byteLength(chars[i]!);
+    if (bytes + size > maxBytes) break;
+    bytes += size;
+    start = i;
+  }
+  return chars.slice(start).join('');
+}

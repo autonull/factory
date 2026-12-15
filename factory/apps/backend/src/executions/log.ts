@@ -1,6 +1,7 @@
 import { createWriteStream, type WriteStream } from 'node:fs';
 import { join } from 'node:path';
 import { paths } from '../config';
+import { headBytes } from '../files';
 
 export interface LogWriter {
   bytes: number;
@@ -24,7 +25,7 @@ export function writeLogChunk(
     sink.write(chunk);
     return { bytes: state.bytes + size, truncated: false };
   }
-  if (remaining > 0) sink.write(chunk.slice(0, remaining));
+  if (remaining > 0) sink.write(headBytes(chunk, remaining));
   sink.write('\n[factory: log truncated]\n');
   return { bytes: limitBytes, truncated: true };
 }

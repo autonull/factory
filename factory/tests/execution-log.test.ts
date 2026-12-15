@@ -32,4 +32,16 @@ describe('execution log cap', () => {
       '\n[factory: log truncated]\n',
     ]);
   });
+
+  it('caps by bytes, never splitting a multibyte code point', () => {
+    const output = sink();
+    let state = { bytes: 0, truncated: false };
+    // Each emoji is 4 bytes (2 UTF-16 code units): a 5-byte budget
+    // fits exactly one; char-count slicing would write 5 code units
+    // (9 bytes, mid-surrogate).
+    state = writeLogChunk(output, '\u{1F600}\u{1F600}', state, 5);
+    expect(state).toEqual({ bytes: 5, truncated: true });
+    expect(output.chunks[0]).toBe('\u{1F600}');
+    expect(Buffer.byteLength(output.chunks[0]!)).toBeLessThanOrEqual(5);
+  });
 });

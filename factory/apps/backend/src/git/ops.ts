@@ -129,8 +129,19 @@ export function diff(repoPath: string, cached = false): string {
 
 /** File paths from `git status --porcelain` (each line minus its 3-char XY prefix). */
 export function porcelainFiles(repoPath: string, timeoutMs?: number): string[] {
-  return statusPorcelain(repoPath, timeoutMs).split('\n').filter(Boolean)
-    .map((line) => line.slice(3));
+  // -z: NUL-separated and never quoted, so paths with spaces or
+  // newlines survive intact; rename/copy entries carry a second
+  // NUL field (the source path), skipped below in favour of the
+  // destination in the status field.
+  const entries = runGit(repoPath, ['status', '--porcelain', '-z'], timeoutMs).stdout.split('\0');
+  const files: string[] = [];
+  for (let i = 0; i < entries.length; i += 1) {
+    const entry = entries[i]!;
+    if (!entry) continue;
+    if (entry[0] === 'R' || entry[0] === 'C') i += 1;
+    files.push(entry.slice(3));
+  }
+  return files;
 }
 
 export function untrackedFiles(repoPath: string): string[] {
@@ -150,7 +161,7 @@ export function changedFiles(repoPath: string, fromSha: string | null): string[]
         return [...new Set([...resultLines(result), ...untrackedFiles(repoPath)])];
       }
     }
-    return porcelainFiles(repoPath).map((file) => file.trim()).filter(Boolean);
+    return porcelainFiles(repoPath);
   });
 }
 

@@ -34,4 +34,15 @@ describe('output coalescing', () => {
     // The tail survives: end-of-stream is what the live view must show.
     expect(chunk.endsWith('B'.repeat(1_000))).toBe(true);
   }, 15_000);
+
+  it('caps multibyte bursts by bytes, not characters', async () => {
+    const harness = await loadModules();
+    // 600k two-byte chars = 1.2MB: under the old char-count cap this
+    // was stored whole, blowing the per-row byte budget.
+    const chunk = await flushedChunk(harness, 'exec-mb', '\u00e9'.repeat(600_000));
+    expect(Buffer.byteLength(chunk)).toBeLessThanOrEqual(1_000_000);
+    expect(chunk.startsWith('\u00e9')).toBe(true);
+    expect(chunk).toContain('\n[output truncated for storage]\n');
+    expect(chunk.endsWith('\u00e9')).toBe(true);
+  }, 15_000);
 });

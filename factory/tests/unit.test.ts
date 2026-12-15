@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,10 +11,10 @@ const createRepo = (files: Record<string, string>) => harnessCreateRepo(files, {
 import { promptTemplate } from '../apps/backend/src/prompts/build';
 import { render } from '../apps/backend/src/prompts/render';
 import { mergeProjectConfig, resolveConfigAgent, type Task } from '@factory/shared';
-import { isFile, readHead, readHeadBytes, readTail } from '../apps/backend/src/files';
+import { headBytes, isFile, readHead, readHeadBytes, readTail, tailBytes } from '../apps/backend/src/files';
 import { pidAlive, processGroupAlive } from '../apps/backend/src/system/process';
 import { startTimer } from '../apps/backend/src/system/timer';
-import { runGit } from '../apps/backend/src/git/ops';
+import { porcelainFiles, runGit } from '../apps/backend/src/git/ops';
 import { runSuites } from '../apps/backend/src/verification/runner';
 
 const task = (path: string): Task => ({
@@ -114,6 +115,17 @@ describe('bounded file reads', () => {
   });
 });
 
+describe('byte-bounded text slicing', () => {
+  it('never splits a multibyte code point', () => {
+    expect(headBytes('\u{1F600}\u{1F600}', 5)).toBe('\u{1F600}');
+    expect(headBytes('\u00e9\u00e9\u00e9', 5)).toBe('\u00e9\u00e9');
+    expect(tailBytes('\u{1F600}\u{1F600}', 5)).toBe('\u{1F600}');
+    expect(tailBytes('abcdef', 3)).toBe('def');
+    expect(headBytes('abc', 0)).toBe('');
+    expect(tailBytes('abc', 0)).toBe('');
+  });
+});
+
 describe('daily timer', () => {
   it('routes sync throws and rejections to onError and stops cleanly', async () => {
     vi.useFakeTimers();
@@ -181,6 +193,19 @@ describe('git timeouts', () => {
     } finally {
       process.env.PATH = previousPath;
     }
+  });
+});
+
+describe('porcelain file parsing', () => {
+  it('reports rename destinations and space-containing paths verbatim', () => {
+    const repo = harnessCreateRepo({ 'old name.txt': 'x\n', 'plain.txt': 'y\n' });
+    execFileSync('git', ['-C', repo, 'mv', 'old name.txt', 'new name.txt']);
+    writeFileSync(join(repo, 'with space.txt'), 'untracked\n');
+    const files = porcelainFiles(repo);
+    expect(files).toContain('new name.txt');
+    expect(files).toContain('with space.txt');
+    expect(files).not.toContain('old name.txt');
+    expect(files).not.toContain('old name.txt -> new name.txt');
   });
 });
 

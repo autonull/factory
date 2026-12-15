@@ -1,3 +1,4 @@
+import { headBytes, tailBytes } from '../files';
 import { eventLog } from './log';
 
 interface OutputBuffer {
@@ -36,10 +37,10 @@ export function flushOutput(executionId: string) {
   buffers.delete(executionId);
   clearTimeout(buffer.timer);
   let chunk = buffer.chunks.join('');
-  if (chunk.length > MAX_OUTPUT_ROW_BYTES) {
+  if (Buffer.byteLength(chunk) > MAX_OUTPUT_ROW_BYTES) {
     const marker = '\n[output truncated for storage]\n';
-    const tail = MAX_OUTPUT_ROW_BYTES - OUTPUT_HEAD_BYTES - marker.length;
-    chunk = `${chunk.slice(0, OUTPUT_HEAD_BYTES)}${marker}${chunk.slice(-tail)}`;
+    const tail = MAX_OUTPUT_ROW_BYTES - OUTPUT_HEAD_BYTES - Buffer.byteLength(marker);
+    chunk = `${headBytes(chunk, OUTPUT_HEAD_BYTES)}${marker}${tailBytes(chunk, tail)}`;
   }
   if (chunk) {
     try {
