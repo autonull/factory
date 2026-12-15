@@ -1,4 +1,4 @@
-// Lane-off hint live check (toy only): on a ⏻-off lane the prompt-line
+// Lane-off hint live check (toy only): on a lane-off lane the prompt-line
 // notice must say to turn the lane on (not "Press Resume"), a quick
 // prompt must explain why its auto-start will not run, and re-enabling
 // via the header switch clears the lane-off hint.
@@ -42,8 +42,8 @@ await rig({ prefix: 'factory-laneoff-', bin: 'hang' }, async ({ scratch, boot, c
   check('C2 quick prompt notice explains lane off', true);
 
   // C3: re-enable via header switch; hint clears
-  await page.getByRole('button', { name: /Lane: Off/ }).click();
-  await waitText(page, 'Lane: On', 20000);
+  await page.getByRole('button', { name: /Turn lane on/ }).click();
+  await waitText(page, 'Turn lane off', 20000);
   check('C3 header switch re-enables lane', true);
   notice = await queueCustom('laneoff probe two');
   check('C3 hint clears after enable', notice.startsWith('Queued your prompt') && !notice.includes('Turn the lane on'), JSON.stringify(notice));

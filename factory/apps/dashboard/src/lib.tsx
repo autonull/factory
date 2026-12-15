@@ -94,18 +94,11 @@ function statusTone(value: string) {
   return 'neutral';
 }
 
-const BADGE_ICONS: Record<string, string> = {
-  completed: '✓', finished: '✓', passed: '✓', healthy: '●', available: '●', clean: '✓',
-  running: '▶', active: '▶', executing: '▶', advancing: '▶', verifying: '✓', checking: '✓',
-  committing: '⎇', reviewing: '◐', preparing: '…', selecting: '…', queued: '…',
-  blocked: '⚠', failed: '✗', error: '✗', crashed: '✗',
-  paused: '⏸', idle: '○', pending: '…', skipped: '↷', disconnected: '✗', unavailable: '⚠', down: '⚠',
-};
-
+/** Status is text only (`.9` R6): tone class carries the color
+ * encoding; no learned glyph prefixes. */
 export function Badge({ value, label }: { value: string; label?: string }) {
-  const icon = BADGE_ICONS[value];
   const text = label ?? value;
-  return <span className={`badge ${statusTone(value)}`}>{icon ? `${icon} ${text}` : text}</span>;
+  return <span className={`badge ${statusTone(value)}`}>{text}</span>;
 }
 
 /**
@@ -174,7 +167,7 @@ export function isCyclingState(state: string): boolean {
   return CYCLING_STATES.includes(state);
 }
 
-/** True for lane states surfaced with the ⚠ attention marker. */
+/** True for lane states that need the operator's attention. */
 export function isBlockedState(state: string): boolean {
   return state === 'blocked' || state === 'error';
 }

@@ -49,7 +49,7 @@ export function TurnChips({ project, turns }: { project: Project; turns: Turn[] 
                 armKey={`delete:${turn.id}`}
                 busy={action.busy}
                 className="small-btn"
-                label="✕"
+                label="Remove"
                 confirmLabel="Confirm remove"
                 title="Remove this queued turn"
                 onConfirm={() => remove(turn)}

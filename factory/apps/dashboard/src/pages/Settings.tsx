@@ -270,7 +270,7 @@ export function Settings({ project }: { project: Project }) {
           <ErrorNote when={agents.error}>Agent list failed to load (free text still works): {agents.error}</ErrorNote>
           <ErrorNote when={limitsInvalid}>Fill in every limit (empty fields cannot be saved).</ErrorNote>
           <StatusNote when={saved && !action.error && !formDirty}>Saved.</StatusNote>
-          {formDirty ? <span className="warn-text small">● Unsaved changes</span> : null}
+          {formDirty ? <span className="warn-text small">Unsaved changes</span> : null}
           <button type="submit" className="primary" disabled={action.busy || limitsInvalid || !formDirty}>Save workflow</button>
         </div>
       </form>

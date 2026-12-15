@@ -28,7 +28,7 @@ export function quickNoticeFor(name: string, opts: {
   if (opts.laneOff) {
     return {
       tone: 'error',
-      text: `${queued} — but this lane is off (⏻), so it will not run until you turn the lane on and press Start.${opts.resumedSystem ? ' System resumed.' : ''}`,
+      text: `${queued} — but this lane is off, so it will not run until you turn the lane on and press Start.${opts.resumedSystem ? ' System resumed.' : ''}`,
     };
   }
   if (opts.resumedSystem) {

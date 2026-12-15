@@ -7,6 +7,8 @@ secondary options; the page must feel usable before it is used —
 legibility and obvious next actions over feature density.
 Backend, WS protocol, and data model are **not** in scope:
 dashboard-only redesign, no method/shape changes.
+**R0–R6 landed 2026-12-15** (§3/§4); next step is the
+operator's look (toy first). No further slices queued.
 
 **Hard constraints (carried):** toy-only validation; `OutputPanel`
 streaming/pin/subscription behavior preserved (`…` `.8` risk
@@ -151,6 +153,27 @@ Load-built-in, Unregister, bulk-remove).
   wording rewritten to shipped R1–R4 behavior. Status-badge
   icons in `lib.tsx` deliberately retained (status encoding
   like sidebar dots, everywhere, not lane decoration).
+- **R6 — Residuals: words-not-glyphs + attention stack.**
+  **Done 2026-12-15** — §2.4 completed on lane surfaces:
+  Badge glyph prefixes removed (text + tone class only,
+  `lib.tsx`); sidebar blocked marker ⚠ → the word "blocked";
+  lane-off notice ⏻ dropped; queued-chip remove ✕ → "Remove";
+  OutputPanel wrap/jump arrows dropped ("Wrapped"/"Scroll",
+  "Jump to live"); Settings ● dropped; dead `button.ghost`
+  CSS removed (R5 miss). §2.2: lane switch outcome-labeled
+  ("Turn lane off/on") instead of state-labeled. §2.3:
+  system-paused banner + failed-run alert + action error +
+  interventions now render inside ONE `lane-attention` stack
+  under the header (inner components/copy/buttons unchanged).
+  Deliberately retained: App tab-title prefixes (⚠/⏸/▶ —
+  browser-chrome status encoding, rig-asserted), details ▸
+  chevron + MoveButtons ↑↓ (functional controls with aria
+  labels), Activity pause-live glyphs (outside lane scope).
+  Rig ports: laneoff (outcome labels), glance2 (sidebar
+  word; tab-title check unchanged), realtime-seq notices
+  unit test (⏻ wording). Verified: tsc ×2 clean, build
+  clean, live 81/81 (6/9/7/9/14/11/19/6), suite 167, toy 18,
+  pilot 23 (plan logs previously said 22 — count drifted).
 
 Each slice: typecheck + build + affected rigs + G0 once, commit
 per slice with numbers (protocol `.7` §1).
@@ -238,3 +261,18 @@ per slice with numbers (protocol `.7` §1).
   operator's look (toy first, then pilot G1–G3 when ready);
   remaining backlog unchanged: pilot P0 (HUMAN-gated), P2 on
   triggers, Session Export unsliced by design.
+- 2026-12-15: **R6 landed — §2 residuals closed.** Audit of
+  shipped R0–R5 against §2 found three gaps: glyph decorations
+  survived on lane surfaces (Badge prefixes, sidebar ⚠, chip
+  ✕, OutputPanel arrows, notices ⏻ — R5 had retained Badge
+  icons by fiat, against §2.4), the lane switch named state
+  not outcome (§2.2), and attention items were loose siblings
+  not one stack (§2.3 — R1 left them "unchanged in place").
+  Fixed as listed under R6 in §3; inner banner/intervention
+  behavior, Pause-guard semantics, and OutputPanel streaming
+  untouched. One unit test (notices wording) and two rigs
+  ported at behavior level; check counts identical (81).
+  Verified: tsc ×2 clean, build clean, live 81/81 exit 0,
+  suite 167, toy 18, pilot 23. **Next: operator's look** —
+  toy first; no further slices queued in this plan. Pilot
+  P0 stays HUMAN-gated per `.7`.

@@ -1,5 +1,6 @@
 // Fleet-glance #2 + first-run guidance (toy only): blocked lane shows
-// ⚠ in sidebar and browser tab title on Overview; fresh lane terminal
+// the word "blocked" in the sidebar and a warning in the browser tab
+// title on Overview; fresh lane terminal
 // guides instead of blank; running silent lane shows "Waiting for
 // output…"; Activity filters are labelled; Models slot saves confirm
 // with a notice.
@@ -56,7 +57,7 @@ await rig(
       const link = document.querySelector(`nav.side-nav a[href="#/projects/${id}"]`);
       return link?.textContent ?? null;
     }, pBlocked.id);
-    check('sidebar shows ⚠ glyph on blocked lane', (sidebarBlocked ?? '').includes('⚠'), sidebarBlocked ?? 'missing');
+    check('sidebar shows blocked word on blocked lane', (sidebarBlocked ?? '').includes('blocked'), sidebarBlocked ?? 'missing');
 
     await gotoHash(page, `/projects/${pFresh.id}`);
     await page.waitForFunction(() => document.querySelector('.output-panel pre')?.textContent.includes('No execution yet') ?? false, null, { timeout: 30000 });

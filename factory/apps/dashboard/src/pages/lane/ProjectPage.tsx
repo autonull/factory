@@ -236,7 +236,7 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
                 : 'Enable this lane (master switch): allows runs again once the lane is resumed/started'}
               onClick={() => control('project.setEnabled', { enabled: !project.enabled })}
             >
-              {project.enabled ? 'Lane: On' : 'Lane: Off'}
+              {project.enabled ? 'Turn lane off' : 'Turn lane on'}
             </button>
             {project.state === 'paused' ? (
               <button className="primary" disabled={action.busy} title="Resume this lane" onClick={() => control('project.resume')}>Resume</button>
@@ -252,36 +252,43 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
         {laneFacts ? <p className="muted small lane-facts" title="Branch · working tree · tests · lane session context">{laneFacts}</p> : null}
         <ErrorNote when={stopAction.error}>Pause failed: {stopAction.error}</ErrorNote>
       </header>
-      {snapshot.system.paused ? (
-        <div className="panel row paused-banner" role="status">
-          <span>System paused — queued work will not run until resumed.</span>
-          <button
-            type="button"
-            disabled={action.busy}
-            onClick={() => void action.run(() => call('system.resume'))}
-          >
-            Resume system
-          </button>
-        </div>
-      ) : null}
-      {selectedExecution && ['failed', 'crashed'].includes(selectedExecution.status) ? (
-        <div className="panel row" role="alert">
-          <span className="error small">
-            Execution {selectedExecution.status}{selectedExecution.error ? `: ${selectedExecution.error}` : ''}
-          </span>
-          {selectedTurn && !ACTIVE_TURN_STATUSES.includes(selectedTurn.status) ? (
-            <button
-              type="button"
-              disabled={action.busy}
-              onClick={() => control('turn.retry', { id: selectedTurn.id })}
-            >
-              Retry turn
-            </button>
+      {(snapshot.system.paused
+        || (selectedExecution && ['failed', 'crashed'].includes(selectedExecution.status))
+        || action.error
+        || projectInterventions.length > 0) ? (
+        <div className="stack lane-attention" role="region" aria-label="Needs attention">
+          {snapshot.system.paused ? (
+            <div className="panel row paused-banner" role="status">
+              <span>System paused — queued work will not run until resumed.</span>
+              <button
+                type="button"
+                disabled={action.busy}
+                onClick={() => void action.run(() => call('system.resume'))}
+              >
+                Resume system
+              </button>
+            </div>
           ) : null}
+          {selectedExecution && ['failed', 'crashed'].includes(selectedExecution.status) ? (
+            <div className="panel row" role="alert">
+              <span className="error small">
+                Execution {selectedExecution.status}{selectedExecution.error ? `: ${selectedExecution.error}` : ''}
+              </span>
+              {selectedTurn && !ACTIVE_TURN_STATUSES.includes(selectedTurn.status) ? (
+                <button
+                  type="button"
+                  disabled={action.busy}
+                  onClick={() => control('turn.retry', { id: selectedTurn.id })}
+                >
+                  Retry turn
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+          <ErrorNote when={action.error}>{action.error}</ErrorNote>
+          <Interventions items={projectInterventions} />
         </div>
       ) : null}
-      <ErrorNote when={action.error}>{action.error}</ErrorNote>
-      <Interventions items={projectInterventions} />
 
       <Transcript
         executions={transcriptExecutions}

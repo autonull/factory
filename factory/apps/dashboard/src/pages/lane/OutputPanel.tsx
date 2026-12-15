@@ -139,7 +139,7 @@ export function OutputPanel({
             title={wrap ? 'Wrapped lines — click for horizontal scroll' : 'Horizontal scroll — click to wrap'}
             onClick={() => setWrap((value) => !value)}
           >
-            {wrap ? '↩ Wrapped' : '↔ Scroll'}
+            {wrap ? 'Wrapped' : 'Scroll'}
           </button>
           {picker ?? <span className="muted small">{executionId ?? 'no execution'}</span>}
         </div>
@@ -167,7 +167,7 @@ export function OutputPanel({
       </pre>
       {!pinned ? (
         <button type="button" className="small-btn jump-live" onClick={jumpToLive}>
-          ↓ live
+          Jump to live
         </button>
       ) : null}
     </section>

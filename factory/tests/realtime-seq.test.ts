@@ -117,7 +117,7 @@ describe('quick-prompt notices (P1-1 run-now wording)', () => {
   it('lane-off branch names the real remedy and the resume', () => {
     expect(quickNoticeFor(name, { laneOff: true })).toEqual({
       tone: 'error',
-      text: `${queued} — but this lane is off (⏻), so it will not run until you turn the lane on and press Start.`,
+      text: `${queued} — but this lane is off, so it will not run until you turn the lane on and press Start.`,
     });
     expect(quickNoticeFor(name, { laneOff: true, resumedSystem: true })?.text.endsWith(' System resumed.'))
       .toBe(true);

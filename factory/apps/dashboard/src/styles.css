@@ -164,8 +164,6 @@ input[type="checkbox"] { width: auto; height: auto; min-height: 0; flex: none; a
 button.switch-on { border-color: #285845; color: var(--ok); background: rgba(101, 214, 166, .08); }
 button.halt { border-color: #5a4a23; color: var(--warn); }
 button.halt:hover:not(:disabled) { border-color: var(--warn); }
-button.ghost { background: transparent; border-color: transparent; color: var(--muted); }
-button.ghost:hover:not(:disabled) { color: var(--text); border-color: var(--border); }
 .summary-title { font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .primary { background: var(--accent); border-color: var(--accent); color: #06202a; font-weight: 700; }
 .primary:hover:not(:disabled) { border-color: var(--accent); filter: brightness(1.12); }
