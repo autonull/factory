@@ -12,7 +12,7 @@ const MAX_SCAN_BYTES = 2_000_000;
 const MARKER_LINE = /^\s*(<!--\s*factory:status:\s*complete\s*-->|factory:\s*status:\s*complete|\*\*DONE\*\*)/i;
 const CHECKBOX = /^\s*[-*]\s+\[( |x|X)\]\s+/;
 
-export interface CompletionResult {
+interface CompletionResult {
   complete: boolean;
   signal: 'marker' | 'checkbox' | 'none';
   summary: string;

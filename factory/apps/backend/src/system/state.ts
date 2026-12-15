@@ -4,7 +4,6 @@ let running = true;
 let paused = env.START_PAUSED;
 
 export const systemState = {
-  isRunning: () => running,
   isPaused: () => paused,
   start(pausedForSafety = false) {
     running = true;

@@ -19,9 +19,8 @@ interface PortfolioSyncResult {
 }
 
 export function syncPortfolioProjects(
-  workspaceInput = resolve(factoryRoot, '..'),
+  workspace = resolve(factoryRoot, '..'),
 ): PortfolioSyncResult {
-  const workspace = workspaceInput;
   const portfolio = resolve(workspace, 'projects');
   const repos = resolve(workspace, 'repos');
   const result: PortfolioSyncResult = { registered: [], skipped: [] };

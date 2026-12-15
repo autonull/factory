@@ -165,11 +165,11 @@ export function changedFiles(repoPath: string, fromSha: string | null): string[]
   });
 }
 
-export function revList(repoPath: string, baseSha: string, head: string): string[] {
+function revList(repoPath: string, baseSha: string, head: string): string[] {
   return probe<string[]>([], () => resultLines(git(repoPath, ['rev-list', `${baseSha}..${head}`])));
 }
 
-export function logSince(repoPath: string, sinceIso: string): string[] {
+function logSince(repoPath: string, sinceIso: string): string[] {
   return probe<string[]>([], () => resultLines(git(repoPath, ['log', `--since=${sinceIso}`, '--format=%H'])));
 }
 
@@ -221,7 +221,7 @@ export function executionCommits(
   return baseSha ? [] : logSince(repoPath, startedAtIso);
 }
 
-export function isAncestor(repoPath: string, ancestor: string, descendant: string): boolean {
+function isAncestor(repoPath: string, ancestor: string, descendant: string): boolean {
   return probe(false, () => git(repoPath, ['merge-base', '--is-ancestor', ancestor, descendant]).status === 0);
 }
 
