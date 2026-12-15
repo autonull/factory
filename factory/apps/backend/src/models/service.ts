@@ -11,6 +11,7 @@ import { childEnv } from '../executions/adapter';
 import { parse } from '../validation';
 import { ensureProviderByName, loadModel, loadProvider, requireModel, requireProvider } from '../db/queries';
 import { displayNameOf, providerNameOf } from './classify';
+import { killProcessGroup } from '../system/process';
 
 const createModelSchema = z.object({
   providerId: z.string().min(1),
@@ -233,9 +234,7 @@ function captureOpencode(args: string[], label: string, code: string, timeoutMs 
       else resolve(stdout);
     };
     const timer = setTimeout(() => {
-      if (child.pid) {
-        try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); }
-      }
+      killProcessGroup(child, 'SIGKILL');
       finish(new AppError(502, `${label} timed out after ${timeoutMs / 1000}s`, code));
     }, timeoutMs);
     child.stdout?.on('data', (buffer: Buffer) => {

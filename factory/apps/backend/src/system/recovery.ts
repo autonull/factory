@@ -15,7 +15,7 @@ import { reconciler } from '../orchestration/reconciler';
 import { systemState } from './state';
 import { stopBackups } from './backup';
 import { stopRetention } from './retention';
-import { pidAlive, procCmdline, processGroupAlive } from './process';
+import { killProcessGroupByPid, pidAlive, procCmdline, processGroupAlive } from './process';
 
 const pidOrGroupAlive = (pid: number) => pidAlive(pid) || processGroupAlive(pid);
 
@@ -56,17 +56,7 @@ type OrphanOutcome = 'dead' | 'killed' | 'not-agent' | 'survived';
 function killOrphan(pid: number | null): OrphanOutcome {
   if (!pid || !pidOrGroupAlive(pid)) return 'dead';
   if (!processLooksLikeAgent(pid)) return 'not-agent';
-  const signal = (sig: NodeJS.Signals) => {
-    try {
-      process.kill(-pid, sig);
-    } catch {
-      try {
-        process.kill(pid, sig);
-      } catch {
-        // Process already gone.
-      }
-    }
-  };
+  const signal = (sig: NodeJS.Signals) => killProcessGroupByPid(pid, sig);
   signal('SIGTERM');
   // Wait (bounded) so a restarted reconciler cannot dispatch into the same
   // worktree while the orphan agent is still dying.

@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { ensureGitShim } from '../git/shim';
+import { clampTimeoutMs, escalateKill } from '../system/process';
 
 export interface AdapterEvent {
   kind: 'stdout' | 'stderr' | 'json' | 'started' | 'finished';
@@ -75,27 +76,17 @@ export function createCliAdapter(bin = process.env.OPENCODE_BIN ?? 'opencode'): 
         if (child.pid) options.onSpawn?.(child.pid);
 
         let killed = false;
-        const killTree = (signal: NodeJS.Signals) => {
-          try {
-            if (child.pid) process.kill(-child.pid, signal);
-            else child.kill(signal);
-          } catch {
-            child.kill(signal);
-          }
-        };
         let killTimer: NodeJS.Timeout | undefined;
-        const escalateKill = () => {
-          killTree('SIGTERM');
-          killTimer = setTimeout(() => killTree('SIGKILL'), 5_000);
-          killTimer.unref();
+        const escalate = () => {
+          killTimer = escalateKill(child);
         };
         const timer = setTimeout(() => {
           killed = true;
-          escalateKill();
-        }, Math.min(Math.max(options.timeoutMs, 1), 2_147_483_647));
+          escalate();
+        }, clampTimeoutMs(options.timeoutMs));
         const abort = () => {
           killed = true;
-          escalateKill();
+          escalate();
         };
         options.signal.addEventListener('abort', abort, { once: true });
 

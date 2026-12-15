@@ -8,7 +8,7 @@ import { db } from '../../db/client';
 import { findActiveExecution, loadTask } from '../../db/queries';
 import { eventLog } from '../../events/log';
 import { executions } from '../../executions/service';
-import { headSha, isRepoRoot, statusPorcelain } from '../../git/ops';
+import { headSha, isRepoRoot, porcelainFiles } from '../../git/ops';
 import { ensureMaintenanceTask, preferredAgent, preferredModelId } from '../../maintenance/service';
 import { selector } from '../../models/selector';
 import { transition } from '../transitions';
@@ -87,13 +87,10 @@ export async function onPreparing(project: Project) {
   // edits by design; blocking them here would defeat model failover.
   // (Operator Retry resets executionCount, so a manual retry re-checks.)
   const dirtyFiles = project.config.requireCleanWorktree !== false && task.executionCount === 0
-    ? statusPorcelain(project.repoPath)
-    : '';
-  if (dirtyFiles) {
-    await blockTask(project, task.id, 'dirty_worktree', {
-      dirtyFiles: dirtyFiles.split('\n').filter(Boolean).slice(0, 50)
-        .map((line) => line.slice(3)),
-    });
+    ? porcelainFiles(project.repoPath).slice(0, 50)
+    : [];
+  if (dirtyFiles.length > 0) {
+    await blockTask(project, task.id, 'dirty_worktree', { dirtyFiles });
     return transition(project.id, 'preparing', 'blocked');
   }
 
