@@ -2,16 +2,15 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { ACTIVE_EXEC_STATUSES, ACTIVE_TASK_STATUSES } from '@factory/shared';
 import { eq, inArray, sql } from 'drizzle-orm';
-import { ulid } from 'ulid';
 import { env } from '../config';
 import { db, sqlite } from '../db/client';
 import * as t from '../db/schema';
 import { flushAllOutput } from '../events/coalesce';
-import { eventLog } from '../events/log';
 import { executions } from '../executions/service';
 import { selector } from '../models/selector';
 import { seedModels } from '../models/seed';
 import { seedPromptJobs } from '../maintenance/service';
+import { insertIntervention } from '../orchestration/handlers/shared';
 import { reconciler } from '../orchestration/reconciler';
 import { systemState } from './state';
 import { stopBackups } from './backup';
@@ -114,19 +113,12 @@ export function recover(): { crashed: number } {
       updatedAt: new Date(),
     }).where(eq(t.projects.id, projectId)).run();
     const execution = running.find((candidate) => candidate.projectId === projectId);
-    const id = ulid();
-    db.insert(t.interventions).values({
-      id,
+    insertIntervention({
       projectId,
       taskId: execution?.taskId ?? null,
       executionId: execution?.id ?? null,
       reason,
       details: { pid: execution?.pid ?? null, message },
-    }).run();
-    eventLog.append({
-      projectId,
-      type: 'intervention.created',
-      payload: { interventionId: id, reason },
     });
   }
 

@@ -2,6 +2,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
+import { displayNameOf, providerNameOf } from './models/classify';
 
 export const factoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const envFile = resolve(factoryRoot, '.env');
@@ -76,7 +77,7 @@ export const modelSeeds = env.FACTORY_MODELS.split(',')
   .map((value) => value.trim())
   .filter(Boolean)
   .map((identifier) => ({
-    providerName: identifier.includes('/') ? identifier.slice(0, identifier.indexOf('/')) : 'opencode',
+    providerName: providerNameOf(identifier),
     identifier,
-    displayName: identifier.slice(identifier.lastIndexOf('/') + 1),
+    displayName: displayNameOf(identifier),
   }));

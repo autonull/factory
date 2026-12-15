@@ -24,19 +24,35 @@ export async function createIntervention(
     .get();
   if (existing) return existing.id;
 
-  const id = ulid();
-  db.insert(t.interventions).values({
-    id,
+  return insertIntervention({
     projectId: project.id,
     taskId,
     executionId: project.currentExecutionId ?? null,
     reason: details.reason,
     details,
+  });
+}
+/** Insert an intervention row plus its created event (no open-row dedup). */
+export function insertIntervention(values: {
+  projectId: string;
+  taskId?: string | null;
+  executionId?: string | null;
+  reason: string;
+  details: Record<string, unknown>;
+}): string {
+  const id = ulid();
+  db.insert(t.interventions).values({
+    id,
+    projectId: values.projectId,
+    taskId: values.taskId ?? null,
+    executionId: values.executionId ?? null,
+    reason: values.reason,
+    details: values.details,
   }).run();
   eventLog.append({
-    projectId: project.id,
+    projectId: values.projectId,
     type: 'intervention.created',
-    payload: { interventionId: id, reason: details.reason },
+    payload: { interventionId: id, reason: values.reason },
   });
   return id;
 }

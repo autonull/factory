@@ -1,7 +1,8 @@
 import { and, eq } from 'drizzle-orm';
 import { ulid } from 'ulid';
-import { env, modelSeeds } from '../config';
+import { modelSeeds } from '../config';
 import { db } from '../db/client';
+import { ensureProviderByName } from '../db/queries';
 import * as t from '../db/schema';
 
 export function seedModels() {
@@ -10,21 +11,7 @@ export function seedModels() {
   const existing = db.select({ id: t.models.id }).from(t.models).get();
   if (existing) return;
   for (const seed of modelSeeds) {
-    let provider = db.select().from(t.providers)
-      .where(eq(t.providers.name, seed.providerName))
-      .get();
-    if (!provider) {
-      const id = ulid();
-      db.insert(t.providers).values({
-        id,
-        name: seed.providerName,
-        connection: 'default',
-        type: 'custom',
-        maxConcurrency: env.FACTORY_MODEL_CONCURRENCY,
-        health: 'unknown',
-      }).run();
-      provider = db.select().from(t.providers).where(eq(t.providers.id, id)).get();
-    }
+    const provider = ensureProviderByName(seed.providerName);
     if (!provider) continue;
 
     const model = db.select().from(t.models)

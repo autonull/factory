@@ -13,6 +13,7 @@ import { headSha } from '../git/ops';
 import { selector } from '../models/selector';
 import { buildPrompt } from '../prompts/build';
 import { kick } from '../runtime';
+import { insertIntervention } from '../orchestration/handlers/shared';
 import { createCliAdapter } from './adapter';
 import { endLog, openLogFile, writeLogChunk, type LogWriter } from './log';
 
@@ -232,19 +233,12 @@ export const executions = {
             lastError: 'previous execution did not stop within the grace period',
             updatedAt: new Date(),
           }).where(eq(t.projects.id, execution.projectId)).run();
-          const interventionId = ulid();
-          db.insert(t.interventions).values({
-            id: interventionId,
+          insertIntervention({
             projectId: execution.projectId,
             taskId: execution.taskId,
             executionId,
             reason: 'execution_stop_timeout',
             details: { message: reason },
-          }).run();
-          eventLog.append({
-            projectId: execution.projectId,
-            type: 'intervention.created',
-            payload: { interventionId, reason: 'execution_stop_timeout' },
           });
         }
         return;

@@ -1,3 +1,12 @@
+/** Provider segment of a `provider/model` identifier ('opencode' when slash-less). */
+export function providerNameOf(identifier: string): string {
+  const slash = identifier.indexOf('/');
+  return slash === -1 ? 'opencode' : identifier.slice(0, slash);
+}
+/** Display segment after the last slash (the whole identifier when slash-less). */
+export function displayNameOf(identifier: string): string {
+  return identifier.slice(identifier.lastIndexOf('/') + 1);
+}
 export type FailureKind =
   | 'auth' | 'rate_limit' | 'provider_outage' | 'model_unavailable' | 'network' | 'coding';
 

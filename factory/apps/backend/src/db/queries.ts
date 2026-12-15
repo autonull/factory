@@ -1,7 +1,9 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { ACTIVE_EXEC_STATUSES } from '@factory/shared';
 import type { Execution, Project, Task, TaskMeta } from '@factory/shared';
+import { ulid } from 'ulid';
 import { db } from './client';
+import { env } from '../config';
 import { AppError } from '../errors';
 import * as t from './schema';
 
@@ -110,6 +112,21 @@ export function latestContinueExecution(projectId: string, taskId?: string | nul
     .get() as Execution | undefined;
 }
 
+/** Provider row for `name` (first by that name), creating a default custom provider when absent. */
+export function ensureProviderByName(name: string) {
+  const existing = db.select().from(t.providers).where(eq(t.providers.name, name)).get();
+  if (existing) return existing;
+  const id = ulid();
+  db.insert(t.providers).values({
+    id,
+    name,
+    connection: 'default',
+    type: 'custom',
+    maxConcurrency: env.FACTORY_MODEL_CONCURRENCY,
+    health: 'unknown',
+  }).run();
+  return loadProvider(id);
+}
 export function requireExecution(id: string): Execution {
   const execution = loadExecution(id);
   if (!execution) throw new AppError(404, 'execution not found', 'not_found');

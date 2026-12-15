@@ -9,7 +9,8 @@ import { env } from '../config';
 import { AppError } from '../errors';
 import { childEnv } from '../executions/adapter';
 import { parse } from '../validation';
-import { loadModel, loadProvider, requireModel, requireProvider } from '../db/queries';
+import { ensureProviderByName, loadModel, loadProvider, requireModel, requireProvider } from '../db/queries';
+import { displayNameOf, providerNameOf } from './classify';
 
 const createModelSchema = z.object({
   providerId: z.string().min(1),
@@ -51,6 +52,12 @@ function providerByNameConnection(name: string, connection?: string, excludeId?:
 
 function knownModelIds(): Set<string> {
   return new Set(db.select({ id: t.models.id }).from(t.models).all().map((row) => row.id));
+}
+function assertKnownModelIds(ids: string[]) {
+  const known = knownModelIds();
+  if (ids.some((id) => !known.has(id))) {
+    throw new AppError(400, 'model list contains an unknown id', 'unknown_model');
+  }
 }
 
 // Bulk enable/disable for catalog curation (the dashboard sends every
@@ -139,7 +146,7 @@ export function addModel(value: unknown) {
     id,
     providerId: provider.id,
     identifier: input.identifier,
-    displayName: input.displayName ?? input.identifier.slice(input.identifier.lastIndexOf('/') + 1),
+    displayName: input.displayName ?? displayNameOf(input.identifier),
     priority: input.priority,
     enabled: input.enabled,
   }).run();
@@ -166,10 +173,7 @@ export function updateModel(id: string, value: unknown) {
 export function setModelsEnabled(value: unknown) {
   const input = parse(setEnabledManySchema, value);
   const ids = [...new Set(input.ids)];
-  const known = knownModelIds();
-  if (ids.some((id) => !known.has(id))) {
-    throw new AppError(400, 'model list contains an unknown id', 'unknown_model');
-  }
+  assertKnownModelIds(ids);
   let updated = 0;
   db.transaction((tx) => {
     for (const id of ids) {
@@ -199,10 +203,7 @@ export function deleteModel(id: string) {
 }
 
 export function reorderModels(ids: string[]) {
-  const known = knownModelIds();
-  if (ids.some((id) => !known.has(id))) {
-    throw new AppError(400, 'model list contains an unknown id', 'unknown_model');
-  }
+  assertKnownModelIds(ids);
   ids.forEach((id, index) => {
     db.update(t.models).set({
       priority: (index + 1) * 10,
@@ -298,22 +299,7 @@ export function listAgents(): Promise<AgentInfo[]> {
 export function syncModels(identifiers: string[]) {
   let added = 0;
   for (const identifier of identifiers) {
-    const providerName = identifier.slice(0, identifier.indexOf('/'));
-    let provider = db.select().from(t.providers)
-      .where(eq(t.providers.name, providerName))
-      .get();
-    if (!provider) {
-      const providerId = ulid();
-      db.insert(t.providers).values({
-        id: providerId,
-        name: providerName,
-        connection: 'default',
-        type: 'custom',
-        maxConcurrency: env.FACTORY_MODEL_CONCURRENCY,
-        health: 'unknown',
-      }).run();
-      provider = loadProvider(providerId);
-    }
+    const provider = ensureProviderByName(providerNameOf(identifier));
     if (!provider) continue;
     const existing = db.select({ id: t.models.id }).from(t.models)
       .where(eq(t.models.identifier, identifier))
@@ -327,7 +313,7 @@ export function syncModels(identifiers: string[]) {
       id: ulid(),
       providerId: provider.id,
       identifier,
-      displayName: identifier.slice(identifier.lastIndexOf('/') + 1),
+      displayName: displayNameOf(identifier),
       priority: 100,
       availability: 'unknown',
       enabled: false,
@@ -349,9 +335,7 @@ export async function probeProviders(): Promise<{
 }> {
   const identifiers = await readModelIdentifiers();
   const synced = syncModels(identifiers);
-  const healthy = new Set(identifiers.map((identifier) => (
-    identifier.slice(0, identifier.indexOf('/'))
-  )));
+  const healthy = new Set(identifiers.map((identifier) => providerNameOf(identifier)));
   let updated = 0;
   for (const provider of db.select().from(t.providers).all()) {
     const health = healthy.has(provider.name) ? 'healthy' : 'unknown';
