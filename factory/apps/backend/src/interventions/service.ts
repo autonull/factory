@@ -9,22 +9,20 @@ import {
 } from '../git/ops';
 import { kick } from '../runtime';
 
-export function listInterventions(status?: InterventionStatus, limit = 500) {
-  const bounded = boundedLimit(limit, 500);
+function listWhere(condition: ReturnType<typeof eq> | undefined, limit: number) {
   const query = db.select().from(t.interventions);
-  return (status ? query.where(eq(t.interventions.status, status)) : query)
+  return (condition ? query.where(condition) : query)
     .orderBy(desc(t.interventions.createdAt))
-    .limit(bounded)
+    .limit(boundedLimit(limit, 500))
     .all();
 }
 
+export function listInterventions(status?: InterventionStatus, limit = 500) {
+  return listWhere(status ? eq(t.interventions.status, status) : undefined, limit);
+}
+
 export function listProjectInterventions(projectId: string, limit = 500) {
-  const bounded = boundedLimit(limit, 500);
-  return db.select().from(t.interventions)
-    .where(eq(t.interventions.projectId, projectId))
-    .orderBy(desc(t.interventions.createdAt))
-    .limit(bounded)
-    .all();
+  return listWhere(eq(t.interventions.projectId, projectId), limit);
 }
 
 function approveCommit(project: Project, task: Task, interventionId: string) {

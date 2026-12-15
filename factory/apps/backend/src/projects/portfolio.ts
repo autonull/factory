@@ -13,7 +13,7 @@ interface PortfolioEntry {
   maturity?: string;
 }
 
-export interface PortfolioSyncResult {
+interface PortfolioSyncResult {
   registered: string[];
   skipped: string[];
 }

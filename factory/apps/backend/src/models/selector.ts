@@ -7,7 +7,7 @@ import * as t from '../db/schema';
 import { eventLog } from '../events/log';
 import { classifyError } from './classify';
 
-export interface Selection {
+interface Selection {
   modelId: string;
   providerId: string;
   identifier: string;

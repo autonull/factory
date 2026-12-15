@@ -2,7 +2,7 @@ import { ACTIVE_TASK_STATUSES, resolveConfigAgent } from '@factory/shared';
 import type {
   Execution, Project, Task,
 } from '@factory/shared';
-import { isFile } from '../../files';
+import { isFile, resolveInRepo } from '../../files';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { db } from '../../db/client';
 import { findActiveExecution, loadTask } from '../../db/queries';
@@ -13,7 +13,7 @@ import { ensureMaintenanceTask, preferredAgent, preferredModelId } from '../../m
 import { selector } from '../../models/selector';
 import { transition } from '../transitions';
 import * as t from '../../db/schema';
-import { blockTask, clearCurrent, resolveTaskPath, setCurrentExecution, setCurrentTask } from './shared';
+import { blockTask, clearCurrent, setCurrentExecution, setCurrentTask } from './shared';
 
 export type Work = { taskId: string; kind: 'todo' | 'maintenance' };
 
@@ -72,7 +72,7 @@ export async function onPreparing(project: Project) {
   if (!isRepoRoot(project.repoPath)) {
     return blockTask(project, task.id, 'repo_missing', { repoPath: project.repoPath }, 'preparing');
   }
-  if (task.kind === 'todo' && !isFile(resolveTaskPath(project, task))) {
+  if (task.kind === 'todo' && !isFile(resolveInRepo(project.repoPath, task.path))) {
     return blockTask(project, task.id, 'todo_missing', {}, 'preparing');
   }
   if (task.continuationCount >= project.config.maxContinuations

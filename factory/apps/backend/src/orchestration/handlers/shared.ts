@@ -1,8 +1,7 @@
 import type {
-  Project, ProjectState, Task, TaskStatus,
+  Project, ProjectState, TaskStatus,
 } from '@factory/shared';
 import { transition } from '../transitions';
-import { resolveInRepo } from '../../files';
 import { and, eq, sql } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import { db } from '../../db/client';
@@ -106,6 +105,3 @@ export function clearCurrentExecution(project: Project) {
     .where(eq(t.projects.id, project.id)).run();
 }
 
-export function resolveTaskPath(project: Project, task: Task): string {
-  return resolveInRepo(project.repoPath, task.path);
-}

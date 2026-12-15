@@ -1,6 +1,6 @@
 import type { QuickPrompt } from '@factory/shared';
 
-export interface BuiltInPromptJob {
+interface BuiltInPromptJob {
   name: string;
   description: string;
   prompt: string;

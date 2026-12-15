@@ -17,7 +17,7 @@ import { seedPromptJobs } from '../maintenance/service';
 import { parse } from '../validation';
 import { inspectProject } from './inspect';
 
-export const projectConfigSchema = z.object({
+const projectConfigSchema = z.object({
   todoDir: z.string().min(1).optional(),
   continuationPrompt: z.string().optional(),
   reviewPrompt: z.string().optional(),

@@ -27,7 +27,7 @@ function sleepSync(ms: number) {
 // Only kill a process group that still looks like an agent (its command
 // line names the configured OpenCode binary); otherwise leave it alone
 // and let a human decide via an intervention instead.
-export function processLooksLikeAgent(pid: number): boolean {
+function processLooksLikeAgent(pid: number): boolean {
   const markers = new Set(['opencode', basename(env.OPENCODE_BIN)]);
   const matches = (text: string) => [...markers].some((marker) => marker && text.includes(marker));
   if (matches(procCmdline(pid) ?? '')) return true;

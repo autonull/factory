@@ -3,7 +3,7 @@ import {
 } from 'node:fs';
 import { pidAlive, procCmdline } from './process';
 
-export interface InstanceLock {
+interface InstanceLock {
   release: () => void;
 }
 

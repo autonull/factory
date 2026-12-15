@@ -100,7 +100,7 @@ export function nextQueuePosition(projectId: string, exec: QueueExec = db): numb
  * Starting position (before ++ pre-increment) for front-of-queue inserts:
  * shift pending work back by `repeat` so new tasks take the front slots.
  */
-export function frontQueueStart(tx: QueueExec, projectId: string, repeat: number): number {
+function frontQueueStart(tx: QueueExec, projectId: string, repeat: number): number {
   const firstPending = tx.select({ pos: t.tasks.queuePosition }).from(t.tasks)
     .where(and(
       eq(t.tasks.projectId, projectId),

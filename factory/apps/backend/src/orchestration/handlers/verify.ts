@@ -4,11 +4,11 @@ import type {
 } from '@factory/shared';
 import { eq } from 'drizzle-orm';
 import { db } from '../../db/client';
-import { loadExecution, loadTask } from '../../db/queries';
+import { loadExecution, loadTask, requireVerificationRun } from '../../db/queries';
 import { eventLog } from '../../events/log';
 import { selector } from '../../models/selector';
 import { markReviewOutcome, readVerdict } from '../../review/service';
-import { beginVerification, getVerification, missingRequiredSuites, requiredSatisfied } from '../../verification/service';
+import { beginVerification, missingRequiredSuites, requiredSatisfied } from '../../verification/service';
 import { transition } from '../transitions';
 import * as t from '../../db/schema';
 import { blockTask, clearCurrent, clearCurrentExecution, createIntervention, setTaskStatus } from './shared';
@@ -112,7 +112,7 @@ export async function onReviewing(project: Project) {
 export async function onVerifying(project: Project) {
   let run: VerificationRun | null = null;
   try {
-    run = project.currentVerificationRunId ? getVerification(project.currentVerificationRunId) : null;
+    run = project.currentVerificationRunId ? requireVerificationRun(project.currentVerificationRunId) : null;
   } catch {
     run = null;
   }

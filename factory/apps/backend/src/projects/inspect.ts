@@ -4,7 +4,7 @@ import type { ProjectConfig, Suite } from '@factory/shared';
 import { AppError } from '../errors';
 import { isRepoRoot, remoteDefaultBranch, remoteUrl, repoRoot } from '../git/ops';
 
-export interface InspectedProject {
+interface InspectedProject {
   language: string | null;
   packageManager: string | null;
   remoteUrl: string | null;

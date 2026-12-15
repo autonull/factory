@@ -6,7 +6,7 @@ import type {
 import { db } from '../db/client';
 import * as t from '../db/schema';
 import { env } from '../config';
-import { findActiveExecution, loadProject, patchTaskMeta, requireProject, requireVerificationRun } from '../db/queries';
+import { findActiveExecution, loadProject, patchTaskMeta, requireProject } from '../db/queries';
 import { AppError, errorMessage } from '../errors';
 import { eventLog } from '../events/log';
 import { headSha } from '../git/ops';
@@ -37,7 +37,7 @@ function configExtra(project: Project): string {
   });
 }
 
-export interface BeginVerificationResult {
+interface BeginVerificationResult {
   run: VerificationRun;
   reused: boolean;
   suites: Suite[];
@@ -270,10 +270,6 @@ export function listVerification(projectId?: string) {
     .orderBy(desc(t.verificationRuns.startedAt))
     .limit(100)
     .all();
-}
-
-export function getVerification(id: string) {
-  return requireVerificationRun(id);
 }
 
 export function runVerification(projectId: string, force = false) {

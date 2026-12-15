@@ -6,7 +6,7 @@ import { executions } from '../executions/service';
 import { headSha } from '../git/ops';
 import { selector } from '../models/selector';
 
-export interface ReviewVerdict {
+interface ReviewVerdict {
   outcome: 'approved' | 'changes_requested' | 'missing';
   feedback?: string;
 }

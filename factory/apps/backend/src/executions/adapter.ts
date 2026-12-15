@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { ensureGitShim } from '../git/shim';
 import { clampTimeoutMs, escalateKill } from '../system/process';
 
-export interface AdapterEvent {
+interface AdapterEvent {
   kind: 'stdout' | 'stderr' | 'json' | 'started' | 'finished';
   data: unknown;
   ts: number;

@@ -3,7 +3,7 @@ import type { Snapshot } from '@factory/shared';
 import { applySnapshot, callTimeoutMs } from '../apps/dashboard/src/realtime';
 import { useFactoryStore } from '../apps/dashboard/src/store';
 import { hasCapacityWait } from '../apps/dashboard/src/capacity';
-import { formatPayload } from '../apps/dashboard/src/pages/Activity';
+import { formatPayload } from '../apps/dashboard/src/payload';
 
 function snapshot(seq: number): Snapshot {
   return { seq } as Snapshot;

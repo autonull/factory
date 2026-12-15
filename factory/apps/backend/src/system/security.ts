@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { env } from '../config';
 import { egressDetail, egressReady, egressStatus } from './egress';
 
-export interface SecurityCheck {
+interface SecurityCheck {
   name: string;
   ok: boolean;
   detail: string;

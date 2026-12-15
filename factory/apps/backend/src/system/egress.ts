@@ -8,7 +8,7 @@ export interface EgressEntry {
   wildcard: boolean;
 }
 
-export interface EgressStatus {
+interface EgressStatus {
   policy: 'open' | 'allowlist' | 'deny';
   entries: EgressEntry[];
   proxy: string;
@@ -101,7 +101,7 @@ export function egressAllowed(
   });
 }
 
-export function redactProxy(value: string): string {
+function redactProxy(value: string): string {
   if (!value) return '';
   try {
     const url = new URL(value);

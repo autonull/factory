@@ -9,7 +9,7 @@ import { diff, untrackedFiles } from '../git/ops';
 // not be loaded whole just to hash its first megabyte.
 const MAX_FILE = 1_000_000;
 
-export function suiteFilePatterns(suites: Suite[]): string[] {
+function suiteFilePatterns(suites: Suite[]): string[] {
   return [...new Set(suites.flatMap((suite) => suite.filePatterns))]
     .filter((pattern) => !pattern.includes('*'))
     .sort();

@@ -7,7 +7,7 @@ export interface LogWriter {
   truncated: boolean;
 }
 
-export interface LogSink {
+interface LogSink {
   write(chunk: string): unknown;
 }
 
@@ -29,7 +29,7 @@ export function writeLogChunk(
   return { bytes: limitBytes, truncated: true };
 }
 
-export interface LogFile {
+interface LogFile {
   path: string;
   stream: WriteStream;
 }

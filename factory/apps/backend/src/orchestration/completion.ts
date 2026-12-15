@@ -1,4 +1,4 @@
-import type { CompletionResult, Task } from '@factory/shared';
+import type { Task } from '@factory/shared';
 import { isFile, readHead, resolveInRepo } from '../files';
 
 // TODO files beyond this size are scanned head-only: a marker past the
@@ -11,6 +11,12 @@ const MAX_SCAN_BYTES = 2_000_000;
 // must not complete themselves.
 const MARKER_LINE = /^\s*(<!--\s*factory:status:\s*complete\s*-->|factory:\s*status:\s*complete|\*\*DONE\*\*)/i;
 const CHECKBOX = /^\s*[-*]\s+\[( |x|X)\]\s+/;
+
+export interface CompletionResult {
+  complete: boolean;
+  signal: 'marker' | 'checkbox' | 'none';
+  summary: string;
+}
 
 function contentLines(content: string): string[] {
   const lines: string[] = [];

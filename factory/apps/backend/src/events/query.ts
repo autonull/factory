@@ -23,6 +23,7 @@ export function queryEvents(value: unknown) {
   if (input.executionId) conditions.push(eq(t.events.executionId, input.executionId));
   if (input.type) conditions.push(like(t.events.type, `%${input.type}%`));
   if (input.level) conditions.push(eq(t.events.level, input.level));
+  const limit = input.limit ?? 100;
   const before = input.before;
   const after = input.after;
   if (before !== undefined) conditions.push(lt(t.events.id, before));
@@ -32,7 +33,6 @@ export function queryEvents(value: unknown) {
     const match = or(like(t.events.type, needle), like(t.events.payload, needle));
     if (match) conditions.push(match);
   }
-  const limit = input.limit ?? 100;
   return db.select().from(t.events)
     .where(conditions.length > 0 ? and(...conditions) : undefined)
     .orderBy(desc(t.events.id))

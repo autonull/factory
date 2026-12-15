@@ -10,14 +10,14 @@ import { childEnv } from '../executions/adapter';
 import { currentBranch, isRepoRoot, statusPorcelain } from '../git/ops';
 import { securitySnapshot } from './security';
 
-export interface PreflightCheck {
+interface PreflightCheck {
   name: string;
   ok: boolean;
   critical: boolean;
   detail: string;
 }
 
-export interface PreflightResult {
+interface PreflightResult {
   ok: boolean;
   at: string;
   checks: PreflightCheck[];

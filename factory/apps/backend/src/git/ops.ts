@@ -18,7 +18,7 @@ export function canonicalPath(path: string): string {
   }
 }
 
-export class GitError extends Error {
+class GitError extends Error {
   constructor(message: string, readonly args: string[]) {
     super(message);
     this.name = 'GitError';
@@ -36,7 +36,7 @@ interface GitResult {
 // A hung git (stale lock, slow filesystem, huge worktree scan) must fail
 // loudly instead. Integrity-critical readers (statusPorcelain/diff/
 // untrackedFiles) propagate the error; probes degrade to their empty value.
-export const GIT_TIMEOUT_MS = 30_000;
+const GIT_TIMEOUT_MS = 30_000;
 
 export function runGit(repoPath: string, args: string[], timeoutMs = GIT_TIMEOUT_MS): GitResult {
   const result = spawnSync('git', ['-C', repoPath, ...args], {
@@ -170,7 +170,7 @@ export function recentLog(repoPath: string, limit = 10): string {
   return probe('', () => git(repoPath, ['log', `-${limit}`, '--stat', '--format=%h %s']).stdout);
 }
 
-export interface HeadInfo {
+interface HeadInfo {
   sha: string | null;
   shortSha: string | null;
   subject: string | null;

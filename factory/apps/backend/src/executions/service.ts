@@ -90,7 +90,7 @@ function finishExecution(
   kick();
 }
 
-export interface CreateExecutionInput {
+interface CreateExecutionInput {
   projectId: string;
   taskId: string;
   modelId: string;

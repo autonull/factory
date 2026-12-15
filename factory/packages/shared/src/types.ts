@@ -38,7 +38,6 @@ export interface TaskMeta {
   commitWarning?: string;
   requireCommit?: boolean;
   lastProgress?: string;
-  reviewRequested?: boolean;
   review?: {
     outcome: 'pending' | 'approved' | 'changes_requested' | 'error';
     feedback?: string;
@@ -54,8 +53,6 @@ export interface TaskMeta {
 
 export interface ExecutionMeta {
   commits?: string[];
-  failoverFrom?: string;
-  summary?: string;
 }
 
 export interface AgentInfo {
@@ -275,8 +272,3 @@ export interface Snapshot {
   maintenanceJobs: MaintenanceJob[];
 }
 
-export interface CompletionResult {
-  complete: boolean;
-  signal: 'marker' | 'checkbox' | 'none';
-  summary: string;
-}

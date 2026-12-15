@@ -4,7 +4,7 @@ import {
   changedFiles, commitAll, headSha, isAncestor, logSince, revList, statusPorcelain,
 } from './ops';
 
-export interface AssociationResult {
+interface AssociationResult {
   kind: 'ok' | 'intervention';
   shas: string[];
   warning?: string;

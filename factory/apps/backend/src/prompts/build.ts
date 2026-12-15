@@ -7,7 +7,7 @@ import { render } from './render';
 import { parse } from '../validation';
 import { isFile, readHead, resolveInRepo } from '../files';
 
-export interface PromptContext {
+interface PromptContext {
   project: Project;
   task: Task | null;
   execution: Execution;

@@ -8,7 +8,7 @@ import { executions } from '../executions/service';
 import {
   activeExecutions, executionEvents, executionOutput, listExecutions,
 } from '../executions/repository';
-import { requireExecution, requireProject } from '../db/queries';
+import { requireExecution, requireProject, requireVerificationRun } from '../db/queries';
 import {
   listInterventions, listProjectInterventions, resolveIntervention,
 } from '../interventions/service';
@@ -39,7 +39,7 @@ import {
   createPromptTask, createTask, createTasks, deleteTask, reorderTasks, retryTask, skipTask, updateTask,
 } from '../tasks/service';
 import { parse } from '../validation';
-import { getVerification, listVerification, runVerification } from '../verification/service';
+import { listVerification, runVerification } from '../verification/service';
 
 type Handler = (params: unknown) => unknown | Promise<unknown>;
 
@@ -252,7 +252,7 @@ const methods: Record<string, Handler> = {
   'quickPrompt.list': () => QUICK_PROMPTS,
 
   'verification.list': (params) => listVerification(optString(params, 'projectId') || undefined),
-  'verification.get': (params) => getVerification(id(params)),
+  'verification.get': (params) => requireVerificationRun(id(params)),
   'verification.run': (params) => runVerification(
     projectIdParam(params),
     boolParam(params, 'force'),

@@ -7,7 +7,7 @@ export function providerNameOf(identifier: string): string {
 export function displayNameOf(identifier: string): string {
   return identifier.slice(identifier.lastIndexOf('/') + 1);
 }
-export type FailureKind =
+type FailureKind =
   | 'auth' | 'rate_limit' | 'provider_outage' | 'model_unavailable' | 'network' | 'coding';
 
 export function classifyError(message: string): FailureKind {

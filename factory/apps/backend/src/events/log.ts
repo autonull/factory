@@ -19,7 +19,7 @@ export function setBroadcaster(fn: Broadcast) {
   broadcast = fn;
 }
 
-export interface AppendEventInput {
+interface AppendEventInput {
   projectId?: string | null;
   executionId?: string | null;
   type: string;
