@@ -3,7 +3,7 @@ import type { AgentInfo, MaintenanceJob, Project, QuickPrompt } from '@factory/s
 import { useAction, useRequest } from '../../hooks';
 import { call } from '../../realtime';
 import { useFactoryStore } from '../../store';
-import { AgentOptions, ErrorNote, StatusNote, readJSON, removeLocal, writeLocal } from '../../lib';
+import { AgentOptions, ErrorNote, StatusNote, blurInt, readJSON, removeLocal, writeLocal } from '../../lib';
 
 export function Composer({
   project,
@@ -64,8 +64,8 @@ export function Composer({
       }));
     }, 300);
     return () => window.clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, planPath, jobId, promptText, runPlan, repeat, requireCommit, agentText]);
+    // draftKey is stable per mount (Composer is keyed by project.id).
+  }, [mode, planPath, jobId, promptText, runPlan, repeat, requireCommit, agentText, draftKey]);
 
   // planCandidates arrive async (project.inspect); adopt the first real
   // candidate until the operator edits the field themselves.
@@ -262,12 +262,14 @@ export function Composer({
                   min={1}
                   max={20}
                   value={Number.isNaN(repeat) ? '' : repeat}
-                  onChange={(event) => setRepeat(Number(event.target.value))}
-                  onBlur={(event) => {
-                    const value = Number(event.target.value);
-                    if (!Number.isInteger(value) || value < 1) setRepeat(1);
-                    else setRepeat(Math.min(20, value));
-                  }}
+                  onChange={(event) => setRepeat(
+                    event.target.value.trim() === '' ? Number.NaN : Number(event.target.value),
+                  )}
+                  onBlur={blurInt(
+                    Number.isNaN(repeat) ? 1 : repeat,
+                    1,
+                    (value) => setRepeat(Math.min(20, value)),
+                  )}
                 />
               </label>
               <label>

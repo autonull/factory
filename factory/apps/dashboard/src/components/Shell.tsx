@@ -3,7 +3,7 @@ import { ACTIVE_EXEC_STATUSES, type Snapshot } from '@factory/shared';
 import { useAction } from '../hooks';
 import { call } from '../realtime';
 import { useFactoryStore } from '../store';
-import { ErrorNote, stateDot } from '../lib';
+import { ErrorNote, isBlockedState, stateDot } from '../lib';
 
 export function Shell({
   snapshot,
@@ -50,7 +50,7 @@ export function Shell({
                 title={`${project.name} — ${project.state}${project.enabled ? '' : ' — lane off'}`}
               >
                 <span className={`dot ${dot}`} /> {project.name}
-                {['blocked', 'error'].includes(project.state)
+                {isBlockedState(project.state)
                   ? <span title={`Lane ${project.state} — open the lane for details`}> ⚠</span> : null}
                 {!project.enabled ? <span title="Lane master switch is off"> ⏻</span> : null}
                 {index < 9 ? <span className="kbdnum" aria-hidden="true">Alt+{index + 1}</span> : null}

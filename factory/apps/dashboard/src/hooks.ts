@@ -121,7 +121,7 @@ export function useRequest<T>(
     return () => {
       live = false;
     };
-  }, [method, paramsKey, wantsData]);
+  }, [method, paramsKey, wantsData, keepPreviousData]);
 
   return { data, error, loading };
 }

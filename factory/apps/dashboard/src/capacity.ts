@@ -1,3 +1,4 @@
+import { BLOCKED_AVAILABILITY } from '@factory/shared';
 import type { Snapshot } from '@factory/shared';
 
 /** Presentational mirror of the backend selector's capacity test:
@@ -11,7 +12,7 @@ export function hasCapacityWait(snapshot: Snapshot, now: number = Date.now()): b
     const until = model.cooldownUntil ? new Date(model.cooldownUntil).getTime() : null;
     // The backend sweeps expired cooldowns/unavailable rows back to
     // available before selecting; mirror that outcome on snapshot data.
-    const blockedByAvailability = (model.availability === 'unavailable' || model.availability === 'cooldown')
+    const blockedByAvailability = BLOCKED_AVAILABILITY.includes(model.availability)
       && (until === null || until > now);
     return model.enabled
       && !blockedByAvailability

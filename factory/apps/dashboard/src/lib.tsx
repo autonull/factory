@@ -70,9 +70,10 @@ const BADGE_ICONS: Record<string, string> = {
   paused: '⏸', idle: '○', pending: '…', disconnected: '✗', unavailable: '⚠', down: '⚠',
 };
 
-export function Badge({ value }: { value: string }) {
+export function Badge({ value, label }: { value: string; label?: string }) {
   const icon = BADGE_ICONS[value];
-  return <span className={`badge ${statusTone(value)}`}>{icon ? `${icon} ${value}` : value}</span>;
+  const text = label ?? value;
+  return <span className={`badge ${statusTone(value)}`}>{icon ? `${icon} ${text}` : text}</span>;
 }
 
 /**
@@ -120,9 +121,19 @@ export function StatusNote({ when, muted = false, children }: { when?: unknown; 
 
 const CYCLING_STATES = ['selecting', 'preparing', 'executing', 'checking', 'reviewing', 'verifying', 'committing', 'advancing'];
 
+/** True while a lane is actively cycling through pipeline states. */
+export function isCyclingState(state: string): boolean {
+  return CYCLING_STATES.includes(state);
+}
+
+/** True for lane states surfaced with the ⚠ attention marker. */
+export function isBlockedState(state: string): boolean {
+  return state === 'blocked' || state === 'error';
+}
+
 export function stateDot(state: string): string {
-  if (CYCLING_STATES.includes(state)) return 'connected';
-  if (state === 'blocked' || state === 'error') return 'disconnected';
+  if (isCyclingState(state)) return 'connected';
+  if (isBlockedState(state)) return 'disconnected';
   if (state === 'paused') return 'connecting';
   return 'idle';
 }

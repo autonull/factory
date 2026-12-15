@@ -84,7 +84,7 @@ function ProjectRows({ snapshot, now }: { snapshot: Snapshot; now: number }) {
             </p>
             {intervention ? (
               <p className="small lane-card-line">
-                <span className="badge bad">⚠ {reasonLabel(intervention.reason)}</span>{' '}
+                <Badge value="blocked" label={reasonLabel(intervention.reason)} />{' '}
                 <span className="muted">needs intervention</span>
               </p>
             ) : null}

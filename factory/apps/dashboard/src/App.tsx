@@ -7,7 +7,7 @@ import { Overview } from './pages/Overview';
 import { ProjectPage } from './pages/lane/ProjectPage';
 import { ActivityPage } from './pages/Activity';
 import { ModelsPage } from './pages/models/ModelsPage';
-import { removeLocal } from './lib';
+import { isBlockedState, isCyclingState, removeLocal } from './lib';
 
 function safeDecode(value: string): string {
   try {
@@ -92,9 +92,9 @@ export function App() {
         (candidate) => candidate.id === safeDecode(match[1]!),
       );
       const state = project?.state ?? '';
-      const prefix = ['blocked', 'error'].includes(state) ? '⚠ '
-        : ['paused'].includes(state) ? '⏸ '
-        : ['selecting', 'preparing', 'executing', 'checking', 'reviewing', 'verifying', 'committing', 'advancing'].includes(state) ? '▶ '
+      const prefix = isBlockedState(state) ? '⚠ '
+        : state === 'paused' ? '⏸ '
+        : isCyclingState(state) ? '▶ '
         : '';
       document.title = project ? `${prefix}${project.name} · lanes` : 'lanes';
       return;
@@ -102,7 +102,7 @@ export function App() {
     const name = route.startsWith('/activity') ? 'Activity'
       : route.startsWith('/models') ? 'Models'
       : 'lanes';
-    const anyBlocked = snapshot?.projects.some((candidate) => ['blocked', 'error'].includes(candidate.state));
+    const anyBlocked = snapshot?.projects.some((candidate) => isBlockedState(candidate.state));
     document.title = `${anyBlocked ? '⚠ ' : ''}${name === 'lanes' ? 'lanes' : `${name} · lanes`}`;
   }, [route, snapshot]);
 

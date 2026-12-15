@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ACTIVE_EXEC_STATUSES, ACTIVE_TASK_STATUSES, type Execution, type QuickPrompt } from '@factory/shared';
+import { ACTIVE_EXEC_STATUSES, ACTIVE_TASK_STATUSES, BLOCKED_AVAILABILITY, type Execution, type QuickPrompt } from '@factory/shared';
 import { useAction, useRequest } from '../../hooks';
 import { call } from '../../realtime';
 import { useFactoryStore } from '../../store';
-import { Badge, ErrorNote, errorMessage, modelForExecution, readJSON, statusTone, taskLabel, writeLocal } from '../../lib';
+import { Badge, ErrorNote, errorMessage, modelForExecution, readJSON, taskLabel, writeLocal } from '../../lib';
 import { hasCapacityWait } from '../../capacity';
 import { Interventions } from '../../components/Interventions';
 import { Settings } from '../Settings';
@@ -261,7 +261,7 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
         jobs={jobs}
         planCandidates={planCandidates}
         modelsAvailable={snapshot.models.some((model) => (
-          model.enabled && !['unavailable', 'cooldown'].includes(model.availability)
+          model.enabled && !BLOCKED_AVAILABILITY.includes(model.availability)
         ))}
         quickPrompts={quickList}
         quickBlocked={blocked}
@@ -361,14 +361,13 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
           <Badge value={project.state} />
           {git.data?.branch ? <span className="badge">{git.data.branch}</span> : null}
           {git.data ? (
-            <span className={`badge ${statusTone(git.data.dirty ? 'error' : 'passed')}`}>
-              {git.data.dirty ? `${git.data.dirtyFiles.length} dirty` : 'clean'}
-            </span>
+            <Badge
+              value={git.data.dirty ? 'error' : 'passed'}
+              label={git.data.dirty ? `${git.data.dirtyFiles.length} dirty` : 'clean'}
+            />
           ) : null}
           {verification ? (
-            <span className={`badge ${statusTone(verification.status)}`}>
-              tests {verification.status}
-            </span>
+            <Badge value={verification.status} label={`tests ${verification.status}`} />
           ) : null}
         </div>
         <div className="row lane-controls">

@@ -2,7 +2,7 @@ import type { Intervention, InterventionDecision } from '@factory/shared';
 import { useAction, useArmed } from '../hooks';
 import { call } from '../realtime';
 import { useFactoryStore } from '../store';
-import { ArmedButton, ErrorNote, formatTime, reasonLabel, taskLabel } from '../lib';
+import { ArmedButton, Badge, ErrorNote, formatTime, reasonLabel, taskLabel } from '../lib';
 
 function detailLines(intervention: Intervention): string[] {
   const details = intervention.details ?? {};
@@ -58,7 +58,7 @@ export function Interventions({ items }: { items: Intervention[] }) {
             return (
               <tr key={intervention.id}>
                 <td>
-                  <span className="badge bad">⚠ {reasonLabel(intervention.reason)}</span>
+                  <Badge value="blocked" label={reasonLabel(intervention.reason)} />
                   {lines.length > 0 ? (
                     <div className="small muted">{lines.join(' · ')}</div>
                   ) : null}

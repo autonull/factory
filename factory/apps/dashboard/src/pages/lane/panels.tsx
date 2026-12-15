@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Execution, Project, Snapshot, Task } from '@factory/shared';
-import { Badge, ErrorNote, formatTime, statusTone, taskLabel } from '../../lib';
+import { Badge, ErrorNote, formatTime, taskLabel } from '../../lib';
 
 type Verification = NonNullable<Snapshot['latestVerificationByProject'][string]>;
 
@@ -75,7 +75,7 @@ export function VerificationPanel({
           ✓ Verification
           {verification ? (
             <>
-              <span className={`badge ${statusTone(verification.status)}`}>{verification.status}</span>
+              <Badge value={verification.status} />
               <span className="muted small">{formatTime(verification.endedAt ?? verification.startedAt)}</span>
             </>
           ) : <span className="muted small">no run yet</span>}
