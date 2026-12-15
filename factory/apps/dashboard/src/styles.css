@@ -59,9 +59,6 @@ label { display: flex; flex-direction: column; gap: 0.3125rem; font-size: 0.75re
 .side-foot { margin-top: auto; display: flex; flex-direction: column; gap: 0.625rem; }
 .side-stat { color: var(--muted); font-size: 0.75rem; padding: 0 0.125rem; white-space: nowrap; }
 .side-stat span { color: var(--text); font-weight: 700; }
-.brand { display: flex; flex-direction: column; gap: 0.125rem; padding: 0 0.625rem; line-height: 1.15; }
-.brand strong { font-size: 1.05rem; letter-spacing: -0.02em; }
-.brand span { color: var(--muted); font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.12em; }
 .side-group { margin-top: 0.75rem; padding: 0 0.625rem; color: var(--muted); font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.1em; }
 .connection { display: flex; align-items: center; gap: 0.5rem; color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; }
 .wide { width: 100%; }
@@ -137,7 +134,10 @@ input[type="checkbox"] { width: auto; height: auto; min-height: 0; flex: none; a
 
 .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
 
-.lane-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
+.lane-head { display: flex; flex-direction: column; gap: 0.5rem; }
+.lane-status-row { align-items: flex-start; justify-content: space-between; gap: 0.5rem 1rem; flex-wrap: wrap; }
+.lane-status { margin: 0; font-weight: 600; flex: 1 1 16rem; }
+.lane-facts { margin: 0; }
 .lane-head-main { align-items: center; }
 .lane-head h1 { margin: 0; font-size: clamp(1.1rem, 3vw, 1.25rem); }
 .lane-head .crumbs { margin-bottom: 0; }
@@ -223,7 +223,7 @@ details summary:hover { color: var(--accent); }
   .stats { grid-template-columns: repeat(2, 1fr); }
   .stat:nth-child(3) { border-left: none; }
   .stat:nth-child(n+3) { border-top: 0.0625rem solid var(--border); }
-  .brand, .side-group { display: none; }
+  .side-group { display: none; }
     .output-panel .output { min-height: 19rem; height: 46dvh; }
   .terminal-head { flex-direction: column; align-items: stretch; }
   .execution-picker { width: 100%; max-width: 100%; }

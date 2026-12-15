@@ -3,7 +3,7 @@ import { ACTIVE_EXEC_STATUSES, ACTIVE_TURN_STATUSES, type Execution, type QuickP
 import { useAction, useRequest } from '../../hooks';
 import { call } from '../../realtime';
 import { useFactoryStore } from '../../store';
-import { Badge, ErrorNote, errorMessage, gaugeText, laneHref, modelForExecution } from '../../lib';
+import { ErrorNote, errorMessage, gaugeText, laneHref, modelForExecution, turnLabel } from '../../lib';
 import { hasCapacityWait, hasSelectableModel } from '../../capacity';
 import { quickNoticeFor, type QuickNotice } from '../../notices';
 import { Interventions } from '../../components/Interventions';
@@ -129,6 +129,41 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
     (file) => !turns.some((turn) => turn.path === file && turn.status === 'pending'),
   );
   const gauge = gaugeText(project.meta.session);
+  // One plain-language status sentence (`.9` R1): the header's first
+  // job is answering "what is happening / what do I do" in words.
+  // Priority: lane off > blocked > system paused > lane paused >
+  // running > slot wait > error > finished > queued/idle.
+  const pendingCount = turns.filter((turn) => turn.status === 'pending').length;
+  let statusSentence: string;
+  if (!project.enabled) {
+    statusSentence = 'Lane off — queued turns will not run until you turn the lane on.';
+  } else if (blocked) {
+    statusSentence = 'Blocked — resolve the intervention below, then resume.';
+  } else if (snapshot.system.paused) {
+    statusSentence = 'System paused — nothing runs until the system is resumed.';
+  } else if (project.state === 'paused') {
+    statusSentence = 'Paused — resume to run queued turns.';
+  } else if (runningExecution) {
+    statusSentence = currentTurn ? `Running: ${turnLabel(currentTurn)}` : 'Running…';
+  } else if (waitingForSlot) {
+    statusSentence = 'Waiting for a free provider slot — retries automatically when one frees.';
+  } else if (project.state === 'error') {
+    statusSentence = project.lastError ? `Error — ${project.lastError}` : 'Error — see Lane details below.';
+  } else if (project.state === 'finished') {
+    statusSentence = pendingCount > 0
+      ? 'Finished — press Start to run the queued turns.'
+      : 'Finished — all queued turns are done.';
+  } else if (pendingCount > 0) {
+    statusSentence = `${pendingCount} turn${pendingCount === 1 ? '' : 's'} queued — will run in order.`;
+  } else {
+    statusSentence = 'Ready — queue a turn below to begin.';
+  }
+  const laneFacts = [
+    git.data?.branch ?? null,
+    git.data ? (git.data.dirty ? `${git.data.dirtyFiles.length} dirty files` : 'clean tree') : null,
+    verification ? `tests ${verification.status}` : null,
+    gauge,
+  ].filter(Boolean).join(' · ');
   const quickList = quickPrompts.data ?? [{ name: 'Summarize status', prompt: '', requireCommit: false }];
   const runQuickPrompt = (quick: QuickPrompt) => {
     if (!quick.prompt) return;
@@ -186,53 +221,35 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
         <div className="row lane-head-main">
           <span className="crumbs"><a href="#/">Overview</a> /</span>
           <h1>{project.name}</h1>
-          <Badge value={project.state} />
-          {git.data?.branch ? <span className="badge">{git.data.branch}</span> : null}
-          {git.data ? (
-            <Badge
-              value={git.data.dirty ? 'error' : 'passed'}
-              label={git.data.dirty ? `${git.data.dirtyFiles.length} dirty` : 'clean'}
-            />
-          ) : null}
-          {verification ? (
-            <Badge value={verification.status} label={`tests ${verification.status}`} />
-          ) : null}
-          {gauge ? <span className="muted small ctx-gauge" title="Lane session context occupancy">{gauge}</span> : null}
         </div>
-        <div className="row lane-controls">
-          {['idle', 'finished', 'error'].includes(project.state) ? (
-            <button className="primary" disabled={action.busy} title="Start the lane (also resumes a paused or finished lane)" onClick={() => control('project.start')}>▷ Start</button>
-          ) : null}
-          <button
-            className={project.enabled ? 'switch-on' : undefined}
-            aria-pressed={project.enabled}
-            title={project.enabled
-              ? 'Disable this lane (master switch): stops its current run and parks it until re-enabled'
-              : 'Enable this lane (master switch): allows runs again once the lane is resumed/started'}
-            onClick={() => control('project.setEnabled', { enabled: !project.enabled })}
-          >
-            {project.enabled ? '⏻ Lane on' : '⏻ Lane off'}
-          </button>
-          {project.state === 'paused' ? (
-            <button className="primary" disabled={action.busy} title="Resume this lane" onClick={() => control('project.resume')}>▶ Resume</button>
-          ) : ['idle', 'finished', 'blocked', 'error'].includes(project.state) ? null : (
-            /* One halting button: Pause and Stop were the same backend
-               call (stopProjectExecution delegates to pauseProject).
-               It keeps the independent stopAction busy flag so a slow
-               queue action can never disable the halt button. */
-            <button className="halt" disabled={stopAction.busy} title="Pause this lane (stops the current execution; Resume continues the same turn)" onClick={() => void stopAction.run(() => call('project.pause', { id: project.id }))}>⏸ Pause</button>
-          )}
+        <div className="row lane-status-row">
+          <p className="lane-status" role="status">{statusSentence}</p>
+          <div className="row lane-controls">
+            {['idle', 'finished', 'error'].includes(project.state) ? (
+              <button className="primary" disabled={action.busy} title="Start the lane (also resumes a paused or finished lane)" onClick={() => control('project.start')}>Start</button>
+            ) : null}
+            <button
+              className={project.enabled ? 'switch-on' : undefined}
+              aria-pressed={project.enabled}
+              title={project.enabled
+                ? 'Disable this lane (master switch): stops its current run and parks it until re-enabled'
+                : 'Enable this lane (master switch): allows runs again once the lane is resumed/started'}
+              onClick={() => control('project.setEnabled', { enabled: !project.enabled })}
+            >
+              {project.enabled ? 'Lane: On' : 'Lane: Off'}
+            </button>
+            {project.state === 'paused' ? (
+              <button className="primary" disabled={action.busy} title="Resume this lane" onClick={() => control('project.resume')}>Resume</button>
+            ) : ['idle', 'finished', 'blocked', 'error'].includes(project.state) ? null : (
+              /* One halting button: Pause and Stop were the same backend
+                 call (stopProjectExecution delegates to pauseProject).
+                 It keeps the independent stopAction busy flag so a slow
+                 queue action can never disable the halt button. */
+              <button className="halt" disabled={stopAction.busy} title="Pause this lane (stops the current execution; Resume continues the same turn)" onClick={() => void stopAction.run(() => call('project.pause', { id: project.id }))}>Pause</button>
+            )}
+          </div>
         </div>
-        {blocked ? (
-          <p className="muted small lane-blocked-note">
-            Lane is blocked — quick prompts queue at the front and run once the intervention above is resolved.
-          </p>
-        ) : null}
-        {waitingForSlot ? (
-          <p className="muted small lane-slot-note">
-            Waiting for a provider slot — retries automatically when one frees. Raise Multiplicity in Models to run same-provider lanes in parallel.
-          </p>
-        ) : null}
+        {laneFacts ? <p className="muted small lane-facts" title="Branch · working tree · tests · lane session context">{laneFacts}</p> : null}
         <ErrorNote when={stopAction.error}>Pause failed: {stopAction.error}</ErrorNote>
       </header>
       {snapshot.system.paused ? (

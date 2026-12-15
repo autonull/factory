@@ -37,11 +37,10 @@ export function Shell({
         Skip to content
       </a>
       <aside className="sidebar">
-        <div className="brand"><strong>lanes</strong><span>Software Factory</span></div>
         <nav className="side-nav" aria-label="Primary">
-          <a href="#/" className={path === '/' ? 'active' : ''}>⌂ Overview</a>
-          <a href="#/activity" className={path === '/activity' ? 'active' : ''}>≋ Activity</a>
-          <a href="#/models" className={path === '/models' ? 'active' : ''}>⬢ Models</a>
+          <a href="#/" className={path === '/' ? 'active' : ''}>Overview</a>
+          <a href="#/activity" className={path === '/activity' ? 'active' : ''}>Activity</a>
+          <a href="#/models" className={path === '/models' ? 'active' : ''}>Models</a>
           {snapshot && snapshot.projects.length > 0 ? <div className="side-group">Projects</div> : null}
           {snapshot?.projects.map((project, index) => {
             const dot = stateDot(project.state);

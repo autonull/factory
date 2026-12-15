@@ -16,8 +16,8 @@ await rig({ prefix: 'factory-laneoff-', bin: 'hang' }, async ({ scratch, boot, c
 
   const page = await newPage();
   await gotoHash(page, `/projects/${p1.id}`);
-  await waitText(page, '⏻ Lane off', 20000);
-  check('setup: lane page shows ⏻ Lane off', true);
+  await waitText(page, 'Lane off — queued turns', 20000);
+  check('setup: lane page shows Lane off status', true);
 
   const queueCustom = async (text: string) => {
     const before = ((await page.textContent('.prompt-line [role="status"]').catch(() => '')) ?? '').trim();
@@ -42,8 +42,8 @@ await rig({ prefix: 'factory-laneoff-', bin: 'hang' }, async ({ scratch, boot, c
   check('C2 quick prompt notice explains lane off', true);
 
   // C3: re-enable via header switch; hint clears
-  await page.getByRole('button', { name: /⏻ Lane off/ }).click();
-  await waitText(page, '⏻ Lane on', 20000);
+  await page.getByRole('button', { name: /Lane: Off/ }).click();
+  await waitText(page, 'Lane: On', 20000);
   check('C3 header switch re-enables lane', true);
   notice = await queueCustom('laneoff probe two');
   check('C3 hint clears after enable', notice.startsWith('Queued your prompt') && !notice.includes('Turn the lane on'), JSON.stringify(notice));

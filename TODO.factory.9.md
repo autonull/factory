@@ -1,0 +1,151 @@
+# Software Factory — Plan v11: Lane Redesign (legibility first)
+
+**Status:** Active plan. Operator direction 2026-12-15: remove
+branding; rip the project (lane) pages apart and start over for
+intuitive control and observation; progressive disclosure for
+secondary options; the page must feel usable before it is used —
+legibility and obvious next actions over feature density.
+Backend, WS protocol, and data model are **not** in scope:
+dashboard-only redesign, no method/shape changes.
+
+**Hard constraints (carried):** toy-only validation; `OutputPanel`
+streaming/pin/subscription behavior preserved (`…` `.8` risk
+table); live rigs ported behavior-level, never deleted to silence
+red (§1.5 of `.7`); prompt template variables stay `{{task.*}}`.
+
+---
+
+## 1. Gap analysis — current lane page vs the ideal
+
+Audit 2026-12-15 (`pages/lane/*`, `components/Shell.tsx`).
+
+**Branding/decoration.** Sidebar wordmark "lanes / SOFTWARE
+FACTORY" (`Shell.tsx:40`, `.brand` in `styles.css`); unicode
+glyphs as icons everywhere (⌂ ≋ ⬢ in nav; ⏻ ⚙ ▸ ⎇ ⏱ ✓ in lane
+surfaces). Glyphs must be learned; none carry text alternatives
+in place. → R0 removes wordmark + nav glyphs; R1–R4 remove lane
+glyphs in favor of words.
+
+**Header legibility (`ProjectPage.tsx:185-236`).** Five competing
+signals at equal weight: state Badge, branch badge, clean/dirty
+Badge, tests Badge, `ctx` gauge as tiny muted text. No hierarchy
+answers "what is happening?" Controls are three state-dependent
+buttons (Start / Lane ⏻ toggle / Resume-or-Pause) whose
+distinctions live only in `title` attributes. Blocked and
+slot-wait states — the moments needing attention — render as
+muted small paragraphs; the system-paused banner is a separate
+panel below the header. → R1: one plain-language status sentence
+(state + remedy), quiet fact row, outcome-labeled controls.
+
+**Transcript (`Transcript.tsx`).** Turn cards show "▸ You:" plus
+one pipe-joined summary Badge (status ⏱ ⎇ tests model agent
+dispatch) — a single unreadable line. Only the viewed turn
+expands (load-bearing for streaming), but the expand affordance
+is a whole-row button with no visual affordance. Jump-to-turn
+select appears unexplained past 5 turns. → R2: human turn labels,
+labeled fact rows, visible chevron.
+
+**Prompt line (`PromptLine.tsx`, 391 lines).** Starters, quick
+prompts, job select, textarea, dispatch segmented control, Send,
+gauge, warnings, and three mini-disclosures all at one visual
+weight. Continue/Fresh/Fork explanations live only in `title`
+attributes; quick prompts (run-now) look identical to plan
+starters (queue); `{{task.plan}}` jargon in placeholder. →
+R3: visible one-line dispatch descriptions, one Options
+disclosure with active-state summary, visually grouped starters.
+
+**Disclosures (stacked x4, inconsistent).** Checks wraps two
+nested `<details>` (Commits + Verification each render their own
+— details-in-details). "Tab details" is jargon and duplicates
+header facts (branch/clean/tests/model) a third time. Workflow
+settings summary carries a ⚙ glyph; the destructive Unregister
+action hides inside it. Finding anything is a hunt. → R4: one
+Details disclosure (Checks flat · Session · Project · Run
+settings), Unregister relocated to Project end, live facts in
+every summary.
+
+**Control safety legibility.** Lane on/off toggles instantly
+with no confirm and no consequence text in place; Start on a
+finished lane silently un-finishes it; Pause/Stop merged (right
+call) but labeled only "Pause". Nothing previews "what happens
+if I click" except hover titles. → R1/R3 put the consequence in
+the visible label/sentence wherever the state already computes
+it; no new confirm dialogs (armed pattern stays where it exists:
+Load-built-in, Unregister, bulk-remove).
+
+## 2. Design target
+
+1. **One status sentence.** The header's first job: plain
+   language state + what's needed from the operator ("Paused —
+   queued work will not run", "Blocked — resolve below",
+   "Running turn 3: TODO.md"). Facts (branch, dirty, tests,
+   ctx%) demote to a quiet row.
+2. **Outcome-labeled controls.** Max two visible lane controls:
+   the state-appropriate primary (Start/Resume/Pause) and a
+   plainly labeled Lane on/off switch. Consequences in text.
+3. **One attention stack.** Blocked / system-paused / slot-wait /
+   failed-run / last-error render in one place under the header,
+   each with its remedy inline. (Interventions already do this;
+   extend, don't duplicate.)
+4. **Words, not glyphs.** No unicode icon decoration; status is
+   text. Dots in the sidebar stay (state encoding, has legend).
+5. **Progressive disclosure, unified.** One Details disclosure;
+   summaries carry live facts so closed ≠ uninformed. Secondary
+   actions (adopt-by-id, engine choices) stay inside; primary
+   paths never require opening anything.
+6. **Prompt line hierarchy.** Textarea + Send primary; dispatch
+   choices self-describing in place; starters quiet; all options
+   behind one disclosure whose summary names active choices.
+
+## 3. Slices
+
+- **R0 — Branding removal.** Sidebar wordmark + nav glyphs
+  deleted (`Shell.tsx`, `styles.css` `.brand`). No behavior
+  change; rigs unaffected (hash routes, role queries).
+- **R1 — Header/status.** Status sentence + fact row + control
+  cluster per §2.1–2.3 (`ProjectPage.tsx` header only; state
+  logic/vars unchanged, Pause-guard semantics preserved).
+  `laneoff` rig ported to plain "Lane off/on" labels.
+- **R2 — Transcript cards.** Human labels, labeled facts,
+  chevron affordance (`Transcript.tsx`). `OutputPanel` untouched.
+- **R3 — PromptLine hierarchy.** Visible dispatch descriptions,
+  single Options disclosure w/ summary, starter grouping
+  (`PromptLine.tsx`). Draft persistence/`{{task.plan}}` warning
+  behavior preserved (rig-asserted).
+- **R4 — Disclosures consolidated.** One Details disclosure:
+  Checks flat, Session, Project (ex-Tab details; Unregister
+  moves to its end), Run settings (ex-Workflow). `panels.tsx`,
+  `Settings.tsx`, `ProjectPage.tsx` assembly.
+- **R5 — CSS cleanup + README.** Dead lane classes removed;
+  README lane/dashboard wording follows shipped behavior only.
+
+Each slice: typecheck + build + affected rigs + G0 once, commit
+per slice with numbers (protocol `.7` §1).
+
+## 4. Progress log
+
+- 2026-12-15: Plan drafted from audit (operator: remove
+  branding, total lane redesign, progressive disclosure,
+  "feel like I could use it before I feel comfortable doing
+  so"). Chosen: plan + R0/R1 this session, R2–R5 after.
+  Backend untouched by design; `OutputPanel` streaming
+  behavior is load-bearing and stays.
+- 2026-12-15: **R0+R1 landed** (one commit; `styles.css` carries
+  hunks for both). R0: sidebar wordmark deleted, nav glyphs
+  stripped to plain labels, `.brand` CSS removed, document
+  title "lanes · Software Factory" → "lanes". R1: lane header
+  rebuilt — five equal-weight badges replaced by one
+  plain-language status sentence (priority: lane off > blocked
+  > system paused > lane paused > running-turn label > slot
+  wait > error detail > finished > queued count > ready) +
+  quiet facts row (branch · dirty/clean · tests · ctx gauge);
+  controls outcome-labeled in words (Start / Lane: On|Off /
+  Resume / Pause, glyphs dropped, conditional-state logic and
+  the load-bearing Pause guard unchanged); blocked/slot notes
+  folded into the sentence (remedy-first wording kept where the
+  prior text had it). System-paused banner + failed-run alert
+  + interventions unchanged in place below. `verify-laneoff`
+  ported to plain labels (7/7). Verified: tsc ×2 clean,
+  dashboard build clean, `factory:live` 81/81 exit 0, suite
+  167, toy 18, pilot 22. README lane/dashboard wording updated
+  to the status-sentence framing. **Next: R2** transcript cards.
