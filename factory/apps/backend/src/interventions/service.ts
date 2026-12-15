@@ -1,5 +1,5 @@
 import { and, desc, eq } from 'drizzle-orm';
-import type { InterventionStatus, Project, Task } from '@factory/shared';
+import type { InterventionDecision, InterventionStatus, Project, Task } from '@factory/shared';
 import { db } from '../db/client';
 import * as t from '../db/schema';
 import { boundedLimit, loadExecution, loadProject, loadTask, resetProjectToIdle } from '../db/queries';
@@ -71,7 +71,7 @@ function approveCommit(project: Project, task: Task, interventionId: string) {
 
 export function resolveIntervention(
   id: string,
-  status: 'resolved' | 'dismissed',
+  status: InterventionDecision,
   resolution?: string,
 ) {
   const intervention = db.select().from(t.interventions).where(eq(t.interventions.id, id)).get();

@@ -1,4 +1,4 @@
-import type { Intervention } from '@factory/shared';
+import type { Intervention, InterventionDecision } from '@factory/shared';
 import { useAction, useArmed } from '../hooks';
 import { call } from '../realtime';
 import { useFactoryStore } from '../store';
@@ -30,7 +30,7 @@ export function Interventions({
   const snapshot = useFactoryStore((state) => state.snapshot);
   const { isArmed, arm, disarm } = useArmed();
   if (items.length === 0) return null;
-  const resolve = (id: string, status: 'resolved' | 'dismissed') => {
+  const resolve = (id: string, status: InterventionDecision) => {
     disarm();
     void action.run(() => call('intervention.resolve', { id, status }));
   };

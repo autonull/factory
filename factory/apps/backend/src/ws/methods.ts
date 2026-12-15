@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { INTERVENTION_DECISIONS } from '@factory/shared';
 import { AppError } from '../errors';
 import { eventLog } from '../events/log';
 import { queryEvents } from '../events/query';
@@ -64,7 +65,7 @@ const reorderSchema = z.object({
 
 const resolveSchema = z.object({
   id: z.string().min(1),
-  status: z.enum(['resolved', 'dismissed']).default('resolved'),
+  status: z.enum(INTERVENTION_DECISIONS).default('resolved'),
   resolution: z.string().optional(),
 });
 

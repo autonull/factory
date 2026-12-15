@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ACTIVE_TASK_STATUSES, type Execution, type QuickPrompt } from '@factory/shared';
+import { ACTIVE_EXEC_STATUSES, ACTIVE_TASK_STATUSES, type Execution, type QuickPrompt } from '@factory/shared';
 import { useAction, useRequest } from '../../hooks';
 import { call } from '../../realtime';
 import { useFactoryStore } from '../../store';
-import { Badge, ErrorNote, errorMessage, statusTone, taskLabel } from '../../lib';
+import { Badge, ErrorNote, errorMessage, modelForExecution, statusTone, taskLabel } from '../../lib';
 import { hasCapacityWait } from '../../capacity';
 import { Interventions } from '../../components/Interventions';
 import { Settings } from '../Settings';
@@ -98,9 +98,7 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
       // normalize through `new Date` (crashes the lane on the 2nd run).
       .sort((a, b) => (new Date(b.startedAt ?? 0).getTime() || 0) - (new Date(a.startedAt ?? 0).getTime() || 0));
   }, [history.data, snapshotExecutions]);
-  const runningExecution = executions.find((execution) => (
-    execution.status === 'running' || execution.status === 'starting'
-  ));
+  const runningExecution = executions.find((execution) => ACTIVE_EXEC_STATUSES.includes(execution.status));
   const waitingForSlot = project?.state === 'preparing'
     && !runningExecution
     && snapshot !== undefined
@@ -165,9 +163,7 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
   const done = tasks.filter((task) => task.status === 'completed').length;
   const currentTask = tasks.find((task) => task.id === project.currentTaskId);
   const selectedTask = tasks.find((task) => task.id === selectedExecution?.taskId);
-  const currentModel = snapshot.models.find(
-    (model) => model.id === selectedExecution?.modelId,
-  );
+  const currentModel = modelForExecution(snapshot.models, selectedExecution);
   const projectInterventions = snapshot.interventions.filter(
     (intervention) => intervention.projectId === projectId,
   );
@@ -254,7 +250,7 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
   const lanePanels: Record<LanePanelId, ReactNode> = {
     terminal: (
       <OutputPanel
-        running={selectedExecution?.status === 'running' || selectedExecution?.status === 'starting'}
+        running={selectedExecution ? ACTIVE_EXEC_STATUSES.includes(selectedExecution.status) : false}
         startedAt={selectedExecution?.startedAt}
         durationMs={selectedExecution?.durationMs}
         executionId={selectedExecution?.id}

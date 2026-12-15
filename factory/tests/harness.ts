@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { eq } from 'drizzle-orm';
+import { ACTIVE_EXEC_STATUSES } from '@factory/shared';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -129,7 +130,7 @@ export async function driveToState(
         .where(eq(t.executions.id, project.currentExecutionId))
         .get()
       : null;
-    return execution && !['starting', 'running'].includes(execution.status)
+    return execution && !ACTIVE_EXEC_STATUSES.includes(execution.status)
       ? execution
       : null;
   }, 20_000);

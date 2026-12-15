@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { Task } from '@factory/shared';
+import type { Execution, Model, Task } from '@factory/shared';
 
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -15,6 +15,10 @@ export function formatTime(value: Date | string | number | null | undefined) {
 export function formatDurationMs(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000));
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
+
+export function modelForExecution(models: Model[], execution: Execution | null | undefined) {
+  return models.find((model) => model.id === execution?.modelId);
 }
 
 export function statusTone(value: string) {

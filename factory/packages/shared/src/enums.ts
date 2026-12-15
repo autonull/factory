@@ -31,11 +31,25 @@ export type VerificationStatus = (typeof VERIFICATION_STATUS)[number];
 export const INTERVENTION_STATUS = ['open', 'resolved', 'dismissed'] as const;
 export type InterventionStatus = (typeof INTERVENTION_STATUS)[number];
 
+export const INTERVENTION_DECISIONS = ['resolved', 'dismissed'] as const;
+export type InterventionDecision = (typeof INTERVENTION_DECISIONS)[number];
+
 export const VERIFICATION_TRIGGERS = ['initial', 'gate', 'manual'] as const;
 export type VerificationTrigger = (typeof VERIFICATION_TRIGGERS)[number];
 
 export const PROVIDER_TYPES = ['api', 'local', 'openrouter', 'custom'] as const;
 export type ProviderType = (typeof PROVIDER_TYPES)[number];
+
+export const REVIEW_POLICIES = ['disabled', 'always'] as const;
+export type ReviewPolicy = (typeof REVIEW_POLICIES)[number];
+
+export const VERIFICATION_POLICIES = ['required', 'advisory', 'none'] as const;
+export type VerificationPolicy = (typeof VERIFICATION_POLICIES)[number];
+
+export const GIT_POLICIES = ['opencode_managed', 'factory_managed', 'human_approval'] as const;
+export type GitPolicy = (typeof GIT_POLICIES)[number];
+
+export const ACTIVE_EXEC_STATUSES: readonly ExecStatus[] = ['starting', 'running'];
 
 /** Task statuses with an execution in flight (not pending/terminal). */
 export const ACTIVE_TASK_STATUSES: readonly TaskStatus[] = ['active', 'checking', 'reviewing', 'verifying'];

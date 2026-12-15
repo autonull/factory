@@ -32,12 +32,13 @@ export function associateCommits(
   const head = headSha(project.repoPath);
   let shas: string[] = [];
 
+  const since = (execution?.startedAt ?? new Date()).toISOString();
   if (base && head && base !== head) {
     shas = isAncestor(project.repoPath, base, head)
       ? revList(project.repoPath, base, head)
-      : logSince(project.repoPath, (execution?.startedAt ?? new Date()).toISOString());
+      : logSince(project.repoPath, since);
   } else if (!base) {
-    shas = logSince(project.repoPath, (execution?.startedAt ?? new Date()).toISOString());
+    shas = logSince(project.repoPath, since);
   }
 
   const dirty = statusPorcelain(project.repoPath) !== '';

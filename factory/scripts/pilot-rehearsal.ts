@@ -24,6 +24,10 @@ const git = gitIn;
 const PILOT_REPO = { branch: 'pilot', email: 'pilot@factory.test', user: 'Factory Pilot', message: 'pilot: initial' };
 const makeRepo = (name: string, files: Record<string, string>) =>
   scratchRepo(scratch, name, files, PILOT_REPO);
+const pilotConfig = (modelPreferences: string[]) => ({
+  verificationPolicy: 'none', gitPolicy: 'opencode_managed', reviewPolicy: 'disabled',
+  modelPreferences, maxContinuations: 3,
+});
 function commitsSince(repo: string): string[] {
   return git(repo, ['log', '--format=%s']).split('\n').filter((line) => line && line !== 'pilot: initial');
 }
@@ -136,10 +140,7 @@ try {
     const repo = makeRepo('failover', { 'TODO.md': '# Plan\n- [ ] failover slice\n' });
     const project = await call('project.register', {
       repoPath: repo,
-      config: {
-        verificationPolicy: 'none', gitPolicy: 'opencode_managed', reviewPolicy: 'disabled',
-        modelPreferences: ['pilotfail/fail503', 'pilot/toy'], maxContinuations: 3,
-      },
+      config: pilotConfig(['pilotfail/fail503', 'pilot/toy']),
     });
     const task = await call('task.create', { projectId: project.id, path: 'TODO.md' });
     await call('project.start', { id: project.id });
@@ -168,10 +169,7 @@ try {
     });
     const project = await call('project.register', {
       repoPath: repo,
-      config: {
-        verificationPolicy: 'none', gitPolicy: 'opencode_managed', reviewPolicy: 'disabled',
-        modelPreferences: ['pilot/toy'], maxContinuations: 3,
-      },
+      config: pilotConfig(['pilot/toy']),
     });
     const taskA = await call('task.create', { projectId: project.id, path: 'TODO-a.md' });
 
@@ -232,10 +230,7 @@ try {
     const repo = makeRepo('slow', { 'TODO.md': '# Plan\n- [ ] slow slice\n' });
     const project = await call('project.register', {
       repoPath: repo,
-      config: {
-        verificationPolicy: 'none', gitPolicy: 'opencode_managed', reviewPolicy: 'disabled',
-        modelPreferences: ['pilot/slow'], maxContinuations: 3,
-      },
+      config: pilotConfig(['pilot/slow']),
     });
     const task = await call('task.create', { projectId: project.id, path: 'TODO.md' });
     await call('project.start', { id: project.id });
@@ -271,10 +266,7 @@ try {
     const repo = makeRepo('restart', { 'TODO.md': '# Plan\n- [ ] restart slice\n' });
     const project = await call('project.register', {
       repoPath: repo,
-      config: {
-        verificationPolicy: 'none', gitPolicy: 'opencode_managed', reviewPolicy: 'disabled',
-        modelPreferences: ['pilot/slow'], maxContinuations: 3,
-      },
+      config: pilotConfig(['pilot/slow']),
     });
     const task = await call('task.create', { projectId: project.id, path: 'TODO.md' });
     await call('project.start', { id: project.id });

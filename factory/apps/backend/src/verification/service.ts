@@ -1,7 +1,7 @@
 import { and, desc, eq, gte, inArray } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import type {
-  Project, Suite, VerificationRun, VerificationStatus, VerificationSummary,
+  Project, Suite, VerificationRun, VerificationStatus, VerificationSummary, VerificationTrigger,
 } from '@factory/shared';
 import { db } from '../db/client';
 import * as t from '../db/schema';
@@ -113,7 +113,7 @@ function setCurrentVerificationRun(projectId: string, runId: string) {
 
 export function beginVerification(
   projectId: string,
-  trigger: 'initial' | 'gate' | 'manual' = 'gate',
+  trigger: VerificationTrigger = 'gate',
   force = false,
 ): BeginVerificationResult {
   const project = requireProject(projectId);

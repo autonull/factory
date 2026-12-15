@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { ACTIVE_TASK_STATUSES, type Project } from '@factory/shared';
+import { ACTIVE_EXEC_STATUSES, ACTIVE_TASK_STATUSES, type Project } from '@factory/shared';
 import { db } from '../db/client';
 import { requireProject } from '../db/queries';
 import * as t from '../db/schema';
@@ -116,7 +116,7 @@ export async function stopProjectExecution(id: string, reason = 'human stop') {
 
 export async function stopExecution(id: string, reason: string) {
   const execution = getExecution(id);
-  if (['starting', 'running'].includes(execution.status)) {
+  if (ACTIVE_EXEC_STATUSES.includes(execution.status)) {
     await executions.stop(execution.id, reason);
   }
   return getExecution(execution.id);

@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import type { BackupInfo, Snapshot } from '@factory/shared';
+import { ACTIVE_EXEC_STATUSES, type BackupInfo, type Snapshot } from '@factory/shared';
 import { useAction, useNow, useRequest } from '../hooks';
 import { call } from '../realtime';
-import { Badge, ErrorNote, formatTime, reasonLabel, stateDot, taskLabel } from '../lib';
+import { Badge, ErrorNote, formatTime, modelForExecution, reasonLabel, stateDot, taskLabel } from '../lib';
 import { hasCapacityWait } from '../capacity';
 import { Interventions } from '../components/Interventions';
 
@@ -19,9 +19,7 @@ function elapsedLabel(startedAt: Date | string | null, now: number): string | nu
 function Stats({ snapshot }: { snapshot: Snapshot }) {
   const tasks = Object.values(snapshot.tasksByProject).flat();
   const pending = tasks.filter((task) => task.status === 'pending').length;
-  const active = snapshot.executions.filter((execution) => (
-    ['starting', 'running'].includes(execution.status)
-  )).length;
+  const active = snapshot.executions.filter((execution) => ACTIVE_EXEC_STATUSES.includes(execution.status)).length;
 
   return (
     <div className="stats">
@@ -57,15 +55,13 @@ function ProjectRows({ snapshot, now }: { snapshot: Snapshot; now: number }) {
         const currentExecution = snapshot.executions.find(
           (execution) => execution.id === project.currentExecutionId,
         );
-        const currentModel = snapshot.models.find(
-          (model) => model.id === currentExecution?.modelId,
-        );
+        const currentModel = modelForExecution(snapshot.models, currentExecution);
         const nextTask = tasks
           .filter((task) => task.status === 'pending')
           .toSorted((a, b) => a.queuePosition - b.queuePosition)[0];
         const verification = snapshot.latestVerificationByProject[project.id];
         const intervention = snapshot.interventions.find((item) => item.projectId === project.id);
-        const elapsed = currentExecution && ['starting', 'running'].includes(currentExecution.status)
+        const elapsed = currentExecution && ACTIVE_EXEC_STATUSES.includes(currentExecution.status)
           ? elapsedLabel(currentExecution.startedAt, now)
           : null;
         const waitingForSlot = capacityWait && project.state === 'preparing' && !elapsed;

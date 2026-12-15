@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { Snapshot } from '@factory/shared';
+import { ACTIVE_EXEC_STATUSES, type Snapshot } from '@factory/shared';
 import { useAction } from '../hooks';
 import { call } from '../realtime';
 import { useFactoryStore } from '../store';
@@ -20,9 +20,7 @@ export function Shell({
   const error = useFactoryStore((state) => state.error);
   const paused = snapshot?.system.paused;
   const projects = snapshot?.projects.length ?? 0;
-  const active = snapshot?.executions.filter((execution) => (
-    ['starting', 'running'].includes(execution.status)
-  )).length ?? 0;
+  const active = snapshot?.executions.filter((execution) => ACTIVE_EXEC_STATUSES.includes(execution.status)).length ?? 0;
 
   return (
     <div className="layout">

@@ -1,6 +1,7 @@
 import type {
-  Availability, ExecStatus, ExecTemplate, ProjectState, ProviderHealth, ProviderType,
-  TaskKind, TaskStatus, VerificationStatus,
+  Availability, ExecStatus, ExecTemplate, GitPolicy, InterventionStatus, ProjectState,
+  ProviderHealth, ProviderType, ReviewPolicy, TaskKind, TaskStatus,
+  VerificationPolicy, VerificationStatus, VerificationTrigger,
 } from './enums';
 
 export interface ProjectConfig {
@@ -8,13 +9,13 @@ export interface ProjectConfig {
   continuationPrompt?: string;
   reviewPrompt?: string;
   maintenancePrompt?: string;
-  reviewPolicy: 'disabled' | 'always';
+  reviewPolicy: ReviewPolicy;
   maxContinuations: number;
   maxReviews: number;
   maxExecutionFailures: number;
-  verificationPolicy: 'required' | 'advisory' | 'none';
+  verificationPolicy: VerificationPolicy;
   verificationRequiredSuites: string[];
-  gitPolicy: 'opencode_managed' | 'factory_managed' | 'human_approval';
+  gitPolicy: GitPolicy;
   requireCleanWorktree: boolean;
   streamingEnabled: boolean;
   executionTimeoutMs: number;
@@ -184,7 +185,7 @@ export interface VerificationRun {
   id: string;
   projectId: string;
   taskId: string | null;
-  trigger: 'initial' | 'gate' | 'manual';
+  trigger: VerificationTrigger;
   baseSha: string | null;
   inputHash: string;
   status: VerificationStatus;
@@ -233,7 +234,7 @@ export interface Intervention {
   taskId: string | null;
   executionId: string | null;
   reason: string;
-  status: 'open' | 'resolved' | 'dismissed';
+  status: InterventionStatus;
   details: Record<string, unknown> | null;
   resolution: string | null;
   createdAt: Date | null;

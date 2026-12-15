@@ -2,7 +2,9 @@ import { isAbsolute, resolve } from 'node:path';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import { z } from 'zod';
-import { mergeProjectConfig, type ProjectConfig } from '@factory/shared';
+import {
+  GIT_POLICIES, REVIEW_POLICIES, VERIFICATION_POLICIES, mergeProjectConfig, type ProjectConfig,
+} from '@factory/shared';
 import { factoryRoot } from '../config';
 import { db } from '../db/client';
 import { requireProject } from '../db/queries';
@@ -21,16 +23,16 @@ export const projectConfigSchema = z.object({
   continuationPrompt: z.string().optional(),
   reviewPrompt: z.string().optional(),
   maintenancePrompt: z.string().optional(),
-  reviewPolicy: z.enum(['disabled', 'always']).optional(),
+  reviewPolicy: z.enum(REVIEW_POLICIES).optional(),
   // Upper bounds: absurd values (a typo'd extra digit) must fail validation
   // instead of silently disabling caps — a timeout above 2^31ms overflows
   // Node's setTimeout and fires after ~1ms.
   maxContinuations: z.number().int().positive().max(100).optional(),
   maxReviews: z.number().int().nonnegative().max(20).optional(),
   maxExecutionFailures: z.number().int().positive().max(50).optional(),
-  verificationPolicy: z.enum(['required', 'advisory', 'none']).optional(),
+  verificationPolicy: z.enum(VERIFICATION_POLICIES).optional(),
   verificationRequiredSuites: z.array(z.string()).optional(),
-  gitPolicy: z.enum(['opencode_managed', 'factory_managed', 'human_approval']).optional(),
+  gitPolicy: z.enum(GIT_POLICIES).optional(),
   requireCleanWorktree: z.boolean().optional(),
   streamingEnabled: z.boolean().optional(),
   executionTimeoutMs: z.number().int().positive().max(86_400_000).optional(),
