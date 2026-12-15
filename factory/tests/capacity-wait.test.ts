@@ -1,11 +1,10 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import {
-  completionAdapter, createRepo, driveToState, enqueue, gatedAdapter, loadModules, stepProject, testDbPath,
+  completionAdapter, createRepo, driveToState, enqueue, gatedAdapter, loadModules, sleep, stepProject, testDbPath,
 } from './harness';
 
 process.env.DB_PATH = testDbPath();
-const sleep = (ms: number) => new Promise((resolvePromise) => setTimeout(resolvePromise, ms));
 
 type Harness = Awaited<ReturnType<typeof loadModules>>;
 

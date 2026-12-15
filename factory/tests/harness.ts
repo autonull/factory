@@ -15,6 +15,8 @@ export function testDbPath() {
   return join(mkdtempSync(join(tmpdir(), 'factory-db-')), 'factory.db');
 }
 
+export const sleep = (ms: number) => new Promise((resolvePromise) => setTimeout(resolvePromise, ms));
+
 export async function loadModules() {
   const { db } = await import('../apps/backend/src/db/client');
   const schema = await import('../apps/backend/src/db/schema');

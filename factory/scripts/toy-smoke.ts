@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { Execution, Project, Snapshot, Task } from '@factory/shared';
 import {
   connectWsClient, createChecks, ensureDashboardBuilt, factoryRoot as root, freePort,
   gitIn, makeRepo, scratchServerEnv, spawnFactoryServer, toyBinPath, waitForPoll, waitForServer,
@@ -38,7 +39,7 @@ try {
   const { call, close } = await connectWsClient(port, 15_000);
   let polls = 0;
 
-  const project = await call('project.register', {
+  const project = await call<Project>('project.register', {
     repoPath: repo,
     config: {
       verificationPolicy: 'none',
@@ -47,41 +48,35 @@ try {
       maxContinuations: 3,
       agent: 'crunch',
     },
-  }) as { id: string; name: string };
+  });
   check('toy project registered', Boolean(project.id), repo);
 
   await call('task.create', { projectId: project.id, path: 'TODO.md' });
   await call('promptJob.seed', { id: project.id });
-  const jobs = await call('promptJob.list', { projectId: project.id }) as Array<{ id: string; name: string }>;
+  const jobs = await call<Array<{ id: string; name: string }>>('promptJob.list', { projectId: project.id });
   const refactor = jobs.find((job) => job.name === 'Refactor and clean up');
   check('built-in prompt jobs seeded', jobs.length >= 5, `${jobs.length} jobs`);
   if (!refactor) throw new Error('seeded Refactor job missing');
 
   await call('promptJob.run', { id: refactor.id, planPath: 'TODO.md', repeat: 1 });
-  const gitStatus = await call('project.git', { id: project.id }) as { branch: string; dirty: boolean };
+  const gitStatus = await call<{ branch: string; dirty: boolean }>('project.git', { id: project.id });
   check('project.git shows branch and clean tree', gitStatus.branch === 'factory' && !gitStatus.dirty, gitStatus.branch);
 
   await call('system.resume');
   await call('project.start', { id: project.id });
 
   const timeoutMs = Number(process.env.TOY_TIMEOUT_MS ?? '90000');
-  interface SnapshotLike {
-    projects: Array<{ id: string; state: string }>;
-    tasksByProject: Record<string, Array<{ id: string; status: string; kind: string }>>;
-    executions: Array<{ id: string; status: string; taskId?: string | null; error?: string | null; agent?: string | null }>;
-  }
-  let snapshot: SnapshotLike;
+  let snapshot: Snapshot;
   try {
     snapshot = await waitForPoll('toy tasks to complete', async () => {
-      const current = await call('snapshot.get') as SnapshotLike;
+      const current = await call<Snapshot>('snapshot.get');
       const tasks = current.tasksByProject[project.id] ?? [];
       if (polls++ % 10 === 0) {
         console.log('poll:', JSON.stringify({
           state: current.projects.find((p) => p.id === project.id)?.state,
           tasks: tasks.map((t) => `${t.kind}:${t.status}`),
           executions: (current.executions ?? []).map((e) => `${e.status}:${e.error ?? ''}`),
-          interventions: (current as { interventions?: Array<{ reason: string }> }).interventions
-            ?.map((item) => item.reason),
+          interventions: current.interventions.map((item) => item.reason),
         }));
       }
       const done = tasks.length >= 2 && tasks.every((task) => task.status === 'completed');
@@ -89,7 +84,7 @@ try {
       return done && finished ? current : null;
     }, { timeoutMs, intervalMs: 500 });
   } catch { /* timeout: fetch once more so the checks report what finished */ 
-    snapshot = await call('snapshot.get') as SnapshotLike;
+    snapshot = await call<Snapshot>('snapshot.get');
   }
   const tasks = snapshot?.tasksByProject[project.id] ?? [];
   check('TODO task completed', tasks.some((t) => t.kind === 'todo' && t.status === 'completed'));
@@ -110,25 +105,25 @@ try {
 
   // Quick prompt: the lane header "Summarize status" button path —
   // front-of-queue one-off + system.resume + project.start, no manual steps.
-  const builtins = await call('promptJobs.builtins') as Array<{ name: string; prompt: string }>;
+  const builtins = await call<Array<{ name: string; prompt: string }>>('promptJobs.builtins');
   check('built-in templates exposed', builtins.length >= 5
     && builtins.every((template) => template.name && template.prompt.trim()), `${builtins.length} templates`);
-  const quickList = await call('prompt.quickList') as Array<{
+  const quickList = await call<Array<{
     name: string; prompt: string; requireCommit: boolean; agent?: string;
-  }>;
+  }>>('prompt.quickList');
   const summarize = quickList.find((entry) => entry.name === 'Summarize status');
   check('Summarize status quick prompt exposed', Boolean(summarize?.prompt)
     && summarize?.requireCommit === false);
   if (summarize) {
     const headBefore = git(['rev-parse', 'HEAD']);
-    const created = await call('task.createPrompt', {
+    const created = await call<Task[]>('task.createPrompt', {
       projectId: project.id,
       prompt: summarize.prompt,
       name: summarize.name,
       requireCommit: summarize.requireCommit,
       ...(summarize.agent ? { agent: summarize.agent } : {}),
       front: true,
-    }) as Array<{ id: string }>;
+    });
     await call('system.resume');
     await call('project.start', { id: project.id });
 
@@ -136,7 +131,7 @@ try {
     let quickExecutionId: string | undefined;
     try {
       await waitForPoll('quick prompt to complete', async () => {
-        const current = await call('snapshot.get') as SnapshotLike;
+        const current = await call<Snapshot>('snapshot.get');
         quickTask = (current.tasksByProject[project.id] ?? []).find((task) => task.id === created[0]?.id);
         quickExecutionId = current.executions.find((e) => e.taskId === created[0]?.id)?.id;
         return quickTask?.status === 'completed' ? quickTask : null;
@@ -145,10 +140,10 @@ try {
     check('quick prompt task completed', quickTask?.status === 'completed', quickTask?.status);
     let output = '';
     if (quickExecutionId) {
-      output = ((await call('execution.output', { id: quickExecutionId })) as { output: string }).output;
+      output = (await call<{ output: string }>('execution.output', { id: quickExecutionId })).output;
     }
     if (quickExecutionId) {
-      const quickExecution = await call('execution.get', { id: quickExecutionId }) as { agent?: string | null };
+      const quickExecution = await call<Execution>('execution.get', { id: quickExecutionId });
       check('quick prompt ran as the plan agent', quickExecution.agent === 'plan', quickExecution.agent ?? 'none');
     }
     check('quick output summarizes branch and TODO files',

@@ -1,11 +1,10 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import {
-  createRepo, enqueue, gatedAdapter, loadModules, stepProject, testDbPath,
+  createRepo, enqueue, gatedAdapter, loadModules, sleep, stepProject, testDbPath,
 } from './harness';
 
 process.env.DB_PATH = testDbPath();
-const sleep = (ms: number) => new Promise((resolvePromise) => setTimeout(resolvePromise, ms));
 
 describe('per-project parallelism', () => {
   it('runs lanes in parallel, one execution per lane, honours the master switch', async () => {

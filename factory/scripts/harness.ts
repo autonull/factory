@@ -10,11 +10,11 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
 
-export { pidAlive } from '../apps/backend/src/system/process';
+import { killProcessGroup, pidAlive } from '../apps/backend/src/system/process';
+
+export { killProcessGroup, pidAlive };
 
 export const factoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-
-export type AnyRec = Record<string, any>;
 
 export const sleep = (ms: number) => new Promise((resolvePromise) => setTimeout(resolvePromise, ms));
 
@@ -150,13 +150,7 @@ export function spawnFactoryServer(
   let text = '';
   proc.stdout?.on('data', (chunk) => { text += chunk; });
   proc.stderr?.on('data', (chunk) => { text += chunk; });
-  const signalGroup = (signal: NodeJS.Signals) => {
-    try {
-      process.kill(-proc.pid!, signal);
-    } catch {
-      proc.kill(signal);
-    }
-  };
+  const signalGroup = (signal: NodeJS.Signals) => killProcessGroup(proc, signal);
   return {
     proc,
     log: () => text,
@@ -207,8 +201,17 @@ export async function waitForServer(
 
 export interface WsClient {
   socket: WebSocket;
-  call: (method: string, params?: AnyRec) => Promise<any>;
+  call: <T>(method: string, params?: Record<string, unknown>) => Promise<T>;
   close: () => void;
+}
+
+interface WsResponse {
+  kind?: string;
+  id?: string;
+  ok?: boolean;
+  result?: unknown;
+  error?: { message?: string };
+  ts?: number;
 }
 
 export async function connectWsClient(port: number, timeoutMs = 20_000): Promise<WsClient> {
@@ -217,10 +220,10 @@ export async function connectWsClient(port: number, timeoutMs = 20_000): Promise
     socket.once('open', ready);
     socket.once('error', reject);
   });
-  const responses = new Map<string, AnyRec>();
+  const responses = new Map<string, WsResponse>();
   const waiters = new Map<string, (value: never) => void>();
   socket.on('message', (raw) => {
-    const message = JSON.parse(raw.toString()) as AnyRec;
+    const message = JSON.parse(raw.toString()) as WsResponse;
     if (message.kind === 'ping') {
       socket.send(JSON.stringify({ kind: 'pong', ts: message.ts }));
       return;
@@ -232,7 +235,7 @@ export async function connectWsClient(port: number, timeoutMs = 20_000): Promise
     }
   });
   let sequence = 0;
-  const call = async (method: string, params: AnyRec = {}) => {
+  const call = async <T>(method: string, params: Record<string, unknown> = {}): Promise<T> => {
     const id = `r${sequence += 1}`;
     const existing = responses.get(id);
     const pending = existing
@@ -244,9 +247,9 @@ export async function connectWsClient(port: number, timeoutMs = 20_000): Promise
       new Promise<never>((_, reject) => {
         setTimeout(() => reject(new Error(`${method}: no response within ${timeoutMs / 1000}s`)), timeoutMs).unref();
       }),
-    ]) as AnyRec;
+    ]) as WsResponse;
     if (!response.ok) throw new Error(`${method}: ${response.error?.message ?? 'failed'}`);
-    return response.result;
+    return response.result as T;
   };
   socket.send(JSON.stringify({ kind: 'hello', lastSeq: 0 }));
   await sleep(300);
