@@ -15,7 +15,7 @@ const createSchema = z.object({
   name: z.string().min(1).max(500),
   description: z.string().optional(),
   prompt: z.string().min(1).max(100_000),
-  schedule: z.string().default('on_idle'),
+  schedule: z.enum(['on_idle', 'manual']).default('on_idle'),
   cooldownMinutes: z.number().int().positive().max(525_600).default(1440),
   maxExecutions: z.number().int().positive().nullable().optional(),
   enabled: z.boolean().default(true),

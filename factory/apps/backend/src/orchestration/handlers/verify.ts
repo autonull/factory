@@ -8,7 +8,7 @@ import { loadExecution, loadTask } from '../../db/queries';
 import { eventLog } from '../../events/log';
 import { selector } from '../../models/selector';
 import { markReviewOutcome, readVerdict } from '../../review/service';
-import { beginVerification, getVerification, requiredSatisfied } from '../../verification/service';
+import { beginVerification, getVerification, missingRequiredSuites, requiredSatisfied } from '../../verification/service';
 import { transition } from '../transitions';
 import * as t from '../../db/schema';
 import { blockTask, clearCurrent, clearCurrentExecution, createIntervention, setTaskStatus } from './shared';
@@ -53,10 +53,7 @@ async function verificationFailure(
 
   setTaskStatus(task.id, 'blocked');
   const reason = run.status === 'error' ? 'verification_unavailable' : 'verification_failed';
-  const missingSuites = project.config.verificationRequiredSuites.filter((name) => {
-    const suite = (run.summary?.suites ?? []).find((candidate) => candidate.name === name);
-    return !suite || suite.status === 'failed' || suite.status === 'error';
-  });
+  const missingSuites = missingRequiredSuites(project, run);
   await createIntervention(project, {
     reason,
     taskId: task.id,

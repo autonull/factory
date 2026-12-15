@@ -242,18 +242,26 @@ export function beginVerification(
   return { run: row, reused: false, suites };
 }
 
+/**
+ * Required suites with no passing result in `run`. A suite whose stored
+ * status is absent derives it from its failure count (as finish() does),
+ * so a failed-but-unstamped suite never counts as passing.
+ */
+export function missingRequiredSuites(project: Project, run: VerificationRun): string[] {
+  const suites = run.summary?.suites ?? [];
+  return project.config.verificationRequiredSuites.filter((name) => {
+    const suite = suites.find((candidate) => candidate.name === name);
+    if (!suite) return true;
+    const status = suite.status ?? (suite.failed > 0 ? 'failed' : 'passed');
+    return status === 'failed' || status === 'error';
+  });
+}
+
 export function requiredSatisfied(project: Project, run: VerificationRun | null): boolean {
   if (!run) return false;
   if (run.status === 'error' || run.status === 'failed' || run.status === 'partial') return false;
   if (run.status !== 'passed' && run.status !== 'skipped') return false;
-
-  const required = project.config.verificationRequiredSuites;
-  const suites = run.summary?.suites ?? [];
-  if (required.length === 0) return true;
-  return required.every((name) => {
-    const suite = suites.find((candidate) => candidate.name === name);
-    return !!suite && suite.status !== 'failed' && suite.status !== 'error';
-  });
+  return missingRequiredSuites(project, run).length === 0;
 }
 
 export function listVerification(projectId?: string) {

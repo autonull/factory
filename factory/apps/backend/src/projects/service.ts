@@ -1,5 +1,5 @@
 import { isAbsolute, resolve } from 'node:path';
-import { asc, desc, eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import { z } from 'zod';
 import {
@@ -15,7 +15,6 @@ import {
 } from '../git/ops';
 import { seedPromptJobs } from '../maintenance/service';
 import { parse } from '../validation';
-import { runVerification as runVerificationNow } from '../verification/service';
 import { inspectProject } from './inspect';
 
 export const projectConfigSchema = z.object({
@@ -64,9 +63,6 @@ export function listProjects() {
   return db.select().from(t.projects).all();
 }
 
-export function getProject(id: string) {
-  return requireProject(id);
-}
 
 const TOMBSTONE_KEY = 'unregisteredRepos';
 
@@ -129,7 +125,7 @@ export function registerProject(value: unknown) {
     // Built-in prompt jobs seed from backend config at registration
     // (there is no prompt-editor screen; see TODO.factory.6).
     seedPromptJobs(id);
-    return getProject(id);
+    return requireProject(id);
   }
 
   db.update(t.projects).set({
@@ -141,12 +137,12 @@ export function registerProject(value: unknown) {
     meta: { ...existing.meta, detected },
     updatedAt: new Date(),
   }).where(eq(t.projects.id, existing.id)).run();
-  return getProject(existing.id);
+  return requireProject(existing.id);
 }
 
 export function updateProject(id: string, value: unknown) {
   const input = parse(patchProjectSchema, value);
-  const project = getProject(id);
+  const project = requireProject(id);
   // A typo'd required-suite name can never match a run summary, so every
   // task would block at the gate forever. Reject unknown names up front
   // (when detection data exists to judge by).
@@ -175,11 +171,11 @@ export function updateProject(id: string, value: unknown) {
     ...(config ? { config } : {}),
     updatedAt: new Date(),
   }).where(eq(t.projects.id, project.id)).run();
-  return getProject(project.id);
+  return requireProject(project.id);
 }
 
 export function deleteProject(id: string) {
-  const project = getProject(id);
+  const project = requireProject(id);
   if (findActiveExecution(id)) throw new AppError(409, 'project has an active execution', 'execution_active');
   db.delete(t.projects).where(eq(t.projects.id, id)).run();
   // Tombstone: portfolio auto-sync must not resurrect an unregistered repo.
@@ -189,7 +185,7 @@ export function deleteProject(id: string) {
 }
 
 export function inspectProjectById(id: string) {
-  const project = getProject(id);
+  const project = requireProject(id);
   const inspected = inspectProject(project.repoPath, project.config);
   const detected = { ...inspected.detected, todoFiles: inspected.todoFiles };
   db.update(t.projects).set({
@@ -208,11 +204,11 @@ export function listProjectTasks(id: string) {
 }
 
 export function projectCommits(id: string) {
-  return recentCommits(getProject(id).repoPath);
+  return recentCommits(requireProject(id).repoPath);
 }
 
 export function projectGitStatus(id: string) {
-  const { repoPath } = getProject(id);
+  const { repoPath } = requireProject(id);
   // UI-facing reads get a short fuse: WS requests are serialized per
   // client, so a 30s git hang would freeze the whole tab. A timeout here
   // throws and surfaces as the panel's error state — honest and brief.
@@ -225,14 +221,4 @@ export function projectGitStatus(id: string) {
   };
 }
 
-export function projectVerification(id: string) {
-  return db.select().from(t.verificationRuns)
-    .where(eq(t.verificationRuns.projectId, id))
-    .orderBy(desc(t.verificationRuns.startedAt))
-    .limit(100)
-    .all();
-}
 
-export function runProjectVerification(id: string, force = false) {
-  return runVerificationNow(id, force);
-}

@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { INTERVENTION_DECISIONS } from '@factory/shared';
+import { INTERVENTION_DECISIONS, INTERVENTION_STATUS } from '@factory/shared';
+import type { InterventionStatus } from '@factory/shared';
 import { AppError } from '../errors';
 import { eventLog } from '../events/log';
 import { queryEvents } from '../events/query';
@@ -7,7 +8,7 @@ import { executions } from '../executions/service';
 import {
   activeExecutions, executionEvents, executionOutput, listExecutions,
 } from '../executions/repository';
-import { requireExecution } from '../db/queries';
+import { requireExecution, requireProject } from '../db/queries';
 import {
   listInterventions, listProjectInterventions, resolveIntervention,
 } from '../interventions/service';
@@ -25,8 +26,8 @@ import {
   pauseProject, resumeProject, setProjectEnabled, startProject, stopExecution, stopProjectExecution,
 } from '../projects/control';
 import {
-  deleteProject, getProject, inspectProjectById, listProjectTasks, listProjects,
-  projectCommits, projectGitStatus, projectVerification, registerProject, runProjectVerification,
+  deleteProject, inspectProjectById, listProjectTasks, listProjects,
+  projectCommits, projectGitStatus, registerProject,
   updateProject,
 } from '../projects/service';
 import { kick } from '../runtime';
@@ -57,6 +58,25 @@ function requiredString(params: unknown, field: string): string {
 function id(params: unknown): string {
   return requiredString(params, 'id');
 }
+/** Optional string field (undefined when absent or not a string). */
+function optString(params: unknown, field: string): string | undefined {
+  const value = record(params)[field];
+  return typeof value === 'string' ? value : undefined;
+}
+function boolParam(params: unknown, field: string): boolean {
+  return record(params)[field] === true;
+}
+function reasonParam(params: unknown, fallback: string): string {
+  return String(record(params).reason ?? fallback);
+}
+/** projectId field, falling back to the `{id}` compat used by older clients. */
+function projectIdParam(params: unknown): string {
+  return optString(params, 'projectId') || id(params);
+}
+const modelReorderSchema = z.object({
+  ids: z.array(z.string().min(1)).min(1).max(5000),
+});
+const listMaintenanceHandler = (params: unknown) => listMaintenance(optString(params, 'projectId') || undefined);
 
 const reorderSchema = z.object({
   projectId: z.string().min(1),
@@ -106,7 +126,7 @@ const methods: Record<string, Handler> = {
   'event.list': (params) => queryEvents(params),
 
   'project.list': () => listProjects(),
-  'project.get': (params) => getProject(id(params)),
+  'project.get': (params) => requireProject(id(params)),
   'project.register': (params) => registerProject(params),
   'project.update': (params) => updateProject(id(params), params),
   'project.delete': (params) => {
@@ -117,20 +137,20 @@ const methods: Record<string, Handler> = {
   'project.tasks': (params) => listProjectTasks(id(params)),
   'project.commits': (params) => projectCommits(id(params)),
   'project.git': (params) => projectGitStatus(id(params)),
-  'project.verification': (params) => projectVerification(id(params)),
-  'project.verification.run': (params) => runProjectVerification(
+  'project.verification': (params) => listVerification(id(params)),
+  'project.verification.run': (params) => runVerification(
     id(params),
-    record(params).force === true,
+    boolParam(params, 'force'),
   ),
   'project.start': (params) => startProject(id(params)),
   'project.pause': (params) => pauseProject(
     id(params),
-    String(record(params).reason ?? 'human pause'),
+    reasonParam(params, 'human pause'),
   ),
   'project.resume': (params) => resumeProject(id(params)),
   'project.stopExecution': (params) => stopProjectExecution(
     id(params),
-    String(record(params).reason ?? 'human stop'),
+    reasonParam(params, 'human stop'),
   ),
   'project.setEnabled': (params) => {
     const enabled = record(params).enabled;
@@ -160,10 +180,10 @@ const methods: Record<string, Handler> = {
 
   'execution.list': (params) => {
     const limit = Number(record(params).limit ?? 100);
-    const projectId = record(params).projectId;
+    const projectId = optString(params, 'projectId');
     return listExecutions(
       Number.isFinite(limit) ? limit : 100,
-      typeof projectId === 'string' && projectId ? projectId : undefined,
+      projectId || undefined,
     );
   },
   'execution.get': (params) => requireExecution(id(params)),
@@ -175,7 +195,7 @@ const methods: Record<string, Handler> = {
   'execution.output': (params) => executionOutput(id(params)),
   'execution.stop': (params) => stopExecution(
     id(params),
-    String(record(params).reason ?? 'human stop'),
+    reasonParam(params, 'human stop'),
   ),
 
   'model.list': () => listCatalog(),
@@ -187,9 +207,7 @@ const methods: Record<string, Handler> = {
     deleteModel(id(params));
     return true;
   },
-  'model.reorder': (params) => reorderModels(
-    Array.isArray(record(params).ids) ? record(params).ids as string[] : [],
-  ),
+  'model.reorder': (params) => reorderModels(parse(modelReorderSchema, params).ids),
   'model.discover': () => discoverModels(),
   'prompt.defaults': () => defaultPrompts(),
   'provider.probe': () => probeProviders(),
@@ -199,56 +217,45 @@ const methods: Record<string, Handler> = {
   'provider.delete': (params) => deleteProvider(id(params)),
 
   'intervention.list': (params) => {
-    const status = record(params).status;
+    const status = optString(params, 'status');
     return listInterventions(
-      status === 'open' || status === 'resolved' || status === 'dismissed'
-        ? status
+      status && (INTERVENTION_STATUS as readonly string[]).includes(status)
+        ? status as InterventionStatus
         : undefined,
     );
   },
   'intervention.project': (params) => listProjectInterventions(
-    String(record(params).projectId ?? ''),
+    requiredString(params, 'projectId'),
   ),
   'intervention.resolve': (params) => {
     const input = parse(resolveSchema, params);
     return resolveIntervention(input.id, input.status ?? 'resolved', input.resolution);
   },
 
-  'maintenance.list': (params) => {
-    const projectId = record(params).projectId;
-    return listMaintenance(typeof projectId === 'string' ? projectId : undefined);
-  },
+  'maintenance.list': listMaintenanceHandler,
   'maintenance.create': (params) => createMaintenance(params),
   'maintenance.update': (params) => updateMaintenance(id(params), params),
   'maintenance.delete': (params) => deleteMaintenance(id(params)),
   'maintenance.run': (params) => runMaintenance(id(params), params),
 
   // Operator-friendly aliases: prompt jobs are maintenance jobs.
-  'promptJob.list': (params) => {
-    const projectId = record(params).projectId;
-    return listMaintenance(typeof projectId === 'string' ? projectId : undefined);
-  },
+  'promptJob.list': listMaintenanceHandler,
   'promptJob.create': (params) => createMaintenance(params),
   'promptJob.update': (params) => updateMaintenance(id(params), params),
   'promptJob.delete': (params) => deleteMaintenance(id(params)),
   'promptJob.run': (params) => runMaintenance(id(params), params),
-  'promptJob.seed': (params) => seedPromptJobs(
-    String(record(params).projectId ?? id(params)),
-  ),
+  'promptJob.seed': (params) => seedPromptJobs(projectIdParam(params)),
   'promptJob.builtins': () => BUILT_IN_PROMPT_JOBS,
   'promptJobs.builtins': () => BUILT_IN_PROMPT_JOBS,
   'prompt.preview': (params) => previewPrompt(params),
   'prompt.quickList': () => QUICK_PROMPTS,
   'quickPrompt.list': () => QUICK_PROMPTS,
 
-  'verification.list': (params) => {
-    const projectId = record(params).projectId;
-    return listVerification(typeof projectId === 'string' ? projectId : undefined);
-  },
+  'verification.list': (params) => listVerification(optString(params, 'projectId') || undefined),
   'verification.get': (params) => getVerification(id(params)),
   'verification.run': (params) => runVerification(
-    String(record(params).projectId ?? id(params)),
-    record(params).force === true,
+    projectIdParam(params),
+    boolParam(params, 'force'),
   ),
 };
 
@@ -258,7 +265,7 @@ const methods: Record<string, Handler> = {
 const READ_ONLY_METHODS = new Set([
   'system.health', 'system.state', 'system.preflight', 'system.backups',
   'snapshot.get', 'event.list',
-  'project.list', 'project.get', 'project.inspect', 'project.tasks',
+  'project.list', 'project.get', 'project.tasks',
   'project.commits', 'project.git', 'project.verification',
   'execution.list', 'execution.get', 'execution.active', 'execution.events',
   'execution.output',

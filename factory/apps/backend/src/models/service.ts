@@ -274,7 +274,7 @@ export function listAgents(): Promise<AgentInfo[]> {
     try {
       const stdout = await captureOpencode(['debug', 'agents'], 'agent discovery', 'agent_discovery_failed', 5_000);
       const parsed: unknown = JSON.parse(stdout);
-      if (!Array.isArray(parsed)) return [];
+      if (!Array.isArray(parsed)) { agentsCache = null; return []; }
       const agents: AgentInfo[] = [];
       for (const entry of parsed) {
         if (!entry || typeof entry !== 'object') continue;
@@ -289,6 +289,8 @@ export function listAgents(): Promise<AgentInfo[]> {
       }
       return agents;
     } catch (error) {
+      // Do not cache failures for the process lifetime: the next call re-probes.
+      agentsCache = null;
       console.error({ err: error }, 'agent discovery failed — agent pickers fall back to free text');
       return [];
     }
