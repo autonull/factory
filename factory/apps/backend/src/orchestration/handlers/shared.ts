@@ -5,7 +5,7 @@ import { transition } from '../transitions';
 import { and, eq, sql } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import { db } from '../../db/client';
-import { loadTask } from '../../db/queries';
+import { loadTask, patchProject, patchTask, type TaskPatch } from '../../db/queries';
 import { eventLog } from '../../events/log';
 import * as t from '../../db/schema';
 
@@ -70,38 +70,37 @@ export async function blockTask(
   return transition(project.id, fromState, 'blocked');
 }
 
-export function setTaskStatus(taskId: string, status: TaskStatus) {
+export function setTaskStatus(taskId: string, status: TaskStatus, patch: TaskPatch = {}) {
   const task = loadTask(taskId);
-  if (!task || task.status === status) return;
-  db.update(t.tasks).set({ status, updatedAt: new Date() }).where(eq(t.tasks.id, taskId)).run();
-  eventLog.append({
-    projectId: task.projectId,
-    type: 'task.state.changed',
-    payload: { taskId, from: task.status, to: status },
-  });
+  if (!task) return;
+  if (task.status === status && Object.keys(patch).length === 0) return;
+  patchTask(taskId, { ...patch, status });
+  if (task.status !== status) {
+    eventLog.append({
+      projectId: task.projectId,
+      type: 'task.state.changed',
+      payload: { taskId, from: task.status, to: status },
+    });
+  }
 }
 
 export function setCurrentTask(projectId: string, taskId: string) {
-  db.update(t.projects).set({ currentTaskId: taskId, updatedAt: new Date() })
-    .where(eq(t.projects.id, projectId)).run();
+  patchProject(projectId, { currentTaskId: taskId });
 }
 
 export function setCurrentExecution(projectId: string, executionId: string) {
-  db.update(t.projects).set({ currentExecutionId: executionId, updatedAt: new Date() })
-    .where(eq(t.projects.id, projectId)).run();
+  patchProject(projectId, { currentExecutionId: executionId });
 }
 
 export function clearCurrent(project: Project) {
-  db.update(t.projects).set({
+  patchProject(project.id, {
     currentTaskId: null,
     currentExecutionId: null,
     currentVerificationRunId: null,
-    updatedAt: new Date(),
-  }).where(eq(t.projects.id, project.id)).run();
+  });
 }
 
 export function clearCurrentExecution(project: Project) {
-  db.update(t.projects).set({ currentExecutionId: null, updatedAt: new Date() })
-    .where(eq(t.projects.id, project.id)).run();
+  patchProject(project.id, { currentExecutionId: null });
 }
 

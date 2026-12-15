@@ -2,15 +2,12 @@ import { TERMINAL_EXEC_STATUSES } from '@factory/shared';
 import type {
   Project, Task, VerificationRun,
 } from '@factory/shared';
-import { eq } from 'drizzle-orm';
-import { db } from '../../db/client';
-import { loadExecution, loadTask, requireVerificationRun } from '../../db/queries';
+import { loadExecution, loadTask, patchProject, requireVerificationRun } from '../../db/queries';
 import { eventLog } from '../../events/log';
 import { selector } from '../../models/selector';
 import { markReviewOutcome, readVerdict } from '../../review/service';
 import { beginVerification, missingRequiredSuites, requiredSatisfied } from '../../verification/service';
 import { transition } from '../transitions';
-import * as t from '../../db/schema';
 import { blockTask, clearCurrent, clearCurrentExecution, createIntervention, setTaskStatus } from './shared';
 
 function needsVerification(project: Project, task: Task): boolean {
@@ -96,12 +93,7 @@ export async function onReviewing(project: Project) {
 
   const reviewCount = task.reviewCount + 1;
   markReviewOutcome(task.id, 'changes_requested', cycle, verdict.feedback);
-  setTaskStatus(task.id, 'pending');
-  db.update(t.tasks).set({
-    reviewCount,
-    currentExecutionId: null,
-    updatedAt: new Date(),
-  }).where(eq(t.tasks.id, task.id)).run();
+  setTaskStatus(task.id, 'pending', { reviewCount, currentExecutionId: null });
 
   if (reviewCount >= project.config.maxReviews) {
     return blockTask(project, task.id, 'review_limit', {}, 'reviewing');
@@ -124,10 +116,7 @@ export async function onVerifying(project: Project) {
     return transition(project.id, 'verifying', 'preparing');
   }
   if (requiredSatisfied(project, run)) {
-    db.update(t.projects)
-      .set({ currentVerificationRunId: null, updatedAt: new Date() })
-      .where(eq(t.projects.id, project.id))
-      .run();
+    patchProject(project.id, { currentVerificationRunId: null });
     return transition(project.id, 'verifying', 'committing');
   }
   return verificationFailure(project, task, run);

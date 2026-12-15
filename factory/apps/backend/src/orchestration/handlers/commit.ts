@@ -59,11 +59,7 @@ export async function onCommitting(project: Project) {
 export async function onAdvancing(project: Project) {
   const task = loadTask(project.currentTaskId);
   if (task) {
-    setTaskStatus(task.id, 'completed');
-    db.update(t.tasks).set({
-      currentExecutionId: null,
-      updatedAt: new Date(),
-    }).where(eq(t.tasks.id, task.id)).run();
+    setTaskStatus(task.id, 'completed', { currentExecutionId: null });
     if (task.maintenanceJobId) {
       db.update(t.maintenanceJobs).set({
         lastRunAt: new Date(),

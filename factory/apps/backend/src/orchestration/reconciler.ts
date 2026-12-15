@@ -1,7 +1,7 @@
 import { and, eq, notInArray } from 'drizzle-orm';
 import { db } from '../db/client';
 import * as t from '../db/schema';
-import { loadProject } from '../db/queries';
+import { loadProject, patchProject } from '../db/queries';
 import { errorMessage } from '../errors';
 import { eventLog } from '../events/log';
 import { registerKick } from '../runtime';
@@ -98,10 +98,7 @@ class Reconciler {
       const previous = this.failures.get(projectId);
       const count = previous?.state === project.state ? previous.count + 1 : 1;
       this.failures.set(projectId, { count, state: project.state });
-      db.update(t.projects)
-        .set({ lastError: message, updatedAt: new Date() })
-        .where(eq(t.projects.id, projectId))
-        .run();
+      patchProject(projectId, { lastError: message });
       eventLog.append({
         projectId,
         type: 'project.error',

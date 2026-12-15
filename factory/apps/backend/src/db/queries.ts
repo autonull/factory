@@ -174,3 +174,26 @@ export function patchTaskMeta(taskId: string, patch: Partial<TaskMeta>) {
     .where(eq(t.tasks.id, taskId))
     .run();
 }
+
+/** Patch a project row by id (stamps updatedAt); `exec` lets callers
+ * fold the write into an existing transaction. */
+export function patchProject(
+  id: string,
+  patch: Partial<typeof t.projects.$inferInsert>,
+  exec: Pick<typeof db, 'update'> = db,
+) {
+  exec.update(t.projects).set({ ...patch, updatedAt: new Date() })
+    .where(eq(t.projects.id, id)).run();
+}
+
+/** Patch a task row by id (stamps updatedAt); see patchProject. */
+export function patchTask(
+  id: string,
+  patch: Partial<typeof t.tasks.$inferInsert>,
+  exec: Pick<typeof db, 'update'> = db,
+) {
+  exec.update(t.tasks).set({ ...patch, updatedAt: new Date() })
+    .where(eq(t.tasks.id, id)).run();
+}
+
+export type TaskPatch = Partial<typeof t.tasks.$inferInsert>;

@@ -1,13 +1,10 @@
 import type {
   Execution, Project,
 } from '@factory/shared';
-import { eq } from 'drizzle-orm';
-import { db } from '../../db/client';
-import { loadExecution, loadTask, patchTaskMeta } from '../../db/queries';
+import { loadExecution, loadTask, patchProject, patchTaskMeta } from '../../db/queries';
 import { executions } from '../../executions/service';
 import { selector } from '../../models/selector';
 import { transition } from '../transitions';
-import * as t from '../../db/schema';
 import { blockTask, clearCurrent, clearCurrentExecution, setTaskStatus } from './shared';
 
 export async function onExecuting(project: Project) {
@@ -22,8 +19,7 @@ export async function onExecuting(project: Project) {
   if (execution.status === 'stopped') {
     selector.releaseForExecution(execution.id);
     if (execution.taskId) {
-      setTaskStatus(execution.taskId, 'pending');
-      db.update(t.tasks).set({ currentExecutionId: null }).where(eq(t.tasks.id, execution.taskId)).run();
+      setTaskStatus(execution.taskId, 'pending', { currentExecutionId: null });
     }
     clearCurrentExecution(project);
     return transition(project.id, 'executing', 'preparing');
@@ -49,20 +45,14 @@ async function executionFailure(project: Project, execution: Execution) {
   }
 
   const failureCount = task.failureCount + 1;
-  setTaskStatus(task.id, 'pending');
-  db.update(t.tasks).set({
-    currentExecutionId: null,
-    failureCount,
-    updatedAt: new Date(),
-  }).where(eq(t.tasks.id, task.id)).run();
+  setTaskStatus(task.id, 'pending', { currentExecutionId: null, failureCount });
   patchTaskMeta(task.id, {
     error: { message: execution.error ?? 'execution failed', at: new Date().toISOString() },
   });
-  db.update(t.projects).set({
+  patchProject(project.id, {
     currentExecutionId: null,
     lastError: execution.error ?? null,
-    updatedAt: new Date(),
-  }).where(eq(t.projects.id, project.id)).run();
+  });
 
   if (failureCount >= project.config.maxExecutionFailures) {
     return blockTask(project, task.id, 'execution_failure_limit', {}, 'executing');

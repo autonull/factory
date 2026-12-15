@@ -1,15 +1,12 @@
 import type {
   Project,
 } from '@factory/shared';
-import { eq } from 'drizzle-orm';
-import { db } from '../../db/client';
-import { loadExecution, loadTask, patchTaskMeta } from '../../db/queries';
+import { loadExecution, loadTask, patchTask, patchTaskMeta } from '../../db/queries';
 import { executions } from '../../executions/service';
 import { selector } from '../../models/selector';
 import { beginReview } from '../../review/service';
 import { detectCompletion } from '../completion';
 import { transition } from '../transitions';
-import * as t from '../../db/schema';
 import { blockTask, clearCurrent, clearCurrentExecution, setCurrentExecution, setTaskStatus } from './shared';
 import { startVerification } from './verify';
 
@@ -24,7 +21,7 @@ export async function onChecking(project: Project) {
   selector.releaseForExecution(execution?.id);
 
   if (task.kind === 'maintenance') {
-    db.update(t.tasks).set({ failureCount: 0, currentExecutionId: null }).where(eq(t.tasks.id, task.id)).run();
+    patchTask(task.id, { failureCount: 0, currentExecutionId: null });
     clearCurrentExecution(project);
     patchTaskMeta(task.id, { lastProgress: 'maintenance execution completed' });
     return startVerification(project, task);
@@ -35,12 +32,7 @@ export async function onChecking(project: Project) {
 
   if (!result.complete) {
     const continuationCount = task.continuationCount + 1;
-    setTaskStatus(task.id, 'pending');
-    db.update(t.tasks).set({
-      currentExecutionId: null,
-      continuationCount,
-      updatedAt: new Date(),
-    }).where(eq(t.tasks.id, task.id)).run();
+    setTaskStatus(task.id, 'pending', { currentExecutionId: null, continuationCount });
     clearCurrentExecution(project);
 
     if (continuationCount >= project.config.maxContinuations) {
@@ -49,7 +41,7 @@ export async function onChecking(project: Project) {
     return transition(project.id, 'checking', 'preparing');
   }
 
-  db.update(t.tasks).set({ failureCount: 0 }).where(eq(t.tasks.id, task.id)).run();
+  patchTask(task.id, { failureCount: 0 });
 
   if (project.config.reviewPolicy === 'always'
       && task.meta.review?.outcome !== 'approved') {
