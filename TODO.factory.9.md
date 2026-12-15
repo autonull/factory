@@ -108,6 +108,12 @@ Load-built-in, Unregister, bulk-remove).
   `laneoff` rig ported to plain "Lane off/on" labels.
 - **R2 — Transcript cards.** Human labels, labeled facts,
   chevron affordance (`Transcript.tsx`). `OutputPanel` untouched.
+  **Done 2026-12-15** — turn cards lead with the operator's
+  prompt (no ▸), status Badge + labeled fact row (Duration /
+  Commits / Tests / Model / Agent / Session / Type) replacing
+  the pipe-joined summary line, visible Show/Hide output
+  affordance. `verify-agents` ported ('· crunch' → 'Agent
+  crunch' fact text). 6/6 + ui-polish 19/19.
 - **R3 — PromptLine hierarchy.** Visible dispatch descriptions,
   single Options disclosure w/ summary, starter grouping
   (`PromptLine.tsx`). Draft persistence/`{{task.plan}}` warning
@@ -149,3 +155,13 @@ per slice with numbers (protocol `.7` §1).
   dashboard build clean, `factory:live` 81/81 exit 0, suite
   167, toy 18, pilot 22. README lane/dashboard wording updated
   to the status-sentence framing. **Next: R2** transcript cards.
+- 2026-12-15: **R2 landed.** `Transcript.tsx` rewritten as cards:
+  prompt-first heads ("You:" + label), status Badge + labeled
+  facts (Duration/Commits/Tests/Model/Agent/Session/Type),
+  explicit Show/Hide output text; flavor badge demoted to a
+  Type fact. Single-expansion + OutputPanel subscription
+  behavior untouched. Caught in verification: fact label/value
+  rendered without a space (`Agentcrunch`) breaking the agents
+  rig text wait — fixed in component (`{' '}`), rig ported to
+  the fact text. tsc ×2 clean, build clean, agents 6/6,
+  ui-polish 19/19. **Next: R3** PromptLine hierarchy.

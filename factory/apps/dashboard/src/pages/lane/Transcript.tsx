@@ -4,10 +4,12 @@ import { OutputPanel } from './OutputPanel';
 import { ExecutionPicker } from './panels';
 
 /**
- * Transcript lane screen (`.8` §3): turns are blocks in one vertical
- * scrollback — prompt line, streamed output (expanded block only),
- * one-line result summary. The execution picker demotes to a
- * jump-to-turn select that appears only past a screenful of turns.
+ * Turn transcript (`.8` §3 scrollback, `.9` R2 cards): one block per
+ * execution — the operator's prompt line, a labeled fact row
+ * (duration/commits/tests/model/agent/session), and streamed
+ * output for the viewed turn only (single-expansion is
+ * load-bearing: only one OutputPanel subscribes at a time). The
+ * jump-to-turn select appears only past a screenful of turns.
  */
 export function Transcript({
   executions,
@@ -60,17 +62,16 @@ export function Transcript({
           const running = ACTIVE_EXEC_STATUSES.includes(execution.status);
           const model = modelForExecution(models, execution);
           const commits = execution.meta.commits ?? turn?.meta.commits;
-          const summary = [
-            execution.status,
-            execution.durationMs != null ? `⏱ ${formatDurationMs(execution.durationMs)}` : undefined,
-            commits?.length ? `⎇ ${commits.length} commit${commits.length === 1 ? '' : 's'}` : undefined,
-            verificationTurnId && execution.turnId === verificationTurnId && verificationStatus
-              ? `tests ${verificationStatus}`
-              : undefined,
-            model?.identifier ?? undefined,
-            execution.agent ?? undefined,
-            execution.meta.dispatch ?? undefined,
-          ].filter(Boolean).join(' · ');
+          const facts: Array<[string, string]> = [];
+          if (execution.durationMs != null) facts.push(['Duration', formatDurationMs(execution.durationMs)]);
+          if (commits?.length) facts.push(['Commits', String(commits.length)]);
+          if (verificationTurnId && execution.turnId === verificationTurnId && verificationStatus) {
+            facts.push(['Tests', verificationStatus]);
+          }
+          if (model?.identifier) facts.push(['Model', model.identifier]);
+          if (execution.agent) facts.push(['Agent', execution.agent]);
+          if (execution.meta.dispatch) facts.push(['Session', execution.meta.dispatch]);
+          if (execution.meta.flavor) facts.push(['Type', execution.meta.flavor]);
           return (
             <section
               key={execution.id}
@@ -81,19 +82,24 @@ export function Transcript({
                 type="button"
                 className="turn-head"
                 aria-expanded={expanded}
-                title={expanded ? 'Viewing this turn' : 'View this turn'}
+                title={expanded ? 'Hide this turn’s output' : 'Show this turn’s output'}
                 onClick={() => onSelect(execution.id)}
               >
                 <span className="turn-prompt">
-                  <span className="muted">▸ You:</span>{' '}
+                  <span className="muted">You:</span>{' '}
                   {turn ? turnLabel(turn) : execution.template}
                 </span>
-                {execution.meta.flavor ? <span className="badge neutral">{execution.meta.flavor}</span> : null}
                 {execution.id === currentId && running ? <span className="badge run">live</span> : null}
                 <span className="muted small">{formatTime(execution.startedAt)}</span>
+                <span className="muted small turn-toggle">{expanded ? 'Hide output' : 'Show output'}</span>
               </button>
-              <div className="turn-summary row">
-                <Badge value={execution.status} label={summary} />
+              <div className="turn-facts">
+                <Badge value={execution.status} />
+                {facts.map(([label, value]) => (
+                  <span className="fact" key={label}>
+                    <span className="fact-k">{label}</span>{' '}{value}
+                  </span>
+                ))}
               </div>
               {expanded ? (
                 <OutputPanel

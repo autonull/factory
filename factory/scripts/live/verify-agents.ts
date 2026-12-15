@@ -29,7 +29,7 @@ await rig({ prefix: 'factory-agents-' }, async ({ scratch, boot, check, newPage,
 
   const page = await newPage();
   await gotoHash(page, `/projects/${p1.id}`);
-  await waitText(page, '· crunch', 20000);
+  await waitText(page, 'Agent crunch', 20000);
   check('transcript turn summary shows agent next to model', true);
 
   // Per-run pin: prompt line + Agent disclosure.
