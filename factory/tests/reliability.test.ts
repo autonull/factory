@@ -2,7 +2,8 @@ import { spawn } from 'node:child_process';
 import { eq } from 'drizzle-orm';
 import type { Project } from '@factory/shared';
 import { describe, expect, it } from 'vitest';
-import {addBackupModel, completionAdapter, driveToState, enqueue, failFirstAdapter, insertExecution, loadModules, testDbPath, registerRepo} from './harness';
+import type { AdapterRunResult } from '../apps/backend/src/executions/adapter';
+import {addBackupModel, completionAdapter, driveToState, enqueue, failFirstAdapter, insertExecution, loadModules, testDbPath, registerRepo, waitFor} from './harness';
 
 process.env.DB_PATH = testDbPath();
 
@@ -364,5 +365,51 @@ describe('model selection and recovery', () => {
     expect(() => retryTask(task.id)).toThrow(/running execution/);
     expect(db.select().from(t.tasks).where(eq(t.tasks.id, task.id)).get()?.status).toBe('active');
   });
+
+  it('watchdog timeout does not overwrite the stop-timeout lane block', async () => {
+    const harness = await loadModules();
+    const { db, schema: t, selector } = harness;
+    const { projectId, task } = queuedTask(harness);
+    // Adapter that ignores abort entirely: stop()'s bounded race expires
+    // with the execution still running, so stop() blocks task+lane.
+    let releaseRun: (result: AdapterRunResult) => void = () => {};
+    harness.setAdapter({
+      run: () => new Promise<AdapterRunResult>((resolve) => { releaseRun = resolve; }),
+    });
+    const before = db.select().from(t.projects).where(eq(t.projects.id, projectId)).get()!;
+    const selection = selector.select(before)!;
+    const { executions } = await import('../apps/backend/src/executions/service');
+    const execution = await executions.create({
+      projectId,
+      taskId: task.id,
+      modelId: selection.modelId,
+      providerId: selection.providerId,
+      template: 'continue',
+      baseSha: null,
+    });
+    const started = executions.start(execution.id);
+    await waitFor(() => db.select().from(t.executions)
+      .where(eq(t.executions.id, execution.id)).get()?.status === 'running');
+    db.update(t.executions)
+      .set({ startedAt: new Date(Date.now() - before.config.executionTimeoutMs - 120_000) })
+      .where(eq(t.executions.id, execution.id)).run();
+    db.update(t.projects).set({ state: 'executing' }).where(eq(t.projects.id, projectId)).run();
+
+    await harness.handlers.onExecuting(
+      db.select().from(t.projects).where(eq(t.projects.id, projectId)).get()!,
+    );
+
+    expect(db.select().from(t.projects).where(eq(t.projects.id, projectId)).get()?.state)
+      .toBe('blocked');
+    const blockedTask = db.select().from(t.tasks).where(eq(t.tasks.id, task.id)).get()!;
+    expect(blockedTask.status).toBe('blocked');
+    expect(blockedTask.failureCount).toBe(0);
+    expect(db.select().from(t.interventions)
+      .where(eq(t.interventions.projectId, projectId)).all().map((row) => row.reason))
+      .toContain('execution_stop_timeout');
+
+    releaseRun({ status: 'stopped', exitCode: null, durationMs: 1, error: 'stopped' });
+    await started;
+  }, 30_000);
 });
 

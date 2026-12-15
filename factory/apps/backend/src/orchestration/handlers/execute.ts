@@ -1,5 +1,5 @@
-import type {
-  Execution, Project,
+import {
+  TERMINAL_EXEC_STATUSES, type Execution, type Project,
 } from '@factory/shared';
 import { loadExecution, loadTask, patchProject, patchTaskMeta } from '../../db/queries';
 import { executions } from '../../executions/service';
@@ -32,6 +32,12 @@ export async function onExecuting(project: Project) {
   if (Date.now() - (execution.startedAt?.getTime() ?? Date.now())
       > project.config.executionTimeoutMs + 60_000) {
     await executions.stop(execution.id, 'watchdog timeout');
+    // stop() gives up after its grace race and deliberately blocks
+    // task+lane (execution still non-terminal, agent may live on in
+    // the worktree): executionFailure would overwrite that block
+    // with 'pending' and let the lane re-dispatch into it.
+    const settled = loadExecution(execution.id);
+    if (settled && !TERMINAL_EXEC_STATUSES.includes(settled.status)) return;
     return executionFailure(project, { ...execution, status: 'crashed', error: 'watchdog timeout' });
   }
 }
