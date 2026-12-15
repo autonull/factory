@@ -44,8 +44,7 @@ export async function onChecking(project: Project) {
     clearCurrentExecution(project);
 
     if (continuationCount >= project.config.maxContinuations) {
-      await blockTask(project, task.id, 'continuation_limit');
-      return transition(project.id, 'checking', 'blocked');
+      return blockTask(project, task.id, 'continuation_limit', {}, 'checking');
     }
     return transition(project.id, 'checking', 'preparing');
   }
@@ -56,14 +55,12 @@ export async function onChecking(project: Project) {
       && task.meta.review?.outcome !== 'approved') {
     if (task.meta.review?.outcome === 'changes_requested'
         && task.reviewCount >= project.config.maxReviews) {
-      await blockTask(project, task.id, 'review_limit');
-      return transition(project.id, 'checking', 'blocked');
+      return blockTask(project, task.id, 'review_limit', {}, 'checking');
     }
 
     const review = await beginReview(project, task);
     if (!review) {
-      await blockTask(project, task.id, 'no_available_model');
-      return transition(project.id, 'checking', 'blocked');
+      return blockTask(project, task.id, 'no_available_model', {}, 'checking');
     }
     setTaskStatus(task.id, 'reviewing');
     setCurrentExecution(project.id, review.id);

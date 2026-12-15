@@ -14,6 +14,7 @@ import { selector } from '../models/selector';
 import { buildPrompt } from '../prompts/build';
 import { kick } from '../runtime';
 import { insertIntervention } from '../orchestration/handlers/shared';
+import { raceWithTimeout } from '../system/timer';
 import { createCliAdapter } from './adapter';
 import { endLog, openLogFile, writeLogChunk, type LogWriter } from './log';
 
@@ -27,6 +28,66 @@ export function setAdapter(next: typeof adapter) {
 
 function sha256(value: string): string {
   return createHash('sha256').update(value).digest('hex');
+}
+/**
+ * Terminal bookkeeping shared by the adapter-completion and fail paths:
+ * status row, slot/active cleanup (guaranteed even when the update
+ * throws), model health reporting, finished event, kick. Only fields
+ * present in `result` are stamped; the event payload mirrors them.
+ */
+function finishExecution(
+  executionId: string,
+  result: {
+    status: 'completed' | 'failed' | 'stopped' | 'crashed';
+    exitCode?: number | null;
+    error?: string | null;
+    durationMs?: number;
+    outputRef?: string | null;
+    headSha?: string | null;
+    modelId?: string;
+    projectId?: string;
+  },
+) {
+  try {
+    db.update(t.executions).set({
+      status: result.status,
+      error: result.error ?? null,
+      endedAt: new Date(),
+      ...(result.exitCode !== undefined ? { exitCode: result.exitCode } : {}),
+      ...(result.durationMs !== undefined ? { durationMs: result.durationMs } : {}),
+      ...(result.outputRef !== undefined ? { outputRef: result.outputRef } : {}),
+      ...(result.headSha !== undefined ? { headSha: result.headSha } : {}),
+    }).where(eq(t.executions.id, executionId)).run();
+  } finally {
+    // Slot/active cleanup must happen even if the status update failed
+    // (e.g. DB error): a leaked slot stalls the provider queue forever.
+    active.delete(executionId);
+    try {
+      selector.releaseForExecution(executionId);
+    } catch {
+      // Startup recomputation repairs any drift.
+    }
+  }
+  if (result.modelId) {
+    if (result.status === 'failed' || result.status === 'crashed') {
+      selector.reportFailure(result.modelId, result.error ?? 'execution failed');
+    } else if (result.status === 'completed') {
+      selector.reportSuccess(result.modelId);
+    }
+  }
+  if (result.projectId) {
+    eventLog.append({
+      projectId: result.projectId,
+      executionId,
+      type: 'execution.finished',
+      payload: {
+        status: result.status,
+        ...(result.exitCode !== undefined ? { exitCode: result.exitCode } : {}),
+        ...(result.error ? { error: result.error } : {}),
+      },
+    });
+  }
+  kick();
 }
 
 export interface CreateExecutionInput {
@@ -133,29 +194,16 @@ export const executions = {
         : result.status === 'stopped' ? 'stopped'
         : result.status === 'timeout' ? 'crashed' : 'failed';
       await endLog(log.stream);
-      db.update(t.executions).set({
+      finishExecution(executionId, {
         status,
         exitCode: result.exitCode,
         error: result.error ?? null,
         headSha: headSha(project.repoPath),
-        endedAt: new Date(),
         durationMs: result.durationMs,
         outputRef: log.path,
-      }).where(eq(t.executions.id, executionId)).run();
-      active.delete(executionId);
-      selector.releaseForExecution(executionId);
-      if (status === 'failed' || status === 'crashed') {
-        selector.reportFailure(execution.modelId, result.error ?? 'execution failed');
-      } else if (status === 'completed') {
-        selector.reportSuccess(execution.modelId);
-      }
-      eventLog.append({
+        modelId: execution.modelId,
         projectId: execution.projectId,
-        executionId,
-        type: 'execution.finished',
-        payload: { status, exitCode: result.exitCode },
       });
-      kick();
     }).catch(async (error: Error) => {
       await endLog(log.stream);
       await executions.fail(executionId, error.message);
@@ -168,31 +216,13 @@ export const executions = {
 
   async fail(executionId: string, message: string) {
     const execution = loadExecution(executionId);
-    try {
-      db.update(t.executions).set({
-        status: 'failed',
-        error: message,
-        endedAt: new Date(),
-      }).where(eq(t.executions.id, executionId)).run();
-    } finally {
-      // Slot/active cleanup must happen even if the status update failed
-      // (e.g. DB error): a leaked slot stalls the provider queue forever.
-      active.delete(executionId);
-      try {
-        selector.releaseForExecution(executionId);
-      } catch {
-        // Startup recomputation repairs any drift.
-      }
-    }
-    if (execution) {
-      eventLog.append({
-        projectId: execution.projectId,
-        executionId,
-        type: 'execution.finished',
-        payload: { status: 'failed', error: message },
-      });
-    }
-    kick();
+    const project = execution ? loadProject(execution.projectId) : null;
+    finishExecution(executionId, {
+      status: 'failed',
+      error: message,
+      ...(project ? { headSha: headSha(project.repoPath) } : {}),
+      projectId: execution?.projectId,
+    });
   },
 
   async stop(executionId: string, reason: string) {
@@ -202,14 +232,7 @@ export const executions = {
     // start in the same worktree while the old agent is still alive.
     const running = pending.get(executionId);
     if (running) {
-      let settled = false;
-      void running.catch(() => undefined).then(() => { settled = true; });
-      await Promise.race([
-        running.catch(() => undefined),
-        new Promise<void>((resolve) => {
-          setTimeout(resolve, 7_000).unref();
-        }),
-      ]);
+      const settled = await raceWithTimeout(running, 7_000);
       if (!settled) {
         // Still alive past SIGKILL grace (wedged pipe, D-state): do NOT
         // mark stopped or release the slot — the late completion handler
@@ -258,12 +281,7 @@ export const executions = {
     const running = [...pending.values()];
     for (const controller of active.values()) controller.abort(reason);
     if (running.length === 0) return;
-    await Promise.race([
-      Promise.allSettled(running),
-      new Promise<void>((resolve) => {
-        setTimeout(resolve, 10_000).unref();
-      }),
-    ]);
+    await raceWithTimeout(Promise.allSettled(running), 10_000);
   },
 
 };

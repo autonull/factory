@@ -7,6 +7,19 @@
 export interface DailyTimer {
   stop: () => void;
 }
+/** Race a promise against an unref'd timeout; true when the promise settled first. */
+export async function raceWithTimeout(promise: Promise<unknown>, ms: number): Promise<boolean> {
+  let timer: NodeJS.Timeout | undefined;
+  const settled = await Promise.race([
+    promise.then(() => true, () => true),
+    new Promise<boolean>((resolve) => {
+      timer = setTimeout(() => resolve(false), ms);
+      timer.unref();
+    }),
+  ]);
+  if (timer) clearTimeout(timer);
+  return settled;
+}
 
 export function startTimer(
   intervalMs: number,

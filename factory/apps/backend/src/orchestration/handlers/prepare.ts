@@ -70,17 +70,14 @@ export async function onPreparing(project: Project) {
   }
 
   if (!isRepoRoot(project.repoPath)) {
-    await blockTask(project, task.id, 'repo_missing', { repoPath: project.repoPath });
-    return transition(project.id, 'preparing', 'blocked');
+    return blockTask(project, task.id, 'repo_missing', { repoPath: project.repoPath }, 'preparing');
   }
   if (task.kind === 'todo' && !isFile(resolveTaskPath(project, task))) {
-    await blockTask(project, task.id, 'todo_missing');
-    return transition(project.id, 'preparing', 'blocked');
+    return blockTask(project, task.id, 'todo_missing', {}, 'preparing');
   }
   if (task.continuationCount >= project.config.maxContinuations
       || task.failureCount >= project.config.maxExecutionFailures) {
-    await blockTask(project, task.id, 'retry_limit');
-    return transition(project.id, 'preparing', 'blocked');
+    return blockTask(project, task.id, 'retry_limit', {}, 'preparing');
   }
   // Clean-tree gate applies to a task's first dispatch only. Internal
   // continuations/failover retries inherit the previous attempt's partial
@@ -90,8 +87,7 @@ export async function onPreparing(project: Project) {
     ? porcelainFiles(project.repoPath).slice(0, 50)
     : [];
   if (dirtyFiles.length > 0) {
-    await blockTask(project, task.id, 'dirty_worktree', { dirtyFiles });
-    return transition(project.id, 'preparing', 'blocked');
+    return blockTask(project, task.id, 'dirty_worktree', { dirtyFiles }, 'preparing');
   }
 
   const preferredId = preferredModelId(task);
@@ -102,8 +98,7 @@ export async function onPreparing(project: Project) {
     // the next reconciler tick retry once a slot frees — or the
     // operator raises the provider's slots in the Models UI (R3).
     if (selector.hasCapacityWait()) return;
-    await blockTask(project, task.id, 'no_available_model');
-    return transition(project.id, 'preparing', 'blocked');
+    return blockTask(project, task.id, 'no_available_model', {}, 'preparing');
   }
   if (preferredId && selection.modelId !== preferredId) {
     eventLog.append({

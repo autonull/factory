@@ -78,15 +78,13 @@ export async function onReviewing(project: Project) {
 
   if (execution.status !== 'completed') {
     markReviewOutcome(task.id, 'error', cycle);
-    await blockTask(project, task.id, 'review_failed');
-    return transition(project.id, 'reviewing', 'blocked');
+    return blockTask(project, task.id, 'review_failed', {}, 'reviewing');
   }
 
   const verdict = readVerdict(execution);
   if (verdict.outcome === 'missing') {
     markReviewOutcome(task.id, 'error', cycle);
-    await blockTask(project, task.id, 'review_missing_status');
-    return transition(project.id, 'reviewing', 'blocked');
+    return blockTask(project, task.id, 'review_missing_status', {}, 'reviewing');
   }
 
   clearCurrentExecution(project);
@@ -106,8 +104,7 @@ export async function onReviewing(project: Project) {
   }).where(eq(t.tasks.id, task.id)).run();
 
   if (reviewCount >= project.config.maxReviews) {
-    await blockTask(project, task.id, 'review_limit');
-    return transition(project.id, 'reviewing', 'blocked');
+    return blockTask(project, task.id, 'review_limit', {}, 'reviewing');
   }
   transition(project.id, 'reviewing', 'preparing');
 }

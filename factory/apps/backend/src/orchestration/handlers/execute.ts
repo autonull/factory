@@ -65,8 +65,7 @@ async function executionFailure(project: Project, execution: Execution) {
   }).where(eq(t.projects.id, project.id)).run();
 
   if (failureCount >= project.config.maxExecutionFailures) {
-    await blockTask(project, task.id, 'execution_failure_limit');
-    return transition(project.id, 'executing', 'blocked');
+    return blockTask(project, task.id, 'execution_failure_limit', {}, 'executing');
   }
   transition(project.id, 'executing', 'preparing');
 }

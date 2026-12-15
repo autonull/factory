@@ -1,6 +1,7 @@
 import type {
-  Project, Task, TaskStatus,
+  Project, ProjectState, Task, TaskStatus,
 } from '@factory/shared';
+import { transition } from '../transitions';
 import { resolveInRepo } from '../../files';
 import { and, eq, sql } from 'drizzle-orm';
 import { ulid } from 'ulid';
@@ -57,14 +58,17 @@ export function insertIntervention(values: {
   return id;
 }
 
+/** Block the task (status + intervention) and park the lane in `blocked`. */
 export async function blockTask(
   project: Project,
   taskId: string,
   reason: string,
   details: Record<string, unknown> = {},
+  fromState: ProjectState = project.state,
 ) {
   setTaskStatus(taskId, 'blocked');
   await createIntervention(project, { reason, taskId, ...details });
+  return transition(project.id, fromState, 'blocked');
 }
 
 export function setTaskStatus(taskId: string, status: TaskStatus) {
