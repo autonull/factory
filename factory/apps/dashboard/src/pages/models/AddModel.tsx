@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { Snapshot } from '@factory/shared';
 import { useAction } from '../../hooks';
 import { call } from '../../realtime';
@@ -6,12 +6,9 @@ import { ErrorNote } from '../../lib';
 
 export function AddModel({ providers }: { providers: Snapshot['providers'] }) {
   const action = useAction();
-  const [providerId, setProviderId] = useState(providers[0]?.id ?? '');
+  const [picked, setPicked] = useState('');
+  const providerId = picked || providers[0]?.id || '';
   const [identifier, setIdentifier] = useState('');
-
-  useEffect(() => {
-    if (!providerId && providers[0]) setProviderId(providers[0].id);
-  }, [providerId, providers]);
 
   return (
     <form
@@ -30,7 +27,7 @@ export function AddModel({ providers }: { providers: Snapshot['providers'] }) {
       </ErrorNote>
       <label>
         Provider
-        <select value={providerId} onChange={(event) => setProviderId(event.target.value)}>
+        <select value={providerId} onChange={(event) => setPicked(event.target.value)}>
           {providers.map((provider) => (
             <option key={provider.id} value={provider.id}>{provider.name}</option>
           ))}

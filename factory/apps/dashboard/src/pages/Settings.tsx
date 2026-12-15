@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { PROMPT_VARIABLES, type AgentInfo, type Project } from '@factory/shared';
 import { useAction, useArmed, useRequest } from '../hooks';
 import { call } from '../realtime';
-import { AgentOptions, ErrorNote, StatusNote, errorMessage } from '../lib';
+import { AgentOptions, ArmedButton, ErrorNote, StatusNote, errorMessage } from '../lib';
 
 type SettingsValues = {
   reviewPolicy: string;
@@ -50,7 +50,7 @@ function settingsKey(values: SettingsValues): string {
 
 function UnregisterSection({ projectId }: { projectId: string }) {
   const action = useAction();
-  const { isArmed, arm } = useArmed();
+  const armed = useArmed();
   return (
   <section className="panel">
     <h2>Unregister</h2>
@@ -58,21 +58,21 @@ function UnregisterSection({ projectId }: { projectId: string }) {
       Remove this project. Tasks, executions, and history are deleted.
       The repository and its branches are not touched.
     </p>
-    <button
+    <ArmedButton
+      armed={armed}
+      busy={action.busy}
       className="danger"
-      disabled={action.busy}
-      title={isArmed()
-        ? 'Click again to unregister this project (repo files are not touched)'
-        : 'Unregister this project from the factory'}
-      onClick={() => arm(() => {
+      label="Unregister project"
+      confirmLabel="Confirm unregister"
+      title="Unregister this project from the factory"
+      confirmTitle="Click again to unregister this project (repo files are not touched)"
+      onConfirm={() => {
         void action.run(() => call('project.delete', { id: projectId }))
           .then((ok) => {
             if (ok) window.location.hash = '#/';
           });
-      })}
-    >
-      {isArmed() ? 'Confirm unregister' : 'Unregister project'}
-    </button>
+      }}
+    />
   </section>
   );
 }
@@ -104,7 +104,7 @@ export function Settings({ project }: { project: Project }) {
   const [previewUnknown, setPreviewUnknown] = useState<string[]>([]);
   const [saved, setSaved] = useState(false);
   const [activeField, setActiveField] = useState<'continuationPrompt' | 'reviewPrompt' | 'maintenancePrompt'>('continuationPrompt');
-  const [form, setForm] = useState(() => formFromConfig(project.config));
+  const [form, setForm] = useState<SettingsValues>(() => formFromConfig(project.config));
 
   const limitsInvalid = [form.maxContinuations, form.maxReviews, form.maxExecutionFailures]
     .some((value) => Number.isNaN(value));
@@ -136,7 +136,9 @@ export function Settings({ project }: { project: Project }) {
   const [conflict, setConflict] = useState(false);
   const baselineRef = useRef(settingsKey(project.config));
   const formDirtyRef = useRef(formDirty);
-  formDirtyRef.current = formDirty;
+  useEffect(() => {
+    formDirtyRef.current = formDirty;
+  }, [formDirty]);
   useEffect(() => {
     if (settingsKey(project.config) !== baselineRef.current && formDirtyRef.current) {
       setConflict(true);
@@ -146,17 +148,32 @@ export function Settings({ project }: { project: Project }) {
 
 
 
+  const patchForm = (patch: Partial<SettingsValues>) => setForm((f) => ({ ...f, ...patch }));
+  const updateForm = <K extends keyof SettingsValues>(key: K, value: SettingsValues[K]) =>
+    setForm((f) => ({ ...f, [key]: value }));
   const setStageAgent = (stage: 'continue' | 'review' | 'maintenance', value: string) => {
-    setForm({ ...form, stageAgents: { ...(form.stageAgents ?? {}), [stage]: value } });
+    setForm((f) => ({
+      ...f,
+      stageAgents: {
+        continue: stage === 'continue' ? value : f.stageAgents?.continue ?? '',
+        review: stage === 'review' ? value : f.stageAgents?.review ?? '',
+        maintenance: stage === 'maintenance' ? value : f.stageAgents?.maintenance ?? '',
+      },
+    }));
   };
 
   const agentFields = [
-    { label: 'Default agent (all stages)', placeholder: 'OpenCode default', value: form.agent ?? '', onChange: (value: string) => setForm({ ...form, agent: value }) },
+    { label: 'Default agent (all stages)', placeholder: 'OpenCode default', value: form.agent ?? '', onChange: (value: string) => patchForm({ agent: value }) },
     { label: 'Work agent', placeholder: 'Default agent', value: form.stageAgents?.continue ?? '', onChange: (value: string) => setStageAgent('continue', value) },
     { label: 'Review agent', placeholder: 'Default agent', value: form.stageAgents?.review ?? '', onChange: (value: string) => setStageAgent('review', value) },
     { label: 'Prompt-job agent', placeholder: 'Default agent', value: form.stageAgents?.maintenance ?? '', onChange: (value: string) => setStageAgent('maintenance', value) },
   ];
 
+  const policyFields = [
+    { key: 'reviewPolicy', label: 'Review', options: [['disabled', 'Off'], ['always', 'On — after every completed task']] },
+    { key: 'verificationPolicy', label: 'Verification', options: [['none', 'Off'], ['advisory', 'Advisory — warn, still commit'], ['required', 'Required — block on failure']] },
+    { key: 'gitPolicy', label: 'Commit policy', options: [['opencode_managed', 'Agent commits (checked for you)'], ['factory_managed', 'Auto-commit leftovers'], ['human_approval', 'Ask me before completing']] },
+  ] as const;
   const limitFields = [
     { key: 'maxContinuations', label: 'Max continuations per task', min: 1, max: 100 },
     { key: 'maxReviews', label: 'Max reviews per task', min: 0, max: 20 },
@@ -219,7 +236,7 @@ export function Settings({ project }: { project: Project }) {
                   value={form[field.key]}
                   placeholder="Empty = built-in prompt."
                   onFocus={() => setActiveField(field.key)}
-                  onChange={(event) => setForm({ ...form, [field.key]: event.target.value })}
+                  onChange={(event) => updateForm(field.key, event.target.value)}
                 />
               </label>
               <div className="row spread">
@@ -228,16 +245,14 @@ export function Settings({ project }: { project: Project }) {
                   <button
                     type="button"
                     disabled={!defaults.data}
-                    onClick={() => setForm({
-                      ...form, [field.key]: defaults.data?.[field.template] ?? form[field.key],
-                    })}
+                    onClick={() => updateForm(field.key, defaults.data?.[field.template] ?? form[field.key] ?? '')}
                   >
                     Load built-in
                   </button>
-                  <button type="button" onClick={() => setForm({ ...form, [field.key]: '' })}>
+                  <button type="button" onClick={() => updateForm(field.key, '')}>
                     Clear
                   </button>
-                  <button type="button" onClick={() => void showPreview(field.template, form[field.key], field.key)}>
+                  <button type="button" onClick={() => void showPreview(field.template, form[field.key] ?? '', field.key)}>
                     Preview
                   </button>
                 </span>
@@ -265,10 +280,7 @@ export function Settings({ project }: { project: Project }) {
                   key={variable}
                   type="button"
                   className="small"
-                  onClick={() => setForm({
-                    ...form,
-                    [activeField]: `${form[activeField]} {{{{${variable}}}}}`,
-                  })}
+                  onClick={() => updateForm(activeField, `${form[activeField]} {{{{${variable}}}}}`)}
                 >
                   {`{{${variable}}}`}
                 </button>
@@ -280,47 +292,19 @@ export function Settings({ project }: { project: Project }) {
         <section className="panel form">
           <h2>Stages</h2>
           <div className="field-grid">
-            <label>
-              Review
-              <select
-                value={form.reviewPolicy}
-                onChange={(event) => setForm({
-                  ...form,
-                  reviewPolicy: event.target.value as typeof form.reviewPolicy,
-                })}
-              >
-                <option value="disabled">Off</option>
-                <option value="always">On — after every completed task</option>
-              </select>
-            </label>
-            <label>
-              Verification
-              <select
-                value={form.verificationPolicy}
-                onChange={(event) => setForm({
-                  ...form,
-                  verificationPolicy: event.target.value as typeof form.verificationPolicy,
-                })}
-              >
-                <option value="none">Off</option>
-                <option value="advisory">Advisory — warn, still commit</option>
-                <option value="required">Required — block on failure</option>
-              </select>
-            </label>
-            <label>
-              Commit policy
-              <select
-                value={form.gitPolicy}
-                onChange={(event) => setForm({
-                  ...form,
-                  gitPolicy: event.target.value as typeof form.gitPolicy,
-                })}
-              >
-                <option value="opencode_managed">Agent commits (checked for you)</option>
-                <option value="factory_managed">Auto-commit leftovers</option>
-                <option value="human_approval">Ask me before completing</option>
-              </select>
-            </label>
+            {policyFields.map((field) => (
+              <label key={field.key}>
+                {field.label}
+                <select
+                  value={form[field.key]}
+                  onChange={(event) => updateForm(field.key, event.target.value)}
+                >
+                  {field.options.map(([value, label]) => (
+                    <option key={value} value={value}>{label}</option>
+                  ))}
+                </select>
+              </label>
+            ))}
           </div>
         </section>
 
@@ -358,10 +342,10 @@ export function Settings({ project }: { project: Project }) {
                   min={field.min}
                   max={field.max}
                   value={Number.isNaN(form[field.key]) ? '' : form[field.key]}
-                  onChange={(event) => setForm({
-                    ...form,
-                    [field.key]: event.target.value.trim() === '' ? Number.NaN : Number(event.target.value),
-                  })}
+                  onChange={(event) => updateForm(
+                    field.key,
+                    event.target.value.trim() === '' ? Number.NaN : Number(event.target.value),
+                  )}
                 />
               </label>
             ))}
@@ -384,6 +368,8 @@ export function Settings({ project }: { project: Project }) {
         </ErrorNote>
         <div className="save-bar">
           <ErrorNote when={action.error}>{action.error}</ErrorNote>
+          <ErrorNote when={defaults.error}>Built-in prompts failed to load: {defaults.error}</ErrorNote>
+          <ErrorNote when={agents.error}>Agent list failed to load (free text still works): {agents.error}</ErrorNote>
           {limitsInvalid ? (
             <span className="error small">Fill in every limit (empty fields cannot be saved).</span>
           ) : null}

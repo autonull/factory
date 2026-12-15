@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Model } from '@factory/shared';
 import { useAction, useArmed } from '../../hooks';
 import { call } from '../../realtime';
-import { Badge, ErrorNote, StatusNote, formatTime } from '../../lib';
+import { ArmedButton, Badge, ErrorNote, StatusNote, formatTime } from '../../lib';
 
 export function ModelRow({ model, index, ids }: {
   model: Model;
@@ -11,7 +11,7 @@ export function ModelRow({ model, index, ids }: {
 }) {
   const action = useAction();
   const [saved, setSaved] = useState(false);
-  const { isArmed, arm } = useArmed();
+  const armed = useArmed();
   const move = (delta: number) => {
     const target = index + delta;
     if (target < 0 || target >= ids.length) return;
@@ -67,16 +67,15 @@ export function ModelRow({ model, index, ids }: {
       <td><Badge value={model.availability} /></td>
       <td className="muted small">{formatTime(model.cooldownUntil)}</td>
       <td>
-        <button
-          disabled={action.busy}
-          className={isArmed() ? 'danger' : undefined}
-          title={isArmed()
-            ? 'Click again to remove this model from the queue'
-            : 'Remove this model from the queue'}
-          onClick={() => arm(() => void action.run(() => call('model.delete', { id: model.id })))}
-        >
-          {isArmed() ? 'Confirm remove' : 'Remove'}
-        </button>
+        <ArmedButton
+          armed={armed}
+          busy={action.busy}
+          label="Remove"
+          confirmLabel="Confirm remove"
+          title="Remove this model from the queue"
+          confirmTitle="Click again to remove this model from the queue"
+          onConfirm={() => void action.run(() => call('model.delete', { id: model.id }))}
+        />
       </td>
     </tr>
   );

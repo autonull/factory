@@ -112,8 +112,8 @@ export function useRequest<T>(
           setError(undefined);
         }
       })
-      .catch((failure: Error) => {
-        if (live) setError(failure.message);
+      .catch((failure: unknown) => {
+        if (live) setError(errorMessage(failure));
       })
       .finally(() => {
         if (live) setLoading(false);

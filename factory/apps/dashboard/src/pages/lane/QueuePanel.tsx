@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { ACTIVE_TASK_STATUSES, type Project, type Task } from '@factory/shared';
 import { useAction, useArmed } from '../../hooks';
 import { call } from '../../realtime';
-import { Badge, ErrorNote, taskLabel } from '../../lib';
+import { ArmedButton, Badge, ErrorNote, taskLabel } from '../../lib';
 
 export function QueuePanel({
   project,
@@ -34,17 +34,15 @@ export function QueuePanel({
   // Two-step confirm for Skip/Remove (one-click misclicks on mobile used
   // to destroy queued work irreversibly), plus focus restore to the queue
   // container after a row disappears under the keyboard user.
-  const { isArmed, arm } = useArmed();
+  const armed = useArmed();
   const queueRef = useRef<HTMLDivElement>(null);
-  const confirmed = (kind: 'skip' | 'delete', task: Task) => {
-    arm(() => {
-      void action.run(() => call(
-        kind === 'skip' ? 'task.skip' : 'task.delete',
-        { id: task.id },
-      )).then((ok) => {
-        if (ok) queueRef.current?.focus({ preventScroll: true });
-      });
-    }, `${kind}:${task.id}`);
+  const runConfirmed = (kind: 'skip' | 'delete', task: Task) => {
+    void action.run(() => call(
+      kind === 'skip' ? 'task.skip' : 'task.delete',
+      { id: task.id },
+    )).then((ok) => {
+      if (ok) queueRef.current?.focus({ preventScroll: true });
+    });
   };
   const reorder = (taskId: string, position: number) => {
     control('task.reorder', { projectId: project.id, taskId, position });
@@ -129,23 +127,25 @@ export function QueuePanel({
           {/* Skip/Remove are refused while an execution is in flight (the
               backend 409s); offering them on the running row only misled. */}
           {['pending', 'blocked', 'failed', 'paused'].includes(task.status) ? (
-            <button
-              disabled={action.busy}
-              className={isArmed(`skip:${task.id}`) ? 'danger' : undefined}
+            <ArmedButton
+              armed={armed}
+              armKey={`skip:${task.id}`}
+              busy={action.busy}
               title="Skip this task (does not stop a running execution)"
-              onClick={() => confirmed('skip', task)}
-            >
-              {isArmed(`skip:${task.id}`) ? 'Confirm skip' : 'Skip'}
-            </button>
+              label="Skip"
+              confirmLabel="Confirm skip"
+              onConfirm={() => runConfirmed('skip', task)}
+            />
           ) : null}
           {!ACTIVE_TASK_STATUSES.includes(task.status) && !task.currentExecutionId ? (
-            <button
-              disabled={action.busy}
-              className={isArmed(`delete:${task.id}`) ? 'danger' : undefined}
-              onClick={() => confirmed('delete', task)}
-            >
-              {isArmed(`delete:${task.id}`) ? 'Confirm remove' : 'Remove'}
-            </button>
+            <ArmedButton
+              armed={armed}
+              armKey={`delete:${task.id}`}
+              busy={action.busy}
+              label="Remove"
+              confirmLabel="Confirm remove"
+              onConfirm={() => runConfirmed('delete', task)}
+            />
           ) : null}
         </div>
       </td>

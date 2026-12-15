@@ -153,6 +153,7 @@ export function ExecutionPicker({
   linkedError?: string;
   linkedId?: string;
 }) {
+  const taskById = new Map(tasks.map((task) => [task.id, task]));
   return (
     <>
       <select
@@ -163,7 +164,7 @@ export function ExecutionPicker({
         onChange={(event) => onSelect(event.target.value)}
       >
         {executions.map((execution) => {
-          const task = tasks.find((candidate) => candidate.id === execution.taskId);
+          const task = execution.taskId ? taskById.get(execution.taskId) : undefined;
           return (
             <option key={execution.id} value={execution.id}>
               {formatTime(execution.startedAt)} · {task ? taskLabel(task) : execution.template} · {execution.status === 'completed' ? 'done' : execution.status}

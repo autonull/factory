@@ -44,7 +44,7 @@ export function statusTone(value: string) {
 
 const BADGE_ICONS: Record<string, string> = {
   completed: '✓', finished: '✓', passed: '✓', healthy: '●', available: '●',
-  running: '▶', active: '▶', blocked: '⚠', failed: '✗', error: '✗', crashed: '✗',
+  running: '▶', active: '▶', advancing: '▶', blocked: '⚠', failed: '✗', error: '✗', crashed: '✗',
   paused: '⏸', idle: '○', pending: '…', disconnected: '✗', unavailable: '⚠', down: '⚠',
 };
 
@@ -53,6 +53,37 @@ export function Badge({ value }: { value: string }) {
   return <span className={`badge ${statusTone(value)}`}>{icon ? `${icon} ${value}` : value}</span>;
 }
 
+/**
+ * Two-step confirm button (see `useArmed`): first click arms (danger
+ * styling + confirm label/title), second click runs `onConfirm`.
+ * Pass the shared `useArmed()` return so keyed arming stays coordinated.
+ */
+export function ArmedButton({
+  armed, armKey, busy, label, confirmLabel, title, confirmTitle, className, onConfirm,
+}: {
+  armed: { isArmed(key?: string): boolean; arm(action: () => void, key?: string): void };
+  armKey?: string;
+  busy?: boolean;
+  label: ReactNode;
+  confirmLabel: ReactNode;
+  title?: string;
+  confirmTitle?: string;
+  className?: string;
+  onConfirm: () => void;
+}) {
+  const isArmed = armed.isArmed(armKey);
+  return (
+    <button
+      type="button"
+      className={isArmed ? 'danger' : className}
+      disabled={busy}
+      title={isArmed ? confirmTitle ?? title : title}
+      onClick={() => armed.arm(onConfirm, armKey)}
+    >
+      {isArmed ? confirmLabel : label}
+    </button>
+  );
+}
 /** Inline error line (`role=alert`), rendered only when `when` is truthy. */
 export function ErrorNote({ when, children }: { when?: unknown; children?: ReactNode }) {
   if (!when) return null;
@@ -65,7 +96,7 @@ export function StatusNote({ when, muted = false, children }: { when?: unknown; 
   return <div className={`${muted ? 'muted ' : ''}small`} role="status">{children}</div>;
 }
 
-const CYCLING_STATES = ['selecting', 'preparing', 'executing', 'checking', 'reviewing', 'verifying', 'committing'];
+const CYCLING_STATES = ['selecting', 'preparing', 'executing', 'checking', 'reviewing', 'verifying', 'committing', 'advancing'];
 
 export function stateDot(state: string): string {
   if (CYCLING_STATES.includes(state)) return 'connected';

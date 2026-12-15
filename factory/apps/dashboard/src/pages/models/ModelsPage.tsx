@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Snapshot } from '@factory/shared';
 import { useAction, useArmed } from '../../hooks';
 import { call } from '../../realtime';
-import { ErrorNote, StatusNote } from '../../lib';
+import { ArmedButton, ErrorNote, StatusNote } from '../../lib';
 import { ProvidersPanel } from './ProvidersPanel';
 import { AddModel } from './AddModel';
 import { ModelRow } from './ModelRow';
@@ -13,7 +13,9 @@ export function ModelsPage({ snapshot }: { snapshot: Snapshot }) {
   const [enabledOnly, setEnabledOnly] = useState(false);
   const sorted = snapshot.models.toSorted((left, right) => left.priority - right.priority);
   const needle = search.trim().toLowerCase();
-  const providerName = (id: string) => snapshot.providers.find((p) => p.id === id)?.name ?? '';
+  const providerNames = new Map(snapshot.providers.map((p) => [p.id, p.name]));
+  const providerName = (id: string) => providerNames.get(id) ?? '';
+  const sortedIds = sorted.map((row) => row.id);
   const filtered = sorted
     .map((model, index) => ({ model, index }))
     .filter(({ model }) => (!providerFilter || model.providerId === providerFilter)
@@ -97,16 +99,15 @@ export function ModelsPage({ snapshot }: { snapshot: Snapshot }) {
           >
             Enable {enableCount} filtered
           </button>
-          <button
-            disabled={action.busy || disableCount === 0}
-            className={disableArmed() ? 'danger' : undefined}
-            title={disableArmed()
-              ? 'Click again to disable every enabled model matching the filter'
-              : 'Disable every enabled model matching the filter — queued runs block if no enabled, available model remains'}
-            onClick={() => armDisable(() => bulkSetEnabled(false))}
-          >
-            {disableArmed() ? `Confirm disable ${disableCount}` : `Disable ${disableCount} filtered`}
-          </button>
+          <ArmedButton
+            armed={{ isArmed: disableArmed, arm: armDisable }}
+            busy={action.busy || disableCount === 0}
+            label={`Disable ${disableCount} filtered`}
+            confirmLabel={`Confirm disable ${disableCount}`}
+            title="Disable every enabled model matching the filter — queued runs block if no enabled, available model remains"
+            confirmTitle="Click again to disable every enabled model matching the filter"
+            onConfirm={() => bulkSetEnabled(false)}
+          />
           <span className="muted small" role="status">
             Showing {filtered.length} of {sorted.length} · {enabledCount} enabled
           </span>
@@ -131,7 +132,7 @@ export function ModelsPage({ snapshot }: { snapshot: Snapshot }) {
                 key={model.id}
                 model={model}
                 index={index}
-                ids={sorted.map((row) => row.id)}
+                ids={sortedIds}
               />
             ))}
           </tbody>

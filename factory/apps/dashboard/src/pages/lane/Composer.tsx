@@ -191,19 +191,21 @@ export function Composer({
           ))}
         </div>
       ) : null}
-      {quickError ? <p className="error small">Quick prompts failed to load: {quickError}</p> : null}
+      <ErrorNote when={quickError}>Quick prompts failed to load: {quickError}</ErrorNote>
       <ErrorNote when={quickNotice?.tone === 'error'}>{quickNotice?.text}</ErrorNote>
       <StatusNote when={quickNotice?.tone === 'info'}>{quickNotice?.text}</StatusNote>
       <div className="segmented" role="group" aria-label="Prompt source">
-        <button type="button" aria-pressed={mode === 'plan'} className={mode === 'plan' ? 'active' : ''} onClick={() => setMode('plan')}>
-          ▸ Continue plan
-        </button>
-        <button type="button" aria-pressed={mode === 'job'} className={mode === 'job' ? 'active' : ''} onClick={() => setMode('job')}>
-          ⌘ Prompt job
-        </button>
-        <button type="button" aria-pressed={mode === 'custom'} className={mode === 'custom' ? 'active' : ''} onClick={() => setMode('custom')}>
-          ✎ Custom
-        </button>
+        {([['plan', '▸ Continue plan'], ['job', '⌘ Prompt job'], ['custom', '✎ Custom']] as const).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={mode === id}
+            className={mode === id ? 'active' : ''}
+            onClick={() => setMode(id)}
+          >
+            {label}
+          </button>
+        ))}
       </div>
 
       {mode === 'plan' ? (

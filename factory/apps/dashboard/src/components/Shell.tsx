@@ -19,6 +19,7 @@ export function Shell({
   const system = useAction();
   const error = useFactoryStore((state) => state.error);
   const paused = snapshot?.system.paused;
+  const path = route.split('?')[0];
   const projects = snapshot?.projects.length ?? 0;
   const active = snapshot?.executions.filter((execution) => ACTIVE_EXEC_STATUSES.includes(execution.status)).length ?? 0;
 
@@ -36,16 +37,16 @@ export function Shell({
       </a>
       <aside className="sidebar">
         <nav className="side-nav">
-          <a href="#/" className={route === '/' ? 'active' : ''}>⌂ Overview</a>
-          <a href="#/activity" className={route === '/activity' ? 'active' : ''}>≋ Activity</a>
-          <a href="#/models" className={route === '/models' ? 'active' : ''}>⬢ Models</a>
+          <a href="#/" className={path === '/' ? 'active' : ''}>⌂ Overview</a>
+          <a href="#/activity" className={path === '/activity' ? 'active' : ''}>≋ Activity</a>
+          <a href="#/models" className={path === '/models' ? 'active' : ''}>⬢ Models</a>
           {snapshot?.projects.map((project, index) => {
             const dot = stateDot(project.state);
             return (
               <a
                 key={project.id}
                 href={`#/projects/${project.id}`}
-                className={route.split('?')[0] === `/projects/${project.id}` ? 'active child' : 'child'}
+                className={path === `/projects/${project.id}` ? 'active child' : 'child'}
                 title={`${project.name} — ${project.state}${project.enabled ? '' : ' — lane off'}`}
               >
                 <span className={`dot ${dot}`} /> {project.name}

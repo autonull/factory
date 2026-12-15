@@ -2,7 +2,7 @@ import type { Intervention, InterventionDecision } from '@factory/shared';
 import { useAction, useArmed } from '../hooks';
 import { call } from '../realtime';
 import { useFactoryStore } from '../store';
-import { ErrorNote, formatTime, reasonLabel, taskLabel } from '../lib';
+import { ArmedButton, ErrorNote, formatTime, reasonLabel, taskLabel } from '../lib';
 
 function detailLines(intervention: Intervention): string[] {
   const details = intervention.details ?? {};
@@ -19,16 +19,11 @@ function detailLines(intervention: Intervention): string[] {
   return lines;
 }
 
-export function Interventions({
-  items,
-  title = 'Interventions',
-}: {
-  items: Intervention[];
-  title?: string;
-}) {
+export function Interventions({ items }: { items: Intervention[] }) {
   const action = useAction();
   const snapshot = useFactoryStore((state) => state.snapshot);
-  const { isArmed, arm, disarm } = useArmed();
+  const armed = useArmed();
+  const { disarm } = armed;
   if (items.length === 0) return null;
   const resolve = (id: string, status: InterventionDecision) => {
     disarm();
@@ -36,7 +31,7 @@ export function Interventions({
   };
   return (
     <section className="panel">
-      <h2>{title}</h2>
+      <h2>Interventions</h2>
       <table>
         <thead><tr><th>Reason</th><th>Project / task</th><th>Created</th><th /></tr></thead>
         <tbody>
@@ -94,38 +89,22 @@ export function Interventions({
                 <td className="small muted">{formatTime(intervention.createdAt)}</td>
                 <td>
                   <div className="row">
-                    {isArmed(`resolve:${intervention.id}`) ? (
-                      <button
-                        className="danger"
-                        disabled={action.busy}
-                        onClick={() => resolve(intervention.id, 'resolved')}
-                      >
-                        {isCommitApproval ? 'Confirm approve & commit' : 'Confirm resolve & requeue'}
-                      </button>
-                    ) : (
-                      <button
-                        disabled={action.busy}
-                        onClick={() => arm(() => resolve(intervention.id, 'resolved'), `resolve:${intervention.id}`)}
-                      >
-                        {isCommitApproval ? 'Approve & commit' : 'Resolve & requeue'}
-                      </button>
-                    )}
-                    {isArmed(`dismiss:${intervention.id}`) ? (
-                      <button
-                        disabled={action.busy}
-                        className="danger"
-                        onClick={() => resolve(intervention.id, 'dismissed')}
-                      >
-                        Confirm abandon
-                      </button>
-                    ) : (
-                      <button
-                        disabled={action.busy}
-                        onClick={() => arm(() => resolve(intervention.id, 'dismissed'), `dismiss:${intervention.id}`)}
-                      >
-                        Dismiss
-                      </button>
-                    )}
+                    <ArmedButton
+                      armed={armed}
+                      armKey={`resolve:${intervention.id}`}
+                      busy={action.busy}
+                      label={isCommitApproval ? 'Approve & commit' : 'Resolve & requeue'}
+                      confirmLabel={isCommitApproval ? 'Confirm approve & commit' : 'Confirm resolve & requeue'}
+                      onConfirm={() => resolve(intervention.id, 'resolved')}
+                    />
+                    <ArmedButton
+                      armed={armed}
+                      armKey={`dismiss:${intervention.id}`}
+                      busy={action.busy}
+                      label="Dismiss"
+                      confirmLabel="Confirm abandon"
+                      onConfirm={() => resolve(intervention.id, 'dismissed')}
+                    />
                   </div>
                 </td>
               </tr>

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { PROVIDER_TYPES, type Model, type Provider } from '@factory/shared';
 import { useAction, useArmed } from '../../hooks';
 import { call } from '../../realtime';
-import { Badge, ErrorNote, StatusNote } from '../../lib';
+import { ArmedButton, Badge, ErrorNote, StatusNote } from '../../lib';
 
 export function ProvidersPanel({
   providers,
@@ -14,13 +14,15 @@ export function ProvidersPanel({
   const action = useAction();
   const [probeNotice, setProbeNotice] = useState('');
   const [savedNotice, setSavedNotice] = useState('');
-  const { isArmed, arm } = useArmed();
+  const armed = useArmed();
+  const addAction = useAction();
   const [form, setForm] = useState({
     name: '',
     connection: 'default',
     type: 'api' as Provider['type'],
     maxConcurrency: 1,
   });
+  const updateForm = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
   const update = (id: string, value: Record<string, unknown>) => {
     setSavedNotice('');
     void action.run(() => call('provider.update', { id, ...value }))
@@ -116,19 +118,16 @@ export function ProvidersPanel({
                   <td><Badge value={provider.health} /></td>
                   <td>{count}</td>
                   <td>
-                    <button
-                      disabled={action.busy}
-                      className={isArmed(provider.id) ? 'danger' : undefined}
-                      title={isArmed(provider.id)
-                        ? 'Click again to remove this provider'
-                        : 'Remove this provider (delete its models first)'}
-                      onClick={() => arm(
-                        () => void action.run(() => call('provider.delete', { id: provider.id })),
-                        provider.id,
-                      )}
-                    >
-                      {isArmed(provider.id) ? 'Confirm remove' : 'Remove'}
-                    </button>
+                    <ArmedButton
+                      armed={armed}
+                      armKey={provider.id}
+                      busy={action.busy}
+                      label="Remove"
+                      confirmLabel="Confirm remove"
+                      title="Remove this provider (delete its models first)"
+                      confirmTitle="Click again to remove this provider"
+                      onConfirm={() => void action.run(() => call('provider.delete', { id: provider.id }))}
+                    />
                   </td>
                 </tr>
               );
@@ -140,9 +139,9 @@ export function ProvidersPanel({
         className="form"
         onSubmit={(event) => {
           event.preventDefault();
-          void action.run(async () => {
+          void addAction.run(async () => {
             await call('provider.add', form);
-            setForm({ ...form, name: '' });
+            updateForm({ name: '' });
           });
         }}
       >
@@ -151,7 +150,7 @@ export function ProvidersPanel({
           Name
           <input
             value={form.name}
-            onChange={(event) => setForm({ ...form, name: event.target.value })}
+            onChange={(event) => updateForm({ name: event.target.value })}
             required
           />
         </label>
@@ -159,7 +158,7 @@ export function ProvidersPanel({
           Connection
           <input
             value={form.connection}
-            onChange={(event) => setForm({ ...form, connection: event.target.value })}
+            onChange={(event) => updateForm({ connection: event.target.value })}
             required
           />
         </label>
@@ -167,8 +166,7 @@ export function ProvidersPanel({
           Type
           <select
             value={form.type}
-            onChange={(event) => setForm({
-              ...form,
+            onChange={(event) => updateForm({
               type: event.target.value as Provider['type'],
             })}
           >
@@ -181,17 +179,16 @@ export function ProvidersPanel({
             type="number"
             min={1}
             value={form.maxConcurrency}
-            onChange={(event) => setForm({
-              ...form,
+            onChange={(event) => updateForm({
               maxConcurrency: Number(event.target.value),
             })}
           />
         </label>
-        <button disabled={action.busy || !form.name.trim() || !form.connection.trim()}>
+        <button disabled={addAction.busy || !form.name.trim() || !form.connection.trim()}>
           Add provider
         </button>
       </form>
-      <ErrorNote when={action.error}>{action.error}</ErrorNote>
+      <ErrorNote when={addAction.error}>{addAction.error}</ErrorNote>
     </section>
   );
 }

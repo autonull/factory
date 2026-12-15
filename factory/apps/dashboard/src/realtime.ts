@@ -225,10 +225,6 @@ export function callTimeoutMs(method: string): number {
 
 export function call<T>(method: string, params: unknown = {}): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    if (!socket || socket.readyState !== WebSocket.OPEN) {
-      reject(new Error('websocket is not connected'));
-      return;
-    }
     // crypto.randomUUID is unavailable in non-secure contexts (plain HTTP
     // on a LAN address); request ids only need local uniqueness.
     requestCounter += 1;
@@ -245,7 +241,13 @@ export function call<T>(method: string, params: unknown = {}): Promise<T> {
       reject,
       timer,
     });
-    socket.send(JSON.stringify({ kind: 'request', id, method, params }));
+    try {
+      send({ kind: 'request', id, method, params });
+    } catch (failure) {
+      clearTimeout(timer);
+      pending.delete(id);
+      reject(failure instanceof Error ? failure : new Error(String(failure)));
+    }
   });
 }
 
@@ -281,17 +283,14 @@ export function refresh(): Promise<Snapshot> {
 
 export const realtime = {
   connect,
-  call,
   refresh,
   subscribeExecution(executionId?: string) {
     if (executionId === liveExecutionId) return;
     if (socket?.readyState === WebSocket.OPEN) {
-      if (liveExecutionId) {
-        socket.send(JSON.stringify({ kind: 'unsubscribe', executionId: liveExecutionId }));
-      }
-      if (executionId) {
-        socket.send(JSON.stringify({ kind: 'subscribe', executionId }));
-      }
+      try {
+        if (liveExecutionId) send({ kind: 'unsubscribe', executionId: liveExecutionId });
+        if (executionId) send({ kind: 'subscribe', executionId });
+      } catch { /* socket dropped mid-call; reconnect resubscribes */ }
     }
     liveExecutionId = executionId;
   },

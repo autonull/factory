@@ -171,8 +171,8 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
   const planCandidates = (inspect.data?.todoFiles ?? []).filter(
     (file) => !tasks.some((task) => task.path === file && task.status === 'pending'),
   );
-  const pendingTasks = tasks.filter((task) => task.status === 'pending')
-    .toSorted((a, b) => a.queuePosition - b.queuePosition);
+  // `tasks` is already queuePosition-sorted above; filtering preserves order.
+  const pendingTasks = tasks.filter((task) => task.status === 'pending');
   const nextTask = pendingTasks[0];
   const quickList = quickPrompts.data ?? [{ name: 'Summarize status', prompt: '', requireCommit: false }];
   const runQuickPrompt = (quick: QuickPrompt) => {

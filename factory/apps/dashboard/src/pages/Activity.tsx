@@ -1,9 +1,10 @@
 import { memo, useDeferredValue, useEffect, useMemo, useState } from 'react';
-import type { EventRecord } from '@factory/shared';
+import { EVENT_LEVELS, type EventRecord } from '@factory/shared';
 import { useRequest } from '../hooks';
 import { call } from '../realtime';
 import { useFactoryStore } from '../store';
-import { Badge, errorMessage, formatTime } from '../lib';
+import { Badge, ErrorNote, errorMessage, formatTime } from '../lib';
+const truncate = (text: string) => (text.length > 220 ? `${text.slice(0, 220)}…` : text);
 
 function fullPayload(payload: unknown): string {
   if (payload == null) return '—';
@@ -13,23 +14,17 @@ function fullPayload(payload: unknown): string {
 
 function formatPayload(payload: unknown) {
   if (payload == null) return '—';
-  if (typeof payload === 'string') {
-    return payload.length > 220 ? `${payload.slice(0, 220)}…` : payload;
-  }
+  if (typeof payload === 'string') return truncate(payload);
   if (typeof payload === 'object') {
     const record = payload as Record<string, unknown>;
     const str = (key: string) => (typeof record[key] === 'string' ? record[key] : undefined);
-    if (str('chunk')) {
-      const text = str('chunk')!.replace(/\s+/g, ' ').trim();
-      return text.length > 220 ? `${text.slice(0, 220)}…` : text;
-    }
+    if (str('chunk')) return truncate(str('chunk')!.replace(/\s+/g, ' ').trim());
     if (str('from') && str('to')) return `${str('from')} → ${str('to')}`;
     if (str('status')) return str('exitCode') !== undefined ? `${str('status')} · exit ${String(record.exitCode)}` : str('status')!;
     if (str('template') && str('model')) return `${str('template')} · ${str('model')}`;
     if (str('reason')) return str('reason')!;
   }
-  const text = JSON.stringify(payload);
-  return text.length > 220 ? `${text.slice(0, 220)}…` : text;
+  return truncate(JSON.stringify(payload));
 }
 
 function hashQuery(): URLSearchParams {
@@ -199,22 +194,20 @@ export function ActivityPage() {
           />
           <select aria-label="Level" value={level} onChange={(event) => setLevel(event.target.value)}>
             <option value="">all levels</option>
-            <option value="debug">debug</option>
-            <option value="info">info</option>
-            <option value="warn">warn</option>
-            <option value="error">error</option>
+            {EVENT_LEVELS.map((item) => <option key={item} value={item}>{item}</option>)}
           </select>
           <button type="button" disabled={request.loading} onClick={() => {
             // A refreshed first page shifts under any loaded-older rows;
             // drop them so rows cannot duplicate.
             setOlder([]);
             setExhausted(false);
+            setLoadError(undefined);
             setRefreshTick((value) => value + 1);
           }}>
             Refresh
           </button>
         </div>
-        {request.error ? <div className="error small">{request.error}</div> : null}
+        <ErrorNote when={request.error}>{request.error}</ErrorNote>
         {events.length === 0 ? (
           <div className="empty">{request.loading ? 'Loading events…' : 'No events match.'}</div>
         ) : (
@@ -233,7 +226,7 @@ export function ActivityPage() {
             </tbody>
           </table>
         )}
-        {loadError ? <div className="error small">{loadError}</div> : null}
+        <ErrorNote when={loadError}>{loadError}</ErrorNote>
         {events.length > 0 ? (
           <div className="queue-add">
             {exhausted ? (
