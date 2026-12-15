@@ -447,3 +447,35 @@ warns in preflight), `HOST=127.0.0.1` pins loopback.
   verify-agents 6/6 (intermittent Chromium crashes while the host
   was saturated by unrelated computronium workers also occurred).
   P0/P2 unchanged.
+- 2026-12-15 (refactor/cleanup sweep, 11 commits `12e8ab2..f09f31b`):
+  survey-first pass per "reduce code size and complexity" (three
+  parallel area surveys + duplication scans; baseline 104 tests).
+  Backend: shared `TERMINAL_*`/`BLOCKED_AVAILABILITY` enums +
+  `inArray` sites, dead `hasEligibleWork`/`wakeProject`/`hasActive`
+  deleted; `requireExecution`/`loadIntervention`/`getSetting`/
+  `setSetting`/`resetTaskForRetry`/`ensureProviderByName` in
+  queries, `insertQueuedTask` default executor routed everywhere;
+  `providerNameOf`/`displayNameOf` (slash-less identifiers no longer
+  corrupt provider names), `insertIntervention`, `probeText`/
+  `resultLines`/`porcelainFiles` git helpers, process-group kill
+  helpers; `blockTask` folds its blocked transition (12 sites),
+  shared `finishExecution` + `raceWithTimeout`; WS param helpers.
+  Fixes along the way: scoped `commitAll` false-failure (index
+  check), `listAgents` failure-cache, `project.inspect` read-only
+  misclass, `schedule` enum, required-suite status derivation,
+  failed executions stamp `headSha`. Tests/scripts: drivers
+  consolidated into harness (`driveToState` adoption, `stepProject`,
+  `gatedAdapter`/`failFirstAdapter`/`insertExecution`/
+  `plantRunning`, suite helpers), scripts `waitForPoll`/
+  `scratchServerEnv`, `makeRepo` nested-path fix. Dashboard:
+  `ArmedButton` (7 sites), form patch helpers + policy-field map,
+  blur/localStorage helpers, TabDetails rows-as-data; fixes:
+  `advancing` dot, Shell `?`-path active link, ProvidersPanel
+  duplicate error render, silent Settings/Composer load errors;
+  dashboard build now runs `tsc` (was manual). Net −233 lines
+  (15,876 → 15,643 TS/TSX) across 74 files. G0: 105 tests
+  (one new identifier-helper test), toy 19/19, pilot 23/23,
+  tsc ×2 clean, dashboard build clean. Deferred (noted, not
+  built): long-function splits, `useAction` invoke/notice
+  unification, live-rig TS conversion — complexity-neutral or
+  gated per P2. P0/P2 unchanged.
