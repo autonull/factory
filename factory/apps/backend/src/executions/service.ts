@@ -236,9 +236,9 @@ export const executions = {
         modelId: execution.modelId,
         projectId: execution.projectId,
       });
-    }).catch(async (error: Error) => {
+    }).catch(async (error) => {
       await endLog(log.stream);
-      await executions.fail(executionId, error.message);
+      await executions.fail(executionId, errorMessage(error));
     }).finally(() => {
       pending.delete(executionId);
     });

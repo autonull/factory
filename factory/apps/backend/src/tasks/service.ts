@@ -233,9 +233,7 @@ export function createTasks(projectId: string, value: unknown) {
 
 export function deleteTask(id: string) {
   const task = requireTask(id);
-  if (ACTIVE_TASK_STATUSES.includes(task.status) || task.currentExecutionId) {
-    throw new AppError(409, 'task has an active execution', 'task_active');
-  }
+  assertNotRunning(task);
   dismissTaskInterventions(task.id);
   db.delete(t.tasks).where(eq(t.tasks.id, task.id)).run();
   clearProjectCurrent(task);

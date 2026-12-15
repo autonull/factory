@@ -75,6 +75,12 @@ function patchVerificationMeta(taskId: string | null, run: VerificationRun) {
   });
 }
 
+/** A suite's effective status: stored when stamped, else derived
+ * from its failure count (legacy summaries may lack the stamp). */
+function suiteStatus(suite: VerificationSummary['suites'][number]): string {
+  return suite.status ?? (suite.failed > 0 ? 'failed' : 'passed');
+}
+
 function finish(
   runId: string,
   status: VerificationStatus,
@@ -97,7 +103,7 @@ function finish(
       status: run.status,
       suites: run.summary?.suites.map((suite) => ({
         name: suite.name,
-        status: suite.status ?? (suite.failed > 0 ? 'failed' : 'passed'),
+        status: suiteStatus(suite),
       })) ?? [],
     },
   });
@@ -228,11 +234,11 @@ export function beginVerification(
       }
       finish(id, status, summary);
     })
-    .catch((error: Error) => finish(
+    .catch((error) => finish(
       id,
       'error',
-      { v: 1, suites: [], note: error.message },
-      error.message,
+      { v: 1, suites: [], note: errorMessage(error) },
+      errorMessage(error),
     ))
     .finally(() => activeRuns.delete(id));
 
@@ -240,16 +246,16 @@ export function beginVerification(
 }
 
 /**
- * Required suites with no passing result in `run`. A suite whose stored
- * status is absent derives it from its failure count (as finish() does),
- * so a failed-but-unstamped suite never counts as passing.
+ * Required suites with no passing result in `run` (see suiteStatus
+ * for the unstamped-suite derivation, so a failed-but-unstamped
+ * suite never counts as passing).
  */
 export function missingRequiredSuites(project: Project, run: VerificationRun): string[] {
   const suites = run.summary?.suites ?? [];
   return project.config.verificationRequiredSuites.filter((name) => {
     const suite = suites.find((candidate) => candidate.name === name);
     if (!suite) return true;
-    const status = suite.status ?? (suite.failed > 0 ? 'failed' : 'passed');
+    const status = suiteStatus(suite);
     return status === 'failed' || status === 'error';
   });
 }

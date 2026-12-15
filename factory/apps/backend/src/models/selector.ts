@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNull, lt, ne, notInArray, or, sql } from 'drizzle-orm';
 import { ACTIVE_EXEC_STATUSES, BLOCKED_AVAILABILITY } from '@factory/shared';
 import type { Project } from '@factory/shared';
 import { db } from '../db/client';
@@ -49,8 +49,8 @@ function sweepExpiredCooldowns() {
 function eligibleRows({ requireCapacity }: { requireCapacity: boolean }) {
   const conditions = [
     eq(t.models.enabled, true),
-    sql`${t.models.availability} not in ('unavailable','cooldown')`,
-    sql`${t.providers.health} != 'down'`,
+    notInArray(t.models.availability, [...BLOCKED_AVAILABILITY]),
+    ne(t.providers.health, 'down'),
     or(isNull(t.models.cooldownUntil), lt(t.models.cooldownUntil, new Date())),
   ];
   if (requireCapacity) {

@@ -2,7 +2,7 @@ import { asc, gt } from 'drizzle-orm';
 import type { WebSocket } from 'ws';
 import { ulid } from 'ulid';
 import {
-  PROJECT_TOPICS, type Topic, type WsClientMessage, type WsServerMessage,
+  errorMessage, PROJECT_TOPICS, type Topic, type WsClientMessage, type WsServerMessage,
 } from '@factory/shared';
 import { db } from '../db/client';
 import * as t from '../db/schema';
@@ -54,12 +54,12 @@ export function createWsHandler() {
             const result = await callMethod(message.method, message.params);
             send({ kind: 'response', id: message.id, ok: true, result });
           } catch (error) {
-            const failure = error as Error & { code?: string };
+            const code = (error as { code?: string }).code;
             send({
               kind: 'response',
               id: message.id,
               ok: false,
-              error: { code: failure.code ?? 'request_failed', message: failure.message },
+              error: { code: code ?? 'request_failed', message: errorMessage(error) },
             });
           }
           break;

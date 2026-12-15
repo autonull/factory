@@ -91,11 +91,10 @@ export async function onReviewing(project: Project) {
     return startVerification(project, task);
   }
 
-  const reviewCount = task.reviewCount + 1;
   markReviewOutcome(task.id, 'changes_requested', cycle, verdict.feedback);
-  setTaskStatus(task.id, 'pending', { reviewCount, currentExecutionId: null });
+  setTaskStatus(task.id, 'pending', { reviewCount: cycle, currentExecutionId: null });
 
-  if (reviewCount >= project.config.maxReviews) {
+  if (cycle >= project.config.maxReviews) {
     return blockTask(project, task.id, 'review_limit', {}, 'reviewing');
   }
   transition(project.id, 'reviewing', 'preparing');
