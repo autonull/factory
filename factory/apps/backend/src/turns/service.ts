@@ -179,7 +179,7 @@ export function createTurn(projectId: string, value: unknown) {
       notInArray(t.turns.status, TERMINAL_TURN_STATUSES),
     ))
     .get();
-  if (existing) throw new AppError(409, 'task is already queued', 'task_exists');
+  if (existing) throw new AppError(409, 'turn is already queued', 'turn_exists');
 
   const task = insertQueuedTurn(db, {
     projectId,

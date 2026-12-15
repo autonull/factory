@@ -254,7 +254,9 @@ Unchanged from `.6` §2 P0; restated so this plan reads standalone:
     `recover()` memoization (migrations only — recover has
     test-visible side effects), vitest setup-file `DB_PATH`
     (per-file lines are clearer). Do opportunistically; none
-    justifies a dedicated session.
+    justifies a dedicated session. **ASSESSED 2026-12-15 — all
+    three stay skipped, reasons confirmed on re-read (see log);
+    adjacent stale `task` error strings fixed instead.**
 
 ### P2 — Gated / deferred (triggers; do not build early)
 
@@ -465,3 +467,26 @@ by disabled-by-default · scope creep via D1/R1 triggers). New:
   pilot 22. Remaining P1: P1-6 deferred as above, P1-12
   opportunistic-only; pilot P0 HUMAN-gated. `.7` P1 list is
   now exhausted except deferred/opportunistic items.
+- 2026-12-15: **P1-12 assessed — listed items stay skipped.**
+  `loadById`: the 8 `loadXxx` one-liners stay — Project/Turn/
+  Execution loaders cast to shared types (row ≠ shared shape),
+  so a generic returns row types and pushes casts to call
+  sites; the inferred-row loaders (model/provider/maintenance/
+  intervention) are clearer explicit than a drizzle-generic
+  (`eq(table.id)` column typing is the flagged cost). Net-0
+  confirmed. `recover()` memoization: wrong on purpose —
+  `tests/harness.ts:20-22` records migrations memoized but
+  recover per load; recovery tests plant crashed rows and rely
+  on `loadModules()` triggering reconciliation. Setup-file
+  `DB_PATH`: 18 explicit per-file lines stay — a global setup
+  would also hit DB-free files (unit/auth/egress/…) and hide
+  each file's isolation choice; no bug class addressed.
+  Adjacent wart found + fixed instead: S4 rename leftovers —
+  `requireTurn` label `'task'` → `'turn'` ("turn not found")
+  and `createTurn` duplicate error `'task is already queued'`/
+  `'task_exists'` → `'turn is already queued'`/`'turn_exists'`
+  (no dashboard/test consumers match either string — grepped).
+  G0: 167 tests, toy 18, pilot 22, tsc ×2 clean. `.7` P1 list
+  closed: every item done, deferred with reason (P1-6), or
+  assessed-skipped (P1-12). Remaining overall: pilot P0
+  (HUMAN-gated) + P2 gated items on their triggers.

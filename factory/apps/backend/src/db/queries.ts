@@ -26,7 +26,7 @@ export function loadTurn(id: string | null | undefined): Turn | undefined {
 }
 
 export function requireTurn(id: string): Turn {
-  return requireRow(loadTurn(id), 'task');
+  return requireRow(loadTurn(id), 'turn');
 }
 
 export function loadExecution(id: string | null | undefined): Execution | undefined {
