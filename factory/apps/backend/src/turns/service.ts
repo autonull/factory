@@ -130,20 +130,18 @@ function frontQueueStart(tx: QueueExec, projectId: string, repeat: number): numb
   return firstPending.pos - 1;
 }
 
-export function insertQueuedTurn(
-  tx: QueueExec = db,
-  values: {
-    projectId: string;
-    kind: Turn['kind'];
-    path: string;
-    queuePosition: number;
-    maintenanceJobId?: string | null;
-    meta?: Turn['meta'];
-  },
-): Turn {
-  const id = ulid();
-  return tx.insert(t.turns).values({
-    id,
+type QueuedTurnValues = {
+  projectId: string;
+  kind: Turn['kind'];
+  path: string;
+  queuePosition: number;
+  maintenanceJobId?: string | null;
+  meta?: Turn['meta'];
+};
+
+function queuedTurnRow(values: QueuedTurnValues): typeof t.turns.$inferInsert {
+  return {
+    id: ulid(),
     projectId: values.projectId,
     kind: values.kind,
     path: values.path,
@@ -151,7 +149,24 @@ export function insertQueuedTurn(
     status: 'pending',
     ...(values.maintenanceJobId !== undefined ? { maintenanceJobId: values.maintenanceJobId } : {}),
     ...(values.meta !== undefined ? { meta: values.meta } : {}),
-  }).returning().all()[0] as Turn;
+  };
+}
+
+export function insertQueuedTurn(
+  tx: QueueExec = db,
+  values: QueuedTurnValues,
+): Turn {
+  return tx.insert(t.turns).values(queuedTurnRow(values)).returning().all()[0] as Turn;
+}
+
+/** Bulk form of `insertQueuedTurn` (`.7` P1-10): one multi-row INSERT
+ * for the repeat/createMany loops instead of one statement per row. */
+export function insertQueuedTurns(
+  tx: QueueExec,
+  rows: QueuedTurnValues[],
+): Turn[] {
+  if (rows.length === 0) return [];
+  return tx.insert(t.turns).values(rows.map(queuedTurnRow)).returning().all() as Turn[];
 }
 
 export function createTurn(projectId: string, value: unknown) {
@@ -197,9 +212,10 @@ export function createPromptTurn(projectId: string, value: unknown) {
     let position = input.front
       ? frontQueueStart(tx, projectId, repeat)
       : maxQueuePosition(projectId, tx);
+    const rows: QueuedTurnValues[] = [];
     for (let index = 0; index < repeat; index += 1) {
       position += 1;
-      created.push(insertQueuedTurn(tx, {
+      rows.push({
         projectId,
         kind: 'maintenance',
         path: input.planPath?.trim() || name,
@@ -213,8 +229,9 @@ export function createPromptTurn(projectId: string, value: unknown) {
           ...(input.dispatch ? { dispatch: input.dispatch } : {}),
           ...(input.flavor ? { flavor: input.flavor } : {}),
         },
-      }));
+      });
     }
+    created.push(...insertQueuedTurns(tx, rows));
   });
   wakeAfterProjectChange(projectId);
   return created;
@@ -234,6 +251,7 @@ export function createTurns(projectId: string, value: unknown) {
   const created: Turn[] = [];
   const skipped: Array<{ path: string; reason: string }> = [];
   db.transaction((tx) => {
+    const rows: QueuedTurnValues[] = [];
     for (const path of input.paths) {
       if (activePaths.has(path)) {
         skipped.push({ path, reason: 'already_queued' });
@@ -241,13 +259,14 @@ export function createTurns(projectId: string, value: unknown) {
       }
       activePaths.add(path);
       max += 1;
-      created.push(insertQueuedTurn(tx, {
+      rows.push({
         projectId,
         kind: 'todo',
         path,
         queuePosition: max,
-      }));
+      });
     }
+    created.push(...insertQueuedTurns(tx, rows));
   });
   wakeAfterProjectChange(projectId);
   return { created, skipped };

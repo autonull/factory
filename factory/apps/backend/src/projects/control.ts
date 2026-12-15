@@ -1,4 +1,4 @@
-import { ACTIVE_EXEC_STATUSES, ACTIVE_TURN_STATUSES, type Project } from '@factory/shared';
+import { ACTIVE_EXEC_STATUSES, ACTIVE_TURN_STATUSES, PROJECT_STATES, type Project, type ProjectState } from '@factory/shared';
 import { loadTurn, patchProject, patchTurn, requireExecution, requireProject } from '../db/queries';
 import { AppError } from '../errors';
 import { executions } from '../executions/service';
@@ -15,6 +15,25 @@ function resetCurrentTaskToPending(project: Project) {
   }
 }
 
+type TransitionOutcome = 'moved' | 'settled' | 'exhausted';
+
+/** Reload-and-retry CAS transition (`.7` P1-10: pause/resume loop
+ * dedupe). Up to 3 attempts; `settledStates` already satisfy the
+ * caller (another actor got there first — not a conflict);
+ * `exhausted` means every reload lost the race. */
+function transitionWithRetry(
+  id: string,
+  settledStates: ProjectState[],
+  target: ProjectState,
+): TransitionOutcome {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const fresh = requireProject(id);
+    if (settledStates.includes(fresh.state)) return 'settled';
+    if (transition(id, fresh.state, target)) return 'moved';
+  }
+  return 'exhausted';
+}
+
 export async function pauseProject(id: string, reason = 'human pause') {
   let project = requireProject(id);
   if (['paused', 'finished'].includes(project.state)) return project;
@@ -23,15 +42,12 @@ export async function pauseProject(id: string, reason = 'human pause') {
   // so the stopped execution cannot be auto-restarted by a racing tick.
   // Reload-and-retry on a lost CAS race instead of silently no-oping:
   // the operator asked for a pause and must get one (or a clear error).
-  let paused = false;
-  for (let attempt = 0; attempt < 3 && !paused; attempt += 1) {
-    project = requireProject(id);
-    if (['paused', 'finished'].includes(project.state)) return project;
-    paused = transition(id, project.state, 'paused');
-  }
-  if (!paused) {
+  const outcome = transitionWithRetry(id, ['paused', 'finished'], 'paused');
+  if (outcome === 'settled') return requireProject(id);
+  if (outcome === 'exhausted') {
     throw new AppError(409, 'project keeps changing state — try pausing again', 'pause_conflict');
   }
+  project = requireProject(id);
   resetCurrentTaskToPending(project);
   patchProject(id, { currentExecutionId: null });
   if (project.currentExecutionId) await executions.stop(project.currentExecutionId, reason);
@@ -69,14 +85,16 @@ function resumeFromInactive(id: string, verb: string) {
       'project_blocked',
     );
   }
-  if (['paused', 'finished', 'error'].includes(project.state)) {
-    let moved = false;
-    for (let attempt = 0; attempt < 3 && !moved; attempt += 1) {
-      const fresh = requireProject(id);
-      if (!['paused', 'finished', 'error'].includes(fresh.state)) break;
-      moved = transition(id, fresh.state, 'idle');
-    }
-    if (!moved && ['paused', 'finished', 'error'].includes(requireProject(id).state)) {
+  const resumable: ProjectState[] = ['paused', 'finished', 'error'];
+  if (resumable.includes(project.state)) {
+    // Any state outside the resume set means another actor already
+    // moved the lane — settled, not a conflict.
+    const outcome = transitionWithRetry(
+      id,
+      PROJECT_STATES.filter((state) => !resumable.includes(state)),
+      'idle',
+    );
+    if (outcome === 'exhausted') {
       throw new AppError(409, 'project keeps changing state — try resuming again', 'resume_conflict');
     }
   }

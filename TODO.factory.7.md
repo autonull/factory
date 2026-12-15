@@ -234,8 +234,10 @@ Unchanged from `.6` §2 P0; restated so this plan reads standalone:
    syntax only is churn without a behavior payoff. Revisit only
    bundled with a change to `useAction` semantics itself.
 10. **Complexity-neutral backend dedupes (batch only with a
-    sweep).** Repeat-insert loop, pause/resume CAS loops (sweep
-    #3 list). Skip unless touching the area anyway.
+    sweep). DONE 2026-12-15** — batch landed: pause/resume CAS
+    loops → `transitionWithRetry` tri-state helper; repeat-insert
+    loops (`createPromptTurn` repeat + `createTurns`) →
+    `insertQueuedTurns` bulk insert. (Sweep-#3 list.)
 11. **Live-rig TS conversion decision.** Deferred twice; the
     `.mjs` rigs keep drifting (sweep #3 fixed drift directly).
     Decide the typed WS call surface first (shared contract types
@@ -415,3 +417,25 @@ by disabled-by-default · scope creep via D1/R1 triggers). New:
   G0: 167 tests, toy 18, pilot 22,
   tsc ×2 clean. Remaining P1: P1-6 (deferred at `.8` S6),
   P1-10/11/12 opportunistic; pilot P0 HUMAN-gated.
+- 2026-12-15: **P1-10 done** (sweep batch, both items).
+  `transitionWithRetry` in `projects/control.ts`: the pause and
+  resume 3-attempt reload-and-retry loops collapse to one helper
+  returning `moved | settled | exhausted` (`settledStates` =
+  another actor already satisfied the caller — pause settles on
+  paused/finished and returns without touching the execution,
+  exactly as before; resume settles on any state outside
+  paused/finished/error via the `PROJECT_STATES` complement).
+  Conflict errors (`pause_conflict`/`resume_conflict`, 409) and
+  every reachable path preserved; reliability pause/resume/
+  stop tests green. Repeat-insert: `insertQueuedTurns` bulk
+  helper in `turns/service.ts` (shared `queuedTurnRow` builder;
+  single-row `insertQueuedTurn` kept for one-offs) — the
+  `createPromptTurn` repeat loop and `createTurns` loop now emit
+  one multi-row INSERT inside their existing transactions
+  instead of one statement per row; order/positions/ulids and
+  the `already_queued` skip logic unchanged (prompt-jobs
+  repeat:2 and ops createMany tests cover both paths). G0:
+  167 tests (unchanged count), toy 18, pilot 22, tsc ×2 clean.
+  Remaining P1: P1-6 (deferred — extract only bundled with a
+  Settings change), P1-11 rig-TS decision, P1-12 opportunistic;
+  pilot P0 HUMAN-gated.
