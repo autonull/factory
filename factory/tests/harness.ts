@@ -125,8 +125,75 @@ export async function waitFor<T>(
   throw new Error('waitFor timeout');
 }
 
+/** One orchestration step for `projectId` (paused/blocked/finished: no-op).
+ * While executing, waits briefly for the run to settle, then re-dispatches
+ * onExecuting with a fresh row — the interleaved driver parallel lanes need.
+ * `hardExecutionWait` turns the settle waits into hard waits (timeout
+ * throws) and `waitForVerification` waits out a running verification;
+ * driveToState uses both. */
+export async function stepProject(
+  harness: Harness,
+  projectId: string,
+  opts?: { executionWaitMs?: number; hardExecutionWait?: boolean; waitForVerification?: boolean },
+) {
+  const { db, schema: t, handlers } = harness;
+  const load = () => db.select().from(t.projects)
+    .where(eq(t.projects.id, projectId))
+    .get()!;
+  const project = load();
+  const settledExecution = () => {
+    const execution = project.currentExecutionId
+      ? db.select().from(t.executions)
+        .where(eq(t.executions.id, project.currentExecutionId))
+        .get()
+      : null;
+    return execution && !ACTIVE_EXEC_STATUSES.includes(execution.status) ? execution : null;
+  };
+  const waitSettled = async (ms: number) => {
+    if (opts?.hardExecutionWait) {
+      await waitFor(settledExecution, ms);
+    } else {
+      try {
+        await waitFor(settledExecution, ms);
+      } catch { /* still running: fine */ }
+    }
+  };
+  switch (project.state) {
+    case 'idle': await handlers.onIdle(project); break;
+    case 'selecting': await handlers.onSelecting(project); break;
+    case 'preparing': await handlers.onPreparing(project); break;
+    case 'executing':
+      await waitSettled(opts?.executionWaitMs ?? 300);
+      await handlers.onExecuting(load());
+      break;
+    case 'checking': await handlers.onChecking(project); break;
+    case 'reviewing':
+      if (opts?.hardExecutionWait) await waitSettled(opts.executionWaitMs ?? 20_000);
+      await handlers.onReviewing(project);
+      break;
+    case 'verifying':
+      if (opts?.waitForVerification) {
+        await waitFor(() => {
+          const run = project.currentVerificationRunId
+            ? db.select().from(t.verificationRuns)
+              .where(eq(t.verificationRuns.id, project.currentVerificationRunId))
+              .get()
+            : null;
+          return run && run.status !== 'running' ? run : null;
+        }, 20_000);
+      }
+      await handlers.onVerifying(project);
+      break;
+    case 'committing': await handlers.onCommitting(project); break;
+    case 'advancing': await handlers.onAdvancing(project); break;
+    default: break; // paused / blocked / finished: nothing to drive
+  }
+  return load();
+}
+
 /** Step a project through the orchestration handlers until it reaches
- * `target` (the driver several suites used to copy verbatim). */
+ * `target` (the driver several suites used to copy verbatim). Executes
+ * and reviews hard-wait for their run to settle, as before. */
 export async function driveToState(
   harness: Awaited<ReturnType<typeof loadModules>>,
   projectId: string,
@@ -137,26 +204,7 @@ export async function driveToState(
     onStep?: (project: Parameters<typeof harness.handlers.onIdle>[0]) => boolean | Promise<boolean>;
   },
 ) {
-  const { db, schema: t, handlers } = harness;
-  type ProjectRow = Parameters<typeof handlers.onIdle>[0];
-  const executionDone = (project: ProjectRow) => waitFor(() => {
-    const execution = project.currentExecutionId
-      ? db.select().from(t.executions)
-        .where(eq(t.executions.id, project.currentExecutionId))
-        .get()
-      : null;
-    return execution && !ACTIVE_EXEC_STATUSES.includes(execution.status)
-      ? execution
-      : null;
-  }, 20_000);
-  const simple: Record<string, (project: ProjectRow) => Promise<unknown>> = {
-    idle: handlers.onIdle,
-    selecting: handlers.onSelecting,
-    preparing: handlers.onPreparing,
-    checking: handlers.onChecking,
-    committing: handlers.onCommitting,
-    advancing: handlers.onAdvancing,
-  };
+  const { db, schema: t } = harness;
   for (let step = 0; step < (opts?.maxSteps ?? 160); step += 1) {
     const project = db.select().from(t.projects)
       .where(eq(t.projects.id, projectId))
@@ -164,68 +212,16 @@ export async function driveToState(
     if (!project) throw new Error('project disappeared');
     if (project.state === target) return project;
     if (opts?.onStep && await opts.onStep(project)) continue;
-    if (project.state === 'executing') {
-      await executionDone(project);
-      await handlers.onExecuting(project);
-    } else if (project.state === 'reviewing') {
-      await executionDone(project);
-      await handlers.onReviewing(project);
-    } else if (project.state === 'verifying') {
-      await waitFor(() => {
-        const run = project.currentVerificationRunId
-          ? db.select().from(t.verificationRuns)
-            .where(eq(t.verificationRuns.id, project.currentVerificationRunId))
-            .get()
-          : null;
-        return run && run.status !== 'running' ? run : null;
-      }, 20_000);
-      await handlers.onVerifying(project);
-    } else if (simple[project.state]) {
-      await simple[project.state]!(project);
-    } else {
+    if (['paused', 'blocked', 'finished', 'error'].includes(project.state)) {
       throw new Error(`unexpected state ${project.state}`);
     }
+    await stepProject(harness, projectId, {
+      executionWaitMs: 20_000,
+      hardExecutionWait: true,
+      waitForVerification: true,
+    });
   }
   throw new Error('driver did not reach target');
-}
-/** One orchestration step for `projectId` (paused/blocked/finished: no-op).
- * While executing, waits briefly for the run to settle, then re-dispatches
- * onExecuting with a fresh row — the interleaved driver parallel lanes need. */
-export async function stepProject(
-  harness: Harness,
-  projectId: string,
-  opts?: { executionWaitMs?: number },
-) {
-  const { db, schema: t, handlers } = harness;
-  const load = () => db.select().from(t.projects)
-    .where(eq(t.projects.id, projectId))
-    .get()!;
-  const project = load();
-  switch (project.state) {
-    case 'idle': await handlers.onIdle(project); break;
-    case 'selecting': await handlers.onSelecting(project); break;
-    case 'preparing': await handlers.onPreparing(project); break;
-    case 'executing':
-      try {
-        await waitFor(() => {
-          const execution = project.currentExecutionId
-            ? db.select().from(t.executions)
-              .where(eq(t.executions.id, project.currentExecutionId))
-              .get()
-            : null;
-          return execution && !ACTIVE_EXEC_STATUSES.includes(execution.status) ? execution : null;
-        }, opts?.executionWaitMs ?? 300);
-      } catch { /* still running: fine */ }
-      await handlers.onExecuting(load());
-      break;
-    case 'checking': await handlers.onChecking(project); break;
-    case 'reviewing': await handlers.onReviewing(project); break;
-    case 'verifying': await handlers.onVerifying(project); break;
-    case 'committing': await handlers.onCommitting(project); break;
-    case 'advancing': await handlers.onAdvancing(project); break;
-    default: break; // paused / blocked / finished: nothing to drive
-  }
-  return load();
 }
 /** Adapter that fails its first run, then completes like `completionAdapter`. */
 export function failFirstAdapter(error = '503 service unavailable') {
