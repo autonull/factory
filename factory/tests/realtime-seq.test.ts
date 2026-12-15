@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Snapshot } from '@factory/shared';
 import { applySnapshot, callTimeoutMs } from '../apps/dashboard/src/realtime';
 import { useFactoryStore } from '../apps/dashboard/src/store';
-import { hasCapacityWait } from '../apps/dashboard/src/capacity';
+import { hasCapacityWait, hasSelectableModel } from '../apps/dashboard/src/capacity';
 import { formatPayload } from '../apps/dashboard/src/payload';
 
 function snapshot(seq: number): Snapshot {
@@ -74,6 +74,25 @@ describe('dashboard capacity mirror (hasCapacityWait)', () => {
     expect(hasCapacityWait(snap([provider()], [model({
       availability: 'cooldown', cooldownUntil: new Date(now - 60_000),
     })]), now)).toBe(true);
+  });
+
+  it('hasSelectableModel mirrors selector eligibility, not just enabled+availability', () => {
+    expect(hasSelectableModel(snap([provider()], [model()]), now)).toBe(true);
+    expect(hasSelectableModel(snap([], []), now)).toBe(false);
+    expect(hasSelectableModel(snap([provider({ health: 'down' })], [model()]), now)).toBe(false);
+    expect(hasSelectableModel(snap([provider()], [model({
+      availability: 'cooldown', cooldownUntil: new Date(now + 60_000),
+    })]), now)).toBe(false);
+    // Blocked availability with no cooldown stamp never selects; an
+    // expired cooldown does (the backend sweep restores it).
+    expect(hasSelectableModel(snap([provider()], [model({
+      availability: 'unavailable', cooldownUntil: null,
+    })]), now)).toBe(false);
+    expect(hasSelectableModel(snap([provider()], [model({
+      availability: 'cooldown', cooldownUntil: new Date(now - 60_000),
+    })]), now)).toBe(true);
+    // A missing provider row cannot be selected against.
+    expect(hasSelectableModel(snap([], [model()]), now)).toBe(false);
   });
 });
 

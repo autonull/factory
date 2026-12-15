@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ACTIVE_EXEC_STATUSES, ACTIVE_TASK_STATUSES, BLOCKED_AVAILABILITY, type Execution, type QuickPrompt } from '@factory/shared';
+import { ACTIVE_EXEC_STATUSES, ACTIVE_TASK_STATUSES, type Execution, type QuickPrompt } from '@factory/shared';
 import { useAction, useRequest } from '../../hooks';
 import { call } from '../../realtime';
 import { useFactoryStore } from '../../store';
 import { Badge, ErrorNote, errorMessage, modelForExecution, MoveButtons, readJSON, taskLabel, writeLocal } from '../../lib';
-import { hasCapacityWait } from '../../capacity';
+import { hasCapacityWait, hasSelectableModel } from '../../capacity';
 import { Interventions } from '../../components/Interventions';
 import { Settings } from '../Settings';
 import { OutputPanel } from './OutputPanel';
@@ -260,9 +260,7 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
         project={project}
         jobs={jobs}
         planCandidates={planCandidates}
-        modelsAvailable={snapshot.models.some((model) => (
-          model.enabled && !BLOCKED_AVAILABILITY.includes(model.availability)
-        ))}
+        modelsAvailable={hasSelectableModel(snapshot)}
         quickPrompts={quickList}
         quickBlocked={blocked}
         quickBusy={action.busy}
