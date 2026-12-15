@@ -3,7 +3,7 @@ import { ulid } from 'ulid';
 import { z } from 'zod';
 import { ACTIVE_TASK_STATUSES, type Project, type Task } from '@factory/shared';
 import { db } from '../db/client';
-import { loadMaintenanceJob, loadModel, loadTask, requireMaintenanceJob, requireProject } from '../db/queries';
+import { loadMaintenanceJob, loadModel, requireMaintenanceJob, requireProject } from '../db/queries';
 import * as t from '../db/schema';
 import { AppError } from '../errors';
 import { parse } from '../validation';
@@ -222,23 +222,20 @@ export function ensureMaintenanceTask(project: Project): Task | null {
       .get();
     if (existing) continue;
 
-    const id = ulid();
-    db.insert(t.tasks).values({
-      id,
+    const task = insertQueuedTask(db, {
       projectId: project.id,
       kind: 'maintenance',
       path: job.name,
       maintenanceJobId: job.id,
       queuePosition: nextQueuePosition(project.id),
-      status: 'pending',
-    }).run();
+    });
     // Cooldown starts at dispatch, not completion: a blocked/skipped task
     // must not make the same job immediately eligible again.
     db.update(t.maintenanceJobs)
       .set({ lastRunAt: new Date(), updatedAt: new Date() })
       .where(eq(t.maintenanceJobs.id, job.id))
       .run();
-    return loadTask(id) as Task;
+    return task;
   }
   return null;
 }

@@ -2,6 +2,7 @@ import { and, asc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { ACTIVE_EXEC_STATUSES, BLOCKED_AVAILABILITY } from '@factory/shared';
 import type { Project } from '@factory/shared';
 import { db } from '../db/client';
+import { loadModel } from '../db/queries';
 import * as t from '../db/schema';
 import { eventLog } from '../events/log';
 import { classifyError } from './classify';
@@ -187,7 +188,7 @@ export const selector = {
   },
 
   reportSuccess(modelId: string) {
-    const model = db.select().from(t.models).where(eq(t.models.id, modelId)).get();
+    const model = loadModel(modelId);
     if (!model) return;
     if (model.availability !== 'available' || model.cooldownUntil) {
       db.update(t.models)

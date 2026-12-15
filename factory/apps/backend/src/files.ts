@@ -1,4 +1,10 @@
 import { closeSync, fstatSync, openSync, readSync, statSync } from 'node:fs';
+import { isAbsolute, resolve } from 'node:path';
+
+/** Resolve a repo-relative path against the repo root (absolute passes through). */
+export function resolveInRepo(repoPath: string, path: string): string {
+  return isAbsolute(path) ? path : resolve(repoPath, path);
+}
 
 // Bounded file reads for operator/agent-controlled files (TODOs, logs):
 // reading a whole file that an agent may have grown to gigabytes would

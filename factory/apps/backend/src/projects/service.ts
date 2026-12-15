@@ -7,7 +7,7 @@ import {
 } from '@factory/shared';
 import { factoryRoot } from '../config';
 import { db } from '../db/client';
-import { findActiveExecution, requireProject } from '../db/queries';
+import { findActiveExecution, getSetting, requireProject, setSetting } from '../db/queries';
 import * as t from '../db/schema';
 import { AppError } from '../errors';
 import {
@@ -71,15 +71,12 @@ export function getProject(id: string) {
 const TOMBSTONE_KEY = 'unregisteredRepos';
 
 export function unregisteredRepoPaths(): Set<string> {
-  const row = db.select().from(t.settings).where(eq(t.settings.key, TOMBSTONE_KEY)).get();
-  const value = row?.value;
+  const value = getSetting<unknown>(TOMBSTONE_KEY);
   return new Set(Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : []);
 }
 
 function setUnregisteredRepoPaths(paths: Set<string>) {
-  const value = [...paths];
-  db.delete(t.settings).where(eq(t.settings.key, TOMBSTONE_KEY)).run();
-  db.insert(t.settings).values({ key: TOMBSTONE_KEY, value }).run();
+  setSetting(TOMBSTONE_KEY, [...paths]);
 }
 
 /** Operator-typed paths: `~/…` expands, relatives resolve against the

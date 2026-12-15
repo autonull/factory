@@ -1,6 +1,5 @@
-import { isAbsolute, resolve } from 'node:path';
 import type { CompletionResult, Task } from '@factory/shared';
-import { isFile, readHead } from '../files';
+import { isFile, readHead, resolveInRepo } from '../files';
 
 // TODO files beyond this size are scanned head-only: a marker past the
 // cap cannot complete the task (it burns continuations, then blocks —
@@ -28,7 +27,7 @@ function contentLines(content: string): string[] {
 }
 
 export function detectCompletion(repoPath: string, task: Task): CompletionResult {
-  const fullPath = isAbsolute(task.path) ? task.path : resolve(repoPath, task.path);
+  const fullPath = resolveInRepo(repoPath, task.path);
   if (!isFile(fullPath)) {
     return { complete: false, signal: 'none', summary: 'todo missing' };
   }

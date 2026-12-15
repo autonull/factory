@@ -1,7 +1,7 @@
 import type {
   Project, Task, TaskStatus,
 } from '@factory/shared';
-import { isAbsolute, resolve } from 'node:path';
+import { resolveInRepo } from '../../files';
 import { and, eq, sql } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import { db } from '../../db/client';
@@ -87,5 +87,5 @@ export function clearCurrentExecution(project: Project) {
 }
 
 export function resolveTaskPath(project: Project, task: Task): string {
-  return isAbsolute(task.path) ? task.path : resolve(project.repoPath, task.path);
+  return resolveInRepo(project.repoPath, task.path);
 }

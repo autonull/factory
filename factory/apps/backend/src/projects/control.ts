@@ -1,11 +1,10 @@
 import { eq } from 'drizzle-orm';
 import { ACTIVE_EXEC_STATUSES, ACTIVE_TASK_STATUSES, type Project } from '@factory/shared';
 import { db } from '../db/client';
-import { requireProject } from '../db/queries';
+import { loadTask, requireExecution, requireProject } from '../db/queries';
 import * as t from '../db/schema';
 import { AppError } from '../errors';
 import { executions } from '../executions/service';
-import { getExecution } from '../executions/repository';
 import { eventLog } from '../events/log';
 import { kick } from '../runtime';
 import { transition } from '../orchestration/transitions';
@@ -13,7 +12,7 @@ import { abortVerificationForProject } from '../verification/service';
 
 function resetCurrentTaskToPending(project: Project) {
   if (!project.currentTaskId) return;
-  const task = db.select().from(t.tasks).where(eq(t.tasks.id, project.currentTaskId)).get();
+  const task = loadTask(project.currentTaskId);
   if (task && ACTIVE_TASK_STATUSES.includes(task.status)) {
     db.update(t.tasks)
       .set({ status: 'pending', currentExecutionId: null, updatedAt: new Date() })
@@ -115,9 +114,9 @@ export async function stopProjectExecution(id: string, reason = 'human stop') {
 }
 
 export async function stopExecution(id: string, reason: string) {
-  const execution = getExecution(id);
+  const execution = requireExecution(id);
   if (ACTIVE_EXEC_STATUSES.includes(execution.status)) {
     await executions.stop(execution.id, reason);
   }
-  return getExecution(execution.id);
+  return requireExecution(execution.id);
 }

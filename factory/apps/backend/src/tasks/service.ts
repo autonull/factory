@@ -3,7 +3,7 @@ import { ulid } from 'ulid';
 import { z } from 'zod';
 import { ACTIVE_EXEC_STATUSES, ACTIVE_TASK_STATUSES, TASK_STATUSES, TERMINAL_TASK_STATUSES, type Task } from '@factory/shared';
 import { db } from '../db/client';
-import { loadProject, requireProject, requireTask, resetProjectToIdle } from '../db/queries';
+import { loadProject, requireProject, requireTask, resetProjectToIdle, resetTaskForRetry } from '../db/queries';
 import * as t from '../db/schema';
 import { AppError } from '../errors';
 import { kick } from '../runtime';
@@ -120,7 +120,7 @@ export function frontQueueStart(tx: QueueExec, projectId: string, repeat: number
 }
 
 export function insertQueuedTask(
-  tx: QueueExec,
+  tx: QueueExec = db,
   values: {
     projectId: string;
     kind: Task['kind'];
@@ -156,17 +156,14 @@ export function createTask(projectId: string, value: unknown) {
     .get();
   if (existing) throw new AppError(409, 'task is already queued', 'task_exists');
 
-  const id = ulid();
-  db.insert(t.tasks).values({
-    id,
+  const task = insertQueuedTask(db, {
     projectId,
-    kind: input.kind,
+    kind: input.kind ?? 'todo',
     path: input.path,
     queuePosition: input.queuePosition ?? nextQueuePosition(projectId),
-    status: 'pending',
-  }).run();
+  });
   wakeAfterProjectChange(projectId);
-  return requireTask(id);
+  return task;
 }
 
 export function createPromptTask(projectId: string, value: unknown) {
@@ -222,17 +219,13 @@ export function createTasks(projectId: string, value: unknown) {
       continue;
     }
     activePaths.add(path);
-    const id = ulid();
     max += 1;
-    db.insert(t.tasks).values({
-      id,
+    created.push(insertQueuedTask(db, {
       projectId,
       kind: 'todo',
       path,
       queuePosition: max,
-      status: 'pending',
-    }).run();
-    created.push(id);
+    }).id);
   }
   wakeAfterProjectChange(projectId);
   return {
@@ -268,17 +261,8 @@ export function updateTask(id: string, value: unknown) {
 export function retryTask(id: string) {
   const task = requireTask(id);
   assertNotRunning(task);
-  const { review: _review, error: _error, ...meta } = task.meta;
-  db.update(t.tasks).set({
-    status: 'pending',
-    // A retry restarts the loop: clear the counters that blocked it.
-    continuationCount: 0,
-    failureCount: 0,
-    reviewCount: 0,
-    currentExecutionId: null,
-    meta,
-    updatedAt: new Date(),
-  }).where(eq(t.tasks.id, task.id)).run();
+  // A retry restarts the loop: clear the counters that blocked it.
+  resetTaskForRetry(task);
   const project = loadProject(task.projectId);
   if (project?.currentTaskId === task.id && ['blocked', 'error'].includes(project.state)) {
     resetProjectToIdle(project.id);

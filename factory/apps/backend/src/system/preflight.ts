@@ -1,9 +1,9 @@
 import { spawnSync } from 'node:child_process';
 import { statfsSync } from 'node:fs';
 import { BLOCKED_AVAILABILITY } from '@factory/shared';
-import { eq } from 'drizzle-orm';
 import { env, paths } from '../config';
 import { db } from '../db/client';
+import { getSetting, setSetting } from '../db/queries';
 import { errorMessage } from '../errors';
 import * as t from '../db/schema';
 import { childEnv } from '../executions/adapter';
@@ -128,15 +128,14 @@ export function runPreflight(): PreflightResult {
   };
   last = result;
 
-  db.delete(t.settings).where(eq(t.settings.key, 'preflight')).run();
-  db.insert(t.settings).values({ key: 'preflight', value: result }).run();
+  setSetting('preflight', result);
   return result;
 }
 
 export function preflightSnapshot(): PreflightResult | null {
   if (last) return last;
-  const row = db.select().from(t.settings).where(eq(t.settings.key, 'preflight')).get();
-  if (!row) return null;
-  last = row.value as PreflightResult;
+  const value = getSetting<PreflightResult>('preflight');
+  if (!value) return null;
+  last = value;
   return last;
 }

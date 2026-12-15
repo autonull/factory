@@ -4,8 +4,7 @@ import { and, desc, eq, gt, inArray } from 'drizzle-orm';
 import { db } from '../db/client';
 import { readTail } from '../files';
 import * as t from '../db/schema';
-import { loadExecution, boundedLimit } from '../db/queries';
-import { AppError } from '../errors';
+import { boundedLimit, requireExecution } from '../db/queries';
 
 export function listExecutions(limit = 100, projectId?: string) {
   const bounded = boundedLimit(limit, 100);
@@ -16,12 +15,6 @@ export function listExecutions(limit = 100, projectId?: string) {
     ? query.where(eq(t.executions.projectId, projectId))
     : query
   ).all();
-}
-
-export function getExecution(id: string) {
-  const execution = loadExecution(id);
-  if (!execution) throw new AppError(404, 'execution not found', 'not_found');
-  return execution;
 }
 
 export function activeExecutions() {
@@ -44,7 +37,7 @@ export function executionEvents(id: string, after = 0) {
 const OUTPUT_LIMIT = 2_000_000;
 
 export function executionOutput(id: string) {
-  const execution = getExecution(id);
+  const execution = requireExecution(id);
   if (execution.outputRef) {
     try {
       const { size } = statSync(execution.outputRef);

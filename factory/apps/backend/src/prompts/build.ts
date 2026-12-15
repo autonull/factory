@@ -1,15 +1,11 @@
-import { isAbsolute, resolve } from 'node:path';
-import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { EXEC_TEMPLATES, PROMPT_VARIABLES } from '@factory/shared';
 import type { ExecTemplate, Execution, Project, Task } from '@factory/shared';
-import { db } from '../db/client';
-import { loadTask, requireProject } from '../db/queries';
-import * as t from '../db/schema';
+import { loadMaintenanceJob, loadTask, requireProject } from '../db/queries';
 import { currentBranch, recentLog, statusPorcelain } from '../git/ops';
 import { render } from './render';
 import { parse } from '../validation';
-import { isFile, readHead } from '../files';
+import { isFile, readHead, resolveInRepo } from '../files';
 
 export interface PromptContext {
   project: Project;
@@ -107,14 +103,12 @@ function promptVars({
   task: Task | null;
   template: ExecTemplate;
 }): Record<string, string> {
-  const taskPath = task ? (isAbsolute(task.path) ? task.path : resolve(project.repoPath, task.path)) : '';
+  const taskPath = task ? resolveInRepo(project.repoPath, task.path) : '';
   const content = taskPath && isFile(taskPath)
     ? readHead(taskPath, 100_000) ?? ''
     : '';
   const maintenance = task?.maintenanceJobId
-    ? db.select().from(t.maintenanceJobs)
-      .where(eq(t.maintenanceJobs.id, task.maintenanceJobId))
-      .get()
+    ? loadMaintenanceJob(task.maintenanceJobId)
     : undefined;
   const plan = task?.kind === 'todo'
     ? task.path

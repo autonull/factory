@@ -5,8 +5,9 @@ import { eventLog } from '../events/log';
 import { queryEvents } from '../events/query';
 import { executions } from '../executions/service';
 import {
-  activeExecutions, executionEvents, executionOutput, getExecution, listExecutions,
+  activeExecutions, executionEvents, executionOutput, listExecutions,
 } from '../executions/repository';
+import { requireExecution } from '../db/queries';
 import {
   listInterventions, listProjectInterventions, resolveIntervention,
 } from '../interventions/service';
@@ -165,7 +166,7 @@ const methods: Record<string, Handler> = {
       typeof projectId === 'string' && projectId ? projectId : undefined,
     );
   },
-  'execution.get': (params) => getExecution(id(params)),
+  'execution.get': (params) => requireExecution(id(params)),
   'execution.active': () => activeExecutions(),
   'execution.events': (params) => {
     const after = Number(record(params).after ?? 0);

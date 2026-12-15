@@ -110,6 +110,49 @@ export function latestContinueExecution(projectId: string, taskId?: string | nul
     .get() as Execution | undefined;
 }
 
+export function requireExecution(id: string): Execution {
+  const execution = loadExecution(id);
+  if (!execution) throw new AppError(404, 'execution not found', 'not_found');
+  return execution;
+}
+export function loadIntervention(id: string) {
+  return db.select().from(t.interventions).where(eq(t.interventions.id, id)).get();
+}
+export function requireIntervention(id: string) {
+  const intervention = loadIntervention(id);
+  if (!intervention) throw new AppError(404, 'intervention not found', 'not_found');
+  return intervention;
+}
+/** Settings KV read: the JSON value stored for `key`, if any. */
+export function getSetting<T>(key: string): T | undefined {
+  const row = db.select().from(t.settings).where(eq(t.settings.key, key)).get();
+  return row?.value as T | undefined;
+}
+/** Settings KV write (upsert). */
+export function setSetting(key: string, value: unknown) {
+  db.insert(t.settings).values({ key, value })
+    .onConflictDoUpdate({
+      target: t.settings.key,
+      set: { value, updatedAt: new Date() },
+    })
+    .run();
+}
+/**
+ * Reset a blocked/failed task to pending for a fresh loop: counters that
+ * blocked it cleared, stale review/error meta dropped (retry + resolve).
+ */
+export function resetTaskForRetry(task: Task) {
+  const { review: _review, error: _error, ...meta } = task.meta;
+  db.update(t.tasks).set({
+    status: 'pending',
+    continuationCount: 0,
+    failureCount: 0,
+    reviewCount: 0,
+    currentExecutionId: null,
+    meta,
+    updatedAt: new Date(),
+  }).where(eq(t.tasks.id, task.id)).run();
+}
 export function patchTaskMeta(taskId: string, patch: Partial<TaskMeta>) {
   const task = loadTask(taskId);
   if (!task) return;

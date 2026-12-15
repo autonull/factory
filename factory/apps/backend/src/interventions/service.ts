@@ -2,9 +2,8 @@ import { and, desc, eq } from 'drizzle-orm';
 import type { InterventionDecision, InterventionStatus, Project, Task } from '@factory/shared';
 import { db } from '../db/client';
 import * as t from '../db/schema';
-import { boundedLimit, loadExecution, loadProject, loadTask, resetProjectToIdle } from '../db/queries';
+import { boundedLimit, loadExecution, loadIntervention, loadProject, loadTask, requireIntervention, resetProjectToIdle, resetTaskForRetry } from '../db/queries';
 import { eventLog } from '../events/log';
-import { AppError } from '../errors';
 import {
   changedFiles, commitAll, headSha, isAncestor, logSince, revList, statusPorcelain,
 } from '../git/ops';
@@ -74,8 +73,7 @@ export function resolveIntervention(
   status: InterventionDecision,
   resolution?: string,
 ) {
-  const intervention = db.select().from(t.interventions).where(eq(t.interventions.id, id)).get();
-  if (!intervention) throw new AppError(404, 'intervention not found', 'not_found');
+  const intervention = requireIntervention(id);
 
   // CAS: only an open intervention can be decided. A double-click or a
   // second tab resolving again is a no-op, never a second approval
@@ -87,7 +85,7 @@ export function resolveIntervention(
   }).where(and(eq(t.interventions.id, intervention.id), eq(t.interventions.status, 'open')))
     .returning({ id: t.interventions.id }).all();
   if (decided.length === 0) {
-    return db.select().from(t.interventions).where(eq(t.interventions.id, intervention.id)).get();
+    return loadIntervention(intervention.id);
   }
 
   const remaining = db.select({ id: t.interventions.id }).from(t.interventions)
@@ -111,9 +109,7 @@ export function resolveIntervention(
               .where(eq(t.interventions.id, intervention.id)).run();
             throw error;
           }
-          return db.select().from(t.interventions)
-            .where(eq(t.interventions.id, intervention.id))
-            .get();
+          return loadIntervention(intervention.id);
         }
       }
       // Resolve means "I handled the cause — run it again": re-queue the
@@ -121,22 +117,11 @@ export function resolveIntervention(
       // Dismiss abandons it: the task stays blocked, Retry in Queue revives it.
       if (status === 'resolved') {
         const task = loadTask(intervention.taskId ?? project.currentTaskId);
-        if (task && task.status === 'blocked') {
-          const { review: _review, error: _error, ...meta } = task.meta;
-          db.update(t.tasks).set({
-            status: 'pending',
-            continuationCount: 0,
-            failureCount: 0,
-            reviewCount: 0,
-            currentExecutionId: null,
-            meta,
-            updatedAt: new Date(),
-          }).where(eq(t.tasks.id, task.id)).run();
-        }
+        if (task && task.status === 'blocked') resetTaskForRetry(task);
       }
       resetProjectToIdle(project.id);
       kick();
     }
   }
-  return db.select().from(t.interventions).where(eq(t.interventions.id, intervention.id)).get();
+  return loadIntervention(intervention.id);
 }
