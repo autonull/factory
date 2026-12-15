@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
-import { PROMPT_VARIABLES, type AgentInfo, type Project } from '@factory/shared';
+import {
+  GIT_POLICIES, PROMPT_VARIABLES, REVIEW_POLICIES, VERIFICATION_POLICIES,
+  type AgentInfo, type GitPolicy, type Project, type ReviewPolicy, type VerificationPolicy,
+} from '@factory/shared';
 import { useAction, useArmed, useRequest } from '../hooks';
 import { call } from '../realtime';
 import { AgentOptions, ArmedButton, ErrorNote, StatusNote, errorMessage } from '../lib';
@@ -95,6 +98,34 @@ const promptFields = [
   },
 ] as const;
 
+// Policy options single-source the shared enums: the label records
+// are keyed by the policy unions, so a new backend policy fails tsc
+// here instead of rendering a select with no matching option.
+const REVIEW_LABELS: Record<ReviewPolicy, string> = {
+  disabled: 'Off',
+  always: 'On — after every completed task',
+};
+const VERIFICATION_LABELS: Record<VerificationPolicy, string> = {
+  required: 'Required — block on failure',
+  advisory: 'Advisory — warn, still commit',
+  none: 'Off',
+};
+const GIT_LABELS: Record<GitPolicy, string> = {
+  opencode_managed: 'Agent commits (checked for you)',
+  factory_managed: 'Auto-commit leftovers',
+  human_approval: 'Ask me before completing',
+};
+const policyFields = [
+  { key: 'reviewPolicy', label: 'Review', options: REVIEW_POLICIES.map((value) => [value, REVIEW_LABELS[value]] as const) },
+  { key: 'verificationPolicy', label: 'Verification', options: VERIFICATION_POLICIES.map((value) => [value, VERIFICATION_LABELS[value]] as const) },
+  { key: 'gitPolicy', label: 'Commit policy', options: GIT_POLICIES.map((value) => [value, GIT_LABELS[value]] as const) },
+] as const;
+const limitFields = [
+  { key: 'maxContinuations', label: 'Max continuations per task', min: 1, max: 100 },
+  { key: 'maxReviews', label: 'Max reviews per task', min: 0, max: 20 },
+  { key: 'maxExecutionFailures', label: 'Max execution failures', min: 1, max: 50 },
+] as const;
+
 export function Settings({ project }: { project: Project }) {
   const action = useAction();
   const defaults = useRequest<Record<string, string>>('prompt.defaults', {});
@@ -162,17 +193,6 @@ export function Settings({ project }: { project: Project }) {
     { label: 'Review agent', placeholder: 'Default agent', value: form.stageAgents?.review ?? '', onChange: (value: string) => setStageAgent('review', value) },
     { label: 'Prompt-job agent', placeholder: 'Default agent', value: form.stageAgents?.maintenance ?? '', onChange: (value: string) => setStageAgent('maintenance', value) },
   ];
-
-  const policyFields = [
-    { key: 'reviewPolicy', label: 'Review', options: [['disabled', 'Off'], ['always', 'On — after every completed task']] },
-    { key: 'verificationPolicy', label: 'Verification', options: [['none', 'Off'], ['advisory', 'Advisory — warn, still commit'], ['required', 'Required — block on failure']] },
-    { key: 'gitPolicy', label: 'Commit policy', options: [['opencode_managed', 'Agent commits (checked for you)'], ['factory_managed', 'Auto-commit leftovers'], ['human_approval', 'Ask me before completing']] },
-  ] as const;
-  const limitFields = [
-    { key: 'maxContinuations', label: 'Max continuations per task', min: 1, max: 100 },
-    { key: 'maxReviews', label: 'Max reviews per task', min: 0, max: 20 },
-    { key: 'maxExecutionFailures', label: 'Max execution failures', min: 1, max: 50 },
-  ] as const;
 
   const showPreview = async (template: string, prompt: string, fieldKey: string) => {
     setPreviewFor(fieldKey);
