@@ -1,7 +1,7 @@
 import type { Execution, Project, Task } from '@factory/shared';
 import { jobMetaForJobId } from '../maintenance/service';
 import {
-  changedFiles, commitAll, headSha, isAncestor, logSince, revList, statusPorcelain,
+  changedFiles, commitAll, executionCommits, headSha, statusPorcelain,
 } from './ops';
 
 interface AssociationResult {
@@ -25,16 +25,8 @@ export function associateCommits(
 ): AssociationResult {
   const base = execution?.baseSha ?? null;
   const head = headSha(project.repoPath);
-  let shas: string[] = [];
-
   const since = (execution?.startedAt ?? new Date()).toISOString();
-  if (base && head && base !== head) {
-    shas = isAncestor(project.repoPath, base, head)
-      ? revList(project.repoPath, base, head)
-      : logSince(project.repoPath, since);
-  } else if (!base) {
-    shas = logSince(project.repoPath, since);
-  }
+  let shas = executionCommits(project.repoPath, base, since, head);
 
   const dirty = statusPorcelain(project.repoPath) !== '';
 

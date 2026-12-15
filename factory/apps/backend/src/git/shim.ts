@@ -6,20 +6,20 @@ import { paths } from '../config';
 const shimDir = resolve(paths.root, 'data/bin');
 const shimPath = resolve(shimDir, 'git');
 
-const BLOCKED: Array<[string, string[]]> = [
-  ['push', []],
-  ['filter-branch', []],
-  ['filter-repo', []],
-  ['rebase', []],
-  ['update-ref', []],
-  ['gc', ['--prune']],
+// The emitted shim script below serializes these same constants, so
+// the tested predicate and the enforced copy cannot drift apart.
+const BLOCKED_COMMANDS = ['push', 'filter-branch', 'filter-repo', 'rebase', 'update-ref'];
+const BLOCKED_WITH_ARG: Array<[string, string]> = [
+  ['gc', '--prune'],
+  ['reset', '--hard'],
 ];
+const GLOBAL_OPTS_WITH_VALUE = ['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--super-prefix'];
 
 export function isBlockedGitArgs(args: string[]): boolean {
   let index = 0;
   while (index < args.length) {
     const value = args[index]!;
-    if (['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--super-prefix'].includes(value)) {
+    if (GLOBAL_OPTS_WITH_VALUE.includes(value)) {
       index += 2;
       continue;
     }
@@ -33,12 +33,12 @@ export function isBlockedGitArgs(args: string[]): boolean {
   const command = args[index];
   const rest = args.slice(index + 1);
   if (!command) return false;
-  if (command === 'clean' || command === 'reset' && rest.includes('--hard')) return true;
+  if (command === 'clean') return true;
+  if (BLOCKED_COMMANDS.includes(command)) return true;
+  if (BLOCKED_WITH_ARG.some(([name, arg]) => command === name && rest.includes(arg))) return true;
   if (command === 'remote' && rest[0] === 'set-url') return true;
   if (command === 'branch' && rest.some((value) => value === '-D' || value === '-d')) return true;
-  return BLOCKED.some(([name, required]) => (
-    command === name && required.every((value) => rest.includes(value))
-  ));
+  return false;
 }
 
 export function ensureGitShim(): string | null {
@@ -49,10 +49,13 @@ export function ensureGitShim(): string | null {
     const script = `#!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
 const args = process.argv.slice(2);
+const BLOCKED_COMMANDS = ${JSON.stringify(BLOCKED_COMMANDS)};
+const BLOCKED_WITH_ARG = ${JSON.stringify(BLOCKED_WITH_ARG)};
+const GLOBAL_OPTS_WITH_VALUE = ${JSON.stringify(GLOBAL_OPTS_WITH_VALUE)};
 let i = 0;
 while (i < args.length) {
   const value = args[i];
-  if (['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--super-prefix'].includes(value)) { i += 2; continue; }
+  if (GLOBAL_OPTS_WITH_VALUE.includes(value)) { i += 2; continue; }
   if (value.startsWith('-')) { i += 1; continue; }
   break;
 }
@@ -60,11 +63,10 @@ const command = args[i];
 const rest = args.slice(i + 1);
 const blocked =
   command === 'clean' ||
-  (command === 'reset' && rest.includes('--hard')) ||
+  BLOCKED_COMMANDS.includes(command) ||
+  BLOCKED_WITH_ARG.some(([name, arg]) => command === name && rest.includes(arg)) ||
   (command === 'remote' && rest[0] === 'set-url') ||
-  (command === 'branch' && rest.some((value) => value === '-D' || value === '-d')) ||
-  (command === 'gc' && rest.includes('--prune')) ||
-  ['push', 'filter-branch', 'filter-repo', 'rebase', 'update-ref'].includes(command);
+  (command === 'branch' && rest.some((value) => value === '-D' || value === '-d'));
 if (blocked) {
   console.error('factory: blocked destructive git command: ' + [command, ...rest].join(' '));
   process.exit(1);

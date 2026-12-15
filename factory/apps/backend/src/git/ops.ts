@@ -204,6 +204,23 @@ export function headInfo(repoPath: string, timeoutMs?: number): HeadInfo {
   });
 }
 
+/** Commits an execution produced: rev-list base..head when the base
+ * is still an ancestor of head, else commits since the execution
+ * started (covers no-base and rebased/rewritten worktrees). */
+export function executionCommits(
+  repoPath: string,
+  baseSha: string | null,
+  startedAtIso: string,
+  head: string | null = headSha(repoPath),
+): string[] {
+  if (baseSha && head && baseSha !== head) {
+    return isAncestor(repoPath, baseSha, head)
+      ? revList(repoPath, baseSha, head)
+      : logSince(repoPath, startedAtIso);
+  }
+  return baseSha ? [] : logSince(repoPath, startedAtIso);
+}
+
 export function isAncestor(repoPath: string, ancestor: string, descendant: string): boolean {
   return probe(false, () => git(repoPath, ['merge-base', '--is-ancestor', ancestor, descendant]).status === 0);
 }

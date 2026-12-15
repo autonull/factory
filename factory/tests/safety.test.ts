@@ -42,6 +42,30 @@ describe('git shim', () => {
     expect(push.status).toBe(1);
     expect(push.stderr).toContain('blocked destructive git command');
   });
+
+  it('enforces the same blocklist in the emitted script for every case', async () => {
+    const { ensureGitShim } = await import('../apps/backend/src/git/shim');
+    const dir = ensureGitShim();
+    expect(dir).not.toBeNull();
+    const shim = join(dir!, 'git');
+    const repo = createRepo({ 'TODO.md': '# t\n' });
+    const blockedArgv: string[][] = [
+      ['-C', repo, 'push', 'origin', 'main'],
+      ['-C', repo, 'reset', '--hard'],
+      ['-C', repo, 'clean', '-fd'],
+      ['-C', repo, 'gc', '--prune'],
+      ['-C', repo, 'rebase', 'main'],
+      ['-C', repo, 'branch', '-D', 'x'],
+      ['-C', repo, 'remote', 'set-url', 'origin', 'x'],
+    ];
+    for (const argv of blockedArgv) {
+      const result = spawnSync(shim, argv, { encoding: 'utf8' });
+      expect(result.status, argv.join(' ')).toBe(1);
+      expect(result.stderr).toContain('blocked destructive git command');
+    }
+    const status = spawnSync(shim, ['-C', repo, 'status', '--porcelain'], { encoding: 'utf8' });
+    expect(status.status).toBe(0);
+  });
 });
 
 describe('start state', () => {

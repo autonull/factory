@@ -5,7 +5,7 @@ import * as t from '../db/schema';
 import { boundedLimit, loadExecution, loadIntervention, loadProject, loadTask, requireIntervention, resetProjectToIdle, resetTaskForRetry } from '../db/queries';
 import { eventLog } from '../events/log';
 import {
-  changedFiles, commitAll, headSha, isAncestor, logSince, revList, statusPorcelain,
+  changedFiles, commitAll, executionCommits, headSha, statusPorcelain,
 } from '../git/ops';
 import { kick } from '../runtime';
 
@@ -30,16 +30,11 @@ function approveCommit(project: Project, task: Task, interventionId: string) {
   const since = (execution?.startedAt ?? new Date()).toISOString();
   const base = execution?.baseSha ?? null;
   const head = headSha(project.repoPath);
-  let shas: string[] = [];
-  if (base && head && base !== head && isAncestor(project.repoPath, base, head)) {
-    shas = revList(project.repoPath, base, head);
-  } else if (!base || head !== base) {
-    shas = logSince(project.repoPath, since);
-  }
+  let shas = executionCommits(project.repoPath, base, since, head);
   if (shas.length === 0 && statusPorcelain(project.repoPath)) {
     // Scope the approval commit to paths changed since the execution
     // base instead of sweeping the whole tree with `git add -A`.
-    const paths = base ? changedFiles(project.repoPath, base) : undefined;
+    const paths = changedFiles(project.repoPath, base);
     const sha = commitAll(project.repoPath, `factory: approved ${task.path}`, paths);
     if (sha) shas = [sha];
   }

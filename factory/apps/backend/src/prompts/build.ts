@@ -104,9 +104,6 @@ function promptVars({
   template: ExecTemplate;
 }): Record<string, string> {
   const taskPath = task ? resolveInRepo(project.repoPath, task.path) : '';
-  const content = taskPath && isFile(taskPath)
-    ? readHead(taskPath, 100_000) ?? ''
-    : '';
   const maintenance = task?.maintenanceJobId
     ? loadMaintenanceJob(task.maintenanceJobId)
     : undefined;
@@ -120,18 +117,36 @@ function promptVars({
     'task.path': task?.path ?? '',
     'task.plan': plan,
     'task.kind': task?.kind ?? '',
-    'task.content': template === 'review' ? content.slice(0, 60_000) : content,
     'task.continuationCount': String(task?.continuationCount ?? 0),
     'task.lastProgress': task?.meta.lastProgress ?? '',
     'task.commits': (task?.meta.commits ?? []).join(', '),
     'task.feedback': task?.meta.review?.feedback ?? '',
-    'git.branch': currentBranch(project.repoPath) ?? '',
-    'git.status': statusPorcelain(project.repoPath).slice(0, 10_000),
-    'git.recent': recentLog(project.repoPath, 10).slice(0, template === 'review' ? 40_000 : 20_000),
     'maintenance.name': maintenance?.name ?? task?.meta.promptJobName ?? '',
     'maintenance.description': maintenance?.description ?? '',
     'maintenance.prompt': task?.meta.promptOverride ?? maintenance?.prompt ?? '',
   };
+  // Expensive vars (file read, git spawns — statusPorcelain throws on
+  // timeout) compute lazily on first touch: render() only reads keys
+  // the template actually references, so the continue template no
+  // longer pays for git probes (or fails on them) it never uses.
+  const lazy = (key: string, compute: () => string) => {
+    Object.defineProperty(vars, key, {
+      enumerable: true,
+      configurable: true,
+      get() {
+        const value = compute();
+        Object.defineProperty(vars, key, { value, enumerable: true, configurable: true });
+        return value;
+      },
+    });
+  };
+  lazy('task.content', () => {
+    const content = taskPath && isFile(taskPath) ? readHead(taskPath, 100_000) ?? '' : '';
+    return template === 'review' ? content.slice(0, 60_000) : content;
+  });
+  lazy('git.branch', () => currentBranch(project.repoPath) ?? '');
+  lazy('git.status', () => statusPorcelain(project.repoPath).slice(0, 10_000));
+  lazy('git.recent', () => recentLog(project.repoPath, 10).slice(0, template === 'review' ? 40_000 : 20_000));
   // Job prompts may use variables themselves (e.g. {{task.plan}});
   // substitute them before the wrapper template inserts the job text.
   vars['maintenance.prompt'] = render(vars['maintenance.prompt']!, vars);
