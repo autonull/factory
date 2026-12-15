@@ -95,7 +95,7 @@ await rig({ prefix: 'factory-ui-polish-', bin: 'toy' }, async ({ scratch, boot, 
 
   // {{task.plan}} warning: clear the plan file first (the prompt line
   // auto-adopts the first candidate), then type the variable.
-  await page.locator('.prompt-disclosure summary', { hasText: 'Plan & repeat' }).click();
+  await page.locator('.prompt-disclosure summary', { hasText: 'Options' }).click();
   await page.getByLabel(/Plan file/).fill('');
   await page.fill('#prompt-line-input', 'Run {{task.plan}} please');
   await page.waitForFunction(

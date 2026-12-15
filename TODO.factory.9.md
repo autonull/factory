@@ -118,6 +118,16 @@ Load-built-in, Unregister, bulk-remove).
   single Options disclosure w/ summary, starter grouping
   (`PromptLine.tsx`). Draft persistence/`{{task.plan}}` warning
   behavior preserved (rig-asserted).
+  **Done 2026-12-15** — starters grouped ("Queue a plan:" chips
+  / "Run now:" quick prompts / "Prompt job:" select, ▶ dropped);
+  selected dispatch described in one visible line under the
+  segmented control (no title-hover needed); Plan&repeat +
+  Agent + Require-commit merged into ONE Options disclosure
+  whose summary names active choices (`Options · plan X · ×2 ·
+  agent Y · no commit required`); ⏻ dropped from the lane-off
+  hint, "Plan & repeat" wording → "Options" everywhere.
+  Rigs ported: ui-polish/p1batch/agents disclosure locators,
+  laneoff hint assertion. 19/19 + 14/14 + 7/7 + 6/6.
 - **R4 — Disclosures consolidated.** One Details disclosure:
   Checks flat, Session, Project (ex-Tab details; Unregister
   moves to its end), Run settings (ex-Workflow). `panels.tsx`,
@@ -165,3 +175,16 @@ per slice with numbers (protocol `.7` §1).
   rig text wait — fixed in component (`{' '}`), rig ported to
   the fact text. tsc ×2 clean, build clean, agents 6/6,
   ui-polish 19/19. **Next: R3** PromptLine hierarchy.
+- 2026-12-15: **R3 landed.** `PromptLine.tsx`: starters regrouped
+  with word labels (queue-plan vs run-now now visually distinct
+  — previously identical buttons with different semantics);
+  dispatch segmented control gains a visible one-line
+  description of the selected mode; three mini-disclosures
+  merged into one Options disclosure with an active-choice
+  summary (plan/repeat/agent/commit state visible closed).
+  Inner controls, ids, labels, draft persistence, and the
+  `{{task.plan}}` blank warning unchanged. Rig ports:
+  disclosure-summary locators (ui-polish, p1batch, agents —
+  agents clicked summary "Agent", now "Options"), laneoff
+  hint text without ⏻. tsc ×2 clean, build clean, rigs
+  19/19 + 14/14 + 7/7 + 6/6. **Next: R4** disclosures.

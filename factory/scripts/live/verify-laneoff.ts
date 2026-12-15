@@ -33,7 +33,7 @@ await rig({ prefix: 'factory-laneoff-', bin: 'hang' }, async ({ scratch, boot, c
 
   // C1: prompt-line hint on disabled lane names the master switch, not Resume
   let notice = await queueCustom('laneoff probe one');
-  check('C1 disabled hint says turn lane on', notice.includes('Turn the lane on (⏻) first'), JSON.stringify(notice));
+  check('C1 disabled hint says turn lane on', notice.includes('Turn the lane on first'), JSON.stringify(notice));
   check('C1 no misleading Resume remedy', !notice.includes('Press Resume'));
 
   // C2: quick prompt on disabled lane explains queued-but-off

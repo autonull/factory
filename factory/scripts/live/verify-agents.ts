@@ -34,7 +34,7 @@ await rig({ prefix: 'factory-agents-' }, async ({ scratch, boot, check, newPage,
 
   // Per-run pin: prompt line + Agent disclosure.
   await page.fill('#prompt-line-input', 'agents rig probe prompt');
-  await page.locator('.prompt-disclosure summary', { hasText: 'Agent' }).click();
+  await page.locator('.prompt-disclosure summary', { hasText: 'Options' }).click();
   await page.getByLabel('Agent', { exact: true }).fill('plan');
   await page.getByRole('button', { name: /Send/ }).click();
   const pinned = await poll('pinned agent execution', async () => {

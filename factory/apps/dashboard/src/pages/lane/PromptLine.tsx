@@ -117,7 +117,7 @@ export function PromptLine({
   // creating a turn un-finishes it and the reconciler picks the work
   // up on its own.)
   const startHint = !project.enabled
-    ? ' Turn the lane on (⏻) first — a disabled lane cannot run queued work.'
+    ? ' Turn the lane on first — a disabled lane cannot run queued work.'
     : project.state === 'blocked'
       ? ' Resolve the open intervention first — a blocked lane cannot run it.'
       : systemPaused && project.state === 'paused'
@@ -164,6 +164,17 @@ export function PromptLine({
   const percent = gaugePercent(laneSession);
   const nearlyFull = percent !== undefined && percent >= CONTEXT_BLOCK_PERCENT
     && (dispatch === 'continue' || dispatch === 'fork');
+  const dispatchDescription: Record<DispatchKind, string> = {
+    continue: 'Continue in this session — keeps everything it already knows.',
+    fresh: 'Start a new session, seeded from the plan file.',
+    fork: 'Branch the session — experiment without changing the thread.',
+  };
+  const optionsSummary = [
+    planPath.trim() ? `plan ${planPath.trim()}` : null,
+    repeat > 1 ? `×${repeat}` : null,
+    agentText.trim() ? `agent ${agentText.trim()}` : null,
+    !requireCommit ? 'no commit required' : null,
+  ].filter(Boolean).join(' · ');
 
   return (
     <section
@@ -176,10 +187,9 @@ export function PromptLine({
       }}
     >
       <div className="row prompt-starters">
-        <span className="muted small">Starters:</span>
         <PlanChips
           candidates={planCandidates}
-          label="Plan"
+          label="Queue a plan:"
           onPick={queuePlan}
         />
         {planCandidates.length > 1 ? (
@@ -198,6 +208,7 @@ export function PromptLine({
             Queue all {planCandidates.length}
           </button>
         ) : null}
+        <span className="muted small">Run now:</span>
         {quickPrompts.map((quick) => (
           <button
             key={quick.name}
@@ -208,9 +219,10 @@ export function PromptLine({
               : `Run “${quick.name}” now — no mode picking, no resume steps.`}
             onClick={() => onQuickPrompt(quick)}
           >
-            ▶ {quick.name}
+            {quick.name}
           </button>
         ))}
+        <span className="muted small">Prompt job:</span>
         <select
           aria-label="Prompt job starter"
           title="Load a saved prompt job into the prompt line"
@@ -218,14 +230,14 @@ export function PromptLine({
           disabled={jobs.length === 0}
           onChange={(event) => pickJob(event.target.value)}
         >
-          <option value="">{jobs.length === 0 ? '⌘ No prompt jobs' : '⌘ Prompt job…'}</option>
+          <option value="">{jobs.length === 0 ? 'No prompt jobs' : 'Prompt job…'}</option>
           {jobs.map((job) => (
             <option key={job.id} value={job.id}>{job.name}</option>
           ))}
         </select>
       </div>
       <ErrorNote when={planCandidatesError}>
-        Plan detection failed ({planCandidatesError}) — type a plan path in “Plan & repeat” below.
+        Plan detection failed ({planCandidatesError}) — type a plan path in “Options” below.
       </ErrorNote>
       <ErrorNote when={quickError}>Quick prompts failed to load: {quickError}</ErrorNote>
       <ErrorNote when={quickNotice?.tone === 'error'}>{quickNotice?.text}</ErrorNote>
@@ -240,7 +252,7 @@ export function PromptLine({
           setPromptText(event.target.value);
           if (jobLabel && event.target.value !== loadedJobPrompt.current) setJobLabel('');
         }}
-        placeholder={'Type the next prompt…\n⌘↵ sends. Use {{task.plan}} for the plan file in “Plan & repeat”.'}
+        placeholder={'Type the next prompt…\n⌘↵ sends. Use {{task.plan}} for the plan file in “Options”.'}
       />
 
       <div className="row prompt-dispatch-row">
@@ -275,6 +287,8 @@ export function PromptLine({
         </button>
       </div>
 
+      <p className="muted small prompt-dispatch-desc">{dispatchDescription[dispatch]}</p>
+
       {nearlyFull ? (
         <div className="warn-text small row" role="status">
           <span>
@@ -296,57 +310,53 @@ export function PromptLine({
         </div>
       ) : null}
 
-      <div className="row prompt-disclosures">
-        <details className="prompt-disclosure">
-          <summary className="small muted">Plan &amp; repeat</summary>
-          <div className="field-grid two prompt-disclosure-body">
-            <label>
-              Plan file (optional)
-              <input
-                list="prompt-plans"
-                value={planPath}
-                onChange={(event) => {
-                  planTouched.current = true;
-                  setPlanPath(event.target.value);
-                }}
-                placeholder="None"
-              />
-              <datalist id="prompt-plans">
-                {planCandidates.map((file) => <option key={file} value={file} />)}
-              </datalist>
-              {planPath.trim() ? (
-                <button
-                  type="button"
-                  disabled={action.busy}
-                  title="Queue this plan file as a turn (any path, not just detected ones)"
-                  onClick={() => queuePlan(planPath.trim())}
-                >
-                  Queue this plan
-                </button>
-              ) : null}
-            </label>
-            <label>
-              Repeat
-              <input
-                type="number"
-                min={1}
-                max={20}
-                value={Number.isNaN(repeat) ? '' : repeat}
-                onChange={(event) => setRepeat(
-                  event.target.value.trim() === '' ? Number.NaN : Number(event.target.value),
-                )}
-                onBlur={blurInt(
-                  Number.isNaN(repeat) ? 1 : repeat,
-                  1,
-                  (value) => setRepeat(Math.min(20, value)),
-                )}
-              />
-            </label>
-          </div>
-        </details>
-        <details className="prompt-disclosure">
-          <summary className="small muted">Agent</summary>
-          <div className="prompt-disclosure-body">
+      <details className="prompt-disclosure">
+        <summary className="small muted">Options{optionsSummary ? ` · ${optionsSummary}` : ''}</summary>
+        <div className="field-grid two prompt-disclosure-body">
+          <label>
+            Plan file (optional)
+            <input
+              list="prompt-plans"
+              value={planPath}
+              onChange={(event) => {
+                planTouched.current = true;
+                setPlanPath(event.target.value);
+              }}
+              placeholder="None"
+            />
+            <datalist id="prompt-plans">
+              {planCandidates.map((file) => <option key={file} value={file} />)}
+            </datalist>
+            {planPath.trim() ? (
+              <button
+                type="button"
+                disabled={action.busy}
+                title="Queue this plan file as a turn (any path, not just detected ones)"
+                onClick={() => queuePlan(planPath.trim())}
+              >
+                Queue this plan
+              </button>
+            ) : null}
+          </label>
+          <label>
+            Repeat
+            <input
+              type="number"
+              min={1}
+              max={20}
+              value={Number.isNaN(repeat) ? '' : repeat}
+              onChange={(event) => setRepeat(
+                event.target.value.trim() === '' ? Number.NaN : Number(event.target.value),
+              )}
+              onBlur={blurInt(
+                Number.isNaN(repeat) ? 1 : repeat,
+                1,
+                (value) => setRepeat(Math.min(20, value)),
+              )}
+            />
+          </label>
+          <label>
+            Agent
             <input
               style={{ width: '100%' }}
               list="prompt-agents"
@@ -356,22 +366,17 @@ export function PromptLine({
               aria-label="Agent"
             />
             <AgentOptions agents={agents.data} id="prompt-agents" />
-          </div>
-        </details>
-        <details className="prompt-disclosure">
-          <summary className="small muted">Require commit</summary>
-          <div className="prompt-disclosure-body">
-            <label className="row">
-              <input
-                type="checkbox"
-                checked={requireCommit}
-                onChange={(event) => setRequireCommit(event.target.checked)}
-              />
-              Require commit if files change
-            </label>
-          </div>
-        </details>
-      </div>
+          </label>
+          <label className="row">
+            <input
+              type="checkbox"
+              checked={requireCommit}
+              onChange={(event) => setRequireCommit(event.target.checked)}
+            />
+            Require commit if files change
+          </label>
+        </div>
+      </details>
 
       <ErrorNote when={action.error}>{action.error}</ErrorNote>
       <StatusNote when={notice && !action.error}>{notice}</StatusNote>
@@ -380,7 +385,7 @@ export function PromptLine({
       </ErrorNote>
       {promptText.includes('{{task.plan}}') && !planPath.trim() ? (
         <div className="warn-text small" role="status">
-          This prompt uses {'{{task.plan}}'} but no plan file is set in “Plan &amp; repeat” — it renders blank. Set one, or remove the variable.
+          This prompt uses {'{{task.plan}}'} but no plan file is set in “Options” — it renders blank. Set one, or remove the variable.
         </div>
       ) : null}
       <span className="muted small">

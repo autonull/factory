@@ -63,7 +63,7 @@ await rig({ prefix: 'factory-p1batch-', bin: 'toy' }, async ({ scratch, boot, ch
 
   // P1-7 successor (`.8` S4): the old QueuePanel add-plan input is gone;
   // the prompt-line plan-file input (Plan & repeat disclosure) stays labelled.
-  await page.locator('.prompt-disclosure summary', { hasText: 'Plan & repeat' }).click();
+  await page.locator('.prompt-disclosure summary', { hasText: 'Options' }).click();
   const queueLabel = await page.getByLabel(/Plan file/).count();
   check('P1-7 prompt-line plan input is labelled', queueLabel === 1, `count=${queueLabel}`);
 

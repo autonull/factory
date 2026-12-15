@@ -262,7 +262,7 @@ details summary:hover { color: var(--accent); }
 .prompt-starters { align-items: center; }
 .prompt-dispatch-row { align-items: center; }
 .prompt-send { margin-left: auto; }
-.prompt-disclosures { align-items: flex-start; }
+.prompt-dispatch-desc { margin: 0.25rem 0 0; }
 .prompt-disclosure-body { margin-top: 0.5rem; }
 .ctx-gauge { white-space: nowrap; font-variant-numeric: tabular-nums; }
 
