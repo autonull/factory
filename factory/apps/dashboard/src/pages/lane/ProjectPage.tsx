@@ -5,6 +5,7 @@ import { call } from '../../realtime';
 import { useFactoryStore } from '../../store';
 import { Badge, ErrorNote, errorMessage, laneHref, modelForExecution, MoveButtons, readJSON, taskLabel, writeLocal } from '../../lib';
 import { hasCapacityWait, hasSelectableModel } from '../../capacity';
+import { quickNoticeFor, type QuickNotice } from '../../notices';
 import { Interventions } from '../../components/Interventions';
 import { Settings } from '../Settings';
 import { OutputPanel } from './OutputPanel';
@@ -40,7 +41,7 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
   // Stop gets its own busy flag: a slow quick-prompt/queue action must
   // never disable the one button that halts a runaway agent.
   const stopAction = useAction();
-  const [quickNotice, setQuickNotice] = useState<{ text: string; tone: 'error' | 'info' }>();
+  const [quickNotice, setQuickNotice] = useState<QuickNotice>();
   const [selectedExecutionId, setSelectedExecutionId] = useState<string | undefined>(initialExecutionId);
   const [panelOrder, setPanelOrder] = useState<LanePanelId[]>(loadLaneOrder);
   const [layoutMode, setLayoutMode] = useState(false);
@@ -193,32 +194,18 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
         await call('system.resume');
         resumedSystem = wasSystemPaused;
         await call('project.start', { id: project.id });
-        if (!project.enabled) {
-          setQuickNotice({
-            tone: 'error',
-            text: `“${quick.name}” is queued at the front — but this lane is off (⏻), `
-              + 'so it will not run until you turn the lane on and press Start.'
-              + (resumedSystem ? ' System resumed.' : ''),
-          });
-        } else if (resumedSystem) {
-          setQuickNotice({
-            tone: 'info',
-            text: `“${quick.name}” is queued at the front — system resumed to run it now.`,
-          });
-        }
+        setQuickNotice(quickNoticeFor(quick.name, {
+          laneOff: !project.enabled,
+          resumedSystem,
+        }));
       } catch (failure) {
         // The prompt IS queued (front of queue); only the start failed.
         // Say so instead of inviting a duplicate re-click.
-        const message = errorMessage(failure);
-        const resumedNote = resumedSystem ? ' The system was resumed.' : '';
-        setQuickNotice({
-          tone: 'error',
-          text: blocked
-            ? `“${quick.name}” is queued at the front, but this lane is blocked: ${message} `
-              + `Resolve the open intervention and it will run — do not click the quick prompt again.${resumedNote}`
-            : `“${quick.name}” is queued at the front, but starting it failed: ${message} `
-              + `Fix the cause, then press Start — do not click the quick prompt again.${resumedNote}`,
-        });
+        setQuickNotice(quickNoticeFor(quick.name, {
+          blocked,
+          resumedSystem,
+          failureMessage: errorMessage(failure),
+        }));
       }
     });
   };

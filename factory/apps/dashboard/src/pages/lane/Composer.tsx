@@ -4,6 +4,7 @@ import { useAction, useRequest } from '../../hooks';
 import { call } from '../../realtime';
 import { useFactoryStore } from '../../store';
 import { AgentOptions, ErrorNote, StatusNote, blurInt, readJSON, removeLocal, writeLocal } from '../../lib';
+import type { QuickNotice } from '../../notices';
 
 export function Composer({
   project,
@@ -24,7 +25,7 @@ export function Composer({
   quickPrompts: QuickPrompt[];
   quickBlocked: boolean;
   quickBusy: boolean;
-  quickNotice?: { text: string; tone: 'error' | 'info' };
+  quickNotice?: QuickNotice;
   quickError?: string;
   onQuickPrompt: (quick: QuickPrompt) => void;
 }) {

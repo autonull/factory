@@ -4,6 +4,7 @@ import { applySnapshot, callTimeoutMs } from '../apps/dashboard/src/realtime';
 import { useFactoryStore } from '../apps/dashboard/src/store';
 import { hasCapacityWait, hasSelectableModel } from '../apps/dashboard/src/capacity';
 import { laneHref, parseProjectRoute } from '../apps/dashboard/src/routes';
+import { quickNoticeFor } from '../apps/dashboard/src/notices';
 import { formatPayload } from '../apps/dashboard/src/payload';
 
 function snapshot(seq: number): Snapshot {
@@ -94,6 +95,42 @@ describe('dashboard capacity mirror (hasCapacityWait)', () => {
     })]), now)).toBe(true);
     // A missing provider row cannot be selected against.
     expect(hasSelectableModel(snap([], [model()]), now)).toBe(false);
+  });
+});
+
+describe('quick-prompt notices (P1-1 run-now wording)', () => {
+  const name = 'Summarize status';
+  const queued = `“${name}” is queued at the front`;
+
+  it('stays silent when the run simply starts', () => {
+    expect(quickNoticeFor(name, {})).toBeUndefined();
+  });
+
+  it('announces a resumed-system run as info', () => {
+    expect(quickNoticeFor(name, { resumedSystem: true })).toEqual({
+      tone: 'info',
+      text: `${queued} — system resumed to run it now.`,
+    });
+  });
+
+  it('lane-off branch names the real remedy and the resume', () => {
+    expect(quickNoticeFor(name, { laneOff: true })).toEqual({
+      tone: 'error',
+      text: `${queued} — but this lane is off (⏻), so it will not run until you turn the lane on and press Start.`,
+    });
+    expect(quickNoticeFor(name, { laneOff: true, resumedSystem: true })?.text.endsWith(' System resumed.'))
+      .toBe(true);
+  });
+
+  it('failure branches say the prompt is queued and name the remedy, never Start-only', () => {
+    expect(quickNoticeFor(name, { blocked: true, failureMessage: 'boom' })).toEqual({
+      tone: 'error',
+      text: `${queued}, but this lane is blocked: boom Resolve the open intervention and it will run — do not click the quick prompt again.`,
+    });
+    expect(quickNoticeFor(name, { failureMessage: 'boom', resumedSystem: true })).toEqual({
+      tone: 'error',
+      text: `${queued}, but starting it failed: boom Fix the cause, then press Start — do not click the quick prompt again. The system was resumed.`,
+    });
   });
 });
 
