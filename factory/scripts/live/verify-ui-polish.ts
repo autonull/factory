@@ -10,7 +10,8 @@
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { rig, makeRepo, TOY_CFG } from './harness.mjs';
+import { rig, makeRepo, TOY_CFG } from './harness.ts';
+import type { Project } from '@factory/shared';
 
 await rig({ prefix: 'factory-ui-polish-', bin: 'toy' }, async ({ scratch, boot, check, newPage, gotoHash, waitText }) => {
   const { call, poll, snapshot } = boot;
@@ -18,7 +19,7 @@ await rig({ prefix: 'factory-ui-polish-', bin: 'toy' }, async ({ scratch, boot, 
   writeFileSync(join(repo, 'TODO2.md'), '# second plan\n- [ ] slice two\n');
   execFileSync('git', ['-C', repo, 'add', '-A']);
   execFileSync('git', ['-C', repo, 'commit', '--quiet', '-m', 'live: second plan']);
-  const project = await call('project.register', { repoPath: repo, config: TOY_CFG });
+  const project = await call<Project>('project.register', { repoPath: repo, config: TOY_CFG });
   // No turn queued yet: plan candidates must still list both files
   // for the prompt-line starter check below.
 
@@ -33,11 +34,11 @@ await rig({ prefix: 'factory-ui-polish-', bin: 'toy' }, async ({ scratch, boot, 
   });
   check('idle lane badge is neutral tone', idleTone.includes('neutral'), idleTone);
 
-  const detailsWith = (text) => page.evaluate((t) => {
+  const detailsWith = (text: string) => page.evaluate((t) => {
     const d = [...document.querySelectorAll('details')].find((el) => el.textContent.includes(t));
     return d ? d.open : null;
   }, text);
-  const waitDetails = (text, open) => page.waitForFunction(
+  const waitDetails = (text: string, open: boolean) => page.waitForFunction(
     (args) => {
       const d = [...document.querySelectorAll('details')]
         .find((el) => el.textContent.includes(args.t));
@@ -128,11 +129,11 @@ await rig({ prefix: 'factory-ui-polish-', bin: 'toy' }, async ({ scratch, boot, 
   const workPrompt = page.getByPlaceholder('Empty = built-in prompt.').first();
   await workPrompt.click();
   await workPrompt.fill('Do X now');
-  await workPrompt.evaluate((el) => { el.focus(); el.setSelectionRange(5, 5); });
+  await workPrompt.evaluate((el) => { const ta = el as HTMLTextAreaElement; ta.focus(); ta.setSelectionRange(5, 5); });
   await page.getByText(/Insert a variable/).click();
   await page.getByRole('button', { name: '{{task.path}}', exact: true }).click();
   await page.waitForFunction(
-    () => document.querySelector('textarea[placeholder="Empty = built-in prompt."]')?.value === 'Do X {{task.path}} now',
+    () => document.querySelector<HTMLTextAreaElement>('textarea[placeholder="Empty = built-in prompt."]')?.value === 'Do X {{task.path}} now',
     null, { timeout: 10000 },
   );
   check('variable inserts at the caret', true);
@@ -145,7 +146,7 @@ await rig({ prefix: 'factory-ui-polish-', bin: 'toy' }, async ({ scratch, boot, 
   await page.getByRole('button', { name: 'Confirm replace' }).click();
   await page.waitForFunction(
     () => {
-      const v = document.querySelector('textarea[placeholder="Empty = built-in prompt."]')?.value ?? '';
+      const v = document.querySelector<HTMLTextAreaElement>('textarea[placeholder="Empty = built-in prompt."]')?.value ?? '';
       return v.length > 10 && v !== 'Do X {{task.path}} now';
     },
     null, { timeout: 10000 },

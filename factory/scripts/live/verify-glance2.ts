@@ -7,21 +7,22 @@
 // same name (TODO.factory.6 P1-9).
 import { appendFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { rig, makeRepo, TOY_CFG } from './harness.mjs';
+import { rig, makeRepo, TOY_CFG } from './harness.ts';
+import type { Project } from '@factory/shared';
 
 await rig(
   { prefix: 'factory-glance2-', bin: 'hang', extraEnv: { FACTORY_MODEL_CONCURRENCY: '1' } },
   async ({ scratch, boot, check, newPage, gotoHash }) => {
     const { call, snapshot, poll } = boot;
-    const mkRepo = (name) => makeRepo(scratch, name, { email: 'glance2@factory.test' });
+    const mkRepo = (name: string) => makeRepo(scratch, name, { email: 'glance2@factory.test' });
     const repoBlocked = mkRepo('repo-blocked');
     const repoA = mkRepo('repo-a');
     const repoB = mkRepo('repo-b');
     const repoFresh = mkRepo('repo-fresh');
-    const pBlocked = await call('project.register', { repoPath: repoBlocked, config: TOY_CFG });
-    const pA = await call('project.register', { repoPath: repoA, config: TOY_CFG });
-    const pB = await call('project.register', { repoPath: repoB, config: TOY_CFG });
-    const pFresh = await call('project.register', { repoPath: repoFresh, config: TOY_CFG });
+    const pBlocked = await call<Project>('project.register', { repoPath: repoBlocked, config: TOY_CFG });
+    const pA = await call<Project>('project.register', { repoPath: repoA, config: TOY_CFG });
+    const pB = await call<Project>('project.register', { repoPath: repoB, config: TOY_CFG });
+    const pFresh = await call<Project>('project.register', { repoPath: repoFresh, config: TOY_CFG });
     await call('system.resume');
 
     // Blocked lane: dirty tree at first dispatch -> intervention.

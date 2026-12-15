@@ -5,12 +5,14 @@
 // reload.
 // Manual script — see ./README.md. Ported from the scratch rig of the
 // same name (TODO.factory.6 P1-9).
-import { rig, makeRepo, TOY_CFG } from './harness.mjs';
+import { rig, makeRepo, TOY_CFG } from './harness.ts';
+import type { Page } from 'playwright-core';
+import type { Project } from '@factory/shared';
 
 await rig({ prefix: 'factory-stale-', bin: 'hang' }, async ({ scratch, boot, check, newPage, gotoHash, waitText }) => {
   const { call } = boot;
-  const mkRepo = (name) => makeRepo(scratch, name, { email: 'stale@factory.test' });
-  const p1 = await call('project.register', { repoPath: mkRepo('repo-one'), config: TOY_CFG });
+  const mkRepo = (name: string) => makeRepo(scratch, name, { email: 'stale@factory.test' });
+  const p1 = await call<Project>('project.register', { repoPath: mkRepo('repo-one'), config: TOY_CFG });
   await call('system.resume'); // banner starts absent; START_PAUSED=true boots paused
 
   const pageA = await newPage('A'); // Overview observer
@@ -19,11 +21,11 @@ await rig({ prefix: 'factory-stale-', bin: 'hang' }, async ({ scratch, boot, che
   await gotoHash(pageB, '/models');
   await waitText(pageA, 'repo-one', 20000);
   await pageB.waitForSelector('input', { timeout: 20000 });
-  await pageA.evaluate(() => { window.__noReload = 'A-1'; });
-  await pageB.evaluate(() => { window.__noReload = 'B-1'; });
+  await pageA.evaluate(() => { (window as unknown as { __noReload?: string }).__noReload = 'A-1'; });
+  await pageB.evaluate(() => { (window as unknown as { __noReload?: string }).__noReload = 'B-1'; });
   check('setup: both tabs loaded, repo-one visible', true, p1.id);
 
-  const providerVisible = (page, name) => page.waitForFunction((n) => {
+  const providerVisible = (page: Page, name: string) => page.waitForFunction((n) => {
     return document.body.innerText.includes(n)
       || [...document.querySelectorAll('input')].some((i) => i.value === n);
   }, name, { timeout: 15000 });
@@ -51,7 +53,7 @@ await rig({ prefix: 'factory-stale-', bin: 'hang' }, async ({ scratch, boot, che
   await waitText(pageA, 'repo-one', 20000);
 
   // C3: silent project.register appears in Overview/sidebar
-  const p2 = await call('project.register', { repoPath: mkRepo('repo-two'), config: TOY_CFG });
+  const p2 = await call<Project>('project.register', { repoPath: mkRepo('repo-two'), config: TOY_CFG });
   await waitText(pageA, p2.name, 15000);
   check('C3 silent project.register appears live', true, p2.name);
 
@@ -65,7 +67,7 @@ await rig({ prefix: 'factory-stale-', bin: 'hang' }, async ({ scratch, boot, che
   const settled = await Promise.allSettled(inflight);
   const rejected = settled.filter((s) => s.status === 'rejected');
   check('C4 burst mutations all applied server-side', rejected.length === 0, rejected.map((s) => String(s.reason)).join(';').slice(0, 200));
-  const burstNames = settled.filter((s) => s.status === 'fulfilled').map((s) => s.value?.name).filter(Boolean);
+  const burstNames = settled.flatMap((s) => (s.status === 'fulfilled' && s.value && typeof s.value === 'object' && 'name' in s.value ? [String(s.value.name)] : []));
   await pageB.waitForFunction((names) => names.every((n) => document.body.innerText.includes(n)
     || [...document.querySelectorAll('input')].some((i) => i.value === n)),
     burstProviders, { timeout: 20000 });
@@ -75,7 +77,7 @@ await rig({ prefix: 'factory-stale-', bin: 'hang' }, async ({ scratch, boot, che
   check('C4 all burst lanes visible live in Overview tab', true, burstNames.filter((n) => n.startsWith('repo-')).join(','));
 
   // C5: no tab ever reloaded (markers survive only without reload)
-  const markerA = await pageA.evaluate(() => window.__noReload);
-  const markerB = await pageB.evaluate(() => window.__noReload);
+  const markerA = await pageA.evaluate(() => (window as unknown as { __noReload?: string }).__noReload);
+  const markerB = await pageB.evaluate(() => (window as unknown as { __noReload?: string }).__noReload);
   check('C5 no reload in either tab', markerA === 'A-1' && markerB === 'B-1', `${markerA}/${markerB}`);
 });

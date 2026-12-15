@@ -13,7 +13,7 @@ cd factory
 pnpm install            # provides playwright-core (devDependency) + ws
 pnpm dashboard:build    # rigs serve the built dashboard from dist/
 pnpm factory:live       # all rigs, fail-fast (or one at a time:
-                        # node scripts/live/verify-<name>.mjs)
+                        # pnpm exec tsx scripts/live/verify-<name>.ts)
 ```
 
 Requires a Chromium binary at `/usr/bin/chromium` (override with
@@ -28,18 +28,18 @@ is covered elsewhere (say so in the rig header).
 
 | Rig | Covers |
 |---|---|
-| `verify-p1batch.mjs` | Quick-prompt notices per lane state (P1-1), inline dirty-file list (P1-5), segmented/queue a11y (P1-7), Activity payload expand (P1-4) |
-| `verify-laneoff.mjs` | ⏻-off lane prompt-line + quick-prompt hints, header switch |
-| `verify-stale.mjs` | Two-tab stale-snapshot immunity (silent mutations, burst, no reload) |
-| `verify-glance2.mjs` | Blocked-lane ⚠ (sidebar/tab title), fresh/running transcript guidance, labelled Activity filters, Models save notice |
-| `verify-models-bulk.mjs` | Models Enable/Disable filtered (P1-11): filter-scoped counts, armed disable, filter-change disarm |
-| `verify-agents.mjs` | OpenCode agent selection: project default (crunch) on work executions, prompt-line per-run pin (plan), transcript agent label, Settings default/stage round-trip |
-| `verify-ui-polish.mjs` | UI polish tranches (TODO.factory.7 P1-1; lane ported in `.8` S4): badge tones, Preflight/Backups disclosures, Models filter height, compact transcript, plan starters + queued chips, `{{task.plan}}` warning, armed Load-built-in + caret insert, Activity pause-live, mobile queued chips fit |
-| `verify-wrapup.mjs` | Wrap up & hand off (`.8` S5): gauge ≥90% warns inline, synthetic handoff writes + commits `TODO2.md`, session ends, next turn lands Fresh on it |
+| `verify-p1batch.ts` | Quick-prompt notices per lane state (P1-1), inline dirty-file list (P1-5), segmented/queue a11y (P1-7), Activity payload expand (P1-4) |
+| `verify-laneoff.ts` | ⏻-off lane prompt-line + quick-prompt hints, header switch |
+| `verify-stale.ts` | Two-tab stale-snapshot immunity (silent mutations, burst, no reload) |
+| `verify-glance2.ts` | Blocked-lane ⚠ (sidebar/tab title), fresh/running transcript guidance, labelled Activity filters, Models save notice |
+| `verify-models-bulk.ts` | Models Enable/Disable filtered (P1-11): filter-scoped counts, armed disable, filter-change disarm |
+| `verify-agents.ts` | OpenCode agent selection: project default (crunch) on work executions, prompt-line per-run pin (plan), transcript agent label, Settings default/stage round-trip |
+| `verify-ui-polish.ts` | UI polish tranches (TODO.factory.7 P1-1; lane ported in `.8` S4): badge tones, Preflight/Backups disclosures, Models filter height, compact transcript, plan starters + queued chips, `{{task.plan}}` warning, armed Load-built-in + caret insert, Activity pause-live, mobile queued chips fit |
+| `verify-wrapup.ts` | Wrap up & hand off (`.8` S5): gauge ≥90% warns inline, synthetic handoff writes + commits `TODO2.md`, session ends, next turn lands Fresh on it |
 Deleted with Layout mode in `.8` S4: `verify-layout.mjs` (its
 persistence behavior has no successor — there is no layout state).
 
-`harness.mjs` holds the shared scaffolding (server boot, WS caller,
+`harness.ts` holds the shared scaffolding (server boot, typed WS caller,
 repo maker, scripted bins, browser pages, checker). New UI checks go
 here on the harness — do not add new scratch rigs.
 

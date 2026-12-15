@@ -4,12 +4,13 @@
 // Disable filtered is armed two-step (a filter change disarms it, so
 // an armed confirm never lands on a different set than armed).
 // Manual script — see ./README.md.
-import { rig } from './harness.mjs';
+import { rig } from './harness.ts';
+import type { Provider } from '@factory/shared';
 
 await rig({ prefix: 'factory-models-bulk-', bin: 'hang' }, async ({ boot, check, newPage, gotoHash, waitText }) => {
   const { call } = boot;
-  const provider = await call('provider.add', { name: 'bulk-provider', maxConcurrency: 1 });
-  const mk = (identifier, enabled) => call('model.add', { providerId: provider.id, identifier, enabled });
+  const provider = await call<Provider>('provider.add', { name: 'bulk-provider', maxConcurrency: 1 });
+  const mk = (identifier: string, enabled: boolean) => call('model.add', { providerId: provider.id, identifier, enabled });
   await mk('bulk/a', false);
   await mk('bulk/b', false);
   await mk('bulk/c', true);
@@ -18,10 +19,10 @@ await rig({ prefix: 'factory-models-bulk-', bin: 'hang' }, async ({ boot, check,
   await gotoHash(page, '/models');
   await waitText(page, 'toy/toy-model', 20000);
 
-  const checkedByIdent = (ident) => page.evaluate((id) => {
+  const checkedByIdent = (ident: string) => page.evaluate((id) => {
     const row = [...document.querySelectorAll('tbody tr')]
       .find((tr) => tr.querySelector('td:nth-child(2)')?.textContent === id);
-    return row?.querySelector('input[type="checkbox"]')?.checked ?? null;
+    return row?.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked ?? null;
   }, ident);
 
   // Scope to the bulk provider: counts reflect the filtered set only
@@ -49,7 +50,7 @@ await rig({ prefix: 'factory-models-bulk-', bin: 'hang' }, async ({ boot, check,
   await page.waitForFunction(
     () => [...document.querySelectorAll('tbody tr')]
       .filter((tr) => tr.querySelector('td:nth-child(2)')?.textContent.startsWith('bulk/'))
-      .every((tr) => tr.querySelector('input[type="checkbox"]')?.checked),
+      .every((tr) => tr.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked),
     null, { timeout: 15000 },
   );
   check('all filtered rows enabled after bulk enable', true);
@@ -88,7 +89,7 @@ await rig({ prefix: 'factory-models-bulk-', bin: 'hang' }, async ({ boot, check,
   await page.waitForFunction(
     () => [...document.querySelectorAll('tbody tr')]
       .filter((tr) => tr.querySelector('td:nth-child(2)')?.textContent.startsWith('bulk/'))
-      .every((tr) => !tr.querySelector('input[type="checkbox"]')?.checked),
+      .every((tr) => !tr.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked),
     null, { timeout: 15000 },
   );
   check('all filtered rows disabled after confirmed bulk-disable', true);

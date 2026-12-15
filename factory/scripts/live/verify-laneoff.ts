@@ -4,12 +4,13 @@
 // via the header switch clears the lane-off hint.
 // Manual script — see ./README.md. Ported from the scratch rig of the
 // same name (TODO.factory.6 P1-9).
-import { rig, makeRepo, TOY_CFG } from './harness.mjs';
+import { rig, makeRepo, TOY_CFG } from './harness.ts';
+import type { Project } from '@factory/shared';
 
 await rig({ prefix: 'factory-laneoff-', bin: 'hang' }, async ({ scratch, boot, check, newPage, gotoHash, waitText }) => {
   const { call } = boot;
   const repo = makeRepo(scratch, 'repo-one', { email: 'laneoff@factory.test' });
-  const p1 = await call('project.register', { repoPath: repo, config: TOY_CFG });
+  const p1 = await call<Project>('project.register', { repoPath: repo, config: TOY_CFG });
   await call('system.resume');
   await call('project.setEnabled', { id: p1.id, enabled: false });
 
@@ -18,7 +19,7 @@ await rig({ prefix: 'factory-laneoff-', bin: 'hang' }, async ({ scratch, boot, c
   await waitText(page, '⏻ Lane off', 20000);
   check('setup: lane page shows ⏻ Lane off', true);
 
-  const queueCustom = async (text) => {
+  const queueCustom = async (text: string) => {
     const before = ((await page.textContent('.prompt-line [role="status"]').catch(() => '')) ?? '').trim();
     await page.fill('#prompt-line-input', text);
     await page.getByRole('button', { name: /Send/ }).click();

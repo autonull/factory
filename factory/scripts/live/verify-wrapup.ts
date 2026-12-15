@@ -7,7 +7,8 @@
 // Manual script — see ./README.md.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { rig, makeRepo, TOY_CFG } from './harness.mjs';
+import { rig, makeRepo, TOY_CFG } from './harness.ts';
+import type { Project } from '@factory/shared';
 
 // Seeded catalog: toy model window 8500 so the toy Continue reading
 // (cache.read 8000 + input) lands ≥90% without a real provider.
@@ -22,7 +23,7 @@ await rig(
   async ({ scratch, boot, check, newPage, gotoHash, waitText }) => {
     const { call, snapshot, poll } = boot;
     const repo = makeRepo(scratch, 'wrapup', { email: 'wrapup@factory.test' });
-    const project = await call('project.register', { repoPath: repo, config: TOY_CFG });
+    const project = await call<Project>('project.register', { repoPath: repo, config: TOY_CFG });
     await call('system.resume');
 
     // Turn 1 (Fresh): establishes the lane session (small gauge).

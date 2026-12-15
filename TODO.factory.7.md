@@ -238,11 +238,17 @@ Unchanged from `.6` §2 P0; restated so this plan reads standalone:
     loops → `transitionWithRetry` tri-state helper; repeat-insert
     loops (`createPromptTurn` repeat + `createTurns`) →
     `insertQueuedTurns` bulk insert. (Sweep-#3 list.)
-11. **Live-rig TS conversion decision.** Deferred twice; the
-    `.mjs` rigs keep drifting (sweep #3 fixed drift directly).
-    Decide the typed WS call surface first (shared contract types
-    exist); convert only if the decision lands cleanly, rigs
-    stay manual-run and out of vitest either way.
+11. **Live-rig TS conversion decision. DONE 2026-12-15 —
+    converted.** Deferred twice; the `.mjs` rigs kept drifting
+    (sweep #3 fixed drift directly). Decision: typed surface =
+    shared envelope (`WsServerMessage`/`Snapshot` from
+    `@factory/shared`) + generic `call<T>(method: string, …)`
+    mirroring `scripts/harness.ts`; a method-name union was
+    rejected (backend handlers are `Record<string, Handler>`,
+    not exported literal keys — a duplicated list would drift
+    itself). Rigs + harness converted to `.ts`, run via tsx,
+    now covered by `pnpm typecheck`; still manual-run, out of
+    vitest.
 12. **Opportunistic-only micro-items (sweep-#3 list, net-0).**
     Generic `loadById` (drizzle typing cost), `loadModules`
     `recover()` memoization (migrations only — recover has
@@ -439,3 +445,23 @@ by disabled-by-default · scope creep via D1/R1 triggers). New:
   Remaining P1: P1-6 (deferred — extract only bundled with a
   Settings change), P1-11 rig-TS decision, P1-12 opportunistic;
   pilot P0 HUMAN-gated.
+- 2026-12-15: **P1-11 done — decision landed cleanly, rigs
+  converted.** Surface decision (see item): shared envelope
+  types + `call<T>` generic; method-name union rejected with
+  reason. `scripts/live/harness.mjs` + 8 rigs →
+  `.ts` (git mv, logic/comments preserved; harness typed with
+  `Boot`/`RigContext`/`Checker` over `WsServerMessage` +
+  `Snapshot`, `call<T>` mirroring `scripts/harness.ts:217`;
+  rigs gained `<Project>`/`<Snapshot>`/`<Provider>` type args at
+  field-access sites, implicit-any helper params annotated,
+  DOM casts inside `page.evaluate` callbacks). Root tsconfig
+  already includes `scripts/**/*.ts`, so `pnpm typecheck` now
+  covers rigs at zero config cost; `factory:live` runs
+  `pnpm exec tsx scripts/live/verify-*.ts` (same tsx precedent
+  as toy/pilot scripts; rigs remain manual-run, out of vitest,
+  fail-fast). `scripts/live/README.md` filenames updated.
+  Verified: tsc ×2 clean, full `factory:live` 8 rigs exit 0
+  (ui-polish 19/19 spot + full set), suite 167, toy 18,
+  pilot 22. Remaining P1: P1-6 deferred as above, P1-12
+  opportunistic-only; pilot P0 HUMAN-gated. `.7` P1 list is
+  now exhausted except deferred/opportunistic items.

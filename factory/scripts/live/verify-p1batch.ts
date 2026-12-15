@@ -4,14 +4,15 @@
 // queue input aria-label, P1-4 Activity tap-to-expand payload.
 // Manual script — see ./README.md. Ported from the scratch rig of the
 // same name (TODO.factory.6 P1-9).
-import { rig, makeRepo, TOY_CFG } from './harness.mjs';
+import { rig, makeRepo, TOY_CFG } from './harness.ts';
+import type { Project } from '@factory/shared';
 
 await rig({ prefix: 'factory-p1batch-', bin: 'toy' }, async ({ scratch, boot, check, newPage, gotoHash, waitText }) => {
   const { call } = boot;
   const repo1 = makeRepo(scratch, 'repo-one');
   const repo2 = makeRepo(scratch, 'repo-two', { dirtyCount: 12 });
-  const p1 = await call('project.register', { repoPath: repo1, config: TOY_CFG });
-  const p2 = await call('project.register', { repoPath: repo2, config: TOY_CFG });
+  const p1 = await call<Project>('project.register', { repoPath: repo1, config: TOY_CFG });
+  const p2 = await call<Project>('project.register', { repoPath: repo2, config: TOY_CFG });
   // System stays START_PAUSED until the p2 dispatch below.
 
   const page = await newPage();

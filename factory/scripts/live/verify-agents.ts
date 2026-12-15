@@ -3,12 +3,13 @@
 // from the prompt line overrides it (plan), the transcript turn
 // summary names the agent beside the model, and Settings round-trips the default +
 // per-stage agents. Manual script — see ./README.md.
-import { rig, makeRepo, TOY_CFG } from './harness.mjs';
+import { rig, makeRepo, TOY_CFG } from './harness.ts';
+import type { Project, Snapshot } from '@factory/shared';
 
 await rig({ prefix: 'factory-agents-' }, async ({ scratch, boot, check, newPage, gotoHash, waitText }) => {
   const { call, poll } = boot;
   const repo = makeRepo(scratch, 'repo-one', { email: 'agents@factory.test' });
-  const p1 = await call('project.register', {
+  const p1 = await call<Project>('project.register', {
     repoPath: repo,
     config: { ...TOY_CFG, agent: 'crunch', stageAgents: { review: 'plan' } },
   });
@@ -17,7 +18,7 @@ await rig({ prefix: 'factory-agents-' }, async ({ scratch, boot, check, newPage,
   await call('project.start', { id: p1.id });
 
   const executionsOf = async () => {
-    const snap = await call('snapshot.get');
+    const snap = await call<Snapshot>('snapshot.get');
     return (snap.executions ?? []).filter((e) => e.projectId === p1.id);
   };
   const work = await poll('work execution agent', async () => {
