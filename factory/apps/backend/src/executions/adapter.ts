@@ -1,9 +1,10 @@
 import { spawn } from 'node:child_process';
+import { env } from '../config';
 import { ensureGitShim } from '../git/shim';
 import { clampTimeoutMs, escalateKill } from '../system/process';
 
 interface AdapterEvent {
-  kind: 'stdout' | 'stderr' | 'json' | 'started' | 'finished';
+  kind: 'stdout' | 'stderr' | 'finished';
   data: unknown;
   ts: number;
 }
@@ -51,11 +52,11 @@ export function childEnv(extra?: Record<string, string>): NodeJS.ProcessEnv {
   return { ...env, ...(extra ?? {}) };
 }
 
-export function createCliAdapter(bin = process.env.OPENCODE_BIN ?? 'opencode'): IOpenCodeAdapter {
+export function createCliAdapter(bin = env.OPENCODE_BIN): IOpenCodeAdapter {
   return {
     run(options) {
       const startedAt = Date.now();
-      const initialMode = process.env.PROMPT_MODE === 'stdin' ? 'stdin' : 'argv';
+      const initialMode = env.PROMPT_MODE === 'stdin' ? 'stdin' : 'argv';
       const attempt = (
         mode: 'argv' | 'stdin',
         retried: boolean,
