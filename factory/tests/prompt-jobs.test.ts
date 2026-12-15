@@ -6,6 +6,16 @@ import { createRepo, loadModules, testDbPath, registerRepo } from './harness';
 
 process.env.DB_PATH = testDbPath();
 
+type SeedResult = { created: number; updated: number; skipped: number };
+function seedJobs(harness: Awaited<ReturnType<typeof loadModules>>, projectId: string): SeedResult {
+  return harness.methods.callMethod('promptJob.seed', { id: projectId }) as SeedResult;
+}
+function listJobs<T = { id: string; name: string }>(
+  harness: Awaited<ReturnType<typeof loadModules>>,
+  projectId: string,
+): T[] {
+  return harness.methods.callMethod('promptJob.list', { projectId }) as T[];
+}
 describe('prompt jobs', () => {
   it('seeds built-in jobs idempotently', async () => {
     const harness = await loadModules();
@@ -13,24 +23,16 @@ describe('prompt jobs', () => {
 
     // Registration itself seeds the built-ins (no editor screen);
     // an explicit re-seed is then a no-op.
-    const atRegister = harness.methods.callMethod('promptJob.list', {
-      projectId: project.id,
-    }) as Array<{ name: string }>;
+    const atRegister = listJobs<{ name: string }>(harness, project.id,);
     expect(atRegister).toHaveLength(5);
 
-    const first = harness.methods.callMethod('promptJob.seed', {
-      id: project.id,
-    }) as { created: number; updated: number; skipped: number };
+    const first = seedJobs(harness, project.id,);
     expect(first).toEqual({ created: 0, updated: 0, skipped: 5 });
 
-    const second = harness.methods.callMethod('promptJob.seed', {
-      id: project.id,
-    }) as { created: number; updated: number; skipped: number };
+    const second = seedJobs(harness, project.id,);
     expect(second).toEqual({ created: 0, updated: 0, skipped: 5 });
 
-    const jobs = harness.methods.callMethod('promptJob.list', {
-      projectId: project.id,
-    }) as Array<{ name: string; prompt: string }>;
+    const jobs = listJobs<{ name: string; prompt: string }>(harness, project.id,);
     expect(jobs.map((job) => job.name)).toContain('Implement plan');
     expect(jobs.map((job) => job.name)).toContain('UI/UX audit and polish');
     expect(jobs.find((job) => job.name === 'Implement plan')?.prompt)
@@ -40,9 +42,7 @@ describe('prompt jobs', () => {
   it('syncs seed-named prompt/description from config on re-seed', async () => {
     const harness = await loadModules();
     const project = registerRepo(harness, { 'README.md': '# Empty\n' });
-    const jobs = harness.methods.callMethod('promptJob.list', {
-      projectId: project.id,
-    }) as Array<{ id: string; name: string }>;
+    const jobs = listJobs<{ id: string; name: string }>(harness, project.id,);
     const builtin = jobs.find((job) => job.name === 'Implement plan')!;
 
     // Simulate an older config: stale prompt/description, operator-disabled.
@@ -54,14 +54,10 @@ describe('prompt jobs', () => {
       projectId: project.id, name: 'Mine', prompt: 'STALE PROMPT', schedule: 'manual',
     }) as { id: string };
 
-    const result = harness.methods.callMethod('promptJob.seed', {
-      id: project.id,
-    }) as { created: number; updated: number; skipped: number };
+    const result = seedJobs(harness, project.id,);
     expect(result).toEqual({ created: 0, updated: 1, skipped: 4 });
 
-    const after = harness.methods.callMethod('promptJob.list', {
-      projectId: project.id,
-    }) as Array<{ id: string; name: string; prompt: string; description: string; enabled: boolean }>;
+    const after = listJobs<{ id: string; name: string; prompt: string; description: string; enabled: boolean }>(harness, project.id,);
     const synced = after.find((job) => job.id === builtin.id)!;
     expect(synced.prompt).not.toContain('STALE PROMPT');
     expect(synced.prompt).toContain('{{task.plan}}');
@@ -70,9 +66,7 @@ describe('prompt jobs', () => {
     expect(synced.enabled).toBe(false);
     expect(after.find((job) => job.id === custom.id)?.prompt).toBe('STALE PROMPT');
 
-    const again = harness.methods.callMethod('promptJob.seed', {
-      id: project.id,
-    }) as { created: number; updated: number; skipped: number };
+    const again = seedJobs(harness, project.id,);
     expect(again).toEqual({ created: 0, updated: 0, skipped: 5 });
   });
 

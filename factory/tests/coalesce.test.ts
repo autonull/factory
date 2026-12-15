@@ -3,34 +3,31 @@ import { loadModules, testDbPath } from './harness';
 
 process.env.DB_PATH = testDbPath();
 
+/** Queue+flush chunks for one execution; return its single stored chunk. */
+async function flushedChunk(
+  harness: Awaited<ReturnType<typeof loadModules>>,
+  execId: string,
+  ...chunks: string[]
+) {
+  const { queueOutput, flushOutput } = await import('../apps/backend/src/events/coalesce');
+  for (const chunk of chunks) queueOutput('proj-c', execId, chunk);
+  flushOutput(execId);
+  const rows = await harness.methods.callMethod('event.list', {
+    executionId: execId, type: 'execution.output',
+  }) as Array<{ payload: { chunk: string } }>;
+  expect(rows).toHaveLength(1);
+  return rows[0]!.payload.chunk;
+}
+
 describe('output coalescing', () => {
   it('stores small chunks verbatim', async () => {
     const harness = await loadModules();
-    const { queueOutput, flushOutput } = await import('../apps/backend/src/events/coalesce');
-
-    queueOutput('proj-c', 'exec-small', 'hello ');
-    queueOutput('proj-c', 'exec-small', 'world');
-    flushOutput('exec-small');
-
-    const rows = await harness.methods.callMethod('event.list', {
-      executionId: 'exec-small', type: 'execution.output',
-    }) as Array<{ payload: { chunk: string } }>;
-    expect(rows).toHaveLength(1);
-    expect(rows[0]?.payload.chunk).toBe('hello world');
+    expect(await flushedChunk(harness, 'exec-small', 'hello ', 'world')).toBe('hello world');
   }, 15_000);
 
   it('caps oversized bursts to head + marker + tail', async () => {
     const harness = await loadModules();
-    const { queueOutput, flushOutput } = await import('../apps/backend/src/events/coalesce');
-
-    queueOutput('proj-c', 'exec-big', `${'A'.repeat(600_000)}${'B'.repeat(600_000)}`);
-    flushOutput('exec-big');
-
-    const rows = await harness.methods.callMethod('event.list', {
-      executionId: 'exec-big', type: 'execution.output',
-    }) as Array<{ payload: { chunk: string } }>;
-    expect(rows).toHaveLength(1);
-    const chunk = rows[0]?.payload.chunk ?? '';
+    const chunk = await flushedChunk(harness, 'exec-big', `${'A'.repeat(600_000)}${'B'.repeat(600_000)}`);
     expect(chunk.length).toBeLessThanOrEqual(1_000_100);
     expect(chunk.startsWith('A'.repeat(100))).toBe(true);
     expect(chunk).toContain('\n[output truncated for storage]\n');

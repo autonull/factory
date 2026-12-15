@@ -1,6 +1,6 @@
 import type { Snapshot, WsClientMessage, WsServerMessage } from '@factory/shared';
 import { useFactoryStore } from './store';
-import { readLocal, writeLocal } from './lib';
+import { readLocal, writeLocal } from './storage';
 
 interface Pending {
   resolve: (value: unknown) => void;

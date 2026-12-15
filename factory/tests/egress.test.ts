@@ -61,37 +61,26 @@ describe('egress proxy', () => {
     });
     closers.push(() => proxy.close());
 
-    const body = await new Promise<string>((resolve, reject) => {
+    const viaProxy = (path: string) => new Promise<{ status: number; body: string }>((resolve, reject) => {
       const request = httpRequest({
         host: proxy.host,
         port: proxy.port,
         method: 'GET',
-        path: `http://127.0.0.1:${upstreamPort}/`,
+        path,
       }, (response) => {
         let text = '';
         response.setEncoding('utf8');
         response.on('data', (chunk: string) => { text += chunk; });
-        response.on('end', () => resolve(text));
+        response.on('end', () => resolve({ status: response.statusCode ?? 0, body: text }));
       });
       request.on('error', reject);
       request.end();
     });
-    expect(body).toBe('ok');
 
-    const blocked = await new Promise<number>((resolve, reject) => {
-      const request = httpRequest({
-        host: proxy.host,
-        port: proxy.port,
-        method: 'GET',
-        path: 'http://github.example/',
-      }, (response) => {
-        response.resume();
-        resolve(response.statusCode ?? 0);
-      });
-      request.on('error', reject);
-      request.end();
-    });
-    expect(blocked).toBe(403);
+    const ok = await viaProxy(`http://127.0.0.1:${upstreamPort}/`);
+    expect(ok.body).toBe('ok');
+    const blocked = await viaProxy('http://github.example/');
+    expect(blocked.status).toBe(403);
 
     const tunnel = await new Promise<string>((resolve, reject) => {
       const socket = connect(proxy.port, proxy.host, () => {

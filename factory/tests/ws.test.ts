@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WsServerMessage } from '@factory/shared';
-import { createRepo, loadModules, testDbPath, waitFor } from './harness';
+import { createRepo, loadModules, testDbPath, waitFor, type Harness } from './harness';
 
 process.env.DB_PATH = testDbPath();
 
@@ -14,50 +14,49 @@ async function message<T extends WsServerMessage>(
   return waitFor(() => messages.find(predicate)) as Promise<T>;
 }
 
+type App = Awaited<ReturnType<Harness['buildServer']>>;
+/** Connect a message-collecting WS client; hello/request await their responses. */
+async function connectWs(app: App) {
+  const socket = await app.injectWS('/ws');
+  const messages: WsServerMessage[] = [];
+  socket.on('message', (raw) => {
+    messages.push(JSON.parse(raw.toString()) as WsServerMessage);
+  });
+  return {
+    messages,
+    async hello(lastSeq: unknown = 0) {
+      socket.send(JSON.stringify({ kind: 'hello', lastSeq }));
+      return message<Hello>(messages, (entry) => entry.kind === 'hello');
+    },
+    async request(id: string, method: string, params?: unknown) {
+      socket.send(JSON.stringify({ kind: 'request', id, method, params }));
+      return message<Response>(messages, (entry) => entry.kind === 'response' && entry.id === id);
+    },
+    close: () => socket.close(),
+  };
+}
+
 describe('websocket control plane', () => {
   it('serves a snapshot, registers a project, and returns a fresh snapshot', async () => {
     const harness = await loadModules();
     const app = await harness.buildServer();
     await app.ready();
 
-    const socket = await app.injectWS('/ws');
-    const messages: WsServerMessage[] = [];
-    socket.on('message', (raw) => {
-      messages.push(JSON.parse(raw.toString()) as WsServerMessage);
-    });
-
-    socket.send(JSON.stringify({ kind: 'hello', lastSeq: 0 }));
-    const hello = await message<Hello>(messages, (entry) => entry.kind === 'hello');
+    const ws = await connectWs(app);
+    const hello = await ws.hello();
     expect(hello.protocol).toBe(2);
     expect(hello.snapshot.projects).toEqual([]);
 
     const repo = createRepo({ 'TODO.md': '# Task\n- [ ] do\n' });
-    socket.send(JSON.stringify({
-      kind: 'request',
-      id: 'register',
-      method: 'project.register',
-      params: { repoPath: repo },
-    }));
-    const registered = await message<Response>(
-      messages,
-      (entry) => entry.kind === 'response' && entry.id === 'register',
-    );
+    const registered = await ws.request('register', 'project.register', { repoPath: repo });
     if (!registered.ok) throw new Error(registered.error.message);
 
-    socket.send(JSON.stringify({
-      kind: 'request',
-      id: 'snapshot',
-      method: 'snapshot.get',
-    }));
-    const fresh = await message<Response>(
-      messages,
-      (entry) => entry.kind === 'response' && entry.id === 'snapshot',
-    );
+    const fresh = await ws.request('snapshot', 'snapshot.get');
     if (!fresh.ok) throw new Error(fresh.error.message);
     const snapshot = fresh.result as { projects: Array<{ id: string }> };
     expect(snapshot.projects).toHaveLength(1);
 
-    socket.close();
+    ws.close();
     await app.close();
   }, 15_000);
 
@@ -83,24 +82,12 @@ describe('websocket control plane', () => {
     const app = await harness.buildServer();
     await app.ready();
 
-    const socket = await app.injectWS('/ws');
-    const messages: WsServerMessage[] = [];
-    socket.on('message', (raw) => {
-      messages.push(JSON.parse(raw.toString()) as WsServerMessage);
-    });
-
-    socket.send(JSON.stringify({ kind: 'hello', lastSeq: 'bogus' }));
-    const hello = await message<Hello>(messages, (entry) => entry.kind === 'hello');
+    const ws = await connectWs(app);
+    const hello = await ws.hello('bogus');
     expect(hello.protocol).toBe(2);
-
-    socket.send(JSON.stringify({ kind: 'request', id: 'after', method: 'snapshot.get' }));
-    const after = await message<Response>(
-      messages,
-      (entry) => entry.kind === 'response' && entry.id === 'after',
-    );
+    const after = await ws.request('after', 'snapshot.get');
     expect(after.ok).toBe(true);
-
-    socket.close();
+    ws.close();
     await app.close();
   }, 15_000);
 
