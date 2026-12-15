@@ -213,7 +213,12 @@ Unchanged from `.6` §2 P0; restated so this plan reads standalone:
    surface a "N new — Refresh" affordance. Decide on daily-
    driving evidence; do not build speculatively beyond a
    session's pick.
-8. **`captureOpencode` ↔ `runSuite` extraction.** Sweep-#3
+8. **`captureOpencode` ↔ `runSuite` extraction. DONE
+   2026-12-15** — shared `runCaptured` core in `system/process.ts`
+   (spawn/timeout/abort/kill/hard-finish/StringDecoder/settle-once);
+   per-caller policy kept (capture: head caps + AppError mapping +
+   kill-on-timeout; runner: merged-tail output + SuiteResult
+   mapping + escalate + 6.5s hard-finish). Sweep-#3
    deferral; the adapter test surface now exists (hard-finish,
    multibyte decode) but the two capture paths still differ
    enough in semantics (timeout/kill/output caps) that a forced
@@ -384,3 +389,29 @@ by disabled-by-default · scope creep via D1/R1 triggers). New:
   plan-file sequence). UI direction moved to
   `TODO.factory.8.md` (v10); this file keeps backend/refactor
   items P1-6/8/10/11/12 and the pilot P0.
+- 2026-12-15: **P1-8 done** (after `.8` S6, `330297c`). Shared
+  `runCaptured` core extracted to `system/process.ts`: detached
+  group spawn, clamped timeout + abort, kill policy knob
+  (`kill` = immediate group SIGKILL + settle; `escalate` =
+  SIGTERM→SIGKILL via `escalateKill`), optional hard-finish
+  (destroy stdio + settle `hardFinishMs` after a kill when
+  `close` never fires — daemonized-grandchild guard),
+  StringDecoder streaming to per-stream callbacks with tails
+  flushed before settle-once resolution `{exitCode, timedOut,
+  aborted, spawnError?, durationMs}`. Callers keep policy:
+  `captureOpencode` (models/service) keeps byte-accurate head
+  caps (4MB/64KB) + AppError mapping, kill-on-timeout, no signal;
+  `runSuite` (verification/runner) keeps merged stdout+stderr
+  tail (`OUTPUT_LIMIT`) + exact SuiteResult status chain,
+  escalate + 6.5s hard-finish. Side benefit: runner output now
+  decodes via StringDecoder (was per-chunk `toString()` — split
+  multibyte became U+FFFD in counted output; counts behavior
+  otherwise unchanged). Executions adapter untouched (its
+  streaming/JSONL/E2BIG-retry policy differs most; adopt later
+  only bundled with its own change). Tests: +4 `runCaptured`
+  core tests in `unit.test.ts` (capture+exit, kill-timeout,
+  abort-escalate, pre-aborted kill-mode, spawn-error);
+  suite-runner hard-finish anchor passes through the new core.
+  G0: 167 tests, toy 18, pilot 22,
+  tsc ×2 clean. Remaining P1: P1-6 (deferred at `.8` S6),
+  P1-10/11/12 opportunistic; pilot P0 HUMAN-gated.

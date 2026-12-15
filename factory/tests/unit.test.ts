@@ -13,7 +13,7 @@ import { promptTemplate } from '../apps/backend/src/prompts/build';
 import { render } from '../apps/backend/src/prompts/render';
 import { mergeProjectConfig, resolveConfigAgent, type Turn } from '@factory/shared';
 import { headBytes, isFile, readHead, readHeadBytes, readTail, tailBytes } from '../apps/backend/src/files';
-import { pidAlive, processGroupAlive } from '../apps/backend/src/system/process';
+import { pidAlive, processGroupAlive, runCaptured } from '../apps/backend/src/system/process';
 import { startTimer } from '../apps/backend/src/system/timer';
 import { porcelainFiles, runGit } from '../apps/backend/src/git/ops';
 import { runSuites } from '../apps/backend/src/verification/runner';
@@ -226,6 +226,77 @@ describe('suite runner', () => {
     expect(result.status).toBe('error');
     expect(Date.now() - started).toBeLessThan(15_000);
   }, 20_000);
+});
+
+describe('runCaptured core (P1-8)', () => {
+  const node = (script: string) => ({ command: process.execPath, args: ['-e', script] });
+
+  it('captures stdout/stderr and the exit code', async () => {
+    let stdout = '';
+    let stderr = '';
+    const outcome = await runCaptured({
+      ...node("process.stdout.write('out'); process.stderr.write('err'); process.exit(3);"),
+      timeoutMs: 5_000,
+      onStdout: (text) => { stdout += text; },
+      onStderr: (text) => { stderr += text; },
+    });
+    expect(outcome.exitCode).toBe(3);
+    expect(outcome.timedOut).toBe(false);
+    expect(outcome.aborted).toBe(false);
+    expect(outcome.spawnError).toBeUndefined();
+    expect(stdout).toContain('out');
+    expect(stderr).toContain('err');
+  });
+
+  it('kill-on-timeout settles promptly with timedOut set', async () => {
+    const started = Date.now();
+    const outcome = await runCaptured({
+      ...node('setTimeout(() => {}, 30000);'),
+      timeoutMs: 300,
+      killOnTimeout: 'kill',
+    });
+    expect(outcome.timedOut).toBe(true);
+    expect(Date.now() - started).toBeLessThan(5_000);
+  });
+
+  it('abort settles with aborted set (escalate policy)', async () => {
+    const controller = new AbortController();
+    const started = Date.now();
+    const pending = runCaptured({
+      ...node('setTimeout(() => {}, 30000);'),
+      timeoutMs: 30_000,
+      signal: controller.signal,
+      killOnTimeout: 'escalate',
+      hardFinishMs: 6_500,
+    });
+    setTimeout(() => controller.abort(), 150);
+    const outcome = await pending;
+    expect(outcome.aborted).toBe(true);
+    expect(Date.now() - started).toBeLessThan(5_000);
+  });
+
+  it('pre-aborted signal in kill mode settles immediately (no TDZ on timer/listener)', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const started = Date.now();
+    const outcome = await runCaptured({
+      ...node('setTimeout(() => {}, 30000);'),
+      timeoutMs: 30_000,
+      signal: controller.signal,
+      killOnTimeout: 'kill',
+    });
+    expect(outcome.aborted).toBe(true);
+    expect(Date.now() - started).toBeLessThan(5_000);
+  });
+
+  it('spawn failure reports spawnError instead of hanging', async () => {
+    const outcome = await runCaptured({
+      command: '/nonexistent/factory-no-such-bin',
+      timeoutMs: 5_000,
+    });
+    expect(outcome.spawnError).toBeTruthy();
+    expect(outcome.exitCode).toBeNull();
+  });
 });
 
 describe('model identifier helpers', () => {

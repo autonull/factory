@@ -1,5 +1,3 @@
-import { spawn } from 'node:child_process';
-import { StringDecoder } from 'node:string_decoder';
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import { z } from 'zod';
@@ -13,7 +11,7 @@ import { parse } from '../validation';
 import { ensureProviderByName, loadModel, loadProvider, requireModel, requireProvider } from '../db/queries';
 import { headBytes } from '../files';
 import { displayNameOf, providerNameOf } from './classify';
-import { killProcessGroup } from '../system/process';
+import { runCaptured } from '../system/process';
 
 const createModelSchema = z.object({
   providerId: z.string().min(1),
@@ -223,61 +221,48 @@ export function reorderModels(ids: string[]) {
 
 /** Async spawn-capture of an opencode CLI probe (15s timeout, group
  * kill): a synchronous call would freeze every lane for the whole
- * discovery when the operator clicks Probe. */
-function captureOpencode(args: string[], label: string, code: string, timeoutMs = 15_000): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(env.OPENCODE_BIN, args, {
-      env: childEnv(),
-      detached: process.platform !== 'win32',
-    });
-    // Byte-accurate caps: count bytes as they land and take only the
-    // head that fits (never split a code point, never overshoot by a
-    // whole chunk). Decoders keep split multibyte sequences intact.
-    let stdout = '';
-    let stdoutBytes = 0;
-    let stderr = '';
-    let stderrBytes = 0;
-    const stdoutDecoder = new StringDecoder('utf8');
-    const stderrDecoder = new StringDecoder('utf8');
-    let done = false;
-    const finish = (error?: Error) => {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      if (error) reject(error);
-      else resolve(stdout);
-    };
-    const timer = setTimeout(() => {
-      killProcessGroup(child, 'SIGKILL');
-      finish(new AppError(502, `${label} timed out after ${timeoutMs / 1000}s`, code));
-    }, timeoutMs);
-    child.stdout?.on('data', (buffer: Buffer) => {
+ * discovery when the operator clicks Probe. Spawn/timeout mechanics
+ * live in the shared `runCaptured` core (`.7` P1-8); this wrapper
+ * owns the byte caps and the AppError mapping. */
+async function captureOpencode(args: string[], label: string, code: string, timeoutMs = 15_000): Promise<string> {
+  // Byte-accurate caps: count bytes as they land and take only the
+  // head that fits (never split a code point, never overshoot by a
+  // whole chunk). The core's decoders keep split multibyte intact.
+  let stdout = '';
+  let stdoutBytes = 0;
+  let stderr = '';
+  let stderrBytes = 0;
+  const outcome = await runCaptured({
+    command: env.OPENCODE_BIN,
+    args,
+    env: childEnv(),
+    timeoutMs,
+    killOnTimeout: 'kill',
+    onStdout: (text) => {
       const room = 4 * 1024 * 1024 - stdoutBytes;
       if (room <= 0) return;
-      const piece = headBytes(stdoutDecoder.write(buffer), room);
+      const piece = headBytes(text, room);
       stdout += piece;
       stdoutBytes += Buffer.byteLength(piece);
-    });
-    child.stderr?.on('data', (buffer: Buffer) => {
+    },
+    onStderr: (text) => {
       const room = 64 * 1024 - stderrBytes;
       if (room <= 0) return;
-      const piece = headBytes(stderrDecoder.write(buffer), room);
+      const piece = headBytes(text, room);
       stderr += piece;
       stderrBytes += Buffer.byteLength(piece);
-    });
-    child.on('error', (error) => finish(new AppError(
-      502, error.message || `${label} failed`, code,
-    )));
-    child.on('close', (exitCode) => {
-      stdout += stdoutDecoder.end();
-      stderr += stderrDecoder.end();
-      if (exitCode !== 0) {
-        finish(new AppError(502, stderr.trim() || `${label} exited ${exitCode}`, code));
-      } else {
-        finish();
-      }
-    });
+    },
   });
+  if (outcome.timedOut) {
+    throw new AppError(502, `${label} timed out after ${timeoutMs / 1000}s`, code);
+  }
+  if (outcome.spawnError !== undefined) {
+    throw new AppError(502, outcome.spawnError || `${label} failed`, code);
+  }
+  if (outcome.exitCode !== 0) {
+    throw new AppError(502, stderr.trim() || `${label} exited ${outcome.exitCode}`, code);
+  }
+  return stdout;
 }
 
 async function readModelIdentifiers(): Promise<string[]> {

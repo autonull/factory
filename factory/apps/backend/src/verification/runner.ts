@@ -1,7 +1,6 @@
-import { spawn } from 'node:child_process';
 import type { Suite, VerificationStatus, VerificationSummary } from '@factory/shared';
 import { childEnv } from '../executions/adapter';
-import { clampTimeoutMs, escalateKill } from '../system/process';
+import { runCaptured } from '../system/process';
 
 const OUTPUT_LIMIT = 200_000;
 const CONCURRENCY = 2;
@@ -31,125 +30,73 @@ function counts(output: string): { passed: number; failed: number; skipped: numb
   };
 }
 
-function runSuite(
+async function runSuite(
   repoPath: string,
   suite: Suite,
   env: Record<string, string>,
   signal?: AbortSignal,
 ): Promise<SuiteResult> {
-  return new Promise((resolve) => {
-    const startedAt = Date.now();
-    let output = '';
-    let settled = false;
-    let timedOut = false;
-    let aborted = false;
-    let spawnError: string | undefined;
-    let hardTimer: NodeJS.Timeout | undefined;
-    let killTimer: NodeJS.Timeout | undefined;
-
-    const finish = (exitCode: number | null) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      if (hardTimer) clearTimeout(hardTimer);
-      if (killTimer) clearTimeout(killTimer);
-      signal?.removeEventListener('abort', onAbort);
-      const durationMs = Date.now() - startedAt;
-      const parsed = counts(output);
-      const observed = parsed.passed + parsed.failed + parsed.skipped;
-      if (spawnError) {
-        resolve({ suite, status: 'error', ...parsed, durationMs, error: spawnError });
-        return;
-      }
-      if (aborted) {
-        resolve({ suite, status: 'error', ...parsed, durationMs, error: 'aborted' });
-        return;
-      }
-      if (timedOut) {
-        resolve({
-          suite, status: 'error', ...parsed, durationMs,
-          error: `timeout after ${suite.timeoutMs}ms`,
-        });
-        return;
-      }
-      if (exitCode !== 0) {
-        resolve({
-          suite,
-          status: 'failed',
-          passed: parsed.passed,
-          failed: parsed.failed || 1,
-          skipped: parsed.skipped,
-          durationMs,
-        });
-        return;
-      }
-      if (observed === 0) {
-        resolve({ suite, status: 'passed', passed: 1, failed: 0, skipped: 0, durationMs });
-        return;
-      }
-      resolve({
-        suite,
-        status: parsed.failed > 0 ? 'failed' : 'passed',
-        ...parsed,
-        durationMs,
-      });
-    };
-
-    // Suites run agent-authored code (the agent can edit package.json
-    // scripts): use the adapter's allowlisted env, never the factory's own
-    // process env (FACTORY_TOKEN and friends stay out of test processes).
-    // Per-project config.env is the sanctioned extra channel.
-    const child = spawn(suite.command, suite.args, {
-      cwd: repoPath,
-      env: childEnv(env),
-      stdio: ['ignore', 'pipe', 'pipe'],
-      detached: process.platform !== 'win32',
-    });
-
-    // A daemonized grandchild (setsid) can inherit the stdout pipe and
-    // keep `close` from ever firing after the suite itself is dead.
-    // Hard-finish shortly after SIGKILL so the lane can never wedge in
-    // `verifying` forever.
-    const armHardFinish = () => {
-      // Armed at SIGTERM time: SIGKILL follows at +5s, and this fires at
-      // +6.5s if `close` still has not arrived (surviving grandchild
-      // holding the pipe). A normal close clears it via finish().
-      hardTimer = setTimeout(() => {
-        child.stdout?.destroy();
-        child.stderr?.destroy();
-        finish(null);
-      }, 6_500);
-      hardTimer.unref();
-    };
-    const terminate = () => {
-      killTimer = escalateKill(child);
-      armHardFinish();
-    };
-    const onAbort = () => {
-      aborted = true;
-      terminate();
-    };
-    signal?.addEventListener('abort', onAbort, { once: true });
-    if (signal?.aborted) onAbort();
-
-    const timer = setTimeout(() => {
-      timedOut = true;
-      terminate();
-    }, clampTimeoutMs(suite.timeoutMs));
-
-    child.stdout?.on('data', (buffer: Buffer) => {
-      output = `${output}${buffer.toString()}`.slice(-OUTPUT_LIMIT);
-    });
-    child.stderr?.on('data', (buffer: Buffer) => {
-      output = `${output}${buffer.toString()}`.slice(-OUTPUT_LIMIT);
-    });
-    child.on('error', (error) => {
-      spawnError = error.message;
-      finish(null);
-    });
-    child.on('close', (code) => finish(code));
+  // Suites run agent-authored code (the agent can edit package.json
+  // scripts): use the adapter's allowlisted env, never the factory's own
+  // process env (FACTORY_TOKEN and friends stay out of test processes).
+  // Per-project config.env is the sanctioned extra channel. Spawn/
+  // timeout/kill mechanics live in the shared `runCaptured` core
+  // (`.7` P1-8); the escalate + hard-finish policy preserves the
+  // daemonized-grandchild guard (SIGTERM now, SIGKILL at +5s,
+  // hard-finish at +6.5s if `close` never fires and the lane would
+  // wedge in `verifying` forever).
+  let output = '';
+  const append = (text: string) => {
+    output = `${output}${text}`.slice(-OUTPUT_LIMIT);
+  };
+  const outcome = await runCaptured({
+    command: suite.command,
+    args: suite.args,
+    cwd: repoPath,
+    env: childEnv(env),
+    timeoutMs: suite.timeoutMs,
+    signal,
+    killOnTimeout: 'escalate',
+    hardFinishMs: 6_500,
+    onStdout: append,
+    onStderr: append,
   });
+  const { durationMs } = outcome;
+  const parsed = counts(output);
+  const observed = parsed.passed + parsed.failed + parsed.skipped;
+  if (outcome.spawnError) {
+    return { suite, status: 'error', ...parsed, durationMs, error: outcome.spawnError };
+  }
+  if (outcome.aborted) {
+    return { suite, status: 'error', ...parsed, durationMs, error: 'aborted' };
+  }
+  if (outcome.timedOut) {
+    return {
+      suite, status: 'error', ...parsed, durationMs,
+      error: `timeout after ${suite.timeoutMs}ms`,
+    };
+  }
+  if (outcome.exitCode !== 0) {
+    return {
+      suite,
+      status: 'failed',
+      passed: parsed.passed,
+      failed: parsed.failed || 1,
+      skipped: parsed.skipped,
+      durationMs,
+    };
+  }
+  if (observed === 0) {
+    return { suite, status: 'passed', passed: 1, failed: 0, skipped: 0, durationMs };
+  }
+  return {
+    suite,
+    status: parsed.failed > 0 ? 'failed' : 'passed',
+    ...parsed,
+    durationMs,
+  };
 }
+
 
 async function pool<T, R>(
   items: T[],

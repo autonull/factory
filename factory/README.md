@@ -296,7 +296,7 @@ never both. Tick in order; any gate can stop the pilot for that repo.
 
 ### G0 — Readiness (disposable data only)
 
-- [ ] `pnpm factory:test` green (162 passing, 2026-12-15)
+- [ ] `pnpm factory:test` green (167 passing, 2026-12-15)
 - [ ] `pnpm factory:toy` green (18 checks, 2026-12-15)
 - [ ] `pnpm factory:pilot` green (22 checks, 2026-12-15)
 - [ ] B2 restore drill recorded below
@@ -387,7 +387,7 @@ the server runs; stop first (see Data and logs).
 - `apps/backend/src/verification` — suite detection input hash, async runner, reuse, gate.
 - `apps/backend/src/review` — review execution and `STATUS:` verdict parsing.
 - `apps/backend/src/maintenance` — CRUD and lazy `on_idle` turn creation.
-- `apps/backend/src/system` — recovery, shutdown, snapshot, preflight, retention, backups.
+- `apps/backend/src/system` — recovery, shutdown, snapshot, preflight, retention, backups, shared spawn-capture core (`runCaptured`).
 - `apps/backend/src/git` — commit association, repo checks, destructive-command shim.
 - `apps/dashboard` — React 18 + Vite + Zustand; no HTTP client. Single-column
   transcript lane screen (status strip, turn blocks, Checks/Session/Lane-details/
@@ -421,7 +421,7 @@ Milestones A (walking skeleton), B (reliability), C (verification), D (review/ma
 - Operations: activity history and search with cursor paging, scheduled SQLite backups with retention, bulk turn add, project unregister, provider management with health probes, log pruning with per-run caps, human commit approval, isolation preflight, egress allowlist proxy, wall-clock soak with invariant checks, graceful shutdown.
 - Shutdown aborts active executions, waits for them, then closes the database.
 - Dashboard: terminal-tab lanes — Overview lane cards; per-project lane is a single-column transcript screen (status strip with state/branch/clean/tests/context gauge and the single Pause halting button; turn blocks with prompt, streamed output and a commits/tests/duration summary, expanding the viewed turn; a jump-to-turn select only past a screenful of turns; Checks, Session, tab-details and workflow-settings progressively disclosed in collapsed panels; queued turns as chips with reorder/remove; and the prompt line sticky at the bottom — plan/quick-prompt/job starters, one textarea (⌘↵ sends), Continue/Fresh/Fork dispatch, and small Plan & repeat / Agent / Require commit disclosures; proportional responsive layout (rem/em/vw/clamp CSS, no fixed-px), no panels to arrange; keyboard shortcuts `?` `/` `Alt+1-9` with help overlay, in-UI repository registration, Overview cards showing lane-off (⏻), blocked-intervention reason and running elapsed, last-known-state disconnect banner; the transcript collapses while a lane has never run so the prompt line stays above the fold, and Overview Preflight collapses while passing (failures/warnings stay in its summary)); Activity, Models (full OpenCode catalog auto-imported at first boot, discovered models disabled until enabled, searchable/filterable); finished turns shrink to their output, and Activity can pause its live tail.
-- Tests: 162 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`, `auth`, `overnight`, `portfolio`, `safety`, `ops`, `egress`, `execution-log`, `prompt-jobs`, `realtime-seq`, `concurrency`, `capacity-wait`, `adapter`, `coalesce`, `gates`, `log-file`, `sessions`).
+- Tests: 167 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`, `auth`, `overnight`, `portfolio`, `safety`, `ops`, `egress`, `execution-log`, `prompt-jobs`, `realtime-seq`, `concurrency`, `capacity-wait`, `adapter`, `coalesce`, `gates`, `log-file`, `sessions`).
 - Operator actions: Lane **Pause** stops the execution and pauses the lane (no auto-restart); Pause→Resume continues the same turn; Skip/Retry refuse while a turn is running; intervention **Resolve** re-queues its turn with counters reset, **Dismiss** abandons it (Resolve/Approve/Dismiss are all armed two-step confirms); reconciler errors surface as `project.error` events and block the lane after 3 consecutive failures instead of looping silently.
 
 Deferred: the HUMAN pilot (Stages A–B gates above, deferred indefinitely — all validation is toy/scratch until revived), multi-hour soak validation, delta snapshot patches, off-machine backups and restore, and session export (the audit fallback in `TODO.factory.8.md` §2.2 — plumbing unsliced, by design).
