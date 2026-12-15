@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { testDbPath, createRepo, completionAdapter, enqueue, loadModules, waitFor, registerRepo } from './harness';
+import { testDbPath, completionAdapter, driveToState, enqueue, loadModules, registerRepo } from './harness';
 
 process.env.DB_PATH = testDbPath();
 
@@ -10,12 +10,10 @@ describe('walking skeleton', () => {
     const { schema: t } = harness;
     harness.setAdapter(completionAdapter());
 
-    const repo = createRepo({
+    const project = registerRepo(harness, {
       'TODO-a.md': '# A\n- [ ] first\n',
       'TODO-b.md': '# B\n- [ ] second\n',
     });
-
-    const project = harness.projects.registerProject({ repoPath: repo });
 
     const before = harness.db.select().from(t.tasks)
       .where(eq(t.tasks.projectId, project.id))
@@ -28,7 +26,7 @@ describe('walking skeleton', () => {
       .all();
     expect(tasks.map((task) => task.path)).toEqual(['TODO-a.md', 'TODO-b.md']);
 
-    await drive(harness, project.id);
+    await driveToState(harness, project.id, 'finished');
 
     const finished = harness.db.select().from(t.projects)
       .where(eq(t.projects.id, project.id))
@@ -63,53 +61,4 @@ describe('walking skeleton', () => {
   });
 });
 
-async function drive(
-  harness: Awaited<ReturnType<typeof loadModules>>,
-  projectId: string,
-) {
-  const { handlers } = harness;
-  for (let step = 0; step < 80; step += 1) {
-    const project = harness.db.select().from(harness.schema.projects)
-      .where(eq(harness.schema.projects.id, projectId))
-      .get();
-    if (!project) throw new Error('project disappeared');
-    switch (project.state) {
-      case 'finished':
-        return;
-      case 'idle':
-        await handlers.onIdle(project);
-        break;
-      case 'selecting':
-        await handlers.onSelecting(project);
-        break;
-      case 'preparing':
-        await handlers.onPreparing(project);
-        break;
-      case 'executing': {
-        const execution = await waitFor(() => {
-          const current = harness.db.select().from(harness.schema.executions)
-            .where(eq(harness.schema.executions.id, project.currentExecutionId ?? ''))
-            .get();
-          return current && ['completed', 'failed', 'crashed', 'stopped'].includes(current.status)
-            ? current
-            : null;
-        });
-        expect(execution).toBeTruthy();
-        await handlers.onExecuting(project);
-        break;
-      }
-      case 'checking':
-        await handlers.onChecking(project);
-        break;
-      case 'committing':
-        await handlers.onCommitting(project);
-        break;
-      case 'advancing':
-        await handlers.onAdvancing(project);
-        break;
-      default:
-        throw new Error(`unexpected state ${project.state}`);
-    }
-  }
-  throw new Error('queue did not finish');
-}
+

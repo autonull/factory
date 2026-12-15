@@ -3,48 +3,9 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { mergeProjectConfig } from '@factory/shared';
-import { createRepo, completionAdapter, driveToState, enqueue, loadModules, testDbPath, waitFor, registerRepo } from './harness';
+import { createRepo, completionAdapter, driveToState, enqueue, loadModules, nodeSuite, setProjectSuites, testDbPath, waitForTerminalVerificationRun, registerRepo } from './harness';
 
 process.env.DB_PATH = testDbPath();
-
-const node = process.execPath;
-
-function suite(script: string, name = 'unit') {
-  return {
-    name,
-    tool: 'node',
-    type: 'test' as const,
-    command: node,
-    args: ['-e', script],
-    filePatterns: ['package.json'],
-    timeoutMs: 10_000,
-  };
-}
-
-function setSuites(
-  harness: Awaited<ReturnType<typeof loadModules>>,
-  projectId: string,
-  suites: ReturnType<typeof suite>[],
-) {
-  const project = harness.db.select().from(harness.schema.projects)
-    .where(eq(harness.schema.projects.id, projectId))
-    .get()!;
-  harness.db.update(harness.schema.projects).set({
-    meta: { ...project.meta, detected: { suites } },
-  }).where(eq(harness.schema.projects.id, projectId)).run();
-}
-
-function terminalRun(
-  harness: Awaited<ReturnType<typeof loadModules>>,
-  projectId: string,
-) {
-  return waitFor(() => {
-    const run = harness.db.select().from(harness.schema.verificationRuns)
-      .where(eq(harness.schema.verificationRuns.projectId, projectId))
-      .all().at(-1);
-    return run && run.status !== 'running' ? run : null;
-  }, 10_000);
-}
 
 describe('verification', () => {
   it('reuses identical inputs and invalidates on an edit', async () => {
@@ -57,12 +18,12 @@ describe('verification', () => {
       repoPath: repo,
       config: { verificationPolicy: 'required', verificationRequiredSuites: ['unit'] },
     });
-    setSuites(harness, project.id, [suite('console.log("Tests: 2 passed")')]);
+    setProjectSuites(harness, project.id, [nodeSuite('console.log("Tests: 2 passed")')]);
 
     const { beginVerification } = await import('../apps/backend/src/verification/service');
     const first = beginVerification(project.id, 'manual');
     expect(first.reused).toBe(false);
-    const finished = await terminalRun(harness, project.id);
+    const finished = await waitForTerminalVerificationRun(harness, project.id);
     expect(finished.status).toBe('passed');
 
     const second = beginVerification(project.id, 'manual');
@@ -87,13 +48,13 @@ describe('verification', () => {
     });
     // The suite edits a tracked file mid-run, then reports success: the
     // finish-time rehash must discard the pass instead of accepting it.
-    setSuites(harness, project.id, [suite(
+    setProjectSuites(harness, project.id, [nodeSuite(
       "setTimeout(() => require('node:fs').appendFileSync('package.json', ' '), 300);"
       + " setTimeout(() => console.log('Tests: 1 passed'), 700);",
     )]);
     const { beginVerification } = await import('../apps/backend/src/verification/service');
     beginVerification(project.id, 'manual');
-    const finished = await terminalRun(harness, project.id);
+    const finished = await waitForTerminalVerificationRun(harness, project.id);
     expect(finished.status).toBe('error');
     expect(finished.summary?.note).toContain('changed during verification');
   });
@@ -113,7 +74,7 @@ describe('verification', () => {
     const harness = await loadModules();
     harness.setAdapter(completionAdapter());
     const project = registerRepo(harness, { 'package.json': '{}', 'TODO.md': '# Task\n- [ ] do\n' }, { verificationPolicy: 'required', verificationRequiredSuites: ['unit'] });
-    setSuites(harness, project.id, [suite('console.log("Tests: 1 failed"); process.exit(1)')]);
+    setProjectSuites(harness, project.id, [nodeSuite('console.log("Tests: 1 failed"); process.exit(1)')]);
     enqueue(harness, project.id, ['TODO.md']);
 
     const blocked = await driveToState(harness, project.id, 'blocked');
@@ -131,7 +92,7 @@ describe('verification', () => {
     const harness = await loadModules();
     harness.setAdapter(completionAdapter());
     const project = registerRepo(harness, { 'package.json': '{}', 'TODO.md': '# Task\n- [ ] do\n' }, { verificationPolicy: 'required', verificationRequiredSuites: ['unit'] });
-    setSuites(harness, project.id, [suite('console.log("Tests: 1 passed")')]);
+    setProjectSuites(harness, project.id, [nodeSuite('console.log("Tests: 1 passed")')]);
     enqueue(harness, project.id, ['TODO.md']);
 
     const finished = await driveToState(harness, project.id, 'finished');
@@ -146,7 +107,7 @@ describe('verification', () => {
     const harness = await loadModules();
     harness.setAdapter(completionAdapter());
     const project = registerRepo(harness, { 'package.json': '{}', 'TODO.md': '# Task\n- [ ] do\n' }, { verificationPolicy: 'advisory' });
-    setSuites(harness, project.id, [suite('console.log("Tests: 1 failed"); process.exit(1)')]);
+    setProjectSuites(harness, project.id, [nodeSuite('console.log("Tests: 1 failed"); process.exit(1)')]);
     enqueue(harness, project.id, ['TODO.md']);
 
     const finished = await driveToState(harness, project.id, 'finished');

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import type { BackupInfo, EventRecord, Model, Provider } from '@factory/shared';
-import {loadModules, testDbPath, registerRepo} from './harness';
+import {insertExecution, loadModules, testDbPath, registerRepo} from './harness';
 
 process.env.DB_PATH = testDbPath();
 process.env.BACKUP_DIR = mkdtempSync(join(tmpdir(), 'factory-backups-'));
@@ -218,15 +218,10 @@ describe('instance lock and model lifecycle', () => {
     const { eq } = await import('drizzle-orm');
     const project = registerRepo(harness, { 'TODO.md': '# Task\n- [ ] do\n' });
     const model = db.select().from(t.models).get()!;
-    db.insert(t.executions).values({
-      id: 'exec-model-history',
-      projectId: project.id,
-      taskId: null,
-      modelId: model.id,
-      providerId: model.providerId,
-      template: 'continue',
-      status: 'completed',
-    }).run();
+    insertExecution(harness, {
+      id: 'exec-model-history', projectId: project.id, modelId: model.id,
+      providerId: model.providerId, status: 'completed',
+    });
     expect(() => harness.methods.callMethod('model.delete', { id: model.id }))
       .toThrow(/execution history/);
     expect(db.select().from(t.models).where(eq(t.models.id, model.id)).get()).toBeTruthy();

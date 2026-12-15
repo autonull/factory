@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import {
-  completionAdapter, createRepo, enqueue, loadModules, testDbPath, waitFor,
+  createRepo, enqueue, gatedAdapter, loadModules, stepProject, testDbPath,
 } from './harness';
 
 process.env.DB_PATH = testDbPath();
@@ -11,31 +11,9 @@ describe('per-project parallelism', () => {
   it('runs lanes in parallel, one execution per lane, honours the master switch', async () => {
     const harness = await loadModules();
     const { db, schema: t } = harness;
-    const complete = completionAdapter();
-
     // Block every agent run until released (or aborted by a stop).
-    const resolvers = new Map<string, () => Promise<void>>();
-    harness.setAdapter({
-      run(options) {
-        return new Promise((resolve) => {
-          let settled = false;
-          const done = (result: { status: 'completed' | 'stopped'; exitCode: number | null; durationMs: number; error?: string }) => {
-            if (!settled) {
-              settled = true;
-              resolve(result);
-            }
-          };
-          options.signal.addEventListener('abort', () => {
-            done({ status: 'stopped', exitCode: null, durationMs: 1, error: 'stopped' });
-          }, { once: true });
-          resolvers.set(options.cwd, async () => {
-            const result = await complete.run(options);
-            done({ status: result.status === 'completed' ? 'completed' : 'stopped', exitCode: result.exitCode, durationMs: result.durationMs });
-          });
-        });
-      },
-    });
-
+    const gated = gatedAdapter();
+    harness.setAdapter(gated.adapter);
     db.update(t.providers).set({ health: 'healthy', currentConcurrency: 0, maxConcurrency: 10 }).run();
     db.update(t.models).set({ availability: 'available', cooldownUntil: null }).run();
 
@@ -53,48 +31,17 @@ describe('per-project parallelism', () => {
     const activeOf = (id: string) => db.select().from(t.executions)
       .where(eq(t.executions.projectId, id)).all()
       .filter((execution) => ['starting', 'running'].includes(execution.status));
-    async function step(id: string) {
-      const project = load(id);
-      const { handlers } = harness;
-      switch (project.state) {
-        case 'idle': await handlers.onIdle(project); break;
-        case 'selecting': await handlers.onSelecting(project); break;
-        case 'preparing': await handlers.onPreparing(project); break;
-        case 'executing':
-          try {
-            await waitFor(() => {
-              const execution = db.select().from(t.executions)
-                .where(eq(t.executions.id, project.currentExecutionId ?? ''))
-                .get();
-              return execution && !['starting', 'running'].includes(execution.status) ? execution : null;
-            }, 300);
-          } catch { /* still blocked: fine */ }
-          await handlers.onExecuting(load(id));
-          break;
-        case 'checking': await handlers.onChecking(project); break;
-        case 'reviewing': await handlers.onReviewing(project); break;
-        case 'verifying': await handlers.onVerifying(project); break;
-        case 'committing': await handlers.onCommitting(project); break;
-        case 'advancing': await handlers.onAdvancing(project); break;
-        default: break; // paused / blocked / finished: nothing to drive
-      }
-    }
     async function driveUntilRunning(id: string) {
       for (let i = 0; i < 40 && activeOf(id).length === 0; i += 1) {
-        await step(id);
+        await stepProject(harness, id, { executionWaitMs: 300 });
         await sleep(10);
       }
-    }
-    async function releaseAll() {
-      const pending = [...resolvers.values()];
-      resolvers.clear();
-      for (const release of pending) await release();
     }
     async function runToCompletion(ids: string[]) {
       for (let i = 0; i < 400; i += 1) {
         if (ids.every((id) => load(id).state === 'finished')) return;
-        await releaseAll();
-        for (const id of ids) await step(id);
+        await gated.releaseAll();
+        for (const id of ids) await stepProject(harness, id, { executionWaitMs: 300 });
         await sleep(10);
       }
       throw new Error('projects did not finish');

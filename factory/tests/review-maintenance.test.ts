@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import type {
   AdapterRunOptions, AdapterRunResult,
 } from '../apps/backend/src/executions/adapter';
-import {completionAdapter, driveToState, enqueue, loadModules, testDbPath, registerRepo} from './harness';
+import {completionAdapter, driveToState, enqueue, loadModules, nodeSuite, setProjectSuites, testDbPath, registerRepo} from './harness';
 
 process.env.DB_PATH = testDbPath();
 
@@ -122,22 +122,7 @@ describe('git policies', () => {
 
     const project = registerRepo(harness, { 'package.json': '{}', 'TODO.md': '# Task\n- [ ] do\n' }, { gitPolicy: 'factory_managed', verificationPolicy: 'required', verificationRequiredSuites: ['unit'], });
     enqueue(harness, project.id, ['TODO.md']);
-    const loaded = harness.db.select().from(harness.schema.projects)
-      .where(eq(harness.schema.projects.id, project.id))
-      .get()!;
-    harness.db.update(harness.schema.projects).set({
-      meta: {
-        ...loaded.meta,
-        detected: {
-          suites: [{
-            name: 'unit', tool: 'node', type: 'test',
-            command: process.execPath,
-            args: ['-e', 'console.log("Tests: 1 passed")'],
-            filePatterns: ['package.json'], timeoutMs: 10_000,
-          }],
-        },
-      },
-    }).where(eq(harness.schema.projects.id, project.id)).run();
+    setProjectSuites(harness, project.id, [nodeSuite('console.log("Tests: 1 passed")')]);
 
     const finished = await driveToState(harness, project.id, 'finished');
     expect(finished.state).toBe('finished');

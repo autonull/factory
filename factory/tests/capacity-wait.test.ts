@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import {
-  completionAdapter, createRepo, enqueue, loadModules, testDbPath, waitFor,
+  completionAdapter, createRepo, driveToState, enqueue, gatedAdapter, loadModules, stepProject, testDbPath,
 } from './harness';
 
 process.env.DB_PATH = testDbPath();
@@ -19,36 +19,13 @@ describe('provider-slot capacity wait', () => {
   it('keeps a lane in preparing while slots are full, then dispatches without an intervention', async () => {
     const harness = await loadModules();
     const { db, schema: t } = harness;
-    const complete = completionAdapter();
     resetCatalog(harness, 'healthy');
 
     const repoA = createRepo({ 'TODO.md': '# A\n- [ ] a1\n' });
     const repoB = createRepo({ 'TODO.md': '# B\n- [ ] b1\n' });
 
-    // Lane A blocks mid-run until released; lane B completes immediately.
-    let releaseA: (() => Promise<void>) | null = null;
-    harness.setAdapter({
-      run(options) {
-        if (options.cwd !== repoA) return complete.run(options);
-        return new Promise((resolve) => {
-          let settled = false;
-          const done = (result: { status: 'completed' | 'stopped'; exitCode: number | null; durationMs: number }) => {
-            if (!settled) {
-              settled = true;
-              resolve(result);
-            }
-          };
-          options.signal.addEventListener('abort', () => {
-            done({ status: 'stopped', exitCode: null, durationMs: 1 });
-          }, { once: true });
-          releaseA = async () => {
-            const result = await complete.run(options);
-            done({ status: result.status === 'completed' ? 'completed' : 'stopped', exitCode: result.exitCode, durationMs: result.durationMs });
-          };
-        });
-      },
-    });
-
+    const gated = gatedAdapter(completionAdapter(), (options) => options.cwd === repoA);
+    harness.setAdapter(gated.adapter);
     const projectA = harness.projects.registerProject({ repoPath: repoA });
     const projectB = harness.projects.registerProject({ repoPath: repoB });
     enqueue(harness, projectA.id, ['TODO.md']);
@@ -61,36 +38,10 @@ describe('provider-slot capacity wait', () => {
     const activeOf = (id: string) => db.select().from(t.executions)
       .where(eq(t.executions.projectId, id)).all()
       .filter((execution) => ['starting', 'running'].includes(execution.status));
-    async function step(id: string) {
-      const project = load(id);
-      const { handlers } = harness;
-      switch (project.state) {
-        case 'idle': await handlers.onIdle(project); break;
-        case 'selecting': await handlers.onSelecting(project); break;
-        case 'preparing': await handlers.onPreparing(project); break;
-        case 'executing':
-          try {
-            await waitFor(() => {
-              const execution = db.select().from(t.executions)
-                .where(eq(t.executions.id, project.currentExecutionId ?? ''))
-                .get();
-              return execution && !['starting', 'running'].includes(execution.status) ? execution : null;
-            }, 300);
-          } catch { /* still running: fine */ }
-          await handlers.onExecuting(load(id));
-          break;
-        case 'checking': await handlers.onChecking(project); break;
-        case 'reviewing': await handlers.onReviewing(project); break;
-        case 'verifying': await handlers.onVerifying(project); break;
-        case 'committing': await handlers.onCommitting(project); break;
-        case 'advancing': await handlers.onAdvancing(project); break;
-        default: break; // paused / blocked / finished: nothing to drive
-      }
-    }
     async function driveUntil(id: string, done: () => boolean, maxSteps = 400) {
       for (let i = 0; i < maxSteps; i += 1) {
         if (done()) return;
-        await step(id);
+        await stepProject(harness, id, { executionWaitMs: 300 });
         await sleep(10);
       }
       if (!done()) throw new Error(`project ${id} did not reach expected state`);
@@ -117,7 +68,7 @@ describe('provider-slot capacity wait', () => {
       .where(eq(t.interventions.projectId, projectB.id)).all()).toHaveLength(0);
 
     // A finishes and frees the slot; B then dispatches on its own.
-    await releaseA!();
+    await gated.release(repoA);
     await driveUntil(projectA.id, () => load(projectA.id).state === 'finished');
     await driveUntil(projectB.id, () => load(projectB.id).state === 'finished');
     expect(taskOf(projectA.id).status).toBe('completed');
@@ -144,14 +95,7 @@ describe('provider-slot capacity wait', () => {
     enqueue(harness, project.id, ['TODO.md']);
 
     const load = (id: string) => db.select().from(t.projects).where(eq(t.projects.id, id)).get()!;
-    for (let i = 0; i < 40 && load(project.id).state !== 'blocked'; i += 1) {
-      const current = load(project.id);
-      if (current.state === 'idle') await harness.handlers.onIdle(current);
-      else if (current.state === 'selecting') await harness.handlers.onSelecting(current);
-      else if (current.state === 'preparing') await harness.handlers.onPreparing(current);
-      await sleep(10);
-    }
-
+    await driveToState(harness, project.id, 'blocked', { maxSteps: 40 });
     expect(harness.selector.hasCapacityWait()).toBe(false);
     expect(load(project.id).state).toBe('blocked');
     const task = db.select().from(t.tasks)

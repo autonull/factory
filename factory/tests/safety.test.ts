@@ -3,7 +3,7 @@ import { symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { createRepo, enqueue, loadModules, testDbPath } from './harness';
+import { createRepo, driveToState, enqueue, loadModules, testDbPath } from './harness';
 
 process.env.DB_PATH = testDbPath();
 
@@ -91,7 +91,7 @@ describe('execution guards', () => {
     writeFileSync(join(repo, 'dirty.txt'), 'uncommitted\n');
     const projectId = harness.projects.registerProject({ repoPath: repo }).id;
     enqueue(harness, projectId, ['TODO.md']);
-    const blocked = await driveToBlocked(harness, projectId);
+    const blocked = await driveToState(harness, projectId, 'blocked');
     expect(blocked.state).toBe('blocked');
     expect(harness.db.select().from(harness.schema.interventions)
       .where(eq(harness.schema.interventions.projectId, projectId))
@@ -113,12 +113,10 @@ describe('execution guards', () => {
     const projectId = harness.projects.registerProject({ repoPath: repo }).id;
     enqueue(harness, projectId, ['TODO.md']);
 
-    const { db, schema: t, handlers } = harness;
+    const { db, schema: t } = harness;
+    await driveToState(harness, projectId, 'executing');
     const load = () => db.select().from(t.projects)
       .where(eq(t.projects.id, projectId)).get()!;
-    await handlers.onIdle(load());
-    await handlers.onSelecting(load());
-    await handlers.onPreparing(load());
 
     expect(load().state).toBe('executing');
     expect(db.select().from(t.interventions)
@@ -150,30 +148,3 @@ describe('symlinked repositories', () => {
   });
 });
 
-async function driveToBlocked(
-  harness: Awaited<ReturnType<typeof loadModules>>,
-  projectId: string,
-) {
-  const { handlers } = harness;
-  for (let step = 0; step < 20; step += 1) {
-    const project = harness.db.select().from(harness.schema.projects)
-      .where(eq(harness.schema.projects.id, projectId))
-      .get();
-    if (!project) throw new Error('project disappeared');
-    if (project.state === 'blocked') return project;
-    switch (project.state) {
-      case 'idle':
-        await handlers.onIdle(project);
-        break;
-      case 'selecting':
-        await handlers.onSelecting(project);
-        break;
-      case 'preparing':
-        await handlers.onPreparing(project);
-        break;
-      default:
-        throw new Error(`unexpected state ${project.state}`);
-    }
-  }
-  throw new Error('project did not block');
-}

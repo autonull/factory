@@ -3,7 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { detectCompletion } from '../apps/backend/src/orchestration/completion';
-import { classifyError } from '../apps/backend/src/models/classify';
+import { classifyError, displayNameOf, providerNameOf } from '../apps/backend/src/models/classify';
+import { createRepo as harnessCreateRepo, nodeSuite } from './harness';
+/** Scratch dirs only (no git): the completion/file unit tests below. */
+const createRepo = (files: Record<string, string>) => harnessCreateRepo(files, { git: false });
 import { promptTemplate } from '../apps/backend/src/prompts/build';
 import { render } from '../apps/backend/src/prompts/render';
 import { mergeProjectConfig, resolveConfigAgent, type Task } from '@factory/shared';
@@ -188,22 +191,25 @@ describe('suite runner', () => {
     // still resolve (error) instead of wedging the lane in verifying.
     const repo = createRepo({ 'package.json': '{}' });
     const started = Date.now();
-    const result = await runSuites(repo, [{
-      name: 'unit',
-      tool: 'node',
-      type: 'test',
-      command: process.execPath,
-      args: ['-e', "const { spawn } = require('node:child_process');"
+    const result = await runSuites(repo, [nodeSuite(
+      "const { spawn } = require('node:child_process');"
         + " spawn('sleep', ['30'], { detached: true, stdio: 'inherit' }).unref();"
-        + ' setTimeout(() => {}, 30000);'],
-      filePatterns: [],
-      timeoutMs: 800,
-    }], {});
+        + ' setTimeout(() => {}, 30000);',
+      'unit', { timeoutMs: 800, filePatterns: [] },
+    )], {});
     expect(result.status).toBe('error');
     expect(Date.now() - started).toBeLessThan(15_000);
   }, 20_000);
 });
 
+describe('model identifier helpers', () => {
+  it('splits provider and display segments (slash-less falls back to opencode)', () => {
+    expect(providerNameOf('openrouter/anthropic/claude-sonnet-4')).toBe('openrouter');
+    expect(displayNameOf('openrouter/anthropic/claude-sonnet-4')).toBe('claude-sonnet-4');
+    expect(providerNameOf('local-model')).toBe('opencode');
+    expect(displayNameOf('local-model')).toBe('local-model');
+  });
+});
 describe('failure classification', () => {
   it('distinguishes provider, network, and coding failures', () => {
     expect(classifyError('429 too many requests')).toBe('rate_limit');
@@ -213,12 +219,3 @@ describe('failure classification', () => {
   });
 });
 
-function createRepo(files: Record<string, string>) {
-  const repo = mkdtempSync(join(tmpdir(), 'factory-unit-'));
-  for (const [name, content] of Object.entries(files)) {
-    const path = join(repo, name);
-    mkdirSync(join(path, '..'), { recursive: true });
-    writeFileSync(path, content);
-  }
-  return repo;
-}
