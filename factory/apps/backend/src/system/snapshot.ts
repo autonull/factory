@@ -14,17 +14,16 @@ export function buildSnapshot() {
 
   // Snapshot cost must stay bounded as history grows: all live tasks plus a
   // capped tail of terminal tasks per project (the lane shows recent history).
+  const terminalList = sql.join(
+    TERMINAL_TASK_STATUSES.map((status) => sql`${status}`), sql`, `,
+  );
   const tasks = db.select().from(t.tasks)
-    .where(sql`${t.tasks.status} not in (${sql.join(
-      TERMINAL_TASK_STATUSES.map((status) => sql`${status}`), sql`, `,
-    )})`)
+    .where(sql`${t.tasks.status} not in (${terminalList})`)
     .all();
   for (const project of projects) {
     tasks.push(...db.select().from(t.tasks)
       .where(and(eq(t.tasks.projectId, project.id),
-        sql`${t.tasks.status} in (${sql.join(
-          TERMINAL_TASK_STATUSES.map((status) => sql`${status}`), sql`, `,
-        )})`))
+        sql`${t.tasks.status} in (${terminalList})`))
       .orderBy(desc(t.tasks.updatedAt))
       .limit(TERMINAL_TASKS_PER_PROJECT)
       .all());

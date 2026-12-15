@@ -1,6 +1,6 @@
-import { resolveConfigAgent } from '@factory/shared';
+import { ACTIVE_TASK_STATUSES, resolveConfigAgent } from '@factory/shared';
 import type {
-  Execution, Project,
+  Execution, Project, Task,
 } from '@factory/shared';
 import { isFile } from '../../files';
 import { and, asc, eq, sql } from 'drizzle-orm';
@@ -17,13 +17,21 @@ import { blockTask, clearCurrent, resolveTaskPath, setCurrentExecution, setCurre
 
 export type Work = { taskId: string; kind: 'todo' | 'maintenance' };
 
+/** Statuses a handler may pick the lane's current task up in. */
+const DISPATCHABLE_STATUSES: readonly string[] = ['pending', ...ACTIVE_TASK_STATUSES];
+
+/** The lane's current task when `accept`able, else the next queued work. */
+function currentOrNextWork(project: Project, accept: (task: Task) => boolean): Work | null {
+  const current = project.currentTaskId ? loadTask(project.currentTaskId) : null;
+  return current && accept(current)
+    ? { taskId: current.id, kind: current.kind }
+    : selectNextWork(project);
+}
+
 export async function onIdle(project: Project) {
   // A task interrupted by pause keeps currentTaskId (reset to pending);
   // resume it before queue order so pause/resume continues the same work.
-  const current = project.currentTaskId ? loadTask(project.currentTaskId) : null;
-  const work = current?.status === 'pending'
-    ? { taskId: current.id, kind: current.kind }
-    : selectNextWork(project);
+  const work = currentOrNextWork(project, (task) => task.status === 'pending');
   if (!work) {
     clearCurrent(project);
     return transition(project.id, 'idle', 'finished');
@@ -33,10 +41,7 @@ export async function onIdle(project: Project) {
 }
 
 export async function onSelecting(project: Project) {
-  const task = loadTask(project.currentTaskId);
-  const work = task && ['pending', 'active', 'checking', 'reviewing', 'verifying'].includes(task.status)
-    ? { taskId: task.id, kind: task.kind }
-    : selectNextWork(project);
+  const work = currentOrNextWork(project, (task) => DISPATCHABLE_STATUSES.includes(task.status));
   if (!work) {
     clearCurrent(project);
     return transition(project.id, 'selecting', 'finished');
@@ -59,7 +64,7 @@ export async function onPreparing(project: Project) {
   if (!project.enabled) return;
 
   const task = loadTask(project.currentTaskId);
-  if (!task || !['pending', 'active', 'checking', 'reviewing', 'verifying'].includes(task.status)) {
+  if (!task || !DISPATCHABLE_STATUSES.includes(task.status)) {
     clearCurrent(project);
     return transition(project.id, 'preparing', 'selecting');
   }
