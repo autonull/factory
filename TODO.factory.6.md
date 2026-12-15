@@ -520,3 +520,56 @@ warns in preflight), `HOST=127.0.0.1` pins loopback.
   capture test first), generic loadById (drizzle typing cost),
   vitest setup-file DB_PATH (net-0, per-file lines are clearer).
   P0/P2 unchanged.
+- 2026-12-15 (refactor/cleanup sweep #3, 21 commits `75d94d3..a2cfe09`
+  + this log): survey-first per "reduce code size and complexity"
+  (three parallel area surveys + own duplication/dead-code scans;
+  baseline 111 tests). Like #2 this weighted correctness over raw
+  line count: net +603 lines changed (63 files; production TS/TSX
+  +166, tests/scripts +440 — 16 new tests), bought with seven bug
+  fixes — preflight crashing when git is missing (unguarded
+  spawnSync trim), watchdog path overwriting stop()'s deliberate
+  lane block (task reset to pending into a wedged worktree),
+  executions.start() re-entry + sync-throw unhandled rejection,
+  readVerdict taking the first (quoted) STATUS line instead of the
+  verdict, CLI adapter wedging forever on a setsid grandchild
+  holding stdout (runner's hard-finish mirrored; runner adopts
+  escalateKill) + per-chunk decode splitting multibyte characters,
+  remaining char-counted byte caps (executionOutput fallback,
+  captureOpencode), and the lane slot-wait note squeezed into the
+  controls row (`.lane-slot-note` was never defined). Also:
+  reorders skip unchanged rows (~800 writes/click → changed only);
+  `createReserved` owns slot give-back; `commitExecutionLeftovers`
+  single-sources completion+approval commits; patchProject/
+  patchTask adopted at 14 hand-rolled sites (2 unstamped updatedAt
+  fixed); dead boot settings writes + isRunning + 5 internal-only
+  exports deleted; suiteStatus/select-literal/errorMessage/
+  deleteTask micro-dedupe. Dashboard: laneHref/parseProjectRoute
+  single-source 8 build + 3 parse sites (routes.ts, unit-tested),
+  quickNoticeFor owns the P1-1 wording (+QuickNotice type),
+  hasSelectableModel replaces ProjectPage's divergent eligibility
+  mirror, Preflight/AddProviderForm extracted (Backups precedent),
+  Settings policies derive from shared enums (tsc-exhaustive),
+  micro-deletions + a11y (progressbar role, th aria-labels, hero
+  ref). Scripts/tests: hello-reply waits replace blind sleep(300)
+  in both WS clients (+dead response caches, waiter leaks), stop()
+  awaits SIGKILL exit (pilot's sleep(500) deleted), live-harness
+  group-kill stop + launch-inside-try drift fixes, p1batch
+  catch-swallow poll, snapshot accessors into scripts/harness,
+  migrations memoized per process, Harness type + loaders
+  single-sourced, closers teardown in ws/log-file tests,
+  run.sh↔harness freshness-list guard test. G0: 127 tests
+  (16 new), toy 19/19, pilot 23/23, live 56/56 across 6 rigs,
+  tsc ×2 clean, dashboard build clean, no orphaned servers.
+  Deferred (noted, not built): Settings Prompts extraction
+  (preview-reset coupling to the adopt-effect), PanelDock/
+  LaneHeader splits (no rig covers Layout drag), Activity
+  loadOlder→useAction (extra snapshot.get per page), repeat-insert
+  loop + pause/resume CAS-loop dedupes (complexity-neutral),
+  captureOpencode↔runSuite full extraction (adapter test surface
+  now exists; semantics still differ enough), live-rig TS
+  conversion (drift bugs fixed directly; needs typed-call-surface
+  decision), loadModules recover() memoization (migrations only —
+  recover has test-visible side effects), generic loadById,
+  vitest setup-file DB_PATH. One survey item rejected on re-read:
+  ProjectPage's idle/finished/blocked/error Pause guard is
+  load-bearing. P0/P2 unchanged.
