@@ -21,31 +21,24 @@ export async function beginReview(
   const selection = selector.select(project);
   if (!selection) return null;
 
-  try {
-    const previous = latestContinueExecution(project.id, task.id);
-    const execution = await executions.create({
-      projectId: project.id,
-      taskId: task.id,
-      modelId: selection.modelId,
-      providerId: selection.providerId,
-      agent: resolveConfigAgent(project.config, 'review'),
-      template: 'review',
-      baseSha: headSha(project.repoPath),
-      reviewOfExecutionId: previous?.id ?? null,
-    });
-    patchTaskMeta(task.id, {
-      review: {
-        outcome: 'pending',
-        cycle: task.reviewCount + 1,
-        executionId: execution.id,
-        ...(task.meta.review?.feedback ? { feedback: task.meta.review.feedback } : {}),
-      },
-    });
-    return execution;
-  } catch (error) {
-    selector.releaseReservation(selection.providerId);
-    throw error;
-  }
+  const previous = latestContinueExecution(project.id, task.id);
+  const execution = await executions.createReserved(selection, {
+    projectId: project.id,
+    taskId: task.id,
+    agent: resolveConfigAgent(project.config, 'review'),
+    template: 'review',
+    baseSha: headSha(project.repoPath),
+    reviewOfExecutionId: previous?.id ?? null,
+  });
+  patchTaskMeta(task.id, {
+    review: {
+      outcome: 'pending',
+      cycle: task.reviewCount + 1,
+      executionId: execution.id,
+      ...(task.meta.review?.feedback ? { feedback: task.meta.review.feedback } : {}),
+    },
+  });
+  return execution;
 }
 
 export function readVerdict(execution: Execution): ReviewVerdict {

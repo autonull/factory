@@ -1,6 +1,6 @@
 import { ACTIVE_TASK_STATUSES, resolveConfigAgent } from '@factory/shared';
 import type {
-  Execution, Project, Task,
+  Project, Task,
 } from '@factory/shared';
 import { isFile, resolveInRepo } from '../../files';
 import { and, asc, eq, sql } from 'drizzle-orm';
@@ -120,21 +120,13 @@ export async function onPreparing(project: Project) {
   const agent = task.meta.agent?.trim()
     || preferredAgent(task)
     || resolveConfigAgent(project.config, template);
-  let execution: Execution;
-  try {
-    execution = await executions.create({
-      projectId: project.id,
-      taskId: task.id,
-      modelId: selection.modelId,
-      providerId: selection.providerId,
-      agent,
-      template,
-      baseSha: headSha(project.repoPath),
-    });
-  } catch (error) {
-    selector.releaseReservation(selection.providerId);
-    throw error;
-  }
+  const execution = await executions.createReserved(selection, {
+    projectId: project.id,
+    taskId: task.id,
+    agent,
+    template,
+    baseSha: headSha(project.repoPath),
+  });
 
   db.update(t.tasks)
     .set({

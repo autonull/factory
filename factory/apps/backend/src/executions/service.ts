@@ -133,6 +133,22 @@ export const executions = {
     });
   },
 
+  /** create() from a selector reservation: a failed insert gives the
+   * reserved provider slot back instead of leaking it. */
+  async createReserved(
+    selection: { modelId: string; providerId: string },
+    input: Omit<CreateExecutionInput, 'modelId' | 'providerId'>,
+  ) {
+    try {
+      return await executions.create({
+        ...input, modelId: selection.modelId, providerId: selection.providerId,
+      });
+    } catch (error) {
+      selector.releaseReservation(selection.providerId);
+      throw error;
+    }
+  },
+
   async start(executionId: string) {
     const execution = loadExecution(executionId);
     if (!execution) return;
