@@ -166,7 +166,7 @@ export function Composer({
       }}
     >
       {quickPrompts.length > 0 ? (
-        <div className="row quick-prompts">
+        <div className="row">
           <span className="muted small">Quick:</span>
           {quickPrompts.map((quick) => (
             <button

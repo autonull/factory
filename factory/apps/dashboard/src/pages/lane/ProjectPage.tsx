@@ -357,7 +357,7 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
   );
 
   return (
-    <div className="stack lane">
+    <div className="stack">
       <header className="lane-head">
         <div className="row lane-head-main">
           <span className="crumbs"><a href="#/">Overview</a> /</span>

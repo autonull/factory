@@ -52,8 +52,7 @@ label { display: flex; flex-direction: column; gap: 0.3125rem; font-size: 0.75re
   border-right: 0.0625rem solid var(--border);
 }
 .side-nav { display: flex; flex-direction: column; gap: 0.1875rem; overflow: auto; }
-.side-nav a { padding: 0.5rem 0.625rem; border-radius: 0.375rem; color: var(--muted); }
-.side-nav a { transition: background-color .15s ease, color .15s ease; }
+.side-nav a { padding: 0.5rem 0.625rem; border-radius: 0.375rem; color: var(--muted); transition: background-color .15s ease, color .15s ease; }
 .side-nav a:hover { background: var(--panel-2); color: var(--text); transform: translateX(0.125rem); }
 .side-nav a.active { background: var(--panel-2); color: var(--text); border-left: 0.125rem solid var(--accent); }
 .side-nav a.child { padding-left: 1.375rem; font-size: 0.8125rem; }
@@ -132,7 +131,7 @@ td input[type="checkbox"] { width: auto; }
 .lane-head-main { align-items: center; }
 .lane-head h1 { margin: 0; font-size: clamp(1.1rem, 3vw, 1.25rem); }
 .lane-head .crumbs { margin-bottom: 0; }
-.lane-blocked-note { flex-basis: 100%; margin: 0; }
+.lane-blocked-note, .lane-slot-note { flex-basis: 100%; margin: 0; }
 .terminal-head { gap: 0.75rem; margin-bottom: 0.625rem; }
 .execution-picker { width: min(30rem, 44vw); font-size: 0.75rem; padding: 0.3125rem 0.5rem; }
 .output-panel .output { height: min(54dvh, 35rem); min-height: 26rem; }
@@ -142,8 +141,7 @@ td input[type="checkbox"] { width: auto; }
 .lane-details > summary { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; font-size: 0.8125rem; }
 .lane-details .queue-add { margin-top: 0.75rem; }
 .lane-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: 0.75rem; }
-.lane-card { display: block; color: var(--text); }
-.lane-card { transition: transform .15s ease, border-color .15s ease, box-shadow .15s ease; }
+.lane-card { display: block; color: var(--text); transition: transform .15s ease, border-color .15s ease, box-shadow .15s ease; }
 .lane-card:hover { border-color: var(--accent); transform: translateY(-0.125rem); box-shadow: 0 0.625rem 1.75rem rgba(0, 0, 0, .4); }
 .lane-card h3 { margin: 0; font-size: 0.9375rem; display: flex; align-items: center; gap: 0.4375rem; }
 .lane-card-line { margin: 0.5rem 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -175,12 +173,11 @@ tr.activity-row-clickable:hover td { background: var(--panel-2); }
 }
 .settings-details > summary { cursor: pointer; color: var(--muted); font-size: 0.8125rem; padding: 0.375rem 0; }
 .settings-details > summary:hover { color: var(--text); }
-details summary { cursor: pointer; }
+details summary { cursor: pointer; transition: color .15s ease; }
 .output { margin: 0; background: #07090b; border: 0.0625rem solid var(--border); border-radius: 0.5rem; padding: 0.75rem; height: 21.25rem; overflow: auto; white-space: pre-wrap; font-size: 0.75rem; line-height: 1.5; color: #b8c6d4; }
 .output::-webkit-scrollbar { width: 0.5rem; height: 0.5rem; }
 .output::-webkit-scrollbar-thumb { background: #26303a; border-radius: 999rem; }
 .output::-webkit-scrollbar-track { background: transparent; }
-details summary { transition: color .15s ease; }
 details summary:hover { color: var(--accent); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -215,7 +212,7 @@ details summary:hover { color: var(--accent); }
   .execution-picker { width: 100%; max-width: 100%; }
 }
 
-/* Docking: lane panels reorder in Layout mode (see App.tsx DockPanel areas) */
+/* Docking: lane panels reorder in Layout mode (see ProjectPage) */
 .dock-panel { min-width: 0; }
 .dock-editing { outline: 0.0625rem dashed var(--border); outline-offset: 0.25rem; border-radius: 0.625rem; }
 .dock-bar { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; color: var(--muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; }
