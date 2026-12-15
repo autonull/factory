@@ -4,7 +4,7 @@
 // The browser live rigs under scripts/live/ have their own .mjs harness.
 
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, request as httpRequest } from 'node:http';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -97,10 +97,31 @@ export async function freePort(): Promise<number> {
   });
 }
 
+function newestMtime(dir: string): number {
+  let newest = 0;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) newest = Math.max(newest, newestMtime(path));
+    else if (entry.isFile()) newest = Math.max(newest, statSync(path).mtimeMs);
+  }
+  return newest;
+}
+
 export function ensureDashboardBuilt(root: string = factoryRoot): void {
-  // The toy/pilot drivers serve a real dashboard: build it if this
-  // clone never has.
-  if (!existsSync(join(root, 'apps/dashboard/dist/index.html'))) {
+  // The toy/pilot drivers serve a real dashboard: build it when this
+  // clone never has, or when sources newer than dist exist (same
+  // freshness predicate as run.sh, shared package included).
+  const dist = join(root, 'apps/dashboard/dist/index.html');
+  const stale = !existsSync(dist) || [
+    'apps/dashboard/src', 'packages/shared/src', 'apps/dashboard/index.html',
+    'apps/dashboard/vite.config.ts', 'apps/dashboard/package.json', 'apps/dashboard/tsconfig.json',
+  ].some((rel) => {
+    const input = join(root, rel);
+    if (!existsSync(input)) return false;
+    const mtime = statSync(input).isDirectory() ? newestMtime(input) : statSync(input).mtimeMs;
+    return mtime > statSync(dist).mtimeMs;
+  });
+  if (stale) {
     execFileSync('pnpm', ['dashboard:build'], { cwd: root, stdio: 'inherit' });
   }
 }

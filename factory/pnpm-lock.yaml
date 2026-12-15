@@ -14,6 +14,9 @@ importers:
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.12
+      '@types/ws':
+        specifier: ^8.18.1
+        version: 8.18.2
       drizzle-kit:
         specifier: ^0.31.4
         version: 0.31.11
@@ -29,6 +32,9 @@ importers:
       vitest:
         specifier: ^3.2.4
         version: 3.2.7(@types/node@26.6.12)(tsx@4.23.16)
+      ws:
+        specifier: ^8.18.3
+        version: 8.23.2
 
   apps/backend:
     dependencies:

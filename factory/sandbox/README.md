@@ -23,7 +23,7 @@ Without `FACTORY_ENGINE`, the script exits with instructions. The script builds
 - all capabilities dropped and `no-new-privileges`;
 - 2 GB memory, 2 CPUs, 256 PID limit;
 - only `projects/` (read-only), `repos/` (read-write), and `factory/data/container` mounted;
-- dashboard bound to `127.0.0.1:8091`.
+- dashboard bound to `127.0.0.1:8091` on the host (override with `FACTORY_PORT`).
 
 Container state lives in `factory/data/container`. It does not share the host
 database, so repository paths inside the database stay container-relative.

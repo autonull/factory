@@ -33,7 +33,7 @@ dist=apps/dashboard/dist/index.html
 needs_build=0
 if [ ! -f "$dist" ]; then
   needs_build=1
-elif [ -n "$(find apps/dashboard/src apps/dashboard/index.html apps/dashboard/vite.config.ts apps/dashboard/package.json -newer "$dist" -print 2>/dev/null | head -n 1)" ]; then
+elif [ -n "$(find apps/dashboard/src packages/shared/src apps/dashboard/index.html apps/dashboard/vite.config.ts apps/dashboard/package.json apps/dashboard/tsconfig.json -newer "$dist" -print 2>/dev/null | head -n 1)" ]; then
   needs_build=1
 fi
 

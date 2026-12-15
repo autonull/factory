@@ -2,7 +2,12 @@ node_modules/
 data/
 apps/dashboard/dist/
 *.log
-.env
+*.db
+*.db-shm
+*.db-wal
+coverage/
+*.tsbuildinfo
+.env*
 
 !.env.example
 !.env.pilot.example

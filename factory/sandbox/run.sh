@@ -10,6 +10,7 @@ policy="${FACTORY_EGRESS_POLICY:-open}"
 proxy="${FACTORY_EGRESS_PROXY:-}"
 allowlist="${FACTORY_EGRESS_ALLOWLIST:-}"
 network="${FACTORY_EGRESS_NETWORK:-}"
+port="${FACTORY_PORT:-8091}"
 
 if [ -z "$engine" ]; then
   echo "container run is optional and disabled by default" >&2
@@ -82,7 +83,7 @@ exec "$engine" run --rm -it \
   --pids-limit 256 \
   --memory 2g \
   --cpus 2 \
-  -p 127.0.0.1:8091:8091 \
+  -p "127.0.0.1:${port}:8091" \
   "${run_flags[@]}" \
   -v "$portfolio/projects:/projects:ro" \
   -v "$portfolio/repos:/repos:rw" \
