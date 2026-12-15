@@ -250,6 +250,15 @@ describe('maintenance on idle', () => {
 
     reorderTasks({ projectId, taskId: todo.id, position: 0 });
     expect(handlers.selectNextWork(project)?.kind).toBe('todo');
+
+    // Re-applying the same move rewrites nothing (updatedAt stamps stay).
+    const stale = new Date('2026-01-01T00:00:00Z');
+    db.update(t.tasks).set({ updatedAt: stale })
+      .where(eq(t.tasks.projectId, projectId)).run();
+    reorderTasks({ projectId, taskId: todo.id, position: 0 });
+    for (const row of db.select().from(t.tasks).where(eq(t.tasks.projectId, projectId)).all()) {
+      expect(row.updatedAt?.getTime()).toBe(stale.getTime());
+    }
   });
 });
 

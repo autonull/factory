@@ -84,6 +84,20 @@ describe('model discovery parsing', () => {
       .toSorted((left, right) => left.priority - right.priority);
     expect(models.map((model) => model.id)).toEqual([second.id, first.id]);
     expect(models[0]?.priority).toBeLessThan(models[1]?.priority ?? 0);
+
+    // Re-applying the same order rewrites nothing: priorities (and
+    // their updatedAt stamps) stay untouched.
+    const stale = new Date('2026-01-01T00:00:00Z');
+    for (const model of models) {
+      harness.db.update(harness.schema.models).set({ updatedAt: stale })
+        .where(eq(harness.schema.models.id, model.id)).run();
+    }
+    harness.methods.callMethod('model.reorder', { ids: [second.id, first.id] });
+    for (const model of models) {
+      const row = harness.db.select().from(harness.schema.models)
+        .where(eq(harness.schema.models.id, model.id)).get()!;
+      expect(row.updatedAt?.getTime()).toBe(stale.getTime());
+    }
   });
 
   it('bulk-enables/disables models by id, counting only real changes', async () => {

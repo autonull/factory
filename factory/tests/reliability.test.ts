@@ -412,6 +412,30 @@ describe('model selection and recovery', () => {
     await started;
   }, 30_000);
 
+  it('executionOutput events fallback caps by bytes, not characters', async () => {
+    const harness = await loadModules();
+    const { db, schema: t } = harness;
+    const { projectId, task, model, provider } = queuedTask(harness);
+    insertExecution(harness, {
+      id: 'exec-output-cap', projectId, taskId: task.id,
+      modelId: model.id, providerId: provider.id,
+    });
+    // 700k chars but 2.1MB of UTF-8: a character-counted 2M budget
+    // would return all of it; the byte budget must cap at 2,000,000.
+    db.insert(t.events).values({
+      projectId,
+      executionId: 'exec-output-cap',
+      type: 'execution.output',
+      payload: { chunk: '€'.repeat(700_000) },
+    }).run();
+    const { executionOutput } = await import('../apps/backend/src/executions/repository');
+    const { output, truncated } = executionOutput('exec-output-cap');
+    expect(Buffer.byteLength(output)).toBeLessThanOrEqual(2_000_000);
+    expect(Buffer.byteLength(output)).toBeGreaterThan(1_999_000);
+    expect(output.endsWith('€')).toBe(true);
+    expect(truncated).toBe(true);
+  });
+
   it('wakeAfterProjectChange un-finishes a lane and stamps updatedAt', async () => {
     const harness = await loadModules();
     const { db, schema: t } = harness;
@@ -423,7 +447,7 @@ describe('model selection and recovery', () => {
     wakeAfterProjectChange(projectId);
     const row = db.select().from(t.projects).where(eq(t.projects.id, projectId)).get()!;
     expect(row.state).toBe('idle');
-    expect(row.updatedAt.getTime()).toBeGreaterThan(stale.getTime());
+    expect(row.updatedAt?.getTime()).toBeGreaterThan(stale.getTime());
   });
 
   it('start() is not re-entrant and a synchronously throwing adapter fails cleanly', async () => {

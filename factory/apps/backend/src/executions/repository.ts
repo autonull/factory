@@ -2,7 +2,7 @@ import { statSync } from 'node:fs';
 import { ACTIVE_EXEC_STATUSES } from '@factory/shared';
 import { and, desc, eq, gt, inArray } from 'drizzle-orm';
 import { db } from '../db/client';
-import { readTail } from '../files';
+import { readTail, tailBytes } from '../files';
 import * as t from '../db/schema';
 import { boundedLimit, requireExecution } from '../db/queries';
 
@@ -64,14 +64,15 @@ export function executionOutput(id: string) {
   let bytes = 0;
   for (const row of rows) {
     const chunk = (row.payload as { chunk?: string } | null)?.chunk ?? '';
-    bytes += chunk.length;
+    bytes += Buffer.byteLength(chunk);
     parts.push(chunk);
     if (bytes >= OUTPUT_LIMIT) break;
   }
   parts.reverse();
-  const output = parts.join('');
+  const joined = parts.join('');
+  const output = tailBytes(joined, OUTPUT_LIMIT);
   return {
-    output: output.length > OUTPUT_LIMIT ? output.slice(-OUTPUT_LIMIT) : output,
-    truncated: parts.length < rows.length || output.length > OUTPUT_LIMIT,
+    output,
+    truncated: parts.length < rows.length || Buffer.byteLength(joined) > OUTPUT_LIMIT,
   };
 }

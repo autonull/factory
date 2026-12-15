@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { StringDecoder } from 'node:string_decoder';
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import { z } from 'zod';
@@ -10,6 +11,7 @@ import { AppError } from '../errors';
 import { childEnv } from '../executions/adapter';
 import { parse } from '../validation';
 import { ensureProviderByName, loadModel, loadProvider, requireModel, requireProvider } from '../db/queries';
+import { headBytes } from '../files';
 import { displayNameOf, providerNameOf } from './classify';
 import { killProcessGroup } from '../system/process';
 
@@ -200,10 +202,18 @@ export function deleteModel(id: string) {
 
 export function reorderModels(ids: string[]) {
   assertKnownModelIds(ids);
+  // The dashboard sends the full catalog on every Move click: skip
+  // rows whose priority is already correct instead of rewriting
+  // (and re-stamping) hundreds of unchanged rows per click.
+  const current = new Map(db.select({ id: t.models.id, priority: t.models.priority })
+    .from(t.models).where(inArray(t.models.id, ids)).all()
+    .map((row) => [row.id, row.priority]));
   db.transaction((tx) => {
     ids.forEach((id, index) => {
+      const priority = (index + 1) * 10;
+      if (current.get(id) === priority) return;
       tx.update(t.models).set({
-        priority: (index + 1) * 10,
+        priority,
         updatedAt: new Date(),
       }).where(eq(t.models.id, id)).run();
     });
@@ -220,8 +230,15 @@ function captureOpencode(args: string[], label: string, code: string, timeoutMs 
       env: childEnv(),
       detached: process.platform !== 'win32',
     });
+    // Byte-accurate caps: count bytes as they land and take only the
+    // head that fits (never split a code point, never overshoot by a
+    // whole chunk). Decoders keep split multibyte sequences intact.
     let stdout = '';
+    let stdoutBytes = 0;
     let stderr = '';
+    let stderrBytes = 0;
+    const stdoutDecoder = new StringDecoder('utf8');
+    const stderrDecoder = new StringDecoder('utf8');
     let done = false;
     const finish = (error?: Error) => {
       if (done) return;
@@ -235,15 +252,25 @@ function captureOpencode(args: string[], label: string, code: string, timeoutMs 
       finish(new AppError(502, `${label} timed out after ${timeoutMs / 1000}s`, code));
     }, timeoutMs);
     child.stdout?.on('data', (buffer: Buffer) => {
-      if (stdout.length < 4 * 1024 * 1024) stdout += buffer.toString();
+      const room = 4 * 1024 * 1024 - stdoutBytes;
+      if (room <= 0) return;
+      const piece = headBytes(stdoutDecoder.write(buffer), room);
+      stdout += piece;
+      stdoutBytes += Buffer.byteLength(piece);
     });
     child.stderr?.on('data', (buffer: Buffer) => {
-      if (stderr.length < 64 * 1024) stderr += buffer.toString();
+      const room = 64 * 1024 - stderrBytes;
+      if (room <= 0) return;
+      const piece = headBytes(stderrDecoder.write(buffer), room);
+      stderr += piece;
+      stderrBytes += Buffer.byteLength(piece);
     });
     child.on('error', (error) => finish(new AppError(
       502, error.message || `${label} failed`, code,
     )));
     child.on('close', (exitCode) => {
+      stdout += stdoutDecoder.end();
+      stderr += stderrDecoder.end();
       if (exitCode !== 0) {
         finish(new AppError(502, stderr.trim() || `${label} exited ${exitCode}`, code));
       } else {

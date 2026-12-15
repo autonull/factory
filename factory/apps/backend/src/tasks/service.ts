@@ -280,7 +280,7 @@ export function skipTask(id: string) {
 }
 
 export function reorderTasks(input: { projectId: string; taskId: string; position: number }) {
-  const queue = db.select({ id: t.tasks.id }).from(t.tasks)
+  const queue = db.select({ id: t.tasks.id, queuePosition: t.tasks.queuePosition }).from(t.tasks)
     .where(and(
       eq(t.tasks.projectId, input.projectId),
       eq(t.tasks.status, 'pending'),
@@ -290,10 +290,12 @@ export function reorderTasks(input: { projectId: string; taskId: string; positio
   if (!queue.some((task) => task.id === input.taskId)) {
     throw new AppError(400, 'task is not pending in this queue', 'not_queued');
   }
+  const current = new Map(queue.map((task) => [task.id, task.queuePosition]));
   const ids = queue.map((task) => task.id).filter((id) => id !== input.taskId);
   ids.splice(Math.min(input.position, ids.length), 0, input.taskId);
   db.transaction((tx) => {
     ids.forEach((id, position) => {
+      if (current.get(id) === position) return;
       tx.update(t.tasks).set({ queuePosition: position, updatedAt: new Date() })
         .where(eq(t.tasks.id, id))
         .run();
