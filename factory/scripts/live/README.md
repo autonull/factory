@@ -12,12 +12,8 @@ assertions only; `TODO.factory.6.md` §1).
 cd factory
 pnpm install            # provides playwright-core (devDependency) + ws
 pnpm dashboard:build    # rigs serve the built dashboard from dist/
-node scripts/live/verify-p1batch.mjs
-node scripts/live/verify-laneoff.mjs
-node scripts/live/verify-stale.mjs
-node scripts/live/verify-glance2.mjs
-node scripts/live/verify-models-bulk.mjs
-node scripts/live/verify-agents.mjs
+pnpm factory:live       # all rigs, fail-fast (or one at a time:
+                        # node scripts/live/verify-<name>.mjs)
 ```
 
 Requires a Chromium binary at `/usr/bin/chromium` (override with

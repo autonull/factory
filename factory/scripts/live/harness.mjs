@@ -195,8 +195,12 @@ export async function rig({ prefix, bin = 'toy', models, startPaused, extraEnv }
     ));
     return page;
   };
+  const gotoHash = (page, hash) =>
+    page.goto(`http://127.0.0.1:${boot.port}/#${hash}`, { waitUntil: 'domcontentloaded' });
+  const waitText = (page, text, timeout = 20_000) =>
+    page.waitForFunction((t) => document.body.innerText.includes(t), text, { timeout });
   try {
-    await body({ scratch, boot, check, newPage, pageErrors });
+    await body({ scratch, boot, check, newPage, gotoHash, waitText });
   } catch (e) {
     console.log('ERROR', e?.stack ?? e);
     console.log('SERVER LOG TAIL\n', boot.logTail());
@@ -206,5 +210,6 @@ export async function rig({ prefix, bin = 'toy', models, startPaused, extraEnv }
     boot.close();
     await boot.stop();
   }
+  check('no page errors', pageErrors.length === 0, pageErrors.join(' | ').slice(0, 300));
   process.exit(finish() ? 1 : 0);
 }

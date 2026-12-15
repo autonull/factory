@@ -6,7 +6,7 @@
 // same name (TODO.factory.6 P1-9).
 import { rig, makeRepo, TOY_CFG } from './harness.mjs';
 
-await rig({ prefix: 'factory-p1batch-', bin: 'toy' }, async ({ scratch, boot, check, newPage, pageErrors }) => {
+await rig({ prefix: 'factory-p1batch-', bin: 'toy' }, async ({ scratch, boot, check, newPage, gotoHash, waitText }) => {
   const { call } = boot;
   const repo1 = makeRepo(scratch, 'repo-one').repo;
   const repo2 = makeRepo(scratch, 'repo-two', { dirtyCount: 12 }).repo;
@@ -15,8 +15,8 @@ await rig({ prefix: 'factory-p1batch-', bin: 'toy' }, async ({ scratch, boot, ch
   // System stays START_PAUSED until the p2 dispatch below.
 
   const page = await newPage();
-  await page.goto(`http://127.0.0.1:${boot.port}/#/projects/${p1.id}`, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => document.body.innerText.includes('System paused'), null, { timeout: 20000 });
+  await gotoHash(page, `/projects/${p1.id}`);
+  await waitText(page, 'System paused', 20000);
   check('setup: system paused banner visible', true);
 
   // P1-7 (on lane 1): no tablist; exactly one aria-pressed segment.
@@ -42,7 +42,7 @@ await rig({ prefix: 'factory-p1batch-', bin: 'toy' }, async ({ scratch, boot, ch
   // P1-5 + P1-1 (blocked branch): dirty repo blocks at prepare.
   await call('task.create', { projectId: p2.id, path: 'TODO.md' });
   await call('project.start', { id: p2.id });
-  await page.goto(`http://127.0.0.1:${boot.port}/#/projects/${p2.id}`, { waitUntil: 'domcontentloaded' });
+  await gotoHash(page, `/projects/${p2.id}`);
   await page.waitForFunction(
     () => document.querySelector('.dirty-file-list')?.textContent.includes('dirty-12.txt'),
     null, { timeout: 30000 },
@@ -66,7 +66,7 @@ await rig({ prefix: 'factory-p1batch-', bin: 'toy' }, async ({ scratch, boot, ch
   check('P1-7 queue input has aria-label', queueLabel === 1, `count=${queueLabel}`);
 
   // P1-4: Activity tap-to-expand.
-  await page.goto(`http://127.0.0.1:${boot.port}/#/activity`, { waitUntil: 'domcontentloaded' });
+  await gotoHash(page, '/activity');
   await page.waitForFunction(
     () => document.querySelector('.activity-expand') !== null,
     null, { timeout: 20000 },
@@ -91,5 +91,4 @@ await rig({ prefix: 'factory-p1batch-', bin: 'toy' }, async ({ scratch, boot, ch
   );
   check('P1-4 second click collapses', true);
 
-  check('no page errors', pageErrors.length === 0, pageErrors.join(' | ').slice(0, 300));
 });

@@ -7,7 +7,7 @@
 // same name (TODO.factory.6 P1-9).
 import { rig, makeRepo, TOY_CFG } from './harness.mjs';
 
-await rig({ prefix: 'factory-stale-', bin: 'hang' }, async ({ scratch, boot, check, newPage, pageErrors }) => {
+await rig({ prefix: 'factory-stale-', bin: 'hang' }, async ({ scratch, boot, check, newPage, gotoHash, waitText }) => {
   const { call } = boot;
   const mkRepo = (name) => makeRepo(scratch, name, { email: 'stale@factory.test' }).repo;
   const p1 = await call('project.register', { repoPath: mkRepo('repo-one'), config: TOY_CFG });
@@ -15,9 +15,9 @@ await rig({ prefix: 'factory-stale-', bin: 'hang' }, async ({ scratch, boot, che
 
   const pageA = await newPage('A'); // Overview observer
   const pageB = await newPage('B'); // Models observer
-  await pageA.goto(`http://127.0.0.1:${boot.port}/#/`, { waitUntil: 'domcontentloaded' });
-  await pageB.goto(`http://127.0.0.1:${boot.port}/#/models`, { waitUntil: 'domcontentloaded' });
-  await pageA.waitForFunction(() => document.body.innerText.includes('repo-one'), null, { timeout: 20000 });
+  await gotoHash(pageA, '/');
+  await gotoHash(pageB, '/models');
+  await waitText(pageA, 'repo-one', 20000);
   await pageB.waitForSelector('input', { timeout: 20000 });
   await pageA.evaluate(() => { window.__noReload = 'A-1'; });
   await pageB.evaluate(() => { window.__noReload = 'B-1'; });
@@ -38,8 +38,8 @@ await rig({ prefix: 'factory-stale-', bin: 'hang' }, async ({ scratch, boot, che
 
   // C2: evented path still works + seq guard does not drop it.
   // (.paused-banner lives on the Lane page — B4-proven selector.)
-  await pageA.goto(`http://127.0.0.1:${boot.port}/#/projects/${p1.id}`, { waitUntil: 'domcontentloaded' });
-  await pageA.waitForFunction(() => document.body.innerText.includes('repo-one'), null, { timeout: 20000 });
+  await gotoHash(pageA, `/projects/${p1.id}`);
+  await waitText(pageA, 'repo-one', 20000);
   await pageA.waitForFunction(() => !document.querySelector('.paused-banner'), null, { timeout: 15000 });
   await call('system.pause');
   await pageA.waitForSelector('.paused-banner', { timeout: 15000 });
@@ -47,12 +47,12 @@ await rig({ prefix: 'factory-stale-', bin: 'hang' }, async ({ scratch, boot, che
   await call('system.resume');
   await pageA.waitForFunction(() => !document.querySelector('.paused-banner'), null, { timeout: 15000 });
   check('C2 system.resume banner clears live', true);
-  await pageA.goto(`http://127.0.0.1:${boot.port}/#/`, { waitUntil: 'domcontentloaded' });
-  await pageA.waitForFunction(() => document.body.innerText.includes('repo-one'), null, { timeout: 20000 });
+  await gotoHash(pageA, '/');
+  await waitText(pageA, 'repo-one', 20000);
 
   // C3: silent project.register appears in Overview/sidebar
   const p2 = await call('project.register', { repoPath: mkRepo('repo-two'), config: TOY_CFG });
-  await pageA.waitForFunction((n) => document.body.innerText.includes(n), p2.name, { timeout: 15000 });
+  await waitText(pageA, p2.name, 15000);
   check('C3 silent project.register appears live', true, p2.name);
 
   // C4: rapid burst settles to correct final state in both tabs
@@ -78,5 +78,4 @@ await rig({ prefix: 'factory-stale-', bin: 'hang' }, async ({ scratch, boot, che
   const markerA = await pageA.evaluate(() => window.__noReload);
   const markerB = await pageB.evaluate(() => window.__noReload);
   check('C5 no reload in either tab', markerA === 'A-1' && markerB === 'B-1', `${markerA}/${markerB}`);
-  check('C6 no page errors', pageErrors.length === 0, pageErrors.join(' | ').slice(0, 300));
 });

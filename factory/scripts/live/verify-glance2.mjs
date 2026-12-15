@@ -11,7 +11,7 @@ import { rig, makeRepo, TOY_CFG } from './harness.mjs';
 
 await rig(
   { prefix: 'factory-glance2-', bin: 'hang', extraEnv: { FACTORY_MODEL_CONCURRENCY: '1' } },
-  async ({ scratch, boot, check, newPage, pageErrors }) => {
+  async ({ scratch, boot, check, newPage, gotoHash }) => {
     const { call, snapshot, poll } = boot;
     const mkRepo = (name) => makeRepo(scratch, name, { email: 'glance2@factory.test' }).repo;
     const repoBlocked = mkRepo('repo-blocked');
@@ -48,7 +48,7 @@ await rig(
     check('setup: A running silently, B slot-parked', true);
 
     const page = await newPage();
-    await page.goto(`http://127.0.0.1:${boot.port}/#/`, { waitUntil: 'domcontentloaded' });
+    await gotoHash(page, '/');
     await page.waitForFunction(() => document.title.startsWith('⚠'), null, { timeout: 30000 });
     check('tab title warns on Overview while a lane is blocked', true, await page.title());
     const sidebarBlocked = await page.evaluate((id) => {
@@ -57,22 +57,22 @@ await rig(
     }, pBlocked.id);
     check('sidebar shows ⚠ glyph on blocked lane', (sidebarBlocked ?? '').includes('⚠'), sidebarBlocked ?? 'missing');
 
-    await page.goto(`http://127.0.0.1:${boot.port}/#/projects/${pFresh.id}`, { waitUntil: 'domcontentloaded' });
+    await gotoHash(page, `/projects/${pFresh.id}`);
     await page.waitForFunction(() => document.querySelector('.output-panel pre')?.textContent.includes('No execution yet') ?? false, null, { timeout: 30000 });
     check('fresh lane terminal guides instead of blank', true,
       (await page.evaluate(() => document.querySelector('.output-panel pre')?.textContent))?.slice(0, 120));
 
-    await page.goto(`http://127.0.0.1:${boot.port}/#/projects/${pA.id}`, { waitUntil: 'domcontentloaded' });
+    await gotoHash(page, `/projects/${pA.id}`);
     await page.waitForFunction(() => document.querySelector('.output-panel pre')?.textContent.includes('Waiting for output') ?? false, null, { timeout: 30000 });
     check('running silent lane shows Waiting for output', true);
 
-    await page.goto(`http://127.0.0.1:${boot.port}/#/activity`, { waitUntil: 'domcontentloaded' });
+    await gotoHash(page, '/activity');
     const labels = await page.evaluate(() => [...document.querySelectorAll('.activity-filters input, .activity-filters select')]
       .map((el) => el.getAttribute('aria-label')));
     check('activity filters labelled', labels.includes('Search events') && labels.includes('Event type') && labels.includes('Level'),
       JSON.stringify(labels));
 
-    await page.goto(`http://127.0.0.1:${boot.port}/#/models`, { waitUntil: 'domcontentloaded' });
+    await gotoHash(page, '/models');
     const slots = page.locator('tr', { has: page.locator('input[value="toy"]') })
       .locator('input[type="number"]').first();
     await slots.waitFor({ timeout: 30000 });
@@ -81,6 +81,5 @@ await rig(
     await page.waitForFunction(() => [...document.querySelectorAll('[role="status"]')]
       .some((el) => el.textContent.includes('Provider saved.')), null, { timeout: 30000 });
     check('slots blur-save shows Provider saved notice', true);
-    check('no page errors', pageErrors.length === 0, pageErrors.join(' | ').slice(0, 300));
   },
 );

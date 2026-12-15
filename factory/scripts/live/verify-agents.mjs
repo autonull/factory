@@ -5,7 +5,7 @@
 // per-stage agents. Manual script — see ./README.md.
 import { rig, makeRepo, TOY_CFG } from './harness.mjs';
 
-await rig({ prefix: 'factory-agents-' }, async ({ scratch, boot, check, newPage, pageErrors }) => {
+await rig({ prefix: 'factory-agents-' }, async ({ scratch, boot, check, newPage, gotoHash, waitText }) => {
   const { call, poll } = boot;
   const repo = makeRepo(scratch, 'repo-one', { email: 'agents@factory.test' }).repo;
   const p1 = await call('project.register', {
@@ -27,12 +27,8 @@ await rig({ prefix: 'factory-agents-' }, async ({ scratch, boot, check, newPage,
   check('work execution ran as project agent crunch', Boolean(work), work?.agent);
 
   const page = await newPage();
-  await page.goto(`http://127.0.0.1:${boot.port}/#/projects/${p1.id}`, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(
-    () => document.body.innerText.includes('· crunch'),
-    null,
-    { timeout: 20000 },
-  );
+  await gotoHash(page, `/projects/${p1.id}`);
+  await waitText(page, '· crunch', 20000);
   check('lane terminal shows agent next to model', true);
 
   // Per-run pin: Composer Custom mode + Agent field.
@@ -52,5 +48,4 @@ await rig({ prefix: 'factory-agents-' }, async ({ scratch, boot, check, newPage,
   check('settings default agent shows crunch', defaultAgent === 'crunch', defaultAgent);
   const reviewAgent = await page.getByLabel('Review agent').inputValue();
   check('settings review agent shows plan', reviewAgent === 'plan', reviewAgent);
-  check('no page errors', pageErrors.length === 0, pageErrors.join(' | ').slice(0, 300));
 });

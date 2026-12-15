@@ -6,7 +6,7 @@
 // Manual script — see ./README.md.
 import { rig } from './harness.mjs';
 
-await rig({ prefix: 'factory-models-bulk-', bin: 'hang' }, async ({ boot, check, newPage, pageErrors }) => {
+await rig({ prefix: 'factory-models-bulk-', bin: 'hang' }, async ({ boot, check, newPage, gotoHash, waitText }) => {
   const { call } = boot;
   const provider = await call('provider.add', { name: 'bulk-provider', maxConcurrency: 1 });
   const mk = (identifier, enabled) => call('model.add', { providerId: provider.id, identifier, enabled });
@@ -15,8 +15,8 @@ await rig({ prefix: 'factory-models-bulk-', bin: 'hang' }, async ({ boot, check,
   await mk('bulk/c', true);
 
   const page = await newPage();
-  await page.goto(`http://127.0.0.1:${boot.port}/#/models`, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => document.body.innerText.includes('toy/toy-model'), null, { timeout: 20000 });
+  await gotoHash(page, '/models');
+  await waitText(page, 'toy/toy-model', 20000);
 
   const checkedByIdent = (ident) => page.evaluate((id) => {
     const row = [...document.querySelectorAll('tbody tr')]
@@ -92,5 +92,4 @@ await rig({ prefix: 'factory-models-bulk-', bin: 'hang' }, async ({ boot, check,
     null, { timeout: 15000 },
   );
   check('all filtered rows disabled after confirmed bulk-disable', true);
-  check('no page errors', pageErrors.length === 0, pageErrors.join(' | ').slice(0, 300));
 });

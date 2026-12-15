@@ -16,6 +16,7 @@
     "factory:toy": "tsx scripts/toy-smoke.ts",
     "factory:pilot": "tsx scripts/pilot-rehearsal.ts",
     "factory:egress": "tsx scripts/egress-proxy.ts",
+    "factory:live": "for f in scripts/live/verify-*.mjs; do node \"$f\" || exit 1; done",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "dashboard:build": "pnpm --filter @factory/dashboard build",
