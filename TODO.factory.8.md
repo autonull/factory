@@ -6,7 +6,11 @@
 `.7` P1 backend items not mentioned here (P1-6 Settings
 extraction, P1-8 capture core, P1-10…12 micro-items) remain in
 force via `.7`. `.7` §6 remains the history record (`.1`–`.6`
-likewise).
+likewise). **Status update 2026-12-15: S0–S6 landed (see §7) —
+this plan is complete.** Remaining open items carry in `.7`
+(P1-6 Settings extraction, evaluated at S6 and deferred again;
+P1-8 capture core; P1-10–12 micro-items) plus the HUMAN-gated
+pilot P0; session Export remains unsliced by design (§2.2).
 
 **Operator direction 2026-12-15 (this refocus):**
 - Session scope is a **per-prompt choice**: dispatch a prompt as a
@@ -554,6 +558,16 @@ table, execution picker as a header select, `.7` P1-5 split.
   (Settings extraction) lands only if S6 makes it natural — do
   not force it. Adapter JSON parsing simplifies the text-tail
   error path if S0 allows.
+  **Done 2026-12-15.** Workflow settings verified already-disclosed
+  (lane `<details>` in `ProjectPage.tsx`, content unchanged — no
+  rebuild); P1-6 evaluated not-natural in S6 (no Settings code
+  touched; prompt block still coupled to preview-reset/caret/
+  armed state) and deferred in `.7`; adapter failure detail now
+  prefers the structured error event with the stderr tail as
+  fallback-only (+ precedence/fallback test); README final pass
+  (session-centric intro, Architecture dashboard line, Deferred
+  line, G0/test counts, `turn.*`/`session.*` methods + task→turn
+  sweep). See §7 S6 entry.
 
 Order is S0→S1→S2→S3 (backend value, screen unchanged), then
 S4→S5→S6 (screen). Pilot gates map unchanged: G2 Summarize =
@@ -935,3 +949,35 @@ in the Dashboard bullet, multiplicity named in Safety.
   JSON parsing text-tail simplification if S0 allows; `.7` P1-6
   Settings extraction only if S6 makes it natural — do not force.
   Export (session export plumbing) still unsliced, by design.
+- 2026-12-15: **S6 landed — plan v10 complete (S0–S6).** Workflow
+  settings: verified, not rebuilt — the lane already carries it as
+  a collapsed `<details>` disclosure (`ProjectPage.tsx` "⚙ Workflow
+  settings — prompts, stages, limits", content unchanged since
+  pre-.8; `verify-ui-polish` drives it open). P1-6 Settings Prompts
+  extraction evaluated at S6: **not natural here** — S6 touched no
+  Settings code, and the prompt-fields block remains coupled to
+  the preview-reset adopt-effect, caret-insert refs, and armed
+  Load-built-in state; extracting it as a cleanup rider would be
+  forcing it. Deferred again in `.7` §2 P1-6 with the reassessment
+  recorded there; extract only bundled with a Settings change.
+  Adapter: failure detail precedence flipped (`capturedError ||
+  stderrTail` tail) — the S0-verified structured error event now
+  wins, stderr tail is fallback-only for pre-JSON failures (tail
+  kept, not deleted: S0 verified the provider path, not argparse/
+  spawn-adjacent failures that never emit an event). +1 test
+  (structured wins over stderr noise; stderr-only tail surfaces);
+  suite 162/162, toy G0 18, pilot G0 22, typechecks clean (re-run
+  at S6). README final pass (§6 S6 row): intro reframed
+  session-centrically ("Session-centric turn loop…"); Architecture
+  dashboard line gains the transcript-screen descriptor; Deferred
+  line refreshed (HUMAN pilot deferred + session export unsliced,
+  by design); G0/test counts refreshed by running (toy 18 /
+  pilot 22 unchanged, suite 130→162 incl. `adapter`/`coalesce`/
+  `gates`/`log-file`/`sessions` stems); stale pre-S4 wording swept
+  where factually wrong (`task.*`→`turn.*` + `session.*` methods,
+  Queue-tab sentence, task→turn in maintenance/workflow/operator/
+  safety lines). **Next: none in this plan.** Remaining work lives
+  in `.7` (P1-6 deferred above, P1-8, P1-10–12 opportunistic) and
+  the pilot P0 (HUMAN-gated — do not pre-build). Export (session
+  export plumbing) still unsliced, by design — slice it only when
+  the Session disclosure needs it.

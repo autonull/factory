@@ -160,6 +160,25 @@ process.exit(1);
     expect(result.usage).toBeUndefined();
   });
 
+  it('structured error event wins over stderr noise; stderr-only failure still surfaces its tail (S6)', async () => {
+    const bothEvents = `
+console.error('progress noise on stderr');
+console.log(JSON.stringify({ type: 'error', timestamp: 1, sessionID: sid, error: { type: 'provider.auth', message: 'structured failure' } }));
+process.exit(1);
+`;
+    const both = await runJsonFake('ses_both1', bothEvents);
+    expect(both.result.status).toBe('failed');
+    expect(both.result.error).toContain('structured failure');
+    expect(both.result.error).not.toContain('progress noise');
+
+    const stderrOnly = await runJsonFake('ses_tail1', `
+console.error('plain stderr boom');
+process.exit(2);
+`);
+    expect(stderrOnly.result.status).toBe('failed');
+    expect(stderrOnly.result.error).toContain('plain stderr boom');
+  });
+
   it('ignores a fork flag with no session id (never forks the implicit last session)', async () => {
     const { stdout } = await runJsonFake('ses_fresh2', okEvents, { fork: true });
     expect(stdout).not.toContain('--fork');

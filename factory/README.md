@@ -1,6 +1,6 @@
 # Software Factory
 
-Autonomous TODO execution loop for git repositories. One Node process, SQLite WAL, Fastify static hosting, React dashboard, and a WebSocket-only control plane.
+Session-centric turn loop for git repositories: each lane is a conversation with OpenCode — prompts dispatched Continue/Fresh/Fork in one lane session, plan files (`TODO<N>.md`) as the cross-session memory. One Node process, SQLite WAL, Fastify static hosting, React dashboard, and a WebSocket-only control plane.
 
 ## Prerequisites
 
@@ -106,7 +106,7 @@ socket.onopen = () => socket.send(JSON.stringify({
 }));
 ```
 
-Useful methods: `snapshot.get`, `event.list`, `project.*`, `task.*`, `execution.*`, `model.*`, `intervention.*`, `maintenance.*`, `verification.*`, `system.*`. See `apps/backend/src/ws/methods.ts`.
+Useful methods: `snapshot.get`, `event.list`, `project.*`, `turn.*`, `session.*`, `execution.*`, `model.*`, `intervention.*`, `maintenance.*`, `verification.*`, `system.*`. See `apps/backend/src/ws/methods.ts`.
 
 ## Portfolio registration
 
@@ -115,7 +115,7 @@ At startup the factory scans `../projects/*/data.json`:
 - `maturity: archived` is skipped.
 - The repo is `../repos/<slug>` when present, else the `repo` field.
 - A valid git work tree is registered; `TODO*.md` files are recorded as candidates, not queued.
-- The queue is empty until a task is added manually from the project Queue tab.
+- The turn queue is empty until a turn is queued from a lane starter or the prompt line.
 
 Current portfolio: Computronium, Notention, SeNARS, SpaceGraphJS, Sumonix, TrikeShed. `opencode-spacegraph` is archived and skipped (startup logs every skipped project with its reason). Unregistering a project in Settings tombstones its path, so auto-sync will not resurrect it; the Overview registration form (or `project.register`) revives it explicitly. Any other repository can be registered from that form — registration never touches the repo beyond reading git state.
 
@@ -203,7 +203,7 @@ TOY_MODEL='nvidia/nvidia/nemotron-3-ultra-550b-a55b' \
 TOY_TIMEOUT_MS=600000 pnpm factory:toy   # same flow with a real model
 ```
 
-The smoke creates a disposable git repo + database in a temp dir, starts the real server with `DISABLE_PORTFOLIO_SYNC=true` (your portfolio projects are **not** registered or touched), serves the dashboard, seeds prompt jobs, queues a TODO task and a prompt-job run, resumes the factory, and asserts completion, commits, and a clean tree. It then exercises the “Summarize status” quick-prompt path (front-of-queue one-off + resume + start) and asserts the task completes, prints a status summary, and makes no commit. Set `TOY_KEEP=1` to keep the temp dir for inspection.
+The smoke creates a disposable git repo + database in a temp dir, starts the real server with `DISABLE_PORTFOLIO_SYNC=true` (your portfolio projects are **not** registered or touched), serves the dashboard, seeds prompt jobs, queues a TODO turn and a prompt-job run, resumes the factory, and asserts completion, commits, and a clean tree. It then exercises the “Summarize status” quick-prompt path (front-of-queue one-off + resume + start) and asserts the turn completes, prints a status summary, and makes no commit. Set `TOY_KEEP=1` to keep the temp dir for inspection.
 
 ## Environment
 
@@ -252,8 +252,8 @@ Press Ctrl-C once and wait (up to ~10s): active executions are stopped
 (SIGTERM escalating to SIGKILL), output flushed, the database closed, and the
 instance lock released. A second signal during shutdown is ignored with a
 log line. Avoid SIGKILL: the next start reconciles interrupted executions as
-`crashed`, resets their projects/tasks to idle/pending, waits for orphan
-agents to die, and resumes queued work — the in-flight task restarts from its
+`crashed`, resets their projects/turns to idle/pending, waits for orphan
+agents to die, and resumes queued work — the in-flight turn restarts from its
 last saved progress, never silently twice-concurrently.
 
 ## Data and logs
@@ -296,7 +296,7 @@ never both. Tick in order; any gate can stop the pilot for that repo.
 
 ### G0 — Readiness (disposable data only)
 
-- [ ] `pnpm factory:test` green (130 passing, 2026-12-15)
+- [ ] `pnpm factory:test` green (162 passing, 2026-12-15)
 - [ ] `pnpm factory:toy` green (18 checks, 2026-12-15)
 - [ ] `pnpm factory:pilot` green (22 checks, 2026-12-15)
 - [ ] B2 restore drill recorded below
@@ -340,7 +340,7 @@ ok; `auth` warns "LAN bind without token" (or reads "token set" /
 
 Manual edits while a lane is paused/blocked are the operator's: factory
 does not dispatch while paused or blocked, and continuations inherit the
-tree as-is. The clean-tree gate applies only at a never-started task's
+tree as-is. The clean-tree gate applies only at a never-started turn's
 first dispatch (`executionCount===0`) — commit hand fixes before
 Resume/Resolve if the agent should build on a committed state rather
 than silently inherit uncommitted edits.
@@ -386,10 +386,12 @@ the server runs; stop first (see Data and logs).
 - `apps/backend/src/projects` — registration, inspection, controls.
 - `apps/backend/src/verification` — suite detection input hash, async runner, reuse, gate.
 - `apps/backend/src/review` — review execution and `STATUS:` verdict parsing.
-- `apps/backend/src/maintenance` — CRUD and lazy `on_idle` task creation.
+- `apps/backend/src/maintenance` — CRUD and lazy `on_idle` turn creation.
 - `apps/backend/src/system` — recovery, shutdown, snapshot, preflight, retention, backups.
 - `apps/backend/src/git` — commit association, repo checks, destructive-command shim.
-- `apps/dashboard` — React 18 + Vite + Zustand; no HTTP client. Snapshot
+- `apps/dashboard` — React 18 + Vite + Zustand; no HTTP client. Single-column
+  transcript lane screen (status strip, turn blocks, Checks/Session/Lane-details/
+  Workflow-settings disclosures, prompt line sticky at the bottom). Snapshot
   application is seq-guarded (`apps/dashboard/src/realtime.ts`): an older
   snapshot never regresses state (forced only on hello/reconnect resync),
   and overlapping refreshes coalesce into one in-flight fetch.
@@ -410,19 +412,19 @@ Milestones A (walking skeleton), B (reliability), C (verification), D (review/ma
 - Model selection, failover, duplicate-start guard, recovery, pause transitions: complete.
 - Verification: detection, input-hash reuse, async suite runner, summary, required/advisory gate, Verification tab.
 - Review: `STATUS:` verdict, feedback into the next prompt, `maxReviews` cap, block on failure.
-- Maintenance: lazy `on_idle` creation with cooldown, execution cap, one active task, todo priority.
+- Maintenance: lazy `on_idle` creation with cooldown, execution cap, one active turn, todo priority.
 - Git policies: `opencode_managed`, `factory_managed` commit after verification, `human_approval`.
 - Hardening: retention prune, WS drop/close limits, settings tab, model discovery, optional `FACTORY_TOKEN` auth.
 - Safety: starts paused, preflight report, one execution at a time, clean-tree guard, destructive git shim. No branch requirements: agents run on your current branch, like a terminal tab.
 - Overnight simulation: todos, failover, restart, maintenance, no leaked slots.
-- Workflow: one queue per project in position order. Queue TODO plan files, or run reusable **Prompt jobs** (the terminal-tab equivalent) with an optional plan file, repeat count, and preferred model. Built-in jobs are seeded per project from backend config (`apps/backend/src/prompts/seeds.ts`) and run from the lane prompt-line Prompt-job starter — there is no prompt-editor screen; edit definitions in config. Stages: Work → Review → Verification → Commit check → Next. Collapsed Workflow settings in the lane edit each stage prompt (built-in / clear / preview, clickable `{{variables}}`); clean no-op runs need no commit.
-- Operations: activity history and search with cursor paging, scheduled SQLite backups with retention, bulk task add, project unregister, provider management with health probes, log pruning with per-run caps, human commit approval, isolation preflight, egress allowlist proxy, wall-clock soak with invariant checks, graceful shutdown.
+- Workflow: one turn queue per project in position order. Queue TODO plan files, or run reusable **Prompt jobs** (the terminal-tab equivalent) with an optional plan file, repeat count, and preferred model. Built-in jobs are seeded per project from backend config (`apps/backend/src/prompts/seeds.ts`) and run from the lane prompt-line Prompt-job starter — there is no prompt-editor screen; edit definitions in config. Stages: Work → Review → Verification → Commit check → Next. Collapsed Workflow settings in the lane edit each stage prompt (built-in / clear / preview, clickable `{{variables}}`); clean no-op runs need no commit.
+- Operations: activity history and search with cursor paging, scheduled SQLite backups with retention, bulk turn add, project unregister, provider management with health probes, log pruning with per-run caps, human commit approval, isolation preflight, egress allowlist proxy, wall-clock soak with invariant checks, graceful shutdown.
 - Shutdown aborts active executions, waits for them, then closes the database.
 - Dashboard: terminal-tab lanes — Overview lane cards; per-project lane is a single-column transcript screen (status strip with state/branch/clean/tests/context gauge and the single Pause halting button; turn blocks with prompt, streamed output and a commits/tests/duration summary, expanding the viewed turn; a jump-to-turn select only past a screenful of turns; Checks, Session, tab-details and workflow-settings progressively disclosed in collapsed panels; queued turns as chips with reorder/remove; and the prompt line sticky at the bottom — plan/quick-prompt/job starters, one textarea (⌘↵ sends), Continue/Fresh/Fork dispatch, and small Plan & repeat / Agent / Require commit disclosures; proportional responsive layout (rem/em/vw/clamp CSS, no fixed-px), no panels to arrange; keyboard shortcuts `?` `/` `Alt+1-9` with help overlay, in-UI repository registration, Overview cards showing lane-off (⏻), blocked-intervention reason and running elapsed, last-known-state disconnect banner; the transcript collapses while a lane has never run so the prompt line stays above the fold, and Overview Preflight collapses while passing (failures/warnings stay in its summary)); Activity, Models (full OpenCode catalog auto-imported at first boot, discovered models disabled until enabled, searchable/filterable); finished turns shrink to their output, and Activity can pause its live tail.
-- Tests: 130 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`, `auth`, `overnight`, `portfolio`, `safety`, `ops`, `egress`, `execution-log`, `prompt-jobs`, `realtime-seq`, `concurrency`, `capacity-wait`).
-- Operator actions: Lane **Pause** stops the execution and pauses the lane (no auto-restart); Pause→Resume continues the same task; Skip/Retry refuse while a task is running; intervention **Resolve** re-queues its task with counters reset, **Dismiss** abandons it (Resolve/Approve/Dismiss are all armed two-step confirms); reconciler errors surface as `project.error` events and block the lane after 3 consecutive failures instead of looping silently.
+- Tests: 162 passing (`unit`, `orchestration`, `reliability`, `verification`, `review-maintenance`, `hardening`, `ws`, `ws-backpressure`, `auth`, `overnight`, `portfolio`, `safety`, `ops`, `egress`, `execution-log`, `prompt-jobs`, `realtime-seq`, `concurrency`, `capacity-wait`, `adapter`, `coalesce`, `gates`, `log-file`, `sessions`).
+- Operator actions: Lane **Pause** stops the execution and pauses the lane (no auto-restart); Pause→Resume continues the same turn; Skip/Retry refuse while a turn is running; intervention **Resolve** re-queues its turn with counters reset, **Dismiss** abandons it (Resolve/Approve/Dismiss are all armed two-step confirms); reconciler errors surface as `project.error` events and block the lane after 3 consecutive failures instead of looping silently.
 
-Deferred: multi-hour soak validation, delta snapshot patches, off-machine backups and restore.
+Deferred: the HUMAN pilot (Stages A–B gates above, deferred indefinitely — all validation is toy/scratch until revived), multi-hour soak validation, delta snapshot patches, off-machine backups and restore, and session export (the audit fallback in `TODO.factory.8.md` §2.2 — plumbing unsliced, by design).
 
 ## Tests
 
@@ -441,7 +443,7 @@ Integration tests use a temporary SQLite database and a real git repository with
 - Starts paused; inspect Preflight in the dashboard before resuming.
 - One execution per project at a time; projects run in parallel, bounded by per-provider multiplicity (concurrency slots, default 1 per provider: the dispatcher reaches for the next model in the queue whose provider has room). A lane that finds every selectable provider at its cap waits in `preparing` (the Overview card and Lane header name the wait) and retries on the next tick automatically; only a genuine no-model outage (provider down, models cooling, or none enabled) blocks with an intervention. Each lane has a master enable switch (⏻ Lane on/off). Preflight checks `git`, `opencode`, disk, models, repos, and auth.
 - A lane session measured at ~90% of its model's context window blocks Continue/Fork dispatch with a `context_full` intervention (a warn hint at ~70%, prompt-line hint only — no behavior change); a provider context-length refusal on a Continue/Fork execution blocks the same way instead of retry-looping. Remedies are named, never silent: **Wrap up & hand off** in the Session disclosure (agent-curated below 90%, factory-synthetic — deterministic facts written to the next `TODO<N>.md` and committed, no model call — at ≥90%), or a Fresh turn seeded from the plan file. Idle session threads never consume provider multiplicity; only running turns do.
-- Refuses dirty work trees at a task's first dispatch (internal continuations and failover retries inherit the previous attempt's edits). Works on whatever branch is checked out.
+- Refuses dirty work trees at a turn's first dispatch (internal continuations and failover retries inherit the previous attempt's edits). Works on whatever branch is checked out.
 - PATH shim blocks `git push`, `reset --hard`, `clean`, `rebase`, `remote set-url`, and branch deletion.
 - Child processes receive an allowlisted environment; provider keys are never forwarded.
 - Git commands are argv arrays, never shell strings.

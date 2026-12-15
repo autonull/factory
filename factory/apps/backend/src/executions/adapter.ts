@@ -334,10 +334,11 @@ export function createCliAdapter(bin = env.OPENCODE_BIN): IOpenCodeAdapter {
           if (options.signal.aborted) return finish('stopped', code, 'stopped');
           if (killed) return finish('timeout', code, 'timeout');
           if (code === 0) return finish('completed', code, undefined);
-          const tail = stderrTail.replace(/\s+/g, ' ').trim().slice(-1_000);
-          // In JSON mode failures arrive as error events on stdout,
-          // not on stderr — surface that message when stderr is empty.
-          const detail = tail || capturedError;
+          // In JSON mode failures arrive as error events on stdout
+          // (S0 verdict): the structured message wins; the stderr
+          // tail is fallback-only for pre-JSON failures (S6).
+          const detail = capturedError
+            || stderrTail.replace(/\s+/g, ' ').trim().slice(-1_000);
           finish('failed', code, detail ? `exit ${code}: ${detail}` : `exit ${code}`);
         });
       });

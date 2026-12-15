@@ -197,6 +197,11 @@ Unchanged from `.6` §2 P0; restated so this plan reads standalone:
    false-dirty bug here). Tranche 2 added armed Load-built-in
    and caret-insert refs inside the same block; extraction must
    preserve both. Success measure is navigability, not lines.
+   **Reassessed 2026-12-15 at `.8` S6:** not natural there (S6
+   touched no Settings code; the block stays coupled to the
+   preview-reset adopt-effect, caret-insert refs, and armed
+   Load-built-in state) — deferred again. Extract only bundled
+   with a Settings change, never as a cleanup rider.
 7. **Activity live-tail reading position. DONE (option 1)
    2026-12-15** — Pause-live toggle (`aria-pressed`): drops the
    snapshot-seq refetch trigger so rows stop shifting; manual
