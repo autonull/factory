@@ -10,7 +10,7 @@ import { beginReview } from '../../review/service';
 import { detectCompletion } from '../completion';
 import { transition } from '../transitions';
 import * as t from '../../db/schema';
-import { blockTask, clearCurrent, setTaskStatus } from './shared';
+import { blockTask, clearCurrent, clearCurrentExecution, setCurrentExecution, setTaskStatus } from './shared';
 import { startVerification } from './verify';
 
 export async function onChecking(project: Project) {
@@ -25,10 +25,7 @@ export async function onChecking(project: Project) {
 
   if (task.kind === 'maintenance') {
     db.update(t.tasks).set({ failureCount: 0, currentExecutionId: null }).where(eq(t.tasks.id, task.id)).run();
-    db.update(t.projects)
-      .set({ currentExecutionId: null, updatedAt: new Date() })
-      .where(eq(t.projects.id, project.id))
-      .run();
+    clearCurrentExecution(project);
     patchTaskMeta(task.id, { lastProgress: 'maintenance execution completed' });
     return startVerification(project, task);
   }
@@ -44,10 +41,7 @@ export async function onChecking(project: Project) {
       continuationCount,
       updatedAt: new Date(),
     }).where(eq(t.tasks.id, task.id)).run();
-    db.update(t.projects)
-      .set({ currentExecutionId: null, updatedAt: new Date() })
-      .where(eq(t.projects.id, project.id))
-      .run();
+    clearCurrentExecution(project);
 
     if (continuationCount >= project.config.maxContinuations) {
       await blockTask(project, task.id, 'continuation_limit');
@@ -72,10 +66,7 @@ export async function onChecking(project: Project) {
       return transition(project.id, 'checking', 'blocked');
     }
     setTaskStatus(task.id, 'reviewing');
-    db.update(t.projects)
-      .set({ currentExecutionId: review.id, updatedAt: new Date() })
-      .where(eq(t.projects.id, project.id))
-      .run();
+    setCurrentExecution(project.id, review.id);
     if (transition(project.id, 'checking', 'reviewing')) {
       void executions.start(review.id);
     } else {

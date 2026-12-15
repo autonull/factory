@@ -1,9 +1,9 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import { z } from 'zod';
-import type { Project, Task } from '@factory/shared';
+import { ACTIVE_TASK_STATUSES, type Project, type Task } from '@factory/shared';
 import { db } from '../db/client';
-import { requireProject } from '../db/queries';
+import { loadMaintenanceJob, loadModel, loadTask, requireMaintenanceJob, requireProject } from '../db/queries';
 import * as t from '../db/schema';
 import { AppError } from '../errors';
 import { parse } from '../validation';
@@ -45,28 +45,26 @@ export function jobMeta(job: { meta: Record<string, unknown> | null }) {
   };
 }
 
-export function preferredAgent(task: Pick<Task, 'maintenanceJobId'>): string | null {
+function jobMetaForTask(task: Pick<Task, 'maintenanceJobId'>) {
   if (!task.maintenanceJobId) return null;
   const job = db.select({ meta: t.maintenanceJobs.meta }).from(t.maintenanceJobs)
     .where(eq(t.maintenanceJobs.id, task.maintenanceJobId))
     .get();
-  return job ? jobMeta(job).agent : null;
+  return job ? jobMeta(job) : null;
+}
+
+export function preferredAgent(task: Pick<Task, 'maintenanceJobId'>): string | null {
+  return jobMetaForTask(task)?.agent ?? null;
 }
 
 export function preferredModelId(task: Pick<Task, 'maintenanceJobId'>): string | null {
-  if (!task.maintenanceJobId) return null;
-  const job = db.select({ meta: t.maintenanceJobs.meta }).from(t.maintenanceJobs)
-    .where(eq(t.maintenanceJobs.id, task.maintenanceJobId))
-    .get();
-  return job ? jobMeta(job).modelId : null;
+  return jobMetaForTask(task)?.modelId ?? null;
 }
 
 function assertModelExists(modelId: string | null | undefined) {
-  if (!modelId) return;
-  const model = db.select({ id: t.models.id }).from(t.models)
-    .where(eq(t.models.id, modelId))
-    .get();
-  if (!model) throw new AppError(400, 'preferred model not found', 'model_missing');
+  if (modelId && !loadModel(modelId)) {
+    throw new AppError(400, 'preferred model not found', 'model_missing');
+  }
 }
 
 export function createMaintenance(value: unknown) {
@@ -92,15 +90,12 @@ export function createMaintenance(value: unknown) {
   }).run();
   // Wake a finished lane so a new on_idle job can actually run.
   wakeAfterProjectChange(project.id);
-  return db.select().from(t.maintenanceJobs).where(eq(t.maintenanceJobs.id, id)).get();
+  return loadMaintenanceJob(id);
 }
 
 export function updateMaintenance(id: string, value: unknown) {
   const input = parse(patchSchema, value);
-  const job = db.select().from(t.maintenanceJobs)
-    .where(eq(t.maintenanceJobs.id, id))
-    .get();
-  if (!job) throw new AppError(404, 'maintenance job not found', 'not_found');
+  const job = requireMaintenanceJob(id);
   assertModelExists(input.modelId);
   const { requireCommit, modelId, agent, ...fields } = input;
   db.update(t.maintenanceJobs).set({
@@ -114,14 +109,11 @@ export function updateMaintenance(id: string, value: unknown) {
     updatedAt: new Date(),
   }).where(eq(t.maintenanceJobs.id, id)).run();
   wakeAfterProjectChange(job.projectId);
-  return db.select().from(t.maintenanceJobs).where(eq(t.maintenanceJobs.id, id)).get();
+  return loadMaintenanceJob(id);
 }
 
 export function deleteMaintenance(id: string) {
-  const job = db.select().from(t.maintenanceJobs)
-    .where(eq(t.maintenanceJobs.id, id))
-    .get();
-  if (!job) throw new AppError(404, 'maintenance job not found', 'not_found');
+  requireMaintenanceJob(id);
   const queued = db.select({ id: t.tasks.id }).from(t.tasks)
     .where(and(
       eq(t.tasks.maintenanceJobId, id),
@@ -135,10 +127,7 @@ export function deleteMaintenance(id: string) {
 
 export function runMaintenance(id: string, value: unknown = {}) {
   const input = parse(runSchema, value ?? {});
-  const job = db.select().from(t.maintenanceJobs)
-    .where(eq(t.maintenanceJobs.id, id))
-    .get();
-  if (!job) throw new AppError(404, 'maintenance job not found', 'not_found');
+  const job = requireMaintenanceJob(id);
   if (!job.enabled) throw new AppError(409, 'prompt job is disabled', 'job_disabled');
   if (job.maxExecutions != null && job.executionCount >= job.maxExecutions) {
     throw new AppError(409, 'prompt job reached its run limit', 'job_limit');
@@ -207,9 +196,7 @@ export function seedPromptJobs(projectId: string) {
 // Blocked/paused tasks still represent this job's work: without them an
 // on_idle job whose task blocked (or was skipped while blocked) would be
 // re-created immediately, and deleting the job would strand its task.
-const ACTIVE_STATUSES = [
-  'pending', 'active', 'checking', 'reviewing', 'verifying', 'blocked', 'paused',
-] as const;
+const ACTIVE_STATUSES = ['pending', ...ACTIVE_TASK_STATUSES, 'blocked', 'paused'] as const;
 
 export function ensureMaintenanceTask(project: Project): Task | null {
   const jobs = db.select().from(t.maintenanceJobs)
@@ -250,7 +237,7 @@ export function ensureMaintenanceTask(project: Project): Task | null {
       .set({ lastRunAt: new Date(), updatedAt: new Date() })
       .where(eq(t.maintenanceJobs.id, job.id))
       .run();
-    return db.select().from(t.tasks).where(eq(t.tasks.id, id)).get() as Task;
+    return loadTask(id) as Task;
   }
   return null;
 }

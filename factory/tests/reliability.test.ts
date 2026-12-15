@@ -2,9 +2,45 @@ import { spawn } from 'node:child_process';
 import { eq } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import { describe, expect, it } from 'vitest';
-import {completionAdapter, enqueue, loadModules, testDbPath, waitFor, registerRepo} from './harness';
+import {completionAdapter, driveToState, enqueue, loadModules, testDbPath, registerRepo} from './harness';
 
 process.env.DB_PATH = testDbPath();
+
+type Harness = Awaited<ReturnType<typeof loadModules>>;
+
+/** Register a one-task repo, enqueue it, and load its task/provider/model
+ * rows — the setup seven recovery tests below repeat verbatim. */
+function queuedTask(
+  harness: Harness,
+  files: Record<string, string> = { 'TODO.md': '# Task\n- [ ] do\n' },
+  paths: string[] = ['TODO.md'],
+) {
+  const { db, schema: t } = harness;
+  const projectId = registerRepo(harness, files).id;
+  enqueue(harness, projectId, paths);
+  return {
+    projectId,
+    task: db.select().from(t.tasks).where(eq(t.tasks.projectId, projectId)).get()!,
+    provider: db.select().from(t.providers).get()!,
+    model: db.select().from(t.models).get()!,
+  };
+}
+
+/** Insert a running execution row (the fixture the recovery tests plant). */
+function insertExecution(
+  harness: Harness,
+  id: string,
+  projectId: string,
+  taskId: string | null,
+  modelId: string,
+  providerId: string,
+  pid: number | null = null,
+) {
+  harness.db.insert(harness.schema.executions).values({
+    id, projectId, taskId, modelId, providerId,
+    template: 'continue', status: 'running', pid,
+  }).run();
+}
 
 describe('model selection and recovery', () => {
   it('reserves and releases slots idempotently, then fails over', async () => {
@@ -65,11 +101,7 @@ describe('model selection and recovery', () => {
   it('recovers stale executions and transient project state', async () => {
     const harness = await loadModules();
     const { db, schema: t } = harness;
-    const projectId = registerRepo(harness, { 'TODO.md': '# Task\n- [ ] do\n' }).id;
-    enqueue(harness, projectId, ['TODO.md']);
-    const task = db.select().from(t.tasks).where(eq(t.tasks.projectId, projectId)).get()!;
-    const provider = db.select().from(t.providers).get()!;
-    const model = db.select().from(t.models).get()!;
+    const { projectId, task, provider, model } = queuedTask(harness);
 
     db.update(t.projects).set({
       state: 'executing',
@@ -78,16 +110,7 @@ describe('model selection and recovery', () => {
     }).where(eq(t.projects.id, projectId)).run();
     db.update(t.tasks).set({ status: 'active', currentExecutionId: 'exec-stale' }).run();
     db.update(t.providers).set({ currentConcurrency: 1 }).run();
-    db.insert(t.executions).values({
-      id: 'exec-stale',
-      projectId,
-      taskId: task.id,
-      modelId: model.id,
-      providerId: provider.id,
-      template: 'continue',
-      status: 'running',
-      pid: null,
-    }).run();
+    insertExecution(harness, 'exec-stale', projectId, task.id, model.id, provider.id);
 
     harness.recover();
 
@@ -287,21 +310,9 @@ describe('model selection and recovery', () => {
   it('does not start a second execution while one is active', async () => {
     const harness = await loadModules();
     const { db, schema: t } = harness;
-    const projectId = registerRepo(harness, { 'TODO.md': '# Task\n- [ ] do\n' }).id;
-    enqueue(harness, projectId, ['TODO.md']);
-    const task = db.select().from(t.tasks).where(eq(t.tasks.projectId, projectId)).get()!;
-    const provider = db.select().from(t.providers).get()!;
-    const model = db.select().from(t.models).get()!;
+    const { projectId, task, provider, model } = queuedTask(harness);
 
-    db.insert(t.executions).values({
-      id: 'exec-active',
-      projectId,
-      taskId: task.id,
-      modelId: model.id,
-      providerId: provider.id,
-      template: 'continue',
-      status: 'running',
-    }).run();
+    insertExecution(harness, 'exec-active', projectId, task.id, model.id, provider.id);
     db.update(t.projects).set({
       state: 'preparing',
       currentTaskId: task.id,
@@ -326,22 +337,13 @@ describe('model selection and recovery', () => {
     db.update(t.providers).set({ health: 'healthy', currentConcurrency: 0 }).run();
     db.update(t.models).set({ availability: 'available', cooldownUntil: null }).run();
     harness.setAdapter(completionAdapter());
-    const projectId = registerRepo(harness, { 'TODO-a.md': '# A\n- [ ] first\n', 'TODO-b.md': '# B\n- [ ] second\n', }).id;
-    enqueue(harness, projectId, ['TODO-a.md', 'TODO-b.md']);
-    const task = db.select().from(t.tasks).where(eq(t.tasks.projectId, projectId)).get()!;
-    const provider = db.select().from(t.providers).get()!;
-    const model = db.select().from(t.models).get()!;
+    const { projectId, task, provider, model } = queuedTask(
+      harness,
+      { 'TODO-a.md': '# A\n- [ ] first\n', 'TODO-b.md': '# B\n- [ ] second\n' },
+      ['TODO-a.md', 'TODO-b.md'],
+    );
 
-    db.insert(t.executions).values({
-      id: 'exec-interrupted',
-      projectId,
-      taskId: task.id,
-      modelId: model.id,
-      providerId: provider.id,
-      template: 'continue',
-      status: 'running',
-      pid: null,
-    }).run();
+    insertExecution(harness, 'exec-interrupted', projectId, task.id, model.id, provider.id);
     db.update(t.projects).set({
       state: 'executing',
       currentTaskId: task.id,
@@ -371,20 +373,8 @@ describe('model selection and recovery', () => {
   it('pauses a running project through the transition table', async () => {
     const harness = await loadModules();
     const { db, schema: t } = harness;
-    const projectId = registerRepo(harness, { 'TODO.md': '# Task\n- [ ] do\n' }).id;
-    enqueue(harness, projectId, ['TODO.md']);
-    const task = db.select().from(t.tasks).where(eq(t.tasks.projectId, projectId)).get()!;
-    const provider = db.select().from(t.providers).get()!;
-    const model = db.select().from(t.models).get()!;
-    db.insert(t.executions).values({
-      id: 'exec-running',
-      projectId,
-      taskId: task.id,
-      modelId: model.id,
-      providerId: provider.id,
-      template: 'continue',
-      status: 'running',
-    }).run();
+    const { projectId, task, provider, model } = queuedTask(harness);
+    insertExecution(harness, 'exec-running', projectId, task.id, model.id, provider.id);
     db.update(t.projects).set({
       state: 'executing',
       currentTaskId: task.id,
@@ -403,20 +393,8 @@ describe('model selection and recovery', () => {
     const harness = await loadModules();
     const { db, schema: t } = harness;
     harness.setAdapter(completionAdapter());
-    const projectId = registerRepo(harness, { 'TODO.md': '# Task\n- [ ] do\n' }).id;
-    enqueue(harness, projectId, ['TODO.md']);
-    const task = db.select().from(t.tasks).where(eq(t.tasks.projectId, projectId)).get()!;
-    const provider = db.select().from(t.providers).get()!;
-    const model = db.select().from(t.models).get()!;
-    db.insert(t.executions).values({
-      id: 'exec-paused-task',
-      projectId,
-      taskId: task.id,
-      modelId: model.id,
-      providerId: provider.id,
-      template: 'continue',
-      status: 'running',
-    }).run();
+    const { projectId, task, provider, model } = queuedTask(harness);
+    insertExecution(harness, 'exec-paused-task', projectId, task.id, model.id, provider.id);
     db.update(t.tasks).set({ status: 'active', currentExecutionId: 'exec-paused-task', executionCount: 1 })
       .where(eq(t.tasks.id, task.id)).run();
     db.update(t.projects).set({
@@ -438,20 +416,8 @@ describe('model selection and recovery', () => {
     const harness = await loadModules();
     const { db, schema: t } = harness;
     harness.setAdapter(completionAdapter());
-    const projectId = registerRepo(harness, { 'TODO.md': '# Task\n- [ ] do\n' }).id;
-    enqueue(harness, projectId, ['TODO.md']);
-    const task = db.select().from(t.tasks).where(eq(t.tasks.projectId, projectId)).get()!;
-    const provider = db.select().from(t.providers).get()!;
-    const model = db.select().from(t.models).get()!;
-    db.insert(t.executions).values({
-      id: 'exec-stop-task',
-      projectId,
-      taskId: task.id,
-      modelId: model.id,
-      providerId: provider.id,
-      template: 'continue',
-      status: 'running',
-    }).run();
+    const { projectId, task, provider, model } = queuedTask(harness);
+    insertExecution(harness, 'exec-stop-task', projectId, task.id, model.id, provider.id);
     db.update(t.tasks).set({ status: 'active', currentExecutionId: 'exec-stop-task' })
       .where(eq(t.tasks.id, task.id)).run();
     db.update(t.projects).set({
@@ -473,20 +439,8 @@ describe('model selection and recovery', () => {
   it('refuses skip/retry while the task is running', async () => {
     const harness = await loadModules();
     const { db, schema: t } = harness;
-    const projectId = registerRepo(harness, { 'TODO.md': '# Task\n- [ ] do\n' }).id;
-    enqueue(harness, projectId, ['TODO.md']);
-    const task = db.select().from(t.tasks).where(eq(t.tasks.projectId, projectId)).get()!;
-    const provider = db.select().from(t.providers).get()!;
-    const model = db.select().from(t.models).get()!;
-    db.insert(t.executions).values({
-      id: 'exec-guard-task',
-      projectId,
-      taskId: task.id,
-      modelId: model.id,
-      providerId: provider.id,
-      template: 'continue',
-      status: 'running',
-    }).run();
+    const { projectId, task, provider, model } = queuedTask(harness);
+    insertExecution(harness, 'exec-guard-task', projectId, task.id, model.id, provider.id);
     db.update(t.tasks).set({ status: 'active', currentExecutionId: 'exec-guard-task' })
       .where(eq(t.tasks.id, task.id)).run();
 
@@ -497,63 +451,3 @@ describe('model selection and recovery', () => {
   });
 });
 
-async function driveToState(
-  harness: Awaited<ReturnType<typeof loadModules>>,
-  projectId: string,
-  target: string,
-) {
-  const { handlers } = harness;
-  for (let step = 0; step < 120; step += 1) {
-    const project = harness.db.select().from(harness.schema.projects)
-      .where(eq(harness.schema.projects.id, projectId))
-      .get();
-    if (!project) throw new Error('project disappeared');
-    if (project.state === target) return project;
-    switch (project.state) {
-      case 'idle':
-        await handlers.onIdle(project);
-        break;
-      case 'selecting':
-        await handlers.onSelecting(project);
-        break;
-      case 'preparing':
-        await handlers.onPreparing(project);
-        break;
-      case 'executing':
-        await waitFor(() => {
-          const execution = harness.db.select().from(harness.schema.executions)
-            .where(eq(harness.schema.executions.id, project.currentExecutionId ?? ''))
-            .get();
-          return execution && !['starting', 'running'].includes(execution.status)
-            ? execution
-            : null;
-        }, 20_000);
-        await handlers.onExecuting(project);
-        break;
-      case 'checking':
-        await handlers.onChecking(project);
-        break;
-      case 'verifying': {
-        await waitFor(() => {
-          const run = project.currentVerificationRunId
-            ? harness.db.select().from(harness.schema.verificationRuns)
-              .where(eq(harness.schema.verificationRuns.id, project.currentVerificationRunId))
-              .get()
-            : null;
-          return run && run.status !== 'running' ? run : null;
-        }, 20_000);
-        await handlers.onVerifying(project);
-        break;
-      }
-      case 'committing':
-        await handlers.onCommitting(project);
-        break;
-      case 'advancing':
-        await handlers.onAdvancing(project);
-        break;
-      default:
-        throw new Error(`unexpected state ${project.state}`);
-    }
-  }
-  throw new Error('driver did not reach target');
-}

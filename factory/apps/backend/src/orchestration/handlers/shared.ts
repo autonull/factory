@@ -81,6 +81,11 @@ export function clearCurrent(project: Project) {
   }).where(eq(t.projects.id, project.id)).run();
 }
 
+export function clearCurrentExecution(project: Project) {
+  db.update(t.projects).set({ currentExecutionId: null, updatedAt: new Date() })
+    .where(eq(t.projects.id, project.id)).run();
+}
+
 export function resolveTaskPath(project: Project, task: Task): string {
   return isAbsolute(task.path) ? task.path : resolve(project.repoPath, task.path);
 }

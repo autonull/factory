@@ -8,7 +8,7 @@ import { executions } from '../../executions/service';
 import { selector } from '../../models/selector';
 import { transition } from '../transitions';
 import * as t from '../../db/schema';
-import { blockTask, clearCurrent, setTaskStatus } from './shared';
+import { blockTask, clearCurrent, clearCurrentExecution, setTaskStatus } from './shared';
 
 export async function onExecuting(project: Project) {
   if (!project.currentExecutionId) return transition(project.id, 'executing', 'preparing');
@@ -25,7 +25,7 @@ export async function onExecuting(project: Project) {
       setTaskStatus(execution.taskId, 'pending');
       db.update(t.tasks).set({ currentExecutionId: null }).where(eq(t.tasks.id, execution.taskId)).run();
     }
-    db.update(t.projects).set({ currentExecutionId: null }).where(eq(t.projects.id, project.id)).run();
+    clearCurrentExecution(project);
     return transition(project.id, 'executing', 'preparing');
   }
 

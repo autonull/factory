@@ -8,7 +8,7 @@ import { eventLog } from '../../events/log';
 import { associateCommits } from '../../git/associate';
 import { transition } from '../transitions';
 import * as t from '../../db/schema';
-import { createIntervention, setTaskStatus } from './shared';
+import { clearCurrent, clearCurrentExecution, createIntervention, setTaskStatus } from './shared';
 import { selectNextWork } from './prepare';
 
 export async function onCommitting(project: Project) {
@@ -52,10 +52,7 @@ export async function onCommitting(project: Project) {
       meta: { ...execution.meta, commits: result.shas },
     }).where(eq(t.executions.id, execution.id)).run();
   }
-  db.update(t.projects)
-    .set({ currentExecutionId: null, updatedAt: new Date() })
-    .where(eq(t.projects.id, project.id))
-    .run();
+  clearCurrentExecution(project);
   transition(project.id, 'committing', 'advancing');
 }
 
@@ -74,12 +71,7 @@ export async function onAdvancing(project: Project) {
       }).where(eq(t.maintenanceJobs.id, task.maintenanceJobId)).run();
     }
   }
-  db.update(t.projects).set({
-    currentTaskId: null,
-    currentExecutionId: null,
-    currentVerificationRunId: null,
-    updatedAt: new Date(),
-  }).where(eq(t.projects.id, project.id)).run();
+  clearCurrent(project);
 
   const more = selectNextWork({
     ...project,

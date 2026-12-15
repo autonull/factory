@@ -18,6 +18,26 @@ type SettingsValues = {
   stageAgents?: { continue?: string; review?: string; maintenance?: string };
 };
 
+function formFromConfig(config: Project['config']) {
+  return {
+    reviewPolicy: config.reviewPolicy,
+    verificationPolicy: config.verificationPolicy,
+    gitPolicy: config.gitPolicy,
+    maxContinuations: config.maxContinuations,
+    maxReviews: config.maxReviews,
+    maxExecutionFailures: config.maxExecutionFailures,
+    continuationPrompt: config.continuationPrompt ?? '',
+    reviewPrompt: config.reviewPrompt ?? '',
+    maintenancePrompt: config.maintenancePrompt ?? '',
+    agent: config.agent ?? '',
+    stageAgents: {
+      continue: config.stageAgents?.continue ?? '',
+      review: config.stageAgents?.review ?? '',
+      maintenance: config.stageAgents?.maintenance ?? '',
+    },
+  };
+}
+
 function settingsKey(values: SettingsValues): string {
   return JSON.stringify([
     values.reviewPolicy, values.verificationPolicy, values.gitPolicy,
@@ -84,45 +104,13 @@ export function Settings({ project }: { project: Project }) {
   const [previewUnknown, setPreviewUnknown] = useState<string[]>([]);
   const [saved, setSaved] = useState(false);
   const [activeField, setActiveField] = useState<'continuationPrompt' | 'reviewPrompt' | 'maintenancePrompt'>('continuationPrompt');
-  const [form, setForm] = useState({
-    reviewPolicy: project.config.reviewPolicy,
-    verificationPolicy: project.config.verificationPolicy,
-    gitPolicy: project.config.gitPolicy,
-    maxContinuations: project.config.maxContinuations,
-    maxReviews: project.config.maxReviews,
-    maxExecutionFailures: project.config.maxExecutionFailures,
-    continuationPrompt: project.config.continuationPrompt ?? '',
-    reviewPrompt: project.config.reviewPrompt ?? '',
-    maintenancePrompt: project.config.maintenancePrompt ?? '',
-    agent: project.config.agent ?? '',
-    stageAgents: {
-      continue: project.config.stageAgents?.continue ?? '',
-      review: project.config.stageAgents?.review ?? '',
-      maintenance: project.config.stageAgents?.maintenance ?? '',
-    },
-  });
+  const [form, setForm] = useState(() => formFromConfig(project.config));
 
   const limitsInvalid = [form.maxContinuations, form.maxReviews, form.maxExecutionFailures]
     .some((value) => Number.isNaN(value));
 
   useEffect(() => {
-    setForm({
-      reviewPolicy: project.config.reviewPolicy,
-      verificationPolicy: project.config.verificationPolicy,
-      gitPolicy: project.config.gitPolicy,
-      maxContinuations: project.config.maxContinuations,
-      maxReviews: project.config.maxReviews,
-      maxExecutionFailures: project.config.maxExecutionFailures,
-      continuationPrompt: project.config.continuationPrompt ?? '',
-      reviewPrompt: project.config.reviewPrompt ?? '',
-      maintenancePrompt: project.config.maintenancePrompt ?? '',
-      agent: project.config.agent ?? '',
-      stageAgents: {
-        continue: project.config.stageAgents?.continue ?? '',
-        review: project.config.stageAgents?.review ?? '',
-        maintenance: project.config.stageAgents?.maintenance ?? '',
-      },
-    });
+    setForm(formFromConfig(project.config));
     setPreview(undefined);
     setPreviewFor(undefined);
     setPreviewUnknown([]);
@@ -135,21 +123,7 @@ export function Settings({ project }: { project: Project }) {
   // Warn before losing unsaved workflow edits to a tab close/refresh.
   // (Route changes unmount silently by design; closing the tab is the
   // destructive case worth one prompt.)
-  const formDirty = (
-    form.reviewPolicy !== project.config.reviewPolicy
-    || form.verificationPolicy !== project.config.verificationPolicy
-    || form.gitPolicy !== project.config.gitPolicy
-    || form.maxContinuations !== project.config.maxContinuations
-    || form.maxReviews !== project.config.maxReviews
-    || form.maxExecutionFailures !== project.config.maxExecutionFailures
-    || form.continuationPrompt !== (project.config.continuationPrompt ?? '')
-    || form.reviewPrompt !== (project.config.reviewPrompt ?? '')
-    || form.maintenancePrompt !== (project.config.maintenancePrompt ?? '')
-    || form.agent !== (project.config.agent ?? '')
-    || form.stageAgents?.continue !== (project.config.stageAgents?.continue ?? '')
-    || form.stageAgents?.review !== (project.config.stageAgents?.review ?? '')
-    || form.stageAgents?.maintenance !== (project.config.stageAgents?.maintenance ?? '')
-  );
+  const formDirty = settingsKey(form) !== settingsKey(project.config);
   useEffect(() => {
     if (!formDirty) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
@@ -175,6 +149,19 @@ export function Settings({ project }: { project: Project }) {
   const setStageAgent = (stage: 'continue' | 'review' | 'maintenance', value: string) => {
     setForm({ ...form, stageAgents: { ...(form.stageAgents ?? {}), [stage]: value } });
   };
+
+  const agentFields = [
+    { label: 'Default agent (all stages)', placeholder: 'OpenCode default', value: form.agent ?? '', onChange: (value: string) => setForm({ ...form, agent: value }) },
+    { label: 'Work agent', placeholder: 'Default agent', value: form.stageAgents?.continue ?? '', onChange: (value: string) => setStageAgent('continue', value) },
+    { label: 'Review agent', placeholder: 'Default agent', value: form.stageAgents?.review ?? '', onChange: (value: string) => setStageAgent('review', value) },
+    { label: 'Prompt-job agent', placeholder: 'Default agent', value: form.stageAgents?.maintenance ?? '', onChange: (value: string) => setStageAgent('maintenance', value) },
+  ];
+
+  const limitFields = [
+    { key: 'maxContinuations', label: 'Max continuations per task', min: 1, max: 100 },
+    { key: 'maxReviews', label: 'Max reviews per task', min: 0, max: 20 },
+    { key: 'maxExecutionFailures', label: 'Max execution failures', min: 1, max: 50 },
+  ] as const;
 
   const showPreview = async (template: string, prompt: string, fieldKey: string) => {
     setPreviewFor(fieldKey);
@@ -350,87 +337,38 @@ export function Settings({ project }: { project: Project }) {
             ))}
           </datalist>
           <div className="field-grid">
-            <label>
-              Default agent (all stages)
-              <input
-                list="agent-options"
-                value={form.agent ?? ''}
-                onChange={(event) => setForm({ ...form, agent: event.target.value })}
-                placeholder="OpenCode default"
-              />
-            </label>
-            <label>
-              Work agent
-              <input
-                list="agent-options"
-                value={form.stageAgents?.continue ?? ''}
-                onChange={(event) => setStageAgent('continue', event.target.value)}
-                placeholder="Default agent"
-              />
-            </label>
-            <label>
-              Review agent
-              <input
-                list="agent-options"
-                value={form.stageAgents?.review ?? ''}
-                onChange={(event) => setStageAgent('review', event.target.value)}
-                placeholder="Default agent"
-              />
-            </label>
-            <label>
-              Prompt-job agent
-              <input
-                list="agent-options"
-                value={form.stageAgents?.maintenance ?? ''}
-                onChange={(event) => setStageAgent('maintenance', event.target.value)}
-                placeholder="Default agent"
-              />
-            </label>
+            {agentFields.map((field) => (
+              <label key={field.label}>
+                {field.label}
+                <input
+                  list="agent-options"
+                  value={field.value}
+                  placeholder={field.placeholder}
+                  onChange={(event) => field.onChange(event.target.value)}
+                />
+              </label>
+            ))}
           </div>
         </section>
 
         <section className="panel form">
           <h2>Limits</h2>
           <div className="field-grid">
-            <label>
-              Max continuations per task
-              <input
-                type="number"
-                min={1}
-                max={100}
-                value={Number.isNaN(form.maxContinuations) ? '' : form.maxContinuations}
-                onChange={(event) => setForm({
-                  ...form,
-                  maxContinuations: event.target.value.trim() === '' ? Number.NaN : Number(event.target.value),
-                })}
-              />
-            </label>
-            <label>
-              Max reviews per task
-              <input
-                type="number"
-                min={0}
-                max={20}
-                value={Number.isNaN(form.maxReviews) ? '' : form.maxReviews}
-                onChange={(event) => setForm({
-                  ...form,
-                  maxReviews: event.target.value.trim() === '' ? Number.NaN : Number(event.target.value),
-                })}
-              />
-            </label>
-            <label>
-              Max execution failures
-              <input
-                type="number"
-                min={1}
-                max={50}
-                value={Number.isNaN(form.maxExecutionFailures) ? '' : form.maxExecutionFailures}
-                onChange={(event) => setForm({
-                  ...form,
-                  maxExecutionFailures: event.target.value.trim() === '' ? Number.NaN : Number(event.target.value),
-                })}
-              />
-            </label>
+            {limitFields.map((field) => (
+              <label key={field.key}>
+                {field.label}
+                <input
+                  type="number"
+                  min={field.min}
+                  max={field.max}
+                  value={Number.isNaN(form[field.key]) ? '' : form[field.key]}
+                  onChange={(event) => setForm({
+                    ...form,
+                    [field.key]: event.target.value.trim() === '' ? Number.NaN : Number(event.target.value),
+                  })}
+                />
+              </label>
+            ))}
           </div>
           <p className="muted small">Retry on a blocked task resets these counters.</p>
         </section>
@@ -440,23 +378,7 @@ export function Settings({ project }: { project: Project }) {
             <button
               type="button"
               onClick={() => {
-                setForm({
-                  reviewPolicy: project.config.reviewPolicy,
-                  verificationPolicy: project.config.verificationPolicy,
-                  gitPolicy: project.config.gitPolicy,
-                  maxContinuations: project.config.maxContinuations,
-                  maxReviews: project.config.maxReviews,
-                  maxExecutionFailures: project.config.maxExecutionFailures,
-                  continuationPrompt: project.config.continuationPrompt ?? '',
-                  reviewPrompt: project.config.reviewPrompt ?? '',
-                  maintenancePrompt: project.config.maintenancePrompt ?? '',
-                  agent: project.config.agent ?? '',
-                  stageAgents: {
-                    continue: project.config.stageAgents?.continue ?? '',
-                    review: project.config.stageAgents?.review ?? '',
-                    maintenance: project.config.stageAgents?.maintenance ?? '',
-                  },
-                });
+                setForm(formFromConfig(project.config));
                 baselineRef.current = settingsKey(project.config);
                 setConflict(false);
               }}

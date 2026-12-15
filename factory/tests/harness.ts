@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { eq } from 'drizzle-orm';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -111,4 +112,62 @@ export async function waitFor<T>(
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
   throw new Error('waitFor timeout');
+}
+
+/** Step a project through the orchestration handlers until it reaches
+ * `target` (the driver several suites used to copy verbatim). */
+export async function driveToState(
+  harness: Awaited<ReturnType<typeof loadModules>>,
+  projectId: string,
+  target: string,
+) {
+  const { db, schema: t, handlers } = harness;
+  type ProjectRow = Parameters<typeof handlers.onIdle>[0];
+  const executionDone = (project: ProjectRow) => waitFor(() => {
+    const execution = project.currentExecutionId
+      ? db.select().from(t.executions)
+        .where(eq(t.executions.id, project.currentExecutionId))
+        .get()
+      : null;
+    return execution && !['starting', 'running'].includes(execution.status)
+      ? execution
+      : null;
+  }, 20_000);
+  const simple: Record<string, (project: ProjectRow) => Promise<unknown>> = {
+    idle: handlers.onIdle,
+    selecting: handlers.onSelecting,
+    preparing: handlers.onPreparing,
+    checking: handlers.onChecking,
+    committing: handlers.onCommitting,
+    advancing: handlers.onAdvancing,
+  };
+  for (let step = 0; step < 160; step += 1) {
+    const project = db.select().from(t.projects)
+      .where(eq(t.projects.id, projectId))
+      .get();
+    if (!project) throw new Error('project disappeared');
+    if (project.state === target) return project;
+    if (project.state === 'executing') {
+      await executionDone(project);
+      await handlers.onExecuting(project);
+    } else if (project.state === 'reviewing') {
+      await executionDone(project);
+      await handlers.onReviewing(project);
+    } else if (project.state === 'verifying') {
+      await waitFor(() => {
+        const run = project.currentVerificationRunId
+          ? db.select().from(t.verificationRuns)
+            .where(eq(t.verificationRuns.id, project.currentVerificationRunId))
+            .get()
+          : null;
+        return run && run.status !== 'running' ? run : null;
+      }, 20_000);
+      await handlers.onVerifying(project);
+    } else if (simple[project.state]) {
+      await simple[project.state]!(project);
+    } else {
+      throw new Error(`unexpected state ${project.state}`);
+    }
+  }
+  throw new Error('driver did not reach target');
 }

@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { mergeProjectConfig } from '@factory/shared';
-import { createRepo, completionAdapter, enqueue, loadModules, testDbPath, waitFor, registerRepo } from './harness';
+import { createRepo, completionAdapter, driveToState, enqueue, loadModules, testDbPath, waitFor, registerRepo } from './harness';
 
 process.env.DB_PATH = testDbPath();
 
@@ -195,64 +195,3 @@ describe('verification detection', () => {
   });
 });
 
-async function driveToState(
-  harness: Awaited<ReturnType<typeof loadModules>>,
-  projectId: string,
-  target: string,
-) {
-  const { handlers } = harness;
-  for (let step = 0; step < 120; step += 1) {
-    const project = harness.db.select().from(harness.schema.projects)
-      .where(eq(harness.schema.projects.id, projectId))
-      .get();
-    if (!project) throw new Error('project disappeared');
-    if (project.state === target) return project;
-    switch (project.state) {
-      case 'idle':
-        await handlers.onIdle(project);
-        break;
-      case 'selecting':
-        await handlers.onSelecting(project);
-        break;
-      case 'preparing':
-        await handlers.onPreparing(project);
-        break;
-      case 'executing': {
-        await waitFor(() => {
-          const execution = harness.db.select().from(harness.schema.executions)
-            .where(eq(harness.schema.executions.id, project.currentExecutionId ?? ''))
-            .get();
-          return execution && !['starting', 'running'].includes(execution.status)
-            ? execution
-            : null;
-        }, 20_000);
-        await handlers.onExecuting(project);
-        break;
-      }
-      case 'checking':
-        await handlers.onChecking(project);
-        break;
-      case 'verifying': {
-        await waitFor(() => {
-          const run = project.currentVerificationRunId
-            ? harness.db.select().from(harness.schema.verificationRuns)
-              .where(eq(harness.schema.verificationRuns.id, project.currentVerificationRunId))
-              .get()
-            : null;
-          return run && run.status !== 'running' ? run : null;
-        }, 20_000);
-        await handlers.onVerifying(project);
-        break;
-      }
-      case 'committing':
-        await handlers.onCommitting(project);
-        break;
-      case 'advancing':
-        await handlers.onAdvancing(project);
-        break;
-      default:
-        throw new Error(`unexpected state ${project.state}`);
-    }
-  }
-  throw new Error('driver did not reach target');
-}

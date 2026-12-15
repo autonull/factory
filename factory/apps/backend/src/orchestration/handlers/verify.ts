@@ -10,7 +10,7 @@ import { markReviewOutcome, readVerdict } from '../../review/service';
 import { beginVerification, getVerification, requiredSatisfied } from '../../verification/service';
 import { transition } from '../transitions';
 import * as t from '../../db/schema';
-import { blockTask, clearCurrent, createIntervention, setTaskStatus } from './shared';
+import { blockTask, clearCurrent, clearCurrentExecution, createIntervention, setTaskStatus } from './shared';
 
 function needsVerification(project: Project, task: Task): boolean {
   if (project.config.verificationPolicy === 'none') return false;
@@ -91,10 +91,7 @@ export async function onReviewing(project: Project) {
     return transition(project.id, 'reviewing', 'blocked');
   }
 
-  db.update(t.projects)
-    .set({ currentExecutionId: null, updatedAt: new Date() })
-    .where(eq(t.projects.id, project.id))
-    .run();
+  clearCurrentExecution(project);
 
   if (verdict.outcome === 'approved') {
     markReviewOutcome(task.id, 'approved', cycle, task.meta.review?.feedback);

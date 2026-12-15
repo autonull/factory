@@ -38,6 +38,16 @@ export function loadProvider(id: string) {
   return db.select().from(t.providers).where(eq(t.providers.id, id)).get();
 }
 
+export function loadMaintenanceJob(id: string) {
+  return db.select().from(t.maintenanceJobs).where(eq(t.maintenanceJobs.id, id)).get();
+}
+
+export function requireMaintenanceJob(id: string) {
+  const job = loadMaintenanceJob(id);
+  if (!job) throw new AppError(404, 'maintenance job not found', 'not_found');
+  return job;
+}
+
 export function findActiveExecution(projectId: string): Execution | undefined {
   return db.select().from(t.executions)
     .where(and(
