@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { ulid } from 'ulid';
+import { TERMINAL_EXEC_STATUSES } from '@factory/shared';
 import type { ExecTemplate, Execution } from '@factory/shared';
 import { env } from '../config';
 import { db } from '../db/client';
@@ -267,14 +268,19 @@ export const executions = {
         return;
       }
     }
-    db.update(t.executions).set({
+    // The completion handler may already have finished this execution
+    // (completed/failed/stopped) while we waited: never overwrite a
+    // terminal status. finishExecution owns slot release, event and kick.
+    const execution = loadExecution(executionId);
+    if (!execution || TERMINAL_EXEC_STATUSES.includes(execution.status)) {
+      active.delete(executionId);
+      return;
+    }
+    finishExecution(executionId, {
       status: 'stopped',
       error: reason,
-      endedAt: new Date(),
-    }).where(eq(t.executions.id, executionId)).run();
-    active.delete(executionId);
-    selector.releaseForExecution(executionId);
-    kick();
+      projectId: execution.projectId,
+    });
   },
 
   async stopAll(reason: string) {

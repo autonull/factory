@@ -51,12 +51,13 @@ function providerByNameConnection(name: string, connection?: string, excludeId?:
     .get();
 }
 
-function knownModelIds(): Set<string> {
-  return new Set(db.select({ id: t.models.id }).from(t.models).all().map((row) => row.id));
-}
 function assertKnownModelIds(ids: string[]) {
-  const known = knownModelIds();
-  if (ids.some((id) => !known.has(id))) {
+  const distinct = new Set(ids);
+  if (distinct.size === 0) return;
+  const row = db.select({ value: sql<number>`count(*)` }).from(t.models)
+    .where(inArray(t.models.id, [...distinct]))
+    .get();
+  if (Number(row?.value ?? 0) !== distinct.size) {
     throw new AppError(400, 'model list contains an unknown id', 'unknown_model');
   }
 }
@@ -175,17 +176,11 @@ export function setModelsEnabled(value: unknown) {
   const input = parse(setEnabledManySchema, value);
   const ids = [...new Set(input.ids)];
   assertKnownModelIds(ids);
-  let updated = 0;
-  db.transaction((tx) => {
-    for (const id of ids) {
-      const result = tx.update(t.models)
-        .set({ enabled: input.enabled, updatedAt: new Date() })
-        .where(and(eq(t.models.id, id), ne(t.models.enabled, input.enabled)))
-        .run();
-      updated += result.changes;
-    }
-  });
-  return { updated, total: ids.length };
+  const result = db.update(t.models)
+    .set({ enabled: input.enabled, updatedAt: new Date() })
+    .where(and(inArray(t.models.id, ids), ne(t.models.enabled, input.enabled)))
+    .run();
+  return { updated: result.changes, total: ids.length };
 }
 
 export function deleteModel(id: string) {
@@ -205,11 +200,13 @@ export function deleteModel(id: string) {
 
 export function reorderModels(ids: string[]) {
   assertKnownModelIds(ids);
-  ids.forEach((id, index) => {
-    db.update(t.models).set({
-      priority: (index + 1) * 10,
-      updatedAt: new Date(),
-    }).where(eq(t.models.id, id)).run();
+  db.transaction((tx) => {
+    ids.forEach((id, index) => {
+      tx.update(t.models).set({
+        priority: (index + 1) * 10,
+        updatedAt: new Date(),
+      }).where(eq(t.models.id, id)).run();
+    });
   });
   return listCatalog();
 }

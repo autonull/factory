@@ -212,20 +212,22 @@ export function createTasks(projectId: string, value: unknown) {
   let max = maxQueuePosition(projectId);
   const created: Task[] = [];
   const skipped: Array<{ path: string; reason: string }> = [];
-  for (const path of input.paths) {
-    if (activePaths.has(path)) {
-      skipped.push({ path, reason: 'already_queued' });
-      continue;
+  db.transaction((tx) => {
+    for (const path of input.paths) {
+      if (activePaths.has(path)) {
+        skipped.push({ path, reason: 'already_queued' });
+        continue;
+      }
+      activePaths.add(path);
+      max += 1;
+      created.push(insertQueuedTask(tx, {
+        projectId,
+        kind: 'todo',
+        path,
+        queuePosition: max,
+      }));
     }
-    activePaths.add(path);
-    max += 1;
-    created.push(insertQueuedTask(db, {
-      projectId,
-      kind: 'todo',
-      path,
-      queuePosition: max,
-    }));
-  }
+  });
   wakeAfterProjectChange(projectId);
   return { created, skipped };
 }
