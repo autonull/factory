@@ -70,6 +70,16 @@ function killOrphan(pid: number | null): OrphanOutcome {
   return pidOrGroupAlive(pid) ? 'survived' : 'killed';
 }
 
+/** Mark a still-active execution crashed (restart/shutdown) and free its slot. */
+function markCrashed(execution: { id: string }, error: string) {
+  db.update(t.executions).set({
+    status: 'crashed',
+    error,
+    endedAt: new Date(),
+  }).where(eq(t.executions.id, execution.id)).run();
+  selector.releaseForExecution(execution.id);
+}
+
 export function recover(): { crashed: number } {
   const running = db.select().from(t.executions)
     .where(inArray(t.executions.status, ACTIVE_EXEC_STATUSES))
@@ -80,12 +90,7 @@ export function recover(): { crashed: number } {
     if (outcome === 'survived' || outcome === 'not-agent') {
       stranded.set(execution.projectId, outcome);
     }
-    db.update(t.executions).set({
-      status: 'crashed',
-      error: 'recovered after restart',
-      endedAt: new Date(),
-    }).where(eq(t.executions.id, execution.id)).run();
-    selector.releaseForExecution(execution.id);
+    markCrashed(execution, 'recovered after restart');
   }
 
   // An agent that could not be identified or killed must never share its
@@ -165,12 +170,7 @@ export async function shutdown(signal: string) {
     .where(inArray(t.executions.status, ACTIVE_EXEC_STATUSES))
     .all();
   for (const execution of running) {
-    db.update(t.executions).set({
-      status: 'crashed',
-      error: `shutdown: ${signal}`,
-      endedAt: new Date(),
-    }).where(eq(t.executions.id, execution.id)).run();
-    selector.releaseForExecution(execution.id);
+    markCrashed(execution, `shutdown: ${signal}`);
   }
   sqlite.close();
 }

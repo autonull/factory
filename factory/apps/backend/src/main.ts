@@ -64,25 +64,21 @@ export async function buildServer(): Promise<FastifyInstance> {
   app.get('/ws', { websocket: true, preValidation: guard }, createWsHandler());
 
   const dashboard = resolve(paths.dashboardDist, 'index.html');
-  if (existsSync(dashboard)) {
+  const built = existsSync(dashboard);
+  const help = 'Dashboard not built. Run `pnpm factory` (builds it), or '
+    + '`pnpm dashboard:build` and restart. The /ws control plane is up.';
+  if (built) {
     await app.register(fastifyStatic, { root: paths.dashboardDist });
-    app.setNotFoundHandler((request, reply) => {
-      if (request.raw.url?.startsWith('/api') || request.raw.url?.startsWith('/ws')) {
-        return reply.code(404).send({ error: 'not_found' });
-      }
-      return reply.sendFile('index.html');
-    });
   } else {
-    const help = 'Dashboard not built. Run `pnpm factory` (builds it), or '
-      + '`pnpm dashboard:build` and restart. The /ws control plane is up.';
     app.get('/', async (_request, reply) => reply.code(503).type('text/plain').send(help));
-    app.setNotFoundHandler((request, reply) => {
-      if (request.raw.url?.startsWith('/api') || request.raw.url?.startsWith('/ws')) {
-        return reply.code(404).send({ error: 'not_found' });
-      }
-      return reply.code(503).type('text/plain').send(help);
-    });
   }
+  app.setNotFoundHandler((request, reply) => {
+    const url = request.raw.url;
+    if (url?.startsWith('/api') || url?.startsWith('/ws')) {
+      return reply.code(404).send({ error: 'not_found' });
+    }
+    return built ? reply.sendFile('index.html') : reply.code(503).type('text/plain').send(help);
+  });
 
   app.setErrorHandler((error, request, reply) => {
     const status = error instanceof AppError ? error.statusCode : 500;

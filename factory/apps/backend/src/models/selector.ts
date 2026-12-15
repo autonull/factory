@@ -64,6 +64,18 @@ function eligibleRows({ requireCapacity }: { requireCapacity: boolean }) {
     .all();
 }
 
+/** Give one provider slot back (never below zero). */
+function decrementProviderConcurrency(providerId: string) {
+  db.update(t.providers)
+    .set({
+      currentConcurrency: sql`case when ${t.providers.currentConcurrency} > 0
+        then ${t.providers.currentConcurrency} - 1 else 0 end`,
+      updatedAt: new Date(),
+    })
+    .where(eq(t.providers.id, providerId))
+    .run();
+}
+
 export const selector = {
   select(project: Project, preferredModelId?: string | null): Selection | null {
     sweepExpiredCooldowns();
@@ -126,25 +138,11 @@ export const selector = {
       .returning({ providerId: t.executions.providerId })
       .all();
     if (released.length !== 1) return;
-    db.update(t.providers)
-      .set({
-        currentConcurrency: sql`case when ${t.providers.currentConcurrency} > 0
-          then ${t.providers.currentConcurrency} - 1 else 0 end`,
-        updatedAt: new Date(),
-      })
-      .where(eq(t.providers.id, released[0]!.providerId))
-      .run();
+    decrementProviderConcurrency(released[0]!.providerId);
   },
 
   releaseReservation(providerId: string) {
-    db.update(t.providers)
-      .set({
-        currentConcurrency: sql`case when ${t.providers.currentConcurrency} > 0
-          then ${t.providers.currentConcurrency} - 1 else 0 end`,
-        updatedAt: new Date(),
-      })
-      .where(eq(t.providers.id, providerId))
-      .run();
+    decrementProviderConcurrency(providerId);
   },
 
   reportFailure(modelId: string, error: string) {
