@@ -29,6 +29,12 @@ const envSchema = z.object({
   PROMPT_MODE: z.enum(['argv', 'stdin']).default('argv'),
   FACTORY_MODELS: z.string().default('kilo/~deepseek/deepseek-v4-flash-latest'),
   FACTORY_MODEL_CONCURRENCY: z.coerce.number().int().positive().default(1),
+  // Global (not per-lane) by design (`.8` §2.7): Continue a session
+  // under a different model, re-basing the gauge. Off ⇒ model change
+  // dispatches Fork instead.
+  FACTORY_ALLOW_MODEL_CHANGE_IN_SESSION: boolEnv(true),
+  /** Override path for the models.dev catalog cache (gauge limits). */
+  FACTORY_MODELS_DEV_CACHE: z.string().default(''),
   EVENT_RETENTION_DAYS: z.coerce.number().int().positive().max(3_650).default(14),
   MAX_EVENTS_PER_PROJECT: z.coerce.number().int().positive().max(10_000_000).default(100_000),
   LOG_RETENTION_DAYS: z.coerce.number().int().positive().max(3_650).default(14),

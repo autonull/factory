@@ -181,6 +181,20 @@ export function recentLog(repoPath: string, limit = 10): string {
   return probe('', () => git(repoPath, ['log', `-${limit}`, '--stat', '--format=%h %s']).stdout);
 }
 
+/** One-line commit subjects in `<sinceSha>..HEAD` (Continue-turn
+ * delta, `.8` S2); falls back to the recent log when the base is
+ * missing/unreachable (history rewritten, fresh clone state). */
+export function logSinceSha(repoPath: string, sinceSha: string | null, limit = 20): string {
+  if (sinceSha) {
+    if (headSha(repoPath) === sinceSha) return '';
+    const ranged = probe('', () => git(repoPath, [
+      'log', `-${limit}`, '--format=%h %s', `${sinceSha}..HEAD`,
+    ]).stdout);
+    if (ranged.trim()) return ranged;
+  }
+  return probe('', () => git(repoPath, ['log', `-${limit}`, '--format=%h %s']).stdout);
+}
+
 interface HeadInfo {
   sha: string | null;
   shortSha: string | null;

@@ -497,6 +497,13 @@ table, execution picker as a header select, `.7` P1-5 split.
   Fork (Composer toggle; quick prompts stay Fresh). Continue
   turns use a short delta template (branch/commits/dirty since
   last turn); Fresh keeps today's bootstrap.
+  **Done 2026-12-15 with one amendment** — the physical `Task`→Turn
+  table/API rename is deferred to S3 (co-located with the gates
+  extraction that rewrites the same handlers; still pre-pilot, so
+  the free-rename window is identical there). Turn fields landed on
+  the existing records instead: `TaskMeta.dispatch/flavor`,
+  `ExecutionMeta.dispatch/requestedSessionId/continuesExecutionId`.
+  See §7 S2 entry.
 - **S3 — Gates extraction.** Stage handlers become the ordered
   gate chain (§2.5 axis 3): pre-dispatch gates (paused, enabled,
   provider multiplicity (§2.6) in queue order, context
@@ -704,3 +711,49 @@ in the Dashboard bullet, multiplicity named in Safety.
   (quick prompts stay Fresh; execution service passes the lane session
   explicitly — S1 plumbing is ready). S2 must existence-check before
   Continue (§2.8.3 + S0 create-if-absent finding above).
+- 2026-12-15: **S2 landed (amended — see S2 bullet).** Storage
+  decision: lane thread lives in `projects.meta.session`
+  (`LaneSession`: current pointer, branchId, last model, gauge
+  tokens+limit, branch list capped at 20, orphaned id) — no
+  migration; snapshot carries it via the project row. `sessions/`
+  owns: `resolveDispatch` (requested/default Continue, Fresh,
+  Fork; model-change ⇒ Fork only when the global option is off;
+  no-session ⇒ Fresh), `recordExecutionSession` (Fresh becomes
+  current, Fork only lists a branch, Continue keeps pointer;
+  gauge re-bases), `clearLaneSession` (unregister + repo move;
+  move keeps `orphanedSessionId` surfaced), models.dev limit lookup
+  (`~/.cache/opencode/models.json`, mtime-cached, unknown ⇒
+  absolute tokens). Existence guard (§2.8.3): adapter capability
+  `sessionExists` (`opencode session list` in repo cwd, fail-open
+  on any probe error) gates Continue/Fork at execution start;
+  a clean miss fails the execution `session_missing`, clears the
+  pointer (orphan kept), and blocks the lane with an intervention
+  naming the Fresh-seeded remedy — never a silent fresh start.
+  Scripted adapters without the capability skip the probe
+  structurally. Turns: `task.create`/`task.createPrompt` accept
+  `dispatch`+`flavor` (stored in `TaskMeta`); executions stamp
+  resolved `dispatch`/`requestedSessionId`/`continuesExecutionId`
+  (previous lane execution) at start. Continue/Fork plan turns use
+  the new delta template (session id, branch, next incomplete item
+  + remaining count via `workitems/`, commits since `baseSha`,
+  dirty tree) instead of the bootstrap re-stuff; Fresh keeps
+  today's bootstrap; review/maintenance templates unchanged until
+  S3. `workitems/` is pure derivation (checkboxes/sections/next/
+  complete incl. factory marker) — the continue-plan generator
+  over it is S3. Composer gains the per-lane persisted
+  Continue/Fresh/Fork toggle (Continue label carries short session
+  id; gauge `ctx …/… (%)` sits beside it); quick prompts pin
+  `dispatch:'fresh', flavor:'summarize'` in the dashboard call.
+  `FACTORY_ALLOW_MODEL_CHANGE_IN_SESSION` (default true) wired
+  through config → resolver → snapshot `system.allowModelChangeInSession`.
+  Toy bin gained a tmpdir `session list` registry so toy Continue
+  turns pass the existence probe. Tests: `sessions.test.ts` +10
+  (resolve matrix, recording/gauge/limit/orphan, workitems,
+  3-turn fresh→continue-delta→fork e2e) + adapter `sessionExists`
+  +1; suite 148/148, toy G0 18, pilot G0 22, typecheck both clean,
+  `verify-ui-polish` rig 19/19. README: env row, `sessions`/
+  `workitems` architecture bullets, Quick-start dispatch paragraph
+  (§6 S2 row; full module-map rewrite + Multiplicity label ride
+  S3). **Next: S3** — gates extraction + continue-plan generator
+  over `workitems/` (guardrails §2.7) + the deferred Task→Turn
+  rename + fork-for-review.

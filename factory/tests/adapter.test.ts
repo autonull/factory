@@ -167,6 +167,22 @@ process.exit(1);
   });
 });
 
+describe('CLI adapter sessionExists (S2, `.8` §2.8.3)', () => {
+  it('true when listed, false when a clean listing lacks the id, fail-open on errors', async () => {
+    const { createCliAdapter } = await import('../apps/backend/src/executions/adapter');
+    const cwd = mkdtempSync(join(tmpdir(), 'factory-adapter-cwd-'));
+    const listing = fakeNodeBin(`
+if (process.argv.includes('list')) { console.log('ses_here123'); process.exit(0); }
+`);
+    const adapter = createCliAdapter(listing);
+    expect(await adapter.sessionExists!(cwd, 'ses_here123')).toBe(true);
+    expect(await adapter.sessionExists!(cwd, 'ses_missing')).toBe(false);
+
+    const broken = fakeNodeBin(`process.exit(3);`);
+    expect(await createCliAdapter(broken).sessionExists!(cwd, 'ses_here123')).toBe(true);
+  });
+});
+
 describe('execution session persistence (S1)', () => {
   it('stamps opencodeSessionId + usage/contextTokens on the finished execution row', async () => {
     const harness = await loadModules();

@@ -1,6 +1,6 @@
 import type {
-  Availability, ExecStatus, ExecTemplate, GitPolicy, InterventionStatus, ProjectState,
-  ProviderHealth, ProviderType, ReviewPolicy, TaskKind, TaskStatus,
+  Availability, DispatchKind, ExecStatus, ExecTemplate, GitPolicy, InterventionStatus, ProjectState,
+  ProviderHealth, ProviderType, ReviewPolicy, TaskKind, TaskStatus, TurnFlavor,
   VerificationPolicy, VerificationStatus, VerificationTrigger,
 } from './enums';
 
@@ -49,6 +49,11 @@ export interface TaskMeta {
     runId?: string;
   };
   error?: { message: string; at: string };
+  /** Requested session dispatch for this turn (`.8` §2.1); resolved
+   * against the lane session at execution start. */
+  dispatch?: DispatchKind;
+  /** Turn flavor when the creator knows it (`.8` §2.5). */
+  flavor?: TurnFlavor;
 }
 
 export interface ExecutionMeta {
@@ -64,6 +69,12 @@ export interface ExecutionMeta {
   };
   /** Latest-step occupancy: `usage.input + usage.cacheRead`. */
   contextTokens?: number;
+  /** Resolved dispatch actually used for this execution (`.8` S2). */
+  dispatch?: DispatchKind;
+  /** Lane session id this execution continued/forked (when any). */
+  requestedSessionId?: string;
+  /** Previous execution in this lane's thread (turn link, `.8` §2.5). */
+  continuesExecutionId?: string;
 }
 
 export interface AgentInfo {
@@ -81,8 +92,36 @@ export interface QuickPrompt {
   agent?: string;
 }
 
+/** Lane session thread state (`.8` §2.5 axis 1, S2): the current
+ * branch pointer plus the latest gauge reading. Stored in
+ * `projects.meta` — no migration, cleared with the project row. */
+export interface LaneSession {
+  /** Session id Continue dispatches against by default. */
+  currentSessionId?: string;
+  /** Branch identity of the current session (starts as its own id). */
+  branchId?: string;
+  lastModelIdentifier?: string;
+  /** Latest-step occupancy of the current session (tokens). */
+  contextTokens?: number;
+  /** models.dev `limit.context` for `lastModelIdentifier`, captured
+   * with the reading; absent = unknown limit, gauge is absolute. */
+  contextLimit?: number;
+  branches?: Array<{
+    sessionId: string;
+    parentSessionId?: string;
+    modelIdentifier?: string;
+    at: string;
+  }>;
+  /** Session orphaned by a repo-path move (§2.8.3) — surfaced for
+   * re-pointing via adoption (S4 Session disclosure). */
+  orphanedSessionId?: string;
+  orphanedAt?: string;
+  updatedAt?: string;
+}
+
 export interface ProjectMeta {
   detected?: Record<string, unknown>;
+  session?: LaneSession;
 }
 
 export interface Suite {
@@ -271,6 +310,8 @@ export interface Snapshot {
   system: {
     running: boolean;
     paused: boolean;
+    /** Global model-change-in-session option (`.8` §2.7, default true). */
+    allowModelChangeInSession: boolean;
     preflight?: { ok: boolean; at: string; failed: string[] } | null;
   };
   projects: Project[];

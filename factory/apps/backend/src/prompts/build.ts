@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { EXEC_TEMPLATES, PROMPT_VARIABLES } from '@factory/shared';
 import type { ExecTemplate, Execution, Project, Task } from '@factory/shared';
 import { loadMaintenanceJob, loadTask, requireProject } from '../db/queries';
-import { currentBranch, recentLog, statusPorcelain } from '../git/ops';
+import { currentBranch, logSinceSha, recentLog, statusPorcelain } from '../git/ops';
+import { deriveWork } from '../workitems/parse';
 import { render } from './render';
 import { parse } from '../validation';
 import { isFile, readHead, resolveInRepo } from '../files';
@@ -11,6 +12,9 @@ interface PromptContext {
   project: Project;
   task: Task | null;
   execution: Execution;
+  /** Resolved session dispatch (`.8` S2): continue/fork turns use the
+   * short delta template — the agent already has the context. */
+  session?: { dispatch: 'continue' | 'fresh' | 'fork'; sessionId?: string } | null;
 }
 
 const BUILT_IN = `You are completing one task in an autonomous software factory.
@@ -39,6 +43,31 @@ Previous review feedback:
 Instructions:
 1. Work only inside the repository. Follow repository instructions (AGENTS.md) where present.
 2. Determine what remains in the task file and implement the smallest complete, verified slice. Update the task file as you go: check off finished items and record discoveries the next attempt needs.
+3. Commit logical changes with clear messages when the slice is complete. Do not amend, reset, or force-push.
+4. Run only targeted checks for what you changed. Batch test executions; do not rerun unchanged suites for reassurance.
+5. When nothing remains, mark the task complete in the file with exactly:
+   <!-- factory:status: complete -->
+   or leave every checkbox checked.
+6. End your final message with a short summary: what changed, what remains, and any blockers.`;
+
+const DELTA = `Continue working in this OpenCode session ({{session.id}}).
+
+Project: {{project.name}}
+Repository: {{project.repoPath}}
+Branch: {{git.branch}}
+Plan file: {{task.path}}
+Next incomplete item: {{work.next}}
+Remaining unchecked items: {{work.remaining}}
+
+Commits since the previous turn:
+{{git.since}}
+
+Working tree:
+{{git.status}}
+
+Instructions:
+1. Continue from this session's context — do not re-derive state that is already established here. The plan file on disk is the shared record: check off finished items and record discoveries the next attempt needs as you go.
+2. Work only inside the repository. Follow repository instructions (AGENTS.md) where present.
 3. Commit logical changes with clear messages when the slice is complete. Do not amend, reset, or force-push.
 4. Run only targeted checks for what you changed. Batch test executions; do not rerun unchanged suites for reassurance.
 5. When nothing remains, mark the task complete in the file with exactly:
@@ -98,10 +127,14 @@ function promptVars({
   project,
   task,
   template,
+  session,
+  baseSha,
 }: {
   project: Project;
   task: Task | null;
   template: ExecTemplate;
+  session?: PromptContext['session'];
+  baseSha?: string | null;
 }): Record<string, string> {
   const taskPath = task ? resolveInRepo(project.repoPath, task.path) : '';
   const maintenance = task?.maintenanceJobId
@@ -121,6 +154,7 @@ function promptVars({
     'task.lastProgress': task?.meta.lastProgress ?? '',
     'task.commits': (task?.meta.commits ?? []).join(', '),
     'task.feedback': task?.meta.review?.feedback ?? '',
+    'session.id': session?.sessionId ?? '',
     'maintenance.name': maintenance?.name ?? task?.meta.promptJobName ?? '',
     'maintenance.description': maintenance?.description ?? '',
     'maintenance.prompt': task?.meta.promptOverride ?? maintenance?.prompt ?? '',
@@ -147,6 +181,15 @@ function promptVars({
   lazy('git.branch', () => currentBranch(project.repoPath) ?? '');
   lazy('git.status', () => statusPorcelain(project.repoPath).slice(0, 10_000));
   lazy('git.recent', () => recentLog(project.repoPath, 10).slice(0, template === 'review' ? 40_000 : 20_000));
+  lazy('git.since', () => logSinceSha(project.repoPath, baseSha ?? null).slice(0, 20_000) || '(none)');
+  // Work derivation reads the same plan content as task.content
+  // (one file read, memoized by the task.content lazy getter).
+  lazy('work.next', () => {
+    const derivation = deriveWork(vars['task.content'] ?? '');
+    if (derivation.next) return `${derivation.next.ordinal + 1}. ${derivation.next.text}`;
+    return derivation.total > 0 ? 'none — every checkbox is checked' : '(no plan items found)';
+  });
+  lazy('work.remaining', () => String(deriveWork(vars['task.content'] ?? '').remaining));
   // Job prompts may use variables themselves (e.g. {{task.plan}});
   // substitute them before the wrapper template inserts the job text.
   vars['maintenance.prompt'] = render(vars['maintenance.prompt']!, vars);
@@ -162,11 +205,20 @@ function findUnknownVariables(template: string): string[] {
   return [...found];
 }
 
-export function buildPrompt({ project, task, execution }: PromptContext): string {
-  return render(promptTemplate(project, execution.template), promptVars({
+export function buildPrompt({ project, task, execution, session }: PromptContext): string {
+  // Session-continuing plan turns get the short delta template (`.8`
+  // S2): the agent retains context, so re-stuffing the task file +
+  // last-progress prose (the Fresh bootstrap) would waste the window
+  // the gauge measures. Review/maintenance keep their templates —
+  // fork-for-review is S3's.
+  const continuing = (session?.dispatch === 'continue' || session?.dispatch === 'fork')
+    && execution.template === 'continue';
+  return render(continuing ? DELTA : promptTemplate(project, execution.template), promptVars({
     project,
     task,
     template: execution.template,
+    session,
+    baseSha: execution.baseSha ?? null,
   }));
 }
 

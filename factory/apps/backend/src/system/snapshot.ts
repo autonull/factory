@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray, max, notInArray } from 'drizzle-orm';
 import { ACTIVE_EXEC_STATUSES, TERMINAL_TASK_STATUSES } from '@factory/shared';
 import type { Snapshot } from '@factory/shared';
+import { env } from '../config';
 import { db } from '../db/client';
 import * as t from '../db/schema';
 import { eventLog } from '../events/log';
@@ -65,6 +66,7 @@ export function buildSnapshot() {
     seq: eventLog.maxSeq(),
     system: {
       ...systemState.snapshot(),
+      allowModelChangeInSession: env.FACTORY_ALLOW_MODEL_CHANGE_IN_SESSION,
       preflight: preflight
         ? {
             ok: preflight.ok,

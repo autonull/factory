@@ -68,6 +68,14 @@ export interface IOpenCodeAdapter {
   run(options: AdapterRunOptions): Promise<AdapterRunResult>;
   /** Optional capability probe (`.8` §2.9); absent = no declared support. */
   capabilities?: AdapterCapabilities;
+  /**
+   * Whether `sessionId` exists in the tool's store for `cwd`
+   * (`.8` §2.8.3 session_missing check — `-s <id>` silently CREATES
+   * an absent id, S0 finding, so Continue needs this guard).
+   * Implementations fail open (true) on any probe error: a false
+   * "missing" must never block a good session.
+   */
+  sessionExists?(cwd: string, sessionId: string): Promise<boolean>;
 }
 
 const ALLOWED_ENV = [
@@ -102,6 +110,46 @@ export function createCliAdapter(bin = env.OPENCODE_BIN): IOpenCodeAdapter {
       structuredEvents: true,
       agentProfiles: true,
       usage: true,
+    },
+    async sessionExists(cwd, sessionId) {
+      return new Promise((resolve) => {
+        let stdout = '';
+        let done = false;
+        const settle = (value: boolean) => {
+          if (done) return;
+          done = true;
+          resolve(value);
+        };
+        let child: ReturnType<typeof spawn>;
+        try {
+          child = spawn(bin, ['session', 'list'], {
+            cwd,
+            env: childEnv(),
+            stdio: ['ignore', 'pipe', 'pipe'],
+          });
+        } catch {
+          settle(true);
+          return;
+        }
+        const timer = setTimeout(() => {
+          child.kill('SIGKILL');
+          settle(true);
+        }, 8_000);
+        timer.unref();
+        child.stdout?.on('data', (buffer: Buffer) => {
+          stdout += buffer.toString('utf8');
+          if (stdout.length > 1_000_000) stdout = stdout.slice(0, 1_000_000);
+        });
+        child.on('error', () => {
+          clearTimeout(timer);
+          settle(true);
+        });
+        child.on('close', (code) => {
+          clearTimeout(timer);
+          // Fail open: only a clean listing that lacks the id is a miss.
+          settle(code !== 0 || stdout.includes(sessionId));
+        });
+      });
     },
     run(options) {
       const startedAt = Date.now();

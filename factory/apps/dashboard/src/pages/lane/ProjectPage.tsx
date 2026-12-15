@@ -186,6 +186,10 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
         prompt: quick.prompt,
         name: quick.name,
         requireCommit: quick.requireCommit,
+        // Quick turns are always Fresh read-only (`.8` §2.4) — never
+        // inherit the lane thread's possibly-poisoned context.
+        dispatch: 'fresh',
+        flavor: 'summarize',
         ...(quick.agent ? { agent: quick.agent } : {}),
         front: true,
       });

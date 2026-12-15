@@ -19,6 +19,19 @@ export type ExecStatus = (typeof EXEC_STATUSES)[number];
 export const EXEC_TEMPLATES = ['continue', 'review', 'maintenance'] as const;
 export type ExecTemplate = (typeof EXEC_TEMPLATES)[number];
 
+/** Per-turn session dispatch (`.8` §2.1): continue the lane thread,
+ * start fresh, or fork it. Requested per prompt; the resolved value
+ * recorded on the execution may differ (no session yet, model-change
+ * rule §2.7) — `sessions/` owns resolution. */
+export const DISPATCH_KINDS = ['continue', 'fresh', 'fork'] as const;
+export type DispatchKind = (typeof DISPATCH_KINDS)[number];
+
+/** Turn flavors (`.8` §2.5): same lifecycle, different template +
+ * gate profile + dispatch defaults. Stored on the task when the
+ * creator knows it (quick prompts = `summarize`); the rest derive. */
+export const TURN_FLAVORS = ['directive', 'continue-plan', 'review', 'summarize', 'wrap-up', 'feedback'] as const;
+export type TurnFlavor = (typeof TURN_FLAVORS)[number];
+
 export const AVAILABILITY = ['unknown', 'available', 'degraded', 'unavailable', 'cooldown'] as const;
 export type Availability = (typeof AVAILABILITY)[number];
 
@@ -76,6 +89,7 @@ export const PROMPT_VARIABLES = [
   'project.name', 'project.repoPath', 'project.maxContinuations',
   'task.path', 'task.plan', 'task.kind', 'task.content',
   'task.continuationCount', 'task.lastProgress', 'task.commits',
-  'task.feedback', 'git.branch', 'git.status', 'git.recent',
+  'task.feedback', 'git.branch', 'git.status', 'git.recent', 'git.since',
+  'session.id', 'work.next', 'work.remaining',
   'maintenance.name', 'maintenance.description', 'maintenance.prompt',
 ] as const;

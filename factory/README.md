@@ -40,6 +40,15 @@ register just the smallest repo via **＋ Register a repository** on Overview
 (paths may use `~/…` or be relative to the workspace root), then open its lane
 and click **▶ Summarize status**.
 
+Each queued turn picks a session dispatch in the composer
+(**Continue** / **Fresh** / **Fork**, persisted per lane): Continue runs in the
+lane's existing OpenCode session with a short delta prompt, Fresh starts a new
+session from the plan-file bootstrap (and becomes the lane session), Fork
+branches the session without disturbing the thread. Quick prompts always run
+Fresh. The latest-step context gauge (tokens vs the model's window, absolute
+tokens when the window is unknown) follows the session id on the Continue
+toggle.
+
 The queue starts **empty**. Open a project, pick a detected TODO file, or use
 **Add all N** in the Queue panel to queue every candidate. The system also starts
 **paused**; review Preflight (Re-run button on Overview), then resume deliberately —
@@ -200,6 +209,7 @@ See `.env.example`. Important values (changes require a restart; booleans accept
 | `PROMPT_MODE` | `argv` | `argv` or `stdin` prompt delivery |
 | `FACTORY_MODELS` | `kilo/~deepseek/deepseek-v4-flash-latest` | Seeded only when the model catalog is empty |
 | `FACTORY_MODEL_CONCURRENCY` | `1` | Provider slots for a newly seeded provider |
+| `FACTORY_ALLOW_MODEL_CHANGE_IN_SESSION` | `true` | Global: allow a turn to Continue the lane session under a different model (gauge re-bases); `false` dispatches Fork on model change instead |
 | `FACTORY_TOKEN` | empty | Shared secret for `/ws`; empty disables auth (preflight warns on a LAN bind) |
 | `REQUIRE_ISOLATION` | `false` | Fail preflight unless container, non-root, and non-open egress |
 | `FACTORY_CONTAINER` | `false` | Mark the process as containerized |
@@ -349,6 +359,8 @@ the server runs; stop first (see Data and logs).
 - `apps/backend/src/db` — 10-table schema, migrations, queries.
 - `apps/backend/src/orchestration` — transition table, reconciler, phase handlers (`handlers/`), completion detection.
 - `apps/backend/src/executions` — OpenCode CLI adapter (JSON-event capture: session id and per-step tokens recorded on each execution; optional `-s`/`--fork` session dispatch), execution service, read side.
+- `apps/backend/src/sessions` — lane session thread: dispatch resolution (Continue/Fresh/Fork + model-change rule), gauge vs models.dev limits, branch/orphan bookkeeping in `projects.meta.session`.
+- `apps/backend/src/workitems` — plan-file parsing + work derivation (checkboxes, next item, completion) — derived, never stored.
 - `apps/backend/src/ws` — hub, hello/replay, subscriptions, request methods.
   A mutating method that appended no event of its own gets one generic
   `snapshot.changed` event appended after it, so other dashboards refresh

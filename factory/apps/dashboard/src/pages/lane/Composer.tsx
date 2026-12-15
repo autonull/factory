@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { AgentInfo, MaintenanceJob, Project, QuickPrompt } from '@factory/shared';
+import type { AgentInfo, DispatchKind, MaintenanceJob, Project, QuickPrompt } from '@factory/shared';
 import { useAction, useRequest } from '../../hooks';
 import { call } from '../../realtime';
 import { useFactoryStore } from '../../store';
@@ -44,6 +44,7 @@ export function Composer({
     repeat?: number;
     requireCommit?: boolean;
     agent?: string;
+    dispatch?: DispatchKind;
   }>(draftKey));
   const [mode, setMode] = useState<'plan' | 'job' | 'custom'>(draft?.mode ?? 'plan');
   const [planPath, setPlanPath] = useState(draft?.planPath ?? (planCandidates[0] ?? 'TODO.md'));
@@ -53,6 +54,13 @@ export function Composer({
   const [repeat, setRepeat] = useState(draft?.repeat ?? 1);
   const [requireCommit, setRequireCommit] = useState(draft?.requireCommit ?? true);
   const [agentText, setAgentText] = useState(draft?.agent ?? '');
+  // Per-prompt session dispatch (`.8` §2.1): persisted per lane;
+  // default Continue once a lane session exists, else Fresh.
+  // Quick prompts bypass this toggle (always Fresh, §2.4).
+  const laneSession = project.meta.session;
+  const [dispatch, setDispatch] = useState<DispatchKind>(
+    draft?.dispatch ?? (laneSession?.currentSessionId ? 'continue' : 'fresh'),
+  );
   const agents = useRequest<AgentInfo[]>('agent.list', {});
   const [notice, setNotice] = useState('');
   const planTouched = useRef(Boolean(draft?.planPath));
@@ -61,12 +69,12 @@ export function Composer({
   useEffect(() => {
     const timer = window.setTimeout(() => {
       writeLocal(draftKey, JSON.stringify({
-        mode, planPath, jobId, promptText, runPlan, repeat, requireCommit, agent: agentText,
+        mode, planPath, jobId, promptText, runPlan, repeat, requireCommit, agent: agentText, dispatch,
       }));
     }, 300);
     return () => window.clearTimeout(timer);
     // draftKey is stable per mount (Composer is keyed by project.id).
-  }, [mode, planPath, jobId, promptText, runPlan, repeat, requireCommit, agentText, draftKey]);
+  }, [mode, planPath, jobId, promptText, runPlan, repeat, requireCommit, agentText, dispatch, draftKey]);
 
   // planCandidates arrive async (project.inspect); adopt the first real
   // candidate until the operator edits the field themselves.
@@ -128,7 +136,7 @@ export function Composer({
     if (mode === 'plan') {
       const path = planPath.trim();
       if (!path) return;
-      void action.run(() => call('task.create', { projectId: project.id, path }))
+      void action.run(() => call('task.create', { projectId: project.id, path, dispatch }))
         .then((ok) => {
           if (ok) setNotice(`Queued plan ${path} — it runs in queue order.${startHint}`);
         });
@@ -146,6 +154,7 @@ export function Composer({
       ...(agentText.trim() ? { agent: agentText.trim() } : {}),
       repeat,
       requireCommit,
+      dispatch,
       name: label === 'your prompt' ? 'One-off prompt' : label,
     })).then((ok) => {
       if (!ok) return;
@@ -199,6 +208,35 @@ export function Composer({
             {label}
           </button>
         ))}
+      </div>
+
+      <div className="segmented" role="group" aria-label="Session dispatch">
+        {([
+          ['continue', laneSession?.currentSessionId ? `Continue ${laneSession.currentSessionId.slice(0, 12)}…` : 'Continue', 'Continue this lane\'s OpenCode session (keeps its context)'],
+          ['fresh', 'Fresh', 'Start a new OpenCode session (becomes the lane session)'],
+          ['fork', 'Fork', 'Branch the lane session — experiment without disturbing the thread'],
+        ] as const).map(([id, label, title]) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={dispatch === id}
+            className={dispatch === id ? 'active' : ''}
+            title={title}
+            onClick={() => setDispatch(id)}
+          >
+            {label}
+          </button>
+        ))}
+        {laneSession?.contextTokens !== undefined ? (
+          <span className="muted small" title="Latest-step context occupancy of the lane session">
+            ctx {laneSession.contextTokens >= 1000
+            ? `${(laneSession.contextTokens / 1000).toFixed(1)}k`
+            : laneSession.contextTokens}
+            {laneSession.contextLimit
+              ? ` / ${(laneSession.contextLimit / 1000).toFixed(0)}k (${Math.round((laneSession.contextTokens / laneSession.contextLimit) * 100)}%)`
+              : ''}
+          </span>
+        ) : null}
       </div>
 
       {mode === 'plan' ? (

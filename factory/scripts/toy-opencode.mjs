@@ -10,9 +10,21 @@
 // and a fresh run mints one — exactly as `opencode run` does.
 import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+// `session list` mirror (S2 existence check): ids this toy minted or
+// was handed, recorded in a tmpdir registry keyed by cwd so scratch
+// repos stay clean. Real opencode lists the cwd project's sessions.
+const toySessionsFile = join(
+  tmpdir(),
+  `factory-toy-sessions-${createHash('sha1').update(process.cwd()).digest('hex').slice(0, 12)}.txt`,
+);
+if (process.argv.includes('session') && process.argv.includes('list')) {
+  if (existsSync(toySessionsFile)) process.stdout.write(readFileSync(toySessionsFile, 'utf8'));
+  process.exit(0);
+}
 
 if (!process.argv.includes('run')) {
   console.log('toy-opencode 0.0.0');
@@ -39,6 +51,10 @@ const sessionID = fork || !requestedSession
   ? `ses_toy${randomUUID().replace(/-/g, '').slice(0, 20)}`
   : requestedSession;
 const continued = Boolean(requestedSession) && !fork;
+try {
+  const known = existsSync(toySessionsFile) ? readFileSync(toySessionsFile, 'utf8') : '';
+  if (!known.split('\n').includes(sessionID)) appendFileSync(toySessionsFile, `${sessionID}\n`);
+} catch { /* registry is best-effort (session list then fails open) */ }
 const messageID = `msg_toy${randomUUID().replace(/-/g, '').slice(0, 12)}`;
 let partSeq = 0;
 const emit = (type, part) => {

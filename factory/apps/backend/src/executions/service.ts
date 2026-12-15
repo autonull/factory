@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { and, desc, eq, ne } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import { TERMINAL_EXEC_STATUSES } from '@factory/shared';
 import type { ExecTemplate, Execution } from '@factory/shared';
@@ -14,7 +14,8 @@ import { headSha } from '../git/ops';
 import { selector } from '../models/selector';
 import { buildPrompt } from '../prompts/build';
 import { kick } from '../runtime';
-import { insertIntervention } from '../orchestration/handlers/shared';
+import { blockTask, insertIntervention } from '../orchestration/handlers/shared';
+import { clearLaneSession, laneSessionOf, recordExecutionSession, resolveDispatch } from '../sessions/service';
 import { raceWithTimeout } from '../system/timer';
 import { createCliAdapter } from './adapter';
 import { endLog, openLogFile, writeLogChunk, type LogWriter } from './log';
@@ -184,9 +185,46 @@ export const executions = {
       return;
     }
 
+    // Resolve the session dispatch at start time (`.8` S2): the
+    // lane pointer may have moved since the turn was queued. `-s`
+    // silently creates an absent id (S0), so a Continue/Fork against
+    // a vanished session is guarded explicitly when the adapter can
+    // probe — classified `session_missing`, never a silent Fresh.
+    const resolved = resolveDispatch({
+      requested: task?.meta.dispatch,
+      session: laneSessionOf(project),
+      modelIdentifier: model.identifier,
+      allowModelChangeInSession: env.FACTORY_ALLOW_MODEL_CHANGE_IN_SESSION,
+    });
+    if (resolved.sessionId && adapter.capabilities?.sessionContinue && adapter.sessionExists) {
+      const exists = await adapter.sessionExists(project.repoPath, resolved.sessionId)
+        .catch(() => true);
+      if (!exists) {
+        const missingId = resolved.sessionId;
+        await executions.fail(
+          executionId,
+          `session_missing: session ${missingId} no longer exists in the tool store`,
+        );
+        clearLaneSession(project.id, { orphan: true });
+        const fresh = loadProject(project.id) ?? project;
+        if (task) {
+          await blockTask(fresh, task.id, 'session_missing', {
+            sessionId: missingId,
+            remedy: 'queue a Fresh turn (seeded from the plan file) after resolving this intervention',
+          }, fresh.state);
+        }
+        return;
+      }
+    }
+
     let prompt: string;
     try {
-      prompt = buildPrompt({ project, task: task ?? null, execution });
+      prompt = buildPrompt({
+        project,
+        task: task ?? null,
+        execution,
+        session: { dispatch: resolved.dispatch, sessionId: resolved.sessionId },
+      });
     } catch (error) {
       await executions.fail(executionId, `prompt: ${errorMessage(error)}`);
       return;
@@ -195,8 +233,22 @@ export const executions = {
     const controller = new AbortController();
     active.set(executionId, controller);
 
+    const previous = db.select({ id: t.executions.id }).from(t.executions)
+      .where(and(eq(t.executions.projectId, execution.projectId), ne(t.executions.id, executionId)))
+      .orderBy(desc(t.executions.startedAt))
+      .get();
     db.update(t.executions)
-      .set({ status: 'running', promptDigest: sha256(prompt), startedAt: new Date() })
+      .set({
+        status: 'running',
+        promptDigest: sha256(prompt),
+        startedAt: new Date(),
+        meta: {
+          ...execution.meta,
+          dispatch: resolved.dispatch,
+          ...(resolved.sessionId ? { requestedSessionId: resolved.sessionId } : {}),
+          ...(previous ? { continuesExecutionId: previous.id } : {}),
+        },
+      })
       .where(eq(t.executions.id, executionId))
       .run();
     eventLog.append({
@@ -219,6 +271,9 @@ export const executions = {
         prompt,
         model: model.identifier,
         agent: execution.agent,
+        session: resolved.dispatch === 'fresh' || !resolved.sessionId
+          ? undefined
+          : { id: resolved.sessionId, fork: resolved.dispatch === 'fork' },
         cwd: project.repoPath,
         env: project.config.env,
         timeoutMs: project.config.executionTimeoutMs,
@@ -257,6 +312,26 @@ export const executions = {
         usage: result.usage,
         contextTokens: result.contextTokens,
       });
+      // Stamp the lane thread + gauge (`.8` S2). Best-effort: the
+      // execution is already terminal; a failed stamp must not
+      // resurrect it — surface as a warn event instead.
+      try {
+        recordExecutionSession(execution.projectId, {
+          dispatch: resolved.dispatch,
+          sessionID: result.sessionID,
+          requestedSessionId: resolved.sessionId,
+          modelIdentifier: model.identifier,
+          contextTokens: result.contextTokens,
+        });
+      } catch (error) {
+        eventLog.append({
+          projectId: execution.projectId,
+          executionId,
+          type: 'session.record_failed',
+          level: 'warn',
+          payload: { error: errorMessage(error) },
+        });
+      }
     }).catch(async (error) => {
       await endLog(log.stream);
       await executions.fail(executionId, errorMessage(error));

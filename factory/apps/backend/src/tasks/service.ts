@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import { ulid } from 'ulid';
 import { z } from 'zod';
-import { ACTIVE_EXEC_STATUSES, ACTIVE_TASK_STATUSES, TASK_STATUSES, TERMINAL_TASK_STATUSES, type Task } from '@factory/shared';
+import { ACTIVE_EXEC_STATUSES, ACTIVE_TASK_STATUSES, DISPATCH_KINDS, TASK_STATUSES, TERMINAL_TASK_STATUSES, TURN_FLAVORS, type Task } from '@factory/shared';
 import { db } from '../db/client';
 import { loadProject, patchProject, patchTask, requireProject, requireTask, resetProjectToIdle, resetTaskForRetry } from '../db/queries';
 import * as t from '../db/schema';
@@ -13,6 +13,8 @@ const createTaskSchema = z.object({
   path: z.string().min(1),
   kind: z.enum(['todo', 'maintenance']).default('todo'),
   queuePosition: z.number().int().nonnegative().optional(),
+  dispatch: z.enum(DISPATCH_KINDS).optional(),
+  flavor: z.enum(TURN_FLAVORS).optional(),
 });
 
 const createTasksSchema = z.object({
@@ -33,6 +35,8 @@ const createPromptTaskSchema = z.object({
   requireCommit: z.boolean().default(true),
   repeat: z.number().int().min(1).max(20).default(1),
   front: z.boolean().default(false),
+  dispatch: z.enum(DISPATCH_KINDS).optional(),
+  flavor: z.enum(TURN_FLAVORS).optional(),
 });
 
 function assertNotRunning(task: Task) {
@@ -159,6 +163,14 @@ export function createTask(projectId: string, value: unknown) {
     kind: input.kind ?? 'todo',
     path: input.path,
     queuePosition: input.queuePosition ?? nextQueuePosition(projectId),
+    ...((input.dispatch || input.flavor)
+      ? {
+        meta: {
+          ...(input.dispatch ? { dispatch: input.dispatch } : {}),
+          ...(input.flavor ? { flavor: input.flavor } : {}),
+        },
+      }
+      : {}),
   });
   wakeAfterProjectChange(projectId);
   return task;
@@ -190,6 +202,8 @@ export function createPromptTask(projectId: string, value: unknown) {
           promptPreview,
           requireCommit: input.requireCommit,
           ...(input.agent ? { agent: input.agent } : {}),
+          ...(input.dispatch ? { dispatch: input.dispatch } : {}),
+          ...(input.flavor ? { flavor: input.flavor } : {}),
         },
       }));
     }

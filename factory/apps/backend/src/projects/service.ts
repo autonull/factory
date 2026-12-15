@@ -14,6 +14,7 @@ import {
   canonicalPath, currentBranch, expandHome, headInfo, recentCommits, statusPorcelain,
 } from '../git/ops';
 import { seedPromptJobs } from '../maintenance/service';
+import { clearLaneSession, sessionAfterRepoMove } from '../sessions/service';
 import { parse } from '../validation';
 import { inspectProject } from './inspect';
 
@@ -134,7 +135,19 @@ export function registerProject(value: unknown) {
     description: input.description ?? existing.description,
     ...inspectedFields(inspected),
     config: input.config ? config : existing.config,
-    meta: { ...existing.meta, detected },
+    // A repo-path move orphans the lane session (§2.8.3): sessions
+    // live in the old repo's tool store, so the pointer clears and
+    // the id is surfaced for adoption instead of silently continuing
+    // a different repo's thread. Same-canonical-path re-registration
+    // (symlink normalization) is not a move.
+    meta: {
+      ...existing.meta,
+      detected,
+      session: sessionAfterRepoMove(
+        existing.meta.session,
+        canonicalPath(existing.repoPath) !== repoPath,
+      ),
+    },
   });
   return requireProject(existing.id);
 }
@@ -175,6 +188,7 @@ export function updateProject(id: string, value: unknown) {
 export function deleteProject(id: string) {
   const project = requireProject(id);
   if (findActiveExecution(id)) throw new AppError(409, 'project has an active execution', 'execution_active');
+  clearLaneSession(id);
   db.delete(t.projects).where(eq(t.projects.id, id)).run();
   // Tombstone: portfolio auto-sync must not resurrect an unregistered repo.
   const tombstones = unregisteredRepoPaths();
