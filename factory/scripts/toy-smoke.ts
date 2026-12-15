@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   connectWsClient, createChecks, ensureDashboardBuilt, factoryRoot as root, freePort,
-  gitIn, makeRepo, spawnFactoryServer, toyBinPath, waitForServer,
+  gitIn, makeRepo, scratchServerEnv, spawnFactoryServer, toyBinPath, waitForPoll, waitForServer,
 } from './harness';
 
 const keep = process.env.TOY_KEEP === '1';
@@ -19,19 +19,10 @@ const git = (args: string[]) => gitIn(repo, args);
 const port = await freePort();
 const realModel = process.env.TOY_MODEL;
 ensureDashboardBuilt(root);
-const env = {
-  ...process.env,
-  DB_PATH: join(scratch, 'factory.db'),
-  BACKUP_DIR: join(scratch, 'backups'),
-  PORT: String(port),
-  HOST: '127.0.0.1',
-  // Never inherit the operator's token: the toy client connects bare.
-  FACTORY_TOKEN: '',
-  START_PAUSED: 'true',
-  DISABLE_PORTFOLIO_SYNC: 'true',
+const env = scratchServerEnv(scratch, port, {
   OPENCODE_BIN: realModel ? (process.env.TOY_OPENCODE_BIN ?? 'opencode') : toyBin,
   FACTORY_MODELS: realModel ?? 'toy/toy-model',
-};
+});
 const server = spawnFactoryServer(env, { detached: true });
 
 const { checks, check } = createChecks();
@@ -73,29 +64,32 @@ try {
   await call('system.resume');
   await call('project.start', { id: project.id });
 
-  const end = Date.now() + Number(process.env.TOY_TIMEOUT_MS ?? '90000');
+  const timeoutMs = Number(process.env.TOY_TIMEOUT_MS ?? '90000');
   interface SnapshotLike {
     projects: Array<{ id: string; state: string }>;
     tasksByProject: Record<string, Array<{ id: string; status: string; kind: string }>>;
     executions: Array<{ id: string; status: string; taskId?: string | null; error?: string | null; agent?: string | null }>;
   }
-  let snapshot: SnapshotLike | null = null;
-  while (Date.now() < end) {
+  let snapshot: SnapshotLike;
+  try {
+    snapshot = await waitForPoll('toy tasks to complete', async () => {
+      const current = await call('snapshot.get') as SnapshotLike;
+      const tasks = current.tasksByProject[project.id] ?? [];
+      if (polls++ % 10 === 0) {
+        console.log('poll:', JSON.stringify({
+          state: current.projects.find((p) => p.id === project.id)?.state,
+          tasks: tasks.map((t) => `${t.kind}:${t.status}`),
+          executions: (current.executions ?? []).map((e) => `${e.status}:${e.error ?? ''}`),
+          interventions: (current as { interventions?: Array<{ reason: string }> }).interventions
+            ?.map((item) => item.reason),
+        }));
+      }
+      const done = tasks.length >= 2 && tasks.every((task) => task.status === 'completed');
+      const finished = current.projects.find((p) => p.id === project.id)?.state === 'finished';
+      return done && finished ? current : null;
+    }, { timeoutMs, intervalMs: 500 });
+  } catch { /* timeout: fetch once more so the checks report what finished */ 
     snapshot = await call('snapshot.get') as SnapshotLike;
-    const tasks = snapshot?.tasksByProject[project.id] ?? [];
-    if (polls++ % 10 === 0) {
-      console.log('poll:', JSON.stringify({
-        state: snapshot?.projects.find((p) => p.id === project.id)?.state,
-        tasks: tasks.map((t) => `${t.kind}:${t.status}`),
-        executions: (snapshot?.executions ?? []).map((e) => `${e.status}:${e.error ?? ''}`),
-        interventions: (snapshot as { interventions?: Array<{ reason: string }> }).interventions
-          ?.map((item) => item.reason),
-      }));
-    }
-    const done = tasks.length >= 2 && tasks.every((task) => task.status === 'completed');
-    const finished = snapshot?.projects.find((p) => p.id === project.id)?.state === 'finished';
-    if (done && finished) break;
-    await new Promise((resolvePromise) => setTimeout(resolvePromise, 500));
   }
   const tasks = snapshot?.tasksByProject[project.id] ?? [];
   check('TODO task completed', tasks.some((t) => t.kind === 'todo' && t.status === 'completed'));
@@ -138,16 +132,16 @@ try {
     await call('system.resume');
     await call('project.start', { id: project.id });
 
-    const quickDeadline = Date.now() + Number(process.env.TOY_TIMEOUT_MS ?? '90000');
     let quickTask: { status: string } | undefined;
     let quickExecutionId: string | undefined;
-    while (Date.now() < quickDeadline) {
-      const current = await call('snapshot.get') as SnapshotLike;
-      quickTask = (current.tasksByProject[project.id] ?? []).find((task) => task.id === created[0]?.id);
-      quickExecutionId = current.executions.find((e) => e.taskId === created[0]?.id)?.id;
-      if (quickTask?.status === 'completed') break;
-      await new Promise((resolvePromise) => setTimeout(resolvePromise, 500));
-    }
+    try {
+      await waitForPoll('quick prompt to complete', async () => {
+        const current = await call('snapshot.get') as SnapshotLike;
+        quickTask = (current.tasksByProject[project.id] ?? []).find((task) => task.id === created[0]?.id);
+        quickExecutionId = current.executions.find((e) => e.taskId === created[0]?.id)?.id;
+        return quickTask?.status === 'completed' ? quickTask : null;
+      }, { timeoutMs, intervalMs: 500 });
+    } catch { /* timeout: the check below reports the status */ }
     check('quick prompt task completed', quickTask?.status === 'completed', quickTask?.status);
     let output = '';
     if (quickExecutionId) {

@@ -18,7 +18,7 @@ export type AnyRec = Record<string, any>;
 
 export const sleep = (ms: number) => new Promise((resolvePromise) => setTimeout(resolvePromise, ms));
 
-export interface Check { name: string; ok: boolean; detail?: string }
+interface Check { name: string; ok: boolean; detail?: string }
 
 export function createChecks() {
   const checks: Check[] = [];
@@ -45,13 +45,47 @@ export function makeRepo(
   gitIn(repo, ['config', 'user.email', identity.email]);
   gitIn(repo, ['config', 'user.name', identity.user]);
   for (const [file, content] of Object.entries(files)) {
-    writeFileSync(join(repo, file), content);
+    const path = join(repo, file);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, content);
   }
   gitIn(repo, ['add', '-A']);
   gitIn(repo, ['commit', '--quiet', '-m', identity.message]);
   return repo;
 }
 
+/** Poll `read` until it returns a truthy value or the deadline passes. */
+export async function waitForPoll<T>(
+  label: string,
+  read: () => Promise<T | null | undefined | false>,
+  opts?: { timeoutMs?: number; intervalMs?: number },
+): Promise<T> {
+  const deadline = Date.now() + (opts?.timeoutMs ?? 120_000);
+  while (Date.now() < deadline) {
+    const value = await read();
+    if (value) return value;
+    await sleep(opts?.intervalMs ?? 400);
+  }
+  throw new Error(`timed out waiting for ${label}`);
+}
+/** Env for a scratch factory server (bare client: never inherit the operator token). */
+export function scratchServerEnv(
+  scratch: string,
+  port: number,
+  extra: Record<string, string | undefined> = {},
+): Record<string, string | undefined> {
+  return {
+    ...process.env,
+    DB_PATH: join(scratch, 'factory.db'),
+    BACKUP_DIR: join(scratch, 'backups'),
+    PORT: String(port),
+    HOST: '127.0.0.1',
+    FACTORY_TOKEN: '',
+    START_PAUSED: 'true',
+    DISABLE_PORTFOLIO_SYNC: 'true',
+    ...extra,
+  };
+}
 export async function freePort(): Promise<number> {
   return new Promise((ready, reject) => {
     const server = createServer();

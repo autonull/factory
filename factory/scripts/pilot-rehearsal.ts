@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   connectWsClient, createChecks, ensureDashboardBuilt, factoryRoot as root, freePort,
-  gitIn, makeRepo as scratchRepo, pidAlive as alive, sleep, spawnFactoryServer, toyBinPath, waitForServer,
+  gitIn, makeRepo as scratchRepo, pidAlive as alive, scratchServerEnv, sleep, spawnFactoryServer, toyBinPath, waitForPoll, waitForServer,
   type AnyRec, type ServerHandle, type WsClient,
 } from './harness';
 
@@ -33,19 +33,11 @@ function commitsSince(repo: string): string[] {
 }
 const port = await freePort();
 ensureDashboardBuilt(root);
-const serverEnv = {
-  ...process.env,
-  DB_PATH: join(scratch, 'factory.db'),
-  BACKUP_DIR: join(scratch, 'backups'),
-  PORT: String(port),
-  HOST: '127.0.0.1',
-  FACTORY_TOKEN: '',
-  START_PAUSED: 'true',
-  DISABLE_PORTFOLIO_SYNC: 'true',
+const serverEnv = scratchServerEnv(scratch, port, {
   OPENCODE_BIN: toyBin,
   FACTORY_MODEL_CONCURRENCY: '5',
   FACTORY_MODELS: 'pilotfail/fail503,pilot/toy,pilot/slow,pilot/nocommit',
-};
+});
 
 let server: ServerHandle | null = null;
 async function startServer(): Promise<void> {
@@ -64,16 +56,16 @@ async function waitFor<T>(
   client: WsClient,
   timeoutMs = 120_000,
 ): Promise<T> {
-  const deadline = Date.now() + timeoutMs;
   let last: AnyRec = {};
-  while (Date.now() < deadline) {
-    last = await client.call('snapshot.get');
-    const value = read(last);
-    if (value) return value;
-    await sleep(400);
+  try {
+    return await waitForPoll(label, async () => {
+      last = await client.call('snapshot.get');
+      return read(last);
+    }, { timeoutMs, intervalMs: 400 });
+  } catch {
+    throw new Error(`timed out waiting for ${label}; last snapshot ${
+      JSON.stringify(last).slice(0, 600)}`);
   }
-  throw new Error(`timed out waiting for ${label}; last snapshot ${
-    JSON.stringify(last).slice(0, 600)}`);
 }
 
 const projectOf = (snap: AnyRec, id: string) => snap.projects.find((p: AnyRec) => p.id === id);

@@ -9,7 +9,7 @@ import {
   type EgressEntry,
 } from '../apps/backend/src/system/egress';
 
-export interface EgressProxyOptions {
+interface EgressProxyOptions {
   entries: readonly EgressEntry[];
   host?: string;
   port?: number;

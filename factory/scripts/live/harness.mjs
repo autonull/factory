@@ -16,8 +16,8 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import WebSocket from 'ws';
 
-export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-export const CHROMIUM = process.env.FACTORY_LIVE_CHROMIUM ?? '/usr/bin/chromium';
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const CHROMIUM = process.env.FACTORY_LIVE_CHROMIUM ?? '/usr/bin/chromium';
 
 // Standard project config for toy rigs: no verification/review gates, the
 // agent commits itself, a few continuations.
@@ -28,7 +28,7 @@ export const TOY_CFG = {
   maxContinuations: 3,
 };
 
-export function makeChecker() {
+function makeChecker() {
   const results = [];
   const check = (name, ok, detail = '') => {
     results.push({ name, ok, detail });
@@ -42,7 +42,7 @@ export function makeChecker() {
   return { check, results, finish };
 }
 
-export function mkScratch(prefix) {
+function mkScratch(prefix) {
   return mkdtempSync(join(tmpdir(), prefix));
 }
 
@@ -67,14 +67,14 @@ export function makeRepo(scratch, name, { dirtyCount = 0, email = 'live@factory.
 
 // Scripted opencode stand-ins. `hang` never emits and never exits (silent
 // running lane / slot-wait states); `toy` is the repo's own toy agent.
-export function hangBin(scratch) {
+function hangBin(scratch) {
   const path = join(scratch, 'hang-opencode.mjs');
   writeFileSync(path, '#!/usr/bin/env node\nsetTimeout(() => {}, 120_000);\n');
   chmodSync(path, 0o755);
   return path;
 }
 
-export function toyBin(scratch) {
+function toyBin(scratch) {
   const path = join(scratch, 'toy-opencode.mjs');
   copyFileSync(join(ROOT, 'scripts/toy-opencode.mjs'), path);
   chmodSync(path, 0o755);
@@ -91,7 +91,7 @@ function freePort() {
 
 // Boot a disposable server and connect a WS method caller to it.
 // Returns { port, call, snapshot, poll, stop, close, logTail }.
-export async function bootServer({ scratch, bin, models = 'toy/toy-model', startPaused = true, extraEnv = {} }) {
+async function bootServer({ scratch, bin, models = 'toy/toy-model', startPaused = true, extraEnv = {} }) {
   const port = await freePort();
   const env = {
     ...process.env,
