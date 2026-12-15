@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { StringDecoder } from 'node:string_decoder';
 import { env } from '../config';
 import { ensureGitShim } from '../git/shim';
 import { clampTimeoutMs, escalateKill } from '../system/process';
@@ -78,8 +79,20 @@ export function createCliAdapter(bin = env.OPENCODE_BIN): IOpenCodeAdapter {
 
         let killed = false;
         let killTimer: NodeJS.Timeout | undefined;
+        let hardTimer: NodeJS.Timeout | undefined;
         const escalate = () => {
           killTimer = escalateKill(child);
+          // A daemonized grandchild (setsid) can inherit the stdout
+          // pipe and keep `close` from ever firing after SIGKILL —
+          // the suite runner hard-finishes the same way. Destroy
+          // stdio and settle so the slot can never leak forever.
+          hardTimer = setTimeout(() => {
+            child.stdout?.destroy();
+            child.stderr?.destroy();
+            if (options.signal.aborted) finish('stopped', null, 'stopped');
+            else finish('timeout', null, 'timeout');
+          }, 6_500);
+          hardTimer.unref();
         };
         const timer = setTimeout(() => {
           killed = true;
@@ -91,13 +104,26 @@ export function createCliAdapter(bin = env.OPENCODE_BIN): IOpenCodeAdapter {
         };
         options.signal.addEventListener('abort', abort, { once: true });
 
+        // Decode through StringDecoder: a multibyte sequence split
+        // across pipe chunks must not become permanent mojibake in
+        // the log file / stream (per-chunk toString() replaces each
+        // partial sequence with U+FFFD).
+        const stdoutDecoder = new StringDecoder('utf8');
+        const stderrDecoder = new StringDecoder('utf8');
+        const emitDecoded = (kind: 'stdout' | 'stderr', text: string) => {
+          if (text) options.onEvent({ kind, data: text, ts: Date.now() });
+        };
+        const flushDecoders = () => {
+          emitDecoded('stdout', stdoutDecoder.end());
+          emitDecoded('stderr', stderrDecoder.end());
+        };
         child.stdout?.on('data', (buffer: Buffer) => {
-          options.onEvent({ kind: 'stdout', data: buffer.toString(), ts: Date.now() });
+          emitDecoded('stdout', stdoutDecoder.write(buffer));
         });
         child.stderr?.on('data', (buffer: Buffer) => {
-          const text = buffer.toString();
+          const text = stderrDecoder.write(buffer);
           stderrTail = `${stderrTail}${text}`.slice(-4_000);
-          options.onEvent({ kind: 'stderr', data: text, ts: Date.now() });
+          emitDecoded('stderr', text);
         });
 
         const finish = (
@@ -110,6 +136,7 @@ export function createCliAdapter(bin = env.OPENCODE_BIN): IOpenCodeAdapter {
           settled = true;
           clearTimeout(timer);
           if (killTimer) clearTimeout(killTimer);
+          if (hardTimer) clearTimeout(hardTimer);
           options.signal.removeEventListener('abort', abort);
           // The prompt exceeded the OS single-argument limit (E2BIG):
           // respawn once with the prompt on stdin instead of failing.
@@ -122,10 +149,12 @@ export function createCliAdapter(bin = env.OPENCODE_BIN): IOpenCodeAdapter {
           resolve({ status, exitCode, durationMs: Date.now() - startedAt, error });
         };
 
-        child.on('error', (error) => finish(
-          'failed', null, error.message, (error as NodeJS.ErrnoException).code,
-        ));
+        child.on('error', (error) => {
+          flushDecoders();
+          finish('failed', null, error.message, (error as NodeJS.ErrnoException).code);
+        });
         child.on('close', (code) => {
+          flushDecoders();
           if (options.signal.aborted) return finish('stopped', code, 'stopped');
           if (killed) return finish('timeout', code, 'timeout');
           if (code === 0) return finish('completed', code, undefined);

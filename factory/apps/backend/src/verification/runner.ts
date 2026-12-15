@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import type { Suite, VerificationStatus, VerificationSummary } from '@factory/shared';
 import { childEnv } from '../executions/adapter';
-import { clampTimeoutMs, killProcessGroup } from '../system/process';
+import { clampTimeoutMs, escalateKill } from '../system/process';
 
 const OUTPUT_LIMIT = 200_000;
 const CONCURRENCY = 2;
@@ -45,12 +45,14 @@ function runSuite(
     let aborted = false;
     let spawnError: string | undefined;
     let hardTimer: NodeJS.Timeout | undefined;
+    let killTimer: NodeJS.Timeout | undefined;
 
     const finish = (exitCode: number | null) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       if (hardTimer) clearTimeout(hardTimer);
+      if (killTimer) clearTimeout(killTimer);
       signal?.removeEventListener('abort', onAbort);
       const durationMs = Date.now() - startedAt;
       const parsed = counts(output);
@@ -104,7 +106,6 @@ function runSuite(
       detached: process.platform !== 'win32',
     });
 
-    const killGroup = (sig: NodeJS.Signals) => killProcessGroup(child, sig);
     // A daemonized grandchild (setsid) can inherit the stdout pipe and
     // keep `close` from ever firing after the suite itself is dead.
     // Hard-finish shortly after SIGKILL so the lane can never wedge in
@@ -121,9 +122,8 @@ function runSuite(
       hardTimer.unref();
     };
     const terminate = () => {
-      killGroup('SIGTERM');
+      killTimer = escalateKill(child);
       armHardFinish();
-      setTimeout(() => { killGroup('SIGKILL'); }, 5_000).unref();
     };
     const onAbort = () => {
       aborted = true;
