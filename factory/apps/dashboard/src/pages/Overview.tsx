@@ -155,17 +155,60 @@ function Backups() {
   );
 }
 
+function Preflight() {
+  const [tick, setTick] = useState(0);
+  const preflight = useRequest<{
+    ok: boolean;
+    at: string;
+    checks: Array<{ name: string; ok: boolean; critical: boolean; detail: string }>;
+  }>('system.preflight', tick > 0 ? { run: true, tick } : {});
+  return (
+    <section className="panel">
+      <div className="spread">
+        <h2>Preflight</h2>
+        <div className="row">
+          {preflight.data ? (
+            <>
+              <Badge value={preflight.data.ok ? 'passed' : 'blocked'} />
+              <span className="muted small">{formatTime(preflight.data.at)}</span>
+            </>
+          ) : null}
+          <button
+            type="button"
+            disabled={preflight.loading}
+            onClick={() => setTick((value) => value + 1)}
+          >
+            {preflight.loading ? 'Checking…' : 'Re-run'}
+          </button>
+        </div>
+      </div>
+      {preflight.error ? (
+        <ErrorNote when={preflight.error}>Preflight failed to load: {preflight.error}</ErrorNote>
+      ) : preflight.data ? (
+        <table>
+          <thead><tr><th>Check</th><th>Result</th><th>Detail</th></tr></thead>
+          <tbody>
+            {preflight.data.checks.map((check) => (
+              <tr key={check.name}>
+                <td>{check.name}</td>
+                <td><Badge value={check.ok ? 'passed' : check.critical ? 'failed' : 'warn'} /></td>
+                <td className="small muted">{check.detail}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <div className="empty">{preflight.loading ? 'Checking…' : 'No preflight result yet — click Re-run.'}</div>
+      )}
+    </section>
+  );
+}
+
 export function Overview({ snapshot }: { snapshot: Snapshot }) {
   const now = useNow();
   const register = useAction();
   const resume = useAction();
   const [repoPath, setRepoPath] = useState('');
-  const [preflightTick, setPreflightTick] = useState(0);
-  const preflight = useRequest<{
-    ok: boolean;
-    at: string;
-    checks: Array<{ name: string; ok: boolean; critical: boolean; detail: string }>;
-  }>('system.preflight', preflightTick > 0 ? { run: true, tick: preflightTick } : {});
   return (
     <div className="stack">
       <header className="page-head">
@@ -263,44 +306,7 @@ export function Overview({ snapshot }: { snapshot: Snapshot }) {
         </p>
       </details>
       <Interventions items={snapshot.interventions} />
-      <section className="panel">
-        <div className="spread">
-          <h2>Preflight</h2>
-          <div className="row">
-            {preflight.data ? (
-              <>
-                <Badge value={preflight.data.ok ? 'passed' : 'blocked'} />
-                <span className="muted small">{formatTime(preflight.data.at)}</span>
-              </>
-            ) : null}
-            <button
-              type="button"
-              disabled={preflight.loading}
-              onClick={() => setPreflightTick((value) => value + 1)}
-            >
-              {preflight.loading ? 'Checking…' : 'Re-run'}
-            </button>
-          </div>
-        </div>
-        {preflight.error ? (
-          <ErrorNote when={preflight.error}>Preflight failed to load: {preflight.error}</ErrorNote>
-        ) : preflight.data ? (
-          <table>
-            <thead><tr><th>Check</th><th>Result</th><th>Detail</th></tr></thead>
-            <tbody>
-              {preflight.data.checks.map((check) => (
-                <tr key={check.name}>
-                  <td>{check.name}</td>
-                  <td><Badge value={check.ok ? 'passed' : check.critical ? 'failed' : 'warn'} /></td>
-                  <td className="small muted">{check.detail}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : (
-          <div className="empty">{preflight.loading ? 'Checking…' : 'No preflight result yet — click Re-run.'}</div>
-        )}
-      </section>
+      <Preflight />
       <Backups />
     </div>
   );

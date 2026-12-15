@@ -15,14 +15,6 @@ export function ProvidersPanel({
   const [probeNotice, setProbeNotice] = useState('');
   const [savedNotice, setSavedNotice] = useState('');
   const armed = useArmed();
-  const addAction = useAction();
-  const [form, setForm] = useState({
-    name: '',
-    connection: 'default',
-    type: 'api' as Provider['type'],
-    maxConcurrency: 1,
-  });
-  const updateForm = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
   const update = (id: string, value: Record<string, unknown>) => {
     setSavedNotice('');
     void action.run(() => call('provider.update', { id, ...value }))
@@ -121,6 +113,22 @@ export function ProvidersPanel({
           </tbody>
         </table>
       )}
+      <AddProviderForm />
+    </section>
+  );
+}
+
+function AddProviderForm() {
+  const addAction = useAction();
+  const [form, setForm] = useState({
+    name: '',
+    connection: 'default',
+    type: 'api' as Provider['type'],
+    maxConcurrency: 1,
+  });
+  const updateForm = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
+  return (
+    <>
       <form
         className="form"
         onSubmit={(event) => {
@@ -175,6 +183,6 @@ export function ProvidersPanel({
         </button>
       </form>
       <ErrorNote when={addAction.error}>{addAction.error}</ErrorNote>
-    </section>
+    </>
   );
 }
