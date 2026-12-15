@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ulid } from 'ulid';
-import type { ExecStatus, ExecTemplate, Suite } from '@factory/shared';
+import type { ExecStatus, Suite } from '@factory/shared';
 import type {
   AdapterRunOptions, AdapterRunResult, IOpenCodeAdapter,
 } from '../apps/backend/src/executions/adapter';
@@ -16,6 +16,11 @@ export function testDbPath() {
 }
 
 export const sleep = (ms: number) => new Promise((resolvePromise) => setTimeout(resolvePromise, ms));
+
+// Migrations run once per process (per test file/DB): production boots
+// once, and re-running the migrator on every loadModules() (69 call
+// sites) was pure overhead. recover() still runs per load.
+let migrated = false;
 
 export async function loadModules() {
   const { db } = await import('../apps/backend/src/db/client');
@@ -30,7 +35,10 @@ export async function loadModules() {
   const { selector } = await import('../apps/backend/src/models/selector');
   const { buildServer } = await import('../apps/backend/src/main');
 
-  runMigrations();
+  if (!migrated) {
+    runMigrations();
+    migrated = true;
+  }
   recover();
 
   return {
@@ -40,13 +48,26 @@ export async function loadModules() {
 }
 
 export function enqueue(
-  harness: Awaited<ReturnType<typeof loadModules>>,
+  harness: Harness,
   projectId: string,
   paths: string[],
 ) {
   for (const path of paths) {
     harness.methods.callMethod('task.create', { projectId, path });
   }
+}
+
+/** Fresh project row by id (the loader capacity/concurrency tests copy). */
+export function projectById(harness: Harness, id: string) {
+  return harness.db.select().from(harness.schema.projects)
+    .where(eq(harness.schema.projects.id, id)).get()!;
+}
+
+/** A project's starting/running executions. */
+export function activeExecutionsOf(harness: Harness, projectId: string) {
+  return harness.db.select().from(harness.schema.executions)
+    .where(eq(harness.schema.executions.projectId, projectId)).all()
+    .filter((execution) => ACTIVE_EXEC_STATUSES.includes(execution.status));
 }
 
 export function createRepo(
@@ -73,7 +94,7 @@ export function createRepo(
 /** Register a fresh scratch repo with the given files (and optional
  * project config) — the inline-createRepo registration most tests do. */
 export function registerRepo(
-  harness: Awaited<ReturnType<typeof loadModules>>,
+  harness: Harness,
   files: Record<string, string>,
   config?: Record<string, unknown>,
 ) {
@@ -195,7 +216,7 @@ export async function stepProject(
  * `target` (the driver several suites used to copy verbatim). Executes
  * and reviews hard-wait for their run to settle, as before. */
 export async function driveToState(
-  harness: Awaited<ReturnType<typeof loadModules>>,
+  harness: Harness,
   projectId: string,
   target: string,
   opts?: {
@@ -223,14 +244,14 @@ export async function driveToState(
   }
   throw new Error('driver did not reach target');
 }
-/** Adapter that fails its first run, then completes like `completionAdapter`. */
-export function failFirstAdapter(error = '503 service unavailable') {
+/** Adapter that fails its first run (503), then completes like `completionAdapter`. */
+export function failFirstAdapter() {
   const complete = completionAdapter();
   let calls = 0;
   const adapter: IOpenCodeAdapter = {
     async run(options: AdapterRunOptions): Promise<AdapterRunResult> {
       calls += 1;
-      if (calls === 1) return { status: 'failed', exitCode: 1, durationMs: 1, error };
+      if (calls === 1) return { status: 'failed', exitCode: 1, durationMs: 1, error: '503 service unavailable' };
       return complete.run(options);
     },
   };
@@ -279,7 +300,6 @@ export function gatedAdapter(
       pending.clear();
       for (const run of runs) await run();
     },
-    pending: () => pending.size,
   };
 }
 /** Insert an execution row directly (the fixture recovery tests plant). */
@@ -293,7 +313,6 @@ export function insertExecution(
     taskId?: string | null;
     status?: ExecStatus;
     pid?: number | null;
-    template?: ExecTemplate;
   },
 ) {
   harness.db.insert(harness.schema.executions).values({
@@ -302,7 +321,7 @@ export function insertExecution(
     modelId: values.modelId,
     providerId: values.providerId,
     taskId: values.taskId ?? null,
-    template: values.template ?? 'continue',
+    template: 'continue',
     status: values.status ?? 'running',
     pid: values.pid ?? null,
   }).run();

@@ -1,12 +1,18 @@
 import { existsSync, mkdtempSync, readFileSync, statSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { loadModules, testDbPath, waitFor } from './harness';
 
 const logDir = mkdtempSync(join(tmpdir(), 'factory-log-'));
 const logFile = join(logDir, 'factory.log');
 process.env.DB_PATH = testDbPath();
+
+// Failure-path teardown (egress.test.ts pattern): don't leak the app.
+const closers: Array<() => Promise<void>> = [];
+afterEach(async () => {
+  while (closers.length > 0) await closers.pop()!();
+});
 process.env.FACTORY_LOG_FILE = logFile;
 
 describe('FACTORY_LOG_FILE', () => {
@@ -17,6 +23,7 @@ describe('FACTORY_LOG_FILE', () => {
 
     const harness = await loadModules();
     const app = await harness.buildServer();
+    closers.push(() => app.close());
     await app.ready();
     expect(existsSync(`${logFile}.1`)).toBe(true);
 
@@ -27,6 +34,5 @@ describe('FACTORY_LOG_FILE', () => {
     });
     expect(text).toContain('incoming request');
     expect(statSync(logFile).size).toBeLessThan(51 * 1024 * 1024);
-    await app.close();
   }, 15_000);
 });

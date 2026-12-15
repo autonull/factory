@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import {
-  createRepo, enqueue, gatedAdapter, loadModules, sleep, stepProject, testDbPath,
+  activeExecutionsOf, createRepo, enqueue, gatedAdapter, loadModules, projectById, sleep, stepProject, testDbPath,
 } from './harness';
 
 process.env.DB_PATH = testDbPath();
@@ -26,10 +26,8 @@ describe('per-project parallelism', () => {
     enqueue(harness, projectA.id, ['TODO.md', 'TODO-b.md']);
     enqueue(harness, projectB.id, ['TODO.md']);
 
-    const load = (id: string) => db.select().from(t.projects).where(eq(t.projects.id, id)).get()!;
-    const activeOf = (id: string) => db.select().from(t.executions)
-      .where(eq(t.executions.projectId, id)).all()
-      .filter((execution) => ['starting', 'running'].includes(execution.status));
+    const load = (id: string) => projectById(harness, id);
+    const activeOf = (id: string) => activeExecutionsOf(harness, id);
     async function driveUntilRunning(id: string) {
       for (let i = 0; i < 40 && activeOf(id).length === 0; i += 1) {
         await stepProject(harness, id, { executionWaitMs: 300 });

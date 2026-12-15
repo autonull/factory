@@ -1,12 +1,11 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import {
-  completionAdapter, createRepo, driveToState, enqueue, gatedAdapter, loadModules, sleep, stepProject, testDbPath,
+  activeExecutionsOf, completionAdapter, createRepo, driveToState, enqueue, gatedAdapter, loadModules, projectById, sleep, stepProject, testDbPath,
+  type Harness,
 } from './harness';
 
 process.env.DB_PATH = testDbPath();
-
-type Harness = Awaited<ReturnType<typeof loadModules>>;
 
 function resetCatalog(harness: Harness, health: 'healthy' | 'down') {
   const { db, schema: t } = harness;
@@ -30,13 +29,11 @@ describe('provider-slot capacity wait', () => {
     enqueue(harness, projectA.id, ['TODO.md']);
     enqueue(harness, projectB.id, ['TODO.md']);
 
-    const load = (id: string) => db.select().from(t.projects).where(eq(t.projects.id, id)).get()!;
+    const load = (id: string) => projectById(harness, id);
     const taskOf = (projectId: string) => db.select().from(t.tasks)
       .where(eq(t.tasks.projectId, projectId)).all()
       .find((task) => task.path === 'TODO.md')!;
-    const activeOf = (id: string) => db.select().from(t.executions)
-      .where(eq(t.executions.projectId, id)).all()
-      .filter((execution) => ['starting', 'running'].includes(execution.status));
+    const activeOf = (id: string) => activeExecutionsOf(harness, id);
     async function driveUntil(id: string, done: () => boolean, maxSteps = 400) {
       for (let i = 0; i < maxSteps; i += 1) {
         if (done()) return;
@@ -93,7 +90,7 @@ describe('provider-slot capacity wait', () => {
     const project = harness.projects.registerProject({ repoPath: repo });
     enqueue(harness, project.id, ['TODO.md']);
 
-    const load = (id: string) => db.select().from(t.projects).where(eq(t.projects.id, id)).get()!;
+    const load = (id: string) => projectById(harness, id);
     await driveToState(harness, project.id, 'blocked', { maxSteps: 40 });
     expect(harness.selector.hasCapacityWait()).toBe(false);
     expect(load(project.id).state).toBe('blocked');

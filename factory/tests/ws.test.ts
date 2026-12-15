@@ -1,8 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { WsServerMessage } from '@factory/shared';
 import { createRepo, loadModules, testDbPath, waitFor, type Harness } from './harness';
 
 process.env.DB_PATH = testDbPath();
+
+// Teardown on the failure path too (egress.test.ts pattern): a failed
+// expect must not leak the Fastify app into the next test in the file.
+const closers: Array<() => Promise<void> | void> = [];
+afterEach(async () => {
+  while (closers.length > 0) await closers.pop()?.();
+});
 
 type Hello = Extract<WsServerMessage, { kind: 'hello' }>;
 type Response = Extract<WsServerMessage, { kind: 'response' }>;
@@ -40,9 +47,11 @@ describe('websocket control plane', () => {
   it('serves a snapshot, registers a project, and returns a fresh snapshot', async () => {
     const harness = await loadModules();
     const app = await harness.buildServer();
+    closers.push(() => app.close());
     await app.ready();
 
     const ws = await connectWs(app);
+    closers.push(() => ws.close());
     const hello = await ws.hello();
     expect(hello.protocol).toBe(2);
     expect(hello.snapshot.projects).toEqual([]);
@@ -57,7 +66,6 @@ describe('websocket control plane', () => {
     expect(snapshot.projects).toHaveLength(1);
 
     ws.close();
-    await app.close();
   }, 15_000);
 
   it('emits system.paused/system.resumed events so other dashboards refresh', async () => {
@@ -80,15 +88,16 @@ describe('websocket control plane', () => {
   it('survives a malformed hello instead of crashing the server', async () => {
     const harness = await loadModules();
     const app = await harness.buildServer();
+    closers.push(() => app.close());
     await app.ready();
 
     const ws = await connectWs(app);
+    closers.push(() => ws.close());
     const hello = await ws.hello('bogus');
     expect(hello.protocol).toBe(2);
     const after = await ws.request('after', 'snapshot.get');
     expect(after.ok).toBe(true);
     ws.close();
-    await app.close();
   }, 15_000);
 
   it('emits snapshot.changed for silent mutations, without duplicating evented ones', async () => {

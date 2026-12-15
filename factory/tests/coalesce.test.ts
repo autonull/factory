@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { loadModules, testDbPath } from './harness';
+import { loadModules, testDbPath, type Harness } from './harness';
 
 process.env.DB_PATH = testDbPath();
 
 /** Queue+flush chunks for one execution; return its single stored chunk. */
 async function flushedChunk(
-  harness: Awaited<ReturnType<typeof loadModules>>,
+  harness: Harness,
   execId: string,
   ...chunks: string[]
 ) {

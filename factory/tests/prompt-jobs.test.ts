@@ -2,16 +2,16 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { createRepo, loadModules, testDbPath, registerRepo } from './harness';
+import { createRepo, loadModules, testDbPath, registerRepo, type Harness } from './harness';
 
 process.env.DB_PATH = testDbPath();
 
 type SeedResult = { created: number; updated: number; skipped: number };
-function seedJobs(harness: Awaited<ReturnType<typeof loadModules>>, projectId: string): SeedResult {
+function seedJobs(harness: Harness, projectId: string): SeedResult {
   return harness.methods.callMethod('promptJob.seed', { id: projectId }) as SeedResult;
 }
 function listJobs<T = { id: string; name: string }>(
-  harness: Awaited<ReturnType<typeof loadModules>>,
+  harness: Harness,
   projectId: string,
 ): T[] {
   return harness.methods.callMethod('promptJob.list', { projectId }) as T[];

@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { detectCompletion } from '../apps/backend/src/orchestration/completion';
 import { classifyError, displayNameOf, providerNameOf } from '../apps/backend/src/models/classify';
@@ -241,6 +242,29 @@ describe('failure classification', () => {
     expect(classifyError('ECONNREFUSED')).toBe('network');
     expect(classifyError('model not found')).toBe('model_unavailable');
     expect(classifyError('TypeError: x is undefined')).toBe('coding');
+  });
+});
+
+// The dashboard-freshness input list exists twice (run.sh `find` line
+// and ensureDashboardBuilt in scripts/harness.ts) and must stay in
+// sync by hand; this guard fails the suite when one side drifts.
+describe('dashboard freshness path list', () => {
+  it('run.sh and scripts/harness.ts list the same dashboard inputs', () => {
+    const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+    const harness = readFileSync(join(root, 'scripts/harness.ts'), 'utf8');
+    const runSh = readFileSync(join(root, 'run.sh'), 'utf8');
+    const expected = [
+      'apps/dashboard/src', 'packages/shared/src', 'apps/dashboard/index.html',
+      'apps/dashboard/vite.config.ts', 'apps/dashboard/package.json', 'apps/dashboard/tsconfig.json',
+    ];
+    const harnessList = harness.match(/stale = !existsSync\(dist\) \|\| \[([\s\S]*?)\]\.some/);
+    const harnessPaths = [...(harnessList?.[1]?.matchAll(/'([^']+)'/g) ?? [])]
+      .map((m) => m[1]!);
+    expect(harnessPaths.toSorted()).toEqual(expected.toSorted());
+    const runLine = runSh.split('\n').find((line) => line.includes('find apps/dashboard/src'));
+    const runPaths = (runLine?.trim().split(/\s+/) ?? [])
+      .filter((tok) => tok.startsWith('apps/') || tok.startsWith('packages/'));
+    expect(runPaths.toSorted()).toEqual(expected.toSorted());
   });
 });
 

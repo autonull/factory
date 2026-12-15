@@ -3,11 +3,10 @@ import { eq } from 'drizzle-orm';
 import type { Project } from '@factory/shared';
 import { describe, expect, it } from 'vitest';
 import type { AdapterRunResult } from '../apps/backend/src/executions/adapter';
-import {addBackupModel, completionAdapter, driveToState, enqueue, failFirstAdapter, insertExecution, loadModules, testDbPath, registerRepo, waitFor} from './harness';
+import {addBackupModel, completionAdapter, driveToState, enqueue, failFirstAdapter, insertExecution, loadModules, testDbPath, registerRepo, waitFor, type Harness} from './harness';
 
 process.env.DB_PATH = testDbPath();
 
-type Harness = Awaited<ReturnType<typeof loadModules>>;
 
 /** Register a one-task repo, enqueue it, and load its task/provider/model
  * rows — the setup seven recovery tests below repeat verbatim. */
