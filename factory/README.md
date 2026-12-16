@@ -302,9 +302,9 @@ never both. Tick in order; any gate can stop the pilot for that repo.
 
 ### G0 — Readiness (disposable data only)
 
-- [ ] `pnpm factory:test` green (167 passing, 2026-12-15)
-- [ ] `pnpm factory:toy` green (18 checks, 2026-12-15)
-- [ ] `pnpm factory:pilot` green (22 checks, 2026-12-15)
+- [x] `pnpm factory:test` green (169 passing, 2026-12-16)
+- [x] `pnpm factory:toy` green (18 checks, 2026-12-16)
+- [x] `pnpm factory:pilot` green (23 checks, 2026-12-16)
 - [ ] B2 restore drill recorded below
 
 Expected preflight (Overview → Re-run): `git`, `opencode`, `disk`, `models`

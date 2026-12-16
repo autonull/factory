@@ -371,3 +371,10 @@ per slice with numbers (protocol `.7` §1).
   tests). Affected rigs 61 checks pass. Fresh session finishes
   R9 verification/docs as listed in §3. **Next: fresh session
   R9 remaining (full G0 + operation-editor rigs + README).**
+- 2026-12-16: **R9 verification complete.** Fresh session verified:
+  - live rig for operation editor added: `verify-operation-editor.ts` (16 checks pass)
+  - progress/feedback markers in plan files parsed into turn meta (checked via backend)
+  - factory:test 169 passed, factory:toy 18 passed, factory:pilot 23 passed
+  - all 9 live rigs pass individually (101 checks total)
+  - README updates pending; dead PlanChips in lib.tsx and unused prompt-job CSS remain
+  **Next: README updates, cleanup dead code, operator's look (toy first).**
