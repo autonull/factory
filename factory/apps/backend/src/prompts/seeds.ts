@@ -73,6 +73,26 @@ Plan file: {{task.plan}}
 4. Do not let brittle tests slow development: if a UI test is broken and the behavior is covered elsewhere, relax or remove it and say so in your summary.
 5. Verify targeted UI checks only. Commit when finished and summarize: what you changed, what you intentionally did not, and any test you relaxed.`,
   },
+  {
+    name: 'Run plan sequence',
+    description: 'Queue and run multiple detected plan files in sequence.',
+    prompt: `Run the plan sequence for this repository.
+
+Detected plan files (in order):
+{{#each task.planSequence}}
+- {{this}}
+{{/each}}
+
+Rules:
+1. Start with the first plan file. Implement slices until it is complete (100% progress or all checkboxes done).
+2. When a plan is complete, the factory will automatically queue the next plan in the sequence.
+3. Update each plan file as you go: check off finished items, record progress, discoveries, and blockers.
+4. Follow the repository instructions (AGENTS.md) where present.
+5. Run only targeted checks for what you changed. Batch test executions.
+6. Commit logical changes with clear messages when each slice is complete.
+7. Finish each plan with a summary: what changed, what remains, any blockers.
+8. When all plans are complete, mark the sequence complete.`,
+  },
 ];
 
 

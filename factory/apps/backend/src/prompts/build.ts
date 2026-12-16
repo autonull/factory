@@ -209,6 +209,11 @@ function promptVars({
     if (onDisk.length > 0) return nextSequencePlanFile(onDisk);
     return nextSequencePlanFile(task?.path ? [task.path] : []);
   });
+  // Plan sequence for "Run plan sequence" job: all detected TODO*.md files in order.
+  lazy('task.planSequence', () => {
+    const onDisk = listSequencePlanFiles(project.repoPath);
+    return onDisk.length > 0 ? onDisk.join('\n') : (task?.path ?? '');
+  });
   // Job prompts may use variables themselves (e.g. {{task.plan}});
   // substitute them before the wrapper template inserts the job text.
   vars['maintenance.prompt'] = render(vars['maintenance.prompt']!, vars);

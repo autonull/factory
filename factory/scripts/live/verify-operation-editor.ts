@@ -91,12 +91,19 @@ await rig({ prefix: 'factory-op-editor-', bin: 'toy' }, async ({ scratch, boot, 
   );
   check('Queue edited prompt works', true);
 
-  // 8. Verify the turn was queued
+  // 8. Verify the turn was queued (plan group for TODO.md shows the operation)
+  const planGroupsText = await page.evaluate(() => {
+    const el = document.querySelector('.plan-groups');
+    return el?.textContent ?? 'NOT FOUND';
+  });
+  console.log('DEBUG plan-groups text:', planGroupsText);
+  // The operation is queued under TODO.md plan, so expand TODO.md and check for the operation
+  await page.locator('.plan-group-header', { hasText: 'TODO.md' }).click();
   await page.waitForFunction(
-    () => document.querySelector('.turn-chips')?.textContent?.includes('My Implement') ?? false,
-    null, { timeout: 15000 },
+    () => document.querySelector('.plan-groups')?.textContent?.includes('My Implement') ?? false,
+    null, { timeout: 10000 },
   );
-  check('Queued turn appears as chip', true);
+  check('Queued operation appears in TODO.md plan group', true);
 
   // 9. Add customized operation (custom, not from template)
   await page.getByLabel('Queue an operation').selectOption('__custom__');
@@ -118,17 +125,17 @@ await rig({ prefix: 'factory-op-editor-', bin: 'toy' }, async ({ scratch, boot, 
 
   // 10. Verify the custom operation was queued
   await page.waitForFunction(
-    () => document.querySelector('.turn-chips')?.textContent?.includes('Custom Task') ?? false,
+    () => document.querySelector('.plan-groups')?.textContent?.includes('Custom Task') ?? false,
     null, { timeout: 15000 },
   );
-  check('Custom operation queued as chip', true);
+  check('Custom operation queued in plan groups', true);
 
   // 11. Plan dropdown custom: type a custom plan path in Options and queue it
   await openOptions(page);
   await page.getByLabel(/Plan file/).fill('TODO3.md');
   await page.getByRole('button', { name: 'Queue this plan' }).click();
   await page.waitForFunction(
-    () => document.querySelector('.turn-chips')?.textContent?.includes('TODO3.md') ?? false,
+    () => document.querySelector('.plan-groups')?.textContent?.includes('TODO3.md') ?? false,
     null, { timeout: 15000 },
   );
   check('Custom plan path in Options queues a turn', true);
@@ -157,7 +164,7 @@ await rig({ prefix: 'factory-op-editor-', bin: 'toy' }, async ({ scratch, boot, 
   // Queue the plan with progress
   await page.getByLabel('Queue a plan').selectOption('TODO4.md');
   await page.waitForFunction(
-    () => document.querySelector('.turn-chips')?.textContent?.includes('TODO4.md') ?? false,
+    () => document.querySelector('.plan-groups')?.textContent?.includes('TODO4.md') ?? false,
     null, { timeout: 15000 },
   );
 

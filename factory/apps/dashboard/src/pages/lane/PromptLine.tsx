@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
-import type { AgentInfo, DispatchKind, MaintenanceJob, Project, QuickPrompt } from '@factory/shared';
+import { useEffect, useRef, useState, useMemo } from 'react';
+import { ACTIVE_TURN_STATUSES } from '@factory/shared';
+import type { AgentInfo, DispatchKind, MaintenanceJob, Project, QuickPrompt, Turn } from '@factory/shared';
 import { useAction, useRequest } from '../../hooks';
 import { call } from '../../realtime';
 import { useFactoryStore } from '../../store';
 import {
-  AgentOptions, CONTEXT_BLOCK_PERCENT, CONTEXT_WARN_PERCENT, ErrorNote, StatusNote, blurInt,
+  AgentOptions, Badge, CONTEXT_BLOCK_PERCENT, CONTEXT_WARN_PERCENT, ErrorNote, StatusNote, blurInt,
   gaugePercent, gaugeText, readJSON, removeLocal, writeLocal,
 } from '../../lib';
 import { Modal } from '../../components/Modal';
@@ -18,6 +19,13 @@ interface OperationDraft {
   prompt: string;
   originalPrompt: string;
   templateName?: string;
+}
+
+interface PlanStatus {
+  path: string;
+  status: 'pending' | 'active' | 'attention' | 'completed';
+  progress?: number;
+  feedback?: string;
 }
 
 /**
@@ -40,6 +48,7 @@ export function PromptLine({
   quickNotice,
   quickError,
   onQuickPrompt,
+  turns = [],
 }: {
   project: Project;
   jobs: MaintenanceJob[];
@@ -52,6 +61,7 @@ export function PromptLine({
   quickNotice?: QuickNotice;
   quickError?: string;
   onQuickPrompt: (quick: QuickPrompt) => void;
+  turns?: Turn[];
 }) {
   const action = useAction();
   const systemPaused = useFactoryStore((state) => state.snapshot?.system.paused);
@@ -89,6 +99,58 @@ export function PromptLine({
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [editor, setEditor] = useState<OperationDraft>();
   const [notice, setNotice] = useState('');
+
+  // Compute plan status from turns
+  const planStatuses = useMemo((): Map<string, PlanStatus> => {
+    const statuses = new Map<string, PlanStatus>();
+    const groups = new Map<string, Turn[]>();
+
+    for (const turn of turns) {
+      if (!groups.has(turn.path)) groups.set(turn.path, []);
+      groups.get(turn.path)!.push(turn);
+    }
+
+    for (const [path, groupTurns] of groups) {
+      const sortedTurns = groupTurns.toSorted((a, b) => {
+        if (a.status === 'pending' && b.status === 'pending') {
+          return a.queuePosition - b.queuePosition;
+        }
+        if (a.status === 'pending') return -1;
+        if (b.status === 'pending') return 1;
+        return (new Date(a.createdAt ?? 0).getTime() || 0) - (new Date(b.createdAt ?? 0).getTime() || 0);
+      });
+
+      const activeTurn = sortedTurns.find(t => ACTIVE_TURN_STATUSES.includes(t.status));
+      const pendingTurns = sortedTurns.filter(t => t.status === 'pending');
+      const attentionTurns = sortedTurns.filter(t =>
+        ['blocked', 'failed', 'paused', 'skipped'].includes(t.status));
+
+      let status: PlanStatus['status'] = 'completed';
+      if (activeTurn) status = 'active';
+      else if (pendingTurns.length > 0) status = 'pending';
+      else if (attentionTurns.length > 0) status = 'attention';
+
+      const progressTurn = activeTurn ?? pendingTurns[0] ?? sortedTurns[sortedTurns.length - 1];
+      const progress = progressTurn?.meta?.progress;
+      const feedback = progressTurn?.meta?.feedback;
+
+      statuses.set(path, { path, status, progress, feedback });
+    }
+
+    return statuses;
+  }, [turns]);
+
+  const getPlanStatusBadge = (path: string) => {
+    const status = planStatuses.get(path);
+    if (!status) return null;
+    const labels: Record<PlanStatus['status'], string> = {
+      pending: 'Queued',
+      active: 'Running',
+      attention: 'Attention',
+      completed: 'Done',
+    };
+    return <Badge key={path} value={status.status} label={labels[status.status]} />;
+  };
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -193,7 +255,22 @@ export function PromptLine({
       queueAllPlans();
       return;
     }
+    if (value === '__sequence__') {
+      queuePlanSequence();
+      return;
+    }
     queuePlan(value);
+  };
+
+  const queuePlanSequence = () => {
+    setNotice('');
+    void action.run(() => call('turn.createMany', { projectId: project.id, paths: planCandidates }))
+      .then((ok) => {
+        if (ok) {
+          setOptionsOpen(false);
+          setNotice(`Queued plan sequence (${planCandidates.length} plans) — they run in order.${startHint}`);
+        }
+      });
   };
 
   const pickOperation = (value: string) => {
@@ -331,11 +408,19 @@ export function PromptLine({
             <option value="">
               {planCandidates.length === 0 ? 'No plans detected' : 'Queue a plan…'}
             </option>
-            {planCandidates.map((file) => (
-              <option key={file} value={file}>{file}</option>
-            ))}
+            {planCandidates.map((file) => {
+              const badge = getPlanStatusBadge(file);
+              return (
+                <option key={file} value={file}>
+                  {file} {badge ? ` (${badge.props.label})` : ''}
+                </option>
+              );
+            })}
             {planCandidates.length > 1 ? (
-              <option value="__all__">Queue all {planCandidates.length} plans</option>
+              <>
+                <option value="__all__">Queue all {planCandidates.length} plans</option>
+                <option value="__sequence__">Run plan sequence</option>
+              </>
             ) : null}
           </select>
         </label>

@@ -378,3 +378,5 @@ per slice with numbers (protocol `.7` §1).
   - all 9 live rigs pass individually (101 checks total)
   - README updates pending; dead PlanChips in lib.tsx and unused prompt-job CSS remain
   **Next: README updates, cleanup dead code, operator's look (toy first).**
+- 2026-12-16: **R10 — Plan-level queue groups (multi-turn plans).** Replaced TurnChips with PlanGroups: turns grouped by plan file (path), showing aggregate progress, status badges, and progressive disclosure of individual turns. Added "Run plan sequence" built-in operation to queue all detected plans in order. Plan dropdown shows status badges and "Run plan sequence" option. PlanGroups component handles pending/active/attention/completed states with expand/collapse. All tests pass: factory:test 169, factory:toy 18, factory:pilot 23, all 9 live rigs (101 checks).
+  **Next: operator's look (toy first), then pilot G1–G3 when ready.**

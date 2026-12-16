@@ -24,17 +24,18 @@ describe('prompt jobs', () => {
     // Registration itself seeds the built-ins (no editor screen);
     // an explicit re-seed is then a no-op.
     const atRegister = listJobs<{ name: string }>(harness, project.id,);
-    expect(atRegister).toHaveLength(5);
+    expect(atRegister).toHaveLength(6);
 
     const first = seedJobs(harness, project.id,);
-    expect(first).toEqual({ created: 0, updated: 0, skipped: 5 });
+    expect(first).toEqual({ created: 0, updated: 0, skipped: 6 });
 
     const second = seedJobs(harness, project.id,);
-    expect(second).toEqual({ created: 0, updated: 0, skipped: 5 });
+    expect(second).toEqual({ created: 0, updated: 0, skipped: 6 });
 
     const jobs = listJobs<{ name: string; prompt: string }>(harness, project.id,);
     expect(jobs.map((job) => job.name)).toContain('Implement plan');
     expect(jobs.map((job) => job.name)).toContain('UI/UX audit and polish');
+    expect(jobs.map((job) => job.name)).toContain('Run plan sequence');
     expect(jobs.find((job) => job.name === 'Implement plan')?.prompt)
       .toContain('{{task.plan}}');
   });
@@ -55,7 +56,7 @@ describe('prompt jobs', () => {
     }) as { id: string };
 
     const result = seedJobs(harness, project.id,);
-    expect(result).toEqual({ created: 0, updated: 1, skipped: 4 });
+    expect(result).toEqual({ created: 0, updated: 1, skipped: 5 });
 
     const after = listJobs<{ id: string; name: string; prompt: string; description: string; enabled: boolean }>(harness, project.id,);
     const synced = after.find((job) => job.id === builtin.id)!;
@@ -67,7 +68,7 @@ describe('prompt jobs', () => {
     expect(after.find((job) => job.id === custom.id)?.prompt).toBe('STALE PROMPT');
 
     const again = seedJobs(harness, project.id,);
-    expect(again).toEqual({ created: 0, updated: 0, skipped: 5 });
+    expect(again).toEqual({ created: 0, updated: 0, skipped: 6 });
   });
 
   it('runs a job queued times with an optional plan file', async () => {

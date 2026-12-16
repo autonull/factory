@@ -125,10 +125,10 @@ await rig({ prefix: 'factory-ui-polish-', bin: 'toy' }, async ({ scratch, boot, 
   try {
     await page.getByLabel('Queue a plan').selectOption('TODO2.md');
     await page.waitForFunction(
-      () => document.querySelector('.turn-chips')?.textContent.includes('TODO2.md') ?? false,
+      () => document.querySelector('.plan-groups')?.textContent?.includes('TODO2.md') ?? false,
       null, { timeout: 15000 },
     );
-    check('plan starter queues a turn shown as a chip', true);
+    check('plan starter queues a turn shown in plan groups', true);
   } finally {
     await call('system.resume');
   }
@@ -201,11 +201,11 @@ await rig({ prefix: 'factory-ui-polish-', bin: 'toy' }, async ({ scratch, boot, 
   await mobile.setViewportSize({ width: 390, height: 844 });
   await gotoHash(mobile, `/projects/${project.id}`);
   await mobile.waitForFunction(
-    () => document.querySelector('.turn-chips')?.textContent.includes('TODO.md') ?? false,
+    () => document.querySelector('.plan-groups')?.textContent?.includes('TODO.md') ?? false,
     null, { timeout: 30000 },
   );
   const overflow = await mobile.evaluate(() =>
     document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  check('mobile queued chips fit without side-scroll', overflow <= 1, `overflow=${overflow}`);
+  check('mobile queued plans fit without side-scroll', overflow <= 1, `overflow=${overflow}`);
   await call('system.resume');
 });

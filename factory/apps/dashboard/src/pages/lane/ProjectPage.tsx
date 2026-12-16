@@ -11,7 +11,7 @@ import { Modal } from '../../components/Modal';
 import { Settings } from '../Settings';
 import { OutputPanel } from './OutputPanel';
 import { PromptLine } from './PromptLine';
-import { TurnChips } from './TurnChips';
+import { PlanGroups } from './PlanGroups';
 import { CommitsPanel, PanelSection, ProjectPanel, SessionPanel, VerificationPanel, type GitStatus } from './panels';
 
 const STAGE_WORDS: Record<string, string> = {
@@ -380,7 +380,7 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
       <div className="lane-main">
         <section className="panel lane-queue">
           <h2>Queue</h2>
-          <TurnChips project={project} turns={turns} />
+          <PlanGroups project={project} turns={turns} />
           <PromptLine
             key={project.id}
             project={project}
@@ -394,6 +394,7 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
             quickNotice={quickNotice}
             quickError={quickPrompts.error}
             onQuickPrompt={runQuickPrompt}
+            turns={turns}
           />
         </section>
 

@@ -87,7 +87,7 @@ export type Topic = (typeof PROJECT_TOPICS)[number];
 
 export const PROMPT_VARIABLES = [
   'project.name', 'project.repoPath', 'project.maxTurnsPerRun', 'project.maxTurnsPerItem',
-  'task.path', 'task.plan', 'task.kind', 'task.content',
+  'task.path', 'task.plan', 'task.planSequence', 'task.kind', 'task.content',
   'task.continuationCount', 'task.turnsThisRun', 'task.lastProgress', 'task.commits',
   'task.feedback', 'git.branch', 'git.status', 'git.recent', 'git.since',
   'session.id', 'work.next', 'work.remaining', 'work.nextFile',
