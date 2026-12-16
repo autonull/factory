@@ -92,7 +92,7 @@ describe('security preflight', () => {
   it('includes security checks in the preflight result', async () => {
     await loadModules();
     const { runPreflight } = await import('../apps/backend/src/system/preflight');
-    const result = runPreflight();
+    const result = await runPreflight();
     const names = result.checks.map((check) => check.name);
     expect(names).toContain('non-root user');
     expect(names).toContain('egress');
@@ -105,7 +105,8 @@ describe('security preflight', () => {
     const savedPath = process.env.PATH;
     process.env.PATH = '';
     try {
-      const git = runPreflight().checks.find((check) => check.name === 'git');
+      const result = await runPreflight();
+      const git = result.checks.find((check) => check.name === 'git');
       expect(git).toBeTruthy();
       expect(git!.ok).toBe(false);
       expect(git!.detail).toBeTruthy();
@@ -117,7 +118,8 @@ describe('security preflight', () => {
   it('auth check is never critical: tokenless LAN bind warns instead of failing preflight', async () => {
     await loadModules();
     const { runPreflight } = await import('../apps/backend/src/system/preflight');
-    const auth = runPreflight().checks.find((check) => check.name === 'auth');
+    const result = await runPreflight();
+    const auth = result.checks.find((check) => check.name === 'auth');
     expect(auth).toBeTruthy();
     expect(auth!.critical).toBe(false);
   });

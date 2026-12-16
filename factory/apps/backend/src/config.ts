@@ -50,6 +50,12 @@ const envSchema = z.object({
   DISABLE_PORTFOLIO_SYNC: boolEnv(false),
   START_PAUSED: boolEnv(true),
   MIN_DISK_MB: z.coerce.number().int().positive().default(2048),
+  /** Minimum opencode version (semver). Warn if below; don't block. */
+  OPENCODE_MIN_VERSION: z.string().default('1.0.0'),
+  /** Disk growth projection: estimated MB per 24h (DB + logs + repo). Warn if projected > 50% free. */
+  DISK_GROWTH_MB_PER_DAY: z.coerce.number().int().nonnegative().default(500),
+  /** Egress probe timeout (ms). Test provider endpoint connectivity. */
+  EGRESS_PROBE_TIMEOUT_MS: z.coerce.number().int().positive().default(5_000),
 });
 
 let env: z.infer<typeof envSchema>;

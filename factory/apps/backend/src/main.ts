@@ -116,7 +116,7 @@ export async function start() {
   if (portfolio.skipped.length > 0) {
     console.log({ skipped: portfolio.skipped }, 'portfolio projects skipped');
   }
-  const preflight = runPreflight();
+  const preflight = await runPreflight();
   if (!preflight.ok) {
     console.warn({
       failed: preflight.checks.filter((check) => check.critical && !check.ok),

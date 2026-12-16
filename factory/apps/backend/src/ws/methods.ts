@@ -98,8 +98,8 @@ const methods: Record<string, Handler> = {
     ...systemState.snapshot(),
   }),
   'system.state': () => systemState.snapshot(),
-  'system.preflight': (params) => (
-    record(params).run === true ? runPreflight() : preflightSnapshot()
+  'system.preflight': async (params) => (
+    record(params).run === true ? await runPreflight() : preflightSnapshot()
   ),
   'system.pause': () => {
     systemState.pause();
