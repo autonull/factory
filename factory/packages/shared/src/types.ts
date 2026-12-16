@@ -41,6 +41,12 @@ export interface TurnMeta {
   commitWarning?: string;
   requireCommit?: boolean;
   lastProgress?: string;
+  /** Agent-signalled plan progress (0–100) from the plan file's
+   * `factory:progress` line, else the checked-box ratio; absent when
+   * unknown. Stamped on each check so Overview can render it. */
+  progress?: number;
+  /** Optional agent feedback about the project (`factory:feedback`). */
+  feedback?: string;
   review?: {
     outcome: 'pending' | 'approved' | 'changes_requested' | 'error';
     feedback?: string;

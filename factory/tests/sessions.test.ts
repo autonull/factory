@@ -150,6 +150,17 @@ describe('workitems derivation (§2.5 axis 2)', () => {
     expect(resurrected.next?.text).toBe('b');
     expect(deriveWork('no items here').next).toBeNull();
   });
+  it('agent progress marker drives completion and optional feedback parses', () => {
+    const partial = deriveWork('# Plan\n<!-- factory:progress: 40% -->\n- [x] a\n- [ ] b\n<!-- factory:feedback: add auth tests -->');
+    expect(partial).toMatchObject({ percent: 40, complete: false, feedback: 'add auth tests' });
+    // Explicit progress drives completion: 100% completes even with an
+    // unchecked box; partial beats all-checked boxes.
+    expect(deriveWork('# Plan\n<!-- factory:progress: 100% -->\n- [ ] a').complete).toBe(true);
+    expect(deriveWork('# Plan\n<!-- factory:progress: 50% -->\n- [x] a').complete).toBe(false);
+    const quoted = '# Plan\n```\n<!-- factory:progress: 100% -->\n```\n> <!-- factory:feedback: nope -->';
+    expect(deriveWork(quoted)).toMatchObject({ complete: false });
+    expect(deriveWork(quoted).feedback).toBeUndefined();
+  });
 });
 
 describe('session dispatch end-to-end (S2)', () => {

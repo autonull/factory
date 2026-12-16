@@ -29,13 +29,17 @@ export async function onChecking(project: Project) {
   }
 
   const result = detectCompletion(project.repoPath, task);
-  patchTurnMeta(task.id, { lastProgress: result.summary });
+  const derivation = deriveTaskWork(project, task);
+  patchTurnMeta(task.id, {
+    lastProgress: result.summary,
+    ...(derivation.percent !== undefined ? { progress: derivation.percent } : { progress: undefined }),
+    ...(derivation.feedback !== undefined ? { feedback: derivation.feedback } : { feedback: undefined }),
+  });
 
   if (!result.complete) {
     // Continue-plan generator (`.8` S3): advance guardrail counters
     // over derived work; the gate blocks when a limit is reached.
     // `continuationCount` column mirrors turnsThisRun for display.
-    const derivation = deriveTaskWork(project, task);
     const { state, decision } = generatorAdvance(project, task, derivation);
     patchTurnMeta(task.id, { generator: state });
     setTurnStatus(task.id, 'pending', {

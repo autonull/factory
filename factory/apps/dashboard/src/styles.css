@@ -227,7 +227,17 @@ details summary:hover { color: var(--accent); }
 
 /* Transcript lane screen (`.8` §3): single column, no dock. */
 .lane-screen { min-width: 0; }
+.lane-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 1rem; align-items: start; }
+.lane-more-actions { align-items: center; }
 .lane-run { display: flex; flex-direction: column; gap: 0.75rem; }
+.modal-overlay { position: fixed; inset: 0; background: rgba(4, 6, 8, 0.72); display: grid; place-items: center; z-index: 50; padding: 1rem; }
+.modal-card { width: min(48rem, 100%); max-height: 90dvh; display: flex; flex-direction: column; gap: 0.75rem; }
+.modal-head { flex: none; }
+.modal-head h2 { margin: 0; }
+.modal-body { overflow: auto; min-height: 0; }
+.queue-combos { align-items: flex-end; }
+.queue-combo { flex: 1 1 12rem; min-width: 0; }
+.queue-combo select { width: 100%; }
 .lane-run-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 .lane-run-field { display: flex; flex-direction: column; gap: 0.1875rem; min-width: 0; }
 .lane-run-k { color: var(--muted); font-size: 0.6875rem; text-transform: uppercase; letter-spacing: 0.08em; }
@@ -272,8 +282,7 @@ details summary:hover { color: var(--accent); }
 .prompt-send { flex: none; margin-left: auto; }
 .prompt-dispatch-desc { margin: 0.375rem 0 0; }
 .prompt-job-field { flex-direction: row; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-.prompt-job-field select { width: auto; flex: 1 1 12rem; }
-.register-details .queue-add { margin-top: 0.75rem; }
+.prompt-job-field select { width: auto; flex: 1 1 12rem; }.register-details .queue-add { margin-top: 0.75rem; }
 .help-overlay { position: fixed; inset: 0; background: rgba(4, 6, 8, 0.72); display: grid; place-items: center; z-index: 50; padding: 1rem; }
 .help-card { width: min(26rem, 100%); display: flex; flex-direction: column; gap: 0.5rem; }
 kbd { border: 0.0625rem solid var(--border); border-bottom-width: 0.125rem; border-radius: 0.3rem; padding: 0.05rem 0.4rem; background: var(--panel-2); font-family: inherit; font-size: 0.85em; }
@@ -308,7 +317,7 @@ kbd { border: 0.0625rem solid var(--border); border-bottom-width: 0.125rem; bord
   table.stack-table td { display: block; border-bottom: none; padding: 0.25rem; }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lane-card-line { white-space: normal; }
-  .lane-run-grid { grid-template-columns: 1fr; }
+  .lane-run-grid, .lane-main { grid-template-columns: 1fr; }
   .activity-payload { overflow-wrap: normal; word-break: normal; min-width: 14rem; }
 }
 

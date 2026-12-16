@@ -13,7 +13,7 @@ import { CONTEXT_BLOCK_PERCENT } from '../gates/service';
 import { changedFiles, commitAll, porcelainFiles } from '../git/ops';
 import { WRAP_UP_PROMPT } from '../prompts/seeds';
 import { endLaneSessionForHandoff, gaugeFor, laneSessionOf, renderSyntheticHandoff, type HandoffFacts } from '../sessions/service';
-import { deriveWork, highestSequencePlanFile, nextSequencePlanFile } from '../workitems/parse';
+import { deriveWork, highestSequencePlanFile, nextSequencePlanFile, sequenceNumberOf } from '../workitems/parse';
 import { kick } from '../runtime';
 import { parse } from '../validation';
 
@@ -169,9 +169,22 @@ export function insertQueuedTurns(
   return tx.insert(t.turns).values(rows.map(queuedTurnRow)).returning().all() as Turn[];
 }
 
+/** Stamp plan-file signals (progress percent, optional feedback) on a
+ * queued todo so Overview can show them before the first run; absent
+ * when the file is missing or carries neither items nor a marker. */
+function planSignalMeta(project: Project, path: string): Turn['meta'] {
+  const fullPath = resolveInRepo(project.repoPath, path);
+  if (!isFile(fullPath)) return {};
+  const derivation = deriveWork(readHead(fullPath, 200_000) ?? '');
+  return {
+    ...(derivation.percent !== undefined ? { progress: derivation.percent } : {}),
+    ...(derivation.feedback !== undefined ? { feedback: derivation.feedback } : {}),
+  };
+}
+
 export function createTurn(projectId: string, value: unknown) {
   const input = parse(createTurnSchema, value);
-  requireProject(projectId);
+  const project = requireProject(projectId);
   const existing = db.select({ id: t.turns.id }).from(t.turns)
     .where(and(
       eq(t.turns.projectId, projectId),
@@ -180,20 +193,18 @@ export function createTurn(projectId: string, value: unknown) {
     ))
     .get();
   if (existing) throw new AppError(409, 'turn is already queued', 'turn_exists');
-
+  const kind = input.kind ?? 'todo';
+  const meta: Turn['meta'] = {
+    ...(kind === 'todo' ? planSignalMeta(project, input.path) : {}),
+    ...(input.dispatch ? { dispatch: input.dispatch } : {}),
+    ...(input.flavor ? { flavor: input.flavor } : {}),
+  };
   const task = insertQueuedTurn(db, {
     projectId,
-    kind: input.kind ?? 'todo',
+    kind,
     path: input.path,
     queuePosition: input.queuePosition ?? nextQueuePosition(projectId),
-    ...((input.dispatch || input.flavor)
-      ? {
-        meta: {
-          ...(input.dispatch ? { dispatch: input.dispatch } : {}),
-          ...(input.flavor ? { flavor: input.flavor } : {}),
-        },
-      }
-      : {}),
+    ...(Object.keys(meta).length > 0 ? { meta } : {}),
   });
   wakeAfterProjectChange(projectId);
   return task;
@@ -239,7 +250,7 @@ export function createPromptTurn(projectId: string, value: unknown) {
 
 export function createTurns(projectId: string, value: unknown) {
   const input = parse(createTurnsSchema, value);
-  requireProject(projectId);
+  const project = requireProject(projectId);
   const activePaths = new Set(db.select({ path: t.turns.path }).from(t.turns)
     .where(and(
       eq(t.turns.projectId, projectId),
@@ -259,11 +270,13 @@ export function createTurns(projectId: string, value: unknown) {
       }
       activePaths.add(path);
       max += 1;
+      const meta = planSignalMeta(project, path);
       rows.push({
         projectId,
         kind: 'todo',
         path,
         queuePosition: max,
+        ...(Object.keys(meta).length > 0 ? { meta } : {}),
       });
     }
     created.push(...insertQueuedTurns(tx, rows));
@@ -378,7 +391,51 @@ export function enqueueFreshHandoffTurn(projectId: string): Turn | null {
     kind: 'todo',
     path: target,
     queuePosition: nextQueuePosition(projectId),
-    meta: { dispatch: 'fresh', flavor: 'continue-plan' },
+    meta: {
+      dispatch: 'fresh',
+      flavor: 'continue-plan',
+      ...planSignalMeta(project, target),
+    },
+  });
+  wakeAfterProjectChange(projectId);
+  return turn;
+}
+
+/**
+ * After a todo plan reaches 100% (its task completes), proceed to the
+ * next plan in the `TODO<N>.md` sequence already on disk: queue it
+ * Fresh/continue-plan when no turn exists for that path. Skips when a
+ * turn already exists (pending: it runs next by queue order; done:
+ * do not re-run a finished plan). Returns the queued turn or null.
+ */
+export function enqueueNextPlanTurn(projectId: string, completedPath: string): Turn | null {
+  const project = loadProject(projectId);
+  if (!project) return null;
+  const current = sequenceNumberOf(completedPath);
+  if (current === null) return null;
+  const next = listSequencePlanFiles(project.repoPath)
+    .map((file) => ({ file, n: sequenceNumberOf(file) }))
+    .filter((candidate): candidate is { file: string; n: number } =>
+      candidate.n !== null && candidate.n > current)
+    .toSorted((left, right) => left.n - right.n)[0];
+  if (!next) return null;
+  const existing = db.select({ id: t.turns.id }).from(t.turns)
+    .where(and(
+      eq(t.turns.projectId, projectId),
+      eq(t.turns.path, next.file),
+    ))
+    .get();
+  if (existing) return null;
+  const turn = insertQueuedTurn(db, {
+    projectId,
+    kind: 'todo',
+    path: next.file,
+    queuePosition: nextQueuePosition(projectId),
+    meta: {
+      dispatch: 'fresh',
+      flavor: 'continue-plan',
+      ...planSignalMeta(project, next.file),
+    },
   });
   wakeAfterProjectChange(projectId);
   return turn;

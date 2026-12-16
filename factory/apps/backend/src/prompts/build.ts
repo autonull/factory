@@ -42,13 +42,18 @@ Previous review feedback:
 
 Instructions:
 1. Work only inside the repository. Follow repository instructions (AGENTS.md) where present.
-2. Determine what remains in the task file and implement the smallest complete, verified slice. Update the task file as you go: check off finished items and record discoveries the next attempt needs.
+2. Determine what remains in the task file and implement the smallest complete, verified slice. A plan may take several runs: update the task file as you go — check off finished items, record discoveries the next attempt needs, and keep one progress line with a percentage (0–100) near the top:
+   <!-- factory:progress: 42% -->
+   Update that percentage at the end of every run, even when partial.
 3. Commit logical changes with clear messages when the slice is complete. Do not amend, reset, or force-push.
 4. Run only targeted checks for what you changed. Batch test executions; do not rerun unchanged suites for reassurance.
-5. When nothing remains, mark the task complete in the file with exactly:
+5. When nothing remains, set the progress line to 100% and mark the task complete in the file with exactly:
+   <!-- factory:progress: 100% -->
    <!-- factory:status: complete -->
    or leave every checkbox checked.
-6. End your final message with a short summary: what changed, what remains, and any blockers.`;
+6. Optional feedback about the project: if you notice risks, missing context, follow-ups, or anything the operator should know, add one line (omit it when you have nothing to add):
+   <!-- factory:feedback: ... -->
+7. End your final message with a short summary: what changed, what remains, and any blockers.`;
 
 const DELTA = `Continue working in this OpenCode session ({{session.id}}).
 
@@ -66,14 +71,19 @@ Working tree:
 {{git.status}}
 
 Instructions:
-1. Continue from this session's context — do not re-derive state that is already established here. The plan file on disk is the shared record: check off finished items and record discoveries the next attempt needs as you go.
+1. Continue from this session's context — do not re-derive state that is already established here. The plan file on disk is the shared record: check off finished items, record discoveries the next attempt needs, and keep the progress line with a percentage (0–100) updated at the end of every run:
+   <!-- factory:progress: 42% -->
+   A plan may take several runs; even a partial run must leave the current percentage.
 2. Work only inside the repository. Follow repository instructions (AGENTS.md) where present.
 3. Commit logical changes with clear messages when the slice is complete. Do not amend, reset, or force-push.
 4. Run only targeted checks for what you changed. Batch test executions; do not rerun unchanged suites for reassurance.
-5. When nothing remains, mark the task complete in the file with exactly:
+5. When nothing remains, set the progress line to 100% and mark the task complete in the file with exactly:
+   <!-- factory:progress: 100% -->
    <!-- factory:status: complete -->
    or leave every checkbox checked.
-6. End your final message with a short summary: what changed, what remains, and any blockers.`;
+6. Optional feedback about the project: if you notice risks, missing context, follow-ups, or anything the operator should know, add one line (omit it when you have nothing to add):
+   <!-- factory:feedback: ... -->
+7. End your final message with a short summary: what changed, what remains, and any blockers.`;
 
 const REVIEW = `Review the work for {{task.path}} in {{project.name}}.
 

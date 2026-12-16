@@ -31,16 +31,15 @@ function Stats({ snapshot }: { snapshot: Snapshot }) {
   );
 }
 
-function Progress({ done, total }: { done: number; total: number }) {
-  const percent = total === 0 ? 0 : Math.round((done / total) * 100);
+function Progress({ percent, label, title }: { percent: number; label: string; title?: string }) {
   return (
-    <div className="progress" title={`${done}/${total}`}>
+    <div className="progress" title={title ?? label}>
       <div
         role="progressbar"
-        aria-label="Turns done"
+        aria-label={label}
         aria-valuemin={0}
-        aria-valuemax={total}
-        aria-valuenow={done}
+        aria-valuemax={100}
+        aria-valuenow={percent}
         style={{ width: `${percent}%` }}
       />
     </div>
@@ -66,6 +65,15 @@ function ProjectRows({ snapshot, now }: { snapshot: Snapshot; now: number }) {
         const nextTurn = turns
           .filter((turn) => turn.status === 'pending')
           .toSorted((a, b) => a.queuePosition - b.queuePosition)[0];
+        const planTurn = currentTurn?.kind === 'todo'
+          ? currentTurn
+          : turns.filter((turn) => turn.kind === 'todo' && turn.status === 'pending')
+            .toSorted((a, b) => a.queuePosition - b.queuePosition)[0]
+            ?? turns.filter((turn) => turn.kind === 'todo')
+              .toSorted((a, b) => new Date(b.updatedAt ?? 0).getTime()
+                - new Date(a.updatedAt ?? 0).getTime())[0];
+        const planProgress = planTurn?.meta.progress;
+        const feedback = planTurn?.meta.feedback;
         const verification = snapshot.latestVerificationByProject[project.id];
         const intervention = snapshot.interventions.find((item) => item.projectId === project.id);
         const elapsed = currentExecution && ACTIVE_EXEC_STATUSES.includes(currentExecution.status)
@@ -99,11 +107,29 @@ function ProjectRows({ snapshot, now }: { snapshot: Snapshot; now: number }) {
               {nextTurn ? `next: ${turnLabel(nextTurn)}` : 'queue empty'}
               {verification ? <> · tests <Badge value={verification.status} /></> : null}
             </p>
+            {planTurn && planProgress !== undefined ? (
+              <p className="small muted lane-card-line">
+                {turnLabel(planTurn)} · {planProgress}% complete
+              </p>
+            ) : null}
+            {feedback ? (
+              <p className="small muted lane-card-line" title={feedback}>
+                feedback: {feedback}
+              </p>
+            ) : null}
             <div className="row spread small muted">
               <span>{done}/{turns.length} done · {queued} queued</span>
               <span title={formatTime(project.updatedAt)}>{formatAgo(project.updatedAt, now)}</span>
             </div>
-            <Progress done={done} total={turns.length} />
+            <Progress
+              percent={planProgress ?? (turns.length === 0 ? 0 : Math.round((done / turns.length) * 100))}
+              label={planTurn && planProgress !== undefined
+                ? `Plan progress for ${turnLabel(planTurn)}`
+                : 'Tasks done'}
+              title={planTurn && planProgress !== undefined
+                ? `${turnLabel(planTurn)} · ${planProgress}% complete`
+                : `${done}/${turns.length} done`}
+            />
           </a>
         );
       })}

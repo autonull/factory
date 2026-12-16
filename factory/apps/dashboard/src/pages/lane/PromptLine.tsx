@@ -4,18 +4,29 @@ import { useAction, useRequest } from '../../hooks';
 import { call } from '../../realtime';
 import { useFactoryStore } from '../../store';
 import {
-  AgentOptions, CONTEXT_BLOCK_PERCENT, CONTEXT_WARN_PERCENT, ErrorNote, PlanChips, StatusNote, blurInt,
+  AgentOptions, CONTEXT_BLOCK_PERCENT, CONTEXT_WARN_PERCENT, ErrorNote, StatusNote, blurInt,
   gaugePercent, gaugeText, readJSON, removeLocal, writeLocal,
 } from '../../lib';
+import { Modal } from '../../components/Modal';
 import type { QuickNotice } from '../../notices';
 
+interface OperationDraft {
+  mode: 'existing' | 'template' | 'custom';
+  jobId?: string;
+  name: string;
+  description: string;
+  prompt: string;
+  originalPrompt: string;
+  templateName?: string;
+}
+
 /**
- * Prompt line (`.9` R3, `.10` R7 essentials-first): plan starters,
- * the prompt textarea, and Send stay visible. Dispatch, quick
- * prompts, prompt jobs, plan file, repeat, agent, and require-commit
- * live behind one Options disclosure whose summary names the active
- * choices. Drafts stay per lane; `.8` §2.4 quick-prompt semantics
- * and `{{task.plan}}` warning behavior are unchanged.
+ * Prompt line (`.10` R8/R9): plan and operation combo boxes sit in
+ * separate dropdowns above the prompt editor. Selecting a plan queues
+ * it; selecting an operation opens the prompt editor (customize then
+ * queue), and the Add operation… / Add customized… entries save new
+ * prompt jobs. Options keeps dispatch, quick prompts, plan file,
+ * repeat, agent and commit behind its summary.
  */
 export function PromptLine({
   project,
@@ -44,9 +55,6 @@ export function PromptLine({
 }) {
   const action = useAction();
   const systemPaused = useFactoryStore((state) => state.snapshot?.system.paused);
-  // Drafts are keyed by project (the prompt line must never leak across
-  // lanes) and persisted locally so a lane switch cannot destroy a
-  // long pasted prompt.
   const draftKey = `promptline:${project.id}`;
   const [draft] = useState(() => readJSON<{
     promptText?: string;
@@ -61,18 +69,26 @@ export function PromptLine({
   const [repeat, setRepeat] = useState(draft?.repeat ?? 1);
   const [requireCommit, setRequireCommit] = useState(draft?.requireCommit ?? true);
   const [agentText, setAgentText] = useState(draft?.agent ?? '');
-  // Per-prompt session dispatch (`.8` §2.1): persisted per lane;
-  // default Continue once a lane session exists, else Fresh.
-  // Quick prompts bypass this toggle (always Fresh, §2.4).
   const laneSession = project.meta.session;
   const [dispatch, setDispatch] = useState<DispatchKind>(
     draft?.dispatch ?? (laneSession?.currentSessionId ? 'continue' : 'fresh'),
   );
   const agents = useRequest<AgentInfo[]>('agent.list', {});
-  const [notice, setNotice] = useState('');
-  const [jobLabel, setJobLabel] = useState('');
+  const builtins = useRequest<Array<{ name: string; description: string; prompt: string }>>(
+    'promptJob.builtins',
+    {},
+  );
+  const [jobsVersion, setJobsVersion] = useState(0);
+  const jobList = useRequest<MaintenanceJob[]>(
+    'promptJob.list',
+    { projectId: project.id, refreshKey: jobsVersion },
+    true,
+    true,
+  );
+  const jobsNow = jobList.data ?? jobs;
   const [optionsOpen, setOptionsOpen] = useState(false);
-  const loadedJobPrompt = useRef('');
+  const [editor, setEditor] = useState<OperationDraft>();
+  const [notice, setNotice] = useState('');
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -103,21 +119,9 @@ export function PromptLine({
     return () => window.removeEventListener('factory:focus-prompt-line', onFocus);
   }, []);
 
-  const pickJob = (id: string) => {
-    const job = jobs.find((candidate) => candidate.id === id);
-    if (!job) return;
-    loadedJobPrompt.current = job.prompt;
-    setJobLabel(job.name);
-    setPromptText(job.prompt);
-    const jobAgent = (job.meta as { agent?: unknown } | null)?.agent;
-    setAgentText(typeof jobAgent === 'string' ? jobAgent : '');
-  };
-
   // Queueing alone does not start anything on a paused/blocked lane or
   // a paused system: say so in the confirmation instead of letting the
-  // queued prompt sit silently. (A finished lane needs no hint:
-  // creating a turn un-finishes it and the reconciler picks the work
-  // up on its own.)
+  // queued prompt sit silently.
   const startHint = !project.enabled
     ? ' Turn the lane on first — a disabled lane cannot run queued work.'
     : project.state === 'blocked'
@@ -135,16 +139,26 @@ export function PromptLine({
     void action.run(() => call('turn.create', { projectId: project.id, path, dispatch }))
       .then((ok) => {
         if (ok) {
+          setPlanPath(path);
+          planTouched.current = true;
           setOptionsOpen(false);
           setNotice(`Queued plan ${path} — it runs in queue order.${startHint}`);
         }
       });
   };
 
-  const send = () => {
-    const prompt = promptText.trim();
-    if (!prompt) return;
-    const label = jobLabel && prompt === loadedJobPrompt.current ? jobLabel : 'One-off prompt';
+  const queueAllPlans = () => {
+    setNotice('');
+    void action.run(() => call('turn.createMany', { projectId: project.id, paths: planCandidates }))
+      .then((ok) => {
+        if (ok) {
+          setOptionsOpen(false);
+          setNotice(`Queued all ${planCandidates.length} detected plans — they run in queue order.${startHint}`);
+        }
+      });
+  };
+
+  const queuePromptWith = (name: string, prompt: string, after?: () => void) => {
     setNotice('');
     void action.run(() => call('turn.createPrompt', {
       projectId: project.id,
@@ -154,16 +168,122 @@ export function PromptLine({
       repeat,
       requireCommit,
       dispatch,
-      name: label,
+      name,
     })).then((ok) => {
       if (!ok) return;
       setOptionsOpen(false);
-      setNotice(`Queued ${label === 'One-off prompt' ? 'your prompt' : label}${repeat > 1 ? ` ×${repeat}` : ''} — runs after whatever is already queued.${startHint}`);
+      setEditor(undefined);
+      after?.();
+      setNotice(`Queued ${name === 'One-off prompt' ? 'your prompt' : name}${repeat > 1 ? ` ×${repeat}` : ''} — runs after whatever is already queued.${startHint}`);
+    });
+  };
+
+  const send = () => {
+    const prompt = promptText.trim();
+    if (!prompt) return;
+    queuePromptWith('One-off prompt', prompt, () => {
       setPromptText('');
-      setJobLabel('');
-      loadedJobPrompt.current = '';
       removeLocal(draftKey);
     });
+  };
+
+  const pickPlan = (value: string) => {
+    if (!value) return;
+    if (value === '__all__') {
+      queueAllPlans();
+      return;
+    }
+    queuePlan(value);
+  };
+
+  const pickOperation = (value: string) => {
+    if (!value) return;
+    if (value === '__add__') {
+      setEditor({
+        mode: 'template', name: '', description: '', prompt: '', originalPrompt: '',
+      });
+      return;
+    }
+    if (value === '__custom__') {
+      setEditor({
+        mode: 'custom', name: '', description: '', prompt: '', originalPrompt: '',
+      });
+      return;
+    }
+    const job = jobsNow.find((candidate) => candidate.id === value);
+    if (!job) return;
+    const jobAgent = (job.meta as { agent?: unknown } | null)?.agent;
+    if (typeof jobAgent === 'string' && jobAgent) setAgentText(jobAgent);
+    setEditor({
+      mode: 'existing',
+      jobId: job.id,
+      name: job.name,
+      description: job.description ?? '',
+      prompt: job.prompt,
+      originalPrompt: job.prompt,
+    });
+  };
+
+  const chooseTemplate = (name: string) => {
+    const template = (builtins.data ?? []).find((candidate) => candidate.name === name);
+    setEditor((current) => current ? {
+      ...current,
+      templateName: name,
+      name: name,
+      description: template?.description ?? '',
+      prompt: template?.prompt ?? '',
+    } : current);
+  };
+
+  const saveOperation = (queueAfter: boolean) => {
+    if (!editor) return;
+    const name = editor.name.trim();
+    const prompt = editor.prompt.trim();
+    if (!name || !prompt) return;
+    setNotice('');
+    void action.run(async () => {
+      const created = await call<MaintenanceJob>('promptJob.create', {
+        projectId: project.id,
+        name,
+        ...(editor.description.trim() ? { description: editor.description.trim() } : {}),
+        prompt,
+        schedule: 'manual',
+        enabled: true,
+      });
+      setJobsVersion((value) => value + 1);
+      if (queueAfter) {
+        await call('promptJob.run', {
+          id: created.id,
+          ...(planPath.trim() ? { planPath: planPath.trim() } : {}),
+          repeat,
+        });
+        setNotice(`Added and queued operation ${name}${repeat > 1 ? ` ×${repeat}` : ''}.${startHint}`);
+      } else {
+        setNotice(`Added operation ${name} — pick it from the Operation dropdown to queue it.`);
+      }
+      setEditor(undefined);
+    });
+  };
+
+  const queueEditor = () => {
+    if (!editor) return;
+    const name = editor.name.trim();
+    const prompt = editor.prompt.trim();
+    if (!name || !prompt) return;
+    if (editor.mode === 'existing' && editor.jobId && prompt === editor.originalPrompt) {
+      setNotice('');
+      void action.run(() => call('promptJob.run', {
+        id: editor.jobId,
+        ...(planPath.trim() ? { planPath: planPath.trim() } : {}),
+        repeat,
+      })).then((ok) => {
+        if (!ok) return;
+        setEditor(undefined);
+        setNotice(`Queued operation ${name}${repeat > 1 ? ` ×${repeat}` : ''}.${startHint}`);
+      });
+      return;
+    }
+    queuePromptWith(name, prompt);
   };
 
   const gauge = gaugeText(laneSession);
@@ -199,20 +319,52 @@ export function PromptLine({
         }
       }}
     >
-      <PlanChips
-        candidates={planCandidates}
-        label="Queue a plan:"
-        onPick={queuePlan}
-      />
+      <div className="row queue-combos">
+        <label className="queue-combo">
+          <span className="muted small">Plan</span>
+          <select
+            aria-label="Queue a plan"
+            title="Queue a detected TODO*.md plan file"
+            value=""
+            onChange={(event) => pickPlan(event.target.value)}
+          >
+            <option value="">
+              {planCandidates.length === 0 ? 'No plans detected' : 'Queue a plan…'}
+            </option>
+            {planCandidates.map((file) => (
+              <option key={file} value={file}>{file}</option>
+            ))}
+            {planCandidates.length > 1 ? (
+              <option value="__all__">Queue all {planCandidates.length} plans</option>
+            ) : null}
+          </select>
+        </label>
+        <label className="queue-combo">
+          <span className="muted small">Operation</span>
+          <select
+            aria-label="Queue an operation"
+            title="Open an operation prompt in the editor, or add a new one"
+            value=""
+            onChange={(event) => pickOperation(event.target.value)}
+          >
+            <option value="">{jobsNow.length === 0 ? 'No operations' : 'Queue an operation…'}</option>
+            {jobsNow.map((job) => (
+              <option key={job.id} value={job.id}>{job.name}</option>
+            ))}
+            <option value="__add__">Add operation…</option>
+            <option value="__custom__">Add customized…</option>
+          </select>
+        </label>
+      </div>
+      <ErrorNote when={planCandidatesError}>
+        Plan detection failed ({planCandidatesError}) — type a plan path in Options.
+      </ErrorNote>
       <textarea
         id="prompt-line-input"
         aria-label="Prompt"
         rows={2}
         value={promptText}
-        onChange={(event) => {
-          setPromptText(event.target.value);
-          if (jobLabel && event.target.value !== loadedJobPrompt.current) setJobLabel('');
-        }}
+        onChange={(event) => setPromptText(event.target.value)}
         placeholder="Type the next prompt…"
       />
       <div className="row prompt-dispatch-row">
@@ -262,21 +414,6 @@ export function PromptLine({
                 </button>
               ))}
             </div>
-            <label className="row prompt-job-field">
-              Prompt job
-              <select
-                aria-label="Prompt job starter"
-                title="Load a saved prompt job into the prompt line"
-                value=""
-                disabled={jobs.length === 0}
-                onChange={(event) => pickJob(event.target.value)}
-              >
-                <option value="">{jobs.length === 0 ? 'No prompt jobs' : 'Prompt job…'}</option>
-                {jobs.map((job) => (
-                  <option key={job.id} value={job.id}>{job.name}</option>
-                ))}
-              </select>
-            </label>
             <div className="field-grid two prompt-fields">
               <label>
                 Plan file (optional)
@@ -296,7 +433,7 @@ export function PromptLine({
                   <button
                     type="button"
                     disabled={action.busy}
-                    title="Queue this plan file as a turn (any path, not just detected ones)"
+                    title="Queue this plan file as a task (any path, not just detected ones)"
                     onClick={() => queuePlan(planPath.trim())}
                   >
                     Queue this plan
@@ -340,25 +477,6 @@ export function PromptLine({
                 />
                 Require commit if files change
               </label>
-              {planCandidates.length > 1 ? (
-                <button
-                  type="button"
-                  disabled={action.busy}
-                  title={`Queue every detected plan: ${planCandidates.join(', ')}`}
-                  onClick={() => {
-                    setNotice('');
-                    void action.run(() => call('turn.createMany', { projectId: project.id, paths: planCandidates }))
-                      .then((ok) => {
-                        if (ok) {
-                          setOptionsOpen(false);
-                          setNotice(`Queued all ${planCandidates.length} detected plans — they run in queue order.${startHint}`);
-                        }
-                      });
-                  }}
-                >
-                  Queue all {planCandidates.length} plans
-                </button>
-              ) : null}
             </div>
             <p className="muted small" style={{ margin: 0 }}>
               Plan starters loop until the plan is complete; typed prompts run after whatever is already queued.
@@ -375,9 +493,6 @@ export function PromptLine({
         </button>
       </div>
 
-      <ErrorNote when={planCandidatesError}>
-        Plan detection failed ({planCandidatesError}) — type a plan path in Options.
-      </ErrorNote>
       <ErrorNote when={quickError}>Quick prompts failed to load: {quickError}</ErrorNote>
       <ErrorNote when={quickNotice?.tone === 'error'}>{quickNotice?.text}</ErrorNote>
       <StatusNote when={quickNotice?.tone === 'info'}>{quickNotice?.text}</StatusNote>
@@ -412,6 +527,95 @@ export function PromptLine({
         <div className="warn-text small" role="status">
           This prompt uses {'{{task.plan}}'} but no plan file is set in Options — it renders blank. Set one, or remove the variable.
         </div>
+      ) : null}
+
+      {editor ? (
+        <Modal
+          title={editor.mode === 'existing'
+            ? 'Operation — customize and queue'
+            : editor.mode === 'template'
+              ? 'Add operation'
+              : 'Add customized operation'}
+          onClose={() => setEditor(undefined)}
+        >
+          <div className="stack">
+            {editor.mode === 'template' ? (
+              <label>
+                Template
+                <select
+                  aria-label="Operation template"
+                  value={editor.templateName ?? ''}
+                  onChange={(event) => chooseTemplate(event.target.value)}
+                >
+                  <option value="">Choose a built-in operation…</option>
+                  {(builtins.data ?? []).map((template) => (
+                    <option key={template.name} value={template.name}>{template.name}</option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            <label>
+              Name
+              <input
+                aria-label="Operation name"
+                value={editor.name}
+                readOnly={editor.mode === 'existing'}
+                onChange={(event) => setEditor({ ...editor, name: event.target.value })}
+                placeholder="Operation name"
+              />
+            </label>
+            {editor.mode !== 'existing' ? (
+              <label>
+                Description (optional)
+                <input
+                  aria-label="Operation description"
+                  value={editor.description}
+                  onChange={(event) => setEditor({ ...editor, description: event.target.value })}
+                  placeholder="Short description"
+                />
+              </label>
+            ) : null}
+            <label>
+              Prompt
+              <textarea
+                aria-label="Operation prompt"
+                rows={10}
+                value={editor.prompt}
+                onChange={(event) => setEditor({ ...editor, prompt: event.target.value })}
+                placeholder="Write the operation prompt…"
+              />
+            </label>
+            <div className="row">
+              <button
+                type="button"
+                className="primary"
+                disabled={action.busy || !editor.name.trim() || !editor.prompt.trim()}
+                onClick={queueEditor}
+              >
+                {editor.mode === 'existing' ? 'Queue operation' : 'Queue edited prompt'}
+              </button>
+              {editor.mode !== 'existing' ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={action.busy || !editor.name.trim() || !editor.prompt.trim()}
+                    onClick={() => saveOperation(false)}
+                  >
+                    Add operation
+                  </button>
+                  <button
+                    type="button"
+                    disabled={action.busy || !editor.name.trim() || !editor.prompt.trim()}
+                    onClick={() => saveOperation(true)}
+                  >
+                    Add &amp; queue
+                  </button>
+                </>
+              ) : null}
+            </div>
+            <ErrorNote when={action.error}>{action.error}</ErrorNote>
+          </div>
+        </Modal>
       ) : null}
     </section>
   );

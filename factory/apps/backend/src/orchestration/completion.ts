@@ -1,5 +1,6 @@
 import type { Turn } from '@factory/shared';
 import { isFile, readHead, resolveInRepo } from '../files';
+import { contentLines, deriveWork, isPlanSignalLine, parsePlanSignals } from '../workitems/parse';
 
 // TODO files beyond this size are scanned head-only: a marker past the
 // cap cannot complete the task (it burns continuations, then blocks —
@@ -10,26 +11,11 @@ const MAX_SCAN_BYTES = 2_000_000;
 // blocks and blockquotes — TODOs that quote the completion instructions
 // must not complete themselves.
 const MARKER_LINE = /^\s*(<!--\s*factory:status:\s*complete\s*-->|factory:\s*status:\s*complete|\*\*DONE\*\*)/i;
-const CHECKBOX = /^\s*[-*]\s+\[( |x|X)\]\s+/;
 
 interface CompletionResult {
   complete: boolean;
-  signal: 'marker' | 'checkbox' | 'none';
+  signal: 'marker' | 'progress' | 'checkbox' | 'none';
   summary: string;
-}
-
-function contentLines(content: string): string[] {
-  const lines: string[] = [];
-  let inFence = false;
-  for (const line of content.split(/\r?\n/)) {
-    if (/^\s*(```|~~~)/.test(line)) {
-      inFence = !inFence;
-      continue;
-    }
-    if (inFence || /^\s*>/.test(line)) continue;
-    lines.push(line);
-  }
-  return lines;
 }
 
 export function detectCompletion(repoPath: string, task: Turn): CompletionResult {
@@ -38,8 +24,10 @@ export function detectCompletion(repoPath: string, task: Turn): CompletionResult
     return { complete: false, signal: 'none', summary: 'todo missing' };
   }
 
-  const lines = contentLines(readHead(fullPath, MAX_SCAN_BYTES) ?? '');
+  const content = readHead(fullPath, MAX_SCAN_BYTES) ?? '';
+  const lines = contentLines(content);
   const summary = lines
+    .filter((line) => !isPlanSignalLine(line))
     .map((line) => line.replace(MARKER_LINE, '').trim())
     .filter(Boolean)
     .at(-1)
@@ -49,7 +37,14 @@ export function detectCompletion(repoPath: string, task: Turn): CompletionResult
     return { complete: true, signal: 'marker', summary };
   }
 
-  const boxes = lines.filter((line) => CHECKBOX.test(line));
-  const complete = boxes.length > 0 && boxes.every((line) => /\[[xX]\]/.test(line));
-  return { complete, signal: complete ? 'checkbox' : 'none', summary };
+  const derivation = deriveWork(content);
+  if (derivation.complete) {
+    const explicit = parsePlanSignals(content).percent;
+    return {
+      complete: true,
+      signal: explicit !== undefined ? 'progress' : 'checkbox',
+      summary,
+    };
+  }
+  return { complete: false, signal: 'none', summary };
 }

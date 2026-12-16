@@ -96,10 +96,11 @@ await rig({ prefix: 'factory-ui-polish-', bin: 'toy' }, async ({ scratch, boot, 
   const freshVoid = await page.locator('.lane-run .output-panel').count();
   check('never-run lane has no empty terminal panel', freshVoid === 0, `count=${freshVoid}`);
   await page.waitForFunction(
-    () => [...document.querySelectorAll('.prompt-line button')].some((b) => b.textContent === 'TODO2.md'),
+    () => document.querySelector('select[aria-label="Queue a plan"] option[value="TODO2.md"]') !== null,
     null, { timeout: 15000 },
   );
-  check('prompt line shows detected-plan starters', (await page.getByRole('button', { name: 'TODO2.md' }).count()) >= 1);
+  const planOption = await page.locator('select[aria-label="Queue a plan"] option[value="TODO2.md"]').count();
+  check('prompt line shows detected-plan starters', planOption >= 1, `count=${planOption}`);
 
   // {{task.plan}} warning: clear the plan file first (the prompt line
   // auto-adopts the first candidate), then type the variable.
@@ -122,7 +123,7 @@ await rig({ prefix: 'factory-ui-polish-', bin: 'toy' }, async ({ scratch, boot, 
   // pending so its chip is stable mid-check (no dispatch race).
   await call('system.pause');
   try {
-    await page.getByRole('button', { name: 'TODO2.md' }).click();
+    await page.getByLabel('Queue a plan').selectOption('TODO2.md');
     await page.waitForFunction(
       () => document.querySelector('.turn-chips')?.textContent.includes('TODO2.md') ?? false,
       null, { timeout: 15000 },
@@ -133,7 +134,7 @@ await rig({ prefix: 'factory-ui-polish-', bin: 'toy' }, async ({ scratch, boot, 
   }
 
   // Settings: caret insert, then armed Load-built-in.
-  await page.locator('.lane-details > summary').click();
+  await page.getByRole('button', { name: /Details/ }).click();
   await page.locator('.panel-section > summary', { hasText: 'Run settings' }).click();
   const workPrompt = page.getByPlaceholder('Empty = built-in prompt.').first();
   await workPrompt.click();
@@ -162,6 +163,7 @@ await rig({ prefix: 'factory-ui-polish-', bin: 'toy' }, async ({ scratch, boot, 
   );
   check('armed Load-built-in replaces with the built-in prompt', true);
 
+  await page.getByRole('button', { name: 'Close' }).click();
   // Quick prompt completes; finished short output shrinks the block.
   await gotoHash(page, `/projects/${project.id}`);
   await openOptions(page);

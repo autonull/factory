@@ -55,8 +55,8 @@ await rig(
     );
     check('prompt line warns at >=90% before dispatch', true);
 
-    // Synthetic wrap-up from the Session disclosure.
-    await page.locator('.lane-details > summary').click();
+    // Synthetic wrap-up from the Session disclosure (Details modal).
+    await page.getByRole('button', { name: /Details/ }).click();
     await page.locator('.panel-section > summary', { hasText: 'Session' }).click();
     await page.getByRole('button', { name: /Wrap up & hand off \(synthetic\)/ }).waitFor({ timeout: 30000 });
     check('wrap-up offers synthetic mode at >=90%', true);

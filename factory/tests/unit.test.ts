@@ -63,6 +63,13 @@ describe('completion detection', () => {
       .toBe(false);
   });
 
+  it('progress marker 100% completes via progress signal; 50% does not', () => {
+    expect(detectCompletion(createRepo({ 'TODO.md': '<!-- factory:progress: 100% -->\n- [ ] still open\n' }), task('TODO.md')))
+      .toMatchObject({ complete: true, signal: 'progress' });
+    expect(detectCompletion(createRepo({ 'TODO.md': '<!-- factory:progress: 50% -->\n- [x] one\n' }), task('TODO.md')))
+      .toMatchObject({ complete: false, signal: 'none' });
+  });
+
   it('does not complete partial checklists or missing files', () => {
     expect(detectCompletion(createRepo({ 'TODO.md': '- [x] one\n- [ ] two\n' }), task('TODO.md')))
       .toMatchObject({ complete: false, signal: 'none' });

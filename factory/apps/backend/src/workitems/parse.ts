@@ -24,8 +24,13 @@ export interface WorkDerivation {
   remaining: number;
   /** First unchecked item, when any. */
   next: WorkItem | null;
-  /** Every checkbox checked (and at least one exists), or the
-   * file carries the factory completion marker. */
+  /** Agent-signalled percent (0–100) when present, else the checked-box
+   * ratio; undefined when neither is known (no items, no signal). */
+  percent?: number;
+  /** Optional agent feedback about the project (last feedback line). */
+  feedback?: string;
+  /** Every checkbox checked (and at least one exists), the completion
+   * marker, or the agent's progress signal reached 100%. */
   complete: boolean;
 }
 
@@ -33,6 +38,65 @@ export const COMPLETE_MARKER = '<!-- factory:status: complete -->';
 
 const CHECKBOX = /^\s*[-*+]\s+\[([ xX])\]\s+(.*)$/;
 const HEADING = /^#{1,6}\s+(.*)$/;
+const PROGRESS_MARKER = /^\s*(?:<!--\s*)?factory:\s*progress:\s*(\d{1,3})\s*%?\s*(?:-->)?\s*$/i;
+const FEEDBACK_MARKER = /^\s*(?:<!--\s*)?factory:\s*feedback:\s*(.*)$/i;
+
+/** Lines outside fenced code blocks and blockquotes: plan markers
+ * quoted in instructions must not count as the agent's own signal. */
+export function contentLines(content: string): string[] {
+  const lines: string[] = [];
+  let inFence = false;
+  for (const line of content.split(/\r?\n/)) {
+    if (/^\s*(```|~~~)/.test(line)) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence || /^\s*>/.test(line)) continue;
+    lines.push(line);
+  }
+  return lines;
+}
+
+/** `<!-- factory:progress: 42% -->` (or bare `factory:progress: 42`)
+ * on its own line; last marker wins; clamped to 0–100. */
+export function progressMarkerOf(line: string): number | undefined {
+  const match = PROGRESS_MARKER.exec(line);
+  if (!match) return undefined;
+  const value = Number(match[1]);
+  return Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : undefined;
+}
+
+/** `<!-- factory:feedback: text -->` (or bare `factory:feedback: text`). */
+export function feedbackMarkerOf(line: string): string | undefined {
+  const match = FEEDBACK_MARKER.exec(line);
+  if (!match) return undefined;
+  const text = match[1]!.replace(/\s*-->\s*$/, '').trim();
+  return text || undefined;
+}
+
+export function isPlanSignalLine(line: string): boolean {
+  return PROGRESS_MARKER.test(line) || FEEDBACK_MARKER.test(line);
+}
+
+export interface PlanSignals {
+  percent?: number;
+  feedback?: string;
+}
+
+export function parsePlanSignals(content: string): PlanSignals {
+  let percent: number | undefined;
+  let feedback: string | undefined;
+  for (const line of contentLines(content)) {
+    const progress = progressMarkerOf(line);
+    if (progress !== undefined) percent = progress;
+    const note = feedbackMarkerOf(line);
+    if (note !== undefined) feedback = note;
+  }
+  return {
+    ...(percent !== undefined ? { percent } : {}),
+    ...(feedback !== undefined ? { feedback } : {}),
+  };
+}
 
 export function parseWorkItems(content: string): WorkItem[] {
   const items: WorkItem[] = [];
@@ -92,13 +156,24 @@ export function nextSequencePlanFile(files: string[]): string {
 export function deriveWork(content: string): WorkDerivation {
   const items = parseWorkItems(content);
   const done = items.filter((item) => item.done).length;
-  const marker = content.includes(COMPLETE_MARKER);
+  const lines = contentLines(content);
+  const marker = lines.some((line) => line.includes(COMPLETE_MARKER));
+  const signals = parsePlanSignals(content);
+  const allChecked = items.length > 0 && done === items.length;
+  // Explicit progress (the agent's signal) drives completion when present:
+  // a plan may take several runs, and only 100% proceeds to the next.
+  // Without a signal, the legacy checkbox/marker rules apply unchanged.
+  const complete = marker || (signals.percent !== undefined ? signals.percent >= 100 : allChecked);
+  const percent = signals.percent
+    ?? (complete ? 100 : items.length > 0 ? Math.round((done / items.length) * 100) : undefined);
   return {
     items,
     done,
     total: items.length,
     remaining: items.length - done,
     next: items.find((item) => !item.done) ?? null,
-    complete: marker || (items.length > 0 && done === items.length),
+    ...(percent !== undefined ? { percent } : {}),
+    ...(signals.feedback !== undefined ? { feedback: signals.feedback } : {}),
+    complete,
   };
 }

@@ -12,7 +12,12 @@ lane page was still a confusing mess; direction: show the
 project as a task (e.g. TODO1.md from the queue) + the next
 available model, one stop button, and queue management. R7
 (deeper disclosure only) was superseded by **R8** the same day.
-**Next step: operator's look (toy first).**
+Later direction 2026-12-16: center the project page on **Queue +
+Output/Stats** (95% visible), with the rest behind modal buttons;
+queue operations from separate **Plan** and **Operation** combo
+boxes, with an operation-prompt editor (Add operation… / Add
+customized…). **Checkpoint committed (R8 + start of R9).** Fresh
+session: finish R9 verification/docs (see §3 R9 remaining).
 
 **Hard constraints (carried):** toy-only validation; `OutputPanel`
 streaming/pin/subscription behavior preserved (`…` `.8` risk
@@ -228,6 +233,33 @@ switch (now Details → Project) and §2.5's flat transcript cards
 
 Each slice: typecheck + build + affected rigs + G0 once, commit
 per slice with numbers (protocol `.7` §1).
+- **R9 — Progress/feedback + Queue/Output layout + Operations.**
+  **In progress 2026-12-16 (checkpoint committed).** Landed:
+  plan-file markers `<!-- factory:progress: N% -->` and
+  `<!-- factory:feedback: ... -->` (workitems/parse; explicit
+  progress drives completion at 100%, feedback optional); TurnMeta
+  progress/feedback stamped on check/create; Overview plan
+  percentage bar + feedback line; lane Task card percentage +
+  feedback; prompts request progress/feedback; auto-proceed to the
+  next `TODO<N>.md` on plan completion (`enqueueNextPlanTurn`).
+  UI: ProjectPage now Queue + Output/Stats side by side; History
+  and Details & settings open modals; PromptLine has separate Plan
+  and Operation combo boxes, operation editor modal (existing
+  customise + queue, Add operation…, Add customized…, save /
+  save & queue via promptJob create/list/builtins), Tested:
+  tsc ×2, build, suite 169 (new progress/marker tests),
+  affected rigs 19/9/14/11(agents 6, wrapup 6, p1batch 14,
+  ui-polish 19, glance2 9, laneoff 7) — 61 checks; not yet re-run
+  toy/pilot/full live after R9.
+  **R9 remaining (fresh session):** add live rig checks for
+  operation editor (select operation, edit prompt, queue; Add
+  operation template, Add customized, save) and plan dropdown
+  custom; add e2e test for progress→next-plan auto queue;
+  review Overview/lane screenshots; update README lane/dashboard
+  wording for modals, combo boxes, progress marker, feedback;
+  run full G0 (live 81 + new checks, toy 18, pilot 23);
+  delete dead PlanChips/CSS and unused prompt-job CSS; then
+  operator's look (toy first).
 
 ## 4. Progress log
 
@@ -327,30 +359,15 @@ per slice with numbers (protocol `.7` §1).
   suite 167, toy 18, pilot 23. **Next: operator's look** —
   toy first; no further slices queued in this plan. Pilot
   P0 stays HUMAN-gated per `.7`.
-- 2026-12-16: **R7/R8 — Task + Next model.** Operator saw the
-  R7 disclosure-heavy screen (single-turn transcript, collapsed
-  Details sections, Options summary, ending `ctx ctx` and
-  "Ready" during commit/advance, clipped wrapped output) and
-  called it still a confusing mess; proposed Task + Next model,
-  Stop, and queue management. R8 implemented that model:
-  `ProjectPage` now renders a Task + Next model card (task =
-  running/paused, queue head, or attention task; next model
-  from `nextAvailableModel` in `capacity.ts`, mirroring the
-  backend selector's preference/priority/slot ordering and the
-  maintenance-job preferred model); one Start/Stop/Resume
-  control (Start only when tasks are queued; lane on/off in
-  Details → Project); the viewed run's output + Run details;
-  a Queue panel (waiting rows with reorder/remove, attention
-  rows with Retry/Remove, plan starters, prompt line with
-  Options and auto-close on send/queue/quick); collapsible
-  Details sections Checks/History/Session/Project/Run settings.
-  `Transcript.tsx` deleted; `execution-picker`/turn-block CSS
-  removed; OutputPanel compactHeight clip fixed (CSS content
-  height); status distinguishes running vs finishing (committing/
-  advancing) and no stale "Ready"; legend fits two columns.
-  Rigs ported behavior-level (agents, laneoff, p1batch,
-  ui-polish, wrapup, glance2); check counts unchanged.
-  Verified: tsc ×2 clean, build clean, live 81/81 exit 0,
-  suite 167, toy 18, pilot 23. **Next: operator's look (toy
-  first).** Remaining backlog unchanged: pilot P0 (HUMAN-gated),
-  P2 on triggers, Session Export unsliced by design.
+- 2026-12-16: **R7/R8 — Task + Next model / Queue + Output.** R7
+  superseded by R8; see prior log. Later 2026-12-16 direction:
+  center the page on Queue + Output/Stats, rest behind modal
+  buttons; separate Plan and Operation combo boxes with an
+  operation prompt editor. Landed R9 checkpoint: progress
+  marker + optional feedback (parse/completion/prompt/TurnMeta/
+  Overview/lane), auto-next plan on completion; Queue/Output
+  two-column lane screen, History/Details modals, plan/operation
+  selects, operation editor modal. Tests 169 (progress/marker
+  tests). Affected rigs 61 checks pass. Fresh session finishes
+  R9 verification/docs as listed in §3. **Next: fresh session
+  R9 remaining (full G0 + operation-editor rigs + README).**

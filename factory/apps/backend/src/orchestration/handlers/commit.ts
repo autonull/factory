@@ -9,7 +9,7 @@ import { associateCommits } from '../../git/associate';
 import { transition } from '../transitions';
 import * as t from '../../db/schema';
 import { endLaneSessionForHandoff } from '../../sessions/service';
-import { enqueueFreshHandoffTurn } from '../../turns/service';
+import { enqueueFreshHandoffTurn, enqueueNextPlanTurn } from '../../turns/service';
 import { clearCurrent, clearCurrentExecution, createIntervention, setTurnStatus } from './shared';
 import { selectNextWork } from './prepare';
 
@@ -67,6 +67,12 @@ export async function onAdvancing(project: Project) {
         lastRunAt: new Date(),
         executionCount: sql`${t.maintenanceJobs.executionCount} + 1`,
       }).where(eq(t.maintenanceJobs.id, task.maintenanceJobId)).run();
+    }
+    // A plan may take several runs; at 100% its task completes and
+    // proceeds to the next plan in the TODO<N>.md sequence on disk
+    // (queued Fresh/continue-plan unless a turn already exists).
+    if (task.kind === 'todo') {
+      enqueueNextPlanTurn(project.id, task.path);
     }
     // Agent-curated wrap-up completed (`.8` S5): end the lane session
     // and seed the Fresh turn on the highest plan file now on disk —

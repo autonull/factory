@@ -7,6 +7,7 @@ import { Badge, ErrorNote, errorMessage, formatDurationMs, formatTime, gaugeText
 import { hasCapacityWait, hasSelectableModel, nextAvailableModel } from '../../capacity';
 import { quickNoticeFor, type QuickNotice } from '../../notices';
 import { Interventions } from '../../components/Interventions';
+import { Modal } from '../../components/Modal';
 import { Settings } from '../Settings';
 import { OutputPanel } from './OutputPanel';
 import { PromptLine } from './PromptLine';
@@ -38,6 +39,7 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
   // never disable the one button that halts a runaway agent.
   const stopAction = useAction();
   const [quickNotice, setQuickNotice] = useState<QuickNotice>();
+  const [modal, setModal] = useState<'history' | 'details'>();
   const [selectedExecutionId, setSelectedExecutionId] = useState<string | undefined>(initialExecutionId);
   const project = snapshot?.projects.find((candidate) => candidate.id === projectId);
   const turns = useMemo(
@@ -193,6 +195,8 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
           ? 'blocked — resolve the intervention'
           : `${headTurn.status} — retry or remove in Queue`)
     : 'add one below';
+  const headProgress = headTurn?.meta.progress;
+  const headFeedback = headTurn?.meta.feedback;
   const commitCount = commits.data?.length ?? 0;
   const sessionId = project.meta.session?.currentSessionId;
   const detailsSummary = [
@@ -373,155 +377,173 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
         </div>
       ) : null}
 
-      <section className="panel lane-run">
-        <div className="lane-run-grid">
-          <div className="lane-run-field">
-            <span className="lane-run-k">Task</span>
-            <strong className="lane-run-v">{headTurn ? turnLabel(headTurn) : 'No task queued'}</strong>
-            <span className="muted small">{taskHint}</span>
-          </div>
-          <div className="lane-run-field">
-            <span className="lane-run-k">Next model</span>
-            <strong className={nextPick.model ? 'lane-run-v' : 'lane-run-v muted'}>
-              {nextPick.model?.identifier ?? 'No available model'}
-            </strong>
-            <span className={nextPick.model ? 'muted small' : 'warn-text small'}>{modelHint}</span>
-          </div>
-        </div>
-        {selectedExecution ? (
-          <div className="lane-run-output">
-            <div className="row lane-run-output-head">
+      <div className="lane-main">
+        <section className="panel lane-queue">
+          <h2>Queue</h2>
+          <TurnChips project={project} turns={turns} />
+          <PromptLine
+            key={project.id}
+            project={project}
+            jobs={jobs}
+            planCandidates={planCandidates}
+            planCandidatesError={inspect.error}
+            modelsAvailable={hasSelectableModel(snapshot)}
+            quickPrompts={quickList}
+            quickBlocked={blocked}
+            quickBusy={action.busy}
+            quickNotice={quickNotice}
+            quickError={quickPrompts.error}
+            onQuickPrompt={runQuickPrompt}
+          />
+        </section>
+
+        <section className="panel lane-run">
+          <div className="lane-run-grid">
+            <div className="lane-run-field">
+              <span className="lane-run-k">Task</span>
+              <strong className="lane-run-v">{headTurn ? turnLabel(headTurn) : 'No task queued'}</strong>
               <span className="muted small">
-                Output{selectedTurn ? ` — ${turnLabel(selectedTurn)}` : ''}
+                {taskHint}{headProgress !== undefined ? ` · ${headProgress}% complete` : ''}
               </span>
-              <Badge value={selectedExecution.status} />
-              <span className="muted small">{formatTime(selectedExecution.startedAt)}</span>
             </div>
-            <OutputPanel
-              bare
-              executionId={selectedExecution.id}
-              running={selectedExecution.id === runningExecution?.id
-                || ACTIVE_EXEC_STATUSES.includes(selectedExecution.status)}
-              historical={currentExecution !== undefined && selectedExecution.id !== currentExecution.id}
-              startedAt={selectedExecution.startedAt}
-              durationMs={selectedExecution.durationMs}
-            />
-            {runFacts.length > 0 ? (
-              <details className="turn-details">
-                <summary className="small muted">Run details</summary>
-                <div className="turn-facts">
-                  {runFacts.map(([label, value]) => (
-                    <span className="fact" key={label}>
-                      <span className="fact-k">{label}</span>{' '}{value}
-                    </span>
-                  ))}
-                </div>
-              </details>
-            ) : null}
+            <div className="lane-run-field">
+              <span className="lane-run-k">Next model</span>
+              <strong className={nextPick.model ? 'lane-run-v' : 'lane-run-v muted'}>
+                {nextPick.model?.identifier ?? 'No available model'}
+              </strong>
+              <span className={nextPick.model ? 'muted small' : 'warn-text small'}>{modelHint}</span>
+            </div>
           </div>
-        ) : null}
-      </section>
-
-      <section className="panel lane-queue">
-        <h2>Queue</h2>
-        <TurnChips project={project} turns={turns} />
-        <PromptLine
-          key={project.id}
-          project={project}
-          jobs={jobs}
-          planCandidates={planCandidates}
-          planCandidatesError={inspect.error}
-          modelsAvailable={hasSelectableModel(snapshot)}
-          quickPrompts={quickList}
-          quickBlocked={blocked}
-          quickBusy={action.busy}
-          quickNotice={quickNotice}
-          quickError={quickPrompts.error}
-          onQuickPrompt={runQuickPrompt}
-        />
-      </section>
-
-      <details className="panel lane-details consolidated-details">
-        <summary>
-          <span>Details — {detailsSummary}</span>
-        </summary>
-        <div className="stack lane-details-body">
-          <PanelSection
-            title="Checks"
-            summary={`tests ${verification?.status ?? 'none'} · ${commitCount} commit${commitCount === 1 ? '' : 's'}`}
-          >
-            <CommitsPanel
-              subject={git.data?.head.subject}
-              error={commits.error}
-              loading={commits.loading}
-              commits={commits.data}
-              runCommits={currentExecution?.meta.commits ?? currentTurn?.meta.commits}
-              selectedCompleted={Boolean(currentExecution && currentExecution.status === 'completed')}
-            />
-            <VerificationPanel
-              verification={verification}
-              busy={action.busy}
-              onRunNow={() => control('project.verification.run', { force: true })}
-              viewedTurnId={currentExecution?.turnId}
-            />
-          </PanelSection>
-          {transcriptExecutions.length > 0 || history.error ? (
-            <PanelSection
-              title="History"
-              summary={`${transcriptExecutions.length} run${transcriptExecutions.length === 1 ? '' : 's'}`}
-            >
-              <ErrorNote when={history.error}>Execution history failed to load: {history.error}</ErrorNote>
-              <ErrorNote when={linkedExecution.error && initialExecutionId}>
-                Linked run could not be loaded ({linkedExecution.error}) — showing the current run instead.
-              </ErrorNote>
-              <div className="stack transcript-history-list">
-                {transcriptExecutions.map((execution) => {
-                  const turn = execution.turnId ? turnById.get(execution.turnId) : undefined;
-                  return (
-                    <button
-                      key={execution.id}
-                      type="button"
-                      className="turn-history-item"
-                      aria-current={execution.id === selectedExecution?.id ? 'true' : undefined}
-                      title="View this run's output"
-                      onClick={() => selectExecution(execution.id)}
-                    >
-                      <span className="turn-prompt">{turn ? turnLabel(turn) : execution.template}</span>
-                      <span className="turn-history-meta muted small">
-                        {execution.status} · {formatTime(execution.startedAt)}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </PanelSection>
+          {headFeedback ? (
+            <p className="muted small lane-run-feedback" title={headFeedback}>
+              Feedback: {headFeedback}
+            </p>
           ) : null}
-          <PanelSection title="Session" summary={sessionSummary}>
-            <SessionPanel
-              project={project}
-              modelIdentifier={currentModel?.identifier}
-              agentLabel={selectedExecution?.agent ?? project.config.agent}
-              allowModelChangeInSession={snapshot.system.allowModelChangeInSession}
-            />
-          </PanelSection>
-          <PanelSection title="Project" summary={projectSummary}>
-            <ProjectPanel
-              project={project}
-              git={git.data}
-              gitError={git.error}
-              verification={verification}
-              done={done}
-              total={turns.length}
-              currentTurn={currentTurn}
-              modelIdentifier={currentModel?.identifier}
-              sessionId={sessionId}
-            />
-          </PanelSection>
-          <PanelSection title="Run settings" summary={runSettingsSummary}>
-            <Settings key={project.id} project={project} />
-          </PanelSection>
-        </div>
-      </details>
+          {selectedExecution ? (
+            <div className="lane-run-output">
+              <div className="row lane-run-output-head">
+                <span className="muted small">
+                  Output{selectedTurn ? ` — ${turnLabel(selectedTurn)}` : ''}
+                </span>
+                <Badge value={selectedExecution.status} />
+                <span className="muted small">{formatTime(selectedExecution.startedAt)}</span>
+              </div>
+              <OutputPanel
+                bare
+                executionId={selectedExecution.id}
+                running={selectedExecution.id === runningExecution?.id
+                  || ACTIVE_EXEC_STATUSES.includes(selectedExecution.status)}
+                historical={currentExecution !== undefined && selectedExecution.id !== currentExecution.id}
+                startedAt={selectedExecution.startedAt}
+                durationMs={selectedExecution.durationMs}
+              />
+              {runFacts.length > 0 ? (
+                <details className="turn-details">
+                  <summary className="small muted">Run details</summary>
+                  <div className="turn-facts">
+                    {runFacts.map(([label, value]) => (
+                      <span className="fact" key={label}>
+                        <span className="fact-k">{label}</span>{' '}{value}
+                      </span>
+                    ))}
+                  </div>
+                </details>
+              ) : null}
+            </div>
+          ) : null}
+        </section>
+      </div>
+
+      <div className="row lane-more-actions">
+        {transcriptExecutions.length > 0 || history.error ? (
+          <button type="button" onClick={() => setModal('history')}>
+            History ({transcriptExecutions.length})
+          </button>
+        ) : null}
+        <button type="button" onClick={() => setModal('details')}>Details &amp; settings</button>
+      </div>
+
+      {modal === 'history' ? (
+        <Modal title="History" onClose={() => setModal(undefined)}>
+          <ErrorNote when={history.error}>Execution history failed to load: {history.error}</ErrorNote>
+          <ErrorNote when={linkedExecution.error && initialExecutionId}>
+            Linked run could not be loaded ({linkedExecution.error}) — showing the current run instead.
+          </ErrorNote>
+          <div className="stack transcript-history-list">
+            {transcriptExecutions.map((execution) => {
+              const turn = execution.turnId ? turnById.get(execution.turnId) : undefined;
+              return (
+                <button
+                  key={execution.id}
+                  type="button"
+                  className="turn-history-item"
+                  aria-current={execution.id === selectedExecution?.id ? 'true' : undefined}
+                  title="View this run's output"
+                  onClick={() => {
+                    selectExecution(execution.id);
+                    setModal(undefined);
+                  }}
+                >
+                  <span className="turn-prompt">{turn ? turnLabel(turn) : execution.template}</span>
+                  <span className="turn-history-meta muted small">
+                    {execution.status} · {formatTime(execution.startedAt)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </Modal>
+      ) : null}
+
+      {modal === 'details' ? (
+        <Modal title={`Details — ${detailsSummary}`} onClose={() => setModal(undefined)}>
+          <div className="stack">
+            <PanelSection
+              title="Checks"
+              summary={`tests ${verification?.status ?? 'none'} · ${commitCount} commit${commitCount === 1 ? '' : 's'}`}
+            >
+              <CommitsPanel
+                subject={git.data?.head.subject}
+                error={commits.error}
+                loading={commits.loading}
+                commits={commits.data}
+                runCommits={currentExecution?.meta.commits ?? currentTurn?.meta.commits}
+                selectedCompleted={Boolean(currentExecution && currentExecution.status === 'completed')}
+              />
+              <VerificationPanel
+                verification={verification}
+                busy={action.busy}
+                onRunNow={() => control('project.verification.run', { force: true })}
+                viewedTurnId={currentExecution?.turnId}
+              />
+            </PanelSection>
+            <PanelSection title="Session" summary={sessionSummary}>
+              <SessionPanel
+                project={project}
+                modelIdentifier={currentModel?.identifier}
+                agentLabel={selectedExecution?.agent ?? project.config.agent}
+                allowModelChangeInSession={snapshot.system.allowModelChangeInSession}
+              />
+            </PanelSection>
+            <PanelSection title="Project" summary={projectSummary}>
+              <ProjectPanel
+                project={project}
+                git={git.data}
+                gitError={git.error}
+                verification={verification}
+                done={done}
+                total={turns.length}
+                currentTurn={currentTurn}
+                modelIdentifier={currentModel?.identifier}
+                sessionId={sessionId}
+              />
+            </PanelSection>
+            <PanelSection title="Run settings" summary={runSettingsSummary}>
+              <Settings key={project.id} project={project} />
+            </PanelSection>
+          </div>
+        </Modal>
+      ) : null}
     </div>
   );
 }
