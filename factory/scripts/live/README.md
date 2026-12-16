@@ -28,14 +28,14 @@ is covered elsewhere (say so in the rig header).
 
 | Rig | Covers |
 |---|---|
-| `verify-p1batch.ts` | Quick-prompt notices per lane state (P1-1), inline dirty-file list (P1-5), segmented/queue a11y (P1-7), Activity payload expand (P1-4) |
-| `verify-laneoff.ts` | Lane-off lane prompt-line + quick-prompt hints, header switch |
+| `verify-p1batch.ts` | Quick-prompt notices per lane state (P1-1; quick prompts in Options), inline dirty-file list (P1-5), segmented/queue a11y (P1-7, Options), Activity payload expand (P1-4) |
+| `verify-laneoff.ts` | Lane-off lane prompt-line + quick-prompt hints (Options), header primary Turn lane on |
 | `verify-stale.ts` | Two-tab stale-snapshot immunity (silent mutations, burst, no reload) |
-| `verify-glance2.ts` | Blocked-lane word (sidebar) + warning tab title, fresh/running transcript guidance, labelled Activity filters, Models save notice |
+| `verify-glance2.ts` | Blocked-lane word (sidebar) + warning tab title, fresh lane opens on the composer (no empty terminal), running silent lane output guidance, labelled Activity filters, Models save notice |
 | `verify-models-bulk.ts` | Models Enable/Disable filtered (P1-11): filter-scoped counts, armed disable, filter-change disarm |
-| `verify-agents.ts` | OpenCode agent selection: project default (crunch) on work executions, prompt-line per-run pin (plan), transcript agent label, Settings default/stage round-trip |
-| `verify-ui-polish.ts` | UI polish tranches (TODO.factory.7 P1-1; lane ported in `.8` S4): badge tones, Preflight/Backups disclosures, Models filter height, compact transcript, plan starters + queued chips, `{{task.plan}}` warning, armed Load-built-in + caret insert, Activity pause-live, mobile queued chips fit |
-| `verify-wrapup.ts` | Wrap up & hand off (`.8` S5): gauge ≥90% warns inline, synthetic handoff writes + commits `TODO2.md`, session ends, next turn lands Fresh on it |
+| `verify-agents.ts` | OpenCode agent selection: project default (crunch) on work executions, prompt-line per-run pin (plan, Options), Run details agent fact, Details → Run settings default/stage round-trip |
+| `verify-ui-polish.ts` | UI polish tranches (TODO.factory.7 P1-1; lane ported through `.10` R8): badge tones, Preflight/Backups disclosures, Models filter height, never-run lane has no empty terminal, plan starters + queued tasks, `{{task.plan}}` warning, armed Load-built-in + caret insert (Details → Run settings), Activity pause-live, mobile queued tasks fit |
+| `verify-wrapup.ts` | Wrap up & hand off (`.8` S5; `.10` R8 path Details → Session): gauge ≥90% warns inline, synthetic handoff writes + commits `TODO2.md`, session ends, next turn lands Fresh on it |
 Deleted with Layout mode in `.8` S4: `verify-layout.mjs` (its
 persistence behavior has no successor — there is no layout state).
 

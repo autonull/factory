@@ -60,9 +60,9 @@ await rig(
     check('sidebar shows blocked word on blocked lane', (sidebarBlocked ?? '').includes('blocked'), sidebarBlocked ?? 'missing');
 
     await gotoHash(page, `/projects/${pFresh.id}`);
-    await page.waitForFunction(() => document.querySelector('.output-panel pre')?.textContent.includes('No execution yet') ?? false, null, { timeout: 30000 });
-    check('fresh lane terminal guides instead of blank', true,
-      (await page.evaluate(() => document.querySelector('.output-panel pre')?.textContent))?.slice(0, 120));
+    await page.locator('#prompt-line-input').waitFor({ timeout: 30000 });
+    const freshVoid = await page.locator('.lane-run .output-panel').count();
+    check('fresh lane opens straight on the composer (no empty terminal)', freshVoid === 0, `count=${freshVoid}`);
 
     await gotoHash(page, `/projects/${pA.id}`);
     await page.waitForFunction(() => document.querySelector('.output-panel pre')?.textContent.includes('Waiting for output') ?? false, null, { timeout: 30000 });

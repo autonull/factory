@@ -1,10 +1,11 @@
 // Wrap up & hand off live check (toy only, `.8` S5): a Continue turn
 // pushes the toy session past the 90% red threshold (limit seeded via
 // a temp models.dev catalog), the prompt line warns inline, and the
-// Session disclosure's Wrap up button takes the factory-synthetic
+// Session Details section's Wrap up button takes the factory-synthetic
 // path — TODO2.md written from deterministic facts + committed, lane
 // session ended, and the next turn lands Fresh on TODO2.md.
-// Manual script — see ./README.md.
+// Manual script — see ./README.md. `.10` R7 port: open the collapsible
+// Session section inside Details.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { rig, makeRepo, TOY_CFG } from './harness.ts';
@@ -55,7 +56,8 @@ await rig(
     check('prompt line warns at >=90% before dispatch', true);
 
     // Synthetic wrap-up from the Session disclosure.
-    await page.locator('summary', { hasText: 'Details' }).first().click();
+    await page.locator('.lane-details > summary').click();
+    await page.locator('.panel-section > summary', { hasText: 'Session' }).click();
     await page.getByRole('button', { name: /Wrap up & hand off \(synthetic\)/ }).waitFor({ timeout: 30000 });
     check('wrap-up offers synthetic mode at >=90%', true);
     await page.getByRole('button', { name: /Wrap up & hand off/ }).click();

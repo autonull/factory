@@ -94,13 +94,8 @@ export function OutputPanel({
     }
   }, [output, pinned]);
 
-  // A finished short output should not hold a live-sized terminal open:
-  // shrink to its line count (wrapped visual lines still scroll inside).
-  const lineCount = output ? output.split('\n').length : 0;
-  const compactHeight = !running && executionId && output
-    ? `${Math.min(Math.max(lineCount + 1, 6), 34)}em`
-    : undefined;
-
+  // Content-height output: the terminal grows with its lines up to the
+  // CSS max-height; no line-count estimate (which clipped long lines).
   const onScrollOutput = () => {
     const pre = preRef.current;
     if (!pre) return;
@@ -155,7 +150,6 @@ export function OutputPanel({
       ) : null}
       <pre
         ref={preRef}
-        style={compactHeight ? { height: compactHeight, minHeight: 0 } : undefined}
         onScroll={onScrollOutput}
         tabIndex={0}
         aria-label="Execution output"

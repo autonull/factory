@@ -3,9 +3,18 @@
 // list inline (>8 files), P1-7 segmented aria-pressed (no tablist) +
 // queue input aria-label, P1-4 Activity tap-to-expand payload.
 // Manual script — see ./README.md. Ported from the scratch rig of the
-// same name (TODO.factory.6 P1-9).
+// same name (TODO.factory.6 P1-9); `.10` R7 port: dispatch, quick
+// prompts and plan file live in the prompt-line Options disclosure.
 import { rig, makeRepo, TOY_CFG } from './harness.ts';
+import type { Page } from 'playwright-core';
 import type { Project } from '@factory/shared';
+
+const openOptions = async (page: Page) => {
+  const open = await page.locator('.prompt-disclosure').evaluate(
+    (el) => (el as HTMLDetailsElement).open,
+  );
+  if (!open) await page.locator('.prompt-disclosure summary').click();
+};
 
 await rig({ prefix: 'factory-p1batch-', bin: 'toy' }, async ({ scratch, boot, check, newPage, gotoHash, waitText }) => {
   const { call } = boot;
@@ -21,6 +30,7 @@ await rig({ prefix: 'factory-p1batch-', bin: 'toy' }, async ({ scratch, boot, ch
   check('setup: system paused banner visible', true);
 
   // P1-7 (on lane 1): no tablist; exactly one aria-pressed segment.
+  await openOptions(page);
   const tablistCount = await page.locator('[role="tablist"]').count();
   check('P1-7 no role=tablist', tablistCount === 0, `count=${tablistCount}`);
   const pressedTrue = await page.locator('.segmented button[aria-pressed="true"]').count();
@@ -52,6 +62,7 @@ await rig({ prefix: 'factory-p1batch-', bin: 'toy' }, async ({ scratch, boot, ch
   const dirtyLiCount = await page.locator('.dirty-file-list li').count();
   check('P1-5 all 12 dirty files listed', dirtyLiCount === 12, `count=${dirtyLiCount}`);
 
+  await openOptions(page);
   await page.getByRole('button', { name: /Summarize status/ }).click();
   await page.waitForFunction(
     () => document.querySelector('.prompt-line [role="alert"]')?.textContent.includes('but this lane is blocked'),
@@ -62,8 +73,8 @@ await rig({ prefix: 'factory-p1batch-', bin: 'toy' }, async ({ scratch, boot, ch
   check('P1-1 blocked notice does not say press Start', !blockedNotice.includes('press Start'), JSON.stringify(blockedNotice));
 
   // P1-7 successor (`.8` S4): the old QueuePanel add-plan input is gone;
-  // the prompt-line plan-file input (Plan & repeat disclosure) stays labelled.
-  await page.locator('.prompt-disclosure summary', { hasText: 'Options' }).click();
+  // the prompt-line plan-file input (Options disclosure) stays labelled.
+  await openOptions(page);
   const queueLabel = await page.getByLabel(/Plan file/).count();
   check('P1-7 prompt-line plan input is labelled', queueLabel === 1, `count=${queueLabel}`);
 

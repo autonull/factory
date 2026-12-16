@@ -3,21 +3,33 @@ import { ACTIVE_EXEC_STATUSES, ACTIVE_TURN_STATUSES, type Execution, type QuickP
 import { useAction, useRequest } from '../../hooks';
 import { call } from '../../realtime';
 import { useFactoryStore } from '../../store';
-import { ErrorNote, errorMessage, gaugeText, laneHref, modelForExecution, turnLabel } from '../../lib';
-import { hasCapacityWait, hasSelectableModel } from '../../capacity';
+import { Badge, ErrorNote, errorMessage, formatDurationMs, formatTime, gaugeText, isCyclingState, laneHref, modelForExecution, turnLabel } from '../../lib';
+import { hasCapacityWait, hasSelectableModel, nextAvailableModel } from '../../capacity';
 import { quickNoticeFor, type QuickNotice } from '../../notices';
 import { Interventions } from '../../components/Interventions';
 import { Settings } from '../Settings';
-import { Transcript } from './Transcript';
+import { OutputPanel } from './OutputPanel';
 import { PromptLine } from './PromptLine';
 import { TurnChips } from './TurnChips';
 import { CommitsPanel, PanelSection, ProjectPanel, SessionPanel, VerificationPanel, type GitStatus } from './panels';
 
+const STAGE_WORDS: Record<string, string> = {
+  selecting: 'picking the next task',
+  preparing: 'preparing',
+  executing: 'agent is working',
+  checking: 'checking the result',
+  reviewing: 'reviewing',
+  verifying: 'running tests',
+  committing: 'committing changes',
+  advancing: 'finishing up',
+};
+
 /**
- * Transcript lane screen (`.8` §3): status strip, transcript
- * scrollback, progressive disclosures (Checks / Session / Lane
- * details / Workflow), and the prompt line sticky at the bottom of
- * the lane column. No dock, no Layout mode — one column at any width.
+ * Lane screen (`.10` R8 task + model): one card shows the task
+ * (running, else the queue head) and the next available model, with
+ * the viewed run's output. One Stop/Start control. Queue management
+ * lists queued tasks and adds new ones. History, checks, session,
+ * project facts, and run settings live behind the Details disclosure.
  */
 export function ProjectPage({ projectId, initialExecutionId }: { projectId: string; initialExecutionId?: string }) {
   const snapshot = useFactoryStore((state) => state.snapshot);
@@ -131,39 +143,99 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
   const gauge = gaugeText(project.meta.session);
   // One plain-language status sentence (`.9` R1): the header's first
   // job is answering "what is happening / what do I do" in words.
-  // Priority: lane off > blocked > system paused > lane paused >
+  // Priority: lane off > blocked > system paused > stopped >
   // running > slot wait > error > finished > queued/idle.
-  const pendingCount = turns.filter((turn) => turn.status === 'pending').length;
+  const pendingTurns = turns.filter((turn) => turn.status === 'pending');
+  const pendingCount = pendingTurns.length;
+  const laneActive = Boolean(runningExecution) || isCyclingState(project.state);
+  const activeTask = laneActive || project.state === 'paused' ? currentTurn : undefined;
+  const attentionTurn = turns.find((turn) =>
+    ['blocked', 'failed', 'skipped', 'paused'].includes(turn.status));
+  const headTurn = activeTask ?? pendingTurns[0] ?? attentionTurn;
   let statusSentence: string;
   if (!project.enabled) {
-    statusSentence = 'Lane off — queued turns will not run until you turn the lane on.';
+    statusSentence = 'Lane off — queued tasks will not run until you turn the lane on.';
   } else if (blocked) {
     statusSentence = 'Blocked — resolve the intervention below, then resume.';
   } else if (snapshot.system.paused) {
     statusSentence = 'System paused — nothing runs until the system is resumed.';
   } else if (project.state === 'paused') {
-    statusSentence = 'Paused — resume to run queued turns.';
+    statusSentence = 'Stopped — press Resume to continue the current task.';
   } else if (runningExecution) {
     statusSentence = currentTurn ? `Running: ${turnLabel(currentTurn)}` : 'Running…';
   } else if (waitingForSlot) {
     statusSentence = 'Waiting for a free provider slot — retries automatically when one frees.';
+  } else if (isCyclingState(project.state)) {
+    const finishing = ['checking', 'reviewing', 'verifying', 'committing', 'advancing'].includes(project.state);
+    const stage = STAGE_WORDS[project.state] ?? project.state;
+    statusSentence = currentTurn
+      ? `${finishing ? 'Finishing' : 'Running'}: ${turnLabel(currentTurn)} — ${stage}`
+      : `${finishing ? 'Finishing' : 'Running'} — ${stage}`;
   } else if (project.state === 'error') {
-    statusSentence = project.lastError ? `Error — ${project.lastError}` : 'Error — see Lane details below.';
+    statusSentence = project.lastError ? `Error — ${project.lastError}` : 'Error — see Details below.';
   } else if (project.state === 'finished') {
     statusSentence = pendingCount > 0
-      ? 'Finished — press Start to run the queued turns.'
-      : 'Finished — all queued turns are done.';
+      ? 'Finished — press Start to run the queued tasks.'
+      : 'Finished — all queued tasks are done.';
   } else if (pendingCount > 0) {
-    statusSentence = `${pendingCount} turn${pendingCount === 1 ? '' : 's'} queued — will run in order.`;
+    statusSentence = `${pendingCount} task${pendingCount === 1 ? '' : 's'} queued — will run in order.`;
   } else {
-    statusSentence = 'Ready — queue a turn below to begin.';
+    statusSentence = 'Ready — add a task below to begin.';
   }
-  const laneFacts = [
-    git.data?.branch ?? null,
-    git.data ? (git.data.dirty ? `${git.data.dirtyFiles.length} dirty files` : 'clean tree') : null,
-    verification ? `tests ${verification.status}` : null,
+  const taskHint = headTurn
+    ? (activeTask
+      ? (project.state === 'paused'
+        ? 'current task — stopped'
+        : runningExecution ? 'running now' : 'finishing up')
+      : headTurn.status === 'pending'
+        ? 'next in queue'
+        : headTurn.status === 'blocked'
+          ? 'blocked — resolve the intervention'
+          : `${headTurn.status} — retry or remove in Queue`)
+    : 'add one below';
+  const commitCount = commits.data?.length ?? 0;
+  const sessionId = project.meta.session?.currentSessionId;
+  const detailsSummary = [
+    `tests ${verification?.status ?? 'none'}`,
+    `${commitCount} commit${commitCount === 1 ? '' : 's'}`,
+    sessionId ? `session ${sessionId.slice(0, 12)}…` : null,
     gauge,
   ].filter(Boolean).join(' · ');
+  const sessionSummary = [
+    sessionId ? `session ${sessionId.slice(0, 12)}…` : 'no session',
+    gauge ?? null,
+  ].filter(Boolean).join(' · ');
+  const projectSummary = [
+    git.data?.branch ?? 'no branch',
+    `${done}/${turns.length} task${turns.length === 1 ? '' : 's'} done`,
+  ].join(' · ');
+  const runSettingsSummary = `review ${project.config.reviewPolicy} · tests ${project.config.verificationPolicy} · commit ${project.config.gitPolicy}`;
+  const preferredJobMeta = headTurn?.maintenanceJobId
+    ? jobs.find((job) => job.id === headTurn.maintenanceJobId)?.meta
+    : undefined;
+  const preferredModel = typeof preferredJobMeta?.modelId === 'string' ? preferredJobMeta.modelId : null;
+  const nextPick = nextAvailableModel(snapshot, project, preferredModel);
+  const modelHint = !nextPick.model
+    ? 'no available model — open Models'
+    : nextPick.waitingForSlot
+      ? 'waiting for a free provider slot'
+      : `next available · ${nextPick.provider?.name ?? nextPick.provider?.id ?? 'provider'}`;
+  const turnById = new Map(turns.map((turn) => [turn.id, turn]));
+  const runFacts: Array<[string, string]> = [];
+  if (selectedExecution) {
+    const commitsOfRun = selectedExecution.meta.commits ?? selectedTurn?.meta.commits;
+    if (selectedExecution.durationMs != null) {
+      runFacts.push(['Duration', formatDurationMs(selectedExecution.durationMs)]);
+    }
+    if (commitsOfRun?.length) runFacts.push(['Commits', String(commitsOfRun.length)]);
+    if (verification?.turnId === selectedExecution.turnId && verification.status) {
+      runFacts.push(['Tests', verification.status]);
+    }
+    if (currentModel?.identifier) runFacts.push(['Model', currentModel.identifier]);
+    if (selectedExecution.agent) runFacts.push(['Agent', selectedExecution.agent]);
+    if (selectedExecution.meta.dispatch) runFacts.push(['Session', selectedExecution.meta.dispatch]);
+    if (selectedExecution.meta.flavor) runFacts.push(['Type', selectedExecution.meta.flavor]);
+  }
   const quickList = quickPrompts.data ?? [{ name: 'Summarize status', prompt: '', requireCommit: false }];
   const runQuickPrompt = (quick: QuickPrompt) => {
     if (!quick.prompt) return;
@@ -225,32 +297,43 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
         <div className="row lane-status-row">
           <p className="lane-status" role="status">{statusSentence}</p>
           <div className="row lane-controls">
-            {['idle', 'finished', 'error'].includes(project.state) ? (
-              <button className="primary" disabled={action.busy} title="Start the lane (also resumes a paused or finished lane)" onClick={() => control('project.start')}>Start</button>
-            ) : null}
-            <button
-              className={project.enabled ? 'switch-on' : undefined}
-              aria-pressed={project.enabled}
-              title={project.enabled
-                ? 'Disable this lane (master switch): stops its current run and parks it until re-enabled'
-                : 'Enable this lane (master switch): allows runs again once the lane is resumed/started'}
-              onClick={() => control('project.setEnabled', { enabled: !project.enabled })}
-            >
-              {project.enabled ? 'Turn lane off' : 'Turn lane on'}
-            </button>
-            {project.state === 'paused' ? (
+            {!project.enabled ? (
+              <button
+                className="primary"
+                disabled={action.busy}
+                title="Enable this lane (master switch): allows runs again once the lane is resumed or started"
+                onClick={() => control('project.setEnabled', { enabled: true })}
+              >
+                Turn lane on
+              </button>
+            ) : project.state === 'paused' ? (
               <button className="primary" disabled={action.busy} title="Resume this lane" onClick={() => control('project.resume')}>Resume</button>
-            ) : ['idle', 'finished', 'blocked', 'error'].includes(project.state) ? null : (
-              /* One halting button: Pause and Stop were the same backend
-                 call (stopProjectExecution delegates to pauseProject).
-                 It keeps the independent stopAction busy flag so a slow
-                 queue action can never disable the halt button. */
-              <button className="halt" disabled={stopAction.busy} title="Pause this lane (stops the current execution; Resume continues the same turn)" onClick={() => void stopAction.run(() => call('project.pause', { id: project.id }))}>Pause</button>
-            )}
+            ) : laneActive ? (
+              /* One halting button: Stop and the old Pause were the same
+                 backend call (stopProjectExecution delegates to
+                 pauseProject). It keeps the independent stopAction busy
+                 flag so a slow queue action can never disable it. */
+              <button
+                className="halt"
+                disabled={stopAction.busy}
+                title="Stop this lane (stops the current task; Resume continues it)"
+                onClick={() => void stopAction.run(() => call('project.pause', { id: project.id }))}
+              >
+                Stop
+              </button>
+            ) : pendingCount > 0 && ['idle', 'finished', 'error'].includes(project.state) ? (
+              <button
+                className="primary"
+                disabled={action.busy}
+                title="Start the lane to run the queued tasks"
+                onClick={() => control('project.start')}
+              >
+                Start
+              </button>
+            ) : null}
           </div>
         </div>
-        {laneFacts ? <p className="muted small lane-facts" title="Branch · working tree · tests · lane session context">{laneFacts}</p> : null}
-        <ErrorNote when={stopAction.error}>Pause failed: {stopAction.error}</ErrorNote>
+        <ErrorNote when={stopAction.error}>Stop failed: {stopAction.error}</ErrorNote>
       </header>
       {(snapshot.system.paused
         || (selectedExecution && ['failed', 'crashed'].includes(selectedExecution.status))
@@ -290,71 +373,57 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
         </div>
       ) : null}
 
-      <Transcript
-        executions={transcriptExecutions}
-        turns={turns}
-        models={snapshot.models}
-        selectedId={selectedExecution?.id}
-        currentId={currentExecution?.id}
-        verificationTurnId={verification?.turnId}
-        verificationStatus={verification?.status}
-        onSelect={selectExecution}
-        historyError={history.error}
-        linkedError={linkedExecution.error}
-        linkedId={initialExecutionId}
-      />
+      <section className="panel lane-run">
+        <div className="lane-run-grid">
+          <div className="lane-run-field">
+            <span className="lane-run-k">Task</span>
+            <strong className="lane-run-v">{headTurn ? turnLabel(headTurn) : 'No task queued'}</strong>
+            <span className="muted small">{taskHint}</span>
+          </div>
+          <div className="lane-run-field">
+            <span className="lane-run-k">Next model</span>
+            <strong className={nextPick.model ? 'lane-run-v' : 'lane-run-v muted'}>
+              {nextPick.model?.identifier ?? 'No available model'}
+            </strong>
+            <span className={nextPick.model ? 'muted small' : 'warn-text small'}>{modelHint}</span>
+          </div>
+        </div>
+        {selectedExecution ? (
+          <div className="lane-run-output">
+            <div className="row lane-run-output-head">
+              <span className="muted small">
+                Output{selectedTurn ? ` — ${turnLabel(selectedTurn)}` : ''}
+              </span>
+              <Badge value={selectedExecution.status} />
+              <span className="muted small">{formatTime(selectedExecution.startedAt)}</span>
+            </div>
+            <OutputPanel
+              bare
+              executionId={selectedExecution.id}
+              running={selectedExecution.id === runningExecution?.id
+                || ACTIVE_EXEC_STATUSES.includes(selectedExecution.status)}
+              historical={currentExecution !== undefined && selectedExecution.id !== currentExecution.id}
+              startedAt={selectedExecution.startedAt}
+              durationMs={selectedExecution.durationMs}
+            />
+            {runFacts.length > 0 ? (
+              <details className="turn-details">
+                <summary className="small muted">Run details</summary>
+                <div className="turn-facts">
+                  {runFacts.map(([label, value]) => (
+                    <span className="fact" key={label}>
+                      <span className="fact-k">{label}</span>{' '}{value}
+                    </span>
+                  ))}
+                </div>
+              </details>
+            ) : null}
+          </div>
+        ) : null}
+      </section>
 
-      <details className="panel lane-details consolidated-details">
-        <summary>
-          <span>
-            Details — tests {verification?.status ?? 'none'} · {commits.data?.length ?? 0} commit{(commits.data?.length ?? 0) === 1 ? '' : 's'}
-            {project.meta.session?.currentSessionId ? <> · session {project.meta.session.currentSessionId.slice(0, 12)}…</> : null}
-            {gauge ? <> · {gauge}</> : null}
-          </span>
-        </summary>
-        <PanelSection title="Checks">
-          <CommitsPanel
-            subject={git.data?.head.subject}
-            error={commits.error}
-            loading={commits.loading}
-            commits={commits.data}
-            runCommits={currentExecution?.meta.commits ?? currentTurn?.meta.commits}
-            selectedCompleted={Boolean(currentExecution && currentExecution.status === 'completed')}
-          />
-          <VerificationPanel
-            verification={verification}
-            busy={action.busy}
-            onRunNow={() => control('project.verification.run', { force: true })}
-            viewedTurnId={currentExecution?.turnId}
-          />
-        </PanelSection>
-        <PanelSection title="Session">
-          <SessionPanel
-            project={project}
-            modelIdentifier={currentModel?.identifier}
-            agentLabel={selectedExecution?.agent ?? project.config.agent}
-            allowModelChangeInSession={snapshot.system.allowModelChangeInSession}
-          />
-        </PanelSection>
-        <PanelSection title="Project">
-          <ProjectPanel
-            project={project}
-            git={git.data}
-            gitError={git.error}
-            verification={verification}
-            done={done}
-            total={turns.length}
-            currentTurn={currentTurn}
-            modelIdentifier={currentModel?.identifier}
-            sessionId={project.meta.session?.currentSessionId}
-          />
-        </PanelSection>
-        <PanelSection title="Run settings">
-          <Settings key={project.id} project={project} />
-        </PanelSection>
-      </details>
-
-      <div className="lane-bottom">
+      <section className="panel lane-queue">
+        <h2>Queue</h2>
         <TurnChips project={project} turns={turns} />
         <PromptLine
           key={project.id}
@@ -370,7 +439,89 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
           quickError={quickPrompts.error}
           onQuickPrompt={runQuickPrompt}
         />
-      </div>
+      </section>
+
+      <details className="panel lane-details consolidated-details">
+        <summary>
+          <span>Details — {detailsSummary}</span>
+        </summary>
+        <div className="stack lane-details-body">
+          <PanelSection
+            title="Checks"
+            summary={`tests ${verification?.status ?? 'none'} · ${commitCount} commit${commitCount === 1 ? '' : 's'}`}
+          >
+            <CommitsPanel
+              subject={git.data?.head.subject}
+              error={commits.error}
+              loading={commits.loading}
+              commits={commits.data}
+              runCommits={currentExecution?.meta.commits ?? currentTurn?.meta.commits}
+              selectedCompleted={Boolean(currentExecution && currentExecution.status === 'completed')}
+            />
+            <VerificationPanel
+              verification={verification}
+              busy={action.busy}
+              onRunNow={() => control('project.verification.run', { force: true })}
+              viewedTurnId={currentExecution?.turnId}
+            />
+          </PanelSection>
+          {transcriptExecutions.length > 0 || history.error ? (
+            <PanelSection
+              title="History"
+              summary={`${transcriptExecutions.length} run${transcriptExecutions.length === 1 ? '' : 's'}`}
+            >
+              <ErrorNote when={history.error}>Execution history failed to load: {history.error}</ErrorNote>
+              <ErrorNote when={linkedExecution.error && initialExecutionId}>
+                Linked run could not be loaded ({linkedExecution.error}) — showing the current run instead.
+              </ErrorNote>
+              <div className="stack transcript-history-list">
+                {transcriptExecutions.map((execution) => {
+                  const turn = execution.turnId ? turnById.get(execution.turnId) : undefined;
+                  return (
+                    <button
+                      key={execution.id}
+                      type="button"
+                      className="turn-history-item"
+                      aria-current={execution.id === selectedExecution?.id ? 'true' : undefined}
+                      title="View this run's output"
+                      onClick={() => selectExecution(execution.id)}
+                    >
+                      <span className="turn-prompt">{turn ? turnLabel(turn) : execution.template}</span>
+                      <span className="turn-history-meta muted small">
+                        {execution.status} · {formatTime(execution.startedAt)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </PanelSection>
+          ) : null}
+          <PanelSection title="Session" summary={sessionSummary}>
+            <SessionPanel
+              project={project}
+              modelIdentifier={currentModel?.identifier}
+              agentLabel={selectedExecution?.agent ?? project.config.agent}
+              allowModelChangeInSession={snapshot.system.allowModelChangeInSession}
+            />
+          </PanelSection>
+          <PanelSection title="Project" summary={projectSummary}>
+            <ProjectPanel
+              project={project}
+              git={git.data}
+              gitError={git.error}
+              verification={verification}
+              done={done}
+              total={turns.length}
+              currentTurn={currentTurn}
+              modelIdentifier={currentModel?.identifier}
+              sessionId={sessionId}
+            />
+          </PanelSection>
+          <PanelSection title="Run settings" summary={runSettingsSummary}>
+            <Settings key={project.id} project={project} />
+          </PanelSection>
+        </div>
+      </details>
     </div>
   );
 }

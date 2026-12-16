@@ -29,8 +29,11 @@ await rig({ prefix: 'factory-agents-' }, async ({ scratch, boot, check, newPage,
 
   const page = await newPage();
   await gotoHash(page, `/projects/${p1.id}`);
+  // Facts live behind the viewed turn's "Turn details" disclosure (R7).
+  await page.locator('.turn-details summary').waitFor({ timeout: 20000 });
+  await page.locator('.turn-details summary').click();
   await waitText(page, 'Agent crunch', 20000);
-  check('transcript turn summary shows agent next to model', true);
+  check('turn details shows agent next to model', true);
 
   // Per-run pin: prompt line + Agent disclosure.
   await page.fill('#prompt-line-input', 'agents rig probe prompt');
@@ -44,6 +47,9 @@ await rig({ prefix: 'factory-agents-' }, async ({ scratch, boot, check, newPage,
   check('prompt-line per-run pin ran as plan', Boolean(pinned), pinned?.agent);
 
   // Settings round-trip: default + per-stage agents from registration.
+  await page.locator('.lane-details > summary').waitFor({ timeout: 20000 });
+  await page.locator('.lane-details > summary').click();
+  await page.locator('.panel-section > summary', { hasText: 'Run settings' }).click();
   const defaultAgent = await page.getByLabel('Default agent (all stages)').inputValue();
   check('settings default agent shows crunch', defaultAgent === 'crunch', defaultAgent);
   const reviewAgent = await page.getByLabel('Review agent').inputValue();

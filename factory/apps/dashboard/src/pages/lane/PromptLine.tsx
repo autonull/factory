@@ -10,11 +10,12 @@ import {
 import type { QuickNotice } from '../../notices';
 
 /**
- * Prompt line (`.8` §3): the lane's only input mode — starters
- * (plan chips, quick prompts, prompt jobs), one prompt textarea,
- * Continue/Fresh/Fork dispatch, small disclosures for plan file,
- * agent and require-commit. Sticky to the bottom of the lane column
- * (see `.lane-bottom` in ProjectPage/styles).
+ * Prompt line (`.9` R3, `.10` R7 essentials-first): plan starters,
+ * the prompt textarea, and Send stay visible. Dispatch, quick
+ * prompts, prompt jobs, plan file, repeat, agent, and require-commit
+ * live behind one Options disclosure whose summary names the active
+ * choices. Drafts stay per lane; `.8` §2.4 quick-prompt semantics
+ * and `{{task.plan}}` warning behavior are unchanged.
  */
 export function PromptLine({
   project,
@@ -70,6 +71,7 @@ export function PromptLine({
   const agents = useRequest<AgentInfo[]>('agent.list', {});
   const [notice, setNotice] = useState('');
   const [jobLabel, setJobLabel] = useState('');
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const loadedJobPrompt = useRef('');
 
   useEffect(() => {
@@ -132,7 +134,10 @@ export function PromptLine({
     setNotice('');
     void action.run(() => call('turn.create', { projectId: project.id, path, dispatch }))
       .then((ok) => {
-        if (ok) setNotice(`Queued plan ${path} — it runs in queue order.${startHint}`);
+        if (ok) {
+          setOptionsOpen(false);
+          setNotice(`Queued plan ${path} — it runs in queue order.${startHint}`);
+        }
       });
   };
 
@@ -152,6 +157,7 @@ export function PromptLine({
       name: label,
     })).then((ok) => {
       if (!ok) return;
+      setOptionsOpen(false);
       setNotice(`Queued ${label === 'One-off prompt' ? 'your prompt' : label}${repeat > 1 ? ` ×${repeat}` : ''} — runs after whatever is already queued.${startHint}`);
       setPromptText('');
       setJobLabel('');
@@ -169,16 +175,23 @@ export function PromptLine({
     fresh: 'Start a new session, seeded from the plan file.',
     fork: 'Branch the session — experiment without changing the thread.',
   };
+  const dispatchLabel = dispatch === 'continue'
+    ? `Continue${laneSession?.currentSessionId ? ` ${laneSession.currentSessionId.slice(0, 12)}…` : ' session'}`
+    : dispatch === 'fork'
+      ? 'Fork session'
+      : 'Fresh session';
   const optionsSummary = [
+    dispatchLabel,
     planPath.trim() ? `plan ${planPath.trim()}` : null,
     repeat > 1 ? `×${repeat}` : null,
     agentText.trim() ? `agent ${agentText.trim()}` : null,
     !requireCommit ? 'no commit required' : null,
+    gauge ?? null,
   ].filter(Boolean).join(' · ');
 
   return (
     <section
-      className="panel prompt-line"
+      className="prompt-line"
       onKeyDown={(event) => {
         if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
           event.preventDefault();
@@ -186,63 +199,11 @@ export function PromptLine({
         }
       }}
     >
-      <div className="row prompt-starters">
-        <PlanChips
-          candidates={planCandidates}
-          label="Queue a plan:"
-          onPick={queuePlan}
-        />
-        {planCandidates.length > 1 ? (
-          <button
-            type="button"
-            disabled={action.busy}
-            title={`Queue every detected plan: ${planCandidates.join(', ')}`}
-            onClick={() => {
-              setNotice('');
-              void action.run(() => call('turn.createMany', { projectId: project.id, paths: planCandidates }))
-                .then((ok) => {
-                  if (ok) setNotice(`Queued all ${planCandidates.length} detected plans — they run in queue order.${startHint}`);
-                });
-            }}
-          >
-            Queue all {planCandidates.length}
-          </button>
-        ) : null}
-        <span className="muted small">Run now:</span>
-        {quickPrompts.map((quick) => (
-          <button
-            key={quick.name}
-            type="button"
-            disabled={quickBusy || !quick.prompt}
-            title={quickBlocked
-              ? 'Queues at the front; runs after you resolve the open intervention.'
-              : `Run “${quick.name}” now — no mode picking, no resume steps.`}
-            onClick={() => onQuickPrompt(quick)}
-          >
-            {quick.name}
-          </button>
-        ))}
-        <span className="muted small">Prompt job:</span>
-        <select
-          aria-label="Prompt job starter"
-          title="Load a saved prompt job into the prompt line"
-          value=""
-          disabled={jobs.length === 0}
-          onChange={(event) => pickJob(event.target.value)}
-        >
-          <option value="">{jobs.length === 0 ? 'No prompt jobs' : 'Prompt job…'}</option>
-          {jobs.map((job) => (
-            <option key={job.id} value={job.id}>{job.name}</option>
-          ))}
-        </select>
-      </div>
-      <ErrorNote when={planCandidatesError}>
-        Plan detection failed ({planCandidatesError}) — type a plan path in “Options” below.
-      </ErrorNote>
-      <ErrorNote when={quickError}>Quick prompts failed to load: {quickError}</ErrorNote>
-      <ErrorNote when={quickNotice?.tone === 'error'}>{quickNotice?.text}</ErrorNote>
-      <StatusNote when={quickNotice?.tone === 'info'}>{quickNotice?.text}</StatusNote>
-
+      <PlanChips
+        candidates={planCandidates}
+        label="Queue a plan:"
+        onPick={queuePlan}
+      />
       <textarea
         id="prompt-line-input"
         aria-label="Prompt"
@@ -252,31 +213,158 @@ export function PromptLine({
           setPromptText(event.target.value);
           if (jobLabel && event.target.value !== loadedJobPrompt.current) setJobLabel('');
         }}
-        placeholder={'Type the next prompt…\n⌘↵ sends. Use {{task.plan}} for the plan file in “Options”.'}
+        placeholder="Type the next prompt…"
       />
-
       <div className="row prompt-dispatch-row">
-        <div className="segmented" role="group" aria-label="Session dispatch">
-          {([
-            ['continue', laneSession?.currentSessionId ? `Continue ${laneSession.currentSessionId.slice(0, 12)}…` : 'Continue', 'Continue this lane\'s OpenCode session (keeps its context)'],
-            ['fresh', 'Fresh', 'Start a new OpenCode session (becomes the lane session)'],
-            ['fork', 'Fork', 'Branch the lane session — experiment without disturbing the thread'],
-          ] as const).map(([id, label, title]) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={dispatch === id}
-              className={dispatch === id ? 'active' : ''}
-              title={title}
-              onClick={() => setDispatch(id)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        {gauge ? (
-          <span className="muted small ctx-gauge" title="Latest-step context occupancy of the lane session">{gauge}</span>
-        ) : null}
+        <details
+          className="prompt-disclosure"
+          open={optionsOpen}
+          onToggle={(event) => setOptionsOpen(event.currentTarget.open)}
+        >
+          <summary className="small muted">Options · {optionsSummary}</summary>
+          <div className="stack prompt-disclosure-body">
+            <div>
+              <div className="segmented" role="group" aria-label="Session dispatch">
+                {([
+                  ['continue', `Continue${laneSession?.currentSessionId ? ` ${laneSession.currentSessionId.slice(0, 12)}…` : ''}`],
+                  ['fresh', 'Fresh'],
+                  ['fork', 'Fork'],
+                ] as const).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={dispatch === id}
+                    className={dispatch === id ? 'active' : ''}
+                    onClick={() => setDispatch(id)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <p className="muted small prompt-dispatch-desc">{dispatchDescription[dispatch]}</p>
+            </div>
+            <div className="row prompt-starters">
+              <span className="muted small">Run now:</span>
+              {quickPrompts.map((quick) => (
+                <button
+                  key={quick.name}
+                  type="button"
+                  disabled={quickBusy || !quick.prompt}
+                  title={quickBlocked
+                    ? 'Queues at the front; runs after you resolve the open intervention.'
+                    : `Run “${quick.name}” now — resumes a paused system or lane.`}
+                  onClick={() => {
+                    setOptionsOpen(false);
+                    onQuickPrompt(quick);
+                  }}
+                >
+                  {quick.name}
+                </button>
+              ))}
+            </div>
+            <label className="row prompt-job-field">
+              Prompt job
+              <select
+                aria-label="Prompt job starter"
+                title="Load a saved prompt job into the prompt line"
+                value=""
+                disabled={jobs.length === 0}
+                onChange={(event) => pickJob(event.target.value)}
+              >
+                <option value="">{jobs.length === 0 ? 'No prompt jobs' : 'Prompt job…'}</option>
+                {jobs.map((job) => (
+                  <option key={job.id} value={job.id}>{job.name}</option>
+                ))}
+              </select>
+            </label>
+            <div className="field-grid two prompt-fields">
+              <label>
+                Plan file (optional)
+                <input
+                  list="prompt-plans"
+                  value={planPath}
+                  onChange={(event) => {
+                    planTouched.current = true;
+                    setPlanPath(event.target.value);
+                  }}
+                  placeholder="None"
+                />
+                <datalist id="prompt-plans">
+                  {planCandidates.map((file) => <option key={file} value={file} />)}
+                </datalist>
+                {planPath.trim() ? (
+                  <button
+                    type="button"
+                    disabled={action.busy}
+                    title="Queue this plan file as a turn (any path, not just detected ones)"
+                    onClick={() => queuePlan(planPath.trim())}
+                  >
+                    Queue this plan
+                  </button>
+                ) : null}
+              </label>
+              <label>
+                Repeat
+                <input
+                  type="number"
+                  min={1}
+                  max={20}
+                  value={Number.isNaN(repeat) ? '' : repeat}
+                  onChange={(event) => setRepeat(
+                    event.target.value.trim() === '' ? Number.NaN : Number(event.target.value),
+                  )}
+                  onBlur={blurInt(
+                    Number.isNaN(repeat) ? 1 : repeat,
+                    1,
+                    (value) => setRepeat(Math.min(20, value)),
+                  )}
+                />
+              </label>
+              <label>
+                Agent
+                <input
+                  style={{ width: '100%' }}
+                  list="prompt-agents"
+                  value={agentText}
+                  onChange={(event) => setAgentText(event.target.value)}
+                  placeholder="OpenCode default"
+                  aria-label="Agent"
+                />
+                <AgentOptions agents={agents.data} id="prompt-agents" />
+              </label>
+              <label className="row">
+                <input
+                  type="checkbox"
+                  checked={requireCommit}
+                  onChange={(event) => setRequireCommit(event.target.checked)}
+                />
+                Require commit if files change
+              </label>
+              {planCandidates.length > 1 ? (
+                <button
+                  type="button"
+                  disabled={action.busy}
+                  title={`Queue every detected plan: ${planCandidates.join(', ')}`}
+                  onClick={() => {
+                    setNotice('');
+                    void action.run(() => call('turn.createMany', { projectId: project.id, paths: planCandidates }))
+                      .then((ok) => {
+                        if (ok) {
+                          setOptionsOpen(false);
+                          setNotice(`Queued all ${planCandidates.length} detected plans — they run in queue order.${startHint}`);
+                        }
+                      });
+                  }}
+                >
+                  Queue all {planCandidates.length} plans
+                </button>
+              ) : null}
+            </div>
+            <p className="muted small" style={{ margin: 0 }}>
+              Plan starters loop until the plan is complete; typed prompts run after whatever is already queued.
+            </p>
+          </div>
+        </details>
         <button
           type="button"
           className="primary prompt-send"
@@ -287,7 +375,12 @@ export function PromptLine({
         </button>
       </div>
 
-      <p className="muted small prompt-dispatch-desc">{dispatchDescription[dispatch]}</p>
+      <ErrorNote when={planCandidatesError}>
+        Plan detection failed ({planCandidatesError}) — type a plan path in Options.
+      </ErrorNote>
+      <ErrorNote when={quickError}>Quick prompts failed to load: {quickError}</ErrorNote>
+      <ErrorNote when={quickNotice?.tone === 'error'}>{quickNotice?.text}</ErrorNote>
+      <StatusNote when={quickNotice?.tone === 'info'}>{quickNotice?.text}</StatusNote>
 
       {nearlyFull ? (
         <div className="warn-text small row" role="status">
@@ -306,77 +399,9 @@ export function PromptLine({
         </div>
       ) : percent !== undefined && percent >= CONTEXT_WARN_PERCENT ? (
         <div className="muted small" role="status">
-          Context {percent}% — consider Wrap up &amp; hand off after this turn (in Details below the transcript).
+          Context {percent}% — consider Wrap up &amp; hand off after this task (in Details below).
         </div>
       ) : null}
-
-      <details className="prompt-disclosure">
-        <summary className="small muted">Options{optionsSummary ? ` · ${optionsSummary}` : ''}</summary>
-        <div className="field-grid two prompt-disclosure-body">
-          <label>
-            Plan file (optional)
-            <input
-              list="prompt-plans"
-              value={planPath}
-              onChange={(event) => {
-                planTouched.current = true;
-                setPlanPath(event.target.value);
-              }}
-              placeholder="None"
-            />
-            <datalist id="prompt-plans">
-              {planCandidates.map((file) => <option key={file} value={file} />)}
-            </datalist>
-            {planPath.trim() ? (
-              <button
-                type="button"
-                disabled={action.busy}
-                title="Queue this plan file as a turn (any path, not just detected ones)"
-                onClick={() => queuePlan(planPath.trim())}
-              >
-                Queue this plan
-              </button>
-            ) : null}
-          </label>
-          <label>
-            Repeat
-            <input
-              type="number"
-              min={1}
-              max={20}
-              value={Number.isNaN(repeat) ? '' : repeat}
-              onChange={(event) => setRepeat(
-                event.target.value.trim() === '' ? Number.NaN : Number(event.target.value),
-              )}
-              onBlur={blurInt(
-                Number.isNaN(repeat) ? 1 : repeat,
-                1,
-                (value) => setRepeat(Math.min(20, value)),
-              )}
-            />
-          </label>
-          <label>
-            Agent
-            <input
-              style={{ width: '100%' }}
-              list="prompt-agents"
-              value={agentText}
-              onChange={(event) => setAgentText(event.target.value)}
-              placeholder="OpenCode default"
-              aria-label="Agent"
-            />
-            <AgentOptions agents={agents.data} id="prompt-agents" />
-          </label>
-          <label className="row">
-            <input
-              type="checkbox"
-              checked={requireCommit}
-              onChange={(event) => setRequireCommit(event.target.checked)}
-            />
-            Require commit if files change
-          </label>
-        </div>
-      </details>
 
       <ErrorNote when={action.error}>{action.error}</ErrorNote>
       <StatusNote when={notice && !action.error}>{notice}</StatusNote>
@@ -385,12 +410,9 @@ export function PromptLine({
       </ErrorNote>
       {promptText.includes('{{task.plan}}') && !planPath.trim() ? (
         <div className="warn-text small" role="status">
-          This prompt uses {'{{task.plan}}'} but no plan file is set in “Options” — it renders blank. Set one, or remove the variable.
+          This prompt uses {'{{task.plan}}'} but no plan file is set in Options — it renders blank. Set one, or remove the variable.
         </div>
       ) : null}
-      <span className="muted small">
-        Plan starters loop until the plan is complete; typed prompts run after whatever is already queued.
-      </span>
     </section>
   );
 }

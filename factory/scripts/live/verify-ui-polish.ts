@@ -6,12 +6,21 @@
 // caret variable insert, Activity pause-live, and mobile queued
 // chips. Behavior-level only — see ./README.md; relax an assertion
 // here only when the behavior is covered elsewhere, and say so in
-// the check name.
+// the check name. `.10` R7 port: quick prompts live in Options and
+// Run settings is a collapsible Details section.
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { rig, makeRepo, TOY_CFG } from './harness.ts';
+import type { Page } from 'playwright-core';
 import type { Project } from '@factory/shared';
+
+const openOptions = async (page: Page) => {
+  const open = await page.locator('.prompt-disclosure').evaluate(
+    (el) => (el as HTMLDetailsElement).open,
+  );
+  if (!open) await page.locator('.prompt-disclosure summary').click();
+};
 
 await rig({ prefix: 'factory-ui-polish-', bin: 'toy' }, async ({ scratch, boot, check, newPage, gotoHash, waitText }) => {
   const { call, poll, snapshot } = boot;
@@ -83,10 +92,9 @@ await rig({ prefix: 'factory-ui-polish-', bin: 'toy' }, async ({ scratch, boot, 
 
   // Lane: fresh transcript compact; starters; plan warning; queued chips.
   await gotoHash(page, `/projects/${project.id}`);
-  await waitText(page, 'No execution yet');
-  const freshH = await page.evaluate(() =>
-    Math.round(document.querySelector('.output-panel .output')?.getBoundingClientRect().height ?? -1));
-  check('never-run transcript is compact', freshH > 0 && freshH < 200, `height=${freshH}`);
+  await page.waitForFunction(() => document.querySelector('#prompt-line-input') !== null, null, { timeout: 15000 });
+  const freshVoid = await page.locator('.lane-run .output-panel').count();
+  check('never-run lane has no empty terminal panel', freshVoid === 0, `count=${freshVoid}`);
   await page.waitForFunction(
     () => [...document.querySelectorAll('.prompt-line button')].some((b) => b.textContent === 'TODO2.md'),
     null, { timeout: 15000 },
@@ -125,7 +133,8 @@ await rig({ prefix: 'factory-ui-polish-', bin: 'toy' }, async ({ scratch, boot, 
   }
 
   // Settings: caret insert, then armed Load-built-in.
-  await page.locator('summary', { hasText: 'Details' }).first().click();
+  await page.locator('.lane-details > summary').click();
+  await page.locator('.panel-section > summary', { hasText: 'Run settings' }).click();
   const workPrompt = page.getByPlaceholder('Empty = built-in prompt.').first();
   await workPrompt.click();
   await workPrompt.fill('Do X now');
@@ -155,6 +164,7 @@ await rig({ prefix: 'factory-ui-polish-', bin: 'toy' }, async ({ scratch, boot, 
 
   // Quick prompt completes; finished short output shrinks the block.
   await gotoHash(page, `/projects/${project.id}`);
+  await openOptions(page);
   await page.getByRole('button', { name: /Summarize status/ }).click();
   await poll('quick prompt completes', async () => {
     const s = await snapshot();

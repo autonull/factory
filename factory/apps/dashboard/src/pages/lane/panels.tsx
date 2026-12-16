@@ -1,20 +1,35 @@
 import { useState, type ReactNode } from 'react';
-import type { Execution, Project, Snapshot, Turn } from '@factory/shared';
+import type { Project, Snapshot, Turn } from '@factory/shared';
 import { useAction, useArmed } from '../../hooks';
 import { call } from '../../realtime';
 import { ArmedButton, Badge, CONTEXT_BLOCK_PERCENT, ErrorNote, formatTime, gaugePercent, gaugeText, StatusNote, turnLabel } from '../../lib';
 
 type Verification = NonNullable<Snapshot['latestVerificationByProject'][string]>;
 
-/** One titled section inside the lane's single Details disclosure
- * (`.9` R4): every secondary surface renders through this wrapper
- * instead of stacking its own `<details>`. */
-export function PanelSection({ title, children }: { title: string; children: ReactNode }) {
+/**
+ * One collapsible section inside the lane's Details disclosure
+ * (`.10` R7): closed by default, with the live facts in the summary
+ * so closed ≠ uninformed. Every secondary surface renders through
+ * this wrapper.
+ */
+export function PanelSection({ title, summary, children }: {
+  title: string;
+  summary?: ReactNode;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
   return (
-    <section className="panel-section">
-      <h3>{title}</h3>
-      {children}
-    </section>
+    <details
+      className="panel-section"
+      open={open}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      <summary>
+        <span className="panel-section-title">{title}</span>
+        {summary ? <span className="muted small">{summary}</span> : null}
+      </summary>
+      <div className="panel-section-body">{children}</div>
+    </details>
   );
 }
 
@@ -132,40 +147,6 @@ export type GitStatus = {
   head: { shortSha: string | null; subject: string | null; committedAt: string | null };
 };
 
-/** Jump-to-turn select (`.8` §3): rendered by the transcript only
- * when turns exceed a screenful. Load errors are the caller's to show. */
-export function ExecutionPicker({
-  executions,
-  selectedId,
-  onSelect,
-  turns,
-}: {
-  executions: Execution[];
-  selectedId?: string;
-  onSelect: (id: string) => void;
-  turns: Turn[];
-}) {
-  const turnById = new Map(turns.map((turn) => [turn.id, turn]));
-  return (
-    <select
-      className="execution-picker"
-      aria-label="Jump to turn"
-      title="Jump to turn"
-      value={selectedId ?? ''}
-      onChange={(event) => onSelect(event.target.value)}
-    >
-      {executions.map((execution) => {
-        const turn = execution.turnId ? turnById.get(execution.turnId) : undefined;
-        return (
-          <option key={execution.id} value={execution.id}>
-            {formatTime(execution.startedAt)} · {turn ? turnLabel(turn) : execution.template} · {execution.status === 'completed' ? 'done' : execution.status}
-          </option>
-        );
-      })}
-    </select>
-  );
-}
-
 function UnregisterSection({ projectId }: { projectId: string }) {
   const action = useAction();
   const armed = useArmed();
@@ -218,7 +199,7 @@ export function ProjectPanel({
   sessionId?: string | null;
 }) {
   const rows: Array<[string, ReactNode] | null> = [
-    ['Progress', `${done}/${total} turns done`],
+    ['Progress', `${done}/${total} tasks done`],
     ['Now', currentTurn ? turnLabel(currentTurn) : '—'],
     ['Model', modelIdentifier ?? '—'],
     sessionId ? ['OpenCode session', <span title="Continue this exact session in a terminal tab">{sessionId}</span>] : null,
@@ -237,7 +218,36 @@ export function ProjectPanel({
       {rows.filter((row): row is [string, ReactNode] => row !== null).map(([label, value]) => (
         <div className="kv" key={label}><span>{label}</span><span>{value}</span></div>
       ))}
+      <LaneSwitch project={project} />
       <UnregisterSection projectId={project.id} />
+    </div>
+  );
+}
+function LaneSwitch({ project }: { project: Project }) {
+  const action = useAction();
+  return (
+    <div className="stack">
+      <div className="kv">
+        <span>Lane</span>
+        <span>
+          <button
+            type="button"
+            className={project.enabled ? undefined : 'switch-on'}
+            disabled={action.busy}
+            aria-pressed={project.enabled}
+            title={project.enabled
+              ? 'Disable this lane (master switch): stops its current run and parks it until re-enabled'
+              : 'Enable this lane (master switch): allows runs again once the lane is resumed or started'}
+            onClick={() => void action.run(() => call('project.setEnabled', {
+              id: project.id,
+              enabled: !project.enabled,
+            }))}
+          >
+            {project.enabled ? 'Turn lane off' : 'Turn lane on'}
+          </button>
+        </span>
+      </div>
+      <ErrorNote when={action.error}>{action.error}</ErrorNote>
     </div>
   );
 }
@@ -388,26 +398,29 @@ export function SessionPanel({
         </span>
       </div>
       <StatusNote when={notice && !action.error}>{notice}</StatusNote>
-      <form
-        className="session-adopt row"
-        onSubmit={(event) => {
-          event.preventDefault();
-          adopt(adoptText);
-        }}
-      >
-        <input
-          aria-label="Session id to adopt"
-          style={{ flex: '1 1 12rem' }}
-          placeholder="Adopt by session id, e.g. ses_…"
-          value={adoptText}
-          onChange={(event) => setAdoptText(event.target.value)}
-        />
-        <button type="submit" disabled={action.busy || !adoptText.trim()}>Adopt session</button>
-      </form>
-      <p className="muted small session-adopt-warn">
-        Adopting points this lane at that thread — make sure no other lane or terminal
-        is writing to it (one writer per session).
-      </p>
+      <details className="session-adopt-details">
+        <summary className="small muted">Adopt an existing session</summary>
+        <form
+          className="session-adopt row"
+          onSubmit={(event) => {
+            event.preventDefault();
+            adopt(adoptText);
+          }}
+        >
+          <input
+            aria-label="Session id to adopt"
+            style={{ flex: '1 1 12rem' }}
+            placeholder="Adopt by session id, e.g. ses_…"
+            value={adoptText}
+            onChange={(event) => setAdoptText(event.target.value)}
+          />
+          <button type="submit" disabled={action.busy || !adoptText.trim()}>Adopt session</button>
+        </form>
+        <p className="muted small session-adopt-warn">
+          Adopting points this lane at that thread — make sure no other lane or terminal
+          is writing to it (one writer per session).
+        </p>
+      </details>
       <ErrorNote when={action.error}>{action.error}</ErrorNote>
     </div>
   );

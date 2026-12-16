@@ -1,5 +1,5 @@
 import { BLOCKED_AVAILABILITY } from '@factory/shared';
-import type { Model, Provider, Snapshot } from '@factory/shared';
+import type { Model, Project, Provider, Snapshot } from '@factory/shared';
 
 /**
  * One model's selectable test, mirroring the backend selector: enabled,
@@ -23,6 +23,52 @@ export function isSelectableModel(
 export function hasSelectableModel(snapshot: Snapshot, now: number = Date.now()): boolean {
   const providersById = new Map(snapshot.providers.map((provider) => [provider.id, provider]));
   return snapshot.models.some((model) => isSelectableModel(model, providersById.get(model.providerId), now));
+}
+
+/** The model the backend selector would pick next: project model
+ * preferences first, then priority, and a preferred (maintenance-job)
+ * model ahead of the rest. Mirrors `models/selector.select()`'s
+ * ordering; `waitingForSlot` marks every selectable provider at its
+ * concurrency cap (a slot wait, not an outage). */
+export interface NextModel {
+  model?: Model;
+  provider?: Provider;
+  waitingForSlot: boolean;
+}
+
+export function nextAvailableModel(
+  snapshot: Snapshot,
+  project: Project,
+  preferredModelId?: string | null,
+  now: number = Date.now(),
+): NextModel {
+  const providersById = new Map(snapshot.providers.map((provider) => [provider.id, provider]));
+  const rows = snapshot.models
+    .map((model) => ({ model, provider: providersById.get(model.providerId) }))
+    .filter((row): row is { model: Model; provider: Provider } => (
+      row.provider !== undefined && isSelectableModel(row.model, row.provider, now)
+    ));
+  const preferences = project.config.modelPreferences ?? [];
+  const rank = (identifier: string) => {
+    const index = preferences.indexOf(identifier);
+    return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+  };
+  const ordered = rows.toSorted((left, right) => {
+    const byPreference = rank(left.model.identifier) - rank(right.model.identifier);
+    return byPreference !== 0 ? byPreference : left.model.priority - right.model.priority;
+  });
+  if (preferredModelId) {
+    const index = ordered.findIndex((row) => row.model.id === preferredModelId);
+    if (index > 0) {
+      const [preferred] = ordered.splice(index, 1);
+      if (preferred) ordered.unshift(preferred);
+    }
+  }
+  const free = ordered.find((row) => row.provider.currentConcurrency < row.provider.maxConcurrency);
+  if (free) return { model: free.model, provider: free.provider, waitingForSlot: false };
+  const waiting = ordered[0];
+  if (waiting) return { model: waiting.model, provider: waiting.provider, waitingForSlot: true };
+  return { waitingForSlot: false };
 }
 
 /** Presentational mirror of the backend selector's capacity test:

@@ -1,14 +1,18 @@
 # Software Factory — Plan v11: Lane Redesign (legibility first)
 
-**Status:** Active plan. Operator direction 2026-12-15: remove
-branding; rip the project (lane) pages apart and start over for
-intuitive control and observation; progressive disclosure for
-secondary options; the page must feel usable before it is used —
-legibility and obvious next actions over feature density.
-Backend, WS protocol, and data model are **not** in scope:
-dashboard-only redesign, no method/shape changes.
-**R0–R6 landed 2026-12-15** (§3/§4); next step is the
-operator's look (toy first). No further slices queued.
+**Status:** Active plan, operator-guided. Operator direction
+2026-12-15: remove branding; rip the project (lane) pages apart
+and start over for intuitive control and observation;
+progressive disclosure for secondary options; the page must feel
+usable before it is used — legibility and obvious next actions
+over feature density. Backend, WS protocol, and data model are
+**not** in scope: dashboard-only redesign, no method/shape changes.
+**R0–R6 landed 2026-12-15.** Operator feedback 2026-12-16: the
+lane page was still a confusing mess; direction: show the
+project as a task (e.g. TODO1.md from the queue) + the next
+available model, one stop button, and queue management. R7
+(deeper disclosure only) was superseded by **R8** the same day.
+**Next step: operator's look (toy first).**
 
 **Hard constraints (carried):** toy-only validation; `OutputPanel`
 streaming/pin/subscription behavior preserved (`…` `.8` risk
@@ -99,6 +103,19 @@ Load-built-in, Unregister, bulk-remove).
    choices self-describing in place; starters quiet; all options
    behind one disclosure whose summary names active choices.
 
+**R8 amendment (2026-12-16, operator direction).** The R7
+screen was still too dense. The lane page is now **Task + Next
+model** (running or queue-head task and the selector's next
+available model), one **Stop/Start/Resume** control, the viewed
+run's output, and **Queue** management (waiting tasks, attention
+tasks, plan starters, prompt line). History (pick a run to view
+its output), Checks, Session, Project (lane switch, Unregister)
+and Run settings sit in collapsible Details sections; prompt
+dispatch/quick prompts/jobs/plan/agent/repeat/commit sit behind
+the Options disclosure. This supersedes §2.2's visible lane
+switch (now Details → Project) and §2.5's flat transcript cards
+(now one viewed-run output + History section in Details).
+
 ## 3. Slices
 
 - **R0 — Branding removal.** Sidebar wordmark + nav glyphs
@@ -174,6 +191,40 @@ Load-built-in, Unregister, bulk-remove).
   unit test (⏻ wording). Verified: tsc ×2 clean, build
   clean, live 81/81 (6/9/7/9/14/11/19/6), suite 167, toy 18,
   pilot 23 (plan logs previously said 22 — count drifted).
+- **R7 — Deeper disclosure (superseded same day).**
+  Implemented 2026-12-16: profile-style single-turn transcript
+  (earlier turns disclosure, facts in Turn details), collapsible
+  Details sections, Options summary naming dispatch/plan/ctx,
+  collapsed options auto-close, OutputPanel compact clipping fix,
+  cycling-state status fix ("Finishing — committing changes").
+  Operator feedback: still a confusing mess; proposed Task + Next
+  model + Stop + Queue. Superseded by R8 before commit; the
+  sound pieces (cycling status, Options summary/auto-close,
+  output content height, collapsible sections, legend wrap)
+  were carried into R8.
+- **R8 — Task + Next model (operator direction 2026-12-16).**
+  **Done 2026-12-16** — lane page now: header status sentence
+  with one Start/Stop/Resume control (Start only when tasks are
+  queued; lane on/off moved to Details → Project); **Task + Next
+  model** card (running, paused, queue-head, or attention task;
+  next model from `nextAvailableModel` mirroring selector
+  ordering/preferences/slots + maintenance-job preferred model);
+  the viewed run's output with a Run details fact disclosure;
+  **Queue** panel (waiting rows with reorder/remove, attention
+  rows with Retry/Remove, plan starters, prompt line + Options);
+  **Details** sections Checks, History (pick an earlier run to
+  view its output), Session, Project (lane switch + Unregister),
+  Run settings. Deleted `Transcript.tsx` and dead turn-block/
+  transcript CSS; OutputPanel compactHeight inline sizing removed
+  (it clipped wrapped output; CSS content height now). Fixed
+  `ctx ctx` duplicate in summaries and "Ready" while committing/
+  advancing. Rigs ported behavior-level: agents (Run details +
+  Details → Run settings), laneoff (Options + primary), p1batch
+  (Options), ui-polish (Options + Run settings + no empty
+  terminal), wrapup (Details → Session), glance2 (no empty
+  terminal). Verified: tsc ×2 clean, build clean, live 81/81
+  (6/9/7/9/14/11/19/6), suite 167, toy 18, pilot 23.
+  **Next: operator's look (toy first).**
 
 Each slice: typecheck + build + affected rigs + G0 once, commit
 per slice with numbers (protocol `.7` §1).
@@ -276,3 +327,30 @@ per slice with numbers (protocol `.7` §1).
   suite 167, toy 18, pilot 23. **Next: operator's look** —
   toy first; no further slices queued in this plan. Pilot
   P0 stays HUMAN-gated per `.7`.
+- 2026-12-16: **R7/R8 — Task + Next model.** Operator saw the
+  R7 disclosure-heavy screen (single-turn transcript, collapsed
+  Details sections, Options summary, ending `ctx ctx` and
+  "Ready" during commit/advance, clipped wrapped output) and
+  called it still a confusing mess; proposed Task + Next model,
+  Stop, and queue management. R8 implemented that model:
+  `ProjectPage` now renders a Task + Next model card (task =
+  running/paused, queue head, or attention task; next model
+  from `nextAvailableModel` in `capacity.ts`, mirroring the
+  backend selector's preference/priority/slot ordering and the
+  maintenance-job preferred model); one Start/Stop/Resume
+  control (Start only when tasks are queued; lane on/off in
+  Details → Project); the viewed run's output + Run details;
+  a Queue panel (waiting rows with reorder/remove, attention
+  rows with Retry/Remove, plan starters, prompt line with
+  Options and auto-close on send/queue/quick); collapsible
+  Details sections Checks/History/Session/Project/Run settings.
+  `Transcript.tsx` deleted; `execution-picker`/turn-block CSS
+  removed; OutputPanel compactHeight clip fixed (CSS content
+  height); status distinguishes running vs finishing (committing/
+  advancing) and no stale "Ready"; legend fits two columns.
+  Rigs ported behavior-level (agents, laneoff, p1batch,
+  ui-polish, wrapup, glance2); check counts unchanged.
+  Verified: tsc ×2 clean, build clean, live 81/81 exit 0,
+  suite 167, toy 18, pilot 23. **Next: operator's look (toy
+  first).** Remaining backlog unchanged: pilot P0 (HUMAN-gated),
+  P2 on triggers, Session Export unsliced by design.

@@ -4,10 +4,10 @@ import { call } from '../../realtime';
 import { ArmedButton, Badge, ErrorNote, MoveButtons, turnLabel } from '../../lib';
 
 /**
- * Queued-turn chips (`.8` §3): renders only when pending or
- * attention-needing turns exist — chips in dispatch order with the
- * ↑↓ reorder machinery and armed remove, no table. Plan queueing
- * lives in the prompt-line starters; history lives in the transcript.
+ * Queue list (`.10` R8 queue management): waiting tasks in dispatch
+ * order with reorder + armed remove, plus attention-needing tasks with
+ * Retry/Remove. Renders inside the Queue panel; plan starters and new
+ * prompts live in the PromptLine below it.
  */
 export function TurnChips({ project, turns }: { project: Project; turns: Turn[] }) {
   const action = useAction();
@@ -29,13 +29,14 @@ export function TurnChips({ project, turns }: { project: Project; turns: Turn[] 
   };
 
   return (
-    <div className="turn-chips panel" aria-label="Queued turns">
+    <div className="stack turn-chips" aria-label="Queued tasks">
       <ErrorNote when={action.error}>{action.error}</ErrorNote>
       {pending.length > 0 ? (
-        <div className="row turn-chip-row">
-          <span className="muted small">Queued:</span>
+        <div className="queue-group">
+          <div className="muted small queue-group-label">Waiting ({pending.length})</div>
           {pending.map((turn, index) => (
-            <span className="turn-chip" key={turn.id}>
+            <div className="queue-item" key={turn.id}>
+              <span className="queue-item-pos muted small">#{index + 1}</span>
               <span className="turn-chip-label" title={turnLabel(turn)}>{turnLabel(turn)}</span>
               <MoveButtons
                 label={turnLabel(turn)}
@@ -51,19 +52,19 @@ export function TurnChips({ project, turns }: { project: Project; turns: Turn[] 
                 className="small-btn"
                 label="Remove"
                 confirmLabel="Confirm remove"
-                title="Remove this queued turn"
+                title="Remove this queued task"
                 onConfirm={() => remove(turn)}
               />
-            </span>
+            </div>
           ))}
         </div>
       ) : null}
       {attention.map((turn) => (
-        <div className="row turn-attention" key={turn.id}>
+        <div className="queue-item queue-attention" key={turn.id}>
           <Badge value={turn.status} />
           <span className="turn-chip-label" title={turnLabel(turn)}>{turnLabel(turn)}</span>
           {['blocked', 'failed', 'skipped'].includes(turn.status) ? (
-            <button disabled={action.busy} onClick={() => control('turn.retry', { id: turn.id })}>Retry</button>
+            <button type="button" disabled={action.busy} onClick={() => control('turn.retry', { id: turn.id })}>Retry</button>
           ) : null}
           {!ACTIVE_TURN_STATUSES.includes(turn.status) && !turn.currentExecutionId ? (
             <ArmedButton
@@ -73,7 +74,7 @@ export function TurnChips({ project, turns }: { project: Project; turns: Turn[] 
               className="small-btn"
               label="Remove"
               confirmLabel="Confirm remove"
-              title="Remove this turn"
+              title="Remove this task"
               onConfirm={() => remove(turn)}
             />
           ) : null}
