@@ -87,10 +87,15 @@ unless a WP names it. Prefer deleting code to adding it.
   preset fills prompt → Queue prompt → running (status line ages + live +
   Stop) → done 36–44 s (session stored, output mentions `subtract`) →
   Advanced (model, Clear session, timeouts, raw events) → queue TODO2 and
-  Stop → `stopped` (3 s, badge). Screenshots:
-  `/tmp/opencode/dash-{running,done,advanced,stopped}.png`. Fixed two bugs it
-  found: presets/events now load on WS open (not before connect); broadcast
-  snapshots keep `limits`. No dependency added.
+  Stop → `stopped` (3 s, badge). Fixed two bugs it found: presets/events now
+  load on WS open (not before connect); broadcast snapshots keep `limits`.
+  No dependency added.
+- [x] **Dark-mode screenshot set** (`25c810b`): 10 PNGs in
+  `factory2/screenshots/` (`overview-empty`, `overview`, `lane-empty`,
+  `lane-preset`, `lane-running`, `lane-advanced`, `lane-done`, `lane-stopped`,
+  `lane-failed`, `activity`), taken with headless Chromium + dark color
+  scheme + real CLI. Fixed the squeezed task label (`.task > .error` now
+  wraps to its own line; `strong` flexes). Listed in README UI section.
 
 ### Remaining
 
