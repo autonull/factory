@@ -471,11 +471,20 @@ describe('factory2', () => {
       const row = s.tasks.find((t) => t.id === task.id);
       return row?.status === 'running' && (s.runs.find((r) => r.task_id === task.id)?.pid ?? 0) > 0;
     });
-    const pid = snapshot.runs.find((r) => r.task_id === task.id)!.pid!;
+    const run = snapshot.runs.find((r) => r.task_id === task.id)!;
+    const pid = run.pid!;
+    let liveOutput = '';
+    for (let attempt = 0; attempt < 40 && !liveOutput.includes('sleeping'); attempt += 1) {
+      liveOutput = (await client.call<Run & { output: string }>('run.get', { id: run.id })).output;
+      if (!liveOutput.includes('sleeping')) await sleep(50);
+    }
+    expect(liveOutput).toContain('sleeping');
     expect(await client.call<boolean>('task.stop')).toBe(true);
     await client.waitFor((s) => s.tasks.find((t) => t.id === task.id)?.status === 'stopped');
+    await client.waitFor((s) => Boolean(s.runs.find((r) => r.task_id === task.id)?.session_id));
     const runs = await client.call<Run[]>('run.list', { taskId: task.id });
     expect(runs[0]!.status).toBe('stopped');
+    expect(runs[0]!.session_id).toBeTruthy();
     let alive = true;
     for (let attempt = 0; attempt < 100; attempt += 1) {
       try {

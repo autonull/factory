@@ -37,6 +37,7 @@ const state = {
   viewTaskId: null,
   outputRunId: null,
   output: '',
+  outputs: new Map(),
   info: null,
   notice: '',
   presets: [],
@@ -86,8 +87,9 @@ function connect() {
       state.ready = true;
       render();
     } else if (msg.type === 'output') {
+      const next = appendOutput(msg.runId, msg.text);
       if (msg.runId === state.outputRunId) {
-        state.output += msg.text;
+        state.output = next;
         state.lastOutputAt = Date.now();
         const pre = document.getElementById('output');
         if (pre) {
@@ -130,6 +132,13 @@ function displayedRun(projectId) {
   return projectRuns.find((r) => r.status === 'running') ?? projectRuns[0] ?? null;
 }
 
+function appendOutput(runId, text) {
+  const next = (state.outputs.get(runId) ?? '') + text;
+  const capped = next.length > 512_000 ? next.slice(-512_000) : next;
+  state.outputs.set(runId, capped);
+  return capped;
+}
+
 function syncOutput(run) {
   const runId = run?.id ?? null;
   const pre = document.getElementById('output');
@@ -144,12 +153,15 @@ function syncOutput(run) {
   state.outputEl = pre;
   if (runId !== state.outputRunId) {
     state.outputRunId = runId;
-    state.output = '';
+    state.output = state.outputs.get(runId) ?? '';
     state.lastOutputAt = Date.now();
-    if (pre) pre.textContent = 'Loading…';
+    if (pre) pre.textContent = state.output || 'Loading…';
     call('run.get', { id: runId }).then((full) => {
       if (state.outputRunId !== runId) return;
-      if (full.output && full.output.length >= state.output.length) state.output = full.output;
+      if (full.output && full.output.length >= state.output.length) {
+        state.output = full.output;
+        state.outputs.set(runId, full.output);
+      }
       const target = document.getElementById('output');
       if (target) {
         target.textContent = state.output || (run.status === 'running' ? 'Waiting for output…' : '(no output yet)');

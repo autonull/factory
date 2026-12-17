@@ -135,7 +135,7 @@ unless a WP names it. Prefer deleting code to adding it.
   `< 100` → new task per iteration: prompt `continue` in the same session;
   above `FACTORY_CONTEXT_THRESHOLD` (30%) of the model window (last
   `step_finish` tokens ÷ `opencode api GET /api/model?providerID=...`,
-  fallback `FACTORY_CONTEXT_WINDOW_TOKENS` 128k) → fresh session with the
+  fallback `FACTORY_CONTEXT_WINDOW_TOKENS` 1M) → fresh session with the
   original full prompt. 1 s gap (`FACTORY_CONTINUE_GAP_MS`), no cap
   (`FACTORY_MAX_ITERATIONS` 0 = unlimited), fail/timeout/stop ends the loop.
   Events `plan.continue`, `plan.complete`, `plan.progressMissing`,
@@ -158,6 +158,14 @@ unless a WP names it. Prefer deleting code to adding it.
   helper; handler param/queue helpers; adapter error parse; removed unused
   backend config exports. `pnpm typecheck` clean; `pnpm test` 17/17 (~10 s);
   Chromium smoke OK.
+- [x] **Run observations pass**: live `run.get` for running runs and a per-run
+  dashboard output cache keep the buffer across lane/tab switches; stopped runs
+  save `session_id`; context-window lookup retries and never caches a miss;
+  fallback window now 1M (30% ≈ 300k). Explains the false fresh TODO12 run:
+  106,809 tokens ÷ 128k fallback = 83.4%. Resumed the stopped TODO12 task
+  with `continue`; live output verified and it landed commits `cb283014` and
+  `fc019b49`. The test server shell hit its 10 min limit (exit 143) while the
+  background e2e job was still running.
 - [x] **LAN bind** (`45a20f8`): `FACTORY_HOST` config (default `0.0.0.0`;
   `127.0.0.1` for local only); startup prints localhost + all LAN IPv4 URLs
   and the bind address. Verified: `0.0.0.0:PORT` listening, `/` and

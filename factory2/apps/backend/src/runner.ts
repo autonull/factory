@@ -10,5 +10,8 @@ export const runnerDeps: RunnerDependencies = { db, config };
 const runner = createRunner(runnerDeps);
 
 export const { enqueue, healOnStartup, shutdown, stopActive } = runner;
-export const getRunWithOutput = (runId: string) => readRun(runnerDeps, runId);
+export const getRunWithOutput = (runId: string) => {
+  const run = readRun(runnerDeps, runId);
+  return run?.status === 'running' ? { ...run, output: runner.getOutput(runId) } : run;
+};
 export const listRunsForTask = (taskId: string) => listRuns(runnerDeps, taskId);

@@ -137,7 +137,7 @@ Env: `PORT` (8092), `FACTORY_HOST` (`0.0.0.0` — LAN reachable; use
 `FACTORY_EVENT_LOG` (optional JSONL file for all events),
 `FACTORY_AUTO_CONTINUE` (`1`; `0` disables the plan loop),
 `FACTORY_CONTEXT_THRESHOLD` (30 — fresh session above this % of context),
-`FACTORY_CONTEXT_WINDOW_TOKENS` (128000 — fallback when the opencode lookup
+`FACTORY_CONTEXT_WINDOW_TOKENS` (1000000 — fallback when the opencode lookup
 fails), `FACTORY_CONTINUE_PROMPT` (`continue`),
 `FACTORY_CONTINUE_GAP_MS` (1000), `FACTORY_MAX_ITERATIONS` (0 = unlimited),
 `OPENCODE_BIN` (`opencode`), `DB_PATH` (`data/factory2.db`),

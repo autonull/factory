@@ -52,8 +52,15 @@ export function createRunner(deps: RunnerDependencies) {
   const continuationTimers = new Set<ReturnType<typeof setTimeout>>();
 
   async function contextWindowFor(model: string): Promise<number> {
-    if (!contextWindows.has(model)) contextWindows.set(model, await lookupContextWindow(deps.config, model));
-    return contextWindows.get(model) ?? deps.config.contextWindowTokens;
+    const cached = contextWindows.get(model);
+    if (cached) return cached;
+    const window = await lookupContextWindow(deps.config, model);
+    if (window) {
+      contextWindows.set(model, window);
+      return window;
+    }
+    log.warn('[context] lookup failed for %s; using fallback %d', model, deps.config.contextWindowTokens);
+    return deps.config.contextWindowTokens;
   }
 
   const logEvent = (type: string, fields: EventFields = {}) => emitEvent(deps.db, deps.config, type, fields);
@@ -204,6 +211,9 @@ export function createRunner(deps: RunnerDependencies) {
           },
         });
       }
+      if (stopped && result.sessionId) {
+        deps.db.prepare('UPDATE runs SET session_id = ? WHERE id = ?').run(result.sessionId, runId);
+      }
       if (result.sessionId && result.sessionId !== project.session_id) {
         deps.db.prepare('UPDATE projects SET session_id = ? WHERE id = ?').run(result.sessionId, project.id);
       }
@@ -347,6 +357,7 @@ export function createRunner(deps: RunnerDependencies) {
     healOnStartup,
     shutdown,
     stopActive,
+    getOutput,
   };
 }
 
