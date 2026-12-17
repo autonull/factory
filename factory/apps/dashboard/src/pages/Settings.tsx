@@ -68,6 +68,7 @@ const VERIFICATION_LABELS: Record<VerificationPolicy, string> = {
   none: 'Off',
 };
 const GIT_LABELS: Record<GitPolicy, string> = {
+  trunk: 'Work on the current branch (factory commits leftovers)',
   opencode_managed: 'Agent commits (checked for you)',
   factory_managed: 'Auto-commit leftovers',
   human_approval: 'Ask me before completing',

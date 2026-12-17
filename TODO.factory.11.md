@@ -14,14 +14,14 @@
 
 | # | Item | Why | Effort |
 |---|------|-----|--------|
-| 0.1 | **Preflight: opencode version check** | Real repos need compatible opencode; fail fast with actionable message | 1h |
-| 0.2 | **Preflight: disk projection** | Prevent mid-run disk exhaustion | 1h |
-| 0.3 | **Preflight: egress probe** | Catch auth/network issues before first run | 1h |
-| 0.4 | **gitPolicy: "trunk"** | Most repos work on main/trunk; no branch gymnastics | 2h |
-| 0.5 | **WAL autocheckpoint** | Prevent unbounded WAL growth on long runs | 30m |
-| 0.6 | **Structured JSONL logs** | Debug real runs; feed observability later | 1h |
-| 0.7 | **Lane header: actionable status** | "Executing slice 3 — 42%" instead of "Running: TODO.md — executing" | 1h |
-| 0.8 | **PlanGroups: show head turn progress** | Already works; just ensure it's visible on collapsed groups | 30m |
+| 0.1 ✅ | **Preflight: opencode version check** | Real repos need compatible opencode; fail fast with actionable message | 1h |
+| 0.2 ✅ | **Preflight: disk projection** | Prevent mid-run disk exhaustion | 1h |
+| 0.3 ✅ | **Preflight: egress probe** | Catch auth/network issues before first run | 1h |
+| 0.4 ✅ | **gitPolicy: "trunk"** | Most repos work on main/trunk; no branch gymnastics | 2h |
+| 0.5 ✅ | **WAL autocheckpoint** | Prevent unbounded WAL growth on long runs | 30m |
+| 0.6 ✅ | **Structured JSONL logs** | Debug real runs; feed observability later | 1h |
+| 0.7 ✅ | **Lane header: actionable status** | "Executing slice 3 — 42%" instead of "Running: TODO.md — executing" | 1h |
+| 0.8 ✅ | **PlanGroups: show head turn progress** | Already works; just ensure it's visible on collapsed groups | 30m |
 
 **Exit criteria:** Register real repo → queue TODO.md → see slices execute → progress visible → commits land.
 

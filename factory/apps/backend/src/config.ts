@@ -20,6 +20,8 @@ const envSchema = z.object({
   // Unset: Fastify logs go to stdout (the run.sh terminal) only.
   FACTORY_LOG_FILE: z.string().default(''),
   DB_PATH: z.string().default('./data/factory.db'),
+  /** SQLite WAL auto-checkpoint pages (0 disables): bounds WAL growth. */
+  WAL_AUTOCHECKPOINT: z.coerce.number().int().nonnegative().max(100_000).default(1000),
   BACKUP_DIR: z.string().default('./data/backups'),
   BACKUP_KEEP: z.coerce.number().int().positive().max(1_000).default(7),
   // Capped well under the ~596h at which setInterval overflows to ~1ms
@@ -27,7 +29,7 @@ const envSchema = z.object({
   BACKUP_INTERVAL_HOURS: z.coerce.number().int().nonnegative().max(720).default(24),
   OPENCODE_BIN: z.string().default('opencode'),
   PROMPT_MODE: z.enum(['argv', 'stdin']).default('argv'),
-  FACTORY_MODELS: z.string().default('kilo/~deepseek/deepseek-v4-flash-latest'),
+  FACTORY_MODELS: z.string().default('opencode/nemotron-3.5-lightning-free'),
   FACTORY_MODEL_CONCURRENCY: z.coerce.number().int().positive().default(1),
   // Global (not per-lane) by design (`.8` §2.7): Continue a session
   // under a different model, re-basing the gauge. Off ⇒ model change

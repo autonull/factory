@@ -6,6 +6,7 @@ import { startTimer, type DailyTimer } from './timer';
 import { sqlite } from '../db/client';
 import { errorMessage } from '../errors';
 import { eventLog } from '../events/log';
+import { log } from './logger';
 
 function backupFile(name: string) {
   return join(paths.backups, name);
@@ -39,7 +40,7 @@ export function startBackups() {
         payload: { error: errorMessage(error) },
       });
     } catch (appendError) {
-      console.error({ err: appendError }, 'backup failed and its event could not be recorded');
+      log.error('backup failed and its event could not be recorded', { err: appendError });
     }
   });
 }

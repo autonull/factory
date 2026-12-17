@@ -6,6 +6,7 @@ import { db, sqlite } from '../db/client';
 import * as t from '../db/schema';
 import { env, paths } from '../config';
 import { startTimer, type DailyTimer } from './timer';
+import { log } from './logger';
 
 export function pruneEvents(now = new Date()): { expired: number; capped: number } {
   const cutoff = new Date(now.getTime() - env.EVENT_RETENTION_DAYS * 24 * 60 * 60 * 1000);
@@ -135,14 +136,14 @@ export function startRetention() {
     pruneEvents();
     pruneLogs();
   } catch (error) {
-    console.error({ err: error }, 'startup retention prune failed');
+    log.error('startup retention prune failed', { err: error });
   }
   if (timer) return;
   timer = startTimer(24 * 60 * 60 * 1000, () => {
     pruneEvents();
     pruneLogs();
   }, (error) => {
-    console.error({ err: error }, 'retention prune failed');
+    log.error('retention prune failed', { err: error });
   });
 }
 

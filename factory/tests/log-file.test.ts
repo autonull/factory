@@ -35,4 +35,31 @@ describe('FACTORY_LOG_FILE', () => {
     expect(text).toContain('incoming request');
     expect(statSync(logFile).size).toBeLessThan(51 * 1024 * 1024);
   }, 15_000);
+
+  it('appends structured JSONL entries with ts, level, msg and run context', async () => {
+    await loadModules();
+    const { log, logLine } = await import('../apps/backend/src/system/logger');
+    expect(JSON.parse(logLine('info', 'unit', { projectId: 'p' }))).toMatchObject({
+      level: 'info', msg: 'unit', projectId: 'p',
+    });
+    log.info('test structured event', {
+      projectId: 'proj-1',
+      turnId: 'turn-1',
+      executionId: 'exec-1',
+      durationMs: 42,
+    });
+    const line = readFileSync(logFile, 'utf8').trim().split('\n')
+      .find((candidate) => candidate.includes('test structured event'));
+    expect(line).toBeTruthy();
+    const entry = JSON.parse(line!) as Record<string, unknown>;
+    expect(entry).toMatchObject({
+      level: 'info',
+      msg: 'test structured event',
+      projectId: 'proj-1',
+      turnId: 'turn-1',
+      executionId: 'exec-1',
+      durationMs: 42,
+    });
+    expect(new Date(String(entry.ts)).toString()).not.toBe('Invalid Date');
+  });
 });

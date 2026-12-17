@@ -177,11 +177,20 @@ export async function runPreflight(): Promise<PreflightResult> {
     check(
       checks,
       `repo:${project.name}`,
-      tree && !dirty && !gitError,
-      gitError || (!tree ? 'not a git repository root'
-        : dirty ? 'dirty work tree'
-        : `branch ${branch ?? '(detached)'}`),
-      !tree || dirty || !!gitError,
+      tree && !gitError,
+      gitError || (!tree ? 'not a git repository root' : `branch ${branch ?? '(detached)'}`),
+      !tree || !!gitError,
+    );
+    // Dirty is a warning, not a system pause: a timed-out or blocked turn
+    // deliberately keeps its partial edits, and the per-turn clean-tree
+    // gate already blocks a fresh first dispatch. Pausing every lane
+    // because one repo is mid-task makes resume impossible.
+    check(
+      checks,
+      `repo-dirty:${project.name}`,
+      !dirty,
+      dirty ? 'dirty work tree — commit or stash before the next fresh dispatch' : 'clean work tree',
+      false,
     );
   }
 

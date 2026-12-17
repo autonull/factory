@@ -153,6 +153,36 @@ describe('git policies', () => {
     expect(subject).toBe('factory: complete TODO.md');
   }, 20_000);
 
+  it('trunk policy completes directly on the current branch and commits leftovers', async () => {
+    const harness = await loadModules();
+    const { readFileSync } = await import('node:fs');
+    harness.setAdapter({
+      async run(options) {
+        const match = options.prompt.match(/Turn file: (.+)/);
+        if (match?.[1]) {
+          const file = join(options.cwd, match[1].trim());
+          writeFileSync(file, `${readFileSync(file, 'utf8')}\n<!-- factory:status: complete -->\n`);
+        }
+        writeFileSync(join(options.cwd, 'CHANGE.md'), '# change\n');
+        options.onEvent({ kind: 'stdout', data: 'left changes uncommitted\n', ts: Date.now() });
+        options.onEvent({ kind: 'finished', data: { status: 'completed' }, ts: Date.now() });
+        return { status: 'completed' as const, exitCode: 0, durationMs: 1 };
+      },
+    });
+
+    const project = registerRepo(harness, { 'TODO.md': '# Turn\n- [ ] do\n' }, { gitPolicy: 'trunk', verificationPolicy: 'none' });
+    enqueue(harness, project.id, ['TODO.md']);
+
+    const finished = await driveToState(harness, project.id, 'finished');
+    expect(finished.state).toBe('finished');
+    expect(harness.db.select().from(harness.schema.interventions)
+      .where(eq(harness.schema.interventions.projectId, project.id)).all()).toEqual([]);
+    const subject = execFileSync('git', ['-C', project.repoPath, 'log', '-1', '--format=%s'], {
+      encoding: 'utf8',
+    }).trim();
+    expect(subject).toBe('factory: complete TODO.md');
+  }, 20_000);
+
   it('waits for human approval, then records the commit and completes', async () => {
     const harness = await loadModules();
     harness.setAdapter(completionAdapter());
@@ -184,6 +214,38 @@ describe('git policies', () => {
       .get()!;
     expect(after.state).toBe('idle');
     expect(after.currentTurnId).toBeNull();
+  }, 20_000);
+
+  it('requeues the active turn after resolving a commit_missing intervention', async () => {
+    const harness = await loadModules();
+    const { readFileSync } = await import('node:fs');
+    harness.setAdapter({
+      async run(options) {
+        const match = options.prompt.match(/Turn file: (.+)/);
+        if (match?.[1]) {
+          const file = join(options.cwd, match[1].trim());
+          writeFileSync(file, `${readFileSync(file, 'utf8')}\n<!-- factory:status: complete -->\n`);
+        }
+        options.onEvent({ kind: 'finished', data: { status: 'completed' }, ts: Date.now() });
+        return { status: 'completed' as const, exitCode: 0, durationMs: 1 };
+      },
+    });
+    const project = registerRepo(harness, { 'TODO.md': '# Turn\n- [ ] do\n' }, { verificationPolicy: 'none' });
+    enqueue(harness, project.id, ['TODO.md']);
+
+    const blocked = await driveToState(harness, project.id, 'blocked');
+    expect(blocked.state).toBe('blocked');
+    const intervention = harness.db.select().from(harness.schema.interventions)
+      .where(eq(harness.schema.interventions.projectId, project.id)).get()!;
+    expect(intervention.reason).toBe('commit_missing');
+
+    harness.methods.callMethod('intervention.resolve', { id: intervention.id, status: 'resolved' });
+    const task = harness.db.select().from(harness.schema.turns)
+      .where(eq(harness.schema.turns.projectId, project.id)).get()!;
+    expect(task.status).toBe('pending');
+    const after = harness.db.select().from(harness.schema.projects)
+      .where(eq(harness.schema.projects.id, project.id)).get()!;
+    expect(after.state).toBe('idle');
   }, 20_000);
 });
 

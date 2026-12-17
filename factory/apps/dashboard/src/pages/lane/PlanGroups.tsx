@@ -1,8 +1,8 @@
 import { ACTIVE_TURN_STATUSES, type Project, type Turn } from '@factory/shared';
 import { useAction, useArmed } from '../../hooks';
 import { call } from '../../realtime';
-import { ArmedButton, Badge, ErrorNote, MoveButtons, turnLabel } from '../../lib';
-import { useState } from 'react';
+import { ArmedButton, Badge, ctxBar, ErrorNote, MoveButtons, turnLabel } from '../../lib';
+import { useMemo, useState } from 'react';
 
 interface PlanGroup {
   path: string;
@@ -159,8 +159,11 @@ export function PlanGroups({ project, turns }: { project: Project; turns: Turn[]
               </span>
               <span className="plan-group-path" title={group.path}>{group.path}</span>
               {group.progress !== undefined && (
-                <span className="plan-group-progress">
-                  {group.progress}% complete
+                <span
+                  className="plan-group-progress"
+                  title={`${group.progress}% complete${group.feedback ? ` — ${group.feedback}` : ''}`}
+                >
+                  {ctxBar(group.progress)} {group.progress}% complete
                 </span>
               )}
               {group.feedback && (
@@ -272,6 +275,3 @@ export function PlanGroups({ project, turns }: { project: Project; turns: Turn[]
     </div>
   );
 }
-
-// Need to import useMemo
-import { useMemo } from 'react';

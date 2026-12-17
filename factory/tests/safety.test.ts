@@ -3,7 +3,7 @@ import { symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { createRepo, driveToState, enqueue, loadModules, testDbPath } from './harness';
+import { createRepo, driveToState, enqueue, loadModules, registerRepo, testDbPath } from './harness';
 
 process.env.DB_PATH = testDbPath();
 // Default is now unpaused (START_PAUSED=false); pin the explicit
@@ -125,6 +125,19 @@ describe('security preflight', () => {
     const auth = result.checks.find((check) => check.name === 'auth');
     expect(auth).toBeTruthy();
     expect(auth!.critical).toBe(false);
+  });
+
+  it('reports a dirty repo as a warning so mid-task lanes can resume', async () => {
+    const harness = await loadModules();
+    const project = registerRepo(harness, { 'TODO.md': '# Turn\n- [ ] do\n' });
+    writeFileSync(join(project.repoPath, 'partial.txt'), 'from a timed-out turn\n');
+    const { runPreflight } = await import('../apps/backend/src/system/preflight');
+    const result = await runPreflight();
+    const repo = result.checks.find((check) => check.name === `repo:${project.name}`);
+    const dirty = result.checks.find((check) => check.name === `repo-dirty:${project.name}`);
+    expect(repo?.ok).toBe(true);
+    expect(dirty?.ok).toBe(false);
+    expect(dirty?.critical).toBe(false);
   });
 });
 

@@ -17,6 +17,7 @@ import { kick } from '../runtime';
 import { blockTask, insertIntervention } from '../orchestration/handlers/shared';
 import { clearLaneSession, laneSessionOf, recordExecutionSession, resolveDispatch } from '../sessions/service';
 import { raceWithTimeout } from '../system/timer';
+import { log } from '../system/logger';
 import { createCliAdapter } from './adapter';
 import { endLog, openLogFile, writeLogChunk, type LogWriter } from './log';
 
@@ -48,22 +49,23 @@ function finishExecution(
     headSha?: string | null;
     modelId?: string;
     projectId?: string;
+    turnId?: string;
     opencodeSessionId?: string;
     usage?: Execution['meta']['usage'];
     contextTokens?: number;
   },
 ) {
+  const row = loadExecution(executionId);
+  const projectId = result.projectId ?? row?.projectId;
+  const turnId = result.turnId ?? row?.turnId;
   try {
     // Merge usage into existing meta (commits etc. are stamped elsewhere).
     const metaPatch = (result.usage || result.contextTokens !== undefined)
-      ? (() => {
-        const current = loadExecution(executionId)?.meta ?? {};
-        return {
-          ...current,
-          ...(result.usage ? { usage: result.usage } : {}),
-          ...(result.contextTokens !== undefined ? { contextTokens: result.contextTokens } : {}),
-        };
-      })()
+      ? {
+        ...(row?.meta ?? {}),
+        ...(result.usage ? { usage: result.usage } : {}),
+        ...(result.contextTokens !== undefined ? { contextTokens: result.contextTokens } : {}),
+      }
       : undefined;
     db.update(t.executions).set({
       status: result.status,
@@ -93,9 +95,9 @@ function finishExecution(
       selector.reportSuccess(result.modelId);
     }
   }
-  if (result.projectId) {
+  if (projectId) {
     eventLog.append({
-      projectId: result.projectId,
+      projectId,
       executionId,
       type: 'execution.finished',
       payload: {
@@ -107,6 +109,16 @@ function finishExecution(
       },
     });
   }
+  const fields = {
+    ...(projectId ? { projectId } : {}),
+    ...(turnId ? { turnId } : {}),
+    executionId,
+    status: result.status,
+    ...(result.durationMs !== undefined ? { durationMs: result.durationMs } : {}),
+    ...(result.error ? { error: result.error } : {}),
+  };
+  if (result.status === 'completed' || result.status === 'stopped') log.info('execution finished', fields);
+  else log.warn('execution finished', fields);
   kick();
 }
 
@@ -268,8 +280,16 @@ export const executions = {
       type: 'execution.started',
       payload: { template: execution.template, model: model.identifier, agent: execution.agent },
     });
+    log.info('execution started', {
+      projectId: execution.projectId,
+      ...(execution.turnId ? { turnId: execution.turnId } : {}),
+      executionId,
+      template: execution.template,
+      model: model.identifier,
+      ...(execution.agent ? { agent: execution.agent } : {}),
+    });
 
-    const log = openLogFile(executionId);
+    const outputLog = openLogFile(executionId);
     const logLimit = env.MAX_LOG_MB_PER_EXECUTION * 1024 * 1024;
     let logState: LogWriter = { bytes: 0, truncated: false };
 
@@ -295,7 +315,7 @@ export const executions = {
         onEvent: (event) => {
           if (event.kind !== 'stdout' && event.kind !== 'stderr') return;
           const chunk = String(event.data);
-          logState = writeLogChunk(log.stream, chunk, logState, logLimit);
+          logState = writeLogChunk(outputLog.stream, chunk, logState, logLimit);
           if (execution.streamingEnabled && project.config.streamingEnabled) {
             queueOutput(execution.projectId, executionId, chunk);
           }
@@ -309,14 +329,14 @@ export const executions = {
       const status = result.status === 'completed' ? 'completed'
         : result.status === 'stopped' ? 'stopped'
         : result.status === 'timeout' ? 'crashed' : 'failed';
-      await endLog(log.stream);
+      await endLog(outputLog.stream);
       finishExecution(executionId, {
         status,
         exitCode: result.exitCode,
         error: result.error ?? null,
         headSha: headSha(project.repoPath),
         durationMs: result.durationMs,
-        outputRef: log.path,
+        outputRef: outputLog.path,
         modelId: execution.modelId,
         projectId: execution.projectId,
         opencodeSessionId: result.sessionID,
@@ -344,7 +364,7 @@ export const executions = {
         });
       }
     }).catch(async (error) => {
-      await endLog(log.stream);
+      await endLog(outputLog.stream);
       await executions.fail(executionId, errorMessage(error));
     }).finally(() => {
       pending.delete(executionId);

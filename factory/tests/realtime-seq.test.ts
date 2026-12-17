@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Snapshot } from '@factory/shared';
+import type { Snapshot, Turn } from '@factory/shared';
 import { applySnapshot, callTimeoutMs } from '../apps/dashboard/src/realtime';
 import { useFactoryStore } from '../apps/dashboard/src/store';
 import { hasCapacityWait, hasSelectableModel } from '../apps/dashboard/src/capacity';
@@ -7,6 +7,7 @@ import { laneHref, parseProjectRoute } from '../apps/dashboard/src/routes';
 import { quickNoticeFor } from '../apps/dashboard/src/notices';
 import { formatPayload } from '../apps/dashboard/src/payload';
 import { formatAgo, formatTime } from '../apps/dashboard/src/time';
+import { turnProgressText } from '../apps/dashboard/src/progress';
 
 function snapshot(seq: number): Snapshot {
   return { seq } as Snapshot;
@@ -188,5 +189,20 @@ describe('dashboard time formatting', () => {
     expect(formatAgo(now - 2 * 86400_000, now)).toBe('2d ago');
     expect(formatAgo(stamp, now + 30 * 86400_000)).toBe(formatTime(stamp));
     expect(formatAgo(undefined, now)).toBe('—');
+  });
+});
+
+
+describe('lane progress text (Phase 0.7/0.8)', () => {
+  const turn = (meta: Record<string, unknown>) => (
+    { id: 't1', path: 'TODO.md', kind: 'todo', meta }
+  ) as unknown as Turn;
+
+  it('names the task, percent, and feedback for header and collapsed groups', () => {
+    expect(turnProgressText(turn({ progress: 42, feedback: 'refactoring auth' })))
+      .toBe('TODO.md — 42% complete (refactoring auth)');
+    expect(turnProgressText(turn({ progress: 0 }))).toBe('TODO.md — 0% complete');
+    expect(turnProgressText(turn({}))).toBe('TODO.md');
+    expect(turnProgressText(undefined)).toBe('');
   });
 });

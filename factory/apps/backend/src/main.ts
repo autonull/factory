@@ -21,6 +21,7 @@ import { acquireInstanceLock } from './system/instance-lock';
 import { runPreflight } from './system/preflight';
 import { startRetention } from './system/retention';
 import { systemState } from './system/state';
+import { log } from './system/logger';
 import { startHeartbeat, wsHub } from './ws/hub';
 import { createWsHandler } from './ws/handler';
 
@@ -111,16 +112,16 @@ export async function start() {
     ? { registered: [] as string[], skipped: [] as string[] }
     : syncPortfolioProjects();
   if (portfolio.registered.length > 0) {
-    console.log({ registered: portfolio.registered }, 'portfolio projects registered');
+    log.info('portfolio projects registered', { registered: portfolio.registered });
   }
   if (portfolio.skipped.length > 0) {
-    console.log({ skipped: portfolio.skipped }, 'portfolio projects skipped');
+    log.info('portfolio projects skipped', { skipped: portfolio.skipped });
   }
   const preflight = await runPreflight();
   if (!preflight.ok) {
-    console.warn({
+    log.warn('preflight failed; starting paused', {
       failed: preflight.checks.filter((check) => check.critical && !check.ok),
-    }, 'preflight failed; starting paused');
+    });
   }
   setBroadcaster(wsHub.broadcast);
   if (recovered.crashed > 0) {
@@ -157,15 +158,15 @@ export async function start() {
   if (catalogCount <= modelSeeds.length) {
     void discoverModels()
       .then((result) => {
-        if (result.added > 0) console.log(result, 'imported models from OpenCode');
+        if (result.added > 0) log.info('imported models from OpenCode', { ...result });
       })
-      .catch((error) => console.warn({ err: error }, 'model auto-discovery failed — retry via the Models page import button'));
+      .catch((error) => log.warn('model auto-discovery failed — retry via the Models page import button', { err: error }));
   }
 
   let closing = false;
   const close = async (signal: string) => {
     if (closing) {
-      console.warn(`shutdown already in progress; ignoring second ${signal} — wait up to ~10s`);
+      log.warn('shutdown already in progress; ignoring second signal — wait up to ~10s', { signal });
       return;
     }
     closing = true;
@@ -173,7 +174,7 @@ export async function start() {
       await app.close();
       await shutdown(signal);
     } catch (error) {
-      console.error({ err: error, signal }, 'shutdown failed');
+      log.error('shutdown failed', { signal, err: error });
     } finally {
       lock.release();
       process.exit(0);
@@ -189,7 +190,7 @@ const entry = process.argv[1];
 const isMain = entry && pathToFileURL(resolve(entry)).href === import.meta.url;
 if (isMain) {
   start().catch((error) => {
-    console.error(error);
+    log.error('startup failed', { err: error });
     process.exit(1);
   });
 }

@@ -1,5 +1,6 @@
 import { headBytes, tailBytes } from '../files';
 import { eventLog } from './log';
+import { log } from '../system/logger';
 
 interface OutputBuffer {
   chunks: string[];
@@ -48,7 +49,7 @@ export function flushOutput(executionId: string) {
     } catch (error) {
       // A timer-context flush must never crash the process (e.g. disk
       // full): the log file still has the output.
-      console.error({ err: error, executionId }, 'failed to persist streamed output');
+      log.error('failed to persist streamed output', { executionId, err: error });
     }
   }
 }

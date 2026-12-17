@@ -10,6 +10,7 @@ import { eventLog } from '../events/log';
 import { buildSnapshot } from '../system/snapshot';
 import { wsHub, type Client } from './hub';
 import { callMethod } from './methods';
+import { log } from '../system/logger';
 
 const topics = new Set<string>(PROJECT_TOPICS);
 
@@ -92,7 +93,7 @@ export function createWsHandler() {
     let chain: Promise<void> = Promise.resolve();
     socket.on('message', (raw) => {
       chain = chain.then(() => handleMessage(raw)).catch((error) => {
-        console.error({ err: error, clientId: client.id }, 'websocket message failed');
+        log.error('websocket message failed', { clientId: client.id, err: error });
         try {
           socket.close(1011, 'internal error');
         } catch {

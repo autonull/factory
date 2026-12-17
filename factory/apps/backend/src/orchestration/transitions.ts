@@ -3,6 +3,7 @@ import type { ProjectState } from '@factory/shared';
 import { db } from '../db/client';
 import * as t from '../db/schema';
 import { eventLog } from '../events/log';
+import { log } from '../system/logger';
 
 export const ALLOWED: Record<ProjectState, ProjectState[]> = {
   idle: ['selecting', 'finished', 'paused'],
@@ -35,5 +36,6 @@ export function transition(projectId: string, from: ProjectState, to: ProjectSta
     type: 'project.state.changed',
     payload: { from, to },
   });
+  log.info('project state changed', { projectId, from, to });
   return true;
 }

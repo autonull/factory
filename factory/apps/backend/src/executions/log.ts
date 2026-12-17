@@ -2,6 +2,7 @@ import { createWriteStream, type WriteStream } from 'node:fs';
 import { join } from 'node:path';
 import { paths } from '../config';
 import { headBytes } from '../files';
+import { log } from '../system/logger';
 
 export interface LogWriter {
   bytes: number;
@@ -42,7 +43,7 @@ export function openLogFile(executionId: string): LogFile {
   // 'error' event mid-run: losing the tail of one log beats losing the
   // process (and every other lane's in-flight state).
   stream.on('error', (error) => {
-    console.error({ err: error, executionId }, 'execution log stream error — output continues to dashboard only');
+    log.error('execution log stream error — output continues to dashboard only', { executionId, err: error });
   });
   return { path, stream };
 }

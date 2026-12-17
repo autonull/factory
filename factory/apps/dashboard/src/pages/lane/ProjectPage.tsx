@@ -3,7 +3,7 @@ import { ACTIVE_EXEC_STATUSES, ACTIVE_TURN_STATUSES, type Execution, type QuickP
 import { useAction, useRequest } from '../../hooks';
 import { call } from '../../realtime';
 import { useFactoryStore } from '../../store';
-import { Badge, ErrorNote, errorMessage, formatDurationMs, formatTime, gaugeText, isCyclingState, laneHref, modelForExecution, turnLabel } from '../../lib';
+import { Badge, ErrorNote, errorMessage, formatDurationMs, formatTime, gaugeText, isCyclingState, laneHref, modelForExecution, turnLabel, turnProgressText } from '../../lib';
 import { hasCapacityWait, hasSelectableModel, nextAvailableModel } from '../../capacity';
 import { quickNoticeFor, type QuickNotice } from '../../notices';
 import { Interventions } from '../../components/Interventions';
@@ -181,6 +181,9 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
   const attentionTurn = turns.find((turn) =>
     ['blocked', 'failed', 'skipped', 'paused'].includes(turn.status));
   const headTurn = activeTask ?? pendingTurns[0] ?? attentionTurn;
+  // "Executing TODO.md — 42% complete (refactoring auth)" (Phase 0.7):
+  // the header names the task, the agent's progress, and its feedback.
+  const progressText = turnProgressText(currentTurn);
   let statusSentence: string;
   if (!project.enabled) {
     statusSentence = 'Lane off — queued tasks will not run until you turn the lane on.';
@@ -189,17 +192,19 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
   } else if (snapshot.system.paused) {
     statusSentence = 'System paused — nothing runs until the system is resumed.';
   } else if (project.state === 'paused') {
-    statusSentence = 'Stopped — press Resume to continue the current task.';
+    statusSentence = currentTurn
+      ? `Stopped — press Resume to continue ${progressText}.`
+      : 'Stopped — press Resume to continue the current task.';
   } else if (runningExecution) {
-    statusSentence = currentTurn ? `Running: ${turnLabel(currentTurn)}` : 'Running…';
+    statusSentence = currentTurn ? `Executing ${progressText}` : 'Executing…';
   } else if (waitingForSlot) {
     statusSentence = 'Waiting for a free provider slot — retries automatically when one frees.';
   } else if (isCyclingState(project.state)) {
     const finishing = ['checking', 'reviewing', 'verifying', 'committing', 'advancing'].includes(project.state);
     const stage = STAGE_WORDS[project.state] ?? project.state;
     statusSentence = currentTurn
-      ? `${finishing ? 'Finishing' : 'Running'}: ${turnLabel(currentTurn)} — ${stage}`
-      : `${finishing ? 'Finishing' : 'Running'} — ${stage}`;
+      ? `${finishing ? 'Finishing' : 'Executing'} ${progressText} — ${stage}`
+      : `${finishing ? 'Finishing' : 'Executing'} — ${stage}`;
   } else if (project.state === 'error') {
     statusSentence = project.lastError ? `Error — ${project.lastError}` : 'Error — see Details below.';
   } else if (project.state === 'finished') {
@@ -207,7 +212,7 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
       ? 'Finished — press Start to run the queued tasks.'
       : 'Finished — all queued tasks are done.';
   } else if (pendingCount > 0) {
-    statusSentence = `${pendingCount} task${pendingCount === 1 ? '' : 's'} queued — will run in order.`;
+    statusSentence = `${pendingCount} task${pendingCount === 1 ? '' : 's'} queued${pendingTurns[0] ? ` — next: ${turnProgressText(pendingTurns[0])}` : ''}.`;
   } else {
     statusSentence = 'Ready — add a task below to begin.';
   }

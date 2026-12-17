@@ -17,7 +17,7 @@ interface AssociationResult {
  * when it produced none but the tree is dirty, commits the leftovers
  * scoped to paths changed since the execution base — never a blind
  * `add -A` sweep of unrelated mid-run user edits. Shared by the
- * factory_managed completion path and human-approval commit.
+ * factory_managed/trunk completion path and human-approval commit.
  */
 export function commitExecutionLeftovers(
   project: Project,
@@ -66,8 +66,12 @@ export function associateCommits(
     };
   }
 
-  if (project.config.gitPolicy === 'factory_managed' && shas.length === 0) {
+  if ((project.config.gitPolicy === 'factory_managed'
+    || project.config.gitPolicy === 'trunk') && shas.length === 0) {
     shas = commitExecutionLeftovers(project, execution, `factory: complete ${task.path}`);
+    // The leftovers are committed now; don't follow with the stale
+    // "uncommitted changes remain" warning from the pre-commit probe.
+    if (shas.length > 0) return { kind: 'ok', shas };
   }
 
   if (project.config.gitPolicy === 'opencode_managed' && shas.length === 0) {

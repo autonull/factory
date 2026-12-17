@@ -6,6 +6,7 @@ import { errorMessage } from '../errors';
 import { eventLog } from '../events/log';
 import { registerKick } from '../runtime';
 import { systemState } from '../system/state';
+import { log } from '../system/logger';
 import {
   createIntervention, onAdvancing, onChecking, onCommitting, onExecuting, onIdle,
   onPreparing, onReviewing, onSelecting, onVerifying, setTurnStatus,
@@ -83,7 +84,7 @@ class Reconciler {
           if (handler) await handler(project);
           this.failures.delete(id);
         } catch (error) {
-          console.error({ projectId: id, error }, 'reconciler step failed');
+          log.error('reconciler step failed', { projectId: id, err: error });
           this.recordFailure(id, error);
         }
       });
@@ -117,7 +118,7 @@ class Reconciler {
         this.failures.delete(projectId);
       }
     } catch (failure) {
-      console.error({ projectId, err: failure }, 'failed to record reconciler failure');
+      log.error('failed to record reconciler failure', { projectId, err: failure });
     }
   }
 

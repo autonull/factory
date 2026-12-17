@@ -123,3 +123,59 @@ down / provider full).
   compaction, backup verification.
 
 **Do first:** Phase 0.1–0.3, then Phase 1.1–1.2 — they unblock everything else.
+
+---
+
+## 7. Progress (2026-12-17 session)
+
+### Done
+
+- **Committed** `f97280b` — session fixes: seed healing, `START_PAUSED=false`,
+  state precedence, dashboard toasts/palette/theme/diagnostics, typecheck fixes.
+- **Phase 0.4 — `gitPolicy: "trunk"`**: added to `GIT_POLICIES`; trunk
+  auto-commits leftovers on the checked-out branch; Settings label; test.
+- **Phase 0.5 — WAL autocheckpoint**: `WAL_AUTOCHECKPOINT` env (default 1000),
+  applied on DB open; test.
+- **Phase 0.6 — Structured JSONL logs**: `system/logger.ts` writes
+  `{ts, level, msg, projectId, turnId, executionId, durationMs}` to
+  `FACTORY_LOG_FILE` or stdout; execution start/finish, state transitions,
+  and all console error paths converted; test.
+- **Phase 0.7 — Actionable lane status**: header now reads
+  `Executing TODO.md — 42% complete (refactoring auth)`; `turnProgressText`
+  helper; test.
+- **Phase 0.8 — Collapsed PlanGroups progress**: header renders the block bar
+  (`▰▰▱▱▱ 42% complete`) plus a feedback tooltip; `useMemo` import fixed; test.
+
+### Real-run findings (SpaceGraphJS)
+
+1. `FACTORY_MODELS` default in `config.ts` was still `kilo/~deepseek/...`
+   (this plan said it was changed; it was not). On startup `seedModels()`
+   enabled kilo and disabled `opencode/nemotron-3.5-lightning-free` → every
+   run failed in <1.5s with `Add credits to continue, or switch to a free model`.
+   Fixed default to `opencode/nemotron-3.5-lightning-free`.
+2. Preflight treated a dirty repo as a critical failure, so resuming after a
+   timeout paused the whole system. Split into `repo:<name>` (critical) and
+   `repo-dirty:<name>` (non-critical warning); per-turn clean-tree gate stays.
+3. Run `01MA1NKN…` with the fixed model + 30 min timeout completed in 462s
+   (exit 0, progress 100%) but the agent did not commit → `commit_missing`
+   intervention under `opencode_managed` blocked the lane.
+4. Resolving `commit_missing` left the active turn active (never requeued);
+   `intervention.resolve` now requeues an active turn too.
+5. SpaceGraphJS switched to `gitPolicy: trunk` and rerun (execution
+   `01MA1PAES…`, in progress).
+
+### Remaining
+
+- Phase 0 exit check: confirm the trunk rerun completes → turn `completed`,
+  commit `factory: complete TODO12.md`, project `finished`.
+- Phase 1.1 (schema version) and 1.2 (turn flavors) have partial code
+  (`parsePlanSignals`, `TURN_FLAVORS`, `TURN_KINDS` incl. handoff/review/
+  verification); verify end-to-end and finish.
+- Phase 1.3 (job composition), 1.4 (gate plugin interface), 1.5 (session
+  export/import) remain.
+- `factory2/` decision: keep as an untracked spike only; do not invest before
+  the Phase 0 exit. Do not mix it into the main line.
+
+### Test status
+
+`npm run typecheck` clean; `npx vitest run` 175/175 pass.

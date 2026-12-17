@@ -59,7 +59,10 @@ export type ReviewPolicy = (typeof REVIEW_POLICIES)[number];
 export const VERIFICATION_POLICIES = ['required', 'advisory', 'none'] as const;
 export type VerificationPolicy = (typeof VERIFICATION_POLICIES)[number];
 
-export const GIT_POLICIES = ['opencode_managed', 'factory_managed', 'human_approval'] as const;
+/** Commit strategy. `trunk` works directly on the checked-out branch:
+ * the agent commits, and the factory auto-commits leftovers (no branch
+ * creation). The rest keep their existing ownership rules. */
+export const GIT_POLICIES = ['trunk', 'opencode_managed', 'factory_managed', 'human_approval'] as const;
 export type GitPolicy = (typeof GIT_POLICIES)[number];
 
 export const ACTIVE_EXEC_STATUSES: readonly ExecStatus[] = ['starting', 'running'];

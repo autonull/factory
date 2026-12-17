@@ -12,6 +12,7 @@ import { ensureProviderByName, loadModel, loadProvider, requireModel, requirePro
 import { headBytes } from '../files';
 import { displayNameOf, providerNameOf } from './classify';
 import { runCaptured } from '../system/process';
+import { log } from '../system/logger';
 
 const createModelSchema = z.object({
   providerId: z.string().min(1),
@@ -299,7 +300,7 @@ export function listAgents(): Promise<AgentInfo[]> {
     } catch (error) {
       // Do not cache failures for the process lifetime: the next call re-probes.
       agentsCache = null;
-      console.error({ err: error }, 'agent discovery failed — agent pickers fall back to free text');
+      log.error('agent discovery failed — agent pickers fall back to free text', { err: error });
       return [];
     }
   })();

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { AgentInfo, Execution, LaneSession, Model, Turn } from '@factory/shared';
+import type { AgentInfo, Execution, LaneSession, Model } from '@factory/shared';
 
 export { errorMessage } from '@factory/shared';
 
@@ -179,14 +179,7 @@ export function stateDot(state: string): string {
   return 'idle';
 }
 
-export function turnLabel(turn: Turn): string {
-  if (turn.kind !== 'maintenance') return turn.path;
-  const name = turn.meta.promptJobName;
-  // One-off pasted prompts share a generic name; the prompt's first line is
-  // the only thing that tells queued one-offs apart.
-  if (name && name !== 'One-off prompt') return name;
-  return turn.meta.promptPreview ?? name ?? turn.path;
-}
+export { turnLabel, turnProgressText } from './progress';
 
 /** Compact token count: `850`, `9.4k`, `1.2M` (gauge readouts, §3 strip). */
 export function formatTokens(value?: number): string {

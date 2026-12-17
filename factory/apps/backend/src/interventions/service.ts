@@ -100,7 +100,9 @@ export function resolveIntervention(
       // Dismiss abandons it: the task stays blocked, Retry in Queue revives it.
       if (status === 'resolved') {
         const task = loadTurn(intervention.turnId ?? project.currentTurnId);
-        if (task && task.status === 'blocked') resetTurnForRetry(task);
+        // commit_missing blocks the project while the turn stays active:
+        // after the human commits the leftovers, requeue it to re-associate.
+        if (task && (task.status === 'blocked' || task.status === 'active')) resetTurnForRetry(task);
       }
       resetProjectToIdle(project.id);
       kick();

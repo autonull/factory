@@ -5,6 +5,15 @@ import { loadModules, testDbPath } from './harness';
 process.env.DB_PATH = testDbPath();
 process.env.EVENT_RETENTION_DAYS = '1';
 process.env.MAX_EVENTS_PER_PROJECT = '5';
+process.env.WAL_AUTOCHECKPOINT = '500';
+
+describe('sqlite WAL', () => {
+  it('applies the configured WAL auto-checkpoint page count', async () => {
+    await loadModules();
+    const { sqlite } = await import('../apps/backend/src/db/client');
+    expect(sqlite.pragma('wal_autocheckpoint', { simple: true })).toBe(500);
+  });
+});
 
 describe('retention', () => {
   it('prunes expired events and caps events per project', async () => {
