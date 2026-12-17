@@ -6,7 +6,8 @@
   "scripts": {
     "factory": "tsx apps/backend/src/main.ts",
     "factory:dev": "tsx watch apps/backend/src/main.ts",
-    "test": "vitest run"
+    "test": "vitest run",
+    "lab:new": "node scripts/new-toy-repo.mjs"
   },
   "dependencies": {
     "ws": "^8.18.3"

@@ -1,5 +1,8 @@
 # Software Factory — Plan v14: Session Handoff & Next Steps
 
+> **Superseded by `TODO.factory.13.md` (v15)** — thin wrapper, toy lab, shared
+> core, UI/UX. This file stays as the session history and failure lessons.
+
 **Session date:** 2026-12-16
 **Prior plan:** `TODO.factory.11.md` (v13) — still valid. This file records what was
 fixed in the debugging session and the exact procedure to run a real slice again.
