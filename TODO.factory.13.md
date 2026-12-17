@@ -115,6 +115,16 @@ unless a WP names it. Prefer deleting code to adding it.
     `lane-queue`); headless Chromium smoke (`/tmp/opencode/smoke-gl.mjs`)
     passed: register → preset → running → collapse/expand → done → `C`+`Esc`
     stopped → tabs → reload restores layout → overview/activity → remount.
+- [x] **Live output fix** (`7bf3a03`): opencode's JSON stream emits no `text`
+  during tool steps (`tool_use` events: read/write/shell/edit), so a plan run
+  showed nothing until the final answer. Adapter now forwards each tool call
+  as one line: `[tool] detail` (e.g. `[shell] ls -la`, `[read] path`,
+  `[write] path`), with `failed` on error state; `lastText` includes them.
+  Also fixed a race: `syncOutput`'s `run.get` (empty for a running run) must
+  not overwrite text already streamed over WS. Test: fake `with-tool` prompt →
+  `[read] /tmp/example.md` + text in run output (15 tests). Real CLI toy run:
+  first output at 9 s (first shell tool) instead of ~33 s; final output 924
+  chars incl. tool lines.
 - [x] **LAN bind** (`45a20f8`): `FACTORY_HOST` config (default `0.0.0.0`;
   `127.0.0.1` for local only); startup prints localhost + all LAN IPv4 URLs
   and the bind address. Verified: `0.0.0.0:PORT` listening, `/` and
