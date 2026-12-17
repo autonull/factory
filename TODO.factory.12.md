@@ -178,14 +178,28 @@ down / provider full).
    `01MA1QPV…` running 14:40+ with fresh output, so the lane is slow, not
    stuck. opencode logs non-fatal `failed to pack snapshot objects` warnings.
    Progress is moving 33% → 50% → 60%.
+9. `01MA1QPV…` hit the 30 min timeout (1800s) while still writing: 48 KB of
+   output, TODO12 at 70%. The old adapter reported only `timeout` — a
+   mystery. Fixed:
+   - timeout errors now include duration, last activity age + event type,
+     and the last output tail (or `no output`);
+   - `step_finish` with reason `stop` starts a 3s exit grace: if the CLI
+     lingers after the final answer, kill it and settle `completed`;
+   - SpaceGraphJS `executionTimeoutMs` raised to 45 min (2,700,000 ms).
+10. Model for SpaceGraphJS switched to Nemotron Ultra:
+    `nvidia/nvidia/nemotron-3-ultra-550b-a55b` (`modelPreferences`),
+    `FACTORY_MODELS` default and env examples updated. Verified with a
+    direct opencode probe (exit 0, cost 0). Lightning is disabled by the
+    seed on restart. `01MA1V1Q…` is the first Ultra execution (running).
 
 ### Remaining
 
-- Phase 0 exit check: finish the current TODO12 continuation. On 100%:
-  trunk commits `factory: complete TODO12.md` and the project reaches
-  `finished`; on `generator_limit`: resolve and retry. The server running
-  at the time of this handoff is on the pre-slice-commit code; restart
-  (`npm run factory:server`) to load the per-slice commit path.
+- Phase 0 exit check: finish the current Ultra continuation
+  (`01MA1V1Q…`, server restarted with all fixes). On 100%: trunk commits
+  `factory: complete TODO12.md` and the project reaches `finished`; on
+  `generator_limit`: resolve and retry. Per-slice commits now land on
+  partial progress. Confirm the first real commit in
+  `git -C /home/me/opencode_spacegraph/spacegraphjs log`.
 - Phase 1.1 (schema version) and 1.2 (turn flavors) have partial code
   (`parsePlanSignals`, `TURN_FLAVORS`, `TURN_KINDS` incl. handoff/review/
   verification); verify end-to-end and finish.
@@ -196,4 +210,4 @@ down / provider full).
 
 ### Test status
 
-`npm run typecheck` clean; `npx vitest run` 177/177 pass.
+`npm run typecheck` clean; `npx vitest run` 179/179 pass.

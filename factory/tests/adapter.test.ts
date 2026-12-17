@@ -69,6 +69,14 @@ describe('CLI adapter output decoding', () => {
     expect(result.status).toBe('timeout');
     expect(Date.now() - started).toBeLessThan(15_000);
   }, 20_000);
+
+  it('explains a timeout with last activity and output tail', async () => {
+    const { result } = await runFake('echo working...; sleep 5', 1_200);
+    expect(result.status).toBe('timeout');
+    expect(result.error).toContain('timeout after 1s');
+    expect(result.error).toContain('last activity');
+    expect(result.error).toContain('working...');
+  }, 10_000);
 });
 
 /** Fake bin emitting the S0-verified `--format json` shape (`.8` §7):
@@ -131,6 +139,13 @@ describe('CLI adapter session capture (S1, TODO.factory.8)', () => {
     });
     expect(result.contextTokens).toBe(7300);
   });
+
+  it('settles completed when the final stop event arrives but the CLI lingers', async () => {
+    const started = Date.now();
+    const { result } = await runJsonFake('ses_stop_hang', `${okEvents}\nsetTimeout(() => {}, 10000);`);
+    expect(result.status).toBe('completed');
+    expect(Date.now() - started).toBeLessThan(8_000);
+  }, 15_000);
 
   it('continue run: passes -s <id> without --fork and echoes the same session', async () => {
     const { result, stdout } = await runJsonFake('ses_lane1', okEvents, { id: 'ses_lane1' });

@@ -101,6 +101,8 @@ function num(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 }
 
+const STOP_EXIT_GRACE_MS = 3_000;
+
 export function createCliAdapter(bin = env.OPENCODE_BIN): IOpenCodeAdapter {
   return {
     capabilities: {
@@ -166,6 +168,10 @@ export function createCliAdapter(bin = env.OPENCODE_BIN): IOpenCodeAdapter {
         let capturedSessionID: string | undefined;
         let latestUsage: AdapterUsage | undefined;
         let capturedError: string | undefined;
+        let lastActivityAt = Date.now();
+        let lastEventType = 'spawn';
+        let lastText = '';
+        let timeoutMessage = 'timeout';
         const args = ['run', '--format', 'json', '--model', options.model];
         if (options.agent) args.push('--agent', options.agent);
         // Fork only ever with an explicit id — never `-c`/last-session.
@@ -197,12 +203,28 @@ export function createCliAdapter(bin = env.OPENCODE_BIN): IOpenCodeAdapter {
             child.stdout?.destroy();
             child.stderr?.destroy();
             if (options.signal.aborted) finish('stopped', null, 'stopped');
-            else finish('timeout', null, 'timeout');
+            else finish('timeout', null, timeoutMessage);
           }, 6_500);
           hardTimer.unref();
         };
+        const timeoutSnapshot = () => {
+          const silentMs = Math.max(0, Date.now() - lastActivityAt);
+          const tail = lastText.replace(/\s+/g, ' ').trim().slice(-240);
+          const seconds = Math.round(clampTimeoutMs(options.timeoutMs) / 1000);
+          return `timeout after ${seconds}s — last activity ${Math.round(silentMs / 1000)}s ago`
+            + ` (${lastEventType ?? 'unknown'})`
+            + (tail ? `; last output: ${tail}` : '; no output');
+        };
+        let stopTimer: NodeJS.Timeout | undefined;
+        const cancelStopExit = () => {
+          if (stopTimer) {
+            clearTimeout(stopTimer);
+            stopTimer = undefined;
+          }
+        };
         const timer = setTimeout(() => {
           killed = true;
+          timeoutMessage = timeoutSnapshot();
           escalate();
         }, clampTimeoutMs(options.timeoutMs));
         const abort = () => {
@@ -218,7 +240,11 @@ export function createCliAdapter(bin = env.OPENCODE_BIN): IOpenCodeAdapter {
         const stdoutDecoder = new StringDecoder('utf8');
         const stderrDecoder = new StringDecoder('utf8');
         const emitDecoded = (kind: 'stdout' | 'stderr', text: string) => {
-          if (text) options.onEvent({ kind, data: text, ts: Date.now() });
+          if (!text) return;
+          lastActivityAt = Date.now();
+          lastEventType = kind === 'stdout' ? 'text' : 'stderr';
+          if (kind === 'stdout') lastText = `${lastText}${text}`.slice(-500);
+          options.onEvent({ kind, data: text, ts: lastActivityAt });
         };
         // Stdout arrives as JSONL in `--format json` mode, split at
         // arbitrary byte boundaries: buffer to whole lines, capture
@@ -238,6 +264,9 @@ export function createCliAdapter(bin = env.OPENCODE_BIN): IOpenCodeAdapter {
             emitDecoded('stdout', `${line}\n`);
             return;
           }
+          if (event.type === 'step_start') cancelStopExit();
+          lastActivityAt = Date.now();
+          lastEventType = event.type;
           if (typeof event.sessionID === 'string' && event.sessionID) {
             capturedSessionID = event.sessionID;
           }
@@ -245,6 +274,7 @@ export function createCliAdapter(bin = env.OPENCODE_BIN): IOpenCodeAdapter {
           if (event.type === 'text' && part?.type === 'text' && typeof part.text === 'string') {
             emitDecoded('stdout', part.text);
           } else if (event.type === 'step_finish' && part?.type === 'step-finish') {
+            if (part.reason === 'stop') scheduleStopExit();
             const tokens = part.tokens as { input?: unknown; output?: unknown; reasoning?: unknown; cache?: { read?: unknown; write?: unknown } } | undefined;
             if (tokens) {
               latestUsage = {
@@ -278,10 +308,12 @@ export function createCliAdapter(bin = env.OPENCODE_BIN): IOpenCodeAdapter {
           emitDecoded('stderr', stderrDecoder.end());
         };
         child.stdout?.on('data', (buffer: Buffer) => {
+          lastActivityAt = Date.now();
           stdoutBuffer += stdoutDecoder.write(buffer);
           drainStdoutLines(false);
         });
         child.stderr?.on('data', (buffer: Buffer) => {
+          lastActivityAt = Date.now();
           const text = stderrDecoder.write(buffer);
           stderrTail = `${stderrTail}${text}`.slice(-4_000);
           emitDecoded('stderr', text);
@@ -298,6 +330,7 @@ export function createCliAdapter(bin = env.OPENCODE_BIN): IOpenCodeAdapter {
           clearTimeout(timer);
           if (killTimer) clearTimeout(killTimer);
           if (hardTimer) clearTimeout(hardTimer);
+          cancelStopExit();
           options.signal.removeEventListener('abort', abort);
           // The prompt exceeded the OS single-argument limit (E2BIG):
           // respawn once with the prompt on stdin instead of failing.
@@ -325,6 +358,22 @@ export function createCliAdapter(bin = env.OPENCODE_BIN): IOpenCodeAdapter {
           });
         };
 
+        const scheduleStopExit = () => {
+          if (stopTimer || settled || killed) return;
+          // The final step signalled `stop`: the CLI should exit on its
+          // own. Give it a moment, then freeze the result and kill the
+          // lingering process instead of burning the timeout.
+          stopTimer = setTimeout(() => {
+            stopTimer = undefined;
+            if (settled || killed || options.signal.aborted) return;
+            escalateKill(child);
+            child.stdout?.destroy();
+            child.stderr?.destroy();
+            finish('completed', null, undefined);
+          }, STOP_EXIT_GRACE_MS);
+          stopTimer.unref();
+        };
+
         child.on('error', (error) => {
           flushDecoders();
           finish('failed', null, error.message, (error as NodeJS.ErrnoException).code);
@@ -332,7 +381,7 @@ export function createCliAdapter(bin = env.OPENCODE_BIN): IOpenCodeAdapter {
         child.on('close', (code) => {
           flushDecoders();
           if (options.signal.aborted) return finish('stopped', code, 'stopped');
-          if (killed) return finish('timeout', code, 'timeout');
+          if (killed) return finish('timeout', code, timeoutMessage);
           if (code === 0) return finish('completed', code, undefined);
           // In JSON mode failures arrive as error events on stdout
           // (S0 verdict): the structured message wins; the stderr
