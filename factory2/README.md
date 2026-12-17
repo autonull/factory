@@ -156,7 +156,25 @@ cd /home/me/bizagent/factory2 && npm run factory
 Single page with hash routes:
 
 - `#/` — Overview: lane cards (status, queue/failed/run counts, session)
-- `#/p/<id>` — Lane: header (branch, session), `Session` dispatch select,
-  TODO chips, add plan form, add prompt form, queue list (status, kind, runs,
-  dispatch select, Retry, Remove, error), Output panel, Activity list
+- `#/p/<id>` — Lane: header (branch, session, model), Stop button, `Session`
+  dispatch select, TODO chips, add plan form, add prompt form, queue list
+  (status, kind, runs, dispatch select, Retry, Remove, error + next action),
+  Output panel (status line), Advanced details (model override, Clear
+  session, timeouts, raw events)
 - `#/activity` — Activity: event list with project + level filters
+
+Dark-mode screenshots (headless Chromium, OpenScale deepseek) live in
+`screenshots/`:
+
+| File | Screen / state |
+|------|----------------|
+| `overview-empty.png` | Overview, no lanes yet |
+| `overview.png` | Overview with a lane |
+| `lane-empty.png` | Lane, fresh (no queue) |
+| `lane-preset.png` | Lane, plan chip + preset prompt filled |
+| `lane-running.png` | Lane, running (Stop button, ages, live output) |
+| `lane-advanced.png` | Lane, Advanced details open |
+| `lane-done.png` | Lane, done (output, session) |
+| `lane-stopped.png` | Lane, stopped |
+| `lane-failed.png` | Lane, failed (reason + next action) |
+| `activity.png` | Activity |

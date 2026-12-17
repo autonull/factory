@@ -127,7 +127,8 @@ ul.tasks, ul.events { list-style: none; margin: 0; padding: 0; display: flex; fl
   display: flex; gap: 0.6rem; align-items: center; flex: 1; min-width: 0;
   background: transparent; border: none; padding: 0; text-align: left;
 }
-.task-main strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-main strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task > .error { flex-basis: 100%; }
 .task select { font-size: 0.72rem; padding: 0.15rem 0.3rem; }
 
 .output-panel {
