@@ -122,10 +122,11 @@ path. Use `factory2/` for the manual TUI workflow.
 cd /home/me/bizagent/factory2
 npm install
 npm run factory          # PORT=8092
-# open http://localhost:8092
+# open http://localhost:8092 or http://<lan-ip>:8092 (printed on start)
 ```
 
-Env: `PORT` (8092), `FACTORY_MODEL` (`openscale/deepseek/deepseek-v4.1-flash`),
+Env: `PORT` (8092), `FACTORY_HOST` (`0.0.0.0` — LAN reachable; use
+`127.0.0.1` for local only), `FACTORY_MODEL` (`openscale/deepseek/deepseek-v4.1-flash`),
 `FACTORY_FALLBACK_MODELS` (comma-separated), `FACTORY_COOLDOWN_MS` (120000),
 `FACTORY_EVENT_LOG` (optional JSONL file for all events),
 `OPENCODE_BIN` (`opencode`), `DB_PATH` (`data/factory2.db`),

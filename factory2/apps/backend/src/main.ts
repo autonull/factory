@@ -7,7 +7,8 @@ import fastifyStatic from '@fastify/static';
 import fastifyWebsocket from '@fastify/websocket';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { MODEL, PORT } from './config.js';
+import { networkInterfaces } from 'node:os';
+import { HOST, MODEL, PORT } from './config.js';
 import { db, snapshot, limits } from './db.js';
 import { handle } from './handlers.js';
 import { healOnStartup, shutdown, enqueue } from './runner.js';
@@ -77,9 +78,23 @@ async function exit() {
 process.on('SIGINT', () => shutdown().then(exit));
 process.on('SIGTERM', () => shutdown().then(exit));
 
+function listenUrls() {
+  const urls = [`http://localhost:${PORT}`];
+  if (HOST === '0.0.0.0' || HOST === '::') {
+    for (const nets of Object.values(networkInterfaces())) {
+      for (const net of nets ?? []) {
+        if (net.family === 'IPv4' && !net.internal) urls.push(`http://${net.address}:${PORT}`);
+      }
+    }
+  } else {
+    urls.push(`http://${HOST}:${PORT}`);
+  }
+  return [...new Set(urls)];
+}
+
 try {
-  await app.listen({ port: PORT, host: '0.0.0.0' });
-  console.log(`factory2 listening on http://localhost:${PORT}`);
+  await app.listen({ port: PORT, host: HOST });
+  console.log(`factory2 listening on ${listenUrls().join('  ')}  (bind ${HOST}:${PORT})`);
 } catch (err) {
   console.error(err);
   process.exit(1);
