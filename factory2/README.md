@@ -34,13 +34,15 @@ in practice. This rewrite keeps the design small and relaxed.
 ## Data model (4 tables)
 
 ```sql
-projects(id, name, repo_path UNIQUE, session_id, created_at)
-tasks(id, project_id, kind plan|prompt, path, prompt, dispatch, status, error, created_at, updated_at)
+projects(id, name, repo_path UNIQUE, session_id, model, created_at)
+tasks(id, project_id, kind plan|prompt, path, prompt, dispatch, status, error,
+      plan_path, source_prompt, iteration, created_at, updated_at)
 runs(id, task_id, project_id, status, session_id, pid, error, output, started_at, ended_at)
 events(id, project_id, task_id, run_id, type, level, payload, ts)
 ```
 
-- `task.status`: `pending | running | done | failed`
+- `task.status`: `pending | running | done | failed | stopped`
+- `task.plan_path` / `source_prompt` / `iteration`: plan loop state
 - `task.dispatch`: `continue | fresh | fork`
 - `project.session_id`: the lane's current OpenCode session (adopted from runs)
 - `run.output`: last 512 KB; the live stream goes over WS (`output` push)
@@ -52,13 +54,17 @@ Request `{ id, method, params }` → Response `{ id, result }` or `{ id, error }
 
 | Method | Params | Result |
 |--------|--------|--------|
-| `snapshot.get` | — | `{ projects, tasks, runs, model }` |
+| `snapshot.get` | — | `{ projects, tasks, runs, model, limits }` |
+| `prompt.presets` | — | preset list (`id`, `name`, `needsPlan`, `template`) |
 | `project.add` | `{ repoPath, name? }` | project |
 | `project.remove` | `{ id }` | `true` |
 | `project.info` | `{ id }` | `{ todoFiles, branch }` |
+| `project.setModel` | `{ id, model }` | `true` |
+| `project.clearSession` | `{ id }` | `true` |
 | `task.add` | `{ projectId, path, dispatch? }` | task (plan) |
-| `task.addPrompt` | `{ projectId, prompt, dispatch? }` | task (prompt) |
-| `task.retry` | `{ id }` | `true` (failed → pending) |
+| `task.addPrompt` | `{ projectId, prompt, planPath?, dispatch? }` | task (prompt) |
+| `task.retry` | `{ id }` | `true` (failed/stopped → pending) |
+| `task.stop` | — | `true` (stops the active run) |
 | `task.setDispatch` | `{ id, dispatch }` | `true` |
 | `task.prompt` | `{ id }` | the exact prompt text |
 | `task.remove` | `{ id }` | `true` |
@@ -138,11 +144,12 @@ fails), `FACTORY_CONTINUE_PROMPT` (`continue`),
 `FACTORY_TIMEOUT_MS` (1800000), `FACTORY_FIRST_OUTPUT_TIMEOUT_MS` (120000),
 `FACTORY_STALL_TIMEOUT_MS` (300000).
 
-`npm test` — fake-opencode suite (14 tests): plan run + output + session,
+`npm test` — fake-opencode suite (17 tests): plan run + output + session,
 failed run error, retry continues session, fresh vs continue dispatch, fork
 dispatch, prompt task, project info, event lifecycle, serialized queue,
 per-project model + fallback, first-output/stall timeouts, stop, shutdown
-kills child.
+kills child, plan auto-continue loop (same session + fresh), presets,
+visible tool/thinking output.
 
 `npm run lab:accept` — real CLI toy run (fresh toy repo, TODO1 + TODO2 in the
 same session, checks commits + plan updates). `npm run lab:accept -- <model>`
@@ -194,7 +201,7 @@ Single page with hash routes:
   Collapsible sidebar with tabs `Enqueue` (dispatch, plan chips, plan form,
   preset, prompt, Queue prompt), `Queue` (tasks: status, runs, dispatch,
   Retry, Remove, error + next action), `Advanced` (model override, Clear
-  session, timeouts), `Events` (raw lane events). Panes can be dragged,
+  session, timeouts, plan loop settings), `Events` (raw lane events). Panes can be dragged,
   resized or maximised; the layout is saved per lane in `localStorage`.
   Sidebar collapsed (`B` or the header button) leaves only header + full-size
   output.

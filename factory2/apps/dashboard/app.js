@@ -577,7 +577,7 @@ function createAdvancedPane() {
     on: { input: (event) => { state.draft.model = event.target.value; } },
   });
   const effective = h('span', { class: 'small muted' });
-  const limits = h('div', { class: 'small muted' });
+  const limits = h('div', { class: 'small muted limits' });
   const el = h('div', { class: 'pane pane-side pane-advanced' },
     h('div', { class: 'side-group' }, 'Model override'),
     h('div', { class: 'row' },

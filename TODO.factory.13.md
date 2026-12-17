@@ -141,6 +141,11 @@ unless a WP names it. Prefer deleting code to adding it.
   Events `plan.continue`, `plan.complete`, `plan.progressMissing`,
   `plan.capReached`; Advanced tab shows the settings. Tests 17/17 (fake loop
   same-session + fresh).
+- [x] **Plan loop UI smoke** (headless Chromium, fake CLI): preset plan prompt
+  → `Plan progress: 50%` → auto continuation (`continue TODO1.md`, same
+  session) → `Plan progress: 100%` → `plan.complete`; Stop marked the sleep
+  task stopped. Fixed the Advanced plan-loop block wrapping
+  (`white-space: pre-line`).
 - [x] **LAN bind** (`45a20f8`): `FACTORY_HOST` config (default `0.0.0.0`;
   `127.0.0.1` for local only); startup prints localhost + all LAN IPv4 URLs
   and the bind address. Verified: `0.0.0.0:PORT` listening, `/` and
@@ -150,11 +155,11 @@ unless a WP names it. Prefer deleting code to adding it.
 ### Remaining
 
 None mandatory. Optional follow-ups: re-run the UI smoke after future UI
-changes; more OpenScale models in `FACTORY_FALLBACK_MODELS` when the plan key
-allows.
+changes; add more OpenScale fallback models if the plan key allows.
 
 **Usable gate met:** WP1–WP5 + logs done; toy runs and the SpaceGraphJS
-canary passed with OpenScale deepseek.
+canary passed with OpenScale deepseek. Plan loop verified by fake-CLI tests
+(17/17) and a headless Chromium UI smoke after the plan-loop UI change.
 
 ### Pre-implementation review (done)
 
@@ -360,7 +365,7 @@ Playwright smoke + screenshot after UI changes; never a blocker.
 
 ## 7. Testing — loose
 
-- Keep `tests/factory.test.ts` (fake CLI + temp repo, 14 tests, ~8 s).
+- Keep `tests/factory.test.ts` (fake CLI + temp repo, 17 tests, ~14 s).
 - New tests: one outcome-level test per WP; generous `waitFor`; regex matches
   on timeout text. Test env: `FACTORY_FALLBACK_MODELS=fake/spare`,
   `FACTORY_COOLDOWN_MS=10` (short to avoid cross-test cooldown pollution),
@@ -379,7 +384,7 @@ Playwright smoke + screenshot after UI changes; never a blocker.
 ## 8. Phases / exit
 
 - **Phase 0 — Core + toy lab.** ✅ Done; 11/11.
-- **Phase 1 — Usable (WP1–WP3).** ✅ Exit met: 14/14 loose tests green
+- **Phase 1 — Usable (WP1–WP3).** ✅ Exit met: 17/17 loose tests green
   (`npm test`), fallback/timeout/stop covered.
 - **Phase 2 — Real use (WP4).** ✅ Exit met with OpenScale deepseek: clean
   toy run + SpaceGraphJS worktree canary (`79148bdd`, docs-only, reviewed and
@@ -405,7 +410,7 @@ Playwright smoke + screenshot after UI changes; never a blocker.
 
 ```bash
 cd /home/me/bizagent/factory2
-npm test                      # 14/14, ~8 s
+npm test                      # 17/17, ~14 s
 git -C /home/me/bizagent status --short   # clean
 npm run factory               # dashboard: http://localhost:8092
 npm run lab:accept            # toy real run, OpenScale deepseek (~55 s)
