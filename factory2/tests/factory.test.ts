@@ -82,7 +82,8 @@ if (prompt.includes('failonce')) {
   }
 }
 if (prompt.includes('with-tool')) {
-  console.log(JSON.stringify({ type: 'tool_use', sessionID, part: { type: 'tool', tool: 'read', state: { status: 'completed', input: { path: '/tmp/example.md' } } } }));
+  console.log(JSON.stringify({ type: 'reasoning', sessionID, part: { type: 'reasoning', text: 'checking the file' } }));
+  console.log(JSON.stringify({ type: 'tool_use', sessionID, part: { type: 'tool', tool: 'read', state: { status: 'completed', input: { path: '/tmp/example.md' }, output: 'Read file\\n1: hello' } } }));
 }
 if (prompt.includes('sleep')) {
   console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: 'sleeping' } }));
@@ -313,7 +314,9 @@ describe('factory2', () => {
     await client.waitFor((s) => s.tasks.find((t) => t.id === task.id)?.status === 'done');
     const runs = await client.call<Run[]>('run.list', { taskId: task.id });
     const run = await client.call<Run & { output: string }>('run.get', { id: runs[0]!.id });
+    expect(run.output).toContain('[thinking] checking the file');
     expect(run.output).toContain('[read] /tmp/example.md');
+    expect(run.output).toContain('  1: hello');
     expect(run.output).toContain('world');
   });
 

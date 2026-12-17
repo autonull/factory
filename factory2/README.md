@@ -161,8 +161,9 @@ Single page with hash routes:
   branch, session, model, queue counts, sidebar toggle (`B`). Output pane is
   the focus: status line (started / last output age), live stats
   (running/queued/failed/done/runs), output (model text + one `[tool] detail`
-  line per tool call, e.g. `[shell] ls -la`, `[read] path`, `[write] path`),
-  and the action bar under it
+  line per tool call, e.g. `[shell] ls -la`, `[read] path`, `[write] path`,
+  its indented output clipped to 2 KB, `[thinking]` blocks if emitted, and
+  `[error]` lines), and the action bar under it
   (Stop `Esc`, Continue `C`, Retry `R`, `Ctrl+Enter` queues from the sidebar).
   Collapsible sidebar with tabs `Enqueue` (dispatch, plan chips, plan form,
   preset, prompt, Queue prompt), `Queue` (tasks: status, runs, dispatch,

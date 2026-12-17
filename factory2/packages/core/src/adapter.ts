@@ -26,6 +26,27 @@ export interface AdapterChild {
   promise: Promise<AdapterResult>;
 }
 
+function toolOutput(output: unknown): string {
+  let raw = '';
+  if (typeof output === 'string') raw = output;
+  else if (output && typeof output === 'object') {
+    const rec = output as Record<string, unknown>;
+    if (typeof rec.text === 'string') raw = rec.text;
+    else if (Array.isArray(rec.content)) {
+      raw = rec.content.map((item) => {
+        if (typeof item === 'string') return item;
+        const text = (item as { text?: unknown } | null)?.text;
+        return typeof text === 'string' ? text : '';
+      }).filter(Boolean).join('\n');
+    } else raw = JSON.stringify(output);
+  }
+  raw = raw.replace(/\r\n/g, '\n').trim();
+  if (!raw) return '';
+  const max = 2000;
+  const clipped = raw.length > max ? `${raw.slice(0, max)}\n… (+${raw.length - max} chars)` : raw;
+  return clipped.split('\n').map((line) => `  ${line}`).join('\n');
+}
+
 export interface AdapterCallbacks {
   onOutput: (text: string) => void;
   onActivity: () => void;
@@ -111,23 +132,36 @@ export function runOpencode(
       callbacks.onSessionId(parsed.sessionID);
     }
     const part = parsed.part as Record<string, unknown> | undefined;
+    const emitLine = (text: string) => {
+      callbacks.onOutput(text);
+      lastText = `${lastText}${text}`.slice(-500);
+    };
     if (parsed.type === 'text' && part?.type === 'text' && typeof part.text === 'string') {
-      callbacks.onOutput(part.text);
-      lastText = `${lastText}${part.text}`.slice(-500);
+      emitLine(part.text);
     } else if (parsed.type === 'tool_use' || parsed.type === 'tool') {
       const tool = typeof part?.tool === 'string' ? part.tool : 'tool';
-      const state = (part?.state ?? {}) as { status?: unknown; input?: unknown };
+      const state = (part?.state ?? {}) as { status?: unknown; input?: unknown; output?: unknown };
       const input = (state.input ?? {}) as Record<string, unknown>;
       const pick = (key: string) => typeof input[key] === 'string' ? (input[key] as string) : '';
       const detail = pick('command') || pick('path') || pick('filePath') || pick('pattern')
-        || pick('query') || pick('url') || (Object.keys(input).length ? JSON.stringify(input) : '');
+        || pick('query') || pick('url') || pick('description')
+        || (Object.keys(input).length ? JSON.stringify(input) : '');
       const failed = state.status === 'error' || state.status === 'failed';
-      const text = `\n[${tool}${failed ? ' failed' : ''}] ${detail.replace(/\s+/g, ' ').slice(0, 220)}\n`;
-      callbacks.onOutput(text);
-      lastText = `${lastText}${text}`.slice(-500);
+      let text = `\n[${tool}${failed ? ' failed' : ''}] ${detail.replace(/\s+/g, ' ').slice(0, 300)}\n`;
+      const result = toolOutput(state.output);
+      if (result) text += `${result}\n`;
+      emitLine(text);
     } else if (parsed.type === 'error') {
       const message = (parsed.error as { message?: unknown } | undefined)?.message;
-      if (typeof message === 'string') capturedError = message;
+      if (typeof message === 'string') {
+        capturedError = message;
+        emitLine(`\n[error] ${message}\n`);
+      }
+    } else if (
+      (parsed.type === 'reasoning' || parsed.type === 'thinking' || part?.type === 'reasoning')
+      && typeof part?.text === 'string' && part.text.trim()
+    ) {
+      emitLine(`\n[thinking] ${part.text.trim().slice(0, 2000)}\n`);
     } else if (
       parsed.type === 'step_finish' &&
       part?.type === 'step-finish' &&
