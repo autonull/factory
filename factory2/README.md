@@ -156,12 +156,23 @@ cd /home/me/bizagent/factory2 && npm run factory
 Single page with hash routes:
 
 - `#/` — Overview: lane cards (status, queue/failed/run counts, session)
-- `#/p/<id>` — Lane: header (branch, session, model), Stop button, `Session`
-  dispatch select, TODO chips, add plan form, add prompt form, queue list
-  (status, kind, runs, dispatch select, Retry, Remove, error + next action),
-  Output panel (status line), Advanced details (model override, Clear
-  session, timeouts, raw events)
+- `#/p/<id>` — Lane (GoldenLayout dock). Header: name, repo path, status,
+  branch, session, model, queue counts, sidebar toggle (`B`). Output pane is
+  the focus: status line (started / last output age), live stats
+  (running/queued/failed/done/runs), output, and the action bar under it
+  (Stop `Esc`, Continue `C`, Retry `R`, `Ctrl+Enter` queues from the sidebar).
+  Collapsible sidebar with tabs `Enqueue` (dispatch, plan chips, plan form,
+  preset, prompt, Queue prompt), `Queue` (tasks: status, runs, dispatch,
+  Retry, Remove, error + next action), `Advanced` (model override, Clear
+  session, timeouts), `Events` (raw lane events). Panes can be dragged,
+  resized or maximised; the layout is saved per lane in `localStorage`.
+  Sidebar collapsed (`B` or the header button) leaves only header + full-size
+  output.
 - `#/activity` — Activity: event list with project + level filters
+
+GoldenLayout is vendored into `apps/dashboard/vendor/` as an ES module bundle
+(`golden-layout` 2.6.0, minified). Rebuild it with `npm run vendor`; the
+package itself is a dependency in `package.json`.
 
 Dark-mode screenshots (headless Chromium, OpenScale deepseek) live in
 `screenshots/`:
@@ -170,11 +181,14 @@ Dark-mode screenshots (headless Chromium, OpenScale deepseek) live in
 |------|----------------|
 | `overview-empty.png` | Overview, no lanes yet |
 | `overview.png` | Overview with a lane |
-| `lane-empty.png` | Lane, fresh (no queue) |
+| `lane-empty.png` | Lane, fresh (Enqueue tab, output focused) |
 | `lane-preset.png` | Lane, plan chip + preset prompt filled |
-| `lane-running.png` | Lane, running (Stop button, ages, live output) |
-| `lane-advanced.png` | Lane, Advanced details open |
+| `lane-running.png` | Lane, running (Stop enabled, ages, live stats) |
+| `lane-collapsed.png` | Lane, sidebar collapsed (header + output only) |
+| `lane-advanced.png` | Lane, Advanced tab (model, session, timeouts) |
+| `lane-events.png` | Lane, Events tab (raw lane events) |
 | `lane-done.png` | Lane, done (output, session) |
+| `lane-queue.png` | Lane, Queue tab (tasks) |
 | `lane-stopped.png` | Lane, stopped |
-| `lane-failed.png` | Lane, failed (reason + next action) |
+| `lane-failed.png` | Lane, Queue tab with failed task (reason + next action) |
 | `activity.png` | Activity |
