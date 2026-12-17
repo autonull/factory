@@ -89,6 +89,7 @@ export function createRunner(deps: RunnerDependencies) {
       onSessionId: (id) => {},
       onSpawn: (pid) => {
         deps.db.prepare('UPDATE runs SET pid = ? WHERE id = ?').run(pid, runId);
+        emit('snapshot', snapshot(deps.db, deps.config.model));
       },
     });
     runningChild = child;
