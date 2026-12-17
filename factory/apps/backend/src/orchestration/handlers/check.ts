@@ -1,8 +1,13 @@
+import { eq } from 'drizzle-orm';
 import type {
   Project,
 } from '@factory/shared';
+import { db } from '../../db/client';
+import * as t from '../../db/schema';
 import { loadExecution, loadTurn, patchTurn, patchTurnMeta } from '../../db/queries';
+import { errorMessage } from '../../errors';
 import { executions } from '../../executions/service';
+import { commitExecutionLeftovers } from '../../git/associate';
 import { deriveTaskWork, generatorAdvance, reviewLimitGuard } from '../../gates/service';
 import { selector } from '../../models/selector';
 import { beginReview } from '../../review/service';
@@ -37,6 +42,27 @@ export async function onChecking(project: Project) {
   });
 
   if (!result.complete) {
+    // trunk policy: commit each completed slice, not just the plan's
+    // final turn — a multi-run plan must not accumulate an uncommitted
+    // work tree between continuations (a timeout would lose nothing,
+    // but the next fresh session would start from a dirty tree).
+    if (project.config.gitPolicy === 'trunk') {
+      try {
+        const sliceCommits = commitExecutionLeftovers(project, execution, `factory: slice ${task.path}`);
+        if (sliceCommits.length > 0) {
+          patchTurnMeta(task.id, { commits: [...(task.meta.commits ?? []), ...sliceCommits] });
+          if (execution) {
+            db.update(t.executions).set({
+              meta: { ...execution.meta, commits: sliceCommits },
+            }).where(eq(t.executions.id, execution.id)).run();
+          }
+        }
+      } catch (error) {
+        return blockTask(project, task.id, 'slice_commit_failed', {
+          message: errorMessage(error),
+        }, 'checking');
+      }
+    }
     // Continue-plan generator (`.8` S3): advance guardrail counters
     // over derived work; the gate blocks when a limit is reached.
     // `continuationCount` column mirrors turnsThisRun for display.

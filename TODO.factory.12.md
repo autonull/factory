@@ -161,13 +161,22 @@ down / provider full).
    intervention under `opencode_managed` blocked the lane.
 4. Resolving `commit_missing` left the active turn active (never requeued);
    `intervention.resolve` now requeues an active turn too.
-5. SpaceGraphJS switched to `gitPolicy: trunk` and rerun (execution
-   `01MA1PAES…`, in progress).
+5. SpaceGraphJS switched to `gitPolicy: trunk` and reran. Run `01MA1PAES…`
+   completed in 998s (exit 0), set progress to 50%, and did not commit;
+   the lane automatically requeued the turn and started the next
+   continuation (`01MA1Q93…`). No intervention appeared — the loop works.
+6. `trunk` now commits each partial slice (`factory: slice <plan>`) in
+   `onChecking` before a continuation, not only the final turn. This keeps
+   the work tree clean between fresh continuations and makes commits land
+   even when the agent forgets to commit. (Loaded on the next server start.)
 
 ### Remaining
 
-- Phase 0 exit check: confirm the trunk rerun completes → turn `completed`,
-  commit `factory: complete TODO12.md`, project `finished`.
+- Phase 0 exit check: finish the current TODO12 continuation. On 100%:
+  trunk commits `factory: complete TODO12.md` and the project reaches
+  `finished`; on `generator_limit`: resolve and retry. The server running
+  at the time of this handoff is on the pre-slice-commit code; restart
+  (`npm run factory:server`) to load the per-slice commit path.
 - Phase 1.1 (schema version) and 1.2 (turn flavors) have partial code
   (`parsePlanSignals`, `TURN_FLAVORS`, `TURN_KINDS` incl. handoff/review/
   verification); verify end-to-end and finish.
@@ -178,4 +187,4 @@ down / provider full).
 
 ### Test status
 
-`npm run typecheck` clean; `npx vitest run` 175/175 pass.
+`npm run typecheck` clean; `npx vitest run` 176/176 pass.

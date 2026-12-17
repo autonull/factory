@@ -183,6 +183,45 @@ describe('git policies', () => {
     expect(subject).toBe('factory: complete TODO.md');
   }, 20_000);
 
+  it('trunk policy commits each partial slice before the next continuation', async () => {
+    const harness = await loadModules();
+    const { readFileSync } = await import('node:fs');
+    harness.setAdapter({
+      async run(options) {
+        const match = options.prompt.match(/Turn file: (.+)/);
+        if (match?.[1]) {
+          const file = join(options.cwd, match[1].trim());
+          writeFileSync(file, `${readFileSync(file, 'utf8')}\n<!-- factory:progress: 50% -->\n`);
+        }
+        writeFileSync(join(options.cwd, 'CHANGE.md'), '# partial slice\n');
+        options.onEvent({ kind: 'finished', data: { status: 'completed' }, ts: Date.now() });
+        return { status: 'completed' as const, exitCode: 0, durationMs: 1 };
+      },
+    });
+
+    const project = registerRepo(harness, { 'TODO.md': '# Turn\n- [ ] do\n' }, {
+      gitPolicy: 'trunk',
+      verificationPolicy: 'none',
+      maxTurnsPerItem: 1,
+      maxTurnsPerRun: 1,
+    });
+    enqueue(harness, project.id, ['TODO.md']);
+
+    const blocked = await driveToState(harness, project.id, 'blocked');
+    expect(blocked.state).toBe('blocked');
+    const subject = execFileSync('git', ['-C', project.repoPath, 'log', '-1', '--format=%s'], {
+      encoding: 'utf8',
+    }).trim();
+    expect(subject).toBe('factory: slice TODO.md');
+    const dirty = execFileSync('git', ['-C', project.repoPath, 'status', '--porcelain'], {
+      encoding: 'utf8',
+    }).trim();
+    expect(dirty).toBe('');
+    const task = harness.db.select().from(harness.schema.turns)
+      .where(eq(harness.schema.turns.projectId, project.id)).get()!;
+    expect(task.meta.commits?.length).toBeGreaterThan(0);
+  }, 20_000);
+
   it('waits for human approval, then records the commit and completes', async () => {
     const harness = await loadModules();
     harness.setAdapter(completionAdapter());
