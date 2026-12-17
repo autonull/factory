@@ -106,7 +106,3 @@ export const PROMPT_PRESETS: PromptPreset[] = [
 - Consider each widget's importance in user's current task: sizes, font-size, color, etc...`,
   },
 ];
-
-export function substitutePlan(template: string, planPath: string): string {
-  return template.replace(/{{plan}}/g, planPath);
-}

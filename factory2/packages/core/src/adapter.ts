@@ -14,16 +14,14 @@ export interface OpencodeOutput {
 export interface AdapterResult {
   sessionId: string | null;
   contextTokens: number | null;
-  output: string;
   error: string | null;
   exitCode: number | null;
   timedOut: boolean;
-  pid: number | null;
 }
 
 export interface AdapterChild {
   pid: number;
-  kill: (signal?: string) => void;
+  kill: (signal?: NodeJS.Signals) => void;
   promise: Promise<AdapterResult>;
 }
 
@@ -50,8 +48,6 @@ function toolOutput(output: unknown): string {
 
 export interface AdapterCallbacks {
   onOutput: (text: string) => void;
-  onActivity: () => void;
-  onSessionId: (id: string) => void;
   onSpawn: (pid: number) => void;
 }
 
@@ -98,7 +94,6 @@ export function runOpencode(
   const touch = () => {
     lastActivityAt = Date.now();
     if (!firstByteAt) firstByteAt = lastActivityAt;
-    callbacks.onActivity();
   };
 
   const watchdog = setInterval(() => {
@@ -131,7 +126,6 @@ export function runOpencode(
     }
     if (typeof parsed.sessionID === 'string' && parsed.sessionID) {
       capturedSessionId = parsed.sessionID;
-      callbacks.onSessionId(parsed.sessionID);
     }
     const part = parsed.part as Record<string, unknown> | undefined;
     const emitLine = (text: string) => {
@@ -175,8 +169,8 @@ export function runOpencode(
       }
       if (part.reason === 'stop') {
         setTimeout(() => {
-          if (!child.killed) child.kill('SIGTERM');
-          setTimeout(() => { if (!child.killed) child.kill('SIGKILL'); }, 2_000);
+          if (!closed) child.kill('SIGTERM');
+          setTimeout(() => { if (!closed) child.kill('SIGKILL'); }, 2_000);
         }, config.stopGraceMs).unref();
       }
     }
@@ -202,16 +196,15 @@ export function runOpencode(
   });
 
   const promise = (async (): Promise<AdapterResult> => {
-    let result: { exitCode: number | null; timedOut: boolean; killed: boolean; signal: string | null; stdout?: string; stderr?: string };
+    let result: { exitCode: number | null; timedOut: boolean; signal: string | null };
     try {
-      const { exitCode, timedOut, killed, signal, stdout, stderr } = await child;
-      result = { exitCode, timedOut, killed, signal, stdout, stderr };
+      const { exitCode, timedOut, signal } = await child;
+      result = { exitCode: exitCode ?? null, timedOut, signal: signal ?? null };
     } catch (error: unknown) {
-      const err = error as { exitCode?: number; timedOut?: boolean; killed?: boolean; signal?: string; message?: string; stdout?: string; stderr?: string };
+      const err = error as { exitCode?: number; timedOut?: boolean; signal?: string; message?: string; stdout?: string; stderr?: string };
       capturedError = err.message ?? String(error);
       const output = (err.stdout ?? '') + (err.stderr ?? '');
-      const lines = output.split('\n');
-      for (const line of lines) {
+      for (const line of output.split('\n')) {
         try {
           const parsed = JSON.parse(line);
           if (parsed.type === 'error' && parsed.error?.message) {
@@ -221,41 +214,32 @@ export function runOpencode(
         } catch {}
       }
       log.error('[runOpencode] execa threw: %s', capturedError);
-      result = {
-        exitCode: err.exitCode ?? 1,
-        timedOut: err.timedOut ?? false,
-        killed: err.killed ?? false,
-        signal: err.signal ?? null,
-        stdout: err.stdout,
-        stderr: err.stderr,
-      };
+      result = { exitCode: err.exitCode ?? 1, timedOut: err.timedOut ?? false, signal: err.signal ?? null };
     }
 
     closed = true;
     clearInterval(watchdog);
-    log.info('[runOpencode] result: exitCode=%s timedOut=%s killed=%s signal=%s', result.exitCode, result.timedOut, result.killed, result.signal);
+    log.info('[runOpencode] result: exitCode=%s timedOut=%s signal=%s', result.exitCode, result.timedOut, result.signal);
 
-    const failed = result.timedOut || result.killed || (result.exitCode !== 0 && result.exitCode !== null);
+    const failed = result.timedOut || (result.exitCode !== 0 && result.exitCode !== null);
     const error = failed
       ? watchdogError ?? (result.timedOut
         ? `timeout after ${Math.round(config.timeoutMs / 1000)}s`
-        : capturedError ?? `exit ${result.exitCode ?? 'signal ' + result.signal}`)
+        : capturedError ?? `exit ${result.exitCode ?? `signal ${result.signal ?? 'unknown'}`}`)
       : null;
 
     return {
       sessionId: capturedSessionId,
       contextTokens,
-      output: '',
       error,
       exitCode: result.exitCode,
       timedOut: result.timedOut,
-      pid: child.pid ?? null,
     };
   })();
 
   return {
     pid: child.pid ?? 0,
-    kill: (signal?: string) => child.kill(signal),
+    kill: (signal) => { child.kill(signal); },
     promise,
   };
 }

@@ -7,6 +7,7 @@
     "factory": "tsx apps/backend/src/main.ts",
     "factory:dev": "tsx watch apps/backend/src/main.ts",
     "test": "vitest run",
+    "typecheck": "tsc --noEmit",
     "lab:new": "node scripts/new-toy-repo.mjs",
     "lab:accept": "node --import tsx scripts/accept-toy.mjs",
     "vendor": "esbuild node_modules/golden-layout/dist/esm/index.js --bundle --format=esm --minify --outfile=apps/dashboard/vendor/golden-layout.js && cp node_modules/golden-layout/dist/css/goldenlayout-base.css apps/dashboard/vendor/goldenlayout-base.css"

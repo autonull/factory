@@ -1,7 +1,7 @@
 import { config } from './config.js';
 import {
-  DISPATCHES, db, recordEvent, listEvents, newId, snapshot,
-  type Dispatch, type EventLevel, type ProjectRow, type TaskRow,
+  DISPATCHES, db, recordEvent, listEvents, newId, snapshot, requireProject, requireTask,
+  type Dispatch, type EventFields,
 } from './db.js';
 import { emit } from '../../../packages/core/src/events.js';
 import { enqueue, getRunWithOutput, listRunsForTask, runnerDeps, stopActive } from './runner.js';
@@ -11,13 +11,7 @@ import { addTask, retryTask, setDispatch, removeTask, getPromptPreview } from '.
 
 const broadcast = () => emit('snapshot', snapshot(config.model));
 
-function record(type: string, fields: {
-  projectId?: string | null;
-  taskId?: string | null;
-  runId?: string | null;
-  level?: EventLevel;
-  payload?: unknown;
-}) {
+function record(type: string, fields: EventFields = {}) {
   const entry = recordEvent(type, fields);
   emit('event', entry);
   return entry;
@@ -33,18 +27,6 @@ function dispatchParam(value: unknown): Dispatch {
     return value as Dispatch;
   }
   throw new Error(`dispatch must be one of: ${DISPATCHES.join(', ')}`);
-}
-
-function loadProject(id: string): ProjectRow {
-  const project = db.prepare('SELECT * FROM projects WHERE id = ?').get(id) as unknown as ProjectRow | undefined;
-  if (!project) throw new Error('project not found');
-  return project;
-}
-
-function loadTask(id: string): TaskRow {
-  const task = db.prepare('SELECT * FROM tasks WHERE id = ?').get(id) as unknown as TaskRow | undefined;
-  if (!task) throw new Error('task not found');
-  return task;
 }
 
 export function handle(method: string, params: Record<string, unknown>): unknown {
@@ -66,11 +48,11 @@ export function handle(method: string, params: Record<string, unknown>): unknown
         .run(id, name, repoPath, Date.now());
       record('project.added', { projectId: id, payload: { name, repoPath } });
       broadcast();
-      return loadProject(id);
+      return requireProject(db, id);
     }
 
     case 'project.remove': {
-      const project = loadProject(String(params.id ?? ''));
+      const project = requireProject(db, String(params.id ?? ''));
       db.prepare('DELETE FROM projects WHERE id = ?').run(project.id);
       record('project.removed', { projectId: project.id, payload: { name: project.name } });
       broadcast();
@@ -78,24 +60,24 @@ export function handle(method: string, params: Record<string, unknown>): unknown
     }
 
     case 'project.setModel': {
-      const project = loadProject(String(params.id ?? ''));
+      const project = requireProject(db, String(params.id ?? ''));
       const model = optString(params.model) ?? null;
       db.prepare('UPDATE projects SET model = ? WHERE id = ?').run(model, project.id);
       record('project.model', { projectId: project.id, payload: { model } });
       broadcast();
-      return loadProject(project.id);
+      return requireProject(db, project.id);
     }
 
     case 'project.clearSession': {
-      const project = loadProject(String(params.id ?? ''));
+      const project = requireProject(db, String(params.id ?? ''));
       db.prepare('UPDATE projects SET session_id = NULL WHERE id = ?').run(project.id);
       record('project.sessionCleared', { projectId: project.id });
       broadcast();
-      return loadProject(project.id);
+      return requireProject(db, project.id);
     }
 
     case 'project.info': {
-      const project = loadProject(String(params.id ?? ''));
+      const project = requireProject(db, String(params.id ?? ''));
       return { todoFiles: todoFilesOf(project.repo_path), branch: branchOf(project.repo_path) };
     }
 
@@ -104,7 +86,7 @@ export function handle(method: string, params: Record<string, unknown>): unknown
       if (!path) throw new Error('path required');
       const projectId = String(params.projectId ?? '');
       const task = addTask(runnerDeps, projectId, { kind: 'plan', path, dispatch: dispatchParam(params.dispatch) });
-      enqueue({ ...task, repo_path: loadProject(projectId).repo_path });
+      enqueue({ ...task, repo_path: requireProject(db, projectId).repo_path });
       return task;
     }
 
@@ -118,15 +100,15 @@ export function handle(method: string, params: Record<string, unknown>): unknown
         planPath: optString(params.planPath) ?? null,
         dispatch: dispatchParam(params.dispatch),
       });
-      enqueue({ ...task, repo_path: loadProject(projectId).repo_path });
+      enqueue({ ...task, repo_path: requireProject(db, projectId).repo_path });
       return task;
     }
 
     case 'task.retry': {
       const taskId = String(params.id ?? '');
       retryTask(runnerDeps, taskId);
-      const task = loadTask(taskId);
-      enqueue({ ...task, repo_path: loadProject(task.project_id).repo_path });
+      const task = requireTask(db, taskId);
+      enqueue({ ...task, repo_path: requireProject(db, task.project_id).repo_path });
       return true;
     }
 

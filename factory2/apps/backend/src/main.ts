@@ -11,7 +11,7 @@ import { networkInterfaces } from 'node:os';
 import { HOST, MODEL, PORT } from './config.js';
 import { db, snapshot, limits } from './db.js';
 import { handle } from './handlers.js';
-import { healOnStartup, shutdown, enqueue } from './runner.js';
+import { healOnStartup, shutdown } from './runner.js';
 import { on } from '../../../packages/core/src/events.js';
 
 const root = resolve(fileURLToPath(import.meta.url), '../../../..');
@@ -37,7 +37,7 @@ function broadcast(message: unknown) {
   }
 }
 
-app.get('/ws', { websocket: true }, (ws, req) => {
+app.get('/ws', { websocket: true }, (ws) => {
   clients.add(ws);
   ws.send(JSON.stringify({ type: 'snapshot', snapshot: snapshot(MODEL) }));
   ws.on('close', () => clients.delete(ws));
@@ -63,10 +63,6 @@ healOnStartup();
 on('snapshot', (data) => broadcast({ type: 'snapshot', snapshot: { ...data, limits } }));
 on('event', (data) => broadcast({ type: 'event', event: data }));
 on('output', (data) => broadcast({ type: 'output', runId: data.runId, text: data.text }));
-on('run:done', (data) => broadcast({ type: 'event', event: { ...data, type: 'run.done', id: Date.now(), level: 'info', project_id: null, task_id: data.taskId, run_id: data.runId, ts: Date.now() } }));
-on('run:failed', (data) => broadcast({ type: 'event', event: { ...data, type: 'run.failed', id: Date.now(), level: 'error', project_id: null, task_id: data.taskId, run_id: data.runId, ts: Date.now() } }));
-on('run:started', (data) => broadcast({ type: 'event', event: { ...data, type: 'run.started', id: Date.now(), level: 'info', project_id: data.projectId, task_id: data.taskId, run_id: data.runId, ts: Date.now() } }));
-on('run:stopped', (data) => broadcast({ type: 'event', event: { ...data, type: 'run.stopped', id: Date.now(), level: 'info', project_id: null, task_id: data.taskId, run_id: data.runId, ts: Date.now() } }));
 
 async function exit() {
   // Give WebSocket messages time to flush

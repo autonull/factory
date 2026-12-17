@@ -2,18 +2,18 @@ import type { Database } from 'better-sqlite3';
 import PQueue from 'p-queue';
 import type { FactoryConfig } from './config.js';
 import {
-  type ProjectRow,
+  type EventFields,
   type TaskRow,
   type RunRow,
   recordEvent,
-  listEvents,
+  requireProject,
+  requireTask,
   snapshot,
   newId,
 } from './store.js';
-import { runOpencode } from './adapter.js';
+import { type AdapterChild, runOpencode } from './adapter.js';
 import { extractPlanPath, fileProgress, reportedProgress, PROGRESS_REPORT_RULE } from './plan.js';
 import { lookupContextWindow } from './models.js';
-import type { PromptPreset } from './presets.js';
 import { createLogger } from './logger.js';
 import { emit } from './events.js';
 
@@ -22,8 +22,11 @@ const log = createLogger('runner');
 export interface RunnerDependencies {
   db: Database;
   config: FactoryConfig;
-  presets: PromptPreset[];
-  getPromptForTask: (task: TaskRow, project: ProjectRow) => string;
+}
+
+function emitEvent(db: Database, config: FactoryConfig, type: string, fields: EventFields = {}): void {
+  const entry = recordEvent(db, type, fields, config.eventRetention);
+  emit('event', entry);
 }
 
 export function getPromptForTask(task: TaskRow): string {
@@ -53,16 +56,7 @@ export function createRunner(deps: RunnerDependencies) {
     return contextWindows.get(model) ?? deps.config.contextWindowTokens;
   }
 
-  function recordPlanEvent(type: string, fields: {
-    projectId: string;
-    taskId: string;
-    runId: string;
-    level?: 'warn';
-    payload: unknown;
-  }): void {
-    const entry = recordEvent(deps.db, type, { ...fields, level: fields.level ?? 'info' }, deps.config.eventRetention);
-    emit('event', entry);
-  }
+  const logEvent = (type: string, fields: EventFields = {}) => emitEvent(deps.db, deps.config, type, fields);
 
   function scheduleContinuation(
     task: TaskRow & { repo_path: string },
@@ -85,7 +79,7 @@ export function createRunner(deps: RunnerDependencies) {
       VALUES (?, ?, 'prompt', NULL, ?, ?, 'pending', ?, ?, ?, ?, ?)`).run(
       id, task.project_id, fields.prompt, fields.dispatch, fields.planPath, fields.sourcePrompt, fields.iteration, now, now,
     );
-    const entry = recordEvent(deps.db, 'plan.continue', {
+    logEvent('plan.continue', {
       projectId: task.project_id,
       taskId: id,
       payload: {
@@ -98,10 +92,9 @@ export function createRunner(deps: RunnerDependencies) {
         contextPercent: fields.contextPercent,
         windowTokens: fields.windowTokens,
       },
-    }, deps.config.eventRetention);
-    emit('event', entry);
+    });
     emit('snapshot', snapshot(deps.db, deps.config.model));
-    const next = deps.db.prepare('SELECT * FROM tasks WHERE id = ?').get(id) as unknown as TaskRow;
+    const next = requireTask(deps.db, id);
     const timer = setTimeout(() => {
       continuationTimers.delete(timer);
       enqueue({ ...next, repo_path: task.repo_path });
@@ -124,7 +117,7 @@ export function createRunner(deps: RunnerDependencies) {
 
   async function runTask(task: TaskRow & { repo_path: string }) {
     log.info('[runTask] starting task=%s project=%s', task.id, task.project_id);
-    const project = deps.db.prepare('SELECT * FROM projects WHERE id = ?').get(task.project_id) as unknown as ProjectRow;
+    const project = requireProject(deps.db, task.project_id);
     const runId = newId();
     const startedAt = Date.now();
     runningTaskId = task.id;
@@ -132,7 +125,7 @@ export function createRunner(deps: RunnerDependencies) {
     deps.db.prepare("INSERT INTO runs (id, task_id, project_id, status, started_at) VALUES (?, ?, ?, 'running', ?)")
       .run(runId, task.id, task.project_id, startedAt);
     deps.db.prepare("UPDATE tasks SET status = 'running', error = NULL, updated_at = ? WHERE id = ?").run(startedAt, task.id);
-    recordEvent(deps.db, 'run.started', {
+    logEvent('run.started', {
       projectId: task.project_id,
       taskId: task.id,
       runId,
@@ -142,11 +135,10 @@ export function createRunner(deps: RunnerDependencies) {
         dispatch: task.dispatch,
         sessionId: project.session_id,
       },
-    }, deps.config.eventRetention);
-    emit('run:started', { runId, taskId: task.id, projectId: task.project_id });
+    });
     emit('snapshot', snapshot(deps.db, deps.config.model));
 
-    const prompt = deps.getPromptForTask(task, project);
+    const prompt = getPromptForTask(task);
     const models = [...new Set([project.model, deps.config.model, ...deps.config.fallbackModels]
       .filter((m): m is string => Boolean(m)))];
     const candidates = models.filter((m) => (cooldown.get(m) ?? 0) <= Date.now());
@@ -162,8 +154,6 @@ export function createRunner(deps: RunnerDependencies) {
         usedModel = model;
         const child = runOpencode(deps.config, model, task.repo_path, prompt, sessionId, task.dispatch, {
           onOutput: (text) => appendOutput(runId, text),
-          onActivity: () => {},
-          onSessionId: () => {},
           onSpawn: (pid) => {
             deps.db.prepare('UPDATE runs SET pid = ? WHERE id = ?').run(pid, runId);
             emit('snapshot', snapshot(deps.db, deps.config.model));
@@ -178,14 +168,13 @@ export function createRunner(deps: RunnerDependencies) {
         if (attempt.sessionId) sessionId = attempt.sessionId;
         const next = candidates[i + 1];
         if (next) {
-          const entry = recordEvent(deps.db, 'run.fallback', {
+          logEvent('run.fallback', {
             projectId: task.project_id,
             taskId: task.id,
             runId,
             level: 'warn',
             payload: { from: model, to: next, error: attempt.error },
-          }, deps.config.eventRetention);
-          emit('event', entry);
+          });
         }
       }
       if (!result) throw new Error('no model attempted');
@@ -197,7 +186,7 @@ export function createRunner(deps: RunnerDependencies) {
           .run(failed ? 'failed' : 'done', result.sessionId, result.error, getOutput(runId), endedAt, runId);
         deps.db.prepare('UPDATE tasks SET status = ?, error = ?, updated_at = ? WHERE id = ?')
           .run(failed ? 'failed' : 'done', result.error, endedAt, task.id);
-        recordEvent(deps.db, failed ? 'run.failed' : 'run.done', {
+        logEvent(failed ? 'run.failed' : 'run.done', {
           projectId: task.project_id,
           taskId: task.id,
           runId,
@@ -209,13 +198,12 @@ export function createRunner(deps: RunnerDependencies) {
             contextTokens: result.contextTokens,
             durationMs: endedAt - startedAt,
           },
-        }, deps.config.eventRetention);
-        emit(failed ? 'run:failed' : 'run:done', { runId, taskId: task.id, sessionId: result.sessionId, error: result.error, durationMs: endedAt - startedAt });
+        });
       }
       if (result.sessionId && result.sessionId !== project.session_id) {
         deps.db.prepare('UPDATE projects SET session_id = ? WHERE id = ?').run(result.sessionId, project.id);
       }
-      if (!stopped && !failed && deps.config.autoContinue) await maybeContinue(task, project, task.repo_path, runId, result, usedModel);
+      if (!stopped && !failed && deps.config.autoContinue) await maybeContinue(task, task.repo_path, runId, result, usedModel);
     } finally {
       runningChild = null;
       runningTaskId = null;
@@ -239,20 +227,18 @@ export function createRunner(deps: RunnerDependencies) {
     deps.db.prepare("UPDATE runs SET status = 'stopped', output = ?, ended_at = ? WHERE id = ?")
       .run(getOutput(runId), endedAt, runId);
     deps.db.prepare("UPDATE tasks SET status = 'stopped', updated_at = ? WHERE id = ?").run(endedAt, taskId);
-    recordEvent(deps.db, 'run.stopped', {
+    logEvent('run.stopped', {
       projectId: row?.project_id ?? null,
       taskId,
       runId,
       payload: { durationMs },
-    }, deps.config.eventRetention);
-    emit('run:stopped', { runId, taskId, durationMs });
+    });
     emit('snapshot', snapshot(deps.db, deps.config.model));
     return true;
   }
 
   async function maybeContinue(
     task: TaskRow & { repo_path: string },
-    project: ProjectRow,
     repoPath: string,
     runId: string,
     result: { contextTokens: number | null },
@@ -264,7 +250,7 @@ export function createRunner(deps: RunnerDependencies) {
     const output = getOutput(runId);
     const progress = reportedProgress(output) ?? fileProgress(repoPath, planPath);
     if (progress === null) {
-      recordPlanEvent('plan.progressMissing', {
+      logEvent('plan.progressMissing', {
         projectId: task.project_id,
         taskId: task.id,
         runId,
@@ -274,7 +260,7 @@ export function createRunner(deps: RunnerDependencies) {
       return;
     }
     if (progress >= 100) {
-      recordPlanEvent('plan.complete', {
+      logEvent('plan.complete', {
         projectId: task.project_id,
         taskId: task.id,
         runId,
@@ -284,7 +270,7 @@ export function createRunner(deps: RunnerDependencies) {
     }
     const nextIteration = iteration + 1;
     if (deps.config.maxIterations > 0 && nextIteration > deps.config.maxIterations) {
-      recordPlanEvent('plan.capReached', {
+      logEvent('plan.capReached', {
         projectId: task.project_id,
         taskId: task.id,
         runId,
@@ -299,7 +285,7 @@ export function createRunner(deps: RunnerDependencies) {
       ? Math.round((contextTokens / windowTokens) * 1000) / 10
       : null;
     const fresh = contextPercent !== null && contextPercent > deps.config.contextThresholdPercent;
-    const sourcePrompt = task.source_prompt ?? deps.getPromptForTask(task, project);
+    const sourcePrompt = task.source_prompt ?? getPromptForTask(task);
     scheduleContinuation(task, {
       planPath,
       prompt: fresh ? sourcePrompt : deps.config.continuePrompt,
@@ -357,8 +343,6 @@ export function createRunner(deps: RunnerDependencies) {
     healOnStartup,
     shutdown,
     stopActive,
-    getOutput,
-    queue,
   };
 }
 
@@ -373,8 +357,7 @@ export function addTask(
     dispatch: 'continue' | 'fresh' | 'fork';
   },
 ): TaskRow {
-  const project = deps.db.prepare('SELECT * FROM projects WHERE id = ?').get(projectId) as unknown as ProjectRow | undefined;
-  if (!project) throw new Error('project not found');
+  requireProject(deps.db, projectId);
   const id = newId();
   const now = Date.now();
   const prompt = fields.prompt ?? null;
@@ -384,7 +367,7 @@ export function addTask(
     id, projectId, fields.kind, fields.path ?? null, prompt, fields.dispatch,
     planPath, fields.kind === 'prompt' ? prompt : null, now, now,
   );
-  recordEvent(deps.db, 'task.queued', {
+  emitEvent(deps.db, deps.config, 'task.queued', {
     projectId,
     taskId: id,
     payload: {
@@ -394,49 +377,43 @@ export function addTask(
       planPath,
       dispatch: fields.dispatch,
     },
-  }, deps.config.eventRetention);
-  emit('task:queued', { taskId: id, projectId, kind: fields.kind });
+  });
   emit('snapshot', snapshot(deps.db, deps.config.model));
-  return deps.db.prepare('SELECT * FROM tasks WHERE id = ?').get(id) as unknown as TaskRow;
+  return requireTask(deps.db, id);
 }
 
 export function retryTask(deps: RunnerDependencies, taskId: string): boolean {
-  const task = deps.db.prepare('SELECT * FROM tasks WHERE id = ?').get(taskId) as unknown as TaskRow | undefined;
-  if (!task || (task.status !== 'failed' && task.status !== 'stopped')) throw new Error('only a failed or stopped task can be retried');
+  const task = requireTask(deps.db, taskId);
+  if (task.status !== 'failed' && task.status !== 'stopped') throw new Error('only a failed or stopped task can be retried');
   deps.db.prepare("UPDATE tasks SET status = 'pending', error = NULL, updated_at = ? WHERE id = ?")
     .run(Date.now(), task.id);
-  recordEvent(deps.db, 'task.retried', { projectId: task.project_id, taskId: task.id }, deps.config.eventRetention);
+  emitEvent(deps.db, deps.config, 'task.retried', { projectId: task.project_id, taskId: task.id });
   emit('snapshot', snapshot(deps.db, deps.config.model));
   return true;
 }
 
 export function setDispatch(deps: RunnerDependencies, taskId: string, dispatch: 'continue' | 'fresh' | 'fork'): void {
-  const task = deps.db.prepare('SELECT * FROM tasks WHERE id = ?').get(taskId) as unknown as TaskRow | undefined;
-  if (!task) throw new Error('task not found');
+  const task = requireTask(deps.db, taskId);
   deps.db.prepare('UPDATE tasks SET dispatch = ?, updated_at = ? WHERE id = ?')
     .run(dispatch, Date.now(), task.id);
   emit('snapshot', snapshot(deps.db, deps.config.model));
 }
 
 export function removeTask(deps: RunnerDependencies, taskId: string): boolean {
-  const task = deps.db.prepare('SELECT * FROM tasks WHERE id = ?').get(taskId) as unknown as TaskRow | undefined;
-  if (!task) throw new Error('task not found');
+  const task = requireTask(deps.db, taskId);
   if (task.status === 'running') throw new Error('cannot remove a running task');
   deps.db.prepare('DELETE FROM tasks WHERE id = ?').run(task.id);
-  recordEvent(deps.db, 'task.removed', {
+  emitEvent(deps.db, deps.config, 'task.removed', {
     projectId: task.project_id,
     taskId: task.id,
     payload: { kind: task.kind, path: task.path, prompt: task.prompt },
-  }, deps.config.eventRetention);
+  });
   emit('snapshot', snapshot(deps.db, deps.config.model));
   return true;
 }
 
 export function getPromptPreview(deps: RunnerDependencies, taskId: string): string {
-  const task = deps.db.prepare('SELECT * FROM tasks WHERE id = ?').get(taskId) as unknown as TaskRow | undefined;
-  if (!task) throw new Error('task not found');
-  const project = deps.db.prepare('SELECT * FROM projects WHERE id = ?').get(task.project_id) as unknown as ProjectRow;
-  return deps.getPromptForTask(task, project);
+  return getPromptForTask(requireTask(deps.db, taskId));
 }
 
 export function listRunsForTask(deps: RunnerDependencies, taskId: string): RunRow[] {

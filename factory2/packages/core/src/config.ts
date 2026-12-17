@@ -23,6 +23,28 @@ export const FactoryConfigSchema = z.object({
 
 export type FactoryConfig = z.infer<typeof FactoryConfigSchema>;
 
+export interface SnapshotLimits {
+  totalMs: number;
+  firstOutputMs: number;
+  stallMs: number;
+  autoContinue: boolean;
+  contextThresholdPercent: number;
+  contextWindowTokens: number;
+  continuePrompt: string;
+  maxIterations: number;
+}
+
+export const limitsOf = (config: FactoryConfig): SnapshotLimits => ({
+  totalMs: config.timeoutMs,
+  firstOutputMs: config.firstOutputTimeoutMs,
+  stallMs: config.stallTimeoutMs,
+  autoContinue: config.autoContinue,
+  contextThresholdPercent: config.contextThresholdPercent,
+  contextWindowTokens: config.contextWindowTokens,
+  continuePrompt: config.continuePrompt,
+  maxIterations: config.maxIterations,
+});
+
 export const defaultConfig: FactoryConfig = FactoryConfigSchema.parse({
   port: Number(process.env.PORT ?? 8092),
   host: process.env.FACTORY_HOST ?? '0.0.0.0',

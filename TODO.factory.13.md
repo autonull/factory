@@ -146,6 +146,12 @@ unless a WP names it. Prefer deleting code to adding it.
   session) → `Plan progress: 100%` → `plan.complete`; Stop marked the sleep
   task stopped. Fixed the Advanced plan-loop block wrapping
   (`white-space: pre-line`).
+- [x] **Code pass — typed events, dedup, dead code**: one DB+WS event path
+  (`emitEvent`/`logEvent`); `RunnerDependencies` → `{ db, config }`; shared
+  `requireProject`/`requireTask`; `SnapshotLimits`/`limitsOf`; typed event
+  map; trimmed adapter callbacks/fields; removed unused exports and dead CSS.
+  `pnpm typecheck` clean; `pnpm test` 17/17 (~9 s); Chromium smoke OK;
+  `pnpm run lab:accept` OK (44 s + 17 s, same session).
 - [x] **LAN bind** (`45a20f8`): `FACTORY_HOST` config (default `0.0.0.0`;
   `127.0.0.1` for local only); startup prints localhost + all LAN IPv4 URLs
   and the bind address. Verified: `0.0.0.0:PORT` listening, `/` and
@@ -155,11 +161,14 @@ unless a WP names it. Prefer deleting code to adding it.
 ### Remaining
 
 None mandatory. Optional follow-ups: re-run the UI smoke after future UI
-changes; add more OpenScale fallback models if the plan key allows.
+changes; set `FACTORY_EVENT_LOG` for a durable audit log.
 
 **Usable gate met:** WP1–WP5 + logs done; toy runs and the SpaceGraphJS
 canary passed with OpenScale deepseek. Plan loop verified by fake-CLI tests
 (17/17) and a headless Chromium UI smoke after the plan-loop UI change.
+Fallback re-check: OpenScale `qwen/qwen3.8-27b` and `z-ai/glm-5.3-flash`
+return `not included in your plan` (400), so `FACTORY_FALLBACK_MODELS` stays
+env-only.
 
 ### Pre-implementation review (done)
 
@@ -365,7 +374,8 @@ Playwright smoke + screenshot after UI changes; never a blocker.
 
 ## 7. Testing — loose
 
-- Keep `tests/factory.test.ts` (fake CLI + temp repo, 17 tests, ~14 s).
+- Keep `tests/factory.test.ts` (fake CLI + temp repo, 17 tests, ~9 s);
+  `pnpm typecheck` stays clean.
 - New tests: one outcome-level test per WP; generous `waitFor`; regex matches
   on timeout text. Test env: `FACTORY_FALLBACK_MODELS=fake/spare`,
   `FACTORY_COOLDOWN_MS=10` (short to avoid cross-test cooldown pollution),
@@ -401,7 +411,8 @@ Playwright smoke + screenshot after UI changes; never a blocker.
 - Stop works; timeouts explain why (duration, age, tail); fallback takes over;
   restart recovers pending tasks.
 - Worktree run completes; canary commit reviewed (docs-only) and removed.
-- `npm test` green and fast; no brittle test blocks a change.
+- `pnpm typecheck` and `pnpm test` green and fast; no brittle test blocks a
+  change.
 - Metrics in events/DB: duration, session, model, error.
 
 ---
@@ -410,18 +421,18 @@ Playwright smoke + screenshot after UI changes; never a blocker.
 
 ```bash
 cd /home/me/bizagent/factory2
-npm test                      # 17/17, ~14 s
+pnpm typecheck                # strict tsc --noEmit
+pnpm test                     # 17/17, ~9 s
 git -C /home/me/bizagent status --short   # clean
-npm run factory               # dashboard: http://localhost:8092
-npm run lab:accept            # toy real run, OpenScale deepseek (~55 s)
-npm run lab:accept -- <model> # override model
+pnpm run factory              # dashboard: http://localhost:8092
+pnpm run lab:accept           # toy real run, OpenScale deepseek (~60 s)
+pnpm run lab:accept -- <model> # override model
 ```
 
 Next actions:
 - Use the dashboard against a disposable worktree (`git -C repos/spacegraphjs7
   worktree add <tmp> -b canary` → register → pick plan/preset → Queue → Stop /
   watch status → Advanced for model/session).
-- Add working OpenScale models to `FACTORY_FALLBACK_MODELS` when the key allows.
 - Set `FACTORY_EVENT_LOG=/path/events.jsonl` for a durable audit log.
 - After future UI changes: re-run the headless Chromium smoke (register →
   preset → Queue → Stop → Advanced) and check a screenshot.

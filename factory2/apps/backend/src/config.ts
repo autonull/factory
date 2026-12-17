@@ -1,4 +1,4 @@
-import { defaultConfig, type FactoryConfig, loadConfig } from '../../../packages/core/src/config.js';
+import { type FactoryConfig, loadConfig } from '../../../packages/core/src/config.js';
 
 export const config: FactoryConfig = loadConfig();
 export const PORT = config.port;

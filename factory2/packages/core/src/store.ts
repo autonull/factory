@@ -3,11 +3,12 @@ import { dirname, isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import Database from 'better-sqlite3';
-import type { FactoryConfig } from './config.js';
+
+type Db = Database.Database;
 
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 
-export function createDb(config: FactoryConfig, dbPath?: string): Database.Database {
+export function createDb(dbPath?: string): Db {
   const DB_PATH = isAbsolute(dbPath ?? '')
     ? dbPath!
     : resolve(root, dbPath ?? process.env.DB_PATH ?? 'data/factory2.db');
@@ -74,7 +75,7 @@ export function createDb(config: FactoryConfig, dbPath?: string): Database.Datab
 }
 
 /** Additive schema growth without migrations: add missing columns only. */
-function ensureColumns(db: Database.Database, table: string, columns: Record<string, string>) {
+function ensureColumns(db: Db, table: string, columns: Record<string, string>) {
   const have = new Set(
     (db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>).map((c) => c.name),
   );
@@ -128,10 +129,6 @@ export interface RunRow {
   ended_at: number | null;
 }
 
-export interface RunWithOutput extends RunRow {
-  output: string;
-}
-
 export interface EventRow {
   id: number;
   project_id: string | null;
@@ -143,18 +140,45 @@ export interface EventRow {
   ts: number;
 }
 
+export interface EventFields {
+  projectId?: string | null;
+  taskId?: string | null;
+  runId?: string | null;
+  level?: EventLevel;
+  payload?: unknown;
+}
+
+export interface Snapshot {
+  projects: ProjectRow[];
+  tasks: TaskRow[];
+  runs: RunRow[];
+  model: string;
+}
+
 export const newId = () => randomUUID();
 
+const getProject = (db: Db, id: string) =>
+  db.prepare('SELECT * FROM projects WHERE id = ?').get(id) as ProjectRow | undefined;
+
+export function requireProject(db: Db, id: string): ProjectRow {
+  const project = getProject(db, id);
+  if (!project) throw new Error('project not found');
+  return project;
+}
+
+const getTask = (db: Db, id: string) =>
+  db.prepare('SELECT * FROM tasks WHERE id = ?').get(id) as TaskRow | undefined;
+
+export function requireTask(db: Db, id: string): TaskRow {
+  const task = getTask(db, id);
+  if (!task) throw new Error('task not found');
+  return task;
+}
+
 export function recordEvent(
-  db: Database.Database,
+  db: Db,
   type: string,
-  fields: {
-    projectId?: string | null;
-    taskId?: string | null;
-    runId?: string | null;
-    level?: EventLevel;
-    payload?: unknown;
-  } = {},
+  fields: EventFields = {},
   retention: number,
 ): EventRow {
   const ts = Date.now();
@@ -195,7 +219,7 @@ export function recordEvent(
 }
 
 export function listEvents(
-  db: Database.Database,
+  db: Db,
   filters: { projectId?: string; level?: string; limit?: number } = {},
 ): EventRow[] {
   const where: string[] = [];
@@ -223,15 +247,7 @@ export function listEvents(
   }));
 }
 
-export function snapshot(
-  db: Database.Database,
-  model: string,
-): {
-  projects: ProjectRow[];
-  tasks: TaskRow[];
-  runs: RunRow[];
-  model: string;
-} {
+export function snapshot(db: Db, model: string): Snapshot {
   return {
     projects: db.prepare('SELECT * FROM projects ORDER BY created_at').all() as unknown as ProjectRow[],
     tasks: db.prepare('SELECT * FROM tasks ORDER BY created_at').all() as unknown as TaskRow[],

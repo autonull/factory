@@ -126,8 +126,8 @@ path. Use `factory2/` for the manual TUI workflow.
 
 ```bash
 cd /home/me/bizagent/factory2
-npm install
-npm run factory          # PORT=8092
+pnpm install
+pnpm run factory          # PORT=8092
 # open http://localhost:8092 or http://<lan-ip>:8092 (printed on start)
 ```
 
@@ -144,15 +144,17 @@ fails), `FACTORY_CONTINUE_PROMPT` (`continue`),
 `FACTORY_TIMEOUT_MS` (1800000), `FACTORY_FIRST_OUTPUT_TIMEOUT_MS` (120000),
 `FACTORY_STALL_TIMEOUT_MS` (300000).
 
-`npm test` — fake-opencode suite (17 tests): plan run + output + session,
+`pnpm typecheck` — strict TypeScript check (`tsc --noEmit`).
+
+`pnpm test` — fake-opencode suite (17 tests): plan run + output + session,
 failed run error, retry continues session, fresh vs continue dispatch, fork
 dispatch, prompt task, project info, event lifecycle, serialized queue,
 per-project model + fallback, first-output/stall timeouts, stop, shutdown
 kills child, plan auto-continue loop (same session + fresh), presets,
 visible tool/thinking output.
 
-`npm run lab:accept` — real CLI toy run (fresh toy repo, TODO1 + TODO2 in the
-same session, checks commits + plan updates). `npm run lab:accept -- <model>`
+`pnpm run lab:accept` — real CLI toy run (fresh toy repo, TODO1 + TODO2 in the
+same session, checks commits + plan updates). `pnpm run lab:accept -- <model>`
 overrides the model.
 
 ## Plan loop (auto-continue)
@@ -179,7 +181,7 @@ Plan tasks (`Queue plan`) and prompt tasks with a plan path (plan chips, the
 ## Try it on SpaceGraphJS
 
 ```bash
-cd /home/me/bizagent/factory2 && npm run factory
+cd /home/me/bizagent/factory2 && pnpm run factory
 # 1. Register repo: /home/me/opencode_spacegraph/spacegraphjs
 # 2. Pick a plan from the TODO chips (e.g. TODO12.md) → Queue plan
 # 3. Watch output stream live; status goes pending → running → done
@@ -208,7 +210,7 @@ Single page with hash routes:
 - `#/activity` — Activity: event list with project + level filters
 
 GoldenLayout is vendored into `apps/dashboard/vendor/` as an ES module bundle
-(`golden-layout` 2.6.0, minified). Rebuild it with `npm run vendor`; the
+(`golden-layout` 2.6.0, minified). Rebuild it with `pnpm run vendor`; the
 package itself is a dependency in `package.json`.
 
 Dark-mode screenshots (headless Chromium, OpenScale deepseek) live in
