@@ -62,8 +62,20 @@ export function createDb(config: FactoryConfig, dbPath?: string): Database.Datab
     CREATE INDEX IF NOT EXISTS runs_task_idx ON runs(task_id, started_at);
     CREATE INDEX IF NOT EXISTS events_project_idx ON events(project_id, id);
   `);
+  ensureColumns(db, 'projects', { model: 'TEXT' });
+  ensureColumns(db, 'tasks', { dispatch: "TEXT NOT NULL DEFAULT 'continue'" });
 
   return db;
+}
+
+/** Additive schema growth without migrations: add missing columns only. */
+function ensureColumns(db: Database.Database, table: string, columns: Record<string, string>) {
+  const have = new Set(
+    (db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>).map((c) => c.name),
+  );
+  for (const [name, ddl] of Object.entries(columns)) {
+    if (!have.has(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${ddl}`);
+  }
 }
 
 export const DISPATCHES = ['continue', 'fresh', 'fork'] as const;
