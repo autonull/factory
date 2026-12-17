@@ -115,6 +115,11 @@ unless a WP names it. Prefer deleting code to adding it.
     `lane-queue`); headless Chromium smoke (`/tmp/opencode/smoke-gl.mjs`)
     passed: register → preset → running → collapse/expand → done → `C`+`Esc`
     stopped → tabs → reload restores layout → overview/activity → remount.
+- [x] **LAN bind** (`45a20f8`): `FACTORY_HOST` config (default `0.0.0.0`;
+  `127.0.0.1` for local only); startup prints localhost + all LAN IPv4 URLs
+  and the bind address. Verified: `0.0.0.0:PORT` listening, `/` and
+  `/vendor/golden-layout.js` return 200 via `http://192.168.1.172:PORT`.
+  The browser client uses `location.host` for WS, so LAN access works as-is.
 
 ### Remaining
 
