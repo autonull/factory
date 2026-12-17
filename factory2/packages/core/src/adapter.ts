@@ -114,6 +114,17 @@ export function runOpencode(
     if (parsed.type === 'text' && part?.type === 'text' && typeof part.text === 'string') {
       callbacks.onOutput(part.text);
       lastText = `${lastText}${part.text}`.slice(-500);
+    } else if (parsed.type === 'tool_use' || parsed.type === 'tool') {
+      const tool = typeof part?.tool === 'string' ? part.tool : 'tool';
+      const state = (part?.state ?? {}) as { status?: unknown; input?: unknown };
+      const input = (state.input ?? {}) as Record<string, unknown>;
+      const pick = (key: string) => typeof input[key] === 'string' ? (input[key] as string) : '';
+      const detail = pick('command') || pick('path') || pick('filePath') || pick('pattern')
+        || pick('query') || pick('url') || (Object.keys(input).length ? JSON.stringify(input) : '');
+      const failed = state.status === 'error' || state.status === 'failed';
+      const text = `\n[${tool}${failed ? ' failed' : ''}] ${detail.replace(/\s+/g, ' ').slice(0, 220)}\n`;
+      callbacks.onOutput(text);
+      lastText = `${lastText}${text}`.slice(-500);
     } else if (parsed.type === 'error') {
       const message = (parsed.error as { message?: unknown } | undefined)?.message;
       if (typeof message === 'string') capturedError = message;

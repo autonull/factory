@@ -136,9 +136,12 @@ function syncOutput(run) {
     if (pre) pre.textContent = 'Loading…';
     call('run.get', { id: runId }).then((full) => {
       if (state.outputRunId !== runId) return;
-      state.output = full.output;
+      if (full.output && full.output.length >= state.output.length) state.output = full.output;
       const target = document.getElementById('output');
-      if (target) { target.textContent = full.output || '(no output yet)'; target.scrollTop = target.scrollHeight; }
+      if (target) {
+        target.textContent = state.output || (run.status === 'running' ? 'Waiting for output…' : '(no output yet)');
+        target.scrollTop = target.scrollHeight;
+      }
     }).catch(() => { /* next snapshot retries */ });
     return;
   }

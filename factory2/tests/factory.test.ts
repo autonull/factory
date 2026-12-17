@@ -81,6 +81,9 @@ if (prompt.includes('failonce')) {
     process.exit(1);
   }
 }
+if (prompt.includes('with-tool')) {
+  console.log(JSON.stringify({ type: 'tool_use', sessionID, part: { type: 'tool', tool: 'read', state: { status: 'completed', input: { path: '/tmp/example.md' } } } }));
+}
 if (prompt.includes('sleep')) {
   console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: 'sleeping' } }));
   process.on('SIGTERM', () => {});
@@ -303,6 +306,15 @@ describe('factory2', () => {
     expect(snapshot.tasks.find((t) => t.id === task.id)!.kind).toBe('prompt');
     expect(argsLog(logFile).at(-1)!.at(-1)).toBe('Try something specific');
     expect(await client.call<string>('task.prompt', { id: task.id })).toBe('Try something specific');
+  });
+
+  it('streams tool activity as output lines', async () => {
+    const task = await client.call<Task>('task.addPrompt', { projectId, prompt: 'with-tool summary' });
+    await client.waitFor((s) => s.tasks.find((t) => t.id === task.id)?.status === 'done');
+    const runs = await client.call<Run[]>('run.list', { taskId: task.id });
+    const run = await client.call<Run & { output: string }>('run.get', { id: runs[0]!.id });
+    expect(run.output).toContain('[read] /tmp/example.md');
+    expect(run.output).toContain('world');
   });
 
   it('exposes the manual-workflow prompt presets', async () => {
