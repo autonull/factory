@@ -7,7 +7,8 @@
     "factory": "tsx apps/backend/src/main.ts",
     "factory:dev": "tsx watch apps/backend/src/main.ts",
     "test": "vitest run",
-    "lab:new": "node scripts/new-toy-repo.mjs"
+    "lab:new": "node scripts/new-toy-repo.mjs",
+    "lab:accept": "node --import tsx scripts/accept-toy.mjs"
   },
   "dependencies": {
     "@fastify/static": "^11.0.0",
