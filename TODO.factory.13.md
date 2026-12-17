@@ -82,11 +82,21 @@ unless a WP names it. Prefer deleting code to adding it.
 - [x] **Logs — JSONL event log** (`6d29f78`): optional `FACTORY_EVENT_LOG`
   file; every `recordEvent` (handlers + runner) appends one JSON line; errors
   ignored; test asserts `run.done` / `run.failed` lines in the file.
+- [x] **UI smoke — headless Chromium, one-off** (`d688edb`): real CLI
+  OpenScale deepseek: empty overview → register lane → header model/chip →
+  preset fills prompt → Queue prompt → running (status line ages + live +
+  Stop) → done 36–44 s (session stored, output mentions `subtract`) →
+  Advanced (model, Clear session, timeouts, raw events) → queue TODO2 and
+  Stop → `stopped` (3 s, badge). Screenshots:
+  `/tmp/opencode/dash-{running,done,advanced,stopped}.png`. Fixed two bugs it
+  found: presets/events now load on WS open (not before connect); broadcast
+  snapshots keep `limits`. No dependency added.
 
 ### Remaining
 
-None mandatory. Optional follow-ups: Playwright smoke after future UI changes;
-more OpenScale models in `FACTORY_FALLBACK_MODELS` when the plan key allows.
+None mandatory. Optional follow-ups: re-run the UI smoke after future UI
+changes; more OpenScale models in `FACTORY_FALLBACK_MODELS` when the plan key
+allows.
 
 **Usable gate met:** WP1–WP5 + logs done; toy runs and the SpaceGraphJS
 canary passed with OpenScale deepseek.
@@ -345,7 +355,8 @@ Next actions:
   watch status → Advanced for model/session).
 - Add working OpenScale models to `FACTORY_FALLBACK_MODELS` when the key allows.
 - Set `FACTORY_EVENT_LOG=/path/events.jsonl` for a durable audit log.
-- Optional: Playwright smoke after future UI changes.
+- After future UI changes: re-run the headless Chromium smoke (register →
+  preset → Queue → Stop → Advanced) and check a screenshot.
 
 Commit per WP (`factory2: WPn — <scope>`). Delete code when a feature no longer
 needs it.
