@@ -1,0 +1,153 @@
+# Factory v2 — OpenCode Session Wrapper
+
+**One job:** queue plan files and prompts for a repo, run `opencode run` on them,
+stream the output live, mark done or failed.
+
+The old `factory/` grew to ~15.5K lines / 169 tests. Its core job still failed
+in practice. This rewrite keeps the design small and relaxed.
+
+## What it does
+
+1. Register a repo (`repoPath`)
+2. Queue a **plan** (`TODO12.md`) or a **prompt** (free text)
+3. Run `opencode run --model $FACTORY_MODEL --format json <prompt>` in the repo
+4. Stream the model's text output live to the browser
+5. Record each attempt as a **run** (`running → done | failed`), with its output,
+   session id, pid, error and duration
+6. **Session dispatch** per task: `continue` (default), `fresh`, `fork`
+7. **Retry** a failed task (same dispatch / session), or **remove** it
+8. **Activity**: append-only event log (project → task → run lifecycle)
+9. **Project info**: detected `TODO*.md` files (sequence order) + git branch
+10. Kill child processes on shutdown; heal stale `running` rows on startup
+
+## Explicitly dropped (relaxed)
+
+| Dropped | Why it's safe to drop |
+|---------|-----------------------|
+| Provider/model registry, priority, preferences | One model via `FACTORY_MODEL` env |
+| Concurrency slots, cooldowns, health | One task at a time, serial |
+| Interventions, preflight, recovery, backups | Errors are shown on the run |
+| Review / verification / handoff / wrap-up | opencode handles the work |
+| Session branches / context gauge / prompt wrapping | `-s <id>` / `--fork` only |
+| Git policy / shim / maintenance jobs / portfolio sync | opencode's own git |
+
+## Data model (4 tables)
+
+```sql
+projects(id, name, repo_path UNIQUE, session_id, created_at)
+tasks(id, project_id, kind plan|prompt, path, prompt, dispatch, status, error, created_at, updated_at)
+runs(id, task_id, project_id, status, session_id, pid, error, output, started_at, ended_at)
+events(id, project_id, task_id, run_id, type, level, payload, ts)
+```
+
+- `task.status`: `pending | running | done | failed`
+- `task.dispatch`: `continue | fresh | fork`
+- `project.session_id`: the lane's current OpenCode session (adopted from runs)
+- `run.output`: last 512 KB; the live stream goes over WS (`output` push)
+- `events`: newest 2000 kept
+
+## API (WebSocket `/ws`, JSON)
+
+Request `{ id, method, params }` → Response `{ id, result }` or `{ id, error }`
+
+| Method | Params | Result |
+|--------|--------|--------|
+| `snapshot.get` | — | `{ projects, tasks, runs, model }` |
+| `project.add` | `{ repoPath, name? }` | project |
+| `project.remove` | `{ id }` | `true` |
+| `project.info` | `{ id }` | `{ todoFiles, branch }` |
+| `task.add` | `{ projectId, path, dispatch? }` | task (plan) |
+| `task.addPrompt` | `{ projectId, prompt, dispatch? }` | task (prompt) |
+| `task.retry` | `{ id }` | `true` (failed → pending) |
+| `task.setDispatch` | `{ id, dispatch }` | `true` |
+| `task.prompt` | `{ id }` | the exact prompt text |
+| `task.remove` | `{ id }` | `true` |
+| `run.get` | `{ id }` | run + `output` |
+| `run.list` | `{ taskId }` | runs (newest first) |
+| `event.list` | `{ projectId?, level?, limit? }` | events (newest first) |
+
+Push: `{ type: 'snapshot', snapshot }`, `{ type: 'output', runId, text }`,
+`{ type: 'event', event }`
+
+## Prompt the runner sends
+
+- plan: *"Complete the plan file TODO12.md in this repository. Read it first,
+  then implement the next incomplete item as the smallest complete, verified
+  slice. Follow the repository's AGENTS.md. Commit logical changes when the
+  slice is complete. Update the plan file as you go; mark it complete when
+  nothing remains."*
+- prompt: the prompt text itself.
+
+## Workflow prompts (wrapping the TUI sessions)
+
+The manual workflow pastes prompts from the shared prompt doc into an OpenCode
+TUI session. The wrapper does the same:
+
+1. **Prompt presets** (`prompt.presets`) carry the doc templates:
+   - Continue plan + commit
+   - Continue plan (AGENTS + README)
+   - Refactor / cleanup
+   - Code cleanup (foundational)
+   - Profile tests / hot paths
+   - Revise / perfect plan & results
+   - Audit / improve UI/UX
+
+   Pick one in the lane; `{{plan}}` is replaced with the selected TODO path
+   (or `TODO.md`). Edit the text, then **Queue prompt**.
+2. **One persistent session per lane** (like the TUI): `continue` uses
+   `-s <project.session_id>`; `fresh` starts a new session; `fork` branches.
+   The returned `sessionID` is adopted so the next prompt keeps context.
+3. The prompt asks the agent to update the plan file and **git commit**.
+   The wrapper records the run and streams output; it does not re-implement
+   plan parsing, commit checks, review or verification gates.
+4. Timeouts report the duration, last activity age and last output tail
+   (`timeout after 1800s — last activity 1800s ago; last output: ...`).
+   A final `step_finish reason=stop` gets a 3 s exit grace, then the CLI is
+   killed and the run settles `done` instead of burning the timeout.
+
+The heavier `factory/` orchestration is kept as a reference, not the wrapper
+path. Use `factory2/` for the manual TUI workflow.
+
+## Session dispatch
+
+| Dispatch | Args | After the run |
+|----------|------|---------------|
+| `continue` (default) | `-s <project.session_id>` when present | adopt `sessionID` |
+| `fresh` | none (new session) | adopt `sessionID` |
+| `fork` | `-s <project.session_id> --fork` | adopt the forked `sessionID` |
+
+## Run
+
+```bash
+cd /home/me/bizagent/factory2
+npm install
+npm run factory          # PORT=8092
+# open http://localhost:8092
+```
+
+Env: `PORT` (8092), `FACTORY_MODEL` (`nvidia/nvidia/nemotron-3-ultra-550b-a55b`),
+`OPENCODE_BIN` (`opencode`), `DB_PATH` (`data/factory2.db`),
+`FACTORY_TIMEOUT_MS` (1800000).
+
+`npm test` — fake-opencode suite (9 tests): plan run + output + session,
+failed run error, retry continues session, fresh vs continue dispatch, fork
+dispatch, prompt task, project info, event lifecycle, shutdown kills child.
+
+## Try it on SpaceGraphJS
+
+```bash
+cd /home/me/bizagent/factory2 && npm run factory
+# 1. Register repo: /home/me/opencode_spacegraph/spacegraphjs
+# 2. Pick a plan from the TODO chips (e.g. TODO12.md) → Queue plan
+# 3. Watch output stream live; status goes pending → running → done
+```
+
+## UI
+
+Single page with hash routes:
+
+- `#/` — Overview: lane cards (status, queue/failed/run counts, session)
+- `#/p/<id>` — Lane: header (branch, session), `Session` dispatch select,
+  TODO chips, add plan form, add prompt form, queue list (status, kind, runs,
+  dispatch select, Retry, Remove, error), Output panel, Activity list
+- `#/activity` — Activity: event list with project + level filters

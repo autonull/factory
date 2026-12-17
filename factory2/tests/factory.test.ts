@@ -1,0 +1,345 @@
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import WebSocket from 'ws';
+
+const root = resolve(import.meta.dirname, '..');
+const port = 18000 + Math.floor(Math.random() * 1000);
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+interface Project {
+  id: string;
+  name: string;
+  repo_path: string;
+  session_id: string | null;
+}
+interface Task {
+  id: string;
+  project_id: string;
+  kind: 'plan' | 'prompt';
+  path: string | null;
+  prompt: string | null;
+  dispatch: 'continue' | 'fresh' | 'fork';
+  status: 'pending' | 'running' | 'done' | 'failed';
+  error: string | null;
+}
+interface Run {
+  id: string;
+  task_id: string;
+  project_id: string;
+  status: 'running' | 'done' | 'failed';
+  session_id: string | null;
+  pid: number | null;
+  error: string | null;
+  started_at: number;
+  ended_at: number | null;
+}
+interface Snapshot {
+  projects: Project[];
+  tasks: Task[];
+  runs: Run[];
+  model: string;
+}
+interface EventRow {
+  id: number;
+  project_id: string | null;
+  task_id: string | null;
+  run_id: string | null;
+  type: string;
+  level: string;
+  payload: unknown;
+}
+
+const FAKE = `#!/usr/bin/env node
+import { appendFileSync, existsSync, writeFileSync } from 'node:fs';
+
+const args = process.argv.slice(2);
+if (process.env.FAKE_LOG) appendFileSync(process.env.FAKE_LOG, JSON.stringify(args) + '\\n');
+const prompt = args.at(-1) ?? '';
+const sessionIndex = args.indexOf('-s');
+const session = sessionIndex >= 0 ? args[sessionIndex + 1] : undefined;
+const fork = args.includes('--fork');
+const sessionID = session ? (fork ? session + '-fork' : session) : 'ses_new_1';
+
+if (prompt.includes('failalways')) {
+  console.log(JSON.stringify({ type: 'error', sessionID, error: { message: 'simulated failure' } }));
+  process.exit(1);
+}
+if (prompt.includes('failonce')) {
+  const marker = process.env.FAKE_DIR + '/failed-once';
+  if (!existsSync(marker)) {
+    writeFileSync(marker, '1');
+    console.log(JSON.stringify({ type: 'error', sessionID, error: { message: 'simulated failure' } }));
+    process.exit(1);
+  }
+}
+if (prompt.includes('sleep')) {
+  console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: 'sleeping' } }));
+  process.on('SIGTERM', () => {});
+  setInterval(() => {}, 1000);
+} else {
+  console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: (session ? 'continued' : 'hello') + ' ' } }));
+  console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: 'world' } }));
+  console.log(JSON.stringify({ type: 'step_finish', sessionID, part: { type: 'step-finish', reason: 'stop' } }));
+}
+`;
+
+class Client {
+  private nextId = 1;
+  private pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
+  private waiters: Array<{
+    check: (snapshot: Snapshot) => boolean;
+    resolve: (snapshot: Snapshot) => void;
+    timer: ReturnType<typeof setTimeout>;
+  }> = [];
+  snapshot: Snapshot = { projects: [], tasks: [], runs: [], model: '' };
+
+  constructor(private ws: WebSocket) {
+    ws.on('message', (data) => {
+      const message = JSON.parse(String(data)) as Record<string, unknown>;
+      if (message.type === 'snapshot') {
+        this.snapshot = message.snapshot as Snapshot;
+        for (const waiter of [...this.waiters]) {
+          if (waiter.check(this.snapshot)) {
+            this.waiters.splice(this.waiters.indexOf(waiter), 1);
+            clearTimeout(waiter.timer);
+            waiter.resolve(this.snapshot);
+          }
+        }
+      } else if (typeof message.id === 'number') {
+        const entry = this.pending.get(message.id);
+        if (!entry) return;
+        this.pending.delete(message.id);
+        if (message.error) entry.reject(new Error(String(message.error)));
+        else entry.resolve(message.result);
+      }
+    });
+  }
+
+  call<T>(method: string, params: Record<string, unknown> = {}): Promise<T> {
+    const id = this.nextId++;
+    return new Promise<T>((resolve, reject) => {
+      this.pending.set(id, { resolve: (value) => resolve(value as T), reject });
+      this.ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+
+  waitFor(check: (snapshot: Snapshot) => boolean, timeoutMs = 15_000): Promise<Snapshot> {
+    if (check(this.snapshot)) return Promise.resolve(this.snapshot);
+    return new Promise((resolve, reject) => {
+      const waiter = {
+        check,
+        resolve: (snapshot: Snapshot) => { clearTimeout(waiter.timer); resolve(snapshot); },
+        timer: setTimeout(() => {
+          this.waiters = this.waiters.filter((w) => w !== waiter);
+          reject(new Error(`timed out waiting for snapshot: ${JSON.stringify(this.snapshot.tasks)}`));
+        }, timeoutMs),
+      };
+      this.waiters.push(waiter);
+    });
+  }
+
+  close() {
+    this.ws.close();
+  }
+}
+
+async function connect(): Promise<Client> {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    try {
+      const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+      await new Promise<void>((resolve, reject) => {
+        ws.once('open', () => resolve());
+        ws.once('error', reject);
+      });
+      return new Client(ws);
+    } catch {
+      await sleep(100);
+    }
+  }
+  throw new Error('server did not start');
+}
+
+const argsLog = (file: string): string[][] => readFileSync(file, 'utf8').trim().split('\n')
+  .filter(Boolean).map((line) => JSON.parse(line) as string[]);
+
+describe('factory2', () => {
+  let server: ChildProcess;
+  let client: Client;
+  let dir: string;
+  let repo: string;
+  let logFile: string;
+  let projectId: string;
+
+  beforeAll(async () => {
+    dir = mkdtempSync(join(tmpdir(), 'factory2-'));
+    const fake = join(dir, 'fake-opencode.mjs');
+    writeFileSync(fake, FAKE);
+    chmodSync(fake, 0o755);
+    repo = join(dir, 'repo');
+    mkdirSync(repo);
+    writeFileSync(join(repo, 'TODO.md'), '# TODO\n');
+    writeFileSync(join(repo, 'TODO2.md'), '# TODO2\n');
+    writeFileSync(join(repo, 'TODO10.md'), '# TODO10\n');
+    writeFileSync(join(repo, 'notes.md'), 'notes\n');
+    execFileSync('git', ['init', '-b', 'main'], { cwd: repo, stdio: 'ignore' });
+    execFileSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@test', 'commit', '--allow-empty', '-m', 'init'], {
+      cwd: repo, stdio: 'ignore',
+    });
+    logFile = join(dir, 'fake.log');
+    server = spawn(process.execPath, ['--import', 'tsx', 'apps/backend/src/main.ts'], {
+      cwd: root,
+      env: {
+        ...process.env,
+        PORT: String(port),
+        DB_PATH: join(dir, 'factory2.db'),
+        OPENCODE_BIN: fake,
+        FAKE_DIR: dir,
+        FAKE_LOG: logFile,
+        FACTORY_MODEL: 'fake/model',
+      },
+      stdio: 'ignore',
+    });
+    client = await connect();
+  }, 30_000);
+
+  afterAll(() => {
+    client?.close();
+    server?.kill('SIGKILL');
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('runs a queued plan: streams text output, saves the session, marks done', async () => {
+    const project = await client.call<Project>('project.add', { repoPath: repo });
+    projectId = project.id;
+    const task = await client.call<Task>('task.add', { projectId, path: 'TODO.md' });
+    const snapshot = await client.waitFor((s) =>
+      s.tasks.find((t) => t.id === task.id)?.status === 'done');
+    const row = snapshot.tasks.find((t) => t.id === task.id)!;
+    expect(row.error).toBeNull();
+    const runs = await client.call<Run[]>('run.list', { taskId: task.id });
+    expect(runs).toHaveLength(1);
+    expect(runs[0]!.status).toBe('done');
+    expect(runs[0]!.session_id).toBe('ses_new_1');
+    const run = await client.call<Run & { output: string }>('run.get', { id: runs[0]!.id });
+    expect(run.output).toContain('hello world');
+    expect(snapshot.projects.find((p) => p.id === projectId)!.session_id).toBe('ses_new_1');
+  });
+
+  it('marks a failed run with the error text', async () => {
+    const task = await client.call<Task>('task.add', { projectId, path: 'TODO-failalways.md' });
+    const snapshot = await client.waitFor((s) =>
+      s.tasks.find((t) => t.id === task.id)?.status === 'failed');
+    const row = snapshot.tasks.find((t) => t.id === task.id)!;
+    expect(row.error).toBe('simulated failure');
+    const runs = await client.call<Run[]>('run.list', { taskId: task.id });
+    expect(runs[0]!.error).toBe('simulated failure');
+  });
+
+  it('retries a failed task in the same OpenCode session', async () => {
+    const task = await client.call<Task>('task.add', { projectId, path: 'TODO-failonce.md' });
+    await client.waitFor((s) => s.tasks.find((t) => t.id === task.id)?.status === 'failed');
+    await client.call('task.retry', { id: task.id });
+    const snapshot = await client.waitFor((s) =>
+      s.tasks.find((t) => t.id === task.id)?.status === 'done');
+    expect(snapshot.tasks.find((t) => t.id === task.id)!.error).toBeNull();
+    const runs = await client.call<Run[]>('run.list', { taskId: task.id });
+    expect(runs).toHaveLength(2);
+    expect(runs[0]!.status).toBe('done');
+    expect(runs[0]!.session_id).toBe('ses_new_1');
+    const run = await client.call<Run & { output: string }>('run.get', { id: runs[0]!.id });
+    expect(run.output).toContain('continued');
+    const last = argsLog(logFile).at(-1)!;
+    expect(last[last.indexOf('--model') + 1]).toBe('fake/model');
+    expect(last[last.indexOf('-s') + 1]).toBe('ses_new_1');
+    expect(last).not.toContain('--fork');
+  });
+
+  it('fresh dispatch starts a new session (no -s) and continue reuses it', async () => {
+    const fresh = await client.call<Task>('task.add', { projectId, path: 'TODO.md', dispatch: 'fresh' });
+    await client.waitFor((s) => s.tasks.find((t) => t.id === fresh.id)?.status === 'done');
+    const freshArgs = argsLog(logFile).at(-1)!;
+    expect(freshArgs).not.toContain('-s');
+
+    const next = await client.call<Task>('task.add', { projectId, path: 'TODO2.md' });
+    await client.waitFor((s) => s.tasks.find((t) => t.id === next.id)?.status === 'done');
+    const nextArgs = argsLog(logFile).at(-1)!;
+    expect(nextArgs[nextArgs.indexOf('-s') + 1]).toBe('ses_new_1');
+  });
+
+  it('fork dispatch branches the session (--fork) and adopts the forked id', async () => {
+    const task = await client.call<Task>('task.add', { projectId, path: 'TODO2.md', dispatch: 'fork' });
+    const snapshot = await client.waitFor((s) =>
+      s.tasks.find((t) => t.id === task.id)?.status === 'done');
+    const forkArgs = argsLog(logFile).at(-1)!;
+    expect(forkArgs[forkArgs.indexOf('-s') + 1]).toBe('ses_new_1');
+    expect(forkArgs).toContain('--fork');
+    expect(snapshot.projects.find((p) => p.id === projectId)!.session_id).toBe('ses_new_1-fork');
+  });
+
+  it('queues a prompt task: the prompt text is what opencode receives', async () => {
+    const task = await client.call<Task>('task.addPrompt', { projectId, prompt: 'Try something specific' });
+    const snapshot = await client.waitFor((s) =>
+      s.tasks.find((t) => t.id === task.id)?.status === 'done');
+    expect(snapshot.tasks.find((t) => t.id === task.id)!.kind).toBe('prompt');
+    expect(argsLog(logFile).at(-1)!.at(-1)).toBe('Try something specific');
+    expect(await client.call<string>('task.prompt', { id: task.id })).toBe('Try something specific');
+  });
+
+  it('exposes the manual-workflow prompt presets', async () => {
+    const presets = await client.call<Array<{ id: string; name: string; needsPlan: boolean; template: string }>>('prompt.presets');
+    const ids = presets.map((preset) => preset.id);
+    expect(ids).toContain('continue-plan');
+    expect(ids).toContain('refactor');
+    expect(ids).toContain('ui-ux');
+    const cont = presets.find((preset) => preset.id === 'continue-plan')!;
+    expect(cont.needsPlan).toBe(true);
+    expect(cont.template).toContain('{{plan}}');
+    expect(cont.template).toContain('git commit');
+  });
+
+  it('project.info lists TODO files in sequence order and the git branch', async () => {
+    const info = await client.call<{ todoFiles: string[]; branch: string | null }>('project.info', { id: projectId });
+    expect(info.todoFiles).toEqual(['TODO.md', 'TODO2.md', 'TODO10.md']);
+    expect(info.branch).toBe('main');
+  });
+
+  it('event.list records queued/started/done lifecycle events', async () => {
+    const events = await client.call<EventRow[]>('event.list', { limit: 500 });
+    const types = new Set(events.map((entry) => entry.type));
+    expect(types.has('project.added')).toBe(true);
+    expect(types.has('task.queued')).toBe(true);
+    expect(types.has('run.started')).toBe(true);
+    expect(types.has('run.done')).toBe(true);
+    expect(types.has('run.failed')).toBe(true);
+    const failed = events.find((entry) => entry.type === 'run.failed')!;
+    expect(failed.level).toBe('error');
+    expect(JSON.stringify(failed.payload)).toContain('simulated failure');
+  });
+
+  it('kills the child process on shutdown', async () => {
+    const task = await client.call<Task>('task.add', { projectId, path: 'TODO-sleep.md' });
+    const snapshot = await client.waitFor((s) => {
+      const row = s.tasks.find((t) => t.id === task.id);
+      return row?.status === 'running' && (s.runs.find((r) => r.task_id === task.id)?.pid ?? 0) > 0;
+    });
+    const pid = snapshot.runs.find((r) => r.task_id === task.id)!.pid!;
+    expect(pid).toBeGreaterThan(0);
+    const exited = new Promise((resolve) => server.once('exit', resolve));
+    server.kill('SIGTERM');
+    await exited;
+    let alive = true;
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      try {
+        process.kill(pid, 0);
+        await sleep(50);
+      } catch {
+        alive = false;
+        break;
+      }
+    }
+    expect(alive).toBe(false);
+  }, 20_000);
+});

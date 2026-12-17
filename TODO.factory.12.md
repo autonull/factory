@@ -225,3 +225,25 @@ fault matrix and three sandbox + one canary runs pass.
 ### Test status
 
 `npm run typecheck` clean; `npx vitest run` 179/179 pass.
+
+---
+
+## 9. Thin wrapper decision (2026-12-17)
+
+The manual workflow is: paste a prompt from the shared prompt doc into an
+OpenCode TUI session; the agent updates the plan and commits. The Factory
+should approximate that directly, not reimplement planning or gates.
+
+- **`factory2/` is the canonical wrapper** (now tracked): project lane +
+  persistent OpenCode session, queue plan/prompt, stream output, record
+  runs/events, retry/remove.
+- **Prompt presets** from the doc are exposed as `prompt.presets` and in the
+  lane UI (Continue plan + commit, Continue plan with AGENTS/README,
+  Refactor, Cleanup, Profile, Revise plan, UI/UX). `{{plan}}` is replaced
+  with the selected TODO path.
+- **Model default** in `factory2/` is `nvidia/nvidia/nemotron-3-ultra-550b-a55b`.
+- **Safety net ported:** timeout message includes last activity and output
+  tail; `step_finish reason=stop` gets a 3 s exit grace.
+- Heavy `factory/` stays as a reference only; do not add orchestration there.
+- Tests: `factory2` 10/10, `tsc` clean. Next: first-output/stall budget and
+  provider fallback; test on a disposable worktree before any live run.
