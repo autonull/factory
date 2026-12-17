@@ -125,13 +125,21 @@ npm run factory          # PORT=8092
 # open http://localhost:8092
 ```
 
-Env: `PORT` (8092), `FACTORY_MODEL` (`nvidia/nvidia/nemotron-3-ultra-550b-a55b`),
+Env: `PORT` (8092), `FACTORY_MODEL` (`openscale/deepseek/deepseek-v4.1-flash`),
+`FACTORY_FALLBACK_MODELS` (comma-separated), `FACTORY_COOLDOWN_MS` (120000),
 `OPENCODE_BIN` (`opencode`), `DB_PATH` (`data/factory2.db`),
-`FACTORY_TIMEOUT_MS` (1800000).
+`FACTORY_TIMEOUT_MS` (1800000), `FACTORY_FIRST_OUTPUT_TIMEOUT_MS` (120000),
+`FACTORY_STALL_TIMEOUT_MS` (300000).
 
-`npm test` — fake-opencode suite (9 tests): plan run + output + session,
+`npm test` — fake-opencode suite (14 tests): plan run + output + session,
 failed run error, retry continues session, fresh vs continue dispatch, fork
-dispatch, prompt task, project info, event lifecycle, shutdown kills child.
+dispatch, prompt task, project info, event lifecycle, serialized queue,
+per-project model + fallback, first-output/stall timeouts, stop, shutdown
+kills child.
+
+`npm run lab:accept` — real CLI toy run (fresh toy repo, TODO1 + TODO2 in the
+same session, checks commits + plan updates). `npm run lab:accept -- <model>`
+overrides the model.
 
 ## Try it on SpaceGraphJS
 

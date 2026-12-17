@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const FactoryConfigSchema = z.object({
   port: z.number().int().positive().default(8092),
-  model: z.string().min(1).default('nvidia/nvidia/nemotron-3-ultra-550b-a55b'),
+  model: z.string().min(1).default('openscale/deepseek/deepseek-v4.1-flash'),
   fallbackModels: z.array(z.string().min(1)).default([]),
   cooldownMs: z.number().int().positive().default(120_000),
   opencodeBin: z.string().min(1).default('opencode'),
@@ -18,7 +18,7 @@ export type FactoryConfig = z.infer<typeof FactoryConfigSchema>;
 
 export const defaultConfig: FactoryConfig = FactoryConfigSchema.parse({
   port: Number(process.env.PORT ?? 8092),
-  model: process.env.FACTORY_MODEL ?? 'nvidia/nvidia/nemotron-3-ultra-550b-a55b',
+  model: process.env.FACTORY_MODEL ?? 'openscale/deepseek/deepseek-v4.1-flash',
   fallbackModels: (process.env.FACTORY_FALLBACK_MODELS ?? '').split(',').map((m) => m.trim()).filter(Boolean),
   cooldownMs: Number(process.env.FACTORY_COOLDOWN_MS ?? 120_000),
   opencodeBin: process.env.OPENCODE_BIN ?? 'opencode',
