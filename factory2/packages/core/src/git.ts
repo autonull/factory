@@ -33,44 +33,6 @@ export function branchOf(repoPath: string): string | null {
   }
 }
 
-export function statusOf(repoPath: string): { clean: boolean; staged: string[]; unstaged: string[]; untracked: string[] } {
-  try {
-    const output = execFileSync('git', ['-C', repoPath, 'status', '--porcelain'], {
-      encoding: 'utf8',
-      timeout: 5_000,
-      stdio: ['ignore', 'pipe', 'ignore'],
-    });
-    const staged: string[] = [];
-    const unstaged: string[] = [];
-    const untracked: string[] = [];
-    for (const line of output.trim().split('\n').filter(Boolean)) {
-      const status = line.slice(0, 2);
-      const file = line.slice(3);
-      if (status[0] !== ' ' && status[0] !== '?') staged.push(file);
-      if (status[1] !== ' ') unstaged.push(file);
-      if (status === '??') untracked.push(file);
-    }
-    return { clean: !staged.length && !unstaged.length && !untracked.length, staged, unstaged, untracked };
-  } catch {
-    return { clean: true, staged: [], unstaged: [], untracked: [] };
-  }
-}
-
-export function logSummary(repoPath: string, limit = 5): string[] {
-  try {
-    return execFileSync(
-      'git',
-      ['-C', repoPath, 'log', `--oneline`, `-${limit}`, '--no-color'],
-      { encoding: 'utf8', timeout: 5_000, stdio: ['ignore', 'pipe', 'ignore'] },
-    )
-      .trim()
-      .split('\n')
-      .filter(Boolean);
-  } catch {
-    return [];
-  }
-}
-
 export function isRepo(path: string): boolean {
   if (!existsSync(path) || !statSync(path).isDirectory()) return false;
   try {

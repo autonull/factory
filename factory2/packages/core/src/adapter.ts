@@ -1,4 +1,4 @@
-import { execa, type ExecaChildProcess } from 'execa';
+import { execa } from 'execa';
 import type { FactoryConfig } from './config.js';
 import { createLogger } from './logger.js';
 

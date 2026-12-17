@@ -5,19 +5,15 @@ import {
   type ProjectRow,
   type TaskRow,
   type RunRow,
-  type EventRow,
   recordEvent,
   listEvents,
   snapshot,
   newId,
-  type TaskStatus,
-  type RunStatus,
 } from './store.js';
-import { runOpencode, type AdapterResult } from './adapter.js';
-import { substitutePlan } from './presets.js';
+import { runOpencode } from './adapter.js';
 import type { PromptPreset } from './presets.js';
 import { createLogger } from './logger.js';
-import { emit, on, type FactoryEvents } from './events.js';
+import { emit } from './events.js';
 
 const log = createLogger('runner');
 

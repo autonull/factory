@@ -1,12 +1,10 @@
 import { createRunner, getPromptForTask, addTask as coreAddTask, retryTask as coreRetryTask, setDispatch as coreSetDispatch, removeTask as coreRemoveTask, getPromptPreview as coreGetPromptPreview, listRunsForTask as coreListRunsForTask, getRunWithOutput as coreGetRunWithOutput, type RunnerDependencies } from '../../../packages/core/src/runner.js';
 import { config } from './config.js';
 import { db } from './db.js';
-import { PROMPT_PRESETS } from './presets.js';
+import { PROMPT_PRESETS } from '../../../packages/core/src/presets.js';
 import { emit, on } from '../../../packages/core/src/events.js';
 
-console.log('[runner.ts] config:', { eventRetention: config.eventRetention, maxOutput: config.maxOutput, model: config.model });
-
-const runnerDeps: RunnerDependencies = {
+export const runnerDeps: RunnerDependencies = {
   db,
   config,
   presets: PROMPT_PRESETS,
