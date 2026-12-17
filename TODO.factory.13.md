@@ -35,17 +35,39 @@ unless a WP names it. Prefer deleting code to adding it.
   now calls core; queue truly serializes tasks (awaits the child, loose test
   added); shutdown pauses the queue.
 
-### Remaining — only 3 features before first real use
+### Done after state review (2026-12-17, `npm test` → 14/14, ~8 s)
 
-| # | Feature | Minimal mechanism | Est. |
-|---|---------|-------------------|------|
-| WP1 | Stop | reuse `runningChild`; `child.kill()`; set status | ~35 lines |
-| WP2 | First-output / stall budget | **one** 1 s interval watchdog in adapter | ~25 lines |
-| WP3 | Per-project model + fallback | model list + in-memory cooldown Map | ~40 lines |
-| WP4 | Toy real run | one script (`lab:accept`) | ~70 lines |
+- [x] **WP1 — Stop** (`6d894ad`): `'stopped'` status, `runner.stopActive`,
+  `task.stop`, Stop button in lane header, Retry also offered for `stopped`.
+  Loose test: sleep task → stop → `stopped`, pid gone.
+- [x] **WP2 — First-output / stall watchdog** (`244c4c5`): one 1 s interval in
+  adapter; messages include elapsed, last-activity age, output tail;
+  `FAKE_MODE` silent/stall in tests. Loose tests match `/timeout/` and
+  `/stall|timeout/`.
+- [x] **WP3 — Per-project model + fallback** (`4163625`):
+  `fallbackModels` (`FACTORY_FALLBACK_MODELS`), `cooldownMs`
+  (`FACTORY_COOLDOWN_MS`, 120 s), `run.fallback` event, `project.setModel`;
+  adapter takes `model` argument; cooldown Map in runner; shutdown stops the
+  chain (no fallback during shutdown). Test: project model wins, primary fails
+  → fallback succeeds, event recorded.
+- [x] **WP4 — Toy real run** (`ec7d1f3`): `npm run lab:accept`
+  (`scripts/accept-toy.mjs`). Passed with fast model
+  `openscale/deepseek/deepseek-v4.1-flash`: TODO1 done in 35 s (commit
+  `7c0720c`, plan ticked 100%), TODO2 done in 25 s (commit `8295629`, same
+  session `ses_d7b6fcd52fferhwlrAYAavQACJ`). Toy kept under
+  `lab/runtime/toy-project-2026-12-17T15-12-51-396Z` for review.
 
-**First usable gate = WP1 + WP2 + WP3 + one clean toy real run.** Then use it
-on a disposable SpaceGraphJS worktree. Everything else is optional.
+### Remaining / blocked
+
+| # | Item | State |
+|---|------|-------|
+| WP4b | Ultra run with first-output budget | **Blocked by provider**: raw `opencode run --model nvidia/nvidia/nemotron-3-ultra-550b-a55b` gives 0 bytes for 170 s. factory2 watchdog correctly failed the toy run: `first-output timeout after 121s; no output`. Need a working fast/slow model ID. |
+| WP4c | Disposable SpaceGraphJS worktree canary | Not run (human-reviewed; `repos/spacegraphjs7` is dirty). Use a worktree + `project.setModel` fast model. |
+| WP5 | UI polish (optional) | Not started: status line age, error next action, `<details>` advanced (model override/session reset/raw events). |
+| Logs | JSONL file (optional) | Not done; events live in SQLite (`event.list`), run output capped by `maxOutput`. |
+
+**First usable gate (WP1 + WP2 + WP3 + clean toy run) is met.** Use it on a
+disposable SpaceGraphJS worktree; everything else is optional.
 
 ### Pre-implementation review (done)
 
@@ -136,14 +158,15 @@ auth packages.
 - [x] Persistent session: continue default; fresh/fork available.
 - [x] Queue: plan task or prompt task; retry; remove; dispatch change.
 - [x] Run: spawn, stream live, capture session, save output, events.
-- [ ] **Stop** (WP1): stop active run, kill process group, mark stopped.
-- [ ] **Timeouts** (WP2): total ✅ + first-output/stall budget; message has
+- [x] **Stop** (WP1): stop active run, kill process group, mark stopped.
+- [x] **Timeouts** (WP2): total ✅ + first-output/stall budget; message has
   duration, last activity age, output tail; keep stop-finish grace.
-- [ ] **Models** (WP3): per-project model, global default (`FACTORY_MODEL`),
+- [x] **Models** (WP3): per-project model, global default (`FACTORY_MODEL`),
   fallback when stalled/limited, cooldown skip.
 - [x] Recovery: healOnStartup kills stale runs, resets running tasks to
   pending, re-enqueues pending tasks.
-- [ ] **Logs**: JSONL events (optional file) + run output (capped).
+- [ ] **Logs**: JSONL events (optional file) + run output (capped by
+  `maxOutput`; JSONL file not done).
 
 Not in the wrapper: auth, plan parsing, commit gates, review/verification,
 interventions, handoff generators. factory3 only if a different execution model
@@ -176,7 +199,7 @@ action, `<details>`, and `stopped` badge.
 
 ## 6. Work packages (minimal implementation)
 
-### WP1 — Stop control  *(~35 lines)*
+### WP1 — Stop control  *(done — `6d894ad`)*
 
 - `store.ts`: add `'stopped'` to task/run status type (TEXT column, no schema
   change). UI badge.
@@ -189,7 +212,7 @@ action, `<details>`, and `stopped` badge.
 - Loose test: queue `TODO-sleep.md`, wait `running` + pid, `task.stop`, expect
   status `stopped` and pid gone (generous wait; no exact timing).
 
-### WP2 — First-output + stall budgets  *(~25 lines — one watchdog)*
+### WP2 — First-output + stall budgets  *(done — `244c4c5`; one watchdog)*
 
 - `adapter.ts`: one `setInterval(1000)` while the child lives; track
   `startedAt`, `lastActivityAt`, `firstByteAt`, `lastText`.
@@ -204,7 +227,7 @@ action, `<details>`, and `stopped` badge.
 - Loose tests (fake CLI env `FAKE_MODE`): `silent` → `/timeout/`; `stall` →
   `/stall|timeout/`; normal run still passes. No exact wording.
 
-### WP3 — Per-project model + fallback  *(~40 lines)*
+### WP3 — Per-project model + fallback  *(done — `4163625`)*
 
 - `config.ts`: `fallbackModels: string[]` (`FACTORY_FALLBACK_MODELS`),
   `cooldownMs` (default 120 s).
@@ -219,7 +242,7 @@ action, `<details>`, and `stopped` badge.
   `run.fallback` event exists; argv `--model` = fallback; per-project model
   wins.
 
-### WP4 — Toy real run → **usable here**  *(~70 lines, one script)*
+### WP4 — Toy real run → **usable here**  *(done — `ec7d1f3`; Ultra/worktree pending)*
 
 - `scripts/accept-toy.mjs` (`npm run lab:accept`): `lab:new` → start server
   or call handler directly → add project → queue `continue-plan` preset for
@@ -229,7 +252,7 @@ action, `<details>`, and `stopped` badge.
   `git worktree` of SpaceGraphJS (human-reviewed).
 - Not in `npm test` (needs real CLI); exit nonzero on failure.
 
-### WP5 — UI polish (only after WP4)
+### WP5 — UI polish (optional; Stop button done, rest not started)
 
 Stop button ✅; status line (started + last activity age); error reason + next
 action; `<details>` for model override / session reset / raw events. Optional
@@ -241,9 +264,15 @@ Playwright smoke + screenshot after UI changes; never a blocker.
 
 ## 7. Testing — loose
 
-- Keep `tests/factory.test.ts` (fake CLI + temp repo, 10 tests, ~3 s).
+- Keep `tests/factory.test.ts` (fake CLI + temp repo, 14 tests, ~8 s).
 - New tests: one outcome-level test per WP; generous `waitFor`; regex matches
-  on timeout text; no sleeps for ordering.
+  on timeout text. Test env: `FACTORY_FALLBACK_MODELS=fake/spare`,
+  `FACTORY_COOLDOWN_MS=10` (short to avoid cross-test cooldown pollution),
+  first-output/stall budgets 1500 ms. One 20 ms sleep after a failed run so
+  the cooldown expires before retry.
+- Fake CLI modes: `failprimary` (fails only for primary model), `failalways`,
+  `failonce` (marker per model), `sleep` (ignores SIGTERM + heartbeat so it
+  does not trip the stall budget), `silent`, `stall`.
 - Avoid: exact timeout wording, timing-tight assertions, fault matrices,
   per-scenario fixtures, Playwright blockers.
 - Flaky/brittle test → relax or delete (`AGENTS.md`); real-CLI evidence comes
@@ -254,9 +283,11 @@ Playwright smoke + screenshot after UI changes; never a blocker.
 ## 8. Phases / exit
 
 - **Phase 0 — Core + toy lab.** ✅ Done; 11/11.
-- **Phase 1 — Usable (WP1–WP3).** Exit: loose tests green; `npm test` green.
-- **Phase 2 — Real use (WP4).** Exit: one clean toy run, one Ultra run, one
-  disposable worktree run. **Factory usable on real repos.**
+- **Phase 1 — Usable (WP1–WP3).** ✅ Exit met: 14/14 loose tests green
+  (`npm test`), fallback/timeout/stop covered.
+- **Phase 2 — Real use (WP4).** In progress: clean toy run ✅ (fast model);
+  Ultra run ❌ blocked by provider (Ultra model gives 0 bytes); disposable
+  SpaceGraphJS worktree run pending (human-reviewed, repo dirty).
 - **Phase 3 — Polish (WP5), optional.**
 - **Phase 4 — factory3 only if triggered.**
 
@@ -277,11 +308,22 @@ Playwright smoke + screenshot after UI changes; never a blocker.
 
 ```bash
 cd /home/me/bizagent/factory2
-npm test                      # 11/11, ~2.5 s
+npm test                      # 14/14, ~8 s
 git -C /home/me/bizagent status --short   # clean
 npm run factory               # dashboard: http://localhost:8092
-# WP1: 'stopped' status + runner.stopActive + task.stop + Stop button
+npm run lab:accept            # toy real run, fast model (~60 s)
+npm run lab:accept -- <model> # other model (e.g. Ultra; currently no output)
 ```
+
+Next actions:
+- Pick a working slow/Ultra model ID (or fix the Ultra provider); rerun
+  `lab:accept -- <model>`.
+- Disposable worktree canary on SpaceGraphJS: `git -C repos/spacegraphjs7
+  worktree add <tmp> -b canary` → register lane → `project.setModel` fast
+  model → continue the next plan file → review the diff, then remove the
+  worktree.
+- WP5 polish if needed while using it (status age, error next action,
+  `<details>` advanced).
 
 Commit per WP (`factory2: WPn — <scope>`). Delete code when a feature no longer
 needs it.
