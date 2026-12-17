@@ -82,7 +82,7 @@ export function createRunner(deps: RunnerDependencies) {
     const child = runOpencode(deps.config, task.repo_path, prompt, project.session_id, task.dispatch, {
       onOutput: (text) => appendOutput(runId, text),
       onActivity: () => {},
-      onSessionId: (id) => {},
+      onSessionId: () => {},
       onSpawn: (pid) => {
         deps.db.prepare('UPDATE runs SET pid = ? WHERE id = ?').run(pid, runId);
         emit('snapshot', snapshot(deps.db, deps.config.model));
@@ -90,11 +90,9 @@ export function createRunner(deps: RunnerDependencies) {
     });
     runningChild = child;
 
-    // Handle completion in background
-    child.promise.then((result) => {
-      runningChild = null;
-      runningTaskId = null;
-      runningRunId = null;
+    // Await the child so the queue (concurrency 1) serializes tasks.
+    try {
+      const result = await child.promise;
       const failed = result.timedOut || result.exitCode !== 0;
       const endedAt = Date.now();
       deps.db.prepare(`UPDATE runs SET status = ?, session_id = ?, error = ?, output = ?, ended_at = ? WHERE id = ?`)
@@ -112,21 +110,13 @@ export function createRunner(deps: RunnerDependencies) {
         payload: { error: result.error, sessionId: result.sessionId, durationMs: endedAt - startedAt },
       }, deps.config.eventRetention);
       emit(failed ? 'run:failed' : 'run:done', { runId, taskId: task.id, sessionId: result.sessionId, error: result.error, durationMs: endedAt - startedAt });
+    } finally {
+      runningChild = null;
+      runningTaskId = null;
+      runningRunId = null;
       outputs.delete(runId);
       emit('snapshot', snapshot(deps.db, deps.config.model));
-    }).catch((err) => {
-      runningChild = null;
-      log.error('[runTask] child promise rejected: %s', err);
-      const endedAt = Date.now();
-      deps.db.prepare(`UPDATE runs SET status = 'failed', error = ?, output = ?, ended_at = ? WHERE id = ?`)
-        .run(err.message, getOutput(runId), endedAt, runId);
-      deps.db.prepare("UPDATE tasks SET status = 'failed', error = ?, updated_at = ? WHERE id = ?")
-        .run(err.message, endedAt, task.id);
-      emit('snapshot', snapshot(deps.db, deps.config.model));
-    });
-
-    // Return immediately - the queue will process the next task when this one completes
-    // (since concurrency is 1, the queue waits for the promise to settle)
+    }
   }
 
   function enqueue(task: TaskRow & { repo_path: string }) {
@@ -154,29 +144,12 @@ export function createRunner(deps: RunnerDependencies) {
   }
 
   async function shutdown(): Promise<void> {
-    if (runningChild && runningTaskId && runningRunId) {
-      log.info('[shutdown] killing running child pid=%d task=%s', runningChild.pid, runningTaskId);
-      // Mark task as failed immediately
-      const endedAt = Date.now();
-      deps.db.prepare("UPDATE runs SET status = 'failed', error = 'killed on shutdown', ended_at = ? WHERE id = ?")
-        .run(endedAt, runningRunId);
-      deps.db.prepare("UPDATE tasks SET status = 'failed', error = 'killed on shutdown', updated_at = ? WHERE id = ?")
-        .run(endedAt, runningTaskId);
-      emit('snapshot', snapshot(deps.db, deps.config.model));
-
+    queue.pause();
+    queue.clear();
+    if (runningChild) {
+      log.info('[shutdown] killing pid=%d', runningChild.pid);
       runningChild.kill('SIGTERM');
-      setTimeout(() => {
-        if (runningChild) runningChild.kill('SIGKILL');
-      }, 1_000);
-      // Wait for the child to exit (with timeout)
-      try {
-        await Promise.race([
-          runningChild.promise,
-          new Promise((_, reject) => setTimeout(() => reject(new Error('shutdown timeout')), 5_000)),
-        ]);
-      } catch {
-        log.warn('[shutdown] child promise did not resolve cleanly');
-      }
+      await runningChild.promise;
     }
     await queue.onIdle();
   }

@@ -319,6 +319,15 @@ describe('factory2', () => {
     expect(JSON.stringify(failed.payload)).toContain('simulated failure');
   });
 
+  it('runs queued tasks one at a time', async () => {
+    const a = await client.call<Task>('task.add', { projectId, path: 'TODO.md' });
+    const b = await client.call<Task>('task.add', { projectId, path: 'TODO2.md' });
+    await client.waitFor((s) => [a, b].every((t) => s.tasks.find((x) => x.id === t.id)?.status === 'done'), 20_000);
+    const ra = (await client.call<Run[]>('run.list', { taskId: a.id }))[0]!;
+    const rb = (await client.call<Run[]>('run.list', { taskId: b.id }))[0]!;
+    expect(ra.ended_at!).toBeLessThanOrEqual(rb.started_at);
+  });
+
   it('kills the child process on shutdown', async () => {
     const task = await client.call<Task>('task.add', { projectId, path: 'TODO-sleep.md' });
     const snapshot = await client.waitFor((s) => {

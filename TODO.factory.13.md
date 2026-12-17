@@ -19,7 +19,7 @@ unless a WP names it. Prefer deleting code to adding it.
 
 ## 0. State (2026-12-17)
 
-### Done — `cd factory2 && npm test` → 10/10 (~3 s)
+### Done — `cd factory2 && npm test` → 11/11 (~2.5 s)
 
 - [x] Toy project `factory2/lab/toy-project/` + `npm run lab:new`.
 - [x] Core `factory2/packages/core/src/`: `config.ts` (zod), `store.ts`
@@ -32,7 +32,8 @@ unless a WP names it. Prefer deleting code to adding it.
 - [x] Dead code removed: `safety.ts` (auth/git shim), backend `bus.ts`,
   backend `presets.ts` re-export, unused git helpers; handlers slimmed.
 - [x] Fixed: snapshot broadcast after project add/remove; `task.setDispatch`
-  now calls core.
+  now calls core; queue truly serializes tasks (awaits the child, loose test
+  added); shutdown pauses the queue.
 
 ### Remaining — only 3 features before first real use
 
@@ -45,6 +46,21 @@ unless a WP names it. Prefer deleting code to adding it.
 
 **First usable gate = WP1 + WP2 + WP3 + one clean toy real run.** Then use it
 on a disposable SpaceGraphJS worktree. Everything else is optional.
+
+### Pre-implementation review (done)
+
+- **Ready now:** dashboard primary flow (register lane → plan chip/preset →
+  Queue → live output), recovery on restart, event log, per-lane session.
+  Use with `cd factory2 && npm run factory` → `http://localhost:8092`.
+- **Blocking for real use (only WP1–WP3):** stop, timeout explanation,
+  model fallback. Nothing else is required to start using it on a toy copy.
+- **Non-blocking watch-outs:** repo path must be absolute; `FACTORY_MODEL`
+  defaults to Nemotron Ultra (set the env for a different default until WP3);
+  `run.get` output is saved on completion (live view comes from the WS output
+  stream); `project.remove` cascades tasks/runs, events remain.
+- **No new dependencies, no schema change, no auth, no migrations.** Tests
+  stay loose: 11 tests, one per main behavior; no fault matrix, no Playwright
+  blocker.
 
 ### Dropped (no capability lost for the manual workflow)
 
@@ -237,7 +253,7 @@ Playwright smoke + screenshot after UI changes; never a blocker.
 
 ## 8. Phases / exit
 
-- **Phase 0 — Core + toy lab.** ✅ Done; 10/10.
+- **Phase 0 — Core + toy lab.** ✅ Done; 11/11.
 - **Phase 1 — Usable (WP1–WP3).** Exit: loose tests green; `npm test` green.
 - **Phase 2 — Real use (WP4).** Exit: one clean toy run, one Ultra run, one
   disposable worktree run. **Factory usable on real repos.**
@@ -261,8 +277,9 @@ Playwright smoke + screenshot after UI changes; never a blocker.
 
 ```bash
 cd /home/me/bizagent/factory2
-npm test                      # 10/10, ~3 s
+npm test                      # 11/11, ~2.5 s
 git -C /home/me/bizagent status --short   # clean
+npm run factory               # dashboard: http://localhost:8092
 # WP1: 'stopped' status + runner.stopActive + task.stop + Stop button
 ```
 

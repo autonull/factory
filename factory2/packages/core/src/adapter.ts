@@ -54,6 +54,7 @@ export function runOpencode(
     cwd: repoPath,
     stdio: ['ignore', 'pipe', 'pipe'],
     timeout: config.timeoutMs,
+    forceKillAfterDelay: 2_000,
   });
 
   if (child.pid) {
