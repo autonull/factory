@@ -190,16 +190,30 @@ down / provider full).
     `nvidia/nvidia/nemotron-3-ultra-550b-a55b` (`modelPreferences`),
     `FACTORY_MODELS` default and env examples updated. Verified with a
     direct opencode probe (exit 0, cost 0). Lightning is disabled by the
-    seed on restart. `01MA1V1Q…` is the first Ultra execution (running).
+    seed on restart. `01MA1V1Q…` is the first Ultra execution.
+11. `01MA1V1Q…` (Ultra via NVIDIA) produced 0 bytes of output after 15 min
+    on the real prompt; a direct tiny probe was fast. First-output stalls
+    are a provider/latency class of their own: they need a first-output
+    budget, live last-event status, and a fallback provider — not a longer
+    total timeout. The current 45 min total timeout is too forgiving.
+
+## 8. Development methodology
+
+See [`factory/METHODOLOGY.md`](factory/METHODOLOGY.md): failure-driven
+reliability loops, one failure class per cycle, L0–L5 test ladder, safe
+sandbox runs (disposable clone/worktree), and the reliability contract.
+P0 = terminate/explain/preserve/recover/test-safely; features wait until the
+fault matrix and three sandbox + one canary runs pass.
 
 ### Remaining
 
-- Phase 0 exit check: finish the current Ultra continuation
-  (`01MA1V1Q…`, server restarted with all fixes). On 100%: trunk commits
-  `factory: complete TODO12.md` and the project reaches `finished`; on
-  `generator_limit`: resolve and retry. Per-slice commits now land on
-  partial progress. Confirm the first real commit in
-  `git -C /home/me/opencode_spacegraph/spacegraphjs log`.
+- **P0 next:** stop the silent Ultra run; add a first-output/stall budget
+  (with live last-event status) and a fallback model/provider; then move
+  real-run testing to a disposable worktree. No more live-repo runs until
+  the sandbox acceptance passes.
+- Phase 0 exit check after that: one sandbox run and one canary commit
+  in `git -C /home/me/opencode_spacegraph/spacegraphjs log`, turn
+  `completed`, project `finished`.
 - Phase 1.1 (schema version) and 1.2 (turn flavors) have partial code
   (`parsePlanSignals`, `TURN_FLAVORS`, `TURN_KINDS` incl. handoff/review/
   verification); verify end-to-end and finish.
