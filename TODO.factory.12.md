@@ -169,6 +169,15 @@ down / provider full).
    `onChecking` before a continuation, not only the final turn. This keeps
    the work tree clean between fresh continuations and makes commits land
    even when the agent forgets to commit. (Loaded on the next server start.)
+7. The prompt showed `Turns this run: 2 / undefined`: old project rows lack
+   new config fields, so the generator limits compared against `undefined`
+   and could not block (unbounded loop risk). `loadProject` now merges
+   `mergeProjectConfig` defaults for every row (`maxTurnsPerRun 6`,
+   `maxTurnsPerItem 3`). (Loaded on the next server start.)
+8. Status 05:25: completed runs 462s (100%), 998s (50%), 446s (60%);
+   `01MA1QPV…` running 14:40+ with fresh output, so the lane is slow, not
+   stuck. opencode logs non-fatal `failed to pack snapshot objects` warnings.
+   Progress is moving 33% → 50% → 60%.
 
 ### Remaining
 
@@ -187,4 +196,4 @@ down / provider full).
 
 ### Test status
 
-`npm run typecheck` clean; `npx vitest run` 176/176 pass.
+`npm run typecheck` clean; `npx vitest run` 177/177 pass.

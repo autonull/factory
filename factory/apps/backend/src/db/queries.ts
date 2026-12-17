@@ -1,5 +1,5 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
-import { ACTIVE_EXEC_STATUSES } from '@factory/shared';
+import { ACTIVE_EXEC_STATUSES, mergeProjectConfig } from '@factory/shared';
 import type { Execution, Project, Turn, TurnMeta } from '@factory/shared';
 import { ulid } from 'ulid';
 import { db } from './client';
@@ -13,7 +13,10 @@ function requireRow<T>(row: T | undefined, label: string): T {
 }
 
 export function loadProject(id: string): Project | undefined {
-  return db.select().from(t.projects).where(eq(t.projects.id, id)).get() as Project | undefined;
+  const row = db.select().from(t.projects).where(eq(t.projects.id, id)).get() as Project | undefined;
+  // Rows registered before a config field existed must still get its
+  // default: code reads project.config.maxTurnsPerRun etc. directly.
+  return row ? { ...row, config: mergeProjectConfig(row.config) } : undefined;
 }
 
 export function requireProject(id: string): Project {

@@ -127,6 +127,22 @@ describe('security preflight', () => {
     expect(auth!.critical).toBe(false);
   });
 
+  it('fills missing config defaults on rows registered before a field existed', async () => {
+    const harness = await loadModules();
+    const project = registerRepo(harness, { 'TODO.md': '# Turn\n- [ ] do\n' });
+    const row = harness.db.select().from(harness.schema.projects)
+      .where(eq(harness.schema.projects.id, project.id)).get()!;
+    const legacy = { ...row.config } as Record<string, unknown>;
+    delete legacy.maxTurnsPerRun;
+    delete legacy.maxTurnsPerItem;
+    harness.db.update(harness.schema.projects).set({ config: legacy as unknown as typeof row.config })
+      .where(eq(harness.schema.projects.id, project.id)).run();
+    const { loadProject } = await import('../apps/backend/src/db/queries');
+    const loaded = loadProject(project.id)!;
+    expect(loaded.config.maxTurnsPerRun).toBe(6);
+    expect(loaded.config.maxTurnsPerItem).toBe(3);
+  });
+
   it('reports a dirty repo as a warning so mid-task lanes can resume', async () => {
     const harness = await loadModules();
     const project = registerRepo(harness, { 'TODO.md': '# Turn\n- [ ] do\n' });
