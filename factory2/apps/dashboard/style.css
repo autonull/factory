@@ -95,6 +95,15 @@ main { display: flex; flex-direction: column; gap: 1rem; padding: 1.25rem 1.5rem
 .badge.done { color: var(--ok); }
 .badge.failed, .badge.error { color: var(--bad); }
 .badge.stopped { color: var(--warn); }
+.stop { border-color: var(--bad); color: var(--bad); font-size: 0.75rem; padding: 0.15rem 0.5rem; }
+
+details.advanced {
+  border: 1px solid var(--border); border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem; background: var(--panel);
+}
+details.advanced summary { cursor: pointer; color: var(--muted); font-size: 0.8rem; }
+details.advanced > * + * { margin-top: 0.5rem; }
+details.advanced .row input { flex: 1; min-width: 0; }
 .badge.warn { color: var(--warn); }
 .badge.pending, .badge.queued { color: var(--warn); }
 

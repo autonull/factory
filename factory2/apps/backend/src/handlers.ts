@@ -86,6 +86,14 @@ export function handle(method: string, params: Record<string, unknown>): unknown
       return loadProject(project.id);
     }
 
+    case 'project.clearSession': {
+      const project = loadProject(String(params.id ?? ''));
+      db.prepare('UPDATE projects SET session_id = NULL WHERE id = ?').run(project.id);
+      record('project.sessionCleared', { projectId: project.id });
+      broadcast();
+      return loadProject(project.id);
+    }
+
     case 'project.info': {
       const project = loadProject(String(params.id ?? ''));
       return { todoFiles: todoFilesOf(project.repo_path), branch: branchOf(project.repo_path) };

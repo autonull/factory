@@ -6,7 +6,14 @@ import {
 import { config } from './config.js';
 
 export const db = createDb(config);
-export const snapshot = (model: string) => coreSnapshot(db, model);
+export const snapshot = (model: string) => ({
+  ...coreSnapshot(db, model),
+  limits: {
+    totalMs: config.timeoutMs,
+    firstOutputMs: config.firstOutputTimeoutMs,
+    stallMs: config.stallTimeoutMs,
+  },
+});
 export const listEvents = (filters: { projectId?: string; level?: string; limit?: number } = {}) =>
   coreListEvents(db, filters);
 export const recordEvent = (type: string, fields: {

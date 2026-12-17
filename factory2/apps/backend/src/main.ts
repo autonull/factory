@@ -13,7 +13,7 @@ import { handle } from './handlers.js';
 import { healOnStartup, shutdown, enqueue } from './runner.js';
 import { on } from '../../../packages/core/src/events.js';
 
-const root = resolve(fileURLToPath(import.meta.url), '../../..');
+const root = resolve(fileURLToPath(import.meta.url), '../../../..');
 const DASHBOARD_DIR = resolve(root, 'apps/dashboard');
 
 const app = Fastify({ logger: false });

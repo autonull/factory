@@ -1,7 +1,13 @@
 import { EventEmitter } from 'eventemitter3';
 
 export interface FactoryEvents {
-  snapshot: { projects: unknown[]; tasks: unknown[]; runs: unknown[]; model: string };
+  snapshot: {
+    projects: unknown[];
+    tasks: unknown[];
+    runs: unknown[];
+    model: string;
+    limits?: { totalMs: number; firstOutputMs: number; stallMs: number };
+  };
   event: { id: number; project_id: string | null; task_id: string | null; run_id: string | null; type: string; level: string; payload: unknown; ts: number };
   output: { runId: string; text: string };
   'task:queued': { taskId: string; projectId: string; kind: string };

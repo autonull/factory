@@ -28,7 +28,8 @@ const state = {
   info: null,
   notice: '',
   presets: [],
-  draft: { planPath: '', prompt: '', dispatch: 'continue', presetId: '' },
+  draft: { planPath: '', prompt: '', dispatch: 'continue', presetId: '', model: undefined },
+  lastOutputAt: 0,
 };
 
 let ws;
@@ -60,6 +61,7 @@ function connect() {
     } else if (msg.type === 'output') {
       if (msg.runId === state.outputRunId) {
         state.output += msg.text;
+        state.lastOutputAt = Date.now();
         const pre = document.getElementById('output');
         if (pre) {
           const atBottom = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 40;
@@ -111,6 +113,7 @@ function syncOutput(run) {
   if (runId !== state.outputRunId) {
     state.outputRunId = runId;
     state.output = '';
+    state.lastOutputAt = Date.now();
     if (pre) pre.textContent = 'Loading…';
     call('run.get', { id: runId }).then((full) => {
       if (state.outputRunId !== runId) return;
@@ -142,6 +145,26 @@ function render() {
   app.replaceChildren(h('div', { class: 'app' }, sidebar(r), h('main', {}, mainView(r))));
   syncOutput(r.view === 'lane' ? displayedRun(r.projectId) : null);
   applyFilters();
+  updateStatusLine();
+}
+
+function updateStatusLine() {
+  const el = document.getElementById('output-status');
+  if (!el) return;
+  const r = parseRoute();
+  const run = r.view === 'lane' ? displayedRun(r.projectId) : null;
+  if (!run) { el.textContent = ''; return; }
+  if (run.status !== 'running') {
+    const took = run.ended_at ? ` · took ${Math.round((run.ended_at - run.started_at) / 1000)}s` : '';
+    el.textContent = `${run.status}${run.error ? `: ${run.error}` : ''}${took}`;
+    return;
+  }
+  const now = Date.now();
+  const age = Math.max(0, Math.round((now - run.started_at) / 1000));
+  const idle = state.outputRunId === run.id && state.lastOutputAt
+    ? ` · last output ${Math.max(0, Math.round((now - state.lastOutputAt) / 1000))}s ago`
+    : '';
+  el.textContent = `started ${age}s ago${idle}`;
 }
 
 function mainView(r) {
@@ -319,8 +342,16 @@ function laneView(projectId) {
           on: { click: () => call('task.remove', { id: task.id }).catch(fail) },
         }, 'Remove') : null,
       ),
-      task.error ? h('span', { class: 'error small' }, task.error) : null,
+      task.error ? h('span', { class: 'error small' },
+        `${task.error} — ${task.status === 'stopped' ? 'Retry to run it again.' : 'Retry, or set another model in Advanced.'}`) : null,
     );
+  });
+
+  const modelInput = h('input', {
+    'aria-label': 'Lane model override',
+    placeholder: snap.model,
+    value: state.draft.model ?? project.model ?? '',
+    on: { input: (event) => { state.draft.model = event.target.value; } },
   });
 
   return h('div', { class: 'stack' },
@@ -339,6 +370,7 @@ function laneView(projectId) {
         project.session_id
           ? h('span', { title: project.session_id }, `session ${project.session_id.slice(0, 14)}…`)
           : h('span', {}, 'no session'),
+        h('span', { title: 'model for this lane' }, project.model ?? snap.model),
       ),
     ),
     h('div', { class: 'row toolbar' },
@@ -365,12 +397,35 @@ function laneView(projectId) {
     h('section', { class: 'output-panel' },
       h('div', { class: 'spread' },
         h('span', { class: 'muted small' }, 'Output'),
-        h('span', { class: 'muted small', id: 'output-live' }, running ? '● live' : ''),
+        h('div', { class: 'row small muted' },
+          h('span', { id: 'output-status' }),
+          h('span', { id: 'output-live' }, running ? '● live' : ''),
+        ),
       ),
       h('pre', { id: 'output', tabindex: 0, 'aria-label': 'Run output' }, 'No runs yet.'),
     ),
-    h('h3', { class: 'summary-title' }, 'Activity'),
-    h('ul', { class: 'events', id: 'lane-events' }),
+    h('details', { class: 'advanced' },
+      h('summary', {}, 'Advanced'),
+      h('div', { class: 'row' },
+        modelInput,
+        h('button', {
+          on: { click: () => call('project.setModel', { id: projectId, model: modelInput.value.trim() || null })
+            .then(() => { state.draft.model = undefined; render(); }).catch(fail) },
+        }, 'Save model'),
+      ),
+      h('div', { class: 'row small muted' },
+        h('span', {}, `effective model: ${project.model ?? snap.model}`),
+        h('button', {
+          on: { click: () => call('project.clearSession', { id: projectId }).catch(fail) },
+        }, 'Clear session'),
+      ),
+      snap.limits
+        ? h('div', { class: 'small muted' },
+          `timeouts: first output ${Math.round(snap.limits.firstOutputMs / 1000)}s · stall ${Math.round(snap.limits.stallMs / 1000)}s · total ${Math.round(snap.limits.totalMs / 1000)}s`)
+        : null,
+      h('h3', { class: 'summary-title' }, 'Raw events'),
+      h('ul', { class: 'events', id: 'lane-events' }),
+    ),
   );
 }
 
@@ -433,6 +488,8 @@ window.addEventListener('hashchange', () => {
   state.notice = '';
   render();
 });
+
+setInterval(updateStatusLine, 1000);
 
 connect();
 call('event.list', { limit: 200 }).then((list) => {
