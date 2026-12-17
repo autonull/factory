@@ -91,11 +91,30 @@ unless a WP names it. Prefer deleting code to adding it.
   load on WS open (not before connect); broadcast snapshots keep `limits`.
   No dependency added.
 - [x] **Dark-mode screenshot set** (`25c810b`): 10 PNGs in
-  `factory2/screenshots/` (`overview-empty`, `overview`, `lane-empty`,
-  `lane-preset`, `lane-running`, `lane-advanced`, `lane-done`, `lane-stopped`,
-  `lane-failed`, `activity`), taken with headless Chromium + dark color
+  `factory2/screenshots/`, taken with headless Chromium + dark color
   scheme + real CLI. Fixed the squeezed task label (`.task > .error` now
   wraps to its own line; `strong` flexes). Listed in README UI section.
+- [x] **Lane view redesign on GoldenLayout** (`48052fa`): output is the
+  focus; header (name, path, status, branch, session, model, counts, sidebar
+  toggle) above a GoldenLayout dock. Output pane = status line + live stats
+  + output + action bar (Stop `Esc`, Continue `C`, Retry `R`; hints
+  `B` sidebar, `Ctrl+Enter` queue from the sidebar). Sidebar = stack tabs
+  Enqueue / Queue / Advanced / Events; collapsible (`B` or header button),
+  collapsed = header + full-size output only. Panes drag/resize/maximise;
+  layout saved per lane in `localStorage`; sidebar state global. Components
+  update in place on snapshots (no teardown); `syncOutput` survives pane
+  recreation.
+  - GoldenLayout 2.6.0 dependency, vendored ESM bundle + base CSS in
+    `apps/dashboard/vendor/` (`npm run vendor`, esbuild devDependency).
+  - Gotchas fixed: `loadLayout` needs `LayoutConfig.fromResolved(saveLayout())`;
+    `updateSizeFromContainer()` + ResizeObserver needed (custom container does
+    not auto-resize); reload on a lane hash kept the lane (wait for first
+    snapshot before redirecting); tab titles overflow → tighter tabs + tab
+    dropdown themed; favicon 404 silenced.
+  - Screenshot set refreshed (13 PNGs incl. `lane-collapsed`, `lane-events`,
+    `lane-queue`); headless Chromium smoke (`/tmp/opencode/smoke-gl.mjs`)
+    passed: register → preset → running → collapse/expand → done → `C`+`Esc`
+    stopped → tabs → reload restores layout → overview/activity → remount.
 
 ### Remaining
 
@@ -214,24 +233,32 @@ is truly needed; thin shell over the same core; never a fork.
 
 ## 5. UI/UX contract
 
-- **Primary flow:** lane → pick plan → pick preset → edit → Queue → live
-  output. No settings wall before this.
-- **Lane header:** name, repo path, branch, running state, session id, model,
-  one **Stop** button while running.
-- **Prompt area:** preset dropdown, plan chips, `{{plan}}` auto-filled,
-  textarea, Queue prompt.
-- **Queue:** kind, status, dispatch, runs, Retry/Remove; active output inline.
-- **Output:** live stream, auto-scroll, monospace, status line.
-- **Progressive disclosure:** advanced (model override, session reset, raw
-  events, timeouts) behind `<details>`.
+- **Lane layout (GoldenLayout dock):** header + output only when the sidebar
+  is collapsed; output fills all remaining space. Sidebar is an optional dock
+  stack of tabs (Enqueue, Queue, Advanced, Events); panes drag/resize/maximise
+  and the layout is saved per lane.
+- **Primary flow:** lane → Enqueue tab (plan chip + preset) → Queue prompt →
+  live output → Stop/Continue/Retry under the output. Collapsed sidebar keeps
+  Continue/Retry/hotkeys usable without opening a panel.
+- **Lane header:** name, repo path, status badge, branch, session id, model,
+  queue/failed counts, sidebar toggle.
+- **Output pane:** status line (started / last output age, final status /
+  error / duration), live stats (running, queued, failed, done, runs),
+  monospace stream, action bar (Stop, Continue, Retry + hotkey hints).
+- **Sidebar tabs:** Enqueue (dispatch, plan chips, plan form, preset, prompt,
+  Queue prompt), Queue (kind, status, dispatch, runs, Retry/Remove, error +
+  next action), Advanced (model override, Clear session, timeouts), Events
+  (raw lane events).
+- **Hotkeys:** `Esc` stop, `C` continue-plan, `R` retry last failed/stopped,
+  `B` toggle sidebar, `Ctrl/Cmd+Enter` queue from the focused sidebar form.
 - **States:** empty, waiting, running, done, failed, stopped; failure shows
   reason + next action.
 - **Visual:** clean light/dark, compact, readable, mobile-safe, keyboard access.
 - **Validation (loose):** after a UI change, click through the toy lane once and
   check a screenshot; Playwright only if cheap.
 
-Existing dashboard covers all except: Stop button, status age, error next
-action, `<details>`, and `stopped` badge.
+Lane view is on GoldenLayout (vendor bundle); overview/activity stay plain
+DOM. No `<details>` remains in the lane view (Advanced is a dock tab).
 
 ---
 
