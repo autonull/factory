@@ -81,9 +81,9 @@ function ensureColumns(db: Database.Database, table: string, columns: Record<str
 export const DISPATCHES = ['continue', 'fresh', 'fork'] as const;
 export type Dispatch = (typeof DISPATCHES)[number];
 
-export type TaskStatus = 'pending' | 'running' | 'done' | 'failed';
+export type TaskStatus = 'pending' | 'running' | 'done' | 'failed' | 'stopped';
 export type TaskKind = 'plan' | 'prompt';
-export type RunStatus = 'running' | 'done' | 'failed';
+export type RunStatus = 'running' | 'done' | 'failed' | 'stopped';
 export type EventLevel = 'info' | 'warn' | 'error';
 
 export interface ProjectRow {

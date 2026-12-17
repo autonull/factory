@@ -11,6 +11,7 @@ export interface FactoryEvents {
   'run:started': { runId: string; taskId: string; projectId: string };
   'run:done': { runId: string; taskId: string; sessionId: string | null; durationMs: number };
   'run:failed': { runId: string; taskId: string; error: string | null; durationMs: number };
+  'run:stopped': { runId: string; taskId: string; durationMs: number };
 }
 
 export const eventBus = new EventEmitter<FactoryEvents>();

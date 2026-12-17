@@ -22,14 +22,14 @@ interface Task {
   path: string | null;
   prompt: string | null;
   dispatch: 'continue' | 'fresh' | 'fork';
-  status: 'pending' | 'running' | 'done' | 'failed';
+  status: 'pending' | 'running' | 'done' | 'failed' | 'stopped';
   error: string | null;
 }
 interface Run {
   id: string;
   task_id: string;
   project_id: string;
-  status: 'running' | 'done' | 'failed';
+  status: 'running' | 'done' | 'failed' | 'stopped';
   session_id: string | null;
   pid: number | null;
   error: string | null;
@@ -327,6 +327,30 @@ describe('factory2', () => {
     const rb = (await client.call<Run[]>('run.list', { taskId: b.id }))[0]!;
     expect(ra.ended_at!).toBeLessThanOrEqual(rb.started_at);
   });
+
+  it('stops the active run and kills its process', async () => {
+    const task = await client.call<Task>('task.add', { projectId, path: 'TODO-sleep.md' });
+    const snapshot = await client.waitFor((s) => {
+      const row = s.tasks.find((t) => t.id === task.id);
+      return row?.status === 'running' && (s.runs.find((r) => r.task_id === task.id)?.pid ?? 0) > 0;
+    });
+    const pid = snapshot.runs.find((r) => r.task_id === task.id)!.pid!;
+    expect(await client.call<boolean>('task.stop')).toBe(true);
+    await client.waitFor((s) => s.tasks.find((t) => t.id === task.id)?.status === 'stopped');
+    const runs = await client.call<Run[]>('run.list', { taskId: task.id });
+    expect(runs[0]!.status).toBe('stopped');
+    let alive = true;
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      try {
+        process.kill(pid, 0);
+        await sleep(50);
+      } catch {
+        alive = false;
+        break;
+      }
+    }
+    expect(alive).toBe(false);
+  }, 20_000);
 
   it('kills the child process on shutdown', async () => {
     const task = await client.call<Task>('task.add', { projectId, path: 'TODO-sleep.md' });

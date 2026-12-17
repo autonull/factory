@@ -312,7 +312,7 @@ function laneView(projectId) {
         h('span', { class: 'muted small' }, `${taskRuns.length} run${taskRuns.length === 1 ? '' : 's'}`),
         h('span', { class: 'small muted' }, 'session'),
         select,
-        task.status === 'failed' ? h('button', {
+        task.status === 'failed' || task.status === 'stopped' ? h('button', {
           on: { click: () => call('task.retry', { id: task.id }).catch(fail) },
         }, 'Retry') : null,
         task.status !== 'running' ? h('button', {
@@ -331,6 +331,10 @@ function laneView(projectId) {
       ),
       h('div', { class: 'row small muted' },
         running ? h('span', { class: 'badge running' }, 'running') : null,
+        running ? h('button', {
+          class: 'stop',
+          on: { click: () => call('task.stop').catch(fail) },
+        }, 'Stop') : null,
         info?.branch ? h('span', { title: 'git branch' }, `⎇ ${info.branch}`) : null,
         project.session_id
           ? h('span', { title: project.session_id }, `session ${project.session_id.slice(0, 14)}…`)

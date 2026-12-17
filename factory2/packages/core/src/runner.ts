@@ -40,6 +40,7 @@ export function createRunner(deps: RunnerDependencies) {
   let runningChild: AdapterChild | null = null;
   let runningTaskId: string | null = null;
   let runningRunId: string | null = null;
+  let stoppingRunId: string | null = null;
 
   function getOutput(runId: string): string {
     if (outputs.has(runId)) return outputs.get(runId)!;
@@ -93,30 +94,58 @@ export function createRunner(deps: RunnerDependencies) {
     // Await the child so the queue (concurrency 1) serializes tasks.
     try {
       const result = await child.promise;
-      const failed = result.timedOut || result.exitCode !== 0;
+      const stopped = stoppingRunId === runId;
+      const failed = !stopped && (result.timedOut || result.exitCode !== 0);
       const endedAt = Date.now();
-      deps.db.prepare(`UPDATE runs SET status = ?, session_id = ?, error = ?, output = ?, ended_at = ? WHERE id = ?`)
-        .run(failed ? 'failed' : 'done', result.sessionId, result.error, getOutput(runId), endedAt, runId);
-      deps.db.prepare('UPDATE tasks SET status = ?, error = ?, updated_at = ? WHERE id = ?')
-        .run(failed ? 'failed' : 'done', result.error, endedAt, task.id);
+      if (!stopped) {
+        deps.db.prepare(`UPDATE runs SET status = ?, session_id = ?, error = ?, output = ?, ended_at = ? WHERE id = ?`)
+          .run(failed ? 'failed' : 'done', result.sessionId, result.error, getOutput(runId), endedAt, runId);
+        deps.db.prepare('UPDATE tasks SET status = ?, error = ?, updated_at = ? WHERE id = ?')
+          .run(failed ? 'failed' : 'done', result.error, endedAt, task.id);
+        recordEvent(deps.db, failed ? 'run.failed' : 'run.done', {
+          projectId: task.project_id,
+          taskId: task.id,
+          runId,
+          level: failed ? 'error' : 'info',
+          payload: { error: result.error, sessionId: result.sessionId, durationMs: endedAt - startedAt },
+        }, deps.config.eventRetention);
+        emit(failed ? 'run:failed' : 'run:done', { runId, taskId: task.id, sessionId: result.sessionId, error: result.error, durationMs: endedAt - startedAt });
+      }
       if (result.sessionId && result.sessionId !== project.session_id) {
         deps.db.prepare('UPDATE projects SET session_id = ? WHERE id = ?').run(result.sessionId, project.id);
       }
-      recordEvent(deps.db, failed ? 'run.failed' : 'run.done', {
-        projectId: task.project_id,
-        taskId: task.id,
-        runId,
-        level: failed ? 'error' : 'info',
-        payload: { error: result.error, sessionId: result.sessionId, durationMs: endedAt - startedAt },
-      }, deps.config.eventRetention);
-      emit(failed ? 'run:failed' : 'run:done', { runId, taskId: task.id, sessionId: result.sessionId, error: result.error, durationMs: endedAt - startedAt });
     } finally {
       runningChild = null;
       runningTaskId = null;
       runningRunId = null;
+      stoppingRunId = null;
       outputs.delete(runId);
       emit('snapshot', snapshot(deps.db, deps.config.model));
     }
+  }
+
+  function stopActive(): boolean {
+    if (!runningChild || !runningTaskId || !runningRunId) return false;
+    const runId = runningRunId;
+    const taskId = runningTaskId;
+    const row = deps.db.prepare('SELECT project_id, started_at FROM runs WHERE id = ?').get(runId) as unknown as
+      { project_id: string; started_at: number } | undefined;
+    stoppingRunId = runId;
+    runningChild.kill('SIGTERM');
+    const endedAt = Date.now();
+    const durationMs = endedAt - (row?.started_at ?? endedAt);
+    deps.db.prepare("UPDATE runs SET status = 'stopped', output = ?, ended_at = ? WHERE id = ?")
+      .run(getOutput(runId), endedAt, runId);
+    deps.db.prepare("UPDATE tasks SET status = 'stopped', updated_at = ? WHERE id = ?").run(endedAt, taskId);
+    recordEvent(deps.db, 'run.stopped', {
+      projectId: row?.project_id ?? null,
+      taskId,
+      runId,
+      payload: { durationMs },
+    }, deps.config.eventRetention);
+    emit('run:stopped', { runId, taskId, durationMs });
+    emit('snapshot', snapshot(deps.db, deps.config.model));
+    return true;
   }
 
   function enqueue(task: TaskRow & { repo_path: string }) {
@@ -158,6 +187,7 @@ export function createRunner(deps: RunnerDependencies) {
     enqueue,
     healOnStartup,
     shutdown,
+    stopActive,
     getOutput,
     queue,
   };
@@ -198,7 +228,7 @@ export function addTask(
 
 export function retryTask(deps: RunnerDependencies, taskId: string): boolean {
   const task = deps.db.prepare('SELECT * FROM tasks WHERE id = ?').get(taskId) as unknown as TaskRow | undefined;
-  if (!task || task.status !== 'failed') throw new Error('only a failed task can be retried');
+  if (!task || (task.status !== 'failed' && task.status !== 'stopped')) throw new Error('only a failed or stopped task can be retried');
   deps.db.prepare("UPDATE tasks SET status = 'pending', error = NULL, updated_at = ? WHERE id = ?")
     .run(Date.now(), task.id);
   recordEvent(deps.db, 'task.retried', { projectId: task.project_id, taskId: task.id }, deps.config.eventRetention);

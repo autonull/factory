@@ -4,7 +4,7 @@ import {
   type Dispatch, type EventLevel, type ProjectRow, type TaskRow,
 } from './db.js';
 import { emit } from '../../../packages/core/src/events.js';
-import { enqueue, getRunWithOutput, listRunsForTask, runnerDeps } from './runner.js';
+import { enqueue, getRunWithOutput, listRunsForTask, runnerDeps, stopActive } from './runner.js';
 import { PROMPT_PRESETS } from '../../../packages/core/src/presets.js';
 import { todoFilesOf, branchOf, validateRepoPath } from '../../../packages/core/src/git.js';
 import { addTask, retryTask, setDispatch, removeTask, getPromptPreview } from '../../../packages/core/src/runner.js';
@@ -114,6 +114,9 @@ export function handle(method: string, params: Record<string, unknown>): unknown
 
     case 'task.remove':
       return removeTask(runnerDeps, String(params.id ?? ''));
+
+    case 'task.stop':
+      return stopActive();
 
     case 'task.prompt':
       return getPromptPreview(runnerDeps, String(params.id ?? ''));

@@ -21,6 +21,7 @@ on('output', (data) => emit({ type: 'output', runId: data.runId, text: data.text
 export const enqueue = runner.enqueue;
 export const healOnStartup = runner.healOnStartup;
 export const shutdown = runner.shutdown;
+export const stopActive = runner.stopActive;
 export const runOutput = runner.getOutput;
 export const queue = runner.queue;
 
