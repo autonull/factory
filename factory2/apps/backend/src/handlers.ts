@@ -77,6 +77,15 @@ export function handle(method: string, params: Record<string, unknown>): unknown
       return true;
     }
 
+    case 'project.setModel': {
+      const project = loadProject(String(params.id ?? ''));
+      const model = optString(params.model) ?? null;
+      db.prepare('UPDATE projects SET model = ? WHERE id = ?').run(model, project.id);
+      record('project.model', { projectId: project.id, payload: { model } });
+      broadcast();
+      return loadProject(project.id);
+    }
+
     case 'project.info': {
       const project = loadProject(String(params.id ?? ''));
       return { todoFiles: todoFilesOf(project.repo_path), branch: branchOf(project.repo_path) };

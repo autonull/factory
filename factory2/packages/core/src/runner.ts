@@ -41,6 +41,7 @@ export function createRunner(deps: RunnerDependencies) {
   let runningTaskId: string | null = null;
   let runningRunId: string | null = null;
   let stoppingRunId: string | null = null;
+  const cooldown = new Map<string, number>();
 
   function getOutput(runId: string): string {
     if (outputs.has(runId)) return outputs.get(runId)!;
@@ -79,21 +80,48 @@ export function createRunner(deps: RunnerDependencies) {
     emit('snapshot', snapshot(deps.db, deps.config.model));
 
     const prompt = deps.getPromptForTask(task, project);
+    const models = [...new Set([project.model, deps.config.model, ...deps.config.fallbackModels]
+      .filter((m): m is string => Boolean(m)))];
+    const candidates = models.filter((m) => (cooldown.get(m) ?? 0) <= Date.now());
+    if (candidates.length === 0) candidates.push(...models);
+    let sessionId = project.session_id;
+    let usedModel = candidates[0]!;
+    let result: Awaited<AdapterChild['promise']> | null = null;
 
-    const child = runOpencode(deps.config, task.repo_path, prompt, project.session_id, task.dispatch, {
-      onOutput: (text) => appendOutput(runId, text),
-      onActivity: () => {},
-      onSessionId: () => {},
-      onSpawn: (pid) => {
-        deps.db.prepare('UPDATE runs SET pid = ? WHERE id = ?').run(pid, runId);
-        emit('snapshot', snapshot(deps.db, deps.config.model));
-      },
-    });
-    runningChild = child;
-
-    // Await the child so the queue (concurrency 1) serializes tasks.
+    // Await each child so the queue (concurrency 1) serializes tasks.
     try {
-      const result = await child.promise;
+      for (let i = 0; i < candidates.length; i += 1) {
+        const model = candidates[i]!;
+        usedModel = model;
+        const child = runOpencode(deps.config, model, task.repo_path, prompt, sessionId, task.dispatch, {
+          onOutput: (text) => appendOutput(runId, text),
+          onActivity: () => {},
+          onSessionId: () => {},
+          onSpawn: (pid) => {
+            deps.db.prepare('UPDATE runs SET pid = ? WHERE id = ?').run(pid, runId);
+            emit('snapshot', snapshot(deps.db, deps.config.model));
+          },
+        });
+        runningChild = child;
+        const attempt = await child.promise;
+        result = attempt;
+        if (stoppingRunId === runId) break;
+        if (!attempt.timedOut && attempt.exitCode === 0) break;
+        cooldown.set(model, Date.now() + deps.config.cooldownMs);
+        if (attempt.sessionId) sessionId = attempt.sessionId;
+        const next = candidates[i + 1];
+        if (next) {
+          const entry = recordEvent(deps.db, 'run.fallback', {
+            projectId: task.project_id,
+            taskId: task.id,
+            runId,
+            level: 'warn',
+            payload: { from: model, to: next, error: attempt.error },
+          }, deps.config.eventRetention);
+          emit('event', entry);
+        }
+      }
+      if (!result) throw new Error('no model attempted');
       const stopped = stoppingRunId === runId;
       const failed = !stopped && (result.timedOut || result.exitCode !== 0);
       const endedAt = Date.now();
@@ -107,7 +135,7 @@ export function createRunner(deps: RunnerDependencies) {
           taskId: task.id,
           runId,
           level: failed ? 'error' : 'info',
-          payload: { error: result.error, sessionId: result.sessionId, durationMs: endedAt - startedAt },
+          payload: { error: result.error, sessionId: result.sessionId, model: usedModel, durationMs: endedAt - startedAt },
         }, deps.config.eventRetention);
         emit(failed ? 'run:failed' : 'run:done', { runId, taskId: task.id, sessionId: result.sessionId, error: result.error, durationMs: endedAt - startedAt });
       }
@@ -177,6 +205,7 @@ export function createRunner(deps: RunnerDependencies) {
     queue.clear();
     if (runningChild) {
       log.info('[shutdown] killing pid=%d', runningChild.pid);
+      if (runningRunId) stoppingRunId = runningRunId;
       runningChild.kill('SIGTERM');
       await runningChild.promise;
     }

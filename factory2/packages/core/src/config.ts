@@ -3,6 +3,8 @@ import { z } from 'zod';
 export const FactoryConfigSchema = z.object({
   port: z.number().int().positive().default(8092),
   model: z.string().min(1).default('nvidia/nvidia/nemotron-3-ultra-550b-a55b'),
+  fallbackModels: z.array(z.string().min(1)).default([]),
+  cooldownMs: z.number().int().positive().default(120_000),
   opencodeBin: z.string().min(1).default('opencode'),
   timeoutMs: z.number().int().positive().default(1_800_000),
   firstOutputTimeoutMs: z.number().int().positive().default(120_000),
@@ -17,6 +19,8 @@ export type FactoryConfig = z.infer<typeof FactoryConfigSchema>;
 export const defaultConfig: FactoryConfig = FactoryConfigSchema.parse({
   port: Number(process.env.PORT ?? 8092),
   model: process.env.FACTORY_MODEL ?? 'nvidia/nvidia/nemotron-3-ultra-550b-a55b',
+  fallbackModels: (process.env.FACTORY_FALLBACK_MODELS ?? '').split(',').map((m) => m.trim()).filter(Boolean),
+  cooldownMs: Number(process.env.FACTORY_COOLDOWN_MS ?? 120_000),
   opencodeBin: process.env.OPENCODE_BIN ?? 'opencode',
   timeoutMs: Number(process.env.FACTORY_TIMEOUT_MS ?? 1_800_000),
   firstOutputTimeoutMs: Number(process.env.FACTORY_FIRST_OUTPUT_TIMEOUT_MS ?? 120_000),

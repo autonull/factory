@@ -35,13 +35,14 @@ export interface AdapterCallbacks {
 
 export function runOpencode(
   config: FactoryConfig,
+  model: string,
   repoPath: string,
   prompt: string,
   sessionId: string | null,
   dispatch: 'continue' | 'fresh' | 'fork',
   callbacks: AdapterCallbacks,
 ): AdapterChild {
-  const args = ['run', '--format', 'json', '--model', config.model];
+  const args = ['run', '--format', 'json', '--model', model];
   const continueSession = dispatch !== 'fresh' && sessionId;
   if (continueSession && sessionId) {
     args.push('-s', sessionId);

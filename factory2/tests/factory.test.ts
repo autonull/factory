@@ -62,13 +62,19 @@ const sessionIndex = args.indexOf('-s');
 const session = sessionIndex >= 0 ? args[sessionIndex + 1] : undefined;
 const fork = args.includes('--fork');
 const sessionID = session ? (fork ? session + '-fork' : session) : 'ses_new_1';
+const modelArg = args[args.indexOf('--model') + 1] ?? '';
+
+if (prompt.includes('failprimary') && modelArg.includes('primary')) {
+  console.log(JSON.stringify({ type: 'error', sessionID, error: { message: 'primary model unavailable' } }));
+  process.exit(1);
+}
 
 if (prompt.includes('failalways')) {
   console.log(JSON.stringify({ type: 'error', sessionID, error: { message: 'simulated failure' } }));
   process.exit(1);
 }
 if (prompt.includes('failonce')) {
-  const marker = process.env.FAKE_DIR + '/failed-once';
+  const marker = process.env.FAKE_DIR + '/failed-once-' + modelArg.replace(/[^a-z0-9]/gi, '_');
   if (!existsSync(marker)) {
     writeFileSync(marker, '1');
     console.log(JSON.stringify({ type: 'error', sessionID, error: { message: 'simulated failure' } }));
@@ -204,6 +210,8 @@ describe('factory2', () => {
         FAKE_DIR: dir,
         FAKE_LOG: logFile,
         FACTORY_MODEL: 'fake/model',
+        FACTORY_FALLBACK_MODELS: 'fake/spare',
+        FACTORY_COOLDOWN_MS: '10',
         FACTORY_FIRST_OUTPUT_TIMEOUT_MS: '1500',
         FACTORY_STALL_TIMEOUT_MS: '1500',
       },
@@ -248,6 +256,7 @@ describe('factory2', () => {
   it('retries a failed task in the same OpenCode session', async () => {
     const task = await client.call<Task>('task.add', { projectId, path: 'TODO-failonce.md' });
     await client.waitFor((s) => s.tasks.find((t) => t.id === task.id)?.status === 'failed');
+    await sleep(20);
     await client.call('task.retry', { id: task.id });
     const snapshot = await client.waitFor((s) =>
       s.tasks.find((t) => t.id === task.id)?.status === 'done');
@@ -334,6 +343,26 @@ describe('factory2', () => {
     const rb = (await client.call<Run[]>('run.list', { taskId: b.id }))[0]!;
     expect(ra.ended_at!).toBeLessThanOrEqual(rb.started_at);
   });
+
+  it('uses the per-project model and falls back when it fails', async () => {
+    await client.call('project.setModel', { id: projectId, model: 'fake/primary' });
+    const first = await client.call<Task>('task.addPrompt', { projectId, prompt: 'use the project model' });
+    await client.waitFor((s) => s.tasks.find((t) => t.id === first.id)?.status === 'done');
+    const firstArgs = argsLog(logFile).at(-1)!;
+    expect(firstArgs[firstArgs.indexOf('--model') + 1]).toBe('fake/primary');
+
+    const task = await client.call<Task>('task.addPrompt', { projectId, prompt: 'failprimary please' });
+    await client.waitFor((s) => s.tasks.find((t) => t.id === task.id)?.status === 'done');
+    const runs = await client.call<Run[]>('run.list', { taskId: task.id });
+    const run = await client.call<Run & { output: string }>('run.get', { id: runs[0]!.id });
+    expect(run.output).toContain('world');
+    const fallbackArgs = argsLog(logFile).at(-1)!;
+    expect(fallbackArgs[fallbackArgs.indexOf('--model') + 1]).toBe('fake/model');
+    const events = await client.call<EventRow[]>('event.list', { limit: 500 });
+    const fallback = events.find((entry) => entry.type === 'run.fallback')!;
+    expect(JSON.stringify(fallback.payload)).toContain('fake/primary');
+    await client.call('project.setModel', { id: projectId, model: null });
+  }, 20_000);
 
   it('explains first-output and stall timeouts', async () => {
     const silent = await client.call<Task>('task.addPrompt', { projectId, prompt: 'be silent' });
