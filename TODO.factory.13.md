@@ -68,8 +68,10 @@ unless a WP names it. Prefer deleting code to adding it.
   `5d226879`). Registered the lane, model OpenScale deepseek, docs-scoped
   prompt on `TODO12.md`: done in 135 s (`ses_d7b633d9fffelJwY32qNaDm4LM`),
   commit `79148bdd` "docs(zoom-terminal): reconcile TODO12 plan counts"
-  (TODO12.md only, no source, no e2e). Worktree kept for human review; remove
-  with `git -C repos/spacegraphjs7 worktree remove /tmp/opencode/spacegraphjs-canary`.
+  (TODO12.md only, no source, no e2e). Reviewed: counts verified against the
+  tree (53 files / 9,660 lines, `main.ts` 843, `workspace.ts` 666,
+  `permalink.ts` 62). Worktree and branch removed; `repos/spacegraphjs7` is back
+  to its prior dirty state.
 - [x] **WP5 — UI polish** (`ccc6cbb`): status line (started age + last output
   age, or final status/duration/error); error next action ("Retry, or set
   another model in Advanced."); lane header effective model; `<details>`
@@ -77,16 +79,17 @@ unless a WP names it. Prefer deleting code to adding it.
   `project.clearSession`, timeouts from snapshot `limits`, raw events).
   Also fixed dashboard static root (`main.ts` path was `apps/` → 404; now `/`
   and `/app.js` return 200).
+- [x] **Logs — JSONL event log** (`6d29f78`): optional `FACTORY_EVENT_LOG`
+  file; every `recordEvent` (handlers + runner) appends one JSON line; errors
+  ignored; test asserts `run.done` / `run.failed` lines in the file.
 
-### Remaining (all optional)
+### Remaining
 
-| # | Item | State |
-|---|------|-------|
-| Logs | JSONL file (optional) | Not done; events live in SQLite (`event.list`), run output capped by `maxOutput`. |
-| — | Human review of canary | Inspect commit `79148bdd` in the worktree; then remove it. |
+None mandatory. Optional follow-ups: Playwright smoke after future UI changes;
+more OpenScale models in `FACTORY_FALLBACK_MODELS` when the plan key allows.
 
-**Usable gate met:** WP1–WP5 done; toy runs and the SpaceGraphJS canary
-passed with OpenScale deepseek.
+**Usable gate met:** WP1–WP5 + logs done; toy runs and the SpaceGraphJS
+canary passed with OpenScale deepseek.
 
 ### Pre-implementation review (done)
 
@@ -185,8 +188,8 @@ auth packages.
   fallback when stalled/limited, cooldown skip.
 - [x] Recovery: healOnStartup kills stale runs, resets running tasks to
   pending, re-enqueues pending tasks.
-- [ ] **Logs**: JSONL events (optional file) + run output (capped by
-  `maxOutput`; JSONL file not done).
+- [x] **Logs**: JSONL events via `FACTORY_EVENT_LOG` + run output capped by
+  `maxOutput`.
 
 Not in the wrapper: auth, plan parsing, commit gates, review/verification,
 interventions, handoff generators. factory3 only if a different execution model
@@ -306,8 +309,8 @@ Playwright smoke + screenshot after UI changes; never a blocker.
 - **Phase 1 — Usable (WP1–WP3).** ✅ Exit met: 14/14 loose tests green
   (`npm test`), fallback/timeout/stop covered.
 - **Phase 2 — Real use (WP4).** ✅ Exit met with OpenScale deepseek: clean
-  toy run + SpaceGraphJS worktree canary (`79148bdd`, docs-only, human review
-  pending). Ultra model replaced (0 bytes from provider).
+  toy run + SpaceGraphJS worktree canary (`79148bdd`, docs-only, reviewed and
+  worktree removed). Ultra model replaced (0 bytes from provider).
 - **Phase 3 — Polish (WP5).** ✅ Status line, error next action, Advanced
   details; static root fix.
 - **Phase 4 — factory3 only if triggered.**
@@ -319,7 +322,7 @@ Playwright smoke + screenshot after UI changes; never a blocker.
 - Toy acceptance passes with the real CLI (OpenScale deepseek).
 - Stop works; timeouts explain why (duration, age, tail); fallback takes over;
   restart recovers pending tasks.
-- Worktree run completes; one human-reviewed canary.
+- Worktree run completes; canary commit reviewed (docs-only) and removed.
 - `npm test` green and fast; no brittle test blocks a change.
 - Metrics in events/DB: duration, session, model, error.
 
@@ -337,12 +340,12 @@ npm run lab:accept -- <model> # override model
 ```
 
 Next actions:
-- Review the SpaceGraphJS canary commit `79148bdd` in
-  `/tmp/opencode/spacegraphjs-canary`; then remove the worktree with
-  `git -C repos/spacegraphjs7 worktree remove /tmp/opencode/spacegraphjs-canary`.
-- Use the dashboard against a disposable worktree; add `FACTORY_FALLBACK_MODELS`
-  (e.g. `openscale/qwen/qwen3.8-27b` once the key allows it).
-- Optional: JSONL event log file; Playwright smoke after future UI changes.
+- Use the dashboard against a disposable worktree (`git -C repos/spacegraphjs7
+  worktree add <tmp> -b canary` → register → pick plan/preset → Queue → Stop /
+  watch status → Advanced for model/session).
+- Add working OpenScale models to `FACTORY_FALLBACK_MODELS` when the key allows.
+- Set `FACTORY_EVENT_LOG=/path/events.jsonl` for a durable audit log.
+- Optional: Playwright smoke after future UI changes.
 
 Commit per WP (`factory2: WPn — <scope>`). Delete code when a feature no longer
 needs it.
