@@ -127,6 +127,7 @@ npm run factory          # PORT=8092
 
 Env: `PORT` (8092), `FACTORY_MODEL` (`openscale/deepseek/deepseek-v4.1-flash`),
 `FACTORY_FALLBACK_MODELS` (comma-separated), `FACTORY_COOLDOWN_MS` (120000),
+`FACTORY_EVENT_LOG` (optional JSONL file for all events),
 `OPENCODE_BIN` (`opencode`), `DB_PATH` (`data/factory2.db`),
 `FACTORY_TIMEOUT_MS` (1800000), `FACTORY_FIRST_OUTPUT_TIMEOUT_MS` (120000),
 `FACTORY_STALL_TIMEOUT_MS` (300000).

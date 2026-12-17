@@ -209,6 +209,7 @@ describe('factory2', () => {
         OPENCODE_BIN: fake,
         FAKE_DIR: dir,
         FAKE_LOG: logFile,
+        FACTORY_EVENT_LOG: join(dir, 'events.jsonl'),
         FACTORY_MODEL: 'fake/model',
         FACTORY_FALLBACK_MODELS: 'fake/spare',
         FACTORY_COOLDOWN_MS: '10',
@@ -333,6 +334,10 @@ describe('factory2', () => {
     const failed = events.find((entry) => entry.type === 'run.failed')!;
     expect(failed.level).toBe('error');
     expect(JSON.stringify(failed.payload)).toContain('simulated failure');
+    const logged = readFileSync(join(dir, 'events.jsonl'), 'utf8').trim().split('\n')
+      .map((line) => JSON.parse(line) as { type: string });
+    expect(logged.some((entry) => entry.type === 'run.done')).toBe(true);
+    expect(logged.some((entry) => entry.type === 'run.failed')).toBe(true);
   });
 
   it('runs queued tasks one at a time', async () => {

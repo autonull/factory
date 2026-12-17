@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { appendFileSync, mkdirSync } from 'node:fs';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
@@ -169,7 +169,7 @@ export function recordEvent(
   db.prepare(
     'DELETE FROM events WHERE id <= (SELECT id FROM events ORDER BY id DESC LIMIT 1 OFFSET ?)',
   ).run(retention);
-  return {
+  const entry: EventRow = {
     id: Number(info.lastInsertRowid),
     project_id: fields.projectId ?? null,
     task_id: fields.taskId ?? null,
@@ -179,6 +179,11 @@ export function recordEvent(
     payload,
     ts,
   };
+  const eventLog = process.env.FACTORY_EVENT_LOG;
+  if (eventLog) {
+    try { appendFileSync(eventLog, `${JSON.stringify(entry)}\n`); } catch { /* optional log */ }
+  }
+  return entry;
 }
 
 export function listEvents(
