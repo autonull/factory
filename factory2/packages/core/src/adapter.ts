@@ -51,6 +51,16 @@ export interface AdapterCallbacks {
   onSpawn: (pid: number) => void;
 }
 
+function errorFromStdout(text: string): string | null {
+  for (const line of text.split('\n')) {
+    try {
+      const parsed = JSON.parse(line);
+      if (parsed.type === 'error' && parsed.error?.message) return parsed.error.message;
+    } catch {}
+  }
+  return null;
+}
+
 export function runOpencode(
   config: FactoryConfig,
   model: string,
@@ -61,8 +71,7 @@ export function runOpencode(
   callbacks: AdapterCallbacks,
 ): AdapterChild {
   const args = ['run', '--format', 'json', '--model', model];
-  const continueSession = dispatch !== 'fresh' && sessionId;
-  if (continueSession && sessionId) {
+  if (dispatch !== 'fresh' && sessionId) {
     args.push('-s', sessionId);
     if (dispatch === 'fork') args.push('--fork');
   }
@@ -202,17 +211,7 @@ export function runOpencode(
       result = { exitCode: exitCode ?? null, timedOut, signal: signal ?? null };
     } catch (error: unknown) {
       const err = error as { exitCode?: number; timedOut?: boolean; signal?: string; message?: string; stdout?: string; stderr?: string };
-      capturedError = err.message ?? String(error);
-      const output = (err.stdout ?? '') + (err.stderr ?? '');
-      for (const line of output.split('\n')) {
-        try {
-          const parsed = JSON.parse(line);
-          if (parsed.type === 'error' && parsed.error?.message) {
-            capturedError = parsed.error.message;
-            break;
-          }
-        } catch {}
-      }
+      capturedError = errorFromStdout((err.stdout ?? '') + (err.stderr ?? '')) ?? err.message ?? String(error);
       log.error('[runOpencode] execa threw: %s', capturedError);
       result = { exitCode: err.exitCode ?? 1, timedOut: err.timedOut ?? false, signal: err.signal ?? null };
     }

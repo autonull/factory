@@ -1,7 +1,7 @@
 import { config } from './config.js';
 import {
   DISPATCHES, db, recordEvent, listEvents, newId, snapshot, requireProject, requireTask,
-  type Dispatch, type EventFields,
+  type Dispatch, type EventFields, type TaskRow,
 } from './db.js';
 import { emit } from '../../../packages/core/src/events.js';
 import { enqueue, getRunWithOutput, listRunsForTask, runnerDeps, stopActive } from './runner.js';
@@ -17,9 +17,14 @@ function record(type: string, fields: EventFields = {}) {
   return entry;
 }
 
+const text = (value: unknown) => String(value ?? '');
+
 function optString(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 }
+
+const enqueueTask = (task: TaskRow) =>
+  enqueue({ ...task, repo_path: requireProject(db, task.project_id).repo_path });
 
 function dispatchParam(value: unknown): Dispatch {
   if (value === undefined || value === null || value === '') return 'continue';
@@ -38,7 +43,7 @@ export function handle(method: string, params: Record<string, unknown>): unknown
       return PROMPT_PRESETS;
 
     case 'project.add': {
-      const repoPath = validateRepoPath(String(params.repoPath ?? ''));
+      const repoPath = validateRepoPath(text(params.repoPath));
       if (db.prepare('SELECT id FROM projects WHERE repo_path = ?').get(repoPath)) {
         throw new Error(`already registered: ${repoPath}`);
       }
@@ -52,7 +57,7 @@ export function handle(method: string, params: Record<string, unknown>): unknown
     }
 
     case 'project.remove': {
-      const project = requireProject(db, String(params.id ?? ''));
+      const project = requireProject(db, text(params.id));
       db.prepare('DELETE FROM projects WHERE id = ?').run(project.id);
       record('project.removed', { projectId: project.id, payload: { name: project.name } });
       broadcast();
@@ -60,7 +65,7 @@ export function handle(method: string, params: Record<string, unknown>): unknown
     }
 
     case 'project.setModel': {
-      const project = requireProject(db, String(params.id ?? ''));
+      const project = requireProject(db, text(params.id));
       const model = optString(params.model) ?? null;
       db.prepare('UPDATE projects SET model = ? WHERE id = ?').run(model, project.id);
       record('project.model', { projectId: project.id, payload: { model } });
@@ -69,7 +74,7 @@ export function handle(method: string, params: Record<string, unknown>): unknown
     }
 
     case 'project.clearSession': {
-      const project = requireProject(db, String(params.id ?? ''));
+      const project = requireProject(db, text(params.id));
       db.prepare('UPDATE projects SET session_id = NULL WHERE id = ?').run(project.id);
       record('project.sessionCleared', { projectId: project.id });
       broadcast();
@@ -77,62 +82,61 @@ export function handle(method: string, params: Record<string, unknown>): unknown
     }
 
     case 'project.info': {
-      const project = requireProject(db, String(params.id ?? ''));
+      const project = requireProject(db, text(params.id));
       return { todoFiles: todoFilesOf(project.repo_path), branch: branchOf(project.repo_path) };
     }
 
     case 'task.add': {
-      const path = String(params.path ?? '').trim();
+      const path = text(params.path).trim();
       if (!path) throw new Error('path required');
-      const projectId = String(params.projectId ?? '');
+      const projectId = text(params.projectId);
       const task = addTask(runnerDeps, projectId, { kind: 'plan', path, dispatch: dispatchParam(params.dispatch) });
-      enqueue({ ...task, repo_path: requireProject(db, projectId).repo_path });
+      enqueueTask(task);
       return task;
     }
 
     case 'task.addPrompt': {
-      const prompt = String(params.prompt ?? '').trim();
+      const prompt = text(params.prompt).trim();
       if (!prompt) throw new Error('prompt required');
-      const projectId = String(params.projectId ?? '');
+      const projectId = text(params.projectId);
       const task = addTask(runnerDeps, projectId, {
         kind: 'prompt',
         prompt,
         planPath: optString(params.planPath) ?? null,
         dispatch: dispatchParam(params.dispatch),
       });
-      enqueue({ ...task, repo_path: requireProject(db, projectId).repo_path });
+      enqueueTask(task);
       return task;
     }
 
     case 'task.retry': {
-      const taskId = String(params.id ?? '');
+      const taskId = text(params.id);
       retryTask(runnerDeps, taskId);
-      const task = requireTask(db, taskId);
-      enqueue({ ...task, repo_path: requireProject(db, task.project_id).repo_path });
+      enqueueTask(requireTask(db, taskId));
       return true;
     }
 
     case 'task.setDispatch':
-      setDispatch(runnerDeps, String(params.id ?? ''), dispatchParam(params.dispatch));
+      setDispatch(runnerDeps, text(params.id), dispatchParam(params.dispatch));
       return true;
 
     case 'task.remove':
-      return removeTask(runnerDeps, String(params.id ?? ''));
+      return removeTask(runnerDeps, text(params.id));
 
     case 'task.stop':
       return stopActive();
 
     case 'task.prompt':
-      return getPromptPreview(runnerDeps, String(params.id ?? ''));
+      return getPromptPreview(runnerDeps, text(params.id));
 
     case 'run.get': {
-      const run = getRunWithOutput(String(params.id ?? ''));
+      const run = getRunWithOutput(text(params.id));
       if (!run) throw new Error('run not found');
       return run;
     }
 
     case 'run.list':
-      return listRunsForTask(String(params.taskId ?? ''));
+      return listRunsForTask(text(params.taskId));
 
     case 'event.list':
       return listEvents({

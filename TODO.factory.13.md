@@ -152,6 +152,12 @@ unless a WP names it. Prefer deleting code to adding it.
   map; trimmed adapter callbacks/fields; removed unused exports and dead CSS.
   `pnpm typecheck` clean; `pnpm test` 17/17 (~9 s); Chromium smoke OK;
   `pnpm run lab:accept` OK (44 s + 17 s, same session).
+- [x] **Cleanup pass 2**: dashboard helpers (`dispatchOptions`, `taskLabel`,
+  `applyPreset`, `registerLaneForm`, shared `tasksOf`/`runsOf`, event list
+  render); the lane Events tab now filters to that lane; `git.ts`
+  helper; handler param/queue helpers; adapter error parse; removed unused
+  backend config exports. `pnpm typecheck` clean; `pnpm test` 17/17 (~10 s);
+  Chromium smoke OK.
 - [x] **LAN bind** (`45a20f8`): `FACTORY_HOST` config (default `0.0.0.0`;
   `127.0.0.1` for local only); startup prints localhost + all LAN IPv4 URLs
   and the bind address. Verified: `0.0.0.0:PORT` listening, `/` and

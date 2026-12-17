@@ -103,6 +103,13 @@ export function createRunner(deps: RunnerDependencies) {
     continuationTimers.add(timer);
   }
 
+  function modelCandidates(projectModel: string | null): string[] {
+    const models = [...new Set([projectModel, deps.config.model, ...deps.config.fallbackModels]
+      .filter((model): model is string => Boolean(model)))];
+    const ready = models.filter((model) => (cooldown.get(model) ?? 0) <= Date.now());
+    return ready.length ? ready : models;
+  }
+
   function getOutput(runId: string): string {
     if (outputs.has(runId)) return outputs.get(runId)!;
     const row = deps.db.prepare('SELECT output FROM runs WHERE id = ?').get(runId) as { output?: string } | undefined;
@@ -139,10 +146,7 @@ export function createRunner(deps: RunnerDependencies) {
     emit('snapshot', snapshot(deps.db, deps.config.model));
 
     const prompt = getPromptForTask(task);
-    const models = [...new Set([project.model, deps.config.model, ...deps.config.fallbackModels]
-      .filter((m): m is string => Boolean(m)))];
-    const candidates = models.filter((m) => (cooldown.get(m) ?? 0) <= Date.now());
-    if (candidates.length === 0) candidates.push(...models);
+    const candidates = modelCandidates(project.model);
     let sessionId = project.session_id;
     let usedModel = candidates[0]!;
     let result: Awaited<AdapterChild['promise']> | null = null;

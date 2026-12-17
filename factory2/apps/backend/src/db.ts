@@ -1,7 +1,7 @@
 import {
   createDb, recordEvent as coreRecordEvent, listEvents as coreListEvents,
   snapshot as coreSnapshot, newId, DISPATCHES, requireProject, requireTask,
-  type EventFields, type Dispatch,
+  type EventFields, type Dispatch, type TaskRow,
 } from '../../../packages/core/src/store.js';
 import { limitsOf, type SnapshotLimits } from '../../../packages/core/src/config.js';
 import { config } from './config.js';
@@ -15,4 +15,4 @@ export const recordEvent = (type: string, fields: EventFields = {}) =>
   coreRecordEvent(db, type, fields, config.eventRetention);
 
 export { DISPATCHES, newId, requireProject, requireTask };
-export type { EventFields, Dispatch };
+export type { EventFields, Dispatch, TaskRow };

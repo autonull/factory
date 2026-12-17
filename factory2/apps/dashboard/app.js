@@ -19,6 +19,16 @@ function h(tag, props = {}, ...children) {
 }
 
 const fmtTime = (ts) => (ts ? new Date(ts).toLocaleTimeString() : '—');
+const DISPATCHES = ['continue', 'fresh', 'fork'];
+const dispatchLabel = (value) => value === 'continue' ? 'continue session' : value === 'fresh' ? 'fresh (new session)' : 'fork session';
+const dispatchOptions = (labels = false) =>
+  DISPATCHES.map((value) => h('option', { value }, labels ? dispatchLabel(value) : value));
+const taskLabel = (task) => {
+  if (task.kind !== 'prompt') return task.path;
+  if (task.plan_path && task.prompt === 'continue') return `continue ${task.plan_path}`;
+  if (task.plan_path && (task.iteration ?? 1) > 1) return `fresh ${task.plan_path}`;
+  return task.prompt;
+};
 
 const state = {
   snapshot: { projects: [], tasks: [], runs: [], model: '' },
@@ -30,7 +40,8 @@ const state = {
   info: null,
   notice: '',
   presets: [],
-  draft: { planPath: '', prompt: '', dispatch: 'continue', presetId: '', model: undefined },
+  draft: { repoPath: '', planPath: '', prompt: '', dispatch: 'continue', presetId: '', model: undefined },
+  outputEl: null,
   lastOutputAt: 0,
   ready: false,
   dock: { sidebar: localStorage.getItem('factory2.dock.sidebar') !== '0' },
@@ -107,9 +118,11 @@ function parseRoute() {
 }
 
 const currentProject = (id) => state.snapshot.projects.find((p) => p.id === id);
+const tasksOf = (projectId) => state.snapshot.tasks.filter((task) => task.project_id === projectId);
+const runsOf = (projectId) => state.snapshot.runs.filter((run) => run.project_id === projectId);
 
 function displayedRun(projectId) {
-  const projectRuns = state.snapshot.runs.filter((r) => r.project_id === projectId);
+  const projectRuns = runsOf(projectId);
   if (state.viewTaskId) {
     const picked = projectRuns.find((r) => r.task_id === state.viewTaskId);
     if (picked) return picked;
@@ -207,6 +220,27 @@ function mainView(r) {
   return overviewView();
 }
 
+function registerLaneForm() {
+  const input = h('input', {
+    placeholder: '/path/to/repo',
+    'aria-label': 'Repository path',
+    value: state.draft.repoPath,
+    on: { input: (event) => { state.draft.repoPath = event.target.value; } },
+  });
+  return h('form', {
+    class: 'row',
+    on: { submit: (event) => {
+      event.preventDefault();
+      const value = input.value.trim();
+      if (!value) return;
+      call('project.add', { repoPath: value }).then(() => {
+        state.draft.repoPath = '';
+        state.notice = '';
+      }).catch(fail);
+    } },
+  }, input, h('button', { type: 'submit' }, 'Register'));
+}
+
 function sidebar(r) {
   return h('aside', { class: 'sidebar' },
     h('h1', {}, 'factory2'),
@@ -222,26 +256,7 @@ function sidebar(r) {
         title: project.repo_path,
       }, project.name)),
     ),
-    (() => {
-      const input = h('input', {
-        placeholder: '/path/to/repo',
-        'aria-label': 'Repository path',
-        value: state.draft.repoPath ?? '',
-        on: { input: (event) => { state.draft.repoPath = event.target.value; } },
-      });
-      return h('form', {
-        class: 'row',
-        on: { submit: (event) => {
-          event.preventDefault();
-          const value = input.value.trim();
-          if (!value) return;
-          call('project.add', { repoPath: value }).then(() => {
-            state.draft.repoPath = '';
-            state.notice = '';
-          }).catch(fail);
-        } },
-      }, input, h('button', { type: 'submit' }, 'Register'));
-    })(),
+    registerLaneForm(),
     state.notice ? h('p', { class: 'error small' }, state.notice) : null,
   );
 }
@@ -249,8 +264,8 @@ function sidebar(r) {
 function overviewView() {
   const snap = state.snapshot;
   const cards = snap.projects.map((project) => {
-    const tasks = snap.tasks.filter((t) => t.project_id === project.id);
-    const runs = snap.runs.filter((x) => x.project_id === project.id);
+    const tasks = tasksOf(project.id);
+    const runs = runsOf(project.id);
     const running = runs.some((x) => x.status === 'running');
     const pending = tasks.filter((t) => t.status === 'pending').length;
     const failed = tasks.filter((t) => t.status === 'failed').length;
@@ -345,8 +360,8 @@ function writeDockLayout(projectId, config) {
 function laneData(projectId) {
   const snap = state.snapshot;
   const project = currentProject(projectId);
-  const tasks = snap.tasks.filter((t) => t.project_id === projectId);
-  const runs = snap.runs.filter((r) => r.project_id === projectId);
+  const tasks = tasksOf(projectId);
+  const runs = runsOf(projectId);
   const running = runs.some((r) => r.status === 'running');
   const pending = tasks.filter((t) => t.status === 'pending').length;
   const last = tasks.at(-1);
@@ -414,8 +429,7 @@ function createEnqueuePane() {
   const dispatch = h('select', {
     'aria-label': 'Session dispatch',
     on: { change: (event) => { state.draft.dispatch = event.target.value; } },
-  }, ...['continue', 'fresh', 'fork'].map((value) =>
-    h('option', { value }, value === 'continue' ? 'continue session' : value === 'fresh' ? 'fresh (new session)' : 'fork session')));
+  }, ...dispatchOptions(true));
   dispatch.value = state.draft.dispatch;
 
   const chips = h('div', { class: 'row small' });
@@ -446,16 +460,18 @@ function createEnqueuePane() {
     value: state.draft.prompt,
     on: { input: (event) => { state.draft.prompt = event.target.value; } },
   });
+  const applyPreset = (preset) => {
+    if (!preset) return;
+    const plan = state.draft.planPath.trim() || 'TODO.md';
+    state.draft.prompt = preset.template.replaceAll('{{plan}}', plan);
+    promptText.value = state.draft.prompt;
+  };
   const presetSelect = h('select', {
     'aria-label': 'Prompt preset',
     on: { change: (event) => {
       const preset = state.presets.find((item) => item.id === event.target.value);
       state.draft.presetId = preset?.id ?? '';
-      if (preset) {
-        const plan = state.draft.planPath.trim() || 'TODO.md';
-        state.draft.prompt = preset.template.replaceAll('{{plan}}', plan);
-        promptText.value = state.draft.prompt;
-      }
+      applyPreset(preset);
     } },
   });
   const addPrompt = h('form', {
@@ -502,10 +518,7 @@ function createEnqueuePane() {
           state.draft.planPath = file;
           planPath.value = file;
           const preset = state.presets.find((item) => item.id === state.draft.presetId);
-          if (preset?.needsPlan) {
-            state.draft.prompt = preset.template.replaceAll('{{plan}}', file);
-            promptText.value = state.draft.prompt;
-          }
+          if (preset?.needsPlan) applyPreset(preset);
           render();
         } },
       }, file)));
@@ -533,13 +546,11 @@ function createQueuePane() {
       if (tasks.length === 0) { list.replaceChildren(); return; }
       list.replaceChildren(...tasks.toReversed().map((task) => {
         const taskRuns = snap.runs.filter((r) => r.task_id === task.id);
-        const label = task.kind === 'prompt'
-          ? (task.plan_path && task.prompt === 'continue' ? `continue ${task.plan_path}` : task.prompt)
-          : task.path;
+        const label = taskLabel(task);
         const select = h('select', {
           'aria-label': `Dispatch for ${label}`,
           on: { change: (event) => call('task.setDispatch', { id: task.id, dispatch: event.target.value }).catch(fail) },
-        }, ...['continue', 'fresh', 'fork'].map((value) => h('option', { value }, value)));
+        }, ...dispatchOptions());
         select.value = task.dispatch;
         return h('li', { class: `task ${task.status}${task.id === state.viewTaskId ? ' viewed' : ''}` },
           h('button', {
@@ -624,10 +635,9 @@ function createAdvancedPane() {
 }
 
 function createEventsPane() {
-  const el = h('div', { class: 'pane pane-side pane-events' },
+  return { el: h('div', { class: 'pane pane-side pane-events' },
     h('ul', { class: 'events', id: 'lane-events' }),
-  );
-  return { el, update() { /* applyFilters fills #lane-events */ } };
+  ) };
 }
 
 function registerDockComponents(dock) {
@@ -695,7 +705,7 @@ function updateLaneDock() {
   if (!data.project) { destroyDock(); return; }
   fillLaneHeader(dock, data);
   dock.layout.updateSizeFromContainer();
-  for (const pane of dock.components.values()) pane.update(dock.projectId, data);
+  for (const pane of dock.components.values()) pane.update?.(dock.projectId, data);
   syncOutput(displayedRun(dock.projectId));
   applyFilters();
   updateStatusLine();
@@ -831,13 +841,14 @@ function activityView() {
 }
 
 function applyFilters() {
-  const projectName = (id) => state.snapshot.projects.find((x) => x.id === id)?.name ?? id;
-  const shown = state.events.filter((entry) =>
-    (!state.filter.projectId || entry.project_id === state.filter.projectId)
-    && (!state.filter.level || entry.level === state.filter.level));
-  const lists = [document.getElementById('lane-events'), document.getElementById('all-events')].filter(Boolean);
-  for (const list of lists) {
-    list.replaceChildren(...shown.slice(0, 300).map((entry) => h('li', { class: `event ${entry.level}` },
+  const projectName = (id) => currentProject(id)?.name ?? id;
+  const matches = (entry, projectId) =>
+    (!projectId || entry.project_id === projectId)
+    && (!state.filter.level || entry.level === state.filter.level);
+  const fill = (id, entries) => {
+    const list = document.getElementById(id);
+    if (!list) return;
+    list.replaceChildren(...entries.slice(0, 300).map((entry) => h('li', { class: `event ${entry.level}` },
       h('span', { class: 'muted small' }, fmtTime(entry.ts)),
       h('span', { class: `badge ${entry.level}` }, entry.level),
       h('span', { class: 'small' }, entry.type),
@@ -846,11 +857,13 @@ function applyFilters() {
         ? h('span', { class: 'small muted event-payload' }, JSON.stringify(entry.payload).slice(0, 140))
         : null,
     )));
-  }
+  };
+  if (laneDock) fill('lane-events', state.events.filter((entry) => matches(entry, laneDock.projectId)));
+  fill('all-events', state.events.filter((entry) => matches(entry, state.filter.projectId)));
   const live = document.getElementById('output-live');
   if (live) {
     const r = parseRoute();
-    const running = r.view === 'lane' && state.snapshot.runs.some((x) => x.project_id === r.projectId && x.status === 'running');
+    const running = r.view === 'lane' && runsOf(r.projectId).some((run) => run.status === 'running');
     live.textContent = running ? '● live' : '';
   }
 }

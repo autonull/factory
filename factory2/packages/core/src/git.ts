@@ -20,32 +20,22 @@ export function todoFilesOf(repoPath: string): string[] {
   }
 }
 
-export function branchOf(repoPath: string): string | null {
+function git(repoPath: string, args: string[], timeout = 3_000): string | null {
   try {
-    const branch = execFileSync('git', ['-C', repoPath, 'rev-parse', '--abbrev-ref', 'HEAD'], {
+    return execFileSync('git', ['-C', repoPath, ...args], {
       encoding: 'utf8',
-      timeout: 5_000,
+      timeout,
       stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
-    return branch || null;
+    }).trim() || null;
   } catch {
     return null;
   }
 }
 
-export function isRepo(path: string): boolean {
-  if (!existsSync(path) || !statSync(path).isDirectory()) return false;
-  try {
-    execFileSync('git', ['-C', path, 'rev-parse', '--git-dir'], {
-      encoding: 'utf8',
-      timeout: 3_000,
-      stdio: ['ignore', 'pipe', 'ignore'],
-    });
-    return true;
-  } catch {
-    return false;
-  }
-}
+export const branchOf = (repoPath: string) => git(repoPath, ['rev-parse', '--abbrev-ref', 'HEAD'], 5_000);
+
+export const isRepo = (path: string) =>
+  existsSync(path) && statSync(path).isDirectory() && git(path, ['rev-parse', '--git-dir']) !== null;
 
 export function validateRepoPath(raw: string): string {
   if (!raw || !isAbsolute(raw)) throw new Error('repoPath must be absolute');
