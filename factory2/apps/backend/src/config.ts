@@ -1,5 +1,8 @@
-export const PORT = Number(process.env.PORT ?? 8092);
-export const MODEL = process.env.FACTORY_MODEL ?? 'nvidia/nvidia/nemotron-3-ultra-550b-a55b';
-export const OPENCODE_BIN = process.env.OPENCODE_BIN ?? 'opencode';
-export const TIMEOUT_MS = Number(process.env.FACTORY_TIMEOUT_MS ?? 1_800_000);
-export const MAX_OUTPUT = 512_000;
+import { defaultConfig, type FactoryConfig, loadConfig } from '../../../packages/core/src/config.js';
+
+export const config: FactoryConfig = loadConfig();
+export const PORT = config.port;
+export const MODEL = config.model;
+export const OPENCODE_BIN = config.opencodeBin;
+export const TIMEOUT_MS = config.timeoutMs;
+export const MAX_OUTPUT = config.maxOutput;

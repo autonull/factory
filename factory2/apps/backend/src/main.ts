@@ -1,24 +1,31 @@
 /**
  * Factory v2 — minimal OpenCode task runner.
- *
- * Queue plan files and prompts per repo, run `opencode run` on them, stream
- * the model's text output live, mark done/failed. One model via
- * FACTORY_MODEL, one task at a time.
+ * Fastify + WebSocket + static file serving.
  */
-import { createServer } from 'node:http';
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import Fastify from 'fastify';
+import fastifyStatic from '@fastify/static';
+import fastifyWebsocket from '@fastify/websocket';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { WebSocketServer, type WebSocket } from 'ws';
-import { MODEL, PORT } from './config';
-import { db, snapshot } from './db';
-import { setSink } from './bus';
-import { handle } from './handlers';
-import { healOnStartup, shutdown, tick } from './runner';
+import { MODEL, PORT } from './config.js';
+import { db, snapshot } from './db.js';
+import { handle } from './handlers.js';
+import { healOnStartup, shutdown, enqueue } from './runner.js';
+import { on } from '../../../packages/core/src/events.js';
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+const root = resolve(fileURLToPath(import.meta.url), '../../..');
 const DASHBOARD_DIR = resolve(root, 'apps/dashboard');
-const clients = new Set<WebSocket>();
+
+const app = Fastify({ logger: false });
+
+await app.register(fastifyWebsocket);
+await app.register(fastifyStatic, {
+  root: DASHBOARD_DIR,
+  prefix: '/',
+  index: ['index.html'],
+});
+
+const clients = new Set<import('ws').WebSocket>();
 
 function broadcast(message: unknown) {
   const data = JSON.stringify(message);
@@ -28,38 +35,12 @@ function broadcast(message: unknown) {
     } catch { /* socket dropped mid-send */ }
   }
 }
-setSink(broadcast);
 
-const FILES: Record<string, string> = {
-  '/': 'index.html',
-  '/index.html': 'index.html',
-  '/app.js': 'app.js',
-  '/style.css': 'style.css',
-};
-const TYPES: Record<string, string> = {
-  html: 'text/html',
-  js: 'text/javascript',
-  css: 'text/css',
-};
-
-const server = createServer((req, res) => {
-  const path = (req.url ?? '/').split('?')[0] ?? '/';
-  const file = FILES[path];
-  if (!file) {
-    res.writeHead(404, { 'content-type': 'text/plain' });
-    res.end('not found');
-    return;
-  }
-  res.writeHead(200, { 'content-type': TYPES[file.split('.').pop() ?? ''] ?? 'text/plain' });
-  res.end(readFileSync(resolve(DASHBOARD_DIR, file)));
-});
-
-const wss = new WebSocketServer({ server, path: '/ws' });
-wss.on('connection', (ws) => {
+app.get('/ws', { websocket: true }, (ws, req) => {
   clients.add(ws);
   ws.send(JSON.stringify({ type: 'snapshot', snapshot: snapshot(MODEL) }));
   ws.on('close', () => clients.delete(ws));
-  ws.on('message', (data) => {
+  ws.on('message', async (data) => {
     let msg: { id?: unknown; method?: unknown; params?: Record<string, unknown> };
     try {
       msg = JSON.parse(String(data)) as typeof msg;
@@ -77,16 +58,28 @@ wss.on('connection', (ws) => {
 
 healOnStartup();
 
-function exit() {
-  server.close();
+// Forward internal events to WebSocket clients
+on('snapshot', (data) => broadcast({ type: 'snapshot', snapshot: data }));
+on('event', (data) => broadcast({ type: 'event', event: data }));
+on('output', (data) => broadcast({ type: 'output', runId: data.runId, text: data.text }));
+on('run:done', (data) => broadcast({ type: 'event', event: { ...data, type: 'run.done', id: Date.now(), level: 'info', project_id: null, task_id: data.taskId, run_id: data.runId, ts: Date.now() } }));
+on('run:failed', (data) => broadcast({ type: 'event', event: { ...data, type: 'run.failed', id: Date.now(), level: 'error', project_id: null, task_id: data.taskId, run_id: data.runId, ts: Date.now() } }));
+on('run:started', (data) => broadcast({ type: 'event', event: { ...data, type: 'run.started', id: Date.now(), level: 'info', project_id: data.projectId, task_id: data.taskId, run_id: data.runId, ts: Date.now() } }));
+
+async function exit() {
+  // Give WebSocket messages time to flush
+  await new Promise(r => setTimeout(r, 500));
+  await app.close();
   db.close();
   process.exit(0);
 }
-process.on('SIGINT', () => shutdown(exit));
-process.on('SIGTERM', () => shutdown(exit));
+process.on('SIGINT', () => shutdown().then(exit));
+process.on('SIGTERM', () => shutdown().then(exit));
 
-setInterval(tick, 2_000);
-server.listen(PORT, () => {
+try {
+  await app.listen({ port: PORT, host: '0.0.0.0' });
   console.log(`factory2 listening on http://localhost:${PORT}`);
-  tick();
-});
+} catch (err) {
+  console.error(err);
+  process.exit(1);
+}
