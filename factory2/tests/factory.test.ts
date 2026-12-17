@@ -21,6 +21,9 @@ interface Task {
   kind: 'plan' | 'prompt';
   path: string | null;
   prompt: string | null;
+  plan_path?: string | null;
+  source_prompt?: string | null;
+  iteration?: number;
   dispatch: 'continue' | 'fresh' | 'fork';
   status: 'pending' | 'running' | 'done' | 'failed' | 'stopped';
   error: string | null;
@@ -53,7 +56,7 @@ interface EventRow {
 }
 
 const FAKE = `#!/usr/bin/env node
-import { appendFileSync, existsSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 const args = process.argv.slice(2);
 if (process.env.FAKE_LOG) appendFileSync(process.env.FAKE_LOG, JSON.stringify(args) + '\\n');
@@ -85,7 +88,25 @@ if (prompt.includes('with-tool')) {
   console.log(JSON.stringify({ type: 'reasoning', sessionID, part: { type: 'reasoning', text: 'checking the file' } }));
   console.log(JSON.stringify({ type: 'tool_use', sessionID, part: { type: 'tool', tool: 'read', state: { status: 'completed', input: { path: '/tmp/example.md' }, output: 'Read file\\n1: hello' } } }));
 }
-if (prompt.includes('sleep')) {
+const bump = (name) => {
+  const file = process.env.FAKE_DIR + '/loop-' + name;
+  let n = 0;
+  try { n = Number(readFileSync(file, 'utf8')) || 0; } catch {}
+  n += 1;
+  writeFileSync(file, String(n));
+  return n;
+};
+if (prompt.includes('loop-progress') || prompt === 'continue') {
+  const n = bump('progress');
+  const finish = (tokens) => console.log(JSON.stringify({ type: 'step_finish', sessionID, part: { type: 'step-finish', reason: 'stop', tokens } }));
+  console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: 'worked ' + n + '; Plan progress: ' + (n >= 2 ? 100 : 50) + '%' } }));
+  finish({ input: 2000, output: 10, reasoning: 0, cache: { read: 0, write: 0 } });
+} else if (prompt.includes('loop-fresh')) {
+  const n = bump('fresh');
+  const finish = (tokens) => console.log(JSON.stringify({ type: 'step_finish', sessionID, part: { type: 'step-finish', reason: 'stop', tokens } }));
+  console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: 'worked ' + n + '; Plan progress: ' + (n >= 2 ? 100 : 50) + '%' } }));
+  finish({ input: 6000, output: 10, reasoning: 0, cache: { read: 0, write: 0 } });
+} else if (prompt.includes('sleep')) {
   console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: 'sleeping' } }));
   process.on('SIGTERM', () => {});
   setInterval(() => console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: ' still here' } })), 300);
@@ -217,6 +238,9 @@ describe('factory2', () => {
         FACTORY_MODEL: 'fake/model',
         FACTORY_FALLBACK_MODELS: 'fake/spare',
         FACTORY_COOLDOWN_MS: '10',
+        FACTORY_CONTINUE_GAP_MS: '20',
+        FACTORY_CONTEXT_WINDOW_TOKENS: '10000',
+        FACTORY_CONTEXT_THRESHOLD: '30',
         FACTORY_FIRST_OUTPUT_TIMEOUT_MS: '1500',
         FACTORY_STALL_TIMEOUT_MS: '1500',
       },
@@ -320,6 +344,49 @@ describe('factory2', () => {
     expect(run.output).toContain('world');
   });
 
+  it('continues a plan in the same session with "continue" until it reports 100%', async () => {
+    const task = await client.call<Task>('task.addPrompt', {
+      projectId, prompt: 'loop-progress demo', planPath: 'TODO1.md',
+    });
+    const snapshot = await client.waitFor((s) => {
+      const rows = s.tasks.filter((t) => t.plan_path === 'TODO1.md');
+      return rows.length === 2 && rows.every((t) => t.status === 'done')
+        && s.tasks.find((t) => t.id === task.id)?.status === 'done';
+    }, 20_000);
+    const rows = snapshot.tasks.filter((t) => t.plan_path === 'TODO1.md');
+    const cont = rows.find((t) => t.iteration === 2)!;
+    expect(cont.prompt).toBe('continue');
+    expect(cont.dispatch).toBe('continue');
+    const firstRuns = await client.call<Run[]>('run.list', { taskId: task.id });
+    const contRuns = await client.call<Run[]>('run.list', { taskId: cont.id });
+    expect(contRuns[0]!.session_id).toBe(firstRuns[0]!.session_id);
+    const contArgs = argsLog(logFile).filter((a) => a.at(-1) === 'continue').at(-1)!;
+    expect(contArgs[contArgs.indexOf('-s') + 1]).toBe(firstRuns[0]!.session_id);
+    const events = await client.call<EventRow[]>('event.list', { limit: 500 });
+    const contEvent = events.find((e) => e.type === 'plan.continue')!;
+    expect(JSON.stringify(contEvent.payload)).toContain('TODO1.md');
+    expect(JSON.stringify(contEvent.payload)).toContain('"fresh":false');
+    expect(events.some((e) => e.type === 'plan.complete')).toBe(true);
+  }, 20_000);
+
+  it('starts a fresh session with the full prompt when context exceeds the threshold', async () => {
+    const task = await client.call<Task>('task.addPrompt', {
+      projectId, prompt: 'loop-fresh demo', planPath: 'TODO2.md',
+    });
+    const snapshot = await client.waitFor((s) => {
+      const cont = s.tasks.find((t) => t.plan_path === 'TODO2.md' && t.iteration === 2);
+      return cont?.status === 'done' && s.tasks.find((t) => t.id === task.id)?.status === 'done';
+    }, 20_000);
+    const cont = snapshot.tasks.find((t) => t.plan_path === 'TODO2.md' && t.iteration === 2)!;
+    expect(cont.prompt).toBe('loop-fresh demo');
+    expect(cont.dispatch).toBe('fresh');
+    const contArgs = argsLog(logFile).filter((a) => a.at(-1) === 'loop-fresh demo').at(-1)!;
+    expect(contArgs).not.toContain('-s');
+    const events = await client.call<EventRow[]>('event.list', { limit: 500 });
+    const contEvent = events.find((e) => e.type === 'plan.continue' && JSON.stringify(e.payload).includes('TODO2.md'))!;
+    expect(JSON.stringify(contEvent.payload)).toContain('"fresh":true');
+  }, 20_000);
+
   it('exposes the manual-workflow prompt presets', async () => {
     const presets = await client.call<Array<{ id: string; name: string; needsPlan: boolean; template: string }>>('prompt.presets');
     const ids = presets.map((preset) => preset.id);
@@ -330,6 +397,7 @@ describe('factory2', () => {
     expect(cont.needsPlan).toBe(true);
     expect(cont.template).toContain('{{plan}}');
     expect(cont.template).toContain('git commit');
+    expect(cont.template).toContain('Plan progress: <N>%');
   });
 
   it('project.info lists TODO files in sequence order and the git branch', async () => {
@@ -346,6 +414,7 @@ describe('factory2', () => {
     expect(types.has('run.started')).toBe(true);
     expect(types.has('run.done')).toBe(true);
     expect(types.has('run.failed')).toBe(true);
+    expect(types.has('plan.progressMissing')).toBe(true);
     const failed = events.find((entry) => entry.type === 'run.failed')!;
     expect(failed.level).toBe('error');
     expect(JSON.stringify(failed.payload)).toContain('simulated failure');

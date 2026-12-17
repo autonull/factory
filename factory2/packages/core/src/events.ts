@@ -6,7 +6,11 @@ export interface FactoryEvents {
     tasks: unknown[];
     runs: unknown[];
     model: string;
-    limits?: { totalMs: number; firstOutputMs: number; stallMs: number };
+    limits?: {
+      totalMs: number; firstOutputMs: number; stallMs: number;
+      autoContinue: boolean; contextThresholdPercent: number; contextWindowTokens: number;
+      continuePrompt: string; maxIterations: number;
+    };
   };
   event: { id: number; project_id: string | null; task_id: string | null; run_id: string | null; type: string; level: string; payload: unknown; ts: number };
   output: { runId: string; text: string };

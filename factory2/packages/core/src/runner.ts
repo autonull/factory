@@ -11,6 +11,8 @@ import {
   newId,
 } from './store.js';
 import { runOpencode } from './adapter.js';
+import { extractPlanPath, fileProgress, reportedProgress, PROGRESS_REPORT_RULE } from './plan.js';
+import { lookupContextWindow } from './models.js';
 import type { PromptPreset } from './presets.js';
 import { createLogger } from './logger.js';
 import { emit } from './events.js';
@@ -31,6 +33,7 @@ export function getPromptForTask(task: TaskRow): string {
     'Read it first, then implement the next incomplete item as the smallest complete, verified slice.',
     "Follow the repository's AGENTS.md. Commit logical changes when the slice is complete.",
     'Update the plan file as you go; mark it complete when nothing remains.',
+    PROGRESS_REPORT_RULE,
   ].join(' ');
 }
 
@@ -42,6 +45,70 @@ export function createRunner(deps: RunnerDependencies) {
   let runningRunId: string | null = null;
   let stoppingRunId: string | null = null;
   const cooldown = new Map<string, number>();
+  const contextWindows = new Map<string, number | null>();
+  const continuationTimers = new Set<ReturnType<typeof setTimeout>>();
+
+  async function contextWindowFor(model: string): Promise<number> {
+    if (!contextWindows.has(model)) contextWindows.set(model, await lookupContextWindow(deps.config, model));
+    return contextWindows.get(model) ?? deps.config.contextWindowTokens;
+  }
+
+  function recordPlanEvent(type: string, fields: {
+    projectId: string;
+    taskId: string;
+    runId: string;
+    level?: 'warn';
+    payload: unknown;
+  }): void {
+    const entry = recordEvent(deps.db, type, { ...fields, level: fields.level ?? 'info' }, deps.config.eventRetention);
+    emit('event', entry);
+  }
+
+  function scheduleContinuation(
+    task: TaskRow & { repo_path: string },
+    fields: {
+      planPath: string;
+      prompt: string;
+      dispatch: 'continue' | 'fresh';
+      sourcePrompt: string;
+      iteration: number;
+      progress: number;
+      fresh: boolean;
+      contextTokens: number | null;
+      contextPercent: number | null;
+      windowTokens: number;
+    },
+  ): void {
+    const id = newId();
+    const now = Date.now();
+    deps.db.prepare(`INSERT INTO tasks (id, project_id, kind, path, prompt, dispatch, status, plan_path, source_prompt, iteration, created_at, updated_at)
+      VALUES (?, ?, 'prompt', NULL, ?, ?, 'pending', ?, ?, ?, ?, ?)`).run(
+      id, task.project_id, fields.prompt, fields.dispatch, fields.planPath, fields.sourcePrompt, fields.iteration, now, now,
+    );
+    const entry = recordEvent(deps.db, 'plan.continue', {
+      projectId: task.project_id,
+      taskId: id,
+      payload: {
+        fromTaskId: task.id,
+        planPath: fields.planPath,
+        progress: fields.progress,
+        iteration: fields.iteration,
+        fresh: fields.fresh,
+        contextTokens: fields.contextTokens,
+        contextPercent: fields.contextPercent,
+        windowTokens: fields.windowTokens,
+      },
+    }, deps.config.eventRetention);
+    emit('event', entry);
+    emit('snapshot', snapshot(deps.db, deps.config.model));
+    const next = deps.db.prepare('SELECT * FROM tasks WHERE id = ?').get(id) as unknown as TaskRow;
+    const timer = setTimeout(() => {
+      continuationTimers.delete(timer);
+      enqueue({ ...next, repo_path: task.repo_path });
+    }, deps.config.continueGapMs);
+    timer.unref?.();
+    continuationTimers.add(timer);
+  }
 
   function getOutput(runId: string): string {
     if (outputs.has(runId)) return outputs.get(runId)!;
@@ -135,13 +202,20 @@ export function createRunner(deps: RunnerDependencies) {
           taskId: task.id,
           runId,
           level: failed ? 'error' : 'info',
-          payload: { error: result.error, sessionId: result.sessionId, model: usedModel, durationMs: endedAt - startedAt },
+          payload: {
+            error: result.error,
+            sessionId: result.sessionId,
+            model: usedModel,
+            contextTokens: result.contextTokens,
+            durationMs: endedAt - startedAt,
+          },
         }, deps.config.eventRetention);
         emit(failed ? 'run:failed' : 'run:done', { runId, taskId: task.id, sessionId: result.sessionId, error: result.error, durationMs: endedAt - startedAt });
       }
       if (result.sessionId && result.sessionId !== project.session_id) {
         deps.db.prepare('UPDATE projects SET session_id = ? WHERE id = ?').run(result.sessionId, project.id);
       }
+      if (!stopped && !failed && deps.config.autoContinue) await maybeContinue(task, project, task.repo_path, runId, result, usedModel);
     } finally {
       runningChild = null;
       runningTaskId = null;
@@ -176,6 +250,70 @@ export function createRunner(deps: RunnerDependencies) {
     return true;
   }
 
+  async function maybeContinue(
+    task: TaskRow & { repo_path: string },
+    project: ProjectRow,
+    repoPath: string,
+    runId: string,
+    result: { contextTokens: number | null },
+    usedModel: string,
+  ): Promise<void> {
+    const planPath = task.plan_path ?? (task.kind === 'plan' ? task.path : extractPlanPath(task.prompt));
+    if (!planPath) return;
+    const iteration = task.iteration ?? 1;
+    const output = getOutput(runId);
+    const progress = reportedProgress(output) ?? fileProgress(repoPath, planPath);
+    if (progress === null) {
+      recordPlanEvent('plan.progressMissing', {
+        projectId: task.project_id,
+        taskId: task.id,
+        runId,
+        level: 'warn',
+        payload: { planPath, iteration, note: 'no Plan progress report or progress marker; assuming complete' },
+      });
+      return;
+    }
+    if (progress >= 100) {
+      recordPlanEvent('plan.complete', {
+        projectId: task.project_id,
+        taskId: task.id,
+        runId,
+        payload: { planPath, iteration, progress },
+      });
+      return;
+    }
+    const nextIteration = iteration + 1;
+    if (deps.config.maxIterations > 0 && nextIteration > deps.config.maxIterations) {
+      recordPlanEvent('plan.capReached', {
+        projectId: task.project_id,
+        taskId: task.id,
+        runId,
+        level: 'warn',
+        payload: { planPath, iteration, progress, maxIterations: deps.config.maxIterations },
+      });
+      return;
+    }
+    const windowTokens = await contextWindowFor(usedModel);
+    const contextTokens = result.contextTokens;
+    const contextPercent = contextTokens && windowTokens
+      ? Math.round((contextTokens / windowTokens) * 1000) / 10
+      : null;
+    const fresh = contextPercent !== null && contextPercent > deps.config.contextThresholdPercent;
+    const sourcePrompt = task.source_prompt ?? deps.getPromptForTask(task, project);
+    scheduleContinuation(task, {
+      planPath,
+      prompt: fresh ? sourcePrompt : deps.config.continuePrompt,
+      dispatch: fresh ? 'fresh' : 'continue',
+      sourcePrompt,
+      iteration: nextIteration,
+      progress,
+      fresh,
+      contextTokens,
+      contextPercent,
+      windowTokens,
+    });
+  }
+
   function enqueue(task: TaskRow & { repo_path: string }) {
     queue.add(() => runTask(task));
   }
@@ -201,6 +339,8 @@ export function createRunner(deps: RunnerDependencies) {
   }
 
   async function shutdown(): Promise<void> {
+    for (const timer of continuationTimers) clearTimeout(timer);
+    continuationTimers.clear();
     queue.pause();
     queue.clear();
     if (runningChild) {
@@ -229,6 +369,7 @@ export function addTask(
     kind: 'plan' | 'prompt';
     path?: string | null;
     prompt?: string | null;
+    planPath?: string | null;
     dispatch: 'continue' | 'fresh' | 'fork';
   },
 ): TaskRow {
@@ -236,9 +377,12 @@ export function addTask(
   if (!project) throw new Error('project not found');
   const id = newId();
   const now = Date.now();
-  deps.db.prepare(`INSERT INTO tasks (id, project_id, kind, path, prompt, dispatch, status, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)`).run(
-    id, projectId, fields.kind, fields.path ?? null, fields.prompt ?? null, fields.dispatch, now, now,
+  const prompt = fields.prompt ?? null;
+  const planPath = fields.planPath ?? (fields.kind === 'plan' ? fields.path ?? null : extractPlanPath(prompt));
+  deps.db.prepare(`INSERT INTO tasks (id, project_id, kind, path, prompt, dispatch, status, plan_path, source_prompt, iteration, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?, 1, ?, ?)`).run(
+    id, projectId, fields.kind, fields.path ?? null, prompt, fields.dispatch,
+    planPath, fields.kind === 'prompt' ? prompt : null, now, now,
   );
   recordEvent(deps.db, 'task.queued', {
     projectId,
@@ -246,7 +390,8 @@ export function addTask(
     payload: {
       kind: fields.kind,
       path: fields.path ?? null,
-      prompt: fields.prompt ?? null,
+      prompt,
+      planPath,
       dispatch: fields.dispatch,
     },
   }, deps.config.eventRetention);

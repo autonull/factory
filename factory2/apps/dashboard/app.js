@@ -464,7 +464,12 @@ function createEnqueuePane() {
       event.preventDefault();
       const prompt = promptText.value.trim();
       if (!prompt || !laneDock) return;
-      call('task.addPrompt', { projectId: laneDock.projectId, prompt, dispatch: dispatch.value }).then(() => {
+      call('task.addPrompt', {
+        projectId: laneDock.projectId,
+        prompt,
+        planPath: state.draft.planPath.trim() || undefined,
+        dispatch: dispatch.value,
+      }).then(() => {
         state.draft.prompt = '';
         state.draft.presetId = '';
         promptText.value = '';
@@ -528,7 +533,9 @@ function createQueuePane() {
       if (tasks.length === 0) { list.replaceChildren(); return; }
       list.replaceChildren(...tasks.toReversed().map((task) => {
         const taskRuns = snap.runs.filter((r) => r.task_id === task.id);
-        const label = task.kind === 'prompt' ? task.prompt : task.path;
+        const label = task.kind === 'prompt'
+          ? (task.plan_path && task.prompt === 'continue' ? `continue ${task.plan_path}` : task.prompt)
+          : task.path;
         const select = h('select', {
           'aria-label': `Dispatch for ${label}`,
           on: { change: (event) => call('task.setDispatch', { id: task.id, dispatch: event.target.value }).catch(fail) },
@@ -605,7 +612,12 @@ function createAdvancedPane() {
       modelInput.placeholder = snap.model;
       effective.textContent = `effective model: ${project.model ?? snap.model}`;
       limits.textContent = snap.limits
-        ? `timeouts: first output ${Math.round(snap.limits.firstOutputMs / 1000)}s · stall ${Math.round(snap.limits.stallMs / 1000)}s · total ${Math.round(snap.limits.totalMs / 1000)}s`
+        ? [
+          `timeouts: first output ${Math.round(snap.limits.firstOutputMs / 1000)}s · stall ${Math.round(snap.limits.stallMs / 1000)}s · total ${Math.round(snap.limits.totalMs / 1000)}s`,
+          `plan loop: ${snap.limits.autoContinue ? 'on' : 'off'} · report 100% → stop · no report → assume complete + warn`,
+          `fresh session above ${snap.limits.contextThresholdPercent}% context (window lookup in opencode, fallback ${snap.limits.contextWindowTokens} tokens)`,
+          `continue prompt "${snap.limits.continuePrompt}" · max iterations ${snap.limits.maxIterations === 0 ? 'unlimited' : snap.limits.maxIterations}`,
+        ].join('\n')
         : '';
     },
   };
@@ -786,6 +798,7 @@ function continuePlan() {
   call('task.addPrompt', {
     projectId: r.projectId,
     prompt: template.replaceAll('{{plan}}', plan),
+    planPath: plan,
     dispatch: state.draft.dispatch,
   }).catch(fail);
 }

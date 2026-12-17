@@ -112,7 +112,12 @@ export function handle(method: string, params: Record<string, unknown>): unknown
       const prompt = String(params.prompt ?? '').trim();
       if (!prompt) throw new Error('prompt required');
       const projectId = String(params.projectId ?? '');
-      const task = addTask(runnerDeps, projectId, { kind: 'prompt', prompt, dispatch: dispatchParam(params.dispatch) });
+      const task = addTask(runnerDeps, projectId, {
+        kind: 'prompt',
+        prompt,
+        planPath: optString(params.planPath) ?? null,
+        dispatch: dispatchParam(params.dispatch),
+      });
       enqueue({ ...task, repo_path: loadProject(projectId).repo_path });
       return task;
     }

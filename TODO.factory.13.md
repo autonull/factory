@@ -125,6 +125,22 @@ unless a WP names it. Prefer deleting code to adding it.
   `[read] /tmp/example.md` + text in run output (15 tests). Real CLI toy run:
   first output at 9 s (first shell tool) instead of ~33 s; final output 924
   chars incl. tool lines.
+- [x] **Log all visible responses** (`29b9d43`): output now carries model
+  text, `[tool] detail` + indented tool output (clipped 2 KB), `[thinking]`
+  blocks, `[error]` lines. Tags allow a later per-type filter.
+- [x] **Plan loop (auto-continue)**: plan tasks and continue-plan prompts
+  (plan path recorded at queue time) loop until the plan reports 100%.
+  Prompt rule `Plan progress: <N>%`; also reads `factory:progress: N%` from the
+  plan file. No report → assumed complete + `plan.progressMissing` warning.
+  `< 100` → new task per iteration: prompt `continue` in the same session;
+  above `FACTORY_CONTEXT_THRESHOLD` (30%) of the model window (last
+  `step_finish` tokens ÷ `opencode api GET /api/model?providerID=...`,
+  fallback `FACTORY_CONTEXT_WINDOW_TOKENS` 128k) → fresh session with the
+  original full prompt. 1 s gap (`FACTORY_CONTINUE_GAP_MS`), no cap
+  (`FACTORY_MAX_ITERATIONS` 0 = unlimited), fail/timeout/stop ends the loop.
+  Events `plan.continue`, `plan.complete`, `plan.progressMissing`,
+  `plan.capReached`; Advanced tab shows the settings. Tests 17/17 (fake loop
+  same-session + fresh).
 - [x] **LAN bind** (`45a20f8`): `FACTORY_HOST` config (default `0.0.0.0`;
   `127.0.0.1` for local only); startup prints localhost + all LAN IPv4 URLs
   and the bind address. Verified: `0.0.0.0:PORT` listening, `/` and

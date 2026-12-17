@@ -63,7 +63,12 @@ export function createDb(config: FactoryConfig, dbPath?: string): Database.Datab
     CREATE INDEX IF NOT EXISTS events_project_idx ON events(project_id, id);
   `);
   ensureColumns(db, 'projects', { model: 'TEXT' });
-  ensureColumns(db, 'tasks', { dispatch: "TEXT NOT NULL DEFAULT 'continue'" });
+  ensureColumns(db, 'tasks', {
+    dispatch: "TEXT NOT NULL DEFAULT 'continue'",
+    plan_path: 'TEXT',
+    source_prompt: 'TEXT',
+    iteration: 'INTEGER NOT NULL DEFAULT 1',
+  });
 
   return db;
 }
@@ -104,6 +109,9 @@ export interface TaskRow {
   dispatch: Dispatch;
   status: TaskStatus;
   error: string | null;
+  plan_path: string | null;
+  source_prompt: string | null;
+  iteration: number;
   created_at: number;
   updated_at: number;
 }

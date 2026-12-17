@@ -10,6 +10,11 @@ export const limits = {
   totalMs: config.timeoutMs,
   firstOutputMs: config.firstOutputTimeoutMs,
   stallMs: config.stallTimeoutMs,
+  autoContinue: config.autoContinue,
+  contextThresholdPercent: config.contextThresholdPercent,
+  contextWindowTokens: config.contextWindowTokens,
+  continuePrompt: config.continuePrompt,
+  maxIterations: config.maxIterations,
 };
 
 export const snapshot = (model: string) => ({ ...coreSnapshot(db, model), limits });

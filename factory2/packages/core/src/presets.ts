@@ -1,3 +1,5 @@
+import { PROGRESS_REPORT_RULE } from './plan.js';
+
 export interface PromptPreset {
   id: string;
   name: string;
@@ -15,7 +17,8 @@ export const PROMPT_PRESETS: PromptPreset[] = [
   - Update the plan to track progress and facilitate/clarify remaining work
   - git commit
 
-- Minimize/batch unnecessary/redundant test executions, saving time/energy`,
+- Minimize/batch unnecessary/redundant test executions, saving time/energy
+- ${PROGRESS_REPORT_RULE}`,
   },
   {
     id: 'continue-plan-agents',
@@ -29,7 +32,8 @@ export const PROMPT_PRESETS: PromptPreset[] = [
     - notes facilitating/clarifying remaining work
     - new improvement opportunities
 - Commit after successful task completion
-- Minimize unnecessary/redundant test executions to save time and energy`,
+- Minimize unnecessary/redundant test executions to save time and energy
+- ${PROGRESS_REPORT_RULE}`,
   },
   {
     id: 'refactor',

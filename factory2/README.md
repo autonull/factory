@@ -129,6 +129,11 @@ Env: `PORT` (8092), `FACTORY_HOST` (`0.0.0.0` — LAN reachable; use
 `127.0.0.1` for local only), `FACTORY_MODEL` (`openscale/deepseek/deepseek-v4.1-flash`),
 `FACTORY_FALLBACK_MODELS` (comma-separated), `FACTORY_COOLDOWN_MS` (120000),
 `FACTORY_EVENT_LOG` (optional JSONL file for all events),
+`FACTORY_AUTO_CONTINUE` (`1`; `0` disables the plan loop),
+`FACTORY_CONTEXT_THRESHOLD` (30 — fresh session above this % of context),
+`FACTORY_CONTEXT_WINDOW_TOKENS` (128000 — fallback when the opencode lookup
+fails), `FACTORY_CONTINUE_PROMPT` (`continue`),
+`FACTORY_CONTINUE_GAP_MS` (1000), `FACTORY_MAX_ITERATIONS` (0 = unlimited),
 `OPENCODE_BIN` (`opencode`), `DB_PATH` (`data/factory2.db`),
 `FACTORY_TIMEOUT_MS` (1800000), `FACTORY_FIRST_OUTPUT_TIMEOUT_MS` (120000),
 `FACTORY_STALL_TIMEOUT_MS` (300000).
@@ -142,6 +147,27 @@ kills child.
 `npm run lab:accept` — real CLI toy run (fresh toy repo, TODO1 + TODO2 in the
 same session, checks commits + plan updates). `npm run lab:accept -- <model>`
 overrides the model.
+
+## Plan loop (auto-continue)
+
+Plan tasks (`Queue plan`) and prompt tasks with a plan path (plan chips, the
+`Continue plan` preset, the Continue button) keep going until the plan reports
+100%:
+
+- Prompts end with the rule `End your reply with one line: Plan progress: <N>%`.
+  The adapter also reads `<!-- factory:progress: N% -->` from the plan file.
+- `progress < 100` → a **new task** is queued in the same lane (one run per
+  task): prompt `continue` in the same session. Above
+  `FACTORY_CONTEXT_THRESHOLD`% of the model context window (last `step_finish`
+  tokens ÷ context window from `opencode api GET /api/model?providerID=...`,
+  falling back to `FACTORY_CONTEXT_WINDOW_TOKENS`), the new task uses a fresh
+  session and the full original prompt instead.
+- No progress reported → assumed complete, with a `plan.progressMissing` warning
+  event. `progress >= 100` → `plan.complete`. Each continuation logs
+  `plan.continue` (progress, iteration, fresh, tokens, percent, window).
+- Failed / timed-out / stopped runs end the loop. Retry or Continue resumes it.
+- Events: `plan.continue`, `plan.complete`, `plan.progressMissing`,
+  `plan.capReached` (only when `FACTORY_MAX_ITERATIONS` > 0).
 
 ## Try it on SpaceGraphJS
 

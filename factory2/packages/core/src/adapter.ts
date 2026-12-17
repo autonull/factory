@@ -13,6 +13,7 @@ export interface OpencodeOutput {
 
 export interface AdapterResult {
   sessionId: string | null;
+  contextTokens: number | null;
   output: string;
   error: string | null;
   exitCode: number | null;
@@ -86,6 +87,7 @@ export function runOpencode(
 
   let capturedSessionId: string | null = sessionId;
   let capturedError: string | null = null;
+  let contextTokens: number | null = null;
   let lastText = '';
   const startedAt = Date.now();
   let lastActivityAt = startedAt;
@@ -162,15 +164,21 @@ export function runOpencode(
       && typeof part?.text === 'string' && part.text.trim()
     ) {
       emitLine(`\n[thinking] ${part.text.trim().slice(0, 2000)}\n`);
-    } else if (
-      parsed.type === 'step_finish' &&
-      part?.type === 'step-finish' &&
-      part.reason === 'stop'
-    ) {
-      setTimeout(() => {
-        if (!child.killed) child.kill('SIGTERM');
-        setTimeout(() => { if (!child.killed) child.kill('SIGKILL'); }, 2_000);
-      }, config.stopGraceMs).unref();
+    } else if (parsed.type === 'step_finish' && part?.type === 'step-finish') {
+      const tokens = (part.tokens ?? {}) as {
+        input?: number; output?: number; reasoning?: number; cache?: { read?: number; write?: number };
+      };
+      if (typeof tokens.input === 'number') {
+        const total = (tokens.input ?? 0) + (tokens.output ?? 0) + (tokens.reasoning ?? 0)
+          + (tokens.cache?.read ?? 0) + (tokens.cache?.write ?? 0);
+        contextTokens = Math.max(contextTokens ?? 0, total);
+      }
+      if (part.reason === 'stop') {
+        setTimeout(() => {
+          if (!child.killed) child.kill('SIGTERM');
+          setTimeout(() => { if (!child.killed) child.kill('SIGKILL'); }, 2_000);
+        }, config.stopGraceMs).unref();
+      }
     }
   };
 
@@ -236,6 +244,7 @@ export function runOpencode(
 
     return {
       sessionId: capturedSessionId,
+      contextTokens,
       output: '',
       error,
       exitCode: result.exitCode,
