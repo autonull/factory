@@ -35,7 +35,7 @@ const PY_CONFIG_FILES = [
   'pytest.ini', 'conftest.py', 'ruff.toml', 'mypy.ini', 'pyproject.toml',
 ];
 
-function readJson(path: string): Record<string, unknown> | null {
+export function readJson(path: string): Record<string, unknown> | null {
   try {
     return JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
   } catch {
@@ -43,7 +43,7 @@ function readJson(path: string): Record<string, unknown> | null {
   }
 }
 
-function packageManager(repoPath: string): string | null {
+export function packageManager(repoPath: string): string | null {
   return LOCKFILES.find(([file]) => existsSync(resolve(repoPath, file)))?.[1] ?? null;
 }
 
@@ -56,7 +56,7 @@ function hasDependency(pkg: Record<string, unknown> | null, name: string): boole
   return false;
 }
 
-function detectTypescriptSuites(pkg: Record<string, unknown> | null, pm: string | null): Suite[] {
+export function detectTypescriptSuites(pkg: Record<string, unknown> | null, pm: string | null): Suite[] {
   const runner = pm === 'pnpm' ? ['pnpm', 'exec'] : pm === 'yarn' ? ['yarn', 'exec'] : ['npm', 'exec'];
   const [command, ...prefix] = runner;
   const suites: Suite[] = [];
@@ -95,7 +95,7 @@ function detectTypescriptSuites(pkg: Record<string, unknown> | null, pm: string 
   return suites;
 }
 
-function detectPythonSuites(repoPath: string): Suite[] {
+export function detectPythonSuites(repoPath: string): Suite[] {
   const python = existsSync(resolve(repoPath, '.venv/bin/python'))
     ? resolve(repoPath, '.venv/bin/python')
     : 'python';

@@ -6,6 +6,9 @@ import { describe, expect, it } from 'vitest';
 import { createRepo, driveToState, enqueue, loadModules, testDbPath } from './harness';
 
 process.env.DB_PATH = testDbPath();
+// Default is now unpaused (START_PAUSED=false); pin the explicit
+// safety switch so this suite keeps testing the paused path.
+process.env.START_PAUSED = 'true';
 
 describe('git shim', () => {
   it('blocks destructive commands and allows normal ones', async () => {

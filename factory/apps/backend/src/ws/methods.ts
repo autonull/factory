@@ -26,7 +26,7 @@ import {
   pauseProject, resumeProject, setProjectEnabled, startProject, stopExecution, stopProjectExecution,
 } from '../projects/control';
 import {
-  deleteProject, inspectProjectById, listProjectTasks, listProjects,
+  deleteProject, inspectProjectById, inspectProjectPath, listProjectTasks, listProjects,
   projectCommits, projectGitStatus, registerProject,
   updateProject,
 } from '../projects/service';
@@ -66,6 +66,9 @@ function optString(params: unknown, field: string): string | undefined {
 }
 function boolParam(params: unknown, field: string): boolean {
   return record(params)[field] === true;
+}
+function stringParam(params: unknown, field: string): string {
+  return requiredString(params, field);
 }
 function reasonParam(params: unknown, fallback: string): string {
   return String(record(params).reason ?? fallback);
@@ -135,6 +138,7 @@ const methods: Record<string, Handler> = {
     return true;
   },
   'project.inspect': (params) => inspectProjectById(id(params)),
+  'project.inspectPath': (params) => inspectProjectPath(stringParam(params, 'repoPath')),
   'project.turns': (params) => listProjectTasks(id(params)),
   'project.commits': (params) => projectCommits(id(params)),
   'project.git': (params) => projectGitStatus(id(params)),

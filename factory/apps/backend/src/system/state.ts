@@ -7,7 +7,7 @@ export const systemState = {
   isPaused: () => paused,
   start(pausedForSafety = false) {
     running = true;
-    paused = env.START_PAUSED || pausedForSafety;
+    paused = pausedForSafety ? true : env.START_PAUSED;
   },
   pause() {
     paused = true;

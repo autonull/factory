@@ -9,6 +9,8 @@
     "factory:server": "tsx apps/backend/src/main.ts",
     "factory:dev": "tsx watch apps/backend/src/main.ts",
     "factory:test": "vitest run",
+    "factory:test:fast": "vitest run tests/safety.test.ts tests/unit.test.ts tests/prompt-jobs.test.ts tests/orchestration.test.ts tests/gates.test.ts tests/reliability.test.ts",
+    "factory:test:unit": "vitest run tests/unit.test.ts tests/safety.test.ts tests/prompt-jobs.test.ts",
     "factory:test:watch": "vitest",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p apps/dashboard/tsconfig.json",

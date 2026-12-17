@@ -7,6 +7,8 @@ import { Overview } from './pages/Overview';
 import { ProjectPage } from './pages/lane/ProjectPage';
 import { ActivityPage } from './pages/Activity';
 import { ModelsPage } from './pages/models/ModelsPage';
+import { ToastContainer, showToast } from './components/Toast';
+import { CommandPalette } from './components/CommandPalette';
 import { isBlockedState, isCyclingState, laneHref, parseProjectRoute, removeLocal } from './lib';
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { error?: Error }> {
@@ -52,10 +54,26 @@ export function App() {
   const [showHelp, setShowHelp] = useState(false);
   const helpReturnFocus = useRef<HTMLElement | null>(null);
   const firstRoute = useRef(true);
+  const prevConnectionRef = useRef(connection);
 
   useEffect(() => {
     realtime.connect();
   }, []);
+
+  // Toast on connection changes
+  useEffect(() => {
+    if (prevConnectionRef.current !== connection) {
+      const prev = prevConnectionRef.current;
+      if (connection === 'connected' && prev === 'connecting') {
+        showToast('Connected to factory', 'success');
+      } else if (connection === 'connected' && prev === 'disconnected') {
+        showToast('Reconnected', 'success');
+      } else if (connection === 'disconnected') {
+        showToast('Disconnected — reconnecting…', 'warn');
+      }
+      prevConnectionRef.current = connection;
+    }
+  }, [connection]);
 
   // Move focus to the main region on navigation (Alt+1-9 from a composer
   // otherwise drops focus to <body> when the lane unmounts).
@@ -123,7 +141,18 @@ export function App() {
       }
       const el = event.target as HTMLElement | null;
       const typing = !!el && (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable);
-      if (typing || event.metaKey || event.ctrlKey) return;
+      if (typing) return;
+
+      // ⌘K / Ctrl+K — open command palette (even when typing in some fields)
+      if ((event.metaKey || event.ctrlKey) && event.key === 'k') {
+        event.preventDefault();
+        window.dispatchEvent(new CustomEvent('factory:open-command-palette'));
+        return;
+      }
+
+      // Only allow other shortcuts when not in a typing field and no modifier
+      if (event.metaKey || event.ctrlKey) return;
+
       if (event.key === '/') {
         event.preventDefault();
         // Focus the lane prompt line's textarea (the PromptLine also
@@ -190,6 +219,7 @@ export function App() {
       <Shell snapshot={snapshot} connection={connection} route={route}>
         <ErrorBoundary key={route}>{page}</ErrorBoundary>
       </Shell>
+      <ToastContainer />
       {showHelp ? (
         <div
           className="help-overlay"
@@ -226,12 +256,14 @@ export function App() {
             <div className="kv"><span><kbd>Alt</kbd>+<kbd>1</kbd>…<kbd>9</kbd> Switch lane</span><span>sidebar order</span></div>
             <div className="kv"><span><kbd>?</kbd> Toggle this help</span><span>anywhere</span></div>
             <div className="kv"><span><kbd>Esc</kbd> Close this help</span><span>anywhere</span></div>
+            <div className="kv"><span><kbd>⌘K</kbd> Command palette</span><span>anywhere</span></div>
             <p className="muted small">
               Same habits as your terminal tabs: jump to the prompt line, paste, queue — and let the queue take it from there.
             </p>
           </div>
         </div>
       ) : null}
+      <CommandPalette snapshot={snapshot} currentProjectId={lane?.projectId} />
     </>
   );
 }

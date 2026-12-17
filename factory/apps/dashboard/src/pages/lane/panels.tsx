@@ -187,6 +187,7 @@ export function ProjectPanel({
   currentTurn,
   modelIdentifier,
   sessionId,
+  snapshot,
 }: {
   project: Project;
   git?: GitStatus;
@@ -197,6 +198,7 @@ export function ProjectPanel({
   currentTurn?: Turn;
   modelIdentifier?: string;
   sessionId?: string | null;
+  snapshot: Snapshot;
 }) {
   const rows: Array<[string, ReactNode] | null> = [
     ['Progress', `${done}/${total} tasks done`],
@@ -218,9 +220,83 @@ export function ProjectPanel({
       {rows.filter((row): row is [string, ReactNode] => row !== null).map(([label, value]) => (
         <div className="kv" key={label}><span>{label}</span><span>{value}</span></div>
       ))}
+      <ModelPreferences project={project} snapshot={snapshot} />
       <LaneSwitch project={project} />
       <UnregisterSection projectId={project.id} />
     </div>
+  );
+}
+
+function ModelPreferences({ project, snapshot }: { project: Project; snapshot: Snapshot }) {
+  const action = useAction();
+  const [prefs, setPrefs] = useState<string[]>(project.config.modelPreferences ?? []);
+  const [showEditor, setShowEditor] = useState(false);
+  const enabledModels = snapshot.models.filter((m) => m.enabled);
+
+  const save = async () => {
+    const ok = await action.run(() => call('project.update', { id: project.id, modelPreferences: prefs }));
+    if (ok) { setShowEditor(false); }
+  };
+
+  return (
+    <details className="model-prefs" open={showEditor} onToggle={(e) => setShowEditor(e.currentTarget.open)}>
+      <summary className="small muted">
+        Model preferences
+        {prefs.length > 0 ? ` ({prefs.join(', ')})` : ' (auto — first available)'}
+      </summary>
+      <div className="stack" style={{ marginTop: '0.5rem' }}>
+        {prefs.length === 0 ? (
+          <span className="muted small">No preferences set — selector uses priority order of all enabled, available models.</span>
+        ) : (
+          <ul className="pref-list">
+            {prefs.map((identifier, index) => (
+              <li key={identifier} className="row">
+                <span className="small">{index + 1}.</span>
+                <span className="small" style={{ fontFamily: 'monospace' }}>{identifier}</span>
+                <button
+                  type="button"
+                  className="ghost small"
+                  disabled={action.busy}
+                  onClick={() => setPrefs(prefs.filter((_, i) => i !== index))}
+                >
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {showEditor && (
+          <div className="pref-editor">
+            <label className="row" style={{ gap: '0.5rem', alignItems: 'center' }}>
+              <span className="muted small">Add model:</span>
+              <select
+                value=""
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val && !prefs.includes(val)) setPrefs([...prefs, val]);
+                  e.target.value = '';
+                }}
+              >
+                <option value="">— select an enabled model —</option>
+                {enabledModels.map((model) => (
+                  <option key={model.id} value={model.identifier} disabled={prefs.includes(model.identifier)}>
+                    {model.displayName || model.identifier} ({model.providerId.slice(0, 8)}…)
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              className="primary small"
+              disabled={action.busy}
+              onClick={save}
+            >
+              Save
+            </button>
+            <ErrorNote when={action.error}>Save failed: {action.error}</ErrorNote>
+          </div>
+        )}
+      </div>
+    </details>
   );
 }
 function LaneSwitch({ project }: { project: Project }) {

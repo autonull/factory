@@ -12,8 +12,12 @@ import * as t from '../db/schema';
 import { AppError } from '../errors';
 import {
   canonicalPath, currentBranch, expandHome, headInfo, recentCommits, statusPorcelain,
+  isRepoRoot, remoteDefaultBranch, remoteUrl, repoRoot,
 } from '../git/ops';
+import { existsSync, statSync } from 'node:fs';
+import { basename } from 'node:path';
 import { seedPromptJobs } from '../maintenance/service';
+import { packageManager, readJson } from './inspect';
 import { clearLaneSession, sessionAfterRepoMove } from '../sessions/service';
 import { parse } from '../validation';
 import { inspectProject } from './inspect';
@@ -206,6 +210,46 @@ export function inspectProjectById(id: string) {
     meta: { ...project.meta, detected },
   });
   return { projectId: project.id, todoFiles: inspected.todoFiles, inspected };
+}
+
+export function inspectProjectPath(repoPathInput: string) {
+  if (!isAbsolute(repoPathInput)) {
+    throw new AppError(400, 'repoPath must be absolute', 'invalid_repo_path');
+  }
+  const repoPath = resolve(repoPathInput);
+  if (!existsSync(repoPath)) {
+    throw new AppError(400, `repoPath does not exist: ${repoPathInput}`, 'repo_not_found');
+  }
+  if (!statSync(repoPath).isDirectory()) {
+    throw new AppError(400, `repoPath is not a directory: ${repoPathInput}`, 'not_a_directory');
+  }
+  if (!isRepoRoot(repoPath)) {
+    const root = repoRoot(repoPath);
+    if (root) {
+      throw new AppError(
+        400,
+        `repoPath is inside the repository rooted at ${root} — register the root instead`,
+        'not_git_repository',
+      );
+    }
+    throw new AppError(400, `repoPath is not a git repository: ${repoPathInput}`, 'not_git_repository');
+  }
+
+  const pkg = readJson(resolve(repoPath, 'package.json'));
+  const python = existsSync(resolve(repoPath, 'pyproject.toml'))
+    || existsSync(resolve(repoPath, 'requirements.txt'));
+  const language = pkg && python ? 'mixed' : pkg ? 'typescript' : python ? 'python' : null;
+  const pm = packageManager(repoPath);
+
+  return {
+    name: basename(repoPath),
+    language,
+    packageManager: pm,
+    remoteUrl: remoteUrl(repoPath),
+    defaultBranch: remoteDefaultBranch(repoPath) ?? 'main',
+    isGitRepo: true,
+    hasPackageJson: !!pkg,
+  };
 }
 
 export function listProjectTasks(id: string) {

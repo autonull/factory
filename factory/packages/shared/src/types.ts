@@ -9,6 +9,7 @@ export interface ProjectConfig {
   continuationPrompt?: string;
   reviewPrompt?: string;
   maintenancePrompt?: string;
+  verificationPrompt?: string;
   reviewPolicy: ReviewPolicy;
   /** Continue-plan generator guardrail: max turns per run (`.8` S3). */
   maxTurnsPerRun: number;

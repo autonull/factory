@@ -48,7 +48,7 @@ const envSchema = z.object({
   FACTORY_EGRESS_ALLOWLIST: z.string().default(''),
   FACTORY_EGRESS_PROXY: z.string().default(''),
   DISABLE_PORTFOLIO_SYNC: boolEnv(false),
-  START_PAUSED: boolEnv(true),
+  START_PAUSED: boolEnv(false),
   MIN_DISK_MB: z.coerce.number().int().positive().default(2048),
   /** Minimum opencode version (semver). Warn if below; don't block. */
   OPENCODE_MIN_VERSION: z.string().default('1.0.0'),

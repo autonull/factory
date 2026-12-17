@@ -1,5 +1,9 @@
 # Software Factory — Plan v13: Consolidated & Reprioritized
 
+> **Latest session handoff:** see `TODO.factory.12.md` (v14, 2026-12-16) —
+> root causes fixed (START_PAUSED=false, opencode free model, seed healing,
+> provider health recovery) and the exact steps to run a real slice.
+
 **Goal:** Run on real projects ASAP. Fundamental design first. Features incrementally.
 
 ---

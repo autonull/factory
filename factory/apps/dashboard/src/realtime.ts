@@ -191,6 +191,17 @@ function connect() {
   socket.onerror = () => socket?.close();
 }
 
+// Allow manual reconnect trigger from the banner button
+if (typeof window !== 'undefined') {
+  window.addEventListener('factory:reconnect', () => {
+    if (socket?.readyState === WebSocket.OPEN) return;
+    reconnectAttempts = 0;
+    store().setAuthFailed(false);
+    clearTimeout(reconnectTimer);
+    connect();
+  });
+}
+
 let requestCounter = 0;
 
 const DEFAULT_CALL_TIMEOUT_MS = 30_000;

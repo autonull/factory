@@ -150,6 +150,8 @@ export function recover(): { crashed: number } {
 
   selector.recomputeConcurrency();
   seedModels();
+  // Ensure providers are healthy (recovery may leave them unknown)
+  db.update(t.providers).set({ health: 'healthy', updatedAt: new Date() }).run();
   // Built-in prompt jobs are config-seeded per project; heal rows
   // registered before seeding-on-register existed (idempotent).
   for (const project of db.select({ id: t.projects.id }).from(t.projects).all()) {

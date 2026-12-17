@@ -5,7 +5,9 @@
 // Progress/feedback markers in plan files are parsed into turn meta.
 // Manual script — see ./README.md.
 import { rig, makeRepo, TOY_CFG } from './harness.ts';
-import type { Page, Project } from 'playwright-core';
+import type { Page } from 'playwright-core';
+
+interface Project { id: string }
 
 const openOptions = async (page: Page) => {
   const open = await page.locator('.prompt-disclosure').evaluate(
@@ -14,8 +16,8 @@ const openOptions = async (page: Page) => {
   if (!open) await page.locator('.prompt-disclosure summary').click();
 };
 
-await rig({ prefix: 'factory-op-editor-', bin: 'toy' }, async ({ scratch, boot, check, newPage, gotoHash, waitText }) => {
-  const { call, poll, snapshot } = boot;
+await rig({ prefix: 'factory-op-editor-', bin: 'toy' }, async ({ scratch, boot, check, newPage, gotoHash }) => {
+  const { call } = boot;
   const repo = makeRepo(scratch, 'op-editor');
   const project = await call<Project>('project.register', { repoPath: repo, config: TOY_CFG });
   await call('system.resume');
@@ -46,7 +48,7 @@ await rig({ prefix: 'factory-op-editor-', bin: 'toy' }, async ({ scratch, boot, 
   await page.locator('.modal-card select[aria-label="Operation template"]').selectOption('Implement plan');
   await page.waitForFunction(
     () => {
-      const ta = document.querySelector('.modal-card textarea[aria-label="Operation prompt"]');
+      const ta = document.querySelector('.modal-card textarea[aria-label="Operation prompt"]') as HTMLTextAreaElement | null;
       return ta?.value?.includes('{{task.plan}}') ?? false;
     },
     null, { timeout: 10000 },

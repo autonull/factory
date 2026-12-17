@@ -10,13 +10,13 @@ export const TURN_STATUSES = [
 ] as const;
 export type TurnStatus = (typeof TURN_STATUSES)[number];
 
-export const TURN_KINDS = ['todo', 'maintenance'] as const;
+export const TURN_KINDS = ['todo', 'maintenance', 'handoff', 'review', 'verification'] as const;
 export type TurnKind = (typeof TURN_KINDS)[number];
 
 export const EXEC_STATUSES = ['starting', 'running', 'completed', 'failed', 'stopped', 'crashed'] as const;
 export type ExecStatus = (typeof EXEC_STATUSES)[number];
 
-export const EXEC_TEMPLATES = ['continue', 'review', 'maintenance'] as const;
+export const EXEC_TEMPLATES = ['continue', 'review', 'maintenance', 'verification', 'synthetic'] as const;
 export type ExecTemplate = (typeof EXEC_TEMPLATES)[number];
 
 /** Per-turn session dispatch (`.8` §2.1): continue the lane thread,

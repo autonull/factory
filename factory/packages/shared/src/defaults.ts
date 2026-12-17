@@ -17,6 +17,7 @@ const DEFAULT_PROJECT_CONFIG: ProjectConfig = {
   verificationTimeoutMs: 600_000,
   modelPreferences: [],
   env: {},
+  verificationPrompt: '',
 };
 
 export function mergeProjectConfig(patch?: Partial<ProjectConfig> | null): ProjectConfig {

@@ -13,6 +13,7 @@ import { OutputPanel } from './OutputPanel';
 import { PromptLine } from './PromptLine';
 import { PlanGroups } from './PlanGroups';
 import { CommitsPanel, PanelSection, ProjectPanel, SessionPanel, VerificationPanel, type GitStatus } from './panels';
+import { showToast } from '../../components/Toast';
 
 const STAGE_WORDS: Record<string, string> = {
   selecting: 'picking the next task',
@@ -42,6 +43,22 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
   const [modal, setModal] = useState<'history' | 'details'>();
   const [selectedExecutionId, setSelectedExecutionId] = useState<string | undefined>(initialExecutionId);
   const project = snapshot?.projects.find((candidate) => candidate.id === projectId);
+
+  // Toast on project state changes
+  const prevStateRef = useRef(project?.state);
+  useEffect(() => {
+    if (project && prevStateRef.current !== project.state) {
+      const prev = prevStateRef.current;
+      const curr = project.state;
+      if (curr === 'paused' && prev !== 'paused') showToast(`Project paused`, 'warn');
+      else if (prev === 'paused' && curr !== 'paused') showToast(`Project resumed`, 'success');
+      else if (curr === 'blocked') showToast(`Project blocked — check interventions`, 'error');
+      else if (curr === 'error') showToast(`Project error: ${project.lastError ?? 'unknown'}`, 'error');
+      else if (curr === 'executing' && prev === 'preparing') showToast(`Execution started`, 'info');
+      prevStateRef.current = project.state;
+    }
+  }, [project?.state]);
+
   const turns = useMemo(
     () => (snapshot?.turnsByProject[projectId] ?? [])
       .toSorted((left, right) => left.queuePosition - right.queuePosition),
@@ -86,6 +103,16 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
       setSelectedExecutionId(runningExecutionId);
     }
   }, [runningExecutionId]);
+
+  // Toast when capacity wait resolves (slot freed)
+  const prevWaitingRef = useRef(waitingForSlot);
+  useEffect(() => {
+    if (prevWaitingRef.current && !waitingForSlot) {
+      showToast('Provider slot freed — retrying', 'success');
+    }
+    prevWaitingRef.current = waitingForSlot;
+  }, [waitingForSlot]);
+
   // In-place navigation (already on the lane when a deep link changes).
   useEffect(() => {
     if (initialExecutionId) setSelectedExecutionId(initialExecutionId);
@@ -224,6 +251,23 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
     : nextPick.waitingForSlot
       ? 'waiting for a free provider slot'
       : `next available · ${nextPick.provider?.name ?? nextPick.provider?.id ?? 'provider'}`;
+
+  const providersById = useMemo(() => new Map(snapshot?.providers?.map((p) => [p.id, p]) ?? []), [snapshot?.providers]);
+  const modelDiagnostics = useMemo(() => {
+    const models = snapshot?.models ?? [];
+    return models.map((model) => {
+      const provider = providersById.get(model.providerId);
+      const selectable = model.enabled
+        && provider
+        && provider.health !== 'down'
+        && (!model.cooldownUntil || new Date(model.cooldownUntil).getTime() <= Date.now())
+        && model.availability !== 'cooldown'
+        && model.availability !== 'unavailable';
+      return { model, provider, selectable };
+    });
+  }, [snapshot?.models, snapshot?.providers]);
+  const showDiagnostics = !nextPick.model || nextPick.waitingForSlot;
+
   const turnById = new Map(turns.map((turn) => [turn.id, turn]));
   const runFacts: Array<[string, string]> = [];
   if (selectedExecution) {
@@ -339,6 +383,12 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
         </div>
         <ErrorNote when={stopAction.error}>Stop failed: {stopAction.error}</ErrorNote>
       </header>
+      {project.state === 'paused' && (
+        <div className="pause-banner" role="alert">
+          <span className="pause-banner-icon">⏸</span>
+          <span>Project is paused — press <strong>Resume</strong> to continue</span>
+        </div>
+      )}
       {(snapshot.system.paused
         || (selectedExecution && ['failed', 'crashed'].includes(selectedExecution.status))
         || action.error
@@ -407,6 +457,15 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
                 {taskHint}{headProgress !== undefined ? ` · ${headProgress}% complete` : ''}
               </span>
             </div>
+            {runningExecution && currentModel ? (
+              <div className="lane-run-field">
+                <span className="lane-run-k">Current model</span>
+                <strong className="lane-run-v">{currentModel.identifier}</strong>
+                <span className="muted small">
+                  {providersById.get(currentModel.providerId) ? `${providersById.get(currentModel.providerId)!.name} (${providersById.get(currentModel.providerId)!.currentConcurrency}/${providersById.get(currentModel.providerId)!.maxConcurrency})` : ''}
+                </span>
+              </div>
+            ) : null}
             <div className="lane-run-field">
               <span className="lane-run-k">Next model</span>
               <strong className={nextPick.model ? 'lane-run-v' : 'lane-run-v muted'}>
@@ -415,6 +474,88 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
               <span className={nextPick.model ? 'muted small' : 'warn-text small'}>{modelHint}</span>
             </div>
           </div>
+          {(headTurn && (headTurn.status === 'blocked' || headTurn.status === 'failed')) ? (
+            <div className="lane-run-retry">
+              <button
+                className="small primary"
+                disabled={action.busy}
+                onClick={() => control('turn.retry', { id: headTurn.id })}
+              >
+                Retry turn
+              </button>
+              <span className="muted small">Turn is {headTurn.status} — click to retry</span>
+            </div>
+          ) : null}
+          {showDiagnostics && modelDiagnostics.length > 0 ? (
+            <details className="model-diagnostics">
+              <summary className="small muted">Model diagnostics</summary>
+              <div className="model-diagnostics-grid">
+                <div className="diag-header diag-name">Model</div>
+                <div className="diag-header">Enabled</div>
+                <div className="diag-header">Availability</div>
+                <div className="diag-header">Provider (slots)</div>
+                <div className="diag-header">Quick action</div>
+                {modelDiagnostics.map(({ model, provider, selectable }) => (
+                  <div key={model.id} className={`model-diag-row ${selectable ? '' : 'unselectable'}`}>
+                    <span className="diag-name" title={model.identifier}>
+                      {model.displayName || model.identifier}
+                    </span>
+                    <span className={`diag-badge ${model.enabled ? 'enabled' : 'disabled'}`}>
+                      {model.enabled ? 'enabled' : 'disabled'}
+                    </span>
+                    <span className={`diag-badge ${model.availability}`}>
+                      {model.availability}
+                      {model.cooldownUntil && new Date(model.cooldownUntil).getTime() > Date.now()
+                        ? ` (${formatDurationMs(new Date(model.cooldownUntil).getTime() - Date.now())} left)`
+                        : ''}
+                    </span>
+                    <span className={`diag-badge provider-${provider?.health ?? 'unknown'}`}>
+                      {provider?.name ?? 'no provider'}
+                      {provider ? ` (${provider.currentConcurrency}/${provider.maxConcurrency})` : ''}
+                    </span>
+                    <div className="diag-actions">
+                      {!model.enabled && (
+                        <button
+                          className="small primary"
+                          disabled={action.busy}
+                          onClick={() => void action.run(() => call('model.update', { id: model.id, enabled: true }))}
+                        >
+                          Enable
+                        </button>
+                      )}
+                      {provider && provider.currentConcurrency >= provider.maxConcurrency && (
+                        <button
+                          className="small"
+                          disabled={action.busy}
+                          onClick={() => void action.run(() => call('provider.update', { id: provider.id, maxConcurrency: provider.maxConcurrency + 1 }))}
+                        >
+                          +1 slot
+                        </button>
+                      )}
+                      {model.cooldownUntil && new Date(model.cooldownUntil).getTime() > Date.now() && (
+                        <button
+                          className="small"
+                          disabled={action.busy}
+                          onClick={() => void action.run(() => call('model.update', { id: model.id, availability: 'available', cooldownUntil: null }))}
+                        >
+                          Clear cooldown
+                        </button>
+                      )}
+                      {!provider || provider.health === 'down' ? (
+                        <button
+                          className="small"
+                          disabled={action.busy}
+                          onClick={() => void action.run(() => call('provider.probe', {}))}
+                        >
+                          Probe provider
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </details>
+          ) : null}
           {headFeedback ? (
             <p className="muted small lane-run-feedback" title={headFeedback}>
               Feedback: {headFeedback}
@@ -537,6 +678,7 @@ export function ProjectPage({ projectId, initialExecutionId }: { projectId: stri
                 currentTurn={currentTurn}
                 modelIdentifier={currentModel?.identifier}
                 sessionId={sessionId}
+                snapshot={snapshot}
               />
             </PanelSection>
             <PanelSection title="Run settings" summary={runSettingsSummary}>

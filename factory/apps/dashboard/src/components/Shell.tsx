@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { ACTIVE_EXEC_STATUSES, type Snapshot } from '@factory/shared';
 import { useAction } from '../hooks';
 import { call } from '../realtime';
@@ -23,6 +24,18 @@ export function Shell({
   const activeProjectId = parseProjectRoute(path)?.projectId;
   const projects = snapshot?.projects.length ?? 0;
   const active = snapshot?.executions.filter((execution) => ACTIVE_EXEC_STATUSES.includes(execution.status)).length ?? 0;
+
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    if (typeof window === 'undefined') return 'dark';
+    const stored = localStorage.getItem('factory.theme');
+    if (stored) return stored as 'light' | 'dark';
+    return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('factory.theme', theme);
+  }, [theme]);
 
   return (
     <div className="layout">
@@ -81,6 +94,14 @@ export function Shell({
             <span className={`dot ${connection}`} />
             {connection}
           </div>
+          <button
+            type="button"
+            className="wide small-btn"
+            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+          >
+            {theme === 'dark' ? '☀ Light' : '🌙 Dark'}
+          </button>
           <ErrorNote when={system.error}>{system.error}</ErrorNote>
         </div>
       </aside>
@@ -89,6 +110,13 @@ export function Shell({
         {connection !== 'connected' && snapshot ? (
           <div className="banner" role="alert">
             Disconnected — showing last known state. Reconnecting automatically…
+            <button
+              type="button"
+              className="small-btn"
+              onClick={() => window.dispatchEvent(new CustomEvent('factory:reconnect'))}
+            >
+              Reconnect now
+            </button>
           </div>
         ) : null}
         {children}

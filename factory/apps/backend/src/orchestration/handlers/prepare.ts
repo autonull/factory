@@ -1,6 +1,6 @@
 import { ACTIVE_TURN_STATUSES, resolveConfigAgent } from '@factory/shared';
 import type {
-  DispatchKind, Project, Turn,
+  DispatchKind, Project, Turn, TurnKind,
 } from '@factory/shared';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { db } from '../../db/client';
@@ -16,7 +16,7 @@ import { transition } from '../transitions';
 import * as t from '../../db/schema';
 import { blockTask, clearCurrent, setCurrentExecution, setCurrentTask } from './shared';
 
-export type Work = { turnId: string; kind: 'todo' | 'maintenance' };
+export type Work = { turnId: string; kind: TurnKind };
 
 /** Statuses a handler may pick the lane's current task up in. */
 const DISPATCHABLE_STATUSES: readonly string[] = ['pending', ...ACTIVE_TURN_STATUSES];

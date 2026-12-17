@@ -33,8 +33,10 @@ function semverSatisfies(version: string, range: string): boolean {
   if (range.startsWith('>=')) {
     const min = range.slice(2).split('.').map(Number);
     for (let i = 0; i < 3; i++) {
-      if (v[i] > min[i]) return true;
-      if (v[i] < min[i]) return false;
+      const current = v[i] ?? 0;
+      const required = min[i] ?? 0;
+      if (current > required) return true;
+      if (current < required) return false;
     }
     return true; // equal
   }
@@ -55,7 +57,7 @@ function check(
 async function probeEgress(models: Array<{ providerId: string; identifier: string }>): Promise<{ ok: boolean; detail: string }> {
   if (models.length === 0) return { ok: false, detail: 'no models to probe' };
   // Use the first enabled model's provider for the probe
-  const provider = models[0].providerId;
+  const provider = models[0]!.providerId;
   const probeUrl = provider === 'kilo'
     ? 'https://openrouter.ai/api/v1/models'
     : provider === 'anthropic'
@@ -104,7 +106,7 @@ export async function runPreflight(): Promise<PreflightResult> {
   );
 
   // opencode version check (warn if below minimum; non-critical)
-  const opencodeVersion = (opencode.stdout || '').trim().split('\n')[0];
+  const opencodeVersion = (opencode.stdout || '').trim().split('\n')[0] ?? '';
   const minVersion = env.OPENCODE_MIN_VERSION;
   const versionOk = semverSatisfies(opencodeVersion, `>=${minVersion}`);
   check(

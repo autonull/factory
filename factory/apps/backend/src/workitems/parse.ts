@@ -35,11 +35,13 @@ export interface WorkDerivation {
 }
 
 export const COMPLETE_MARKER = '<!-- factory:status: complete -->';
+export const SCHEMA_VERSION_MARKER = '<!-- factory:schema:';
 
 const CHECKBOX = /^\s*[-*+]\s+\[([ xX])\]\s+(.*)$/;
 const HEADING = /^#{1,6}\s+(.*)$/;
 const PROGRESS_MARKER = /^\s*(?:<!--\s*)?factory:\s*progress:\s*(\d{1,3})\s*%?\s*(?:-->)?\s*$/i;
 const FEEDBACK_MARKER = /^\s*(?:<!--\s*)?factory:\s*feedback:\s*(.*)$/i;
+const SCHEMA_VERSION_MARKER_RE = /^\s*(?:<!--\s*)?factory:\s*schema:\s*(\d+)\s*(?:-->)?\s*$/i;
 
 /** Lines outside fenced code blocks and blockquotes: plan markers
  * quoted in instructions must not count as the agent's own signal. */
@@ -75,26 +77,31 @@ export function feedbackMarkerOf(line: string): string | undefined {
 }
 
 export function isPlanSignalLine(line: string): boolean {
-  return PROGRESS_MARKER.test(line) || FEEDBACK_MARKER.test(line);
+  return PROGRESS_MARKER.test(line) || FEEDBACK_MARKER.test(line) || SCHEMA_VERSION_MARKER_RE.test(line);
 }
 
 export interface PlanSignals {
   percent?: number;
   feedback?: string;
+  schemaVersion?: number;
 }
 
 export function parsePlanSignals(content: string): PlanSignals {
   let percent: number | undefined;
   let feedback: string | undefined;
+  let schemaVersion: number | undefined;
   for (const line of contentLines(content)) {
     const progress = progressMarkerOf(line);
     if (progress !== undefined) percent = progress;
     const note = feedbackMarkerOf(line);
     if (note !== undefined) feedback = note;
+    const schemaMatch = SCHEMA_VERSION_MARKER_RE.exec(line);
+    if (schemaMatch) schemaVersion = Number(schemaMatch[1]);
   }
   return {
     ...(percent !== undefined ? { percent } : {}),
     ...(feedback !== undefined ? { feedback } : {}),
+    ...(schemaVersion !== undefined ? { schemaVersion } : {}),
   };
 }
 
@@ -174,6 +181,7 @@ export function deriveWork(content: string): WorkDerivation {
     next: items.find((item) => !item.done) ?? null,
     ...(percent !== undefined ? { percent } : {}),
     ...(signals.feedback !== undefined ? { feedback: signals.feedback } : {}),
+    ...(signals.schemaVersion !== undefined ? { schemaVersion: signals.schemaVersion } : {}),
     complete,
   };
 }

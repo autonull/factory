@@ -89,6 +89,7 @@ function ProjectRows({ snapshot, now }: { snapshot: Snapshot; now: number }) {
               </h3>
               <span>
                 <Badge value={project.state} />{' '}
+                {project.state === 'paused' ? <span className="badge paused-badge" title="Project is paused">⏸ paused</span> : null}
                 {!project.enabled ? <span className="badge" title="Lane master switch is off">off</span> : null}
               </span>
             </div>
@@ -274,33 +275,43 @@ export function Overview({ snapshot }: { snapshot: Snapshot }) {
   const register = useAction();
   const resume = useAction();
   const [repoPath, setRepoPath] = useState('');
+  const [inspectPath, setInspectPath] = useState<string>('');
   const registerDetailsRef = useRef<HTMLDetailsElement>(null);
+
+  const inspect = useRequest<{
+    name?: string;
+    language?: string;
+    packageManager?: string;
+    isGitRepo: boolean;
+    hasPackageJson: boolean;
+  }>('project.inspectPath', { repoPath: inspectPath }, Boolean(inspectPath));
+
   return (
     <div className="stack">
+      {snapshot.system.paused && (
+        <div className="pause-banner" role="alert">
+          <span className="pause-banner-icon">⏸</span>
+          <span>
+            System is paused — queued work will not run until resumed.
+            {snapshot.system.preflight && !snapshot.system.preflight.ok
+              ? ` Preflight failed: ${snapshot.system.preflight.failed.join(', ')}.`
+              : ''}
+          </span>
+          <button
+            type="button"
+            className="small-btn"
+            disabled={resume.busy}
+            onClick={() => void resume.run(() => call('system.resume'))}
+          >
+            Resume system
+          </button>
+          {resume.error ? <span className="error small"> {resume.error}</span> : null}
+        </div>
+      )}
       <header className="page-head">
         <div>
           <h1>Overview</h1>
-          <p className="muted">
-            Queue, execution, and intervention state from the live socket.
-            {snapshot.system.paused ? (
-              <>
-                {' '}System is paused.
-                {snapshot.system.preflight && !snapshot.system.preflight.ok
-                  ? ` Preflight failed: ${snapshot.system.preflight.failed.join(', ')}.`
-                  : ''}
-                {' '}
-                <button
-                  type="button"
-                  className="small-btn"
-                  disabled={resume.busy}
-                  onClick={() => void resume.run(() => call('system.resume'))}
-                >
-                  Resume system
-                </button>
-                {resume.error ? <span className="error small"> {resume.error}</span> : null}
-              </>
-            ) : ''}
-          </p>
+          <p className="muted">Queue, execution, and intervention state from the live socket.</p>
         </div>
       </header>
       {snapshot.projects.length > 0 ? <Stats snapshot={snapshot} /> : null}
@@ -351,21 +362,69 @@ export function Overview({ snapshot }: { snapshot: Snapshot }) {
               return created;
             }).then((ok) => {
               if (ok && newProjectId) {
+                const recent = JSON.parse(localStorage.getItem('factory.recentPaths') ?? '[]');
+                const updated = [repoPath.trim(), ...recent.filter((p: string) => p !== repoPath.trim())].slice(0, 5);
+                localStorage.setItem('factory.recentPaths', JSON.stringify(updated));
                 setRepoPath('');
                 window.location.hash = laneHref(newProjectId);
               }
             });
           }}
         >
-          <input
-            value={repoPath}
-            onChange={(event) => setRepoPath(event.target.value)}
-            placeholder="/home/me/some-repo — the path you open in terminal tabs"
-            aria-label="Repository path"
-          />
-          <button type="submit" className="primary" disabled={register.busy || !repoPath.trim()}>Register</button>
+          <div className="stack" style={{ width: '100%' }}>
+            <div className="row" style={{ width: '100%', alignItems: 'flex-start' }}>
+              <input
+                value={repoPath}
+                onChange={(event) => setRepoPath(event.target.value)}
+                placeholder="/home/me/some-repo — the path you open in terminal tabs"
+                aria-label="Repository path"
+                list="recent-paths"
+                style={{ flex: 1 }}
+              />
+              <datalist id="recent-paths">
+                {JSON.parse(localStorage.getItem('factory.recentPaths') ?? '[]').map((p: string, i: number) => (
+                  <option key={i} value={p} />
+                ))}
+              </datalist>
+              <button type="submit" className="primary" disabled={register.busy || !repoPath.trim()}>Register</button>
+            </div>
+            {repoPath.trim() && (
+              <div className="stack" style={{ marginTop: '0.5rem' }}>
+                <button
+                  type="button"
+                  className="small-btn"
+                  onClick={() => { setInspectPath(repoPath.trim()); }}
+                  disabled={register.busy || inspect.loading}
+                >
+                  {inspect.loading ? 'Inspecting…' : 'Preview detected info'}
+                </button>
+                {inspect.data && (
+                  <div className="stack" style={{ marginTop: '0.5rem' }}>
+                    <div className="kv">
+                      <span>Name</span><span>{inspect.data.name ?? '(unknown)'}</span>
+                    </div>
+                    <div className="kv">
+                      <span>Language</span><span>{inspect.data.language ?? '(unknown)'}</span>
+                    </div>
+                    <div className="kv">
+                      <span>Package manager</span><span>{inspect.data.packageManager ?? '(none)'}</span>
+                    </div>
+                    <div className="kv">
+                      <span>Git repo</span><span>{inspect.data.isGitRepo ? '✓' : '✕'}</span>
+                    </div>
+                    <div className="kv">
+                      <span>package.json</span><span>{inspect.data.hasPackageJson ? '✓' : '✕'}</span>
+                    </div>
+                  </div>
+                )}
+                {inspect.error && (
+                  <ErrorNote when={true}>{inspect.error}</ErrorNote>
+                )}
+              </div>
+            )}
+          </div>
         </form>
-        <ErrorNote when={register.error}>{register.error}</ErrorNote>
+        <ErrorNote when={register.error && !repoPath.trim()}>{register.error}</ErrorNote>
         <p className="muted small">
           Portfolio projects sync at startup; use this for any other repo.
           Re-registering the same path updates its detected info.

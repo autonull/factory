@@ -112,10 +112,48 @@ Description: {{maintenance.description}}
 
 Work only inside the repository. Follow repository instructions (AGENTS.md) where present. Commit logical changes with clear messages if you change files; do not amend, reset, or force-push. Run only targeted checks, batched. End with a short summary of what changed and what remains.`;
 
+const VERIFICATION = `Run verification for {{task.path}} in {{project.name}}.
+
+Repository: {{project.repoPath}}
+Branch: {{git.branch}}
+
+Run the detected test/lint/build suites. Report results with exactly:
+SUITES:
+- name: <suite>
+  status: passed|failed|skipped
+  passed: <n>
+  failed: <n>
+  skipped: <n>
+  durationMs: <n>
+
+End with one line:
+VERIFICATION: passed
+or
+VERIFICATION: failed`;
+
+const SYNTHETIC = `Synthetic wrap-up for {{project.name}}.
+
+This is a factory-generated handoff turn (no model call). The previous session was too full to continue.
+
+Current plan file: {{task.path}}
+Progress: {{task.lastProgress}}
+Feedback: {{task.feedback}}
+
+Generate a handoff document:
+1. Summarize what was completed (from plan file checkboxes + progress marker).
+2. List remaining unchecked items verbatim.
+3. Note relevant commits, discoveries, and blockers.
+4. Write to the next plan file in sequence ({{work.nextFile}}).
+5. Commit the handoff document.
+
+End with: HANDOFF: complete`;
+
 const BUILT_INS: Record<ExecTemplate, string> = {
   continue: BUILT_IN,
   review: REVIEW,
   maintenance: MAINTENANCE,
+  verification: VERIFICATION,
+  synthetic: SYNTHETIC,
 };
 
 export function defaultPrompts(): Record<ExecTemplate, string> {
@@ -128,6 +166,7 @@ export function promptTemplate(
 ): string {
   const override = template === 'review' ? project.config.reviewPrompt
     : template === 'maintenance' ? project.config.maintenancePrompt
+    : template === 'verification' ? project.config.verificationPrompt
     : project.config.continuationPrompt;
   return override?.trim() ? override : (BUILT_INS[template] ?? BUILT_IN);
 }
