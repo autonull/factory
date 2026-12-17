@@ -78,6 +78,11 @@ if (prompt.includes('failonce')) {
 if (prompt.includes('sleep')) {
   console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: 'sleeping' } }));
   process.on('SIGTERM', () => {});
+  setInterval(() => console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: ' still here' } })), 300);
+} else if (prompt.includes('silent')) {
+  setInterval(() => {}, 1000);
+} else if (prompt.includes('stall')) {
+  console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: 'starting' } }));
   setInterval(() => {}, 1000);
 } else {
   console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: (session ? 'continued' : 'hello') + ' ' } }));
@@ -199,6 +204,8 @@ describe('factory2', () => {
         FAKE_DIR: dir,
         FAKE_LOG: logFile,
         FACTORY_MODEL: 'fake/model',
+        FACTORY_FIRST_OUTPUT_TIMEOUT_MS: '1500',
+        FACTORY_STALL_TIMEOUT_MS: '1500',
       },
       stdio: 'ignore',
     });
@@ -327,6 +334,18 @@ describe('factory2', () => {
     const rb = (await client.call<Run[]>('run.list', { taskId: b.id }))[0]!;
     expect(ra.ended_at!).toBeLessThanOrEqual(rb.started_at);
   });
+
+  it('explains first-output and stall timeouts', async () => {
+    const silent = await client.call<Task>('task.addPrompt', { projectId, prompt: 'be silent' });
+    const silentSnap = await client.waitFor((s) =>
+      s.tasks.find((t) => t.id === silent.id)?.status === 'failed', 20_000);
+    expect(silentSnap.tasks.find((t) => t.id === silent.id)!.error).toMatch(/timeout/);
+
+    const stall = await client.call<Task>('task.addPrompt', { projectId, prompt: 'stall please' });
+    const stallSnap = await client.waitFor((s) =>
+      s.tasks.find((t) => t.id === stall.id)?.status === 'failed', 20_000);
+    expect(stallSnap.tasks.find((t) => t.id === stall.id)!.error).toMatch(/stall|timeout/);
+  }, 30_000);
 
   it('stops the active run and kills its process', async () => {
     const task = await client.call<Task>('task.add', { projectId, path: 'TODO-sleep.md' });

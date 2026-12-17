@@ -65,10 +65,38 @@ export function runOpencode(
   let capturedSessionId: string | null = sessionId;
   let capturedError: string | null = null;
   let lastText = '';
+  const startedAt = Date.now();
+  let lastActivityAt = startedAt;
+  let firstByteAt = 0;
+  let watchdogError: string | null = null;
+  let closed = false;
+
+  const touch = () => {
+    lastActivityAt = Date.now();
+    if (!firstByteAt) firstByteAt = lastActivityAt;
+    callbacks.onActivity();
+  };
+
+  const watchdog = setInterval(() => {
+    if (watchdogError || closed) return;
+    const now = Date.now();
+    const elapsed = Math.round((now - startedAt) / 1000);
+    if (!firstByteAt && now - startedAt > config.firstOutputTimeoutMs) {
+      watchdogError = `first-output timeout after ${elapsed}s; no output`;
+    } else if (firstByteAt && now - lastActivityAt > config.stallTimeoutMs) {
+      const age = Math.round((now - lastActivityAt) / 1000);
+      watchdogError = `stall timeout after ${elapsed}s — last activity ${age}s ago; last output: ${lastText.slice(-300) || '(none)'}`;
+    }
+    if (watchdogError) {
+      log.warn('[runOpencode] %s', watchdogError);
+      child.kill('SIGTERM');
+    }
+  }, 1000);
+  watchdog.unref();
 
   const handleLine = (line: string) => {
     if (!line.trim()) return;
-    callbacks.onActivity();
+    touch();
     let parsed: OpencodeOutput;
     try {
       parsed = JSON.parse(line) as OpencodeOutput;
@@ -101,7 +129,7 @@ export function runOpencode(
   };
 
   child.stdout?.on('data', (chunk: Buffer) => {
-    callbacks.onActivity();
+    touch();
     let data = chunk.toString('utf8');
     let newline = data.indexOf('\n');
     while (newline >= 0) {
@@ -113,7 +141,7 @@ export function runOpencode(
   });
 
   child.stderr?.on('data', (chunk: Buffer) => {
-    callbacks.onActivity();
+    touch();
     const text = chunk.toString('utf8');
     lastText = `${lastText}${text}`.slice(-500);
     callbacks.onOutput(text);
@@ -149,13 +177,15 @@ export function runOpencode(
       };
     }
 
+    closed = true;
+    clearInterval(watchdog);
     log.info('[runOpencode] result: exitCode=%s timedOut=%s killed=%s signal=%s', result.exitCode, result.timedOut, result.killed, result.signal);
 
     const failed = result.timedOut || result.killed || (result.exitCode !== 0 && result.exitCode !== null);
     const error = failed
-      ? result.timedOut
+      ? watchdogError ?? (result.timedOut
         ? `timeout after ${Math.round(config.timeoutMs / 1000)}s`
-        : capturedError ?? `exit ${result.exitCode ?? 'signal ' + result.signal}`
+        : capturedError ?? `exit ${result.exitCode ?? 'signal ' + result.signal}`)
       : null;
 
     return {
