@@ -8,7 +8,7 @@ import fastifyWebsocket from '@fastify/websocket';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MODEL, PORT } from './config.js';
-import { db, snapshot } from './db.js';
+import { db, snapshot, limits } from './db.js';
 import { handle } from './handlers.js';
 import { healOnStartup, shutdown, enqueue } from './runner.js';
 import { on } from '../../../packages/core/src/events.js';
@@ -59,7 +59,7 @@ app.get('/ws', { websocket: true }, (ws, req) => {
 healOnStartup();
 
 // Forward internal events to WebSocket clients
-on('snapshot', (data) => broadcast({ type: 'snapshot', snapshot: data }));
+on('snapshot', (data) => broadcast({ type: 'snapshot', snapshot: { ...data, limits } }));
 on('event', (data) => broadcast({ type: 'event', event: data }));
 on('output', (data) => broadcast({ type: 'output', runId: data.runId, text: data.text }));
 on('run:done', (data) => broadcast({ type: 'event', event: { ...data, type: 'run.done', id: Date.now(), level: 'info', project_id: null, task_id: data.taskId, run_id: data.runId, ts: Date.now() } }));

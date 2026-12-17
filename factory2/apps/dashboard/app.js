@@ -53,6 +53,16 @@ function fail(error) {
 function connect() {
   const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
   ws = new WebSocket(`${protocol}//${location.host}/ws`);
+  ws.onopen = () => {
+    call('prompt.presets').then((list) => {
+      state.presets = list;
+      render();
+    }).catch(() => { /* presets optional */ });
+    call('event.list', { limit: 200 }).then((list) => {
+      state.events = list;
+      applyFilters();
+    }).catch(() => { /* retried on reconnect */ });
+  };
   ws.onmessage = (message) => {
     const msg = JSON.parse(message.data);
     if (msg.type === 'snapshot') {
@@ -492,12 +502,4 @@ window.addEventListener('hashchange', () => {
 setInterval(updateStatusLine, 1000);
 
 connect();
-call('event.list', { limit: 200 }).then((list) => {
-  state.events = list;
-  applyFilters();
-}).catch(() => { /* retried on reconnect */ });
-call('prompt.presets').then((list) => {
-  state.presets = list;
-  render();
-}).catch(() => { /* presets optional */ });
 render();
