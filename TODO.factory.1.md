@@ -151,7 +151,7 @@ Ordered by value; each one commit, keep green.
 - [x] **B2 Light startup preflight** (`factory-archive/system/preflight.ts` subset): git, opencode, disk, enabled models → emit `system.preflight` (warn on failure), never pause the queue; integration test.
 - [x] **B3 Docs & dead code:** fix stale `factory/` reference in `factory2/README.md`; add architecture map + command list; mark/move the v1 spec `TODO.factory.md`; audit unused `packages/core/src/index.ts` barrel + stale `dist` fields in `packages/core/package.json`; final verification.
 - [x] **B4 UX extras:** dashboard display of `planProgress` / next item (from W2 payloads); coalesce WS `output` pushes (~150 ms) only if the UI lags; optional `task.stop` for a held pending task. (Shipped dashboard plan context on overview cards and lane header; fixed two pre-existing `app.js` syntax errors — duplicate `Modal` and nested template — so the dashboard module loads; coalescing skipped — no observed UI lag; pending `task.stop` still optional.)
-- [ ] **B5 Longer-term (only if needed):** prompt templates/delta (must keep prompt task and `continue` invariants); context/session gauge; heavier preflight/recovery/retention from the archive.
+- [ ] **B5 Longer-term (only if needed):** prompt templates/delta (must keep prompt task and `continue` invariants); context/session gauge; heavier preflight/recovery/retention from the archive. **(Deferred: core loop is complete; the existing context meter covers the current gauge need.)**
 
 **Out of scope (dropped in v2):** provider registry/catalog, provider health, concurrency slots, interventions, backups, portfolio sync, review/verification gates, maintenance jobs, migrations.
 
