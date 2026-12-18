@@ -239,6 +239,7 @@ describe('factory2', () => {
     writeFileSync(join(repo, 'TODO10.md'), '# TODO10\n');
     writeFileSync(join(repo, 'TODO-failonce.md'), '# TODO failonce\n');
     writeFileSync(join(repo, 'TODO-sleep.md'), '# TODO sleep\n');
+    writeFileSync(join(repo, 'TODO-done.md'), '# Done\n- [x] first\n- [x] second\n');
     writeFileSync(join(repo, 'notes.md'), 'notes\n');
     execFileSync('git', ['init', '-b', 'main'], { cwd: repo, stdio: 'ignore' });
     execFileSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@test', 'commit', '--allow-empty', '-m', 'init'], {
@@ -406,6 +407,19 @@ describe('factory2', () => {
     const contEvent = events.find((e) => e.type === 'plan.continue' && JSON.stringify(e.payload).includes('TODO2.md'))!;
     expect(JSON.stringify(contEvent.payload)).toContain('"fresh":true');
   }, 20_000);
+
+  it('completes a plan from all-checked boxes without a progress line', async () => {
+    const task = await client.call<Task>('task.add', { projectId, path: 'TODO-done.md' });
+    await client.waitFor((s) => s.tasks.find((t) => t.id === task.id)?.status === 'done');
+    const snapshot = await client.call<Snapshot>('snapshot.get');
+    expect(snapshot.tasks.filter((t) => t.plan_path === 'TODO-done.md')).toHaveLength(1);
+    const events = await client.call<EventRow[]>('event.list', { limit: 500 });
+    const complete = events.find((entry) =>
+      entry.type === 'plan.complete' && JSON.stringify(entry.payload).includes('TODO-done.md'))!;
+    expect(complete).toBeTruthy();
+    expect(JSON.stringify(complete.payload)).toContain('"progress":100');
+    expect(JSON.stringify(complete.payload)).toContain('"planProgress":100');
+  });
 
   it('exposes the manual-workflow prompt presets', async () => {
     const presets = await client.call<Array<{ id: string; name: string; needsPlan: boolean; template: string }>>('prompt.presets');

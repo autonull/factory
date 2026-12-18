@@ -1,5 +1,5 @@
 <!-- factory:schema: 2 -->
-<!-- factory:progress: 45% -->
+<!-- factory:progress: 70% -->
 
 # Factory2 — Continuation Plan (core usability first)
 
@@ -96,12 +96,12 @@ Consolidating: **D1+D2** = run lifecycle safety; **D3** = plan loop progress; **
 
 ### W2 — Plan loop progress from checkboxes (D3)
 
-- [ ] **W2.1** Port pure parsing from `factory-archive/workitems/parse.ts` into `packages/core/src/plan.ts`:
+- [x] **W2.1** Port pure parsing from `factory-archive/workitems/parse.ts` into `packages/core/src/plan.ts`:
   `contentLines` (skip fenced blocks + blockquotes), `parseWorkItems` (`- [ ]`/`- [x]`, `#` sections), `parsePlanSignals`, `progressMarkerOf` / `feedbackMarkerOf` / `isPlanSignalLine` (accept `<!-- factory:progress: 42% -->` and bare; clamp; last wins), `deriveWork` + `WorkItem`/`WorkDerivation`, `COMPLETE_MARKER`, `SCHEMA_VERSION_MARKER`.
-- [ ] **W2.2** Use a bounded read for the plan file (`readHead(path, 100_000)` from W3.1) in `deriveWork`/`fileProgress`.
-- [ ] **W2.3** `maybeContinue`: `progress = reportedProgress(output) ?? fileProgress(repoPath, planPath) ?? derivedPercent`. Derived percent is used only when the file has work items (`total > 0`) or a completion marker; all-checked = 100, no items = `undefined` (keeps `plan.progressMissing`).
-- [ ] **W2.4** Additive payloads: `plan.progressMissing` adds `checked`, `total`, `nextItem` (when known); `run.done`/`plan.complete` add `planProgress` percent when readable.
-- [ ] **W2.5 Tests:** unit — sections, fences/quotes ignored, last marker wins, clamp, completion cases (marker, 100%, all checked, no items → undefined); integration — repo plan file `TODO-done.md` with all boxes checked + default fake output (no progress line) → expect `plan.complete` event (no continuation).
+- [x] **W2.2** Use a bounded read for the plan file (`readHead(path, 100_000)` from W3.1) in `deriveWork`/`fileProgress`.
+- [x] **W2.3** `maybeContinue`: `progress = reportedProgress(output) ?? fileProgress(repoPath, planPath) ?? derivedPercent`. Derived percent is used only when the file has work items (`total > 0`) or a completion marker; all-checked = 100, no items = `undefined` (keeps `plan.progressMissing`).
+- [x] **W2.4** Additive payloads: `plan.progressMissing` adds `checked`, `total`, `nextItem` (when known); `run.done`/`plan.complete` add `planProgress` percent when readable.
+- [x] **W2.5 Tests:** unit — sections, fences/quotes ignored, last marker wins, clamp, completion cases (marker, 100%, all checked, no items → undefined); integration — repo plan file `TODO-done.md` with all boxes checked + default fake output (no progress line) → expect `plan.complete` event (no continuation).
 
 **Acceptance:** 19/19; `TODO-done.md` logs `plan.complete`; `plan.progressMissing` still logged for TODO.md/TODO2.md (no boxes).
 

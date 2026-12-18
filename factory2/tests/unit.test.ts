@@ -3,6 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { capOutput, headBytes, readHead, tailBytes } from '../packages/core/src/bytes.js';
+import {
+  COMPLETE_MARKER, contentLines, deriveWork, derivedPercent, fileDerivation, fileProgress,
+  isPlanSignalLine, parsePlanSignals, parseWorkItems, progressMarkerOf,
+} from '../packages/core/src/plan.js';
 
 describe('bytes', () => {
   it('takes head and tail byte budgets without splitting code points', () => {
@@ -43,5 +47,85 @@ describe('bytes', () => {
     expect(Buffer.byteLength(clipped)).toBeLessThanOrEqual(50);
 
     expect(capOutput('abcdef', 3, '...')).toBe('abc');
+  });
+});
+
+describe('plan parsing', () => {
+  it('derives work items with sections and checkbox progress', () => {
+    const content = '# Plan\n## One\n- [ ] alpha\n- [x] beta\n## Two\n* [X] gamma\n';
+    const work = deriveWork(content);
+    expect(work.total).toBe(3);
+    expect(work.done).toBe(2);
+    expect(work.remaining).toBe(1);
+    expect(work.items.map((item) => item.section)).toEqual(['One', 'One', 'Two']);
+    expect(work.next?.text).toBe('alpha');
+    expect(work.percent).toBe(67);
+  });
+
+  it('ignores checkboxes and markers inside fences and blockquotes', () => {
+    const content = [
+      '- [ ] real',
+      '```md',
+      '- [x] fake',
+      '<!-- factory:progress: 90% -->',
+      '```',
+      '> - [x] quoted',
+      '> <!-- factory:progress: 80% -->',
+    ].join('\n');
+    expect(parsePlanSignals(content).percent).toBeUndefined();
+    expect(parseWorkItems(content).map((item) => item.text)).toEqual(['real']);
+    expect(contentLines(content).some((line) => line.includes('factory:progress'))).toBe(false);
+  });
+
+  it('uses the last marker, clamps progress, and parses signals', () => {
+    expect(progressMarkerOf('factory:progress: 150%')).toBe(100);
+    expect(progressMarkerOf('<!-- factory:progress: 42% -->')).toBe(42);
+    expect(progressMarkerOf('factory:progress: 0')).toBe(0);
+    const signals = parsePlanSignals([
+      '<!-- factory:progress: 40% -->',
+      '<!-- factory:progress: 80% -->',
+      'factory:feedback: doing well',
+      '<!-- factory:schema: 3 -->',
+    ].join('\n'));
+    expect(signals).toEqual({ percent: 80, feedback: 'doing well', schemaVersion: 3 });
+    expect(isPlanSignalLine('factory:progress: 10%')).toBe(true);
+    expect(isPlanSignalLine('not a signal')).toBe(false);
+  });
+
+  it('handles completion cases and missing items', () => {
+    const marker = deriveWork(`${COMPLETE_MARKER}\n`);
+    expect(marker.complete).toBe(true);
+    expect(marker.percent).toBe(100);
+    expect(derivedPercent(marker)).toBe(100);
+
+    const explicit = deriveWork('factory:progress: 100%');
+    expect(explicit.complete).toBe(true);
+    expect(explicit.percent).toBe(100);
+
+    const allChecked = deriveWork('- [x] a\n- [x] b');
+    expect(allChecked.complete).toBe(true);
+    expect(allChecked.percent).toBe(100);
+    expect(derivedPercent(allChecked)).toBe(100);
+
+    const empty = deriveWork('# Empty plan');
+    expect(empty.complete).toBe(false);
+    expect(empty.percent).toBeUndefined();
+    expect(derivedPercent(empty)).toBeNull();
+
+    expect(derivedPercent(deriveWork('factory:progress: 50%'))).toBeNull();
+  });
+
+  it('reads plan files from a bounded head within the repo root', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'factory2-plan-'));
+    try {
+      writeFileSync(join(dir, 'TODO.md'), '# Plan\n<!-- factory:progress: 60% -->\n');
+      expect(fileProgress(dir, 'TODO.md')).toBe(60);
+      expect(fileDerivation(dir, 'TODO.md')?.total).toBe(0);
+      writeFileSync(join(dir, 'big.md'), `${'x'.repeat(100_000)}\nfactory:progress: 90%\n`);
+      expect(fileProgress(dir, 'big.md')).toBeNull();
+      expect(fileProgress(dir, '../outside.md')).toBeNull();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

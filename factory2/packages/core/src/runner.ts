@@ -16,7 +16,9 @@ import {
   clearModelCooldown,
 } from './store.js';
 import { type AdapterChild, runOpencode } from './adapter.js';
-import { extractPlanPath, fileProgress, reportedProgress, PROGRESS_REPORT_RULE } from './plan.js';
+import {
+  extractPlanPath, fileDerivation, fileProgress, derivedPercent, reportedProgress, PROGRESS_REPORT_RULE,
+} from './plan.js';
 import { lookupContextWindow } from './models.js';
 import { capOutput } from './bytes.js';
 import { createLogger } from './logger.js';
@@ -386,6 +388,12 @@ export function createRunner(deps: RunnerDependencies) {
         const error = failed ? lastError ?? result?.error ?? 'run failed' : null;
         const contextTokens = result?.contextTokens ?? null;
         const contextWindow = usedModel ? await contextWindowFor(usedModel) : null;
+        const planPath = task.plan_path ?? (task.kind === 'plan' ? task.path : extractPlanPath(task.prompt));
+        const planProgress = !failed && planPath
+          ? reportedProgress(getOutput(runId))
+            ?? fileProgress(task.repo_path, planPath)
+            ?? derivedPercent(fileDerivation(task.repo_path, planPath))
+          : null;
         deps.db.prepare(`UPDATE runs SET status = ?, session_id = ?, error = ?, output = ?, context_tokens = ?, context_window = ?, ended_at = ? WHERE id = ?`)
           .run(failed ? 'failed' : 'done', result?.sessionId ?? sessionId, error,
             capOutput(getOutput(runId), deps.config.maxOutput), contextTokens, contextWindow, endedAt, runId);
@@ -402,6 +410,7 @@ export function createRunner(deps: RunnerDependencies) {
             model: usedModel,
             contextTokens: result?.contextTokens ?? null,
             durationMs: endedAt - startedAt,
+            ...(planProgress !== null ? { planProgress } : {}),
           },
         });
         if (result?.sessionId && result.sessionId !== project.session_id) {
@@ -466,14 +475,27 @@ export function createRunner(deps: RunnerDependencies) {
     if (!planPath) return;
     const iteration = task.iteration ?? 1;
     const output = getOutput(runId);
-    const progress = reportedProgress(output) ?? fileProgress(repoPath, planPath);
+    const reported = reportedProgress(output);
+    const marker = reported === null ? fileProgress(repoPath, planPath) : null;
+    const derivation = reported === null && marker === null ? fileDerivation(repoPath, planPath) : null;
+    const progress = reported ?? marker ?? derivedPercent(derivation);
     if (progress === null) {
+      const payload: Record<string, unknown> = {
+        planPath,
+        iteration,
+        note: 'no Plan progress report or progress marker; assuming complete',
+      };
+      if (derivation) {
+        payload.checked = derivation.done;
+        payload.total = derivation.total;
+        if (derivation.next) payload.nextItem = derivation.next.text;
+      }
       logEvent('plan.progressMissing', {
         projectId: task.project_id,
         taskId: task.id,
         runId,
         level: 'warn',
-        payload: { planPath, iteration, note: 'no Plan progress report or progress marker; assuming complete' },
+        payload,
       });
       return;
     }
@@ -482,7 +504,7 @@ export function createRunner(deps: RunnerDependencies) {
         projectId: task.project_id,
         taskId: task.id,
         runId,
-        payload: { planPath, iteration, progress },
+        payload: { planPath, iteration, progress, planProgress: progress },
       });
       return;
     }

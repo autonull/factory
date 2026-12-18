@@ -1,11 +1,37 @@
-import { readFileSync } from 'node:fs';
 import { isAbsolute, relative, resolve } from 'node:path';
+import { readHead } from './bytes.js';
 
 export const PROGRESS_REPORT_RULE =
   'End your reply with one line: `Plan progress: <N>%` (estimated percentage of the plan completed so far).';
 
+export const COMPLETE_MARKER = '<!-- factory:status: complete -->';
+export const SCHEMA_VERSION_MARKER = '<!-- factory:schema:';
+export const PLAN_READ_LIMIT = 100_000;
+
+export interface WorkItem {
+  ordinal: number;
+  text: string;
+  done: boolean;
+  section?: string;
+}
+
+export interface WorkDerivation {
+  items: WorkItem[];
+  done: number;
+  total: number;
+  remaining: number;
+  next: WorkItem | null;
+  percent?: number;
+  feedback?: string;
+  complete: boolean;
+}
+
 const REPORT_RE = /plan\s+progress\s*[:=]\s*(\d{1,3})\s*%/gi;
-const MARKER_RE = /factory:progress:\s*(\d{1,3})\s*%/i;
+const CHECKBOX = /^\s*[-*+]\s+\[([ xX])\]\s+(.*)$/;
+const HEADING = /^#{1,6}\s+(.*)$/;
+const PROGRESS_MARKER = /^\s*(?:<!--\s*)?factory:\s*progress:\s*(\d{1,3})\s*%?\s*(?:-->)?\s*$/i;
+const FEEDBACK_MARKER = /^\s*(?:<!--\s*)?factory:\s*feedback:\s*(.*)$/i;
+const SCHEMA_VERSION_MARKER_RE = /^\s*(?:<!--\s*)?factory:\s*schema:\s*(\d+)\s*(?:-->)?\s*$/i;
 const PATH_RE = /`([^`\s]+\.md)`|([A-Za-z0-9_./-]+\.md)/;
 
 function clamp(value: number): number {
@@ -24,16 +50,132 @@ export function reportedProgress(output: string): number | null {
   return value === null || Number.isNaN(value) ? null : clamp(value);
 }
 
-export function fileProgress(repoPath: string, planPath: string): number | null {
+/** Lines outside fenced code blocks and blockquotes. */
+export function contentLines(content: string): string[] {
+  const lines: string[] = [];
+  let inFence = false;
+  for (const line of content.split(/\r?\n/)) {
+    if (/^\s*(```|~~~)/.test(line)) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence || /^\s*>/.test(line)) continue;
+    lines.push(line);
+  }
+  return lines;
+}
+
+/** `<!-- factory:progress: 42% -->` or bare `factory:progress: 42`; clamped. */
+export function progressMarkerOf(line: string): number | undefined {
+  const match = PROGRESS_MARKER.exec(line);
+  if (!match) return undefined;
+  const value = Number(match[1]);
+  return Number.isFinite(value) ? clamp(value) : undefined;
+}
+
+/** `<!-- factory:feedback: text -->` or bare `factory:feedback: text`. */
+export function feedbackMarkerOf(line: string): string | undefined {
+  const match = FEEDBACK_MARKER.exec(line);
+  if (!match) return undefined;
+  const text = match[1]!.replace(/\s*-->\s*$/, '').trim();
+  return text || undefined;
+}
+
+export function isPlanSignalLine(line: string): boolean {
+  return PROGRESS_MARKER.test(line) || FEEDBACK_MARKER.test(line) || SCHEMA_VERSION_MARKER_RE.test(line);
+}
+
+export interface PlanSignals {
+  percent?: number;
+  feedback?: string;
+  schemaVersion?: number;
+}
+
+export function parsePlanSignals(content: string): PlanSignals {
+  let percent: number | undefined;
+  let feedback: string | undefined;
+  let schemaVersion: number | undefined;
+  for (const line of contentLines(content)) {
+    const progress = progressMarkerOf(line);
+    if (progress !== undefined) percent = progress;
+    const note = feedbackMarkerOf(line);
+    if (note !== undefined) feedback = note;
+    const schemaMatch = SCHEMA_VERSION_MARKER_RE.exec(line);
+    if (schemaMatch) schemaVersion = Number(schemaMatch[1]);
+  }
+  return {
+    ...(percent !== undefined ? { percent } : {}),
+    ...(feedback !== undefined ? { feedback } : {}),
+    ...(schemaVersion !== undefined ? { schemaVersion } : {}),
+  };
+}
+
+export function parseWorkItems(content: string): WorkItem[] {
+  const items: WorkItem[] = [];
+  let section: string | undefined;
+  for (const line of contentLines(content)) {
+    const heading = HEADING.exec(line);
+    if (heading) {
+      section = heading[1]!.trim();
+      continue;
+    }
+    const checkbox = CHECKBOX.exec(line);
+    if (checkbox) {
+      items.push({
+        ordinal: items.length,
+        text: checkbox[2]!.trim(),
+        done: checkbox[1]!.toLowerCase() === 'x',
+        ...(section ? { section } : {}),
+      });
+    }
+  }
+  return items;
+}
+
+export function deriveWork(content: string): WorkDerivation {
+  const items = parseWorkItems(content);
+  const done = items.filter((item) => item.done).length;
+  const lines = contentLines(content);
+  const marker = lines.some((line) => line.includes(COMPLETE_MARKER));
+  const signals = parsePlanSignals(content);
+  const allChecked = items.length > 0 && done === items.length;
+  const complete = marker || (signals.percent !== undefined ? signals.percent >= 100 : allChecked);
+  const percent = signals.percent
+    ?? (complete ? 100 : items.length > 0 ? Math.round((done / items.length) * 100) : undefined);
+  return {
+    items,
+    done,
+    total: items.length,
+    remaining: items.length - done,
+    next: items.find((item) => !item.done) ?? null,
+    ...(percent !== undefined ? { percent } : {}),
+    ...(signals.feedback !== undefined ? { feedback: signals.feedback } : {}),
+    complete,
+  };
+}
+
+function readPlanText(repoPath: string, planPath: string): string | null {
   const root = resolve(repoPath);
   const file = resolve(root, planPath);
   const rel = relative(root, file);
   if (!rel || rel.startsWith('..') || isAbsolute(rel)) return null;
-  try {
-    const text = readFileSync(file, 'utf8');
-    const match = MARKER_RE.exec(text);
-    return match ? clamp(Number(match[1])) : null;
-  } catch {
-    return null;
-  }
+  return readHead(file, PLAN_READ_LIMIT);
+}
+
+export function fileProgress(repoPath: string, planPath: string): number | null {
+  const content = readPlanText(repoPath, planPath);
+  if (content === null) return null;
+  return parsePlanSignals(content).percent ?? null;
+}
+
+export function fileDerivation(repoPath: string, planPath: string): WorkDerivation | null {
+  const content = readPlanText(repoPath, planPath);
+  return content === null ? null : deriveWork(content);
+}
+
+/** Derived percent only when the file has work items or a completion marker. */
+export function derivedPercent(derivation: WorkDerivation | null | undefined): number | null {
+  if (!derivation) return null;
+  if (derivation.total === 0 && !derivation.complete) return null;
+  return derivation.percent ?? null;
 }
