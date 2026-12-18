@@ -10,6 +10,10 @@ import {
   requireTask,
   snapshot,
   newId,
+  listModels,
+  getModelByIdentifier,
+  setModelCooldown,
+  clearModelCooldown,
 } from './store.js';
 import { type AdapterChild, runOpencode } from './adapter.js';
 import { extractPlanPath, fileProgress, reportedProgress, PROGRESS_REPORT_RULE } from './plan.js';
@@ -47,7 +51,9 @@ export function createRunner(deps: RunnerDependencies) {
   let runningTaskId: string | null = null;
   let runningRunId: string | null = null;
   let stoppingRunId: string | null = null;
-  const cooldown = new Map<string, number>();
+  let shuttingDown = false;
+  let wakeWait: (() => void) | null = null;
+  const legacyCooldowns = new Map<string, number>();
   const contextWindows = new Map<string, number | null>();
   const continuationTimers = new Set<ReturnType<typeof setTimeout>>();
 
@@ -110,11 +116,116 @@ export function createRunner(deps: RunnerDependencies) {
     continuationTimers.add(timer);
   }
 
+  function cooldownUntil(identifier: string): number {
+    const model = getModelByIdentifier(deps.db, identifier);
+    return model ? model.cooldown_until ?? 0 : legacyCooldowns.get(identifier) ?? 0;
+  }
+
+  function noteFailure(identifier: string): number {
+    const until = Date.now() + deps.config.cooldownMs;
+    if (!setModelCooldown(deps.db, identifier, until)) legacyCooldowns.set(identifier, until);
+    return until;
+  }
+
+  function noteSuccess(identifier: string) {
+    if (!clearModelCooldown(deps.db, identifier)) legacyCooldowns.delete(identifier);
+  }
+
   function modelCandidates(projectModel: string | null): string[] {
-    const models = [...new Set([projectModel, deps.config.model, ...deps.config.fallbackModels]
-      .filter((model): model is string => Boolean(model)))];
-    const ready = models.filter((model) => (cooldown.get(model) ?? 0) <= Date.now());
-    return ready.length ? ready : models;
+    let queue = listModels(deps.db);
+    if (queue.length === 0) {
+      queue = [deps.config.model, ...deps.config.fallbackModels]
+        .filter((identifier): identifier is string => Boolean(identifier))
+        .map((identifier, index) => ({
+          id: `env-${index}`,
+          identifier,
+          enabled: true,
+          priority: index,
+          cooldown_until: null,
+          created_at: 0,
+        }));
+    }
+    const byName = new Map(queue.map((model) => [model.identifier, model]));
+    const enabled = queue
+      .filter((model) => model.enabled)
+      .toSorted((left, right) => left.priority - right.priority || left.created_at - right.created_at)
+      .map((model) => model.identifier);
+    const candidates: string[] = [];
+    const add = (identifier: string | null) => {
+      if (!identifier) return;
+      const row = byName.get(identifier);
+      if (row && !row.enabled) return;
+      if (!candidates.includes(identifier)) candidates.push(identifier);
+    };
+    add(projectModel);
+    for (const identifier of enabled) add(identifier);
+    return candidates;
+  }
+
+  interface ModelChoice {
+    model: string | null;
+    waitingFor: string | null;
+    waitMs: number;
+    until: number | null;
+  }
+
+  function nextModel(projectModel: string | null, exclude: Set<string>): ModelChoice {
+    const now = Date.now();
+    const candidates = modelCandidates(projectModel).filter((model) => !exclude.has(model));
+    if (candidates.length === 0) return { model: null, waitingFor: null, waitMs: 0, until: null };
+    const ready = candidates.find((model) => cooldownUntil(model) <= now);
+    if (ready) return { model: ready, waitingFor: null, waitMs: 0, until: null };
+    let waitingFor = candidates[0]!;
+    let until = cooldownUntil(waitingFor);
+    for (const model of candidates) {
+      const end = cooldownUntil(model);
+      if (end < until) { waitingFor = model; until = end; }
+    }
+    return { model: null, waitingFor, waitMs: Math.max(1, until - now), until };
+  }
+
+  function sleep(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+      let timer: ReturnType<typeof setTimeout>;
+      const done = () => {
+        clearTimeout(timer);
+        if (wakeWait === done) wakeWait = null;
+        resolve();
+      };
+      timer = setTimeout(done, ms);
+      wakeWait = done;
+    });
+  }
+
+  async function waitForModel(task: TaskRow): Promise<boolean> {
+    const announced = new Set<string>();
+    for (;;) {
+      if (shuttingDown) return false;
+      const row = deps.db.prepare('SELECT status FROM tasks WHERE id = ?').get(task.id) as
+        { status: string } | undefined;
+      if (!row || row.status !== 'pending') return false;
+      const project = requireProject(deps.db, task.project_id);
+      const choice = nextModel(project.model, new Set());
+      if (choice.model) return true;
+      const reason = choice.waitingFor
+        ? `waiting for model ${choice.waitingFor} (cooling)`
+        : 'no model enabled';
+      if (!announced.has(reason)) {
+        announced.add(reason);
+        logEvent('model.wait', {
+          projectId: task.project_id,
+          taskId: task.id,
+          level: 'warn',
+          payload: {
+            reason,
+            model: choice.waitingFor,
+            waitMs: choice.waitMs || null,
+            until: choice.until,
+          },
+        });
+      }
+      await sleep(Math.min(Math.max(choice.waitMs, 250), 1_000));
+    }
   }
 
   function getOutput(runId: string): string {
@@ -132,6 +243,7 @@ export function createRunner(deps: RunnerDependencies) {
   async function runTask(task: TaskRow & { repo_path: string }) {
     log.info('[runTask] starting task=%s project=%s', task.id, task.project_id);
     const project = requireProject(deps.db, task.project_id);
+    if (!(await waitForModel(task))) return;
     const runId = newId();
     const startedAt = Date.now();
     runningTaskId = task.id;
@@ -153,16 +265,45 @@ export function createRunner(deps: RunnerDependencies) {
     emit('snapshot', snapshot(deps.db, deps.config.model));
 
     const prompt = getPromptForTask(task);
-    const candidates = modelCandidates(project.model);
+    const attempted = new Set<string>();
+    const announcedWaits = new Set<string>();
     let sessionId = project.session_id;
-    let usedModel = candidates[0]!;
+    let usedModel: string | null = null;
     let result: Awaited<AdapterChild['promise']> | null = null;
+    let lastError: string | null = null;
 
     // Await each child so the queue (concurrency 1) serializes tasks.
     try {
-      for (let i = 0; i < candidates.length; i += 1) {
-        const model = candidates[i]!;
+      for (;;) {
+        if (stoppingRunId === runId || shuttingDown) break;
+        const fresh = requireProject(deps.db, task.project_id);
+        const choice = nextModel(fresh.model, attempted);
+        if (!choice.model) {
+          if (choice.waitingFor) {
+            const reason = `waiting for model ${choice.waitingFor} (cooling)`;
+            if (!announcedWaits.has(reason)) {
+              announcedWaits.add(reason);
+              const seconds = Math.max(1, Math.ceil(choice.waitMs / 1000));
+              appendOutput(runId, `\n[models] all enabled models are cooling — waiting ${seconds}s for ${choice.waitingFor}\n`);
+              logEvent('model.wait', {
+                projectId: task.project_id,
+                taskId: task.id,
+                runId,
+                level: 'warn',
+                payload: { model: choice.waitingFor, waitMs: choice.waitMs, until: choice.until },
+              });
+            }
+            await sleep(Math.min(Math.max(choice.waitMs, 250), 1_000));
+            continue;
+          }
+          lastError ??= 'no available model — enable a model in Models';
+          break;
+        }
+        const model = choice.model;
+        attempted.add(model);
         usedModel = model;
+        deps.db.prepare('UPDATE runs SET model = ? WHERE id = ?').run(model, runId);
+        emit('snapshot', snapshot(deps.db, deps.config.model));
         const child = runOpencode(deps.config, model, task.repo_path, prompt, sessionId, task.dispatch, {
           onOutput: (text) => appendOutput(runId, text),
           onSpawn: (pid) => {
@@ -172,52 +313,72 @@ export function createRunner(deps: RunnerDependencies) {
         });
         runningChild = child;
         const attempt = await child.promise;
+        runningChild = null;
         result = attempt;
         if (stoppingRunId === runId) break;
-        if (!attempt.timedOut && attempt.exitCode === 0) break;
-        cooldown.set(model, Date.now() + deps.config.cooldownMs);
+        if (!attempt.timedOut && attempt.exitCode === 0) {
+          noteSuccess(model);
+          lastError = null;
+          break;
+        }
+        lastError = attempt.error;
+        noteFailure(model);
         if (attempt.sessionId) sessionId = attempt.sessionId;
-        const next = candidates[i + 1];
-        if (next) {
+        emit('snapshot', snapshot(deps.db, deps.config.model));
+        const next = nextModel(fresh.model, attempted);
+        const target = next.model ?? next.waitingFor;
+        if (target) {
           logEvent('run.fallback', {
             projectId: task.project_id,
             taskId: task.id,
             runId,
             level: 'warn',
-            payload: { from: model, to: next, error: attempt.error },
+            payload: {
+              from: model,
+              to: target,
+              waiting: !next.model,
+              error: attempt.error,
+              cooldownMs: deps.config.cooldownMs,
+            },
           });
         }
       }
-      if (!result) throw new Error('no model attempted');
       const stopped = stoppingRunId === runId;
-      const failed = !stopped && (result.timedOut || result.exitCode !== 0);
       const endedAt = Date.now();
       if (!stopped) {
-        deps.db.prepare(`UPDATE runs SET status = ?, session_id = ?, error = ?, output = ?, ended_at = ? WHERE id = ?`)
-          .run(failed ? 'failed' : 'done', result.sessionId, result.error, getOutput(runId), endedAt, runId);
+        const failed = !result || result.timedOut || result.exitCode !== 0;
+        const error = failed ? lastError ?? result?.error ?? 'run failed' : null;
+        const contextTokens = result?.contextTokens ?? null;
+        const contextWindow = usedModel ? await contextWindowFor(usedModel) : null;
+        deps.db.prepare(`UPDATE runs SET status = ?, session_id = ?, error = ?, output = ?, context_tokens = ?, context_window = ?, ended_at = ? WHERE id = ?`)
+          .run(failed ? 'failed' : 'done', result?.sessionId ?? sessionId, error, getOutput(runId), contextTokens, contextWindow, endedAt, runId);
         deps.db.prepare('UPDATE tasks SET status = ?, error = ?, updated_at = ? WHERE id = ?')
-          .run(failed ? 'failed' : 'done', result.error, endedAt, task.id);
+          .run(failed ? 'failed' : 'done', error, endedAt, task.id);
         logEvent(failed ? 'run.failed' : 'run.done', {
           projectId: task.project_id,
           taskId: task.id,
           runId,
           level: failed ? 'error' : 'info',
           payload: {
-            error: result.error,
-            sessionId: result.sessionId,
+            error,
+            sessionId: result?.sessionId ?? null,
             model: usedModel,
-            contextTokens: result.contextTokens,
+            contextTokens: result?.contextTokens ?? null,
             durationMs: endedAt - startedAt,
           },
         });
-      }
-      if (stopped && result.sessionId) {
+        if (result?.sessionId && result.sessionId !== project.session_id) {
+          deps.db.prepare('UPDATE projects SET session_id = ? WHERE id = ?').run(result.sessionId, project.id);
+        }
+        if (!failed && result && deps.config.autoContinue) {
+          await maybeContinue(task, task.repo_path, runId, result, usedModel ?? deps.config.model);
+        }
+      } else if (result?.sessionId) {
         deps.db.prepare('UPDATE runs SET session_id = ? WHERE id = ?').run(result.sessionId, runId);
+        if (result.sessionId !== project.session_id) {
+          deps.db.prepare('UPDATE projects SET session_id = ? WHERE id = ?').run(result.sessionId, project.id);
+        }
       }
-      if (result.sessionId && result.sessionId !== project.session_id) {
-        deps.db.prepare('UPDATE projects SET session_id = ? WHERE id = ?').run(result.sessionId, project.id);
-      }
-      if (!stopped && !failed && deps.config.autoContinue) await maybeContinue(task, task.repo_path, runId, result, usedModel);
     } finally {
       runningChild = null;
       runningTaskId = null;
@@ -228,18 +389,21 @@ export function createRunner(deps: RunnerDependencies) {
     }
   }
 
-  function stopActive(): boolean {
-    if (!runningChild || !runningTaskId || !runningRunId) return false;
+  async function stopActive(): Promise<boolean> {
+    if (!runningTaskId || !runningRunId) return false;
     const runId = runningRunId;
     const taskId = runningTaskId;
-    const row = deps.db.prepare('SELECT project_id, started_at FROM runs WHERE id = ?').get(runId) as unknown as
-      { project_id: string; started_at: number } | undefined;
+    const row = deps.db.prepare('SELECT project_id, started_at, model FROM runs WHERE id = ?').get(runId) as unknown as
+      { project_id: string; started_at: number; model: string | null } | undefined;
     stoppingRunId = runId;
-    runningChild.kill('SIGTERM');
+    runningChild?.kill('SIGTERM');
+    wakeWait?.();
     const endedAt = Date.now();
     const durationMs = endedAt - (row?.started_at ?? endedAt);
-    deps.db.prepare("UPDATE runs SET status = 'stopped', output = ?, ended_at = ? WHERE id = ?")
-      .run(getOutput(runId), endedAt, runId);
+    const contextTokens = null; // adapter captures in step_finish, not accessible here
+    const contextWindow = row?.model ? await contextWindowFor(row.model) : null;
+    deps.db.prepare("UPDATE runs SET status = 'stopped', output = ?, context_tokens = ?, context_window = ?, ended_at = ? WHERE id = ?")
+      .run(getOutput(runId), contextTokens, contextWindow, endedAt, runId);
     deps.db.prepare("UPDATE tasks SET status = 'stopped', updated_at = ? WHERE id = ?").run(endedAt, taskId);
     logEvent('run.stopped', {
       projectId: row?.project_id ?? null,
@@ -339,13 +503,15 @@ export function createRunner(deps: RunnerDependencies) {
   }
 
   async function shutdown(): Promise<void> {
+    shuttingDown = true;
+    wakeWait?.();
     for (const timer of continuationTimers) clearTimeout(timer);
     continuationTimers.clear();
     queue.pause();
     queue.clear();
+    if (runningRunId) stoppingRunId = runningRunId;
     if (runningChild) {
       log.info('[shutdown] killing pid=%d', runningChild.pid);
-      if (runningRunId) stoppingRunId = runningRunId;
       runningChild.kill('SIGTERM');
       await runningChild.promise;
     }
@@ -432,7 +598,7 @@ export function getPromptPreview(deps: RunnerDependencies, taskId: string): stri
 }
 
 export function listRunsForTask(deps: RunnerDependencies, taskId: string): RunRow[] {
-  return deps.db.prepare(`SELECT id, task_id, project_id, status, session_id, pid, error, started_at, ended_at
+  return deps.db.prepare(`SELECT id, task_id, project_id, status, session_id, pid, error, model, started_at, ended_at
     FROM runs WHERE task_id = ? ORDER BY started_at DESC`).all(taskId) as unknown as RunRow[];
 }
 

@@ -49,7 +49,7 @@ app.get('/ws', { websocket: true }, (ws) => {
       return;
     }
     try {
-      const result = handle(String(msg.method ?? ''), msg.params ?? {});
+      const result = await handle(String(msg.method ?? ''), msg.params ?? {});
       ws.send(JSON.stringify({ id: msg.id, result }));
     } catch (error) {
       ws.send(JSON.stringify({ id: msg.id, error: error instanceof Error ? error.message : String(error) }));

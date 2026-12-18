@@ -10,42 +10,51 @@ in practice. This rewrite keeps the design small and relaxed.
 
 1. Register a repo (`repoPath`)
 2. Queue a **plan** (`TODO12.md`) or a **prompt** (free text)
-3. Run `opencode run --model $FACTORY_MODEL --format json <prompt>` in the repo
+3. Pick the next ready model from the **model queue** and run
+   `opencode run --model <model> --format json <prompt>` in the repo
 4. Stream the model's text output live to the browser
 5. Record each attempt as a **run** (`running → done | failed`), with its output,
-   session id, pid, error and duration
+   session id, pid, error, model and duration
 6. **Session dispatch** per task: `continue` (default), `fresh`, `fork`
 7. **Retry** a failed task (same dispatch / session), or **remove** it
-8. **Activity**: append-only event log (project → task → run lifecycle)
-9. **Project info**: detected `TODO*.md` files (sequence order) + git branch
-10. Kill child processes on shutdown; heal stale `running` rows on startup
+8. **Model queue**: ordered enabled models, per-model cooldown on failure,
+   wait when every enabled model is cooling or none is enabled
+9. **Activity**: append-only event log (project → task → run lifecycle)
+10. **Project info**: detected `TODO*.md` files (sequence order) + git branch
+11. Kill child processes on shutdown; heal stale `running` rows on startup
 
 ## Explicitly dropped (relaxed)
 
 | Dropped | Why it's safe to drop |
 |---------|-----------------------|
-| Provider/model registry, priority, preferences | One model via `FACTORY_MODEL` env |
-| Concurrency slots, cooldowns, health | One task at a time, serial |
+| Provider registry, catalog discovery, provider health | Models are identifiers; the queue is a flat ordered list |
+| Provider concurrency slots | One task at a time, serial |
 | Interventions, preflight, recovery, backups | Errors are shown on the run |
 | Review / verification / handoff / wrap-up | opencode handles the work |
 | Session branches / context gauge / prompt wrapping | `-s <id>` / `--fork` only |
 | Git policy / shim / maintenance jobs / portfolio sync | opencode's own git |
 
-## Data model (4 tables)
+## Data model (5 tables)
 
 ```sql
 projects(id, name, repo_path UNIQUE, session_id, model, created_at)
 tasks(id, project_id, kind plan|prompt, path, prompt, dispatch, status, error,
       plan_path, source_prompt, iteration, created_at, updated_at)
-runs(id, task_id, project_id, status, session_id, pid, error, output, started_at, ended_at)
+runs(id, task_id, project_id, status, session_id, pid, error, model, output,
+     started_at, ended_at)
 events(id, project_id, task_id, run_id, type, level, payload, ts)
+models(id, identifier UNIQUE, enabled, priority, cooldown_until, created_at)
 ```
 
 - `task.status`: `pending | running | done | failed | stopped`
 - `task.plan_path` / `source_prompt` / `iteration`: plan loop state
 - `task.dispatch`: `continue | fresh | fork`
 - `project.session_id`: the lane's current OpenCode session (adopted from runs)
+- `project.model`: optional lane preference (tried first, then the queue)
+- `run.model`: model used by the latest attempt (fallback updates it)
 - `run.output`: last 512 KB; the live stream goes over WS (`output` push)
+- `models`: selection queue; lower `priority` runs first, `enabled` and
+  `cooldown_until` gate availability
 - `events`: newest 2000 kept
 
 ## API (WebSocket `/ws`, JSON)
@@ -54,12 +63,17 @@ Request `{ id, method, params }` → Response `{ id, result }` or `{ id, error }
 
 | Method | Params | Result |
 |--------|--------|--------|
-| `snapshot.get` | — | `{ projects, tasks, runs, model, limits }` |
+| `snapshot.get` | — | `{ projects, tasks, runs, model, models, limits }` |
 | `prompt.presets` | — | preset list (`id`, `name`, `needsPlan`, `template`) |
+| `model.add` | `{ identifier }` | model (enabled, appended) |
+| `model.remove` | `{ id }` | `true` (clears matching lane preferences) |
+| `model.setEnabled` | `{ id, enabled }` | model |
+| `model.reorder` | `{ ids }` | `true` (full ordered list) |
+| `model.retry` | `{ id }` | `true` (clear cooldown now) |
 | `project.add` | `{ repoPath, name? }` | project |
 | `project.remove` | `{ id }` | `true` |
 | `project.info` | `{ id }` | `{ todoFiles, branch }` |
-| `project.setModel` | `{ id, model }` | `true` |
+| `project.setModel` | `{ id, model }` | project (`null` = Auto) |
 | `project.clearSession` | `{ id }` | `true` |
 | `task.add` | `{ projectId, path, dispatch? }` | task (plan) |
 | `task.addPrompt` | `{ projectId, prompt, planPath?, dispatch? }` | task (prompt) |
@@ -122,6 +136,29 @@ path. Use `factory2/` for the manual TUI workflow.
 | `fresh` | none (new session) | adopt `sessionID` |
 | `fork` | `-s <project.session_id> --fork` | adopt the forked `sessionID` |
 
+## Model queue
+
+Top to bottom is the selection queue (`priority` order). Each run picks the first
+**ready** model: enabled and not cooling down.
+
+- **Seed:** the first start on an empty database seeds `FACTORY_MODEL` then
+  `FACTORY_FALLBACK_MODELS`, all enabled. After that the queue is managed in
+  `Models` (or via the API); changing env does not reorder or re-enable it.
+- **Lane preference:** a lane's `project.model` is tried first when it is
+  enabled (or not in the queue yet), then the queue takes over. A disabled known
+  model is skipped. Removing a model clears matching lane preferences.
+- **Failure → cooldown:** a failed/timed-out attempt sets `cooldown_until` for
+  that model (`FACTORY_COOLDOWN_MS`) and the run immediately tries the next
+  ready model. `run.fallback` records `from` / `to` and `run.failed` / `run.done`
+  record the last model. A success clears its cooldown.
+- **Cooling / none enabled:** the queue holds the next pending task. If every
+  enabled model is cooling, it waits until the earliest cooldown ends and retries
+  (`model.wait` event). If no model is enabled, it waits until one is enabled
+  in `Models`; `Retry now` clears a cooldown early. Removing the pending task
+  or shutting down ends the wait.
+- **Cooldown persistence:** cooldowns are in SQLite, so a restart keeps them
+  until they expire. Context-window lookup failure no longer blocks the run.
+
 ## Run
 
 ```bash
@@ -132,8 +169,10 @@ pnpm run factory          # PORT=8092
 ```
 
 Env: `PORT` (8092), `FACTORY_HOST` (`0.0.0.0` — LAN reachable; use
-`127.0.0.1` for local only), `FACTORY_MODEL` (`openscale/deepseek/deepseek-v4.1-flash`),
-`FACTORY_FALLBACK_MODELS` (comma-separated), `FACTORY_COOLDOWN_MS` (120000),
+`127.0.0.1` for local only), `FACTORY_MODEL`
+(`openscale/deepseek/deepseek-v4.1-flash`; seeds the model queue when empty),
+`FACTORY_FALLBACK_MODELS` (comma-separated; seeds the queue after the default),
+`FACTORY_COOLDOWN_MS` (120000; cooldown after a failed model attempt),
 `FACTORY_EVENT_LOG` (optional JSONL file for all events),
 `FACTORY_AUTO_CONTINUE` (`1`; `0` disables the plan loop),
 `FACTORY_CONTEXT_THRESHOLD` (30 — fresh session above this % of context),
@@ -146,12 +185,12 @@ fails), `FACTORY_CONTINUE_PROMPT` (`continue`),
 
 `pnpm typecheck` — strict TypeScript check (`tsc --noEmit`).
 
-`pnpm test` — fake-opencode suite (17 tests): plan run + output + session,
+`pnpm test` — fake-opencode suite (19 tests): plan run + output + session,
 failed run error, retry continues session, fresh vs continue dispatch, fork
 dispatch, prompt task, project info, event lifecycle, serialized queue,
-per-project model + fallback, first-output/stall timeouts, stop, shutdown
-kills child, plan auto-continue loop (same session + fresh), presets,
-visible tool/thinking output.
+per-project model + fallback, model queue order/disable + hold-until-enabled,
+first-output/stall timeouts, stop, shutdown kills child, plan auto-continue
+loop (same session + fresh), presets, visible tool/thinking output.
 
 `pnpm run lab:accept` — real CLI toy run (fresh toy repo, TODO1 + TODO2 in the
 same session, checks commits + plan updates). `pnpm run lab:accept -- <model>`
@@ -191,43 +230,103 @@ cd /home/me/bizagent/factory2 && pnpm run factory
 
 Single page with hash routes:
 
-- `#/` — Overview: lane cards (status, queue/failed/run counts, session)
-- `#/p/<id>` — Lane (GoldenLayout dock). Header: name, repo path, status,
-  branch, session, model, queue counts, sidebar toggle (`B`). Output pane is
-  the focus: status line (started / last output age), live stats
-  (running/queued/failed/done/runs), output (model text + one `[tool] detail`
-  line per tool call, e.g. `[shell] ls -la`, `[read] path`, `[write] path`,
-  its indented output clipped to 2 KB, `[thinking]` blocks if emitted, and
-  `[error]` lines), and the action bar under it
-  (Stop `Esc`, Continue `C`, Retry `R`, `Ctrl+Enter` queues from the sidebar).
-  Collapsible sidebar with tabs `Enqueue` (dispatch, plan chips, plan form,
-  preset, prompt, Queue prompt), `Queue` (tasks: status, runs, dispatch,
-  Retry, Remove, error + next action), `Advanced` (model override, Clear
-  session, timeouts, plan loop settings), `Events` (raw lane events). Panes can be dragged,
-  resized or maximised; the layout is saved per lane in `localStorage`.
-  Sidebar collapsed (`B` or the header button) leaves only header + full-size
-  output.
-- `#/activity` — Activity: event list with project + level filters
+- `#/` — Overview: system status strip (models ready/cooling/disabled, queue
+  waiting, running, failed) and lane cards (status, next model, queued / failed
+  / runs / session). Lane status: `running`, `queued`, `waiting` (queued, all
+  enabled models cooling), `blocked` (queued, no model enabled), `done`,
+  `failed`, `stopped`, `idle`.
+- `#/models` — Model queue: top-to-bottom priority, enabled toggle, ↑↓ order,
+  `next` badge, cooling countdown, `Retry now`, armed `Remove`, add identifier.
+  Warnings when no model is enabled or all enabled models are cooling.
+- `#/p/<id>` — Lane (fixed GoldenLayout dock). Header: name, repo path, status,
+  branch, session, **model selector** (`Auto — next: …` or a lane preference),
+  model queue summary, counts, sidebar toggle (`B`). Tabs: `➕ Add task`,
+  `📋 Tasks`, `⚙️ Settings`, `📜 Log`. Output pane is the focus: status line
+  (model, started / last output age, or final status + error + duration + next
+  action; waiting / blocked note when queued without a ready model), stage
+  chips (running/queued/done/failed/runs), output (model text + one
+  `[tool] detail` line per tool call, indented output clipped to 2 KB,
+  `[thinking]`, `[error]`, `[models]` wait notes), and the color-coded action
+  bar (Stop, Continue, Retry + keycap hints). `➕ Add task`: dispatch, plan
+  chips + plan form, preset, prompt, Queue plan/prompt. `📋 Tasks`: status,
+  runs, dispatch, Retry, Remove, error + next action. `⚙️ Settings`: lane
+  model preference, Clear session, limits and plan loop settings. `📜 Log`:
+  raw lane events.
+  The layout is intentionally fixed: tabs cannot be dragged or reordered,
+  layouts are not saved, and toggling the dock sidebar (`B`) reloads the
+  default layout (output + tab stack; collapsed leaves output only). Narrow
+  screens stack the output above the tabs.
+- `#/activity` — 📜 Activity: event list with project + level filters
+
+Hotkeys (lane): `Esc` stop (blurs a field first), `C` continue-plan, `R` retry
+last failed/stopped, `B` toggle the dock sidebar / reset the layout, `A` Add
+task, `T` Tasks, `S` Settings, `L` Log, `M` Models, `Ctrl/Cmd+Enter` queue from
+the focused sidebar form. On other views `M` opens Models; `Esc` blurs a field.
+Nav also shows the Models keycap (`M`).
+
+**Mnemonics and color coding**
+
+| Key | Emoji | Color | Action |
+|-----|-------|-------|--------|
+| `Esc` | ⏹️ | red | stop the active run |
+| `C` | ▶️ | green | continue the current plan |
+| `R` | 🔄 | amber | retry the last failed/stopped task |
+| `A` | ➕ | green | open Add task and focus the plan field |
+| `T` | 📋 | cyan | show Tasks |
+| `S` | ⚙️ | violet | show Settings |
+| `L` | 📜 | muted | show Log |
+| `B` | ↔️ | muted | toggle dock sidebar / reset layout |
+| `M` | 🧠 | violet | open Models |
+| `Ctrl+Enter` | ➕ | amber | queue from the focused form |
+
+Statuses always show an emoji + text and keep their semantic color: 🏃 running
+(cyan), ⏳ queued/pending (amber), 🕒 waiting (amber), 🚫 blocked (red),
+✅ done/ready (green), ❌ failed (red), ⏹️ stopped (amber), ⚪ idle
+(muted). Icons are `aria-hidden`; labels remain plain text, so color is
+never the only signal.
+
+**Visual system**
+
+- Surfaces use semi-opaque tinted gradients, not flat gray: page radial
+  cyan/violet wash, gradient sidebar, gradient cards and panels, tinted
+  badges, status pills, stage chips, task rows, model rows, notices and event
+  rows. Each status keeps its color family (cyan active, green ready, amber
+  waiting/retry, red failed/stop, violet config/models).
+- Typography separates roles: system sans-serif for UI, headings, labels and
+  prose; monospace for run output, identifiers, paths, limits, events and
+  keycaps. Size/weight vary by hierarchy (`h2` strong and larger, labels
+  uppercase/letter-spaced, identifiers bold, metadata smaller and muted).
+- The sidebar is grouped into `Workspace`, `Lanes`, and `Add lane` sections;
+  the lane header groups state, model selection, counts and sidebar toggle;
+  Activity filters sit in their own gradient bar.
 
 GoldenLayout is vendored into `apps/dashboard/vendor/` as an ES module bundle
 (`golden-layout` 2.6.0, minified). Rebuild it with `pnpm run vendor`; the
 package itself is a dependency in `package.json`.
 
-Dark-mode screenshots (headless Chromium, OpenScale deepseek) live in
-`screenshots/`:
+Dark-mode screenshots (headless Chromium, fake CLI) live in `screenshots/`:
 
 | File | Screen / state |
 |------|----------------|
 | `overview-empty.png` | Overview, no lanes yet |
-| `overview.png` | Overview with a lane |
-| `lane-empty.png` | Lane, fresh (Enqueue tab, output focused) |
+| `overview.png` | Overview with a lane and status strip |
+| `overview-models.png` | Overview with a reordered model queue |
+| `models-initial.png` | Models page after first seed |
+| `models.png` | Models page with a reordered queue |
+| `models-cooling.png` | Models page, all enabled models cooling |
+| `lane-empty.png` | Lane, fresh (Add task tab, output focused) |
 | `lane-preset.png` | Lane, plan chip + preset prompt filled |
-| `lane-running.png` | Lane, running (Stop enabled, ages, live stats) |
-| `lane-collapsed.png` | Lane, sidebar collapsed (header + output only) |
-| `lane-advanced.png` | Lane, Advanced tab (model, session, timeouts) |
-| `lane-events.png` | Lane, Events tab (raw lane events) |
-| `lane-done.png` | Lane, done (output, session) |
-| `lane-queue.png` | Lane, Queue tab (tasks) |
+| `lane-running.png` | Lane, running (model, ages, live chips) |
+| `lane-queue.png` | Lane, Tasks tab (running + done tasks) |
 | `lane-stopped.png` | Lane, stopped |
-| `lane-failed.png` | Lane, Queue tab with failed task (reason + next action) |
+| `lane-done.png` | Lane, done (model, output) |
+| `lane-settings.png` | Lane, Settings tab (model preference, session, limits) |
+| `lane-events.png` | Lane, Log tab (raw lane events) |
+| `lane-collapsed.png` | Lane, dock sidebar collapsed (output only) |
+| `lane-blocked.png` | Lane, queued with no model enabled |
+| `lane-resumed.png` | Lane, held task resumed after enabling a model |
+| `lane-failed.png` | Lane, failed with cooldown + next action |
+| `mobile-overview.png` | Mobile overview |
+| `mobile-models.png` | Mobile Models page |
+| `mobile-lane.png` | Mobile lane (stacked output + tabs) |
 | `activity.png` | Activity |

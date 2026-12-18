@@ -36,14 +36,24 @@ interface Run {
   session_id: string | null;
   pid: number | null;
   error: string | null;
+  model: string | null;
   started_at: number;
   ended_at: number | null;
+}
+interface Model {
+  id: string;
+  identifier: string;
+  enabled: boolean;
+  priority: number;
+  cooldown_until: number | null;
+  created_at: number;
 }
 interface Snapshot {
   projects: Project[];
   tasks: Task[];
   runs: Run[];
   model: string;
+  models: Model[];
 }
 interface EventRow {
   id: number;
@@ -130,7 +140,7 @@ class Client {
     resolve: (snapshot: Snapshot) => void;
     timer: ReturnType<typeof setTimeout>;
   }> = [];
-  snapshot: Snapshot = { projects: [], tasks: [], runs: [], model: '' };
+  snapshot: Snapshot = { projects: [], tasks: [], runs: [], model: '', models: [] };
 
   constructor(private ws: WebSocket) {
     ws.on('message', (data) => {
@@ -219,6 +229,8 @@ describe('factory2', () => {
     writeFileSync(join(repo, 'TODO.md'), '# TODO\n');
     writeFileSync(join(repo, 'TODO2.md'), '# TODO2\n');
     writeFileSync(join(repo, 'TODO10.md'), '# TODO10\n');
+    writeFileSync(join(repo, 'TODO-failonce.md'), '# TODO failonce\n');
+    writeFileSync(join(repo, 'TODO-sleep.md'), '# TODO sleep\n');
     writeFileSync(join(repo, 'notes.md'), 'notes\n');
     execFileSync('git', ['init', '-b', 'main'], { cwd: repo, stdio: 'ignore' });
     execFileSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@test', 'commit', '--allow-empty', '-m', 'init'], {
@@ -464,6 +476,64 @@ describe('factory2', () => {
       s.tasks.find((t) => t.id === stall.id)?.status === 'failed', 20_000);
     expect(stallSnap.tasks.find((t) => t.id === stall.id)!.error).toMatch(/stall|timeout/);
   }, 30_000);
+
+  it('model queue: reorder and disable select the next available model', async () => {
+    const before = await client.call<Snapshot>('snapshot.get');
+    expect(before.models.map((model) => model.identifier)).toEqual(['fake/model', 'fake/spare']);
+    expect(before.models.every((model) => model.enabled)).toBe(true);
+    const third = await client.call<Model>('model.add', { identifier: 'fake/third' });
+    try {
+      const models = (await client.call<Snapshot>('snapshot.get')).models;
+      await client.call('model.reorder', {
+        ids: [third.id, ...models.filter((model) => model.id !== third.id).map((model) => model.id)],
+      });
+      const ordered = (await client.call<Snapshot>('snapshot.get')).models.map((model) => model.identifier);
+      expect(ordered[0]).toBe('fake/third');
+
+      const first = await client.call<Task>('task.addPrompt', { projectId, prompt: 'model queue order' });
+      await client.waitFor((s) => s.tasks.find((t) => t.id === first.id)?.status === 'done');
+      const firstArgs = argsLog(logFile).at(-1)!;
+      expect(firstArgs[firstArgs.indexOf('--model') + 1]).toBe('fake/third');
+      const firstRuns = await client.call<Run[]>('run.list', { taskId: first.id });
+      expect(firstRuns[0]!.model).toBe('fake/third');
+
+      await client.call('model.setEnabled', { id: third.id, enabled: false });
+      const second = await client.call<Task>('task.addPrompt', { projectId, prompt: 'model queue skip disabled' });
+      await client.waitFor((s) => s.tasks.find((t) => t.id === second.id)?.status === 'done');
+      const secondArgs = argsLog(logFile).at(-1)!;
+      expect(secondArgs[secondArgs.indexOf('--model') + 1]).toBe('fake/model');
+    } finally {
+      await client.call('model.setEnabled', { id: third.id, enabled: false }).catch(() => {});
+      await client.call('model.remove', { id: third.id }).catch(() => {});
+    }
+    const restored = await client.call<Snapshot>('snapshot.get');
+    expect(restored.models.map((model) => model.identifier)).toEqual(['fake/model', 'fake/spare']);
+  }, 20_000);
+
+  it('holds the queue while no model is enabled, then runs when one is enabled', async () => {
+    const snap = await client.call<Snapshot>('snapshot.get');
+    try {
+      for (const model of snap.models) {
+        await client.call('model.setEnabled', { id: model.id, enabled: false });
+      }
+      const task = await client.call<Task>('task.addPrompt', { projectId, prompt: 'wait for a model' });
+      await sleep(400);
+      const held = await client.call<Snapshot>('snapshot.get');
+      expect(held.tasks.find((t) => t.id === task.id)?.status).toBe('pending');
+      expect(held.runs.some((run) => run.task_id === task.id)).toBe(false);
+      const events = await client.call<EventRow[]>('event.list', { limit: 500 });
+      expect(events.some((entry) => entry.type === 'model.wait')).toBe(true);
+
+      await client.call('model.setEnabled', { id: snap.models[0]!.id, enabled: true });
+      const done = await client.waitFor((s) =>
+        s.tasks.find((t) => t.id === task.id)?.status === 'done', 20_000);
+      expect(done.tasks.find((t) => t.id === task.id)!.error).toBeNull();
+    } finally {
+      for (const model of snap.models) {
+        await client.call('model.setEnabled', { id: model.id, enabled: true }).catch(() => {});
+      }
+    }
+  }, 20_000);
 
   it('stops the active run and kills its process', async () => {
     const task = await client.call<Task>('task.add', { projectId, path: 'TODO-sleep.md' });

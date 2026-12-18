@@ -1,6 +1,7 @@
 import { config } from './config.js';
 import {
   DISPATCHES, db, recordEvent, listEvents, newId, snapshot, requireProject, requireTask,
+  addModelRow, removeModelRow, setModelEnabled, reorderModels, requireModel, clearModelCooldown,
   type Dispatch, type EventFields, type TaskRow,
 } from './db.js';
 import { emit } from '../../../packages/core/src/events.js';
@@ -34,13 +35,55 @@ function dispatchParam(value: unknown): Dispatch {
   throw new Error(`dispatch must be one of: ${DISPATCHES.join(', ')}`);
 }
 
-export function handle(method: string, params: Record<string, unknown>): unknown {
+export async function handle(method: string, params: Record<string, unknown>): Promise<unknown> {
   switch (method) {
     case 'snapshot.get':
       return snapshot(config.model);
 
     case 'prompt.presets':
       return PROMPT_PRESETS;
+
+    case 'model.add': {
+      const model = addModelRow(db, text(params.identifier));
+      record('model.added', { payload: { identifier: model.identifier } });
+      broadcast();
+      return model;
+    }
+
+    case 'model.remove': {
+      const model = removeModelRow(db, text(params.id));
+      record('model.removed', { payload: { identifier: model.identifier } });
+      broadcast();
+      return true;
+    }
+
+    case 'model.setEnabled': {
+      if (typeof params.enabled !== 'boolean') throw new Error('enabled must be true or false');
+      const model = setModelEnabled(db, text(params.id), params.enabled);
+      record(model.enabled ? 'model.enabled' : 'model.disabled', {
+        payload: { identifier: model.identifier },
+      });
+      broadcast();
+      return model;
+    }
+
+    case 'model.reorder': {
+      const ids = Array.isArray(params.ids) ? params.ids.map(text) : [];
+      if (!ids.length) throw new Error('ids required');
+      reorderModels(db, ids);
+      record('model.reordered', { payload: { ids } });
+      broadcast();
+      return true;
+    }
+
+    case 'model.retry': {
+      const model = requireModel(db, text(params.id));
+      if (clearModelCooldown(db, model.identifier)) {
+        record('model.ready', { payload: { identifier: model.identifier } });
+        broadcast();
+      }
+      return true;
+    }
 
     case 'project.add': {
       const repoPath = validateRepoPath(text(params.repoPath));
@@ -124,7 +167,7 @@ export function handle(method: string, params: Record<string, unknown>): unknown
       return removeTask(runnerDeps, text(params.id));
 
     case 'task.stop':
-      return stopActive();
+      return await stopActive();
 
     case 'task.prompt':
       return getPromptPreview(runnerDeps, text(params.id));

@@ -1,0 +1,63 @@
+#!/usr/bin/env node
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+
+const args = process.argv.slice(2);
+if (process.env.FAKE_LOG) appendFileSync(process.env.FAKE_LOG, JSON.stringify(args) + '\n');
+const prompt = args.at(-1) ?? '';
+const sessionIndex = args.indexOf('-s');
+const session = sessionIndex >= 0 ? args[sessionIndex + 1] : undefined;
+const fork = args.includes('--fork');
+const sessionID = session ? (fork ? session + '-fork' : session) : 'ses_new_1';
+const modelArg = args[args.indexOf('--model') + 1] ?? '';
+
+if (prompt.includes('failprimary') && modelArg.includes('primary')) {
+  console.log(JSON.stringify({ type: 'error', sessionID, error: { message: 'primary model unavailable' } }));
+  process.exit(1);
+}
+
+if (prompt.includes('failalways')) {
+  console.log(JSON.stringify({ type: 'error', sessionID, error: { message: 'simulated failure' } }));
+  process.exit(1);
+}
+if (prompt.includes('failonce')) {
+  const marker = process.env.FAKE_DIR + '/failed-once-' + modelArg.replace(/[^a-z0-9]/gi, '_');
+  if (!existsSync(marker)) {
+    writeFileSync(marker, '1');
+    console.log(JSON.stringify({ type: 'error', sessionID, error: { message: 'simulated failure' } }));
+    process.exit(1);
+  }
+}
+if (prompt.includes('with-tool')) {
+  console.log(JSON.stringify({ type: 'reasoning', sessionID, part: { type: 'reasoning', text: 'checking the file' } }));
+  console.log(JSON.stringify({ type: 'tool_use', sessionID, part: { type: 'tool', tool: 'read', state: { status: 'completed', input: { path: '/tmp/example.md' }, output: 'Read file\n1: hello' } } }));
+}
+const bump = (name) => {
+  const file = process.env.FAKE_DIR + '/loop-' + name;
+  let n = 0;
+  try { n = Number(readFileSync(file, 'utf8')) || 0; } catch {}
+  n += 1;
+  writeFileSync(file, String(n));
+  return n;
+};
+if (prompt.includes('loop-progress') || prompt === 'continue') {
+  const n = bump('progress');
+  const finish = (tokens) => console.log(JSON.stringify({ type: 'step_finish', sessionID, part: { type: 'step-finish', reason: 'stop', tokens } }));
+  console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: 'worked ' + n + '; Plan progress: ' + (n >= 2 ? 100 : 50) + '%' } }));
+  finish({ input: 2000, output: 10, reasoning: 0, cache: { read: 0, write: 0 } });
+} else if (prompt.includes('loop-fresh')) {
+  const n = bump('fresh');
+  const finish = (tokens) => console.log(JSON.stringify({ type: 'step_finish', sessionID, part: { type: 'step-finish', reason: 'stop', tokens } }));
+  console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: 'worked ' + n + '; Plan progress: ' + (n >= 2 ? 100 : 50) + '%' } }));
+  finish({ input: 6000, output: 10, reasoning: 0, cache: { read: 0, write: 0 } });
+} else if (prompt.includes('sleep')) {
+  console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: 'sleeping' } }));
+  process.on('SIGTERM', () => {});
+  setInterval(() => console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: 'still sleeping' } })), 500);
+} else if (prompt.includes('stall')) {
+  console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: 'starting stall' } }));
+  await new Promise(r => setTimeout(r, 5000));
+  console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: 'stall done' } }));
+} else {
+  console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: 'ok' } }));
+  console.log(JSON.stringify({ type: 'step_finish', sessionID, part: { type: 'step-finish', reason: 'stop', tokens: { input: 100, output: 50, reasoning: 0, cache: { read: 0, write: 0 } } } }));
+}

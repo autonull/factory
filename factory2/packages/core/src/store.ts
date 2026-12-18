@@ -60,8 +60,17 @@ export function createDb(dbPath?: string): Db {
       payload TEXT,
       ts INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS models (
+      id TEXT PRIMARY KEY,
+      identifier TEXT NOT NULL UNIQUE,
+      enabled INTEGER NOT NULL DEFAULT 1,
+      priority INTEGER NOT NULL DEFAULT 0,
+      cooldown_until INTEGER,
+      created_at INTEGER NOT NULL
+    );
     CREATE INDEX IF NOT EXISTS runs_task_idx ON runs(task_id, started_at);
     CREATE INDEX IF NOT EXISTS events_project_idx ON events(project_id, id);
+    CREATE INDEX IF NOT EXISTS models_priority_idx ON models(priority, created_at);
   `);
   ensureColumns(db, 'projects', { model: 'TEXT' });
   ensureColumns(db, 'tasks', {
@@ -69,6 +78,11 @@ export function createDb(dbPath?: string): Db {
     plan_path: 'TEXT',
     source_prompt: 'TEXT',
     iteration: 'INTEGER NOT NULL DEFAULT 1',
+  });
+  ensureColumns(db, 'runs', {
+    model: 'TEXT',
+    context_tokens: 'INTEGER',
+    context_window: 'INTEGER',
   });
 
   return db;
@@ -125,8 +139,20 @@ export interface RunRow {
   session_id: string | null;
   pid: number | null;
   error: string | null;
+  model: string | null;
+  context_tokens: number | null;
+  context_window: number | null;
   started_at: number;
   ended_at: number | null;
+}
+
+export interface ModelRow {
+  id: string;
+  identifier: string;
+  enabled: boolean;
+  priority: number;
+  cooldown_until: number | null;
+  created_at: number;
 }
 
 export interface EventRow {
@@ -153,6 +179,7 @@ export interface Snapshot {
   tasks: TaskRow[];
   runs: RunRow[];
   model: string;
+  models: ModelRow[];
 }
 
 export const newId = () => randomUUID();
@@ -173,6 +200,100 @@ export function requireTask(db: Db, id: string): TaskRow {
   const task = getTask(db, id);
   if (!task) throw new Error('task not found');
   return task;
+}
+
+type RawModelRow = Omit<ModelRow, 'enabled'> & { enabled: number };
+
+const toModel = (row: RawModelRow): ModelRow => ({ ...row, enabled: Boolean(row.enabled) });
+
+export function seedModelQueue(db: Db, identifiers: string[]): void {
+  const count = (db.prepare('SELECT COUNT(*) AS n FROM models').get() as { n: number }).n;
+  if (count > 0) return;
+  const insert = db.prepare(
+    'INSERT INTO models (id, identifier, enabled, priority, created_at) VALUES (?, ?, 1, ?, ?)',
+  );
+  const now = Date.now();
+  const seen = new Set<string>();
+  let priority = 0;
+  db.transaction(() => {
+    for (const raw of identifiers) {
+      const identifier = raw.trim();
+      if (!identifier || seen.has(identifier)) continue;
+      seen.add(identifier);
+      insert.run(newId(), identifier, priority, now);
+      priority += 1;
+    }
+  })();
+}
+
+export function listModels(db: Db): ModelRow[] {
+  const rows = db.prepare('SELECT * FROM models ORDER BY priority, created_at, id')
+    .all() as unknown as RawModelRow[];
+  return rows.map(toModel);
+}
+
+export function getModelByIdentifier(db: Db, identifier: string): ModelRow | undefined {
+  const row = db.prepare('SELECT * FROM models WHERE identifier = ?')
+    .get(identifier) as RawModelRow | undefined;
+  return row ? toModel(row) : undefined;
+}
+
+export function requireModel(db: Db, id: string): ModelRow {
+  const row = db.prepare('SELECT * FROM models WHERE id = ?').get(id) as RawModelRow | undefined;
+  if (!row) throw new Error('model not found');
+  return toModel(row);
+}
+
+export function addModelRow(db: Db, identifier: string): ModelRow {
+  const value = identifier.trim();
+  if (!value) throw new Error('identifier required');
+  if (getModelByIdentifier(db, value)) throw new Error(`already in the model queue: ${value}`);
+  const id = newId();
+  const next = db.prepare('SELECT COALESCE(MAX(priority), -1) + 1 AS priority FROM models')
+    .get() as { priority: number };
+  const now = Date.now();
+  db.prepare('INSERT INTO models (id, identifier, enabled, priority, created_at) VALUES (?, ?, 1, ?, ?)')
+    .run(id, value, next.priority, now);
+  return requireModel(db, id);
+}
+
+export function removeModelRow(db: Db, id: string): ModelRow {
+  const model = requireModel(db, id);
+  db.transaction(() => {
+    db.prepare('DELETE FROM models WHERE id = ?').run(id);
+    db.prepare('UPDATE projects SET model = NULL WHERE model = ?').run(model.identifier);
+  })();
+  return model;
+}
+
+export function setModelEnabled(db: Db, id: string, enabled: boolean): ModelRow {
+  requireModel(db, id);
+  db.prepare('UPDATE models SET enabled = ? WHERE id = ?').run(enabled ? 1 : 0, id);
+  return requireModel(db, id);
+}
+
+export function reorderModels(db: Db, ids: string[]): void {
+  const all = listModels(db);
+  if (ids.length !== all.length || new Set(ids).size !== ids.length) {
+    throw new Error('ids must list every model once');
+  }
+  const update = db.prepare('UPDATE models SET priority = ? WHERE id = ?');
+  db.transaction(() => {
+    ids.forEach((id, index) => {
+      requireModel(db, id);
+      update.run(index, id);
+    });
+  })();
+}
+
+export function setModelCooldown(db: Db, identifier: string, until: number): boolean {
+  return db.prepare('UPDATE models SET cooldown_until = ? WHERE identifier = ?')
+    .run(until, identifier).changes > 0;
+}
+
+export function clearModelCooldown(db: Db, identifier: string): boolean {
+  return db.prepare('UPDATE models SET cooldown_until = NULL WHERE identifier = ? AND cooldown_until IS NOT NULL')
+    .run(identifier).changes > 0;
 }
 
 export function recordEvent(
@@ -253,10 +374,11 @@ export function snapshot(db: Db, model: string): Snapshot {
     tasks: db.prepare('SELECT * FROM tasks ORDER BY created_at').all() as unknown as TaskRow[],
     runs: db
       .prepare(
-        `SELECT id, task_id, project_id, status, session_id, pid, error, started_at, ended_at
+        `SELECT id, task_id, project_id, status, session_id, pid, error, model, started_at, ended_at
        FROM runs ORDER BY started_at DESC LIMIT 100`,
       )
       .all() as unknown as RunRow[],
     model,
+    models: listModels(db),
   };
 }
