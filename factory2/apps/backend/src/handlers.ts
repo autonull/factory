@@ -7,7 +7,9 @@ import {
 import { emit } from '../../../packages/core/src/events.js';
 import { enqueue, getRunWithOutput, listRunsForTask, runnerDeps, stopActive, stopActiveForProject } from './runner.js';
 import { PROMPT_PRESETS } from '../../../packages/core/src/presets.js';
-import { todoFilesOf, branchOf, validateRepoPath } from '../../../packages/core/src/git.js';
+import {
+  todoFilesOf, branchOf, headSha, statusPorcelain, validateRepoPath,
+} from '../../../packages/core/src/git.js';
 import { addTask, retryTask, setDispatch, removeTask, getPromptPreview } from '../../../packages/core/src/runner.js';
 
 const broadcast = () => emit('snapshot', snapshot(config.model));
@@ -127,7 +129,13 @@ export async function handle(method: string, params: Record<string, unknown>): P
 
     case 'project.info': {
       const project = requireProject(db, text(params.id));
-      return { todoFiles: todoFilesOf(project.repo_path), branch: branchOf(project.repo_path) };
+      const status = statusPorcelain(project.repo_path);
+      return {
+        todoFiles: todoFilesOf(project.repo_path),
+        branch: branchOf(project.repo_path),
+        dirty: status === null ? true : status !== '',
+        head: headSha(project.repo_path),
+      };
     }
 
     case 'task.add': {

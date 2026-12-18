@@ -463,9 +463,13 @@ describe('factory2', () => {
   });
 
   it('project.info lists TODO files in sequence order and the git branch', async () => {
-    const info = await client.call<{ todoFiles: string[]; branch: string | null }>('project.info', { id: projectId });
+    const info = await client.call<{
+      todoFiles: string[]; branch: string | null; dirty: boolean; head: string | null;
+    }>('project.info', { id: projectId });
     expect(info.todoFiles).toEqual(['TODO.md', 'TODO2.md', 'TODO10.md']);
     expect(info.branch).toBe('main');
+    expect(info.dirty).toBe(true);
+    expect(info.head).toMatch(/^[0-9a-f]{40}$/);
   });
 
   it('event.list records queued/started/done lifecycle events', async () => {

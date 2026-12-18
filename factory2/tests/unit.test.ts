@@ -1,9 +1,12 @@
-import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { capOutput, headBytes, readHead, tailBytes } from '../packages/core/src/bytes.js';
+import {
+  changedFiles, headSha, isRepoRoot, logSinceSha, recentLog, statusPorcelain,
+} from '../packages/core/src/git.js';
 import { classifyError, isContextOverflowError } from '../packages/core/src/models.js';
 import { killProcessGroupByPid, pidAlive, processLooksLikeAgent } from '../packages/core/src/process.js';
 import {
@@ -156,6 +159,43 @@ describe('model failures', () => {
     expect(classifyError('ECONNREFUSED')).toBe('network');
     expect(classifyError('503 service unavailable')).toBe('provider_outage');
     expect(classifyError('execution failed')).toBe('coding');
+  });
+});
+
+describe('git context', () => {
+  it('reads head, log, status, changed files, and repo root from a temp repo', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'factory2-git-'));
+    const sub = join(dir, 'sub');
+    mkdirSync(sub);
+    const git = (...args: string[]) =>
+      execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8' }).trim();
+    try {
+      git('init', '-b', 'main');
+      git('config', 'user.name', 'test');
+      git('config', 'user.email', 'test@test');
+      writeFileSync(join(dir, 'a.txt'), 'one\n');
+      git('add', '-A');
+      git('commit', '-m', 'first commit');
+      const first = headSha(dir)!;
+      expect(first).toMatch(/^[0-9a-f]{40}$/);
+      expect(isRepoRoot(dir)).toBe(true);
+      expect(isRepoRoot(sub)).toBe(false);
+      expect(statusPorcelain(dir)).toBe('');
+      expect(recentLog(dir)).toContain('first commit');
+      expect(logSinceSha(dir, first)).toBe('');
+
+      writeFileSync(join(dir, 'a.txt'), 'two\n');
+      writeFileSync(join(dir, 'b.txt'), 'new\n');
+      expect(statusPorcelain(dir)).not.toBe('');
+      expect(changedFiles(dir, first).sort()).toEqual(['a.txt', 'b.txt']);
+      git('add', '-A');
+      git('commit', '-m', 'second commit');
+      const second = headSha(dir)!;
+      expect(second).not.toBe(first);
+      expect(logSinceSha(dir, first)).toContain('second commit');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
