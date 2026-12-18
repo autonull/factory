@@ -65,7 +65,10 @@ const state = {
   lastOutputAt: 0,
   ready: false,
   dock: { sidebar: localStorage.getItem('factory2.dock.sidebar') !== '0' },
-  modal: { type: null, data: null }, // type: 'addLane' | 'hotkeys' | null
+  modal: { type: null, data: null }, // type: 'addLane' | 'hotkeys' | 'commandPalette' | null
+  toasts: [],
+  layout: {}, // persisted layout per projectId
+  focusedBeforeModal: null,
 };
 
 let ws;
@@ -85,6 +88,44 @@ function call(method, params = {}) {
 function fail(error) {
   state.notice = error instanceof Error ? error.message : String(error);
   render();
+}
+
+function toast(message, type = 'info', duration = 3000) {
+  const id = Date.now() + Math.random();
+  state.toasts.push({ id, message, type, duration });
+  render();
+  setTimeout(() => {
+    state.toasts = state.toasts.filter((t) => t.id !== id);
+    render();
+  }, duration);
+}
+
+function focusTrap(element) {
+  const focusable = element.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  function handleTab(e) {
+    if (e.key !== 'Tab') return;
+    if (e.shiftKey) {
+      if (document.activeElement === first) { e.preventDefault(); last.focus(); }
+    } else {
+      if (document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+  }
+  element.addEventListener('keydown', handleTab);
+  first?.focus();
+  return () => element.removeEventListener('keydown', handleTab);
+}
+
+function Modal({ type, onClose, children }) {
+  const overlay = h('div', {
+    class: 'modal-overlay',
+    on: { click: (e) => { if (e.target === overlay) onClose(); } },
+  });
+  const content = h('div', { class: 'modal-content', role: 'dialog', 'aria-modal': 'true', tabIndex: -1 }, ...children);
+  const modalEl = h('div', { class: 'modal' }, overlay, content);
+  setTimeout(() => focusTrap(content), 0);
+  return modalEl;
 }
 
 const coolingLeft = (until) => Math.max(1, Math.ceil((until - Date.now()) / 1000));
@@ -384,39 +425,8 @@ function appendOutput(runId, text) {
 }
 
 function syncOutput(run) {
-  const runId = run?.id ?? null;
-  const pre = document.getElementById('output');
-  if (!runId) {
-    state.outputRunId = null;
-    state.output = '';
-    state.outputEl = pre;
-    if (pre) pre.textContent = '💡 No runs yet — queue a plan or prompt in Add (A).';
-    return;
-  }
-  const freshElement = pre !== state.outputEl;
-  state.outputEl = pre;
-  if (runId !== state.outputRunId) {
-    state.outputRunId = runId;
-    state.output = state.outputs.get(runId) ?? '';
-    state.lastOutputAt = Date.now();
-    if (pre) pre.textContent = state.output || 'Loading…';
-    call('run.get', { id: runId }).then((full) => {
-      if (state.outputRunId !== runId) return;
-      if (full.output && full.output.length >= state.output.length) {
-        state.output = full.output;
-        state.outputs.set(runId, full.output);
-      }
-      const target = document.getElementById('output');
-      if (target) {
-        target.textContent = state.output || (run.status === 'running' ? '⏳ Waiting for output…' : '📭 (no output yet)');
-        target.scrollTop = target.scrollHeight;
-      }
-    }).catch(() => { /* next snapshot retries */ });
-    return;
-  }
-  if (!pre) return;
-  pre.textContent = state.output || (run.status === 'running' ? '⏳ Waiting for output…' : '📭 (no output yet)');
-  if (run.status === 'running' || freshElement) pre.scrollTop = pre.scrollHeight;
+  // Legacy function - new output pane uses renderEntries()
+  // Keep for compatibility but no-op since old #output element no longer exists
 }
 
 function ensureInfo(projectId) {
@@ -453,6 +463,18 @@ function render() {
     app.appendChild(createAddLaneModal());
   } else if (state.modal.type === 'hotkeys') {
     app.appendChild(createHotkeysModal());
+  } else if (state.modal.type === 'commandPalette') {
+    app.appendChild(createCommandPalette());
+  }
+  // Render toasts
+  if (state.toasts.length) {
+    const toastContainer = h('div', { class: 'toast-container' },
+      ...state.toasts.map((t) => h('div', { class: `toast ${t.type}` },
+        h('span', {}, t.message),
+        h('button', { class: 'toast-close', on: { click: () => { state.toasts = state.toasts.filter((x) => x.id !== t.id); render(); } } }, '✕'),
+      ))
+    );
+    app.appendChild(toastContainer);
   }
   applyFilters();
   updateStatusLine();
@@ -567,6 +589,7 @@ function createHotkeysModal() {
     { key: 'Space', action: 'Toggle Auto-scroll', tone: 'scroll' },
     { key: 'Ctrl+Enter', action: 'Queue Task', tone: 'queue' },
     { key: '? / Shift+/', action: 'Show Hotkeys', tone: 'help' },
+    { key: 'Cmd/Ctrl+K', action: 'Command Palette', tone: 'help' },
   ];
   return Modal({
     type: 'hotkeys',
@@ -587,6 +610,46 @@ function createHotkeysModal() {
           on: { click: () => { state.modal = { type: null, data: null }; render(); } },
         }, 'Close'),
       ),
+    ],
+  });
+}
+
+function createCommandPalette() {
+  const commands = [
+    { key: 'A', label: 'Add Task', tone: 'add', action: () => { if (focusPane('enqueue')) laneDock?.components.get('enqueue')?.focus?.(); } },
+    { key: 'T', label: 'Tasks', tone: 'tasks', action: () => focusPane('queue') },
+    { key: 'S', label: 'Settings', tone: 'settings', action: () => focusPane('advanced') },
+    { key: 'L', label: 'Log', tone: 'log', action: () => focusPane('events') },
+    { key: 'M', label: 'Models', tone: 'models', action: () => { if (parseRoute().view !== 'models') location.hash = '#/models'; } },
+    { key: 'C', label: 'Continue Plan', tone: 'continue', action: continuePlan },
+    { key: 'R', label: 'Retry Last', tone: 'retry', action: retryLast },
+    { key: 'W', label: 'Wrap Up', tone: 'wrap', action: wrapUp },
+    { key: 'B', label: 'Toggle Sidebar', tone: 'sidebar', action: toggleSidebar },
+    { key: '?', label: 'Show Hotkeys', tone: 'help', action: () => { state.modal = { type: 'hotkeys', data: {} }; render(); } },
+    { key: 'N', label: 'New Lane', tone: 'add', action: () => { state.modal = { type: 'addLane', data: {} }; render(); } },
+  ];
+  const input = h('input', {
+    placeholder: 'Type a command…',
+    'aria-label': 'Command palette',
+    on: { input: (e) => { state.commandFilter = e.target.value; renderCommandPalette(); } },
+  });
+  const list = h('ul', { class: 'command-list' });
+  function renderCommandPalette() {
+    const filter = (state.commandFilter || '').toLowerCase();
+    const filtered = commands.filter((c) => c.label.toLowerCase().includes(filter) || c.key.toLowerCase().includes(filter));
+    list.replaceChildren(...filtered.map((cmd, i) => h('li', {
+      class: `command-item${i === 0 ? ' selected' : ''}`,
+      on: { click: () => { cmd.action(); state.modal = { type: null, data: null }; render(); } },
+    }, h('kbd', { class: `key key-${cmd.tone || 'muted'}` }, cmd.key), h('span', {}, cmd.label))));
+  }
+  setTimeout(() => { input.focus(); renderCommandPalette(); }, 0);
+  return Modal({
+    type: 'commandPalette',
+    onClose: () => { state.modal = { type: null, data: null }; render(); },
+    children: [
+      h('h3', {}, icon('⌘'), ' Command Palette'),
+      h('div', { class: 'modal-form' }, input),
+      list,
     ],
   });
 }
@@ -880,14 +943,6 @@ function createOutputPane() {
     type: 'search', placeholder: 'Filter entries…', class: 'output-filter', 'aria-label': 'Filter output entries',
     on: { input: (event) => { state.outputFilter = event.target.value; renderEntries(); } },
   });
-  const clearFilterBtn = h('button', {
-    class: 'clear-filter', 'aria-label': 'Clear filter', title: 'Clear filter (Esc)',
-    on: { click: () => { state.outputFilter = ''; filterInput.value = ''; renderEntries(); } },
-  }, '✕');
-  const scrollLockBtn = h('button', {
-    class: 'scroll-lock', 'aria-label': 'Toggle auto-scroll', title: 'Auto-scroll (Space)',
-    on: { click: () => { state.scrollLock = !state.scrollLock; scrollLockBtn.classList.toggle('locked', state.scrollLock); } },
-  }, '🔒');
 
   const stopBtn = h('button', {
     class: 'stop',
@@ -921,7 +976,7 @@ function createOutputPane() {
     h('div', { class: 'spread output-head' },
       h('div', { class: 'row small muted' }, statusEl, liveEl, meterEl),
       statsEl,
-      h('div', { class: 'row small output-toolbar' }, fontSizeEl, filterInput, clearFilterBtn, scrollLockBtn),
+      h('div', { class: 'row small output-toolbar' }, fontSizeEl, filterInput),
     ),
     entriesContainer,
     h('div', { class: 'row actions' },
@@ -943,29 +998,13 @@ function createOutputPane() {
         hint('J/K', '↕', 'nav', 'nav'),
         hint('/', '🔍', 'filter', 'filter'),
         hint('Space', '🔒', 'scroll', 'scroll'),
+        hint('Cmd+K', '⌘', 'palette', 'help'),
       ),
     ),
   );
 
   const stageChip = (count, label, tone = '') =>
     h('span', { class: `stage-chip ${tone}`.trim() }, badgeIcon(label), ` ${count} ${label}`);
-
-  function wrapUp() {
-    const r = parseRoute();
-    if (r.view !== 'lane') return;
-    const { tasks } = laneData(r.projectId);
-    const lastPlan = tasks.toReversed().find((t) => t.kind === 'plan' && t.path);
-    const info = state.info?.projectId === r.projectId ? state.info : null;
-    const plan = state.draft.planPath.trim() || lastPlan?.path || info?.todoFiles?.[0];
-    if (!plan) { fail(new Error('Pick a plan in the sidebar first, or type a plan path.')); return; }
-    const prompt = `Wrap it up — finish the \`${plan}\` plan. Complete any remaining items, verify the changes, and commit.`;
-    call('task.addPrompt', {
-      projectId: r.projectId,
-      prompt,
-      planPath: plan,
-      dispatch: state.draft.dispatch,
-    }).catch(fail);
-  }
 
   function parseEntries(rawOutput) {
     const entries = [];
@@ -1076,7 +1115,12 @@ function createOutputPane() {
       return !filter || JSON.stringify(e.payload).toLowerCase().includes(filter);
     });
     if (state.selectedEntryIndex >= filtered.length) state.selectedEntryIndex = filtered.length - 1;
-    entriesContainer.replaceChildren(...filtered.map((entry, i) => renderEntry(entry, i)));
+    // Virtualization: keep last 500 entries in DOM
+    const MAX_ENTRIES = 500;
+    const start = Math.max(0, filtered.length - MAX_ENTRIES);
+    const visible = filtered.slice(start);
+    const offset = start;
+    entriesContainer.replaceChildren(...visible.map((entry, i) => renderEntry(entry, i + offset)));
     if (!state.scrollLock) entriesContainer.scrollTop = entriesContainer.scrollHeight;
   }
 
@@ -1091,11 +1135,8 @@ function createOutputPane() {
       return;
     }
     const percent = Math.round((contextTokens / contextWindow) * 100);
-    const barLen = 10;
-    const filled = Math.round(barLen * percent / 100);
-    const bar = '█'.repeat(filled) + '░'.repeat(barLen - filled);
     const colorClass = percent < 50 ? 'green' : percent < 80 ? 'amber' : 'red';
-    meterEl.innerHTML = `<span class="meter-label">🧠</span> <span class="meter-bar ${colorClass}">${bar}</span> <span class="meter-value">${percent}%</span> <span class="meter-detail">${(contextTokens/1000).toFixed(1)}k / ${(contextWindow/1000).toFixed(1)}k</span>`;
+    meterEl.innerHTML = `<span class="meter-label">🧠</span> <div class="meter-track"><div class="meter-fill ${colorClass}" style="width: ${percent}%"></div></div> <span class="meter-value">${percent}%</span> <span class="meter-detail">${(contextTokens/1000).toFixed(1)}k / ${(contextWindow/1000).toFixed(1)}k</span>`;
   }
 
   return {
@@ -1213,7 +1254,7 @@ function createEnqueuePane() {
       const info = state.info?.projectId === projectId ? state.info : null;
       const todoFiles = info?.todoFiles ?? [];
       chips.replaceChildren(...todoFiles.slice(0, 12).map((file) => h('button', {
-        class: 'chip',
+        class: `chip${state.draft.planPath === file ? ' active' : ''}`,
         title: `Use ${file}`,
         on: { click: () => {
           state.draft.planPath = file;
@@ -1463,8 +1504,25 @@ function mountLane(projectId) {
   };
   media.addEventListener('change', dock.onMedia);
   registerDockComponents(dock);
-  loadDockLayout(dock, state.dock.sidebar ? defaultDockConfig() : outputOnlyDockConfig());
+  // Load persisted layout or use default
+  const saved = state.layout[projectId];
+  const config = saved || (state.dock.sidebar ? defaultDockConfig() : outputOnlyDockConfig());
+  loadDockLayout(dock, config);
   updateLaneDock();
+  // Save layout on changes
+  layout.on('stateChanged', () => saveLayout(projectId, layout.toConfig()));
+}
+
+function saveLayout(projectId, config) {
+  state.layout[projectId] = config;
+  localStorage.setItem('factory2.layouts', JSON.stringify(state.layout));
+}
+
+function loadSavedLayouts() {
+  try {
+    const saved = localStorage.getItem('factory2.layouts');
+    if (saved) state.layout = JSON.parse(saved);
+  } catch { state.layout = {}; }
 }
 
 function syncSidebar() {
@@ -1482,7 +1540,9 @@ function syncSidebar() {
 function applySidebarCollapse() {
   const dock = laneDock;
   if (!dock) return;
-  loadDockLayout(dock, state.dock.sidebar ? defaultDockConfig() : outputOnlyDockConfig());
+  const config = state.dock.sidebar ? defaultDockConfig() : outputOnlyDockConfig();
+  loadDockLayout(dock, config);
+  saveLayout(dock.projectId, config);
 }
 
 function toggleSidebar() {
@@ -1514,6 +1574,23 @@ function continuePlan() {
   call('task.addPrompt', {
     projectId: r.projectId,
     prompt: template.replaceAll('{{plan}}', plan),
+    planPath: plan,
+    dispatch: state.draft.dispatch,
+  }).catch(fail);
+}
+
+function wrapUp() {
+  const r = parseRoute();
+  if (r.view !== 'lane') return;
+  const { tasks } = laneData(r.projectId);
+  const lastPlan = tasks.toReversed().find((t) => t.kind === 'plan' && t.path);
+  const info = state.info?.projectId === r.projectId ? state.info : null;
+  const plan = state.draft.planPath.trim() || lastPlan?.path || info?.todoFiles?.[0];
+  if (!plan) { fail(new Error('Pick a plan in the sidebar first, or type a plan path.')); return; }
+  const prompt = `Wrap it up — finish the `${plan}` plan. Complete any remaining items, verify the changes, and commit.`;
+  call('task.addPrompt', {
+    projectId: r.projectId,
+    prompt,
     planPath: plan,
     dispatch: state.draft.dispatch,
   }).catch(fail);
@@ -1742,6 +1819,12 @@ window.addEventListener('keydown', (event) => {
     }
     return;
   }
+  if ((event.ctrlKey || event.metaKey) && event.key === 'k') {
+    event.preventDefault();
+    state.modal = { type: 'commandPalette', data: {} };
+    render();
+    return;
+  }
   if (event.key === 'Escape') {
     if (typing) { active.blur?.(); return; }
     if (state.modal.type) {
@@ -1779,6 +1862,25 @@ window.addEventListener('keydown', (event) => {
   } else if (key === 't') { event.preventDefault(); focusPane('queue'); }
   else if (key === 's') { event.preventDefault(); focusPane('advanced'); }
   else if (key === 'l') { event.preventDefault(); focusPane('events'); }
+  else if (key === 'j') {
+    event.preventDefault();
+    const entriesContainer = document.querySelector('.output-entries');
+    if (entriesContainer && state.outputEntries.length) {
+      state.selectedEntryIndex = Math.min(state.selectedEntryIndex + 1, state.outputEntries.length - 1);
+      const entryEl = entriesContainer.querySelector(`[data-index="${state.selectedEntryIndex}"]`);
+      if (entryEl) entryEl.scrollIntoView({ block: 'nearest' });
+      render();
+    }
+  } else if (key === 'k') {
+    event.preventDefault();
+    const entriesContainer = document.querySelector('.output-entries');
+    if (entriesContainer && state.outputEntries.length) {
+      state.selectedEntryIndex = Math.max(state.selectedEntryIndex - 1, 0);
+      const entryEl = entriesContainer.querySelector(`[data-index="${state.selectedEntryIndex}"]`);
+      if (entryEl) entryEl.scrollIntoView({ block: 'nearest' });
+      render();
+    }
+  }
 });
 
 let lastStatusTick = Date.now();
@@ -1800,5 +1902,6 @@ function tick() {
 
 setInterval(tick, 1000);
 
+loadSavedLayouts();
 connect();
 render();
