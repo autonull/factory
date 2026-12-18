@@ -1,5 +1,5 @@
 <!-- factory:schema: 2 -->
-<!-- factory:progress: 30% -->
+<!-- factory:progress: 45% -->
 
 # Factory2 — Continuation Plan (core usability first)
 
@@ -109,10 +109,10 @@ Consolidating: **D1+D2** = run lifecycle safety; **D3** = plan loop progress; **
 
 ### W3 — Output bounds keep head + tail (D4)
 
-- [ ] **W3.1** Add UTF-8-safe `headBytes`, `tailBytes`, plus `readHead(path, maxBytes)` (bounded file read) in a small `packages/core/src/bytes.ts`; unit tests (multi-byte code points at the cut).
-- [ ] **W3.2** `capOutput(text, max, marker = '\n[output truncated]\n')`: head + marker + tail. Use it in `appendOutput` (`runner.ts:237-240`) and when writing `runs.output` at run end.
+- [x] **W3.1** Add UTF-8-safe `headBytes`, `tailBytes`, plus `readHead(path, maxBytes)` (bounded file read) in a small `packages/core/src/bytes.ts`; unit tests (multi-byte code points at the cut).
+- [x] **W3.2** `capOutput(text, max, marker = '\n[output truncated]\n')`: head + marker + tail. Use it in `appendOutput` (`runner.ts:237-240`) and when writing `runs.output` at run end.
   - Keep the live WS `output` events unchanged; `run.get` still returns the capped text.
-- [ ] **W3.3** Unit tests for `capOutput` (short text untouched; long keeps head + tail; boundaries).
+- [x] **W3.3** Unit tests for `capOutput` (short text untouched; long keeps head + tail; boundaries).
 
 **Acceptance:** 19/19; `run.get` still contains the fake output markers (`hello world`, `sleeping`, `still here`, `continued`).
 

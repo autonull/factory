@@ -18,6 +18,7 @@ import {
 import { type AdapterChild, runOpencode } from './adapter.js';
 import { extractPlanPath, fileProgress, reportedProgress, PROGRESS_REPORT_RULE } from './plan.js';
 import { lookupContextWindow } from './models.js';
+import { capOutput } from './bytes.js';
 import { createLogger } from './logger.js';
 import { emit } from './events.js';
 
@@ -240,7 +241,7 @@ export function createRunner(deps: RunnerDependencies) {
 
   function appendOutput(runId: string, text: string) {
     const next = (outputs.get(runId) ?? '') + text;
-    outputs.set(runId, next.length > deps.config.maxOutput ? next.slice(-deps.config.maxOutput) : next);
+    outputs.set(runId, capOutput(next, deps.config.maxOutput));
     emit('output', { runId, text });
   }
 
@@ -386,7 +387,8 @@ export function createRunner(deps: RunnerDependencies) {
         const contextTokens = result?.contextTokens ?? null;
         const contextWindow = usedModel ? await contextWindowFor(usedModel) : null;
         deps.db.prepare(`UPDATE runs SET status = ?, session_id = ?, error = ?, output = ?, context_tokens = ?, context_window = ?, ended_at = ? WHERE id = ?`)
-          .run(failed ? 'failed' : 'done', result?.sessionId ?? sessionId, error, getOutput(runId), contextTokens, contextWindow, endedAt, runId);
+          .run(failed ? 'failed' : 'done', result?.sessionId ?? sessionId, error,
+            capOutput(getOutput(runId), deps.config.maxOutput), contextTokens, contextWindow, endedAt, runId);
         deps.db.prepare('UPDATE tasks SET status = ?, error = ?, updated_at = ? WHERE id = ?')
           .run(failed ? 'failed' : 'done', error, endedAt, task.id);
         logEvent(failed ? 'run.failed' : 'run.done', {
@@ -430,7 +432,7 @@ export function createRunner(deps: RunnerDependencies) {
     const contextTokens = null; // adapter captures in step_finish, not accessible here
     const contextWindow = row?.model ? await contextWindowFor(row.model) : null;
     deps.db.prepare("UPDATE runs SET status = 'stopped', output = ?, context_tokens = ?, context_window = ?, ended_at = ? WHERE id = ?")
-      .run(getOutput(runId), contextTokens, contextWindow, endedAt, runId);
+      .run(capOutput(getOutput(runId), deps.config.maxOutput), contextTokens, contextWindow, endedAt, runId);
     deps.db.prepare("UPDATE tasks SET status = 'stopped', updated_at = ? WHERE id = ?").run(endedAt, taskId);
     logEvent('run.stopped', {
       projectId: row?.project_id ?? null,
@@ -646,8 +648,7 @@ export function listRunsForTask(deps: RunnerDependencies, taskId: string): RunRo
 
 function getRunOutput(db: Database, runId: string, maxOutput: number): string {
   const row = db.prepare('SELECT output FROM runs WHERE id = ?').get(runId) as { output?: string } | undefined;
-  const output = row?.output ?? '';
-  return output.length > maxOutput ? output.slice(-maxOutput) : output;
+  return capOutput(row?.output ?? '', maxOutput);
 }
 
 export function getRunWithOutput(deps: RunnerDependencies, runId: string): RunRow & { output: string } | null {
