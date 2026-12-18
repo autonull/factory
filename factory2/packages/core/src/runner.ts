@@ -1,4 +1,5 @@
 import type { Database } from 'better-sqlite3';
+import { basename } from 'node:path';
 import PQueue from 'p-queue';
 import type { FactoryConfig } from './config.js';
 import {
@@ -21,6 +22,9 @@ import {
 } from './plan.js';
 import { lookupContextWindow } from './models.js';
 import { capOutput } from './bytes.js';
+import {
+  killProcessGroupByPid, pidAlive, processGroupAlive, processLooksLikeAgent,
+} from './process.js';
 import { createLogger } from './logger.js';
 import { emit } from './events.js';
 
@@ -548,12 +552,45 @@ export function createRunner(deps: RunnerDependencies) {
   }
 
   function healOnStartup() {
-    const stale = deps.db.prepare("SELECT id, pid FROM runs WHERE status = 'running'").all() as unknown as
-      Array<{ id: string; pid: number | null }>;
+    const markers = new Set(['opencode', basename(deps.config.opencodeBin)]);
+    const alive = (pid: number) => pidAlive(pid) || processGroupAlive(pid);
+    const sleepSync = (ms: number) => {
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+    };
+    const killOrphan = (pid: number): 'dead' | 'killed' | 'not-agent' | 'survived' => {
+      if (!alive(pid)) return 'dead';
+      if (!processLooksLikeAgent(pid, markers)) return 'not-agent';
+      killProcessGroupByPid(pid, 'SIGTERM');
+      const deadline = Date.now() + 5_000;
+      while (alive(pid) && Date.now() < deadline) sleepSync(100);
+      if (alive(pid)) {
+        killProcessGroupByPid(pid, 'SIGKILL');
+        const killDeadline = Date.now() + 3_000;
+        while (alive(pid) && Date.now() < killDeadline) sleepSync(100);
+      }
+      return alive(pid) ? 'survived' : 'killed';
+    };
+    const stale = deps.db.prepare("SELECT id, pid, project_id, task_id FROM runs WHERE status = 'running'").all() as unknown as
+      Array<{ id: string; pid: number | null; project_id: string; task_id: string }>;
     for (const run of stale) {
-      if (run.pid) {
-        try { process.kill(-run.pid, 'SIGTERM'); } catch {}
-        try { process.kill(run.pid, 'SIGKILL'); } catch {}
+      const outcome = run.pid ? killOrphan(run.pid) : 'no-pid';
+      if (outcome !== 'killed') {
+        logEvent('run.recoverySkipped', {
+          projectId: run.project_id,
+          taskId: run.task_id,
+          runId: run.id,
+          level: 'warn',
+          payload: {
+            pid: run.pid,
+            reason: outcome === 'not-agent'
+              ? 'recorded pid does not look like the agent; left alone'
+              : outcome === 'survived'
+                ? 'recorded agent survived the kill; left alone'
+                : outcome === 'dead'
+                  ? 'recorded pid is already gone'
+                  : 'no pid recorded',
+          },
+        });
       }
       deps.db.prepare("UPDATE runs SET status = 'failed', error = 'interrupted by restart', ended_at = ? WHERE id = ?")
         .run(Date.now(), run.id);

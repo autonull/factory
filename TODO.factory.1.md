@@ -1,5 +1,5 @@
 <!-- factory:schema: 2 -->
-<!-- factory:progress: 70% -->
+<!-- factory:progress: 85% -->
 
 # Factory2 — Continuation Plan (core usability first)
 
@@ -120,9 +120,9 @@ Consolidating: **D1+D2** = run lifecycle safety; **D3** = plan loop progress; **
 
 ### W4 — Safe recovery on restart (D5)
 
-- [ ] **W4.1** Add `pidAlive`, `processGroupAlive`, `procCmdline`, `processLooksLikeAgent(pid, markers)` (Linux `/proc`, guarded; best-effort elsewhere) in `packages/core/src/process.ts` (or `recovery.ts`).
-- [ ] **W4.2** `healOnStartup`: kill only when the recorded pid/group's command line matches `basename(config.opencodeBin)` (or contains `opencode`). Otherwise leave it alone, still mark the run failed (`interrupted by restart`), and emit `run.recoverySkipped` (level warn). Escalate SIGTERM → bounded wait → SIGKILL as in the archive.
-- [ ] **W4.3** Unit tests (skip if `/proc` missing): spawn a dummy non-agent child (its cmdline has no `opencode`) → not killed, returns not-agent; a dummy whose argv carries `opencode` in its cmdline → matched and killed.
+- [x] **W4.1** Add `pidAlive`, `processGroupAlive`, `procCmdline`, `processLooksLikeAgent(pid, markers)` (Linux `/proc`, guarded; best-effort elsewhere) in `packages/core/src/process.ts` (or `recovery.ts`).
+- [x] **W4.2** `healOnStartup`: kill only when the recorded pid/group's command line matches `basename(config.opencodeBin)` (or contains `opencode`). Otherwise leave it alone, still mark the run failed (`interrupted by restart`), and emit `run.recoverySkipped` (level warn). Escalate SIGTERM → bounded wait → SIGKILL as in the archive.
+- [x] **W4.3** Unit tests (skip if `/proc` missing): spawn a dummy non-agent child (its cmdline has no `opencode`) → not killed, returns not-agent; a dummy whose argv carries `opencode` in its cmdline → matched and killed.
 
 **Acceptance:** 19/19; startup on a fresh DB unchanged; no kills without a matching cmdline.
 

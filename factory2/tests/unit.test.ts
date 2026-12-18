@@ -1,8 +1,10 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { capOutput, headBytes, readHead, tailBytes } from '../packages/core/src/bytes.js';
+import { killProcessGroupByPid, pidAlive, processLooksLikeAgent } from '../packages/core/src/process.js';
 import {
   COMPLETE_MARKER, contentLines, deriveWork, derivedPercent, fileDerivation, fileProgress,
   isPlanSignalLine, parsePlanSignals, parseWorkItems, progressMarkerOf,
@@ -127,5 +129,38 @@ describe('plan parsing', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+const hasProc = existsSync('/proc/self/cmdline');
+const procTest = hasProc ? it : it.skip;
+
+describe('process recovery', () => {
+  procTest('does not match a non-agent child and matches one whose argv names opencode', async () => {
+    const spawned = (child: ReturnType<typeof spawn>) => new Promise<void>((resolve, reject) => {
+      child.once('spawn', () => resolve());
+      child.once('error', reject);
+    });
+    const markers = ['opencode', 'fake-opencode.mjs'];
+    const nonAgent = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+    const nonAgentExit = new Promise<void>((resolve) => nonAgent.once('exit', () => resolve()));
+    await spawned(nonAgent);
+    const nonAgentPid = nonAgent.pid!;
+    expect(processLooksLikeAgent(nonAgentPid, markers)).toBe(false);
+    expect(pidAlive(nonAgentPid)).toBe(true);
+    nonAgent.kill('SIGKILL');
+    await nonAgentExit;
+
+    const agent = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', 'opencode'], { stdio: 'ignore' });
+    const agentExit = new Promise<void>((resolve) => agent.once('exit', () => resolve()));
+    await spawned(agent);
+    const agentPid = agent.pid!;
+    expect(processLooksLikeAgent(agentPid, markers)).toBe(true);
+    killProcessGroupByPid(agentPid, 'SIGKILL');
+    await agentExit;
+    for (let attempt = 0; attempt < 50 && pidAlive(agentPid); attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    expect(pidAlive(agentPid)).toBe(false);
   });
 });
