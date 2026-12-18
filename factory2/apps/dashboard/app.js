@@ -852,14 +852,23 @@ function defaultDockConfig() {
       content: [
         {
           type: 'stack',
-          componentType: 'sidebar',
           title: 'Sidebar',
           isClosable: false,
           reorderEnabled: false,
-          header: { show: true },
+          header: { show: false },
           size: narrow ? '100%' : '25%',
           minWidth: 180,
           maxWidth: '30%',
+          content: [
+            {
+              type: 'component',
+              componentType: 'sidebar',
+              title: 'Sidebar',
+              isClosable: false,
+              reorderEnabled: false,
+              header: { show: false },
+            },
+          ],
         },
         {
           type: 'column',
@@ -1513,7 +1522,7 @@ function mountLane(projectId) {
   destroyDock();
   const host = h('div', { id: 'lane-dock', class: 'lane-dock' });
   app.replaceChildren(
-    h('div', { class: 'app' }, host),
+    h('main', { class: 'lane-host' }, host),
   );
   const layout = new GoldenLayout(host);
   const media = window.matchMedia('(max-width: 50rem)');
@@ -1551,12 +1560,12 @@ function mountLane(projectId) {
 
 function saveLayout(projectId, config) {
   state.layout[projectId] = config;
-  localStorage.setItem('factory2.layouts', JSON.stringify(state.layout));
+  localStorage.setItem('factory2.layouts.v2', JSON.stringify(state.layout));
 }
 
 function loadSavedLayouts() {
   try {
-    const saved = localStorage.getItem('factory2.layouts');
+    const saved = localStorage.getItem('factory2.layouts.v2');
     if (saved) state.layout = JSON.parse(saved);
   } catch { state.layout = {}; }
 }
