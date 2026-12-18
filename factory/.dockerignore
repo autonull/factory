@@ -1,8 +1,0 @@
-**/node_modules
-data
-apps/dashboard/dist
-.env
-.env.*
-!.env.example
-!.env.pilot.example
-.git
