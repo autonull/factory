@@ -45,6 +45,10 @@ if (prompt.includes('failonce')) {
     process.exit(1);
   }
 }
+if (prompt.includes('contextoverflow') && args.includes('-s')) {
+  console.log(JSON.stringify({ type: 'error', sessionID, error: { message: 'context length exceeded: input is too long' } }));
+  process.exit(1);
+}
 if (prompt.includes('with-tool')) {
   console.log(JSON.stringify({ type: 'reasoning', sessionID, part: { type: 'reasoning', text: 'checking the file' } }));
   console.log(JSON.stringify({ type: 'tool_use', sessionID, part: { type: 'tool', tool: 'read', state: { status: 'completed', input: { path: '/tmp/example.md' }, output: 'Read file\\n1: hello' } } }));

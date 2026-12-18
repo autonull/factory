@@ -1,11 +1,13 @@
 <!-- factory:schema: 2 -->
-<!-- factory:progress: 85% -->
+<!-- factory:progress: 100% -->
 
 # Factory2 — Continuation Plan (core usability first)
 
 **Base:** commit `dac5cf8` — `factory2` green (19/19 integration tests, typecheck clean).
 **Audience:** fresh OpenCode session in `/home/me/bizagent`.
 **Goal:** make the one core job of factory2 — *queue a plan/prompt, run `opencode run`, stream output, repeat until done* — reliable and usable, then land the optional extras.
+
+**Status (2026-12-18):** W0–W5 are complete. `factory2` typecheck is clean; `npx vitest run` is **35/35** (24 integration + 11 unit); root `node bin/verify.js` is 0 errors, 6 orphan warnings. W3 landed before W2 because W2.2 depends on `readHead` from W3.1. Remaining work is optional backlog B1–B5 only.
 
 ---
 
@@ -26,7 +28,7 @@ Already done — **do not redo**:
 ```bash
 cd /home/me/bizagent/factory2
 npm run typecheck          # clean
-npx vitest run              # 19/19, ~15 s
+npx vitest run              # 35/35 (24 integration + 11 unit), ~15 s
 cd /home/me/bizagent && node bin/verify.js   # 0 errors, 6 orphan warnings
 ```
 
@@ -52,7 +54,7 @@ Consolidating: **D1+D2** = run lifecycle safety; **D3** = plan loop progress; **
 
 ## 3. Guardrails
 
-- After every package: `npm run typecheck` clean, `npx vitest run` **19/19**, plus that package's new tests.
+- After every package: `npm run typecheck` clean, `npx vitest run` **35/35** (24 integration + 11 unit), plus that package's new tests.
 - One logical change per commit (`factory2: W<n> — <scope>`).
 - Prompt tasks: the last arg to `opencode run` must be **exactly** `task.prompt`; continuation prompt must stay **exactly** `continue` (tests filter/assert these).
 - Keep `plan.progressMissing` when there is no report, marker, or checkbox data (test `event.list records...` requires it).
@@ -63,7 +65,7 @@ Consolidating: **D1+D2** = run lifecycle safety; **D3** = plan loop progress; **
 
 ---
 
-## 4. Active packages (in execution order)
+## 4. Packages (W0–W5 complete; execution order)
 
 ### W0 — Baseline + targeted test runs (enabler, ~15 min)
 
@@ -130,12 +132,12 @@ Consolidating: **D1+D2** = run lifecycle safety; **D3** = plan loop progress; **
 
 ### W5 — Context handling (D6 + D7)
 
-- [ ] **W5.1 Negative cache:** `contextWindowFor` caches a failed lookup (`contextWindows.has(model)` → return cached ?? fallback) so the probe runs at most once per model per process. (Still log the fallback warning once.)
-- [ ] **W5.2 Overflow classification + one fresh retry:**
+- [x] **W5.1 Negative cache:** `contextWindowFor` caches a failed lookup (`contextWindows.has(model)` → return cached ?? fallback) so the probe runs at most once per model per process. (Still log the fallback warning once.)
+- [x] **W5.2 Overflow classification + one fresh retry:**
   - Add `isContextOverflowError(message)` and `classifyError(message)` (`auth | rate_limit | model_unavailable | network | provider_outage | coding`) to `models.ts` (port `factory-archive/models/classify.ts`); unit tests (overflow patterns match; `simulated failure`, `primary model unavailable`, `execution failed` do not).
   - In the failure path: if not stopped and `isContextOverflowError(error)` and `task.dispatch !== 'fresh'`, leave the failed run, set the task back to `pending` with `dispatch = 'fresh'`, clear `error`, and enqueue it after `continueGapMs`. (One retry: the next attempt is `fresh`, so the same guard cannot trigger twice.)
   - Fake: when the prompt contains `contextoverflow` and args include `-s`, print a context-overflow error and exit 1; without `-s`, succeed. Add to all three fake copies.
-- [ ] **W5.3 Integration test:** seed `project.session_id` with a prompt task (e.g. `TODO.md` plan task or a plain prompt); then add prompt `contextoverflow retry` (dispatch continue) → first run fails with overflow (`-s`), factory retries fresh (no `-s`) → task `done`; assert 2 runs (failed, done) and the last args have no `-s` and include the prompt text unchanged.
+- [x] **W5.3 Integration test:** seed `project.session_id` with a prompt task (e.g. `TODO.md` plan task or a plain prompt); then add prompt `contextoverflow retry` (dispatch continue) → first run fails with overflow (`-s`), factory retries fresh (no `-s`) → task `done`; assert 2 runs (failed, done) and the last args have no `-s` and include the prompt text unchanged.
 
 **Acceptance:** 19/19; test passes; generic failures never trigger the retry.
 

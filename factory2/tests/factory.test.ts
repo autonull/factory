@@ -102,6 +102,10 @@ if (prompt.includes('failonce')) {
     process.exit(1);
   }
 }
+if (prompt.includes('contextoverflow') && args.includes('-s')) {
+  console.log(JSON.stringify({ type: 'error', sessionID, error: { message: 'context length exceeded: input is too long' } }));
+  process.exit(1);
+}
 if (prompt.includes('with-tool')) {
   console.log(JSON.stringify({ type: 'reasoning', sessionID, part: { type: 'reasoning', text: 'checking the file' } }));
   console.log(JSON.stringify({ type: 'tool_use', sessionID, part: { type: 'tool', tool: 'read', state: { status: 'completed', input: { path: '/tmp/example.md' }, output: 'Read file\\n1: hello' } } }));
@@ -408,6 +412,30 @@ describe('factory2', () => {
     expect(JSON.stringify(contEvent.payload)).toContain('"fresh":true');
   }, 20_000);
 
+  it('retries a context-overflow failure once with a fresh session', async () => {
+    const seed = await client.call<Task>('task.addPrompt', { projectId, prompt: 'seed a session' });
+    await client.waitFor((s) => s.tasks.find((t) => t.id === seed.id)?.status === 'done');
+    const seeded = await client.call<Snapshot>('snapshot.get');
+    expect(seeded.projects.find((project) => project.id === projectId)!.session_id).toBeTruthy();
+
+    const task = await client.call<Task>('task.addPrompt', { projectId, prompt: 'contextoverflow retry' });
+    const done = await client.waitFor((s) =>
+      s.tasks.find((t) => t.id === task.id)?.status === 'done', 20_000);
+    expect(done.tasks.find((t) => t.id === task.id)!.error).toBeNull();
+    const runs = await client.call<Run[]>('run.list', { taskId: task.id });
+    expect(runs).toHaveLength(2);
+    expect(runs.find((run) => run.status === 'done')).toBeTruthy();
+    const failed = runs.find((run) => run.status === 'failed')!;
+    expect(failed).toBeTruthy();
+    expect(failed.error).toMatch(/context/i);
+    const last = argsLog(logFile).at(-1)!;
+    expect(last).not.toContain('-s');
+    expect(last.at(-1)).toBe('contextoverflow retry');
+    const events = await client.call<EventRow[]>('event.list', { limit: 500 });
+    expect(events.some((entry) =>
+      entry.type === 'run.failed' && JSON.stringify(entry.payload).includes('context'))).toBe(true);
+  }, 20_000);
+
   it('completes a plan from all-checked boxes without a progress line', async () => {
     const task = await client.call<Task>('task.add', { projectId, path: 'TODO-done.md' });
     await client.waitFor((s) => s.tasks.find((t) => t.id === task.id)?.status === 'done');
@@ -449,7 +477,8 @@ describe('factory2', () => {
     expect(types.has('run.done')).toBe(true);
     expect(types.has('run.failed')).toBe(true);
     expect(types.has('plan.progressMissing')).toBe(true);
-    const failed = events.find((entry) => entry.type === 'run.failed')!;
+    const failed = events.find((entry) =>
+      entry.type === 'run.failed' && JSON.stringify(entry.payload).includes('simulated failure'))!;
     expect(failed.level).toBe('error');
     expect(JSON.stringify(failed.payload)).toContain('simulated failure');
     const logged = readFileSync(join(dir, 'events.jsonl'), 'utf8').trim().split('\n')

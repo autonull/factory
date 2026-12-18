@@ -20,7 +20,7 @@ import { type AdapterChild, runOpencode } from './adapter.js';
 import {
   extractPlanPath, fileDerivation, fileProgress, derivedPercent, reportedProgress, PROGRESS_REPORT_RULE,
 } from './plan.js';
-import { lookupContextWindow } from './models.js';
+import { isContextOverflowError, lookupContextWindow } from './models.js';
 import { capOutput } from './bytes.js';
 import {
   killProcessGroupByPid, pidAlive, processGroupAlive, processLooksLikeAgent,
@@ -69,14 +69,16 @@ export function createRunner(deps: RunnerDependencies) {
   const continuationTimers = new Set<ReturnType<typeof setTimeout>>();
 
   async function contextWindowFor(model: string): Promise<number> {
-    const cached = contextWindows.get(model);
-    if (cached) return cached;
+    if (contextWindows.has(model)) {
+      return contextWindows.get(model) ?? deps.config.contextWindowTokens;
+    }
     const window = await lookupContextWindow(deps.config, model);
     if (window) {
       contextWindows.set(model, window);
       return window;
     }
     log.warn('[context] lookup failed for %s; using fallback %d', model, deps.config.contextWindowTokens);
+    contextWindows.set(model, null);
     return deps.config.contextWindowTokens;
   }
 
@@ -122,6 +124,21 @@ export function createRunner(deps: RunnerDependencies) {
     const timer = setTimeout(() => {
       continuationTimers.delete(timer);
       enqueue({ ...next, repo_path: task.repo_path });
+    }, deps.config.continueGapMs);
+    timer.unref?.();
+    continuationTimers.add(timer);
+  }
+
+  function scheduleRetry(taskId: string, repoPath: string): void {
+    const timer = setTimeout(() => {
+      continuationTimers.delete(timer);
+      try {
+        const row = requireTask(deps.db, taskId);
+        const repo = requireProject(deps.db, row.project_id).repo_path;
+        enqueue({ ...row, repo_path: repo || repoPath });
+      } catch (error) {
+        log.warn('[retry] dropping requeued task=%s: %s', taskId, error instanceof Error ? error.message : String(error));
+      }
     }, deps.config.continueGapMs);
     timer.unref?.();
     continuationTimers.add(timer);
@@ -390,6 +407,8 @@ export function createRunner(deps: RunnerDependencies) {
       if (!stopped) {
         const failed = !result || result.timedOut || result.exitCode !== 0;
         const error = failed ? lastError ?? result?.error ?? 'run failed' : null;
+        const overflowRetry = failed && error !== null && isContextOverflowError(error)
+          && task.dispatch !== 'fresh';
         const contextTokens = result?.contextTokens ?? null;
         const contextWindow = usedModel ? await contextWindowFor(usedModel) : null;
         const planPath = task.plan_path ?? (task.kind === 'plan' ? task.path : extractPlanPath(task.prompt));
@@ -401,8 +420,11 @@ export function createRunner(deps: RunnerDependencies) {
         deps.db.prepare(`UPDATE runs SET status = ?, session_id = ?, error = ?, output = ?, context_tokens = ?, context_window = ?, ended_at = ? WHERE id = ?`)
           .run(failed ? 'failed' : 'done', result?.sessionId ?? sessionId, error,
             capOutput(getOutput(runId), deps.config.maxOutput), contextTokens, contextWindow, endedAt, runId);
-        deps.db.prepare('UPDATE tasks SET status = ?, error = ?, updated_at = ? WHERE id = ?')
-          .run(failed ? 'failed' : 'done', error, endedAt, task.id);
+        const taskUpdated = overflowRetry
+          ? deps.db.prepare("UPDATE tasks SET status = 'pending', error = NULL, dispatch = 'fresh', updated_at = ? WHERE id = ?")
+            .run(endedAt, task.id)
+          : deps.db.prepare('UPDATE tasks SET status = ?, error = ?, updated_at = ? WHERE id = ?')
+            .run(failed ? 'failed' : 'done', error, endedAt, task.id);
         logEvent(failed ? 'run.failed' : 'run.done', {
           projectId: task.project_id,
           taskId: task.id,
@@ -419,6 +441,9 @@ export function createRunner(deps: RunnerDependencies) {
         });
         if (result?.sessionId && result.sessionId !== project.session_id) {
           deps.db.prepare('UPDATE projects SET session_id = ? WHERE id = ?').run(result.sessionId, project.id);
+        }
+        if (overflowRetry && taskUpdated.changes > 0) {
+          scheduleRetry(task.id, task.repo_path);
         }
         if (!failed && result && deps.config.autoContinue) {
           await maybeContinue(task, task.repo_path, runId, result, usedModel ?? deps.config.model);

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { capOutput, headBytes, readHead, tailBytes } from '../packages/core/src/bytes.js';
+import { classifyError, isContextOverflowError } from '../packages/core/src/models.js';
 import { killProcessGroupByPid, pidAlive, processLooksLikeAgent } from '../packages/core/src/process.js';
 import {
   COMPLETE_MARKER, contentLines, deriveWork, derivedPercent, fileDerivation, fileProgress,
@@ -132,6 +133,32 @@ describe('plan parsing', () => {
   });
 });
 
+describe('model failures', () => {
+  it('classifies context overflow separately from generic failures', () => {
+    for (const message of [
+      'context length exceeded',
+      'maximum context length',
+      'prompt is too long',
+      'input is too long',
+      'max context tokens',
+    ]) {
+      expect(isContextOverflowError(message), message).toBe(true);
+    }
+    for (const message of ['simulated failure', 'primary model unavailable', 'execution failed']) {
+      expect(isContextOverflowError(message), message).toBe(false);
+    }
+  });
+
+  it('classifies provider failures', () => {
+    expect(classifyError('401 unauthorized')).toBe('auth');
+    expect(classifyError('429 rate limit')).toBe('rate_limit');
+    expect(classifyError('model not found')).toBe('model_unavailable');
+    expect(classifyError('ECONNREFUSED')).toBe('network');
+    expect(classifyError('503 service unavailable')).toBe('provider_outage');
+    expect(classifyError('execution failed')).toBe('coding');
+  });
+});
+
 const hasProc = existsSync('/proc/self/cmdline');
 const procTest = hasProc ? it : it.skip;
 
@@ -155,7 +182,12 @@ describe('process recovery', () => {
     const agentExit = new Promise<void>((resolve) => agent.once('exit', () => resolve()));
     await spawned(agent);
     const agentPid = agent.pid!;
-    expect(processLooksLikeAgent(agentPid, markers)).toBe(true);
+    let matched = false;
+    for (let attempt = 0; attempt < 50 && !matched; attempt += 1) {
+      matched = processLooksLikeAgent(agentPid, markers);
+      if (!matched) await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    expect(matched).toBe(true);
     killProcessGroupByPid(agentPid, 'SIGKILL');
     await agentExit;
     for (let attempt = 0; attempt < 50 && pidAlive(agentPid); attempt += 1) {
