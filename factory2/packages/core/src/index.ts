@@ -5,6 +5,7 @@ export * from './presets.js';
 export * from './plan.js';
 export * from './models.js';
 export * from './git.js';
+export * from './preflight.js';
 export * from './runner.js';
 export * from './logger.js';
 export * from './events.js';

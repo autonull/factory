@@ -8,6 +8,10 @@ if (args[0] === 'api' && args[1] === 'GET' && args[2]?.startsWith('/api/model'))
   console.log(JSON.stringify({ data: [{ providerID: args[2].split('=')[1]?.split('&')[0], modelID: 'test', id: 'test', limit: { context: 10000 } }] }));
   process.exit(0);
 }
+if (args[0] === '--version') {
+  console.log('1.0.0');
+  process.exit(0);
+}
 
 if (process.env.FAKE_LOG) appendFileSync(process.env.FAKE_LOG, JSON.stringify(args) + '\n');
 const prompt = args.at(-1) ?? '';

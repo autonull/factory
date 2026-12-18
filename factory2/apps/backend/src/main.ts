@@ -8,11 +8,12 @@ import fastifyWebsocket from '@fastify/websocket';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { networkInterfaces } from 'node:os';
-import { HOST, MODEL, PORT } from './config.js';
+import { HOST, MODEL, PORT, config } from './config.js';
 import { db, snapshot, limits } from './db.js';
 import { handle } from './handlers.js';
 import { healOnStartup, shutdown } from './runner.js';
 import { on } from '../../../packages/core/src/events.js';
+import { runPreflight } from '../../../packages/core/src/preflight.js';
 
 const root = resolve(fileURLToPath(import.meta.url), '../../../..');
 const DASHBOARD_DIR = resolve(root, 'apps/dashboard');
@@ -91,6 +92,7 @@ function listenUrls() {
 try {
   await app.listen({ port: PORT, host: HOST });
   console.log(`factory2 listening on ${listenUrls().join('  ')}  (bind ${HOST}:${PORT})`);
+  runPreflight({ db, config }, root);
 } catch (err) {
   console.error(err);
   process.exit(1);

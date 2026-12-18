@@ -75,6 +75,10 @@ if (args[0] === 'api' && args[1] === 'GET' && args[2]?.startsWith('/api/model'))
   console.log(JSON.stringify({ data: [{ providerID: args[2].split('=')[1]?.split('&')[0], modelID: 'test', id: 'test', limit: { context: 10000 } }] }));
   process.exit(0);
 }
+if (args[0] === '--version') {
+  console.log('1.0.0');
+  process.exit(0);
+}
 
 if (process.env.FAKE_LOG) appendFileSync(process.env.FAKE_LOG, JSON.stringify(args) + '\\n');
 
@@ -489,6 +493,19 @@ describe('factory2', () => {
       .map((line) => JSON.parse(line) as { type: string });
     expect(logged.some((entry) => entry.type === 'run.done')).toBe(true);
     expect(logged.some((entry) => entry.type === 'run.failed')).toBe(true);
+  });
+
+  it('emits a startup preflight event without pausing the queue', async () => {
+    const events = await client.call<EventRow[]>('event.list', { limit: 2000 });
+    const preflight = events.find((entry) => entry.type === 'system.preflight')!;
+    expect(preflight).toBeTruthy();
+    const payload = JSON.stringify(preflight.payload);
+    expect(payload).toContain('"git"');
+    expect(payload).toContain('"opencode"');
+    expect(payload).toContain('"disk"');
+    expect(payload).toContain('"models"');
+    const task = await client.call<Task>('task.addPrompt', { projectId, prompt: 'preflight queue check' });
+    await client.waitFor((s) => s.tasks.find((t) => t.id === task.id)?.status === 'done');
   });
 
   it('never logs the context-window api probe as a run', () => {
