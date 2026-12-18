@@ -89,3 +89,23 @@ To adopt in factory2:
 8. Port `orchestration/` → if complex workflows needed later
 
 The factory2 architecture intentionally omits: auth, migrations, portfolio sync, model catalog, complex orchestration, backup/retention/recovery. Adopt selectively.
+
+---
+
+## Adoption Attempt Log (2026-12-18)
+
+Attempted to port `plan.ts` (deriveWork), `prompt.ts` (BUILT_IN template), `git.ts` (robust git ops) and adjust the runner in one pass. **Result: reverted** — 14/19 tests failed. Base state at `081657d` passes 19/19.
+
+### What broke and why
+
+- **Prompt task content dropped.** The archived `buildPrompt` reads `{{task.content}}` from a plan file on disk. In factory2, prompt tasks carry text in `task.prompt`, and the test `queues a prompt task` asserts the last arg sent to opencode equals the task prompt verbatim. The async `buildPrompt` path rendered an empty `{{task.content}}`, so prompt tasks no longer received their text.
+- **`lookupContextWindow` calls `opencode api GET /api/model?...`.** Any fake opencode must handle this subcommand and must NOT write it to `FAKE_LOG`, or tests that read the last run args pick up `api` (model) / `/api/model?...` (prompt). Fixed separately in `081657d`.
+- **Async prompt building inside `runTask`** added an await outside the run's try/finally; failures there left the queue stuck and tests timed out.
+
+### Safe path for the next session
+
+1. Port **one module at a time**, run `npx vitest run tests/factory.test.ts` after each. Keep `getPromptForTask` as the prompt source for prompt tasks until the template honors `task.prompt`.
+2. `plan.ts` (`deriveWork`, `nextSequencePlanFile`, `reportedProgress`, `fileProgress`) is self-contained and has no test-visible side effects beyond `event.list` payloads — port it first.
+3. `git.ts` (`recentLog`, `logSinceSha`, `currentBranch`, `branchOf`) — keep `branchOf` exported; `handlers.ts` imports it from `packages/core/src/git.js`.
+4. `prompt.ts` last: keep `{{task.content}}` backed by `task.prompt` for prompt tasks (or pre-render synchronously), and keep the last arg sent to opencode exactly the task prompt.
+5. Do not add `meta` columns / config fields unless the tests and dashboard read them; schema changes across `store.ts` + `runner.ts` widened blast radius in the attempt.
