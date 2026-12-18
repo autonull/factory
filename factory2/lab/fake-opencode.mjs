@@ -73,6 +73,7 @@ if (prompt.includes('loop-progress') || prompt === 'continue') {
   await new Promise(r => setTimeout(r, 5000));
   console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: 'stall done' } }));
 } else {
+  console.log(JSON.stringify({ type: 'step_start', sessionID, part: { type: 'step-start' } }));
   console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: 'ok' } }));
   console.log(JSON.stringify({ type: 'step_finish', sessionID, part: { type: 'step-finish', reason: 'stop', tokens: { input: 100, output: 50, reasoning: 0, cache: { read: 0, write: 0 } } } }));
 }

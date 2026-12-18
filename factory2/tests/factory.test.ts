@@ -142,6 +142,7 @@ if (prompt.includes('loop-progress') || prompt === 'continue') {
   console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: 'starting' } }));
   setInterval(() => {}, 1000);
 } else {
+  console.log(JSON.stringify({ type: 'step_start', sessionID, part: { type: 'step-start' } }));
   console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: (session ? 'continued' : 'hello') + ' ' } }));
   console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: 'world' } }));
   console.log(JSON.stringify({ type: 'step_finish', sessionID, part: { type: 'step-finish', reason: 'stop' } }));
@@ -297,6 +298,8 @@ describe('factory2', () => {
     expect(runs[0]!.status).toBe('done');
     expect(runs[0]!.session_id).toBe('ses_new_1');
     const run = await client.call<Run & { output: string }>('run.get', { id: runs[0]!.id });
+    expect(run.output).toContain('[run.started]');
+    expect(run.output).toContain('[step] started');
     expect(run.output).toContain('hello world');
     expect(snapshot.projects.find((p) => p.id === projectId)!.session_id).toBe('ses_new_1');
   });

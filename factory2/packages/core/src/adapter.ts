@@ -162,6 +162,8 @@ export function runOpencode(
         capturedError = message;
         emitLine(`\n[error] ${message}\n`);
       }
+    } else if (parsed.type === 'step_start' || part?.type === 'step-start') {
+      emitLine('\n[step] started\n');
     } else if (
       (parsed.type === 'reasoning' || parsed.type === 'thinking' || part?.type === 'reasoning')
       && typeof part?.text === 'string' && part.text.trim()

@@ -363,6 +363,8 @@ export function createRunner(deps: RunnerDependencies) {
         usedModel = model;
         deps.db.prepare('UPDATE runs SET model = ? WHERE id = ?').run(model, runId);
         emit('snapshot', snapshot(deps.db, deps.config.model));
+        const effectiveSession = task.dispatch !== 'fresh' && sessionId ? sessionId : '(new)';
+        appendOutput(runId, `\n[run.started] model=${model} dispatch=${task.dispatch} session=${effectiveSession}\n`);
         const child = runOpencode(deps.config, model, task.repo_path, prompt, sessionId, task.dispatch, {
           onOutput: (text) => appendOutput(runId, text),
           onSpawn: (pid) => {

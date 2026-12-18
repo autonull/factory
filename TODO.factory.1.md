@@ -7,7 +7,7 @@
 **Audience:** fresh OpenCode session in `/home/me/bizagent`.
 **Goal:** make the one core job of factory2 — *queue a plan/prompt, run `opencode run`, stream output, repeat until done* — reliable and usable, then land the optional extras.
 
-**Status (2026-12-18):** W0–W5 are complete. `factory2` typecheck is clean; `npx vitest run` is **37/37** (25 integration + 12 unit); root `node bin/verify.js` is 0 errors, 6 orphan warnings. W3 landed before W2 because W2.2 depends on `readHead` from W3.1. Backlog: B1–B4 done; B5 remains optional. `TODO.factory.md` v1 spec moved to `factory-archive/TODO.factory.v1.md`. B4 note: dashboard plan context shipped and `app.js` syntax fixed; WS output coalescing was not added (no observed lag); `task.stop` for held pending tasks remains optional.
+**Status (2026-12-18):** W0–W5 are complete. `factory2` typecheck is clean; `npx vitest run` is **37/37** (25 integration + 12 unit); root `node bin/verify.js` is 0 errors, 6 orphan warnings. W3 landed before W2 because W2.2 depends on `readHead` from W3.1. Backlog: B1–B4 done; B5 remains optional. `TODO.factory.md` v1 spec moved to `factory-archive/TODO.factory.v1.md`. B4 note: dashboard plan context shipped and `app.js` syntax fixed; WS output coalescing was not added (no observed lag); `task.stop` for held pending tasks remains optional. Follow-up: runs now emit `[run.started]` and `[step] started` immediately so long-starting OpenCode sessions are visible; stale project session `ses_d7940b947ffeA8jo2oN7QJKPoq` cleared locally (its OpenCode record remains).
 
 ---
 
