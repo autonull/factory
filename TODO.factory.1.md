@@ -1,223 +1,163 @@
 <!-- factory:schema: 2 -->
 <!-- factory:progress: 0% -->
 
-# Factory2 — Continuation Plan
+# Factory2 — Continuation Plan (core usability first)
 
-**Base:** commit `6dfac3f` — `factory2` green (19/19 integration tests, typecheck clean).
-**Audience:** fresh OpenCode session working in `/home/me/bizagent`.
-**Goal:** finish the factory refactor result and land the worthwhile improvements, one small verified step at a time.
+**Base:** commit `dac5cf8` — `factory2` green (19/19 integration tests, typecheck clean).
+**Audience:** fresh OpenCode session in `/home/me/bizagent`.
+**Goal:** make the one core job of factory2 — *queue a plan/prompt, run `opencode run`, stream output, repeat until done* — reliable and usable, then land the optional extras.
 
 ---
 
 ## 1. Where things stand
 
-Done in prior sessions — **do not redo**:
+Already done — **do not redo**:
 
-- `7ecf836` Deleted `factory/` (v1): 195 files, ~34.7k lines removed.
-- `7ecf836` Archived 55 useful modules (4,716 lines) in `factory-archive/` + `README.md`.
-- `7ecf836` Root `package.json` scripts point at `factory2` (`factory`, `factory:dev`, `factory:test`, `factory:typecheck`, `factory:lab:new`, `factory:lab:accept`, `factory:vendor`).
-- `081657d` Fake OpenCode answers `opencode api GET /api/model?...` for context-window lookup; the probe does not enter `FAKE_LOG`.
-- `6dfac3f` Recorded a failed bulk port in `factory-archive/README.md` ("Adoption Attempt Log") and reverted to green.
-- Removed 14 outdated v1 `TODO.factory.*.md` plans.
+- `7ecf836` Deleted `factory/` v1 (195 files), archived 55 useful modules in `factory-archive/` (read its `README.md`, including the **Adoption Attempt Log**).
+- `7ecf836` Root `package.json` scripts point at `factory2`.
+- `081657d` Fake OpenCode answers `opencode api GET /api/model?...`; the probe never enters `FAKE_LOG`.
+- `6dfac3f` Bulk port reverted; base stays green.
+- `dac5cf8` This plan added.
 
-Current `factory2` layout (~5.7k lines total):
+`factory2` today: `packages/core/src/` (store 383, runner 614, adapter 243, plan 39, git 49, models 34, presets 108, config 70, events 25), `apps/backend/src/` (handlers 193, main 96, runner 17, db 24, config 5), `apps/dashboard/app.js` 1907, `tests/factory.test.ts` 19 stateful tests (~5.7k lines total).
 
-| Path | Lines | Role |
-|------|------:|------|
-| `packages/core/src/store.ts` | 383 | SQLite schema, events, models, snapshot |
-| `packages/core/src/runner.ts` | 614 | queue, prompt, model choice, plan loop, continuation |
-| `packages/core/src/adapter.ts` | 243 | `opencode run` child, JSON stream, watchdog |
-| `packages/core/src/models.ts` | 34 | context-window probe (`api GET /api/model`) |
-| `packages/core/src/plan.ts` | 39 | `extractPlanPath`, `reportedProgress`, `fileProgress` |
-| `packages/core/src/git.ts` | 49 | TODO sequence files, branch, repo validation |
-| `packages/core/src/presets.ts` | 108 | manual-workflow prompt presets |
-| `packages/core/src/config.ts` | 70 | env config |
-| `packages/core/src/events.ts` | 25 | in-process event bus (`eventemitter3`) |
-| `apps/backend/src/handlers.ts` | 193 | WS method handlers |
-| `apps/backend/src/main.ts` | 96 | Fastify + WS + static |
-| `apps/dashboard/app.js` | 1907 | vanilla UI (GoldenLayout) |
-| `tests/factory.test.ts` | ~640 | stateful integration suite (19 tests) |
-
-### Baseline check (run first)
+### Baseline check (run first; must stay true after every package)
 
 ```bash
 cd /home/me/bizagent/factory2
-npm run typecheck          # expect clean
-npx vitest run              # expect 19/19, ~15 s
-cd /home/me/bizagent && node bin/verify.js   # 0 errors, 6 orphan warnings expected
+npm run typecheck          # clean
+npx vitest run              # 19/19, ~15 s
+cd /home/me/bizagent && node bin/verify.js   # 0 errors, 6 orphan warnings
 ```
 
 ---
 
-## 2. Guardrails
+## 2. Why this order — defects found in the core job
 
-Read `factory2/README.md`, `factory-archive/README.md` (Adoption Attempt Log) and this file first.
+These are concrete, user-visible gaps in the core loop. They outrank every optional port.
 
-- After **every** work package: `npm run typecheck` clean and `npx vitest run` **19/19**. Add new unit tests separately.
-- **One archived module per commit.** The bulk port failed 14/19 tests; do not repeat it.
-- Prompt tasks: the last argument sent to `opencode run` must be **exactly** `task.prompt` (test `queues a prompt task...`).
-- Continue loop: the continuation prompt must stay **exactly** `continue` (`continues a plan ... "continue"` filters args for it). Never append delta text to it.
-- Keep `getPromptForTask` as the prompt source unless a template change explicitly preserves both points above.
-- Do not add DB columns / config / tables / stores unless tests or dashboard read them. Schema growth was part of the failed attempt.
-- Any fake OpenCode change goes in **all three** copies: `tests/factory.test.ts` (`FAKE`), `test-manual.mjs`, `lab/fake-opencode.mjs`.
-- `opencode api GET /api/model?...` must stay out of `FAKE_LOG`; `argsLog(...)` must only contain `run` invocations.
-- The UI already had a full audit pass (`4e441f4`); avoid cosmetic churn.
-- Commit per package: `factory2: P<n> — <scope>`.
+| # | Defect | Where | Effect on core usability |
+|---|--------|-------|--------------------------|
+| D1 | Exceptions before/at run setup are uncaught: `queue.add(() => runTask(task))` has no catch; PQueue emits `'error'` (no listener) and the `.add()` promise is unobserved | `runner.ts:481-483`, `runner.ts:243-246` | One bad task (e.g. its project was removed while queued) crashes the whole server — every lane stops |
+| D2 | `project.remove` deletes rows without stopping the active run | `handlers.ts:102-108`, cascade FKs `store.ts:31,43` | The `opencode` child keeps working in the repo after the lane is gone; rows vanish underneath it |
+| D3 | Plan loop only continues when the agent writes `Plan progress: N%` or the file has a `factory:progress:` marker | `maybeContinue`, `runner.ts:429-439` | If the agent forgets the line, a half-done plan stops with `plan.progressMissing`; the autonomy promise fails |
+| D4 | Stored output keeps only the **tail** (`slice(-maxOutput)`); plan reads are unbounded | `runner.ts:237-240`, `plan.ts:31` | Long runs lose their beginning (hard to see what happened / early errors); huge agent files can OOM |
+| D5 | `healOnStartup` kills recorded pids/groups without checking they are still the agent | `runner.ts:485-493` | On restart after pid reuse, an unrelated process group can be killed |
+| D6 | Failed context-window probe repeats on every run (15 s × 2 attempts + 500 ms) and is re-probed per model | `runner.ts:60-70`, `models.ts:16-32` | Up to ~30 s delay after each run on OpenCode builds without `api`; the default 1 M window makes `fresh` threshold rarely fire |
+| D7 | Context-overflow failure on a `continue` session is just a failure; no fresh retry | `runner.ts:319-325, 348-375` | Long sessions hit the context ceiling, fail, and wait for the operator |
 
----
-
-## 3. Work packages
-
-### P0 — Guardrails: fast unit tests + test isolation
-
-Start here: a fast regression net makes every later port safe.
-
-- [ ] **P0.1 `tests/unit.test.ts`** — pure tests, no server, no spawn, < 2 s:
-  - `createDb(tempPath)` then exercise `store.ts`: `seedModelQueue` (empty DB → priority 0..n, dedupes, ignores blanks; non-empty DB → no-op), `addModelRow` / `removeModelRow` (clears matching `projects.model`), `setModelEnabled`, `reorderModels` (validates full list, updates priorities), `setModelCooldown` / `clearModelCooldown`, `recordEvent` / `listEvents` (newest first, level/project filters, retention prune), `snapshot` shape.
-  - `git.ts`: `sequenceNumberOf` (`TODO.md`=1, `TODO2.md`=2, `TODO10.md`=10, `TODO-foo.md`=null), `todoFilesOf` ordering.
-  - `plan.ts`: `extractPlanPath`, `reportedProgress` (last match, clamp), `fileProgress` (marker, traversal reject).
-  - `presets.ts`: ids (`continue-plan`, `refactor`, `ui-ux`), `needsPlan`, `{{plan}}` present, `continue-plan` contains `git commit` and `Plan progress: <N>%`.
-- [ ] **P0.2 Scripts** — add `test:unit` (`vitest run tests/unit.test.ts`) and `test:integration` (`vitest run tests/factory.test.ts`) to `factory2/package.json`; expose `factory:test:unit` / `factory:test:integration` in root `package.json`.
-- [ ] **P0.3 Test isolation** — move `project.add` into `beforeAll` (after `connect()`) and assign `projectId`; drop the `project.add` from the first test (it keeps using `projectId`). Verify `npx vitest run tests/factory.test.ts -t "holds the queue"` passes standalone instead of `project not found`.
-- [ ] **P0.4 Probe regression** — assert in the first test (or a new unit/integration check) that every `argsLog(logFile)` line starts with `run` and none is `api`. Keep the fake's api handler unlogged.
-- [ ] **P0.5 Docs** — note in `factory2/README.md` the test commands and that the integration file is stateful/sequential.
-
-**Acceptance:** `npm run typecheck` clean; `npx vitest run` 19/19; `npx vitest run tests/unit.test.ts` passes < 2 s; single `-t` test runs work.
+Consolidating: **D1+D2** = run lifecycle safety; **D3** = plan loop progress; **D4** = output/read bounds; **D5** = recovery safety; **D6+D7** = context handling.
 
 ---
 
-### P1 — `plan.ts`: plan-file work derivation
+## 3. Guardrails
 
-Source: `factory-archive/workitems/parse.ts` (pure, self-contained — port first).
-
-- [ ] **P1.1** Port pure parsing into `packages/core/src/plan.ts`:
-  `contentLines` (skip fenced blocks + blockquotes), `parseWorkItems` (`- [ ]`/`- [x]` + `#` section), `progressMarkerOf` (`<!-- factory:progress: 42% -->` or bare, clamp 0–100, last wins), `feedbackMarkerOf`, `parsePlanSignals` (`progress`, `feedback`, `schemaVersion`), `isPlanSignalLine`, `deriveWork` + `WorkItem` / `WorkDerivation`, `COMPLETE_MARKER`, `SCHEMA_VERSION_MARKER`.
-  Rules: complete = status marker OR progress ≥ 100 OR all boxes checked (when no signal); `percent` = signal ?? checked-box ratio.
-- [ ] **P1.2** Add `listSequencePlanFiles(repoPath)` and `nextSequencePlanFile(files)` to `plan.ts`, reusing `todoFilesOf` / `sequenceNumberOf` from `git.ts` (no duplicate regexes). Keep `extractPlanPath`, `reportedProgress`, `fileProgress` unchanged (presets + tests depend on `Plan progress: <N>%`).
-- [ ] **P1.3** Unit tests: sections, done flags, markers inside code fences/quotes ignored, last progress wins, clamp, completion cases, next plan file (`TODO.md` → `TODO2.md` → `TODO10.md` → `TODO11.md`).
-- [ ] **P1.4** Wire additively in `runner.ts` `maybeContinue`:
-  - When `reportedProgress` and `fileProgress` are both null (`plan.progressMissing`), include derived stats in the payload (`checked`, `total`, `nextItem`) — keep event type/level and the "assume complete" behavior.
-  - On `run.done` / `run.failed`, add `planProgress` (derived percent) when the plan file is readable.
-- Commit: `factory2: P1 — plan work derivation`.
-
-**Acceptance:** existing 19/19 unchanged; P1 unit tests pass.
+- After every package: `npm run typecheck` clean, `npx vitest run` **19/19**, plus that package's new tests.
+- One logical change per commit (`factory2: W<n> — <scope>`).
+- Prompt tasks: the last arg to `opencode run` must be **exactly** `task.prompt`; continuation prompt must stay **exactly** `continue` (tests filter/assert these).
+- Keep `plan.progressMissing` when there is no report, marker, or checkbox data (test `event.list records...` requires it).
+- Keep `getPromptForTask` output shape unless a change preserves the two rules above.
+- Keep `opencode api GET /api/model` out of `FAKE_LOG`; update its handler in **all three** fake copies (`tests/factory.test.ts` `FAKE`, `test-manual.mjs`, `lab/fake-opencode.mjs`).
+- Add no DB columns/config/tables unless tests or dashboard read them; use additive event payload fields.
+- Do not add UI churn (UI audit already landed in `4e441f4`).
 
 ---
 
-### P2 — `models.ts`: error classification + context-overflow fresh retry
+## 4. Active packages (in execution order)
 
-Source: `factory-archive/models/classify.ts`.
+### W0 — Baseline + targeted test runs (enabler, ~15 min)
 
-- [ ] **P2.1** Add `isContextOverflowError(message)` and `classifyError(message)` (`auth | rate_limit | model_unavailable | network | provider_outage | coding`) to `models.ts`. Unit tests for representative messages.
-- [ ] **P2.2** In `runner.ts` failure path: if the attempt failed with a context-overflow error and `dispatch` is `continue`/`fork` and the plan loop allows another iteration, schedule a continuation with `dispatch: 'fresh'` and `prompt: sourcePrompt` instead of failing/cooldown. Never trigger on plain failures (tests use `simulated failure`).
-- [ ] **P2.3** Optional integration check: make the fake return an overflow error for a prompt containing `contextoverflow`, then assert a fresh retry runs. Otherwise unit-test only.
-- Commit: `factory2: P2 — context overflow classification`.
+- [ ] **W0.1** Move `project.add` from the first test into `beforeAll` (after `connect()`), assign `projectId` there. Verify single-test runs work:
+  `npx vitest run tests/factory.test.ts -t "holds the queue"` (currently fails `project not found`).
+- [ ] **W0.2** Add scripts to `factory2/package.json`: `test:unit` (`vitest run tests/unit.test.ts`), `test:integration` (`vitest run tests/factory.test.ts`); mirror as `factory:test:unit` / `factory:test:integration` in root `package.json`.
+- [ ] **W0.3** Regression assertion in `tests/factory.test.ts`: every `argsLog(logFile)` line starts with `run` (none is `api`).
+- Add tests **inside each package below** (in `tests/unit.test.ts`) rather than a big upfront unit suite.
 
-**Acceptance:** 19/19 green; unit tests pass.
-
----
-
-### P3 — `git.ts`: safe git context helpers
-
-Source: `factory-archive/git/ops.ts` (selected subset).
-
-- [ ] **P3.1** Add `headSha`, `recentLog`, `logSinceSha`, `statusPorcelain`, `changedFiles`, `isRepoRoot` to `git.ts`. Keep existing `branchOf`, `sequenceNumberOf`, `todoFilesOf`, `validateRepoPath`. Probes return `null` / `''` / `[]` on failure/timeout (never throw from status helpers); timeouts 3–5 s.
-- [ ] **P3.2** Extend `project.info` with `dirty: boolean` and `head: string | null` (`todoFiles`, `branch` unchanged).
-- [ ] **P3.3** Unit/integration tests: temp `git init` repo, one commit → `branch`=`main`, `head` set, `dirty` false; add an untracked file → `dirty` true, `changedFiles` includes it.
-- Commit: `factory2: P3 — git context helpers`.
-
-**Acceptance:** 19/19 green; new tests pass.
+**Acceptance:** single `-t` test passes; 19/19; `argsLog` assertion holds.
 
 ---
 
-### P4 — Output bounds: keep head + tail
+### W1 — Run/queue lifecycle safety (D1 + D2) — **highest priority**
 
-Source: `factory-archive/files/files.ts` (`headBytes`, `tailBytes`), `events/coalesce.ts` (policy only).
+- [ ] **W1.1 Crash-proof queue:**
+  - Wrap the whole `runTask` body (including `waitForModel`, run insert, `getPromptForTask`) in a try/catch: on error, log it and (if rows still exist) mark the run/task failed with the message + `ended_at`, emit `snapshot`; never throw out of `runTask`.
+  - In `enqueue`, `queue.add(() => runTask(task).catch(...))` and add a `queue.on('error', ...)` listener so PQueue never throws an unhandled `'error'` event.
+  - Leave `finally` resetting `runningChild / runningTaskId / runningRunId / stoppingRunId` and `outputs`.
+- [ ] **W1.2 Remove project stops its run first:**
+  - Expose `stopActiveForProject(projectId)` from the runner (matches the active run's project, sends SIGTERM, awaits the child promise with the adapter's 2 s force-kill, returns boolean).
+  - In `handlers.ts` `project.remove`, `await stopActiveForProject(project.id)` before deleting.
+- [ ] **W1.3 Integration tests** (in `tests/factory.test.ts`):
+  1. Start `TODO-sleep.md`; wait `running` + pid; queue `TODO.md`; `project.remove`; wait pid dead (≤ 5 s); assert `snapshot.get` answers, `projects` empty.
+  2. After the above (or fresh project), add project + `TODO.md` → `done` — server still works and the orphaned queued task did not crash it.
 
-- [ ] **P4.1** Add UTF-8-safe `headBytes` / `tailBytes` (never split a code point) in a small `packages/core/src/bytes.ts`; unit tests (multi-byte chars at the cut).
-- [ ] **P4.2** In `runner.ts` `appendOutput` and run-end `output` storage, cap with head + `\n[output truncated]\n` + tail (instead of `slice(-maxOutput)`, which drops the start). Keep `maxOutput` config (512 KB).
-- [ ] **P4.3** Optional: coalesce WS `output` pushes per run (~150 ms) while keeping `run.get` returning the stored output. Skip if it complicates the UI; tests read `run.get` after completion.
-- Commit: `factory2: P4 — bounded output keeps head and tail`.
-
-**Acceptance:** 19/19 green; unit tests pass; `run.get` still contains the fake text markers.
-
----
-
-### P5 — Recovery safety: do not kill recycled pids
-
-Source: `factory-archive/system/recovery.ts` + `system/process.ts` (selected).
-
-- [ ] **P5.1** Add `pidAlive(pid)`, `processGroupAlive(pid)`, `procCmdline(pid)`, `processLooksLikeAgent(pid, marker)` (Linux `/proc`, guarded; best-effort elsewhere) in a small `system.ts` (or `process.ts`).
-- [ ] **P5.2** In `healOnStartup`: before killing a recorded pid/group, check the command line still matches `basename(OPENCODE_BIN)` (or contains `opencode`). If not, leave it alone, still mark the run failed (`interrupted by restart`), and emit `run.recoverySkipped` (level warn). This prevents killing unrelated process groups after pid reuse.
-- [ ] **P5.3** Guarded unit test (skip on non-Linux or without `/proc`).
-- Commit: `factory2: P5 — verify orphan process identity before kill`.
-
-**Acceptance:** 19/19 green; kill behaviour for matching agent pids unchanged.
+**Acceptance:** both tests pass; `TODO-sleep` stop test still passes; 19/19.
 
 ---
 
-### P6 — Startup preflight (light, non-blocking) — optional
+### W2 — Plan loop progress from checkboxes (D3)
 
-Source: `factory-archive/system/preflight.ts` (subset).
+- [ ] **W2.1** Port pure parsing from `factory-archive/workitems/parse.ts` into `packages/core/src/plan.ts`:
+  `contentLines` (skip fenced blocks + blockquotes), `parseWorkItems` (`- [ ]`/`- [x]`, `#` sections), `parsePlanSignals`, `progressMarkerOf` / `feedbackMarkerOf` / `isPlanSignalLine` (accept `<!-- factory:progress: 42% -->` and bare; clamp; last wins), `deriveWork` + `WorkItem`/`WorkDerivation`, `COMPLETE_MARKER`, `SCHEMA_VERSION_MARKER`.
+- [ ] **W2.2** Use a bounded read for the plan file (`readHead(path, 100_000)` from W3.1) in `deriveWork`/`fileProgress`.
+- [ ] **W2.3** `maybeContinue`: `progress = reportedProgress(output) ?? fileProgress(repoPath, planPath) ?? derivedPercent`. Derived percent is used only when the file has work items (`total > 0`) or a completion marker; all-checked = 100, no items = `undefined` (keeps `plan.progressMissing`).
+- [ ] **W2.4** Additive payloads: `plan.progressMissing` adds `checked`, `total`, `nextItem` (when known); `run.done`/`plan.complete` add `planProgress` percent when readable.
+- [ ] **W2.5 Tests:** unit — sections, fences/quotes ignored, last marker wins, clamp, completion cases (marker, 100%, all checked, no items → undefined); integration — repo plan file `TODO-done.md` with all boxes checked + default fake output (no progress line) → expect `plan.complete` event (no continuation).
 
-- [ ] **P6.1** Add `packages/core/src/preflight.ts`: `git --version`, `opencode --version` (`config.opencodeBin`), disk free (`statfsSync`), enabled-model count. Return `{ ok, checks: [{ name, ok, critical, detail }] }`. Never pause the queue.
-- [ ] **P6.2** Run at startup in `apps/backend/src/main.ts`; emit a `system.preflight` event (info when ok, warn on failures) and log the summary.
-- [ ] **P6.3** Test: `system.preflight` event exists after startup; tasks still run.
-- Commit: `factory2: P6 — startup preflight`.
-
-**Acceptance:** 19/19 green; startup time unchanged; preflight failure does not block tasks.
-
----
-
-### P7 — Docs and leftovers
-
-- [ ] **P7.1 `factory2/README.md`**
-  - Replace the stale line "The heavier `factory/` orchestration is kept as a reference" with `factory-archive/`.
-  - Add a short architecture map (store → runner → adapter → handlers → dashboard).
-  - List commands: `npm run typecheck`, `npm test`, `npm run test:unit`, `npm run test:integration`, `node test-manual.mjs`, `npm run lab:new`, `npm run lab:accept`, `npm run vendor`.
-  - Note the `opencode api GET /api/model` context-window probe.
-- [ ] **P7.2 Retire the v1 spec** — add a status header to root `TODO.factory.md` ("Archived v1 specification. The implementation is `factory2/`; archived modules are in `factory-archive/`.") or move it to `factory-archive/spec-v1.md`. Verify no references first.
-- [ ] **P7.3 Dead-code audit** — `packages/core/src/index.ts` barrel is unused (all imports use direct file paths); `<core>/package.json` `main`/`exports` point at a non-built `dist/`. Either remove the barrel + stale fields or make `dist` a real build. Check exports used only by tests.
-- [ ] **P7.4 Final verification**
-
-```bash
-cd /home/me/bizagent/factory2 && npm run typecheck && npx vitest run
-cd /home/me/bizagent && node bin/verify.js
-```
-
-- [ ] **P7.5 Update this file** — tick boxes, update `<!-- factory:progress: N% -->`, commit the plan.
+**Acceptance:** 19/19; `TODO-done.md` logs `plan.complete`; `plan.progressMissing` still logged for TODO.md/TODO2.md (no boxes).
 
 ---
 
-## 4. Out of scope (intentionally dropped in v2)
+### W3 — Output bounds keep head + tail (D4)
 
-- Provider registry/catalog discovery, provider health, concurrency slots
-- Interventions, backups, portfolio sync, review/verification gates, maintenance jobs
-- Session branches / context gauge in prompts (dashboard may still show limits)
-- Drizzle migrations (additive `ensureColumns` only)
+- [ ] **W3.1** Add UTF-8-safe `headBytes`, `tailBytes`, plus `readHead(path, maxBytes)` (bounded file read) in a small `packages/core/src/bytes.ts`; unit tests (multi-byte code points at the cut).
+- [ ] **W3.2** `capOutput(text, max, marker = '\n[output truncated]\n')`: head + marker + tail. Use it in `appendOutput` (`runner.ts:237-240`) and when writing `runs.output` at run end.
+  - Keep the live WS `output` events unchanged; `run.get` still returns the capped text.
+- [ ] **W3.3** Unit tests for `capOutput` (short text untouched; long keeps head + tail; boundaries).
 
-Do not resurrect these without a concrete need and a passing test.
+**Acceptance:** 19/19; `run.get` still contains the fake output markers (`hello world`, `sleeping`, `still here`, `continued`).
 
 ---
 
-## 5. Suggested order
+### W4 — Safe recovery on restart (D5)
 
-1. P0 → commit (fast unit tests + isolation)
-2. P1 → commit
-3. P2 → commit
-4. P3 → commit
-5. P4 → commit
-6. P5 → commit
-7. P6 → commit (optional)
-8. P7 → commit
+- [ ] **W4.1** Add `pidAlive`, `processGroupAlive`, `procCmdline`, `processLooksLikeAgent(pid, markers)` (Linux `/proc`, guarded; best-effort elsewhere) in `packages/core/src/process.ts` (or `recovery.ts`).
+- [ ] **W4.2** `healOnStartup`: kill only when the recorded pid/group's command line matches `basename(config.opencodeBin)` (or contains `opencode`). Otherwise leave it alone, still mark the run failed (`interrupted by restart`), and emit `run.recoverySkipped` (level warn). Escalate SIGTERM → bounded wait → SIGKILL as in the archive.
+- [ ] **W4.3** Unit tests (skip if `/proc` missing): spawn a dummy non-agent child (its cmdline has no `opencode`) → not killed, returns not-agent; a dummy whose argv carries `opencode` in its cmdline → matched and killed.
 
-After each package: `npm run typecheck && npx vitest run` must pass 19/19 plus new tests. If a port breaks a test, revert it and split the change smaller.
+**Acceptance:** 19/19; startup on a fresh DB unchanged; no kills without a matching cmdline.
+
+---
+
+### W5 — Context handling (D6 + D7)
+
+- [ ] **W5.1 Negative cache:** `contextWindowFor` caches a failed lookup (`contextWindows.has(model)` → return cached ?? fallback) so the probe runs at most once per model per process. (Still log the fallback warning once.)
+- [ ] **W5.2 Overflow classification + one fresh retry:**
+  - Add `isContextOverflowError(message)` and `classifyError(message)` (`auth | rate_limit | model_unavailable | network | provider_outage | coding`) to `models.ts` (port `factory-archive/models/classify.ts`); unit tests (overflow patterns match; `simulated failure`, `primary model unavailable`, `execution failed` do not).
+  - In the failure path: if not stopped and `isContextOverflowError(error)` and `task.dispatch !== 'fresh'`, leave the failed run, set the task back to `pending` with `dispatch = 'fresh'`, clear `error`, and enqueue it after `continueGapMs`. (One retry: the next attempt is `fresh`, so the same guard cannot trigger twice.)
+  - Fake: when the prompt contains `contextoverflow` and args include `-s`, print a context-overflow error and exit 1; without `-s`, succeed. Add to all three fake copies.
+- [ ] **W5.3 Integration test:** seed `project.session_id` with a prompt task (e.g. `TODO.md` plan task or a plain prompt); then add prompt `contextoverflow retry` (dispatch continue) → first run fails with overflow (`-s`), factory retries fresh (no `-s`) → task `done`; assert 2 runs (failed, done) and the last args have no `-s` and include the prompt text unchanged.
+
+**Acceptance:** 19/19; test passes; generic failures never trigger the retry.
+
+---
+
+## 5. Backlog — optional improvements (after W0–W5)
+
+Ordered by value; each one commit, keep green.
+
+- [ ] **B1 Git context helpers** (`factory-archive/git/ops.ts`): `headSha`, `recentLog`, `logSinceSha`, `statusPorcelain`, `changedFiles`, `isRepoRoot`; add `dirty` + `head` to `project.info`; unit tests on a temp repo. (Not needed by the core loop; opencode owns git.)
+- [ ] **B2 Light startup preflight** (`factory-archive/system/preflight.ts` subset): git, opencode, disk, enabled models → emit `system.preflight` (warn on failure), never pause the queue; integration test.
+- [ ] **B3 Docs & dead code:** fix stale `factory/` reference in `factory2/README.md`; add architecture map + command list; mark/move the v1 spec `TODO.factory.md`; audit unused `packages/core/src/index.ts` barrel + stale `dist` fields in `packages/core/package.json`; final verification.
+- [ ] **B4 UX extras:** dashboard display of `planProgress` / next item (from W2 payloads); coalesce WS `output` pushes (~150 ms) only if the UI lags; optional `task.stop` for a held pending task.
+- [ ] **B5 Longer-term (only if needed):** prompt templates/delta (must keep prompt task and `continue` invariants); context/session gauge; heavier preflight/recovery/retention from the archive.
+
+**Out of scope (dropped in v2):** provider registry/catalog, provider health, concurrency slots, interventions, backups, portfolio sync, review/verification gates, maintenance jobs, migrations.
 
 ---
 
 ## 6. Fresh-session protocol
 
-1. Read `factory2/README.md`, `factory-archive/README.md` (Adoption Attempt Log) and this file.
+1. Read `factory2/README.md`, `factory-archive/README.md` (Adoption Attempt Log), this file.
 2. Run the baseline check; confirm 19/19.
-3. Pick the first unchecked item; implement; run its acceptance; commit.
-4. Tick the box in this file, bump the progress marker, and commit the plan update.
+3. Do W0 first, then the first unchecked W item; run its acceptance; commit.
+4. Tick the box, bump `<!-- factory:progress: N% -->` (count W0–W5 boxes), commit the plan.
