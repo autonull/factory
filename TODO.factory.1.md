@@ -1,5 +1,5 @@
 <!-- factory:schema: 2 -->
-<!-- factory:progress: 0% -->
+<!-- factory:progress: 15% -->
 
 # Factory2 — Continuation Plan (core usability first)
 
@@ -67,10 +67,10 @@ Consolidating: **D1+D2** = run lifecycle safety; **D3** = plan loop progress; **
 
 ### W0 — Baseline + targeted test runs (enabler, ~15 min)
 
-- [ ] **W0.1** Move `project.add` from the first test into `beforeAll` (after `connect()`), assign `projectId` there. Verify single-test runs work:
+- [x] **W0.1** Move `project.add` from the first test into `beforeAll` (after `connect()`), assign `projectId` there. Verify single-test runs work:
   `npx vitest run tests/factory.test.ts -t "holds the queue"` (currently fails `project not found`).
-- [ ] **W0.2** Add scripts to `factory2/package.json`: `test:unit` (`vitest run tests/unit.test.ts`), `test:integration` (`vitest run tests/factory.test.ts`); mirror as `factory:test:unit` / `factory:test:integration` in root `package.json`.
-- [ ] **W0.3** Regression assertion in `tests/factory.test.ts`: every `argsLog(logFile)` line starts with `run` (none is `api`).
+- [x] **W0.2** Add scripts to `factory2/package.json`: `test:unit` (`vitest run tests/unit.test.ts`), `test:integration` (`vitest run tests/factory.test.ts`); mirror as `factory:test:unit` / `factory:test:integration` in root `package.json`.
+- [x] **W0.3** Regression assertion in `tests/factory.test.ts`: every `argsLog(logFile)` line starts with `run` (none is `api`).
 - Add tests **inside each package below** (in `tests/unit.test.ts`) rather than a big upfront unit suite.
 
 **Acceptance:** single `-t` test passes; 19/19; `argsLog` assertion holds.

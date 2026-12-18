@@ -8,6 +8,8 @@
     "factory": "pnpm --dir factory2 factory",
     "factory:dev": "pnpm --dir factory2 factory:dev",
     "factory:test": "pnpm --dir factory2 test",
+    "factory:test:unit": "pnpm --dir factory2 test:unit",
+    "factory:test:integration": "pnpm --dir factory2 test:integration",
     "factory:typecheck": "pnpm --dir factory2 typecheck",
     "factory:lab:new": "pnpm --dir factory2 lab:new",
     "factory:lab:accept": "pnpm --dir factory2 lab:accept",

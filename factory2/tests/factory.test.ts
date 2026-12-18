@@ -267,6 +267,8 @@ describe('factory2', () => {
       stdio: 'ignore',
     });
     client = await connect();
+    const project = await client.call<Project>('project.add', { repoPath: repo });
+    projectId = project.id;
   }, 30_000);
 
   afterAll(() => {
@@ -276,8 +278,6 @@ describe('factory2', () => {
   });
 
   it('runs a queued plan: streams text output, saves the session, marks done', async () => {
-    const project = await client.call<Project>('project.add', { repoPath: repo });
-    projectId = project.id;
     const task = await client.call<Task>('task.add', { projectId, path: 'TODO.md' });
     const snapshot = await client.waitFor((s) =>
       s.tasks.find((t) => t.id === task.id)?.status === 'done');
@@ -442,6 +442,12 @@ describe('factory2', () => {
       .map((line) => JSON.parse(line) as { type: string });
     expect(logged.some((entry) => entry.type === 'run.done')).toBe(true);
     expect(logged.some((entry) => entry.type === 'run.failed')).toBe(true);
+  });
+
+  it('never logs the context-window api probe as a run', () => {
+    const calls = argsLog(logFile);
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.every((args) => args[0] === 'run')).toBe(true);
   });
 
   it('runs queued tasks one at a time', async () => {

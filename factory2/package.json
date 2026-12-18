@@ -7,6 +7,8 @@
     "factory": "tsx apps/backend/src/main.ts",
     "factory:dev": "tsx watch apps/backend/src/main.ts",
     "test": "vitest run",
+    "test:unit": "vitest run tests/unit.test.ts",
+    "test:integration": "vitest run tests/factory.test.ts",
     "typecheck": "tsc --noEmit",
     "lab:new": "node scripts/new-toy-repo.mjs",
     "lab:accept": "node --import tsx scripts/accept-toy.mjs",
