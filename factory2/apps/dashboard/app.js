@@ -408,6 +408,47 @@ const currentProject = (id) => state.snapshot.projects.find((p) => p.id === id);
 const tasksOf = (projectId) => state.snapshot.tasks.filter((task) => task.project_id === projectId);
 const runsOf = (projectId) => state.snapshot.runs.filter((run) => run.project_id === projectId);
 
+const shortText = (text, max = 48) => text.length > max ? `${text.slice(0, max - 1)}…` : text;
+
+function planContextOf(projectId) {
+  const context = { planProgress: null, checked: null, total: null, nextItem: null, planPath: null };
+  for (const entry of state.events) {
+    if (entry.project_id !== projectId) continue;
+    const payload = entry.payload && typeof entry.payload === 'object' ? entry.payload : {};
+    if (context.planProgress === null && typeof payload.planProgress === 'number') {
+      context.planProgress = payload.planProgress;
+      context.planPath = payload.planPath ?? context.planPath;
+    }
+    if (context.checked === null && typeof payload.checked === 'number'
+      && typeof payload.total === 'number') {
+      context.checked = payload.checked;
+      context.total = payload.total;
+      context.planPath = payload.planPath ?? context.planPath;
+    }
+    if (context.nextItem === null && typeof payload.nextItem === 'string') {
+      context.nextItem = payload.nextItem;
+      context.planPath = payload.planPath ?? context.planPath;
+    }
+    if (context.planProgress !== null && context.nextItem !== null) break;
+  }
+  return context;
+}
+
+function planContextNode(plan) {
+  if (plan.planProgress === null && plan.nextItem === null && plan.checked === null) return null;
+  return h('span', { class: 'plan-context', title: plan.planPath ?? 'plan progress' },
+    plan.planProgress !== null
+      ? h('span', { class: 'plan-progress' }, icon('📈'), ` ${plan.planProgress}%`)
+      : plan.checked !== null
+        ? h('span', { class: 'plan-progress' }, icon('📋'), ` ${plan.checked}/${plan.total}`)
+        : null,
+    plan.nextItem
+      ? h('span', { class: 'plan-next', title: `Next: ${plan.nextItem}` },
+        icon('⏭️'), ` ${shortText(plan.nextItem)}`)
+      : null,
+  );
+}
+
 function displayedRun(projectId) {
   const projectRuns = runsOf(projectId);
   if (state.viewTaskId) {
@@ -519,15 +560,6 @@ function mainView(r) {
   if (r.view === 'activity') return activityView();
   if (r.view === 'models') return modelsView();
   return overviewView();
-}
-
-function Modal({ type, onClose, children }) {
-  const overlay = h('div', {
-    class: 'modal-overlay',
-    on: { click: (e) => { if (e.target === overlay) onClose(); } },
-  });
-  const content = h('div', { class: 'modal-content', role: 'dialog', 'aria-modal': 'true' }, ...children);
-  return h('div', { class: 'modal' }, overlay, content);
 }
 
 function createAddLaneModal() {
@@ -764,6 +796,7 @@ function overviewView() {
     const tasks = data.tasks;
     const runs = data.runs;
     const failed = tasks.filter((task) => task.status === 'failed').length;
+    const plan = planContextOf(project.id);
     return h('a', { class: 'lane-card', href: `#/p/${project.id}` },
       h('div', { class: 'spread' },
         h('strong', {}, icon('📁'), ' ', project.name),
@@ -781,6 +814,7 @@ function overviewView() {
           ? h('span', {}, icon('🔗'), ` session ${project.session_id.slice(0, 10)}…`)
           : h('span', {}, icon('⚪'), ' no session'),
       ),
+      planContextNode(plan) ? h('div', { class: 'row small muted plan-context-row' }, planContextNode(plan)) : null,
     );
   });
   return h('div', { class: 'stack' },
@@ -1394,6 +1428,7 @@ function createLaneHeaderPane() {
       const { project, status, tasks, pending } = data;
       const failed = tasks.filter((t) => t.status === 'failed').length;
       const info = state.info?.projectId === project.id ? state.info : null;
+      const plan = planContextOf(project.id);
       header.replaceChildren(
         h('div', { class: 'row lane-title' },
           h('h2', {}, icon('📁'), ' ', project.name),
@@ -1403,6 +1438,7 @@ function createLaneHeaderPane() {
           h('span', { class: 'lane-state' },
             statusBadge(status),
             info?.branch ? h('span', { title: 'git branch' }, icon('🌿'), ` ${info.branch}`) : null,
+            planContextNode(plan),
             project.session_id
               ? h('span', { title: project.session_id }, icon('🔗'), ` session ${project.session_id.slice(0, 14)}…`)
               : h('span', {}, icon('⚪'), ' no session'),
@@ -1587,7 +1623,7 @@ function wrapUp() {
   const info = state.info?.projectId === r.projectId ? state.info : null;
   const plan = state.draft.planPath.trim() || lastPlan?.path || info?.todoFiles?.[0];
   if (!plan) { fail(new Error('Pick a plan in the sidebar first, or type a plan path.')); return; }
-  const prompt = `Wrap it up — finish the `${plan}` plan. Complete any remaining items, verify the changes, and commit.`;
+  const prompt = `Wrap it up — finish the ${plan} plan. Complete any remaining items, verify the changes, and commit.`;
   call('task.addPrompt', {
     projectId: r.projectId,
     prompt,

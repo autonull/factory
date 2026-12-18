@@ -274,14 +274,16 @@ Single page with hash routes:
 
 - `#/` — Overview: system status strip (models ready/cooling/disabled, queue
   waiting, running, failed) and lane cards (status, next model, queued / failed
-  / runs / session). Lane status: `running`, `queued`, `waiting` (queued, all
+  / runs / session, plan progress and next item when known). Lane status:
+  `running`, `queued`, `waiting` (queued, all
   enabled models cooling), `blocked` (queued, no model enabled), `done`,
   `failed`, `stopped`, `idle`.
 - `#/models` — Model queue: top-to-bottom priority, enabled toggle, ↑↓ order,
   `next` badge, cooling countdown, `Retry now`, armed `Remove`, add identifier.
   Warnings when no model is enabled or all enabled models are cooling.
 - `#/p/<id>` — Lane (fixed GoldenLayout dock). Header: name, repo path, status,
-  branch, session, **model selector** (`Auto — next: …` or a lane preference),
+  branch, plan progress / next item, session, **model selector**
+  (`Auto — next: …` or a lane preference),
   model queue summary, counts, sidebar toggle (`B`). Tabs: `➕ Add task`,
   `📋 Tasks`, `⚙️ Settings`, `📜 Log`. Output pane is the focus: status line
   (model, started / last output age, or final status + error + duration + next
