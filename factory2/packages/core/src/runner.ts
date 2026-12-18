@@ -47,6 +47,10 @@ export function getPromptForTask(task: TaskRow): string {
 export function createRunner(deps: RunnerDependencies) {
   const outputs = new Map<string, string>();
   const queue = new PQueue({ concurrency: 1, autoStart: true });
+  queue.addEventListener('error', (event) => {
+    const detail = (event as { detail?: unknown }).detail;
+    log.error('[queue] task error: %s', detail instanceof Error ? detail.message : String(detail));
+  });
   let runningChild: AdapterChild | null = null;
   let runningTaskId: string | null = null;
   let runningRunId: string | null = null;
@@ -241,10 +245,42 @@ export function createRunner(deps: RunnerDependencies) {
   }
 
   async function runTask(task: TaskRow & { repo_path: string }) {
+    let activeRunId: string | null = null;
+    try {
+      await runTaskOnce(task, (runId) => { activeRunId = runId; });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      log.error('[runTask] task=%s failed before completion: %s', task.id, message);
+      const endedAt = Date.now();
+      const runRow = activeRunId
+        ? { id: activeRunId }
+        : deps.db.prepare("SELECT id FROM runs WHERE task_id = ? AND status = 'running' ORDER BY started_at DESC LIMIT 1")
+          .get(task.id) as { id: string } | undefined;
+      if (runRow) {
+        deps.db.prepare("UPDATE runs SET status = 'failed', error = ?, ended_at = ? WHERE id = ?")
+          .run(message, endedAt, runRow.id);
+      }
+      if (deps.db.prepare('SELECT id FROM tasks WHERE id = ?').get(task.id)) {
+        deps.db.prepare("UPDATE tasks SET status = 'failed', error = ?, updated_at = ? WHERE id = ?")
+          .run(message, endedAt, task.id);
+      }
+      emit('snapshot', snapshot(deps.db, deps.config.model));
+    } finally {
+      runningChild = null;
+      runningTaskId = null;
+      runningRunId = null;
+      stoppingRunId = null;
+      if (activeRunId) outputs.delete(activeRunId);
+      emit('snapshot', snapshot(deps.db, deps.config.model));
+    }
+  }
+
+  async function runTaskOnce(task: TaskRow & { repo_path: string }, onRunId: (runId: string) => void) {
     log.info('[runTask] starting task=%s project=%s', task.id, task.project_id);
     const project = requireProject(deps.db, task.project_id);
     if (!(await waitForModel(task))) return;
     const runId = newId();
+    onRunId(runId);
     const startedAt = Date.now();
     runningTaskId = task.id;
     runningRunId = runId;
@@ -273,9 +309,8 @@ export function createRunner(deps: RunnerDependencies) {
     let lastError: string | null = null;
 
     // Await each child so the queue (concurrency 1) serializes tasks.
-    try {
-      for (;;) {
-        if (stoppingRunId === runId || shuttingDown) break;
+    for (;;) {
+      if (stoppingRunId === runId || shuttingDown) break;
         const fresh = requireProject(deps.db, task.project_id);
         const choice = nextModel(fresh.model, attempted);
         if (!choice.model) {
@@ -379,14 +414,6 @@ export function createRunner(deps: RunnerDependencies) {
           deps.db.prepare('UPDATE projects SET session_id = ? WHERE id = ?').run(result.sessionId, project.id);
         }
       }
-    } finally {
-      runningChild = null;
-      runningTaskId = null;
-      runningRunId = null;
-      stoppingRunId = null;
-      outputs.delete(runId);
-      emit('snapshot', snapshot(deps.db, deps.config.model));
-    }
   }
 
   async function stopActive(): Promise<boolean> {
@@ -413,6 +440,17 @@ export function createRunner(deps: RunnerDependencies) {
     });
     emit('snapshot', snapshot(deps.db, deps.config.model));
     return true;
+  }
+
+  async function stopActiveForProject(projectId: string): Promise<boolean> {
+    if (!runningTaskId || !runningRunId) return false;
+    const row = deps.db.prepare('SELECT project_id FROM runs WHERE id = ?').get(runningRunId) as
+      { project_id: string } | undefined;
+    if (!row || row.project_id !== projectId) return false;
+    const child = runningChild;
+    const stopped = await stopActive();
+    if (stopped && child) await child.promise.catch(() => {});
+    return stopped;
   }
 
   async function maybeContinue(
@@ -479,7 +517,10 @@ export function createRunner(deps: RunnerDependencies) {
   }
 
   function enqueue(task: TaskRow & { repo_path: string }) {
-    queue.add(() => runTask(task));
+    queue.add(() => runTask(task)).catch((error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      log.error('[queue] task=%s failed: %s', task.id, message);
+    });
   }
 
   function healOnStartup() {
@@ -523,6 +564,7 @@ export function createRunner(deps: RunnerDependencies) {
     healOnStartup,
     shutdown,
     stopActive,
+    stopActiveForProject,
     getOutput,
   };
 }

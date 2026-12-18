@@ -549,6 +549,71 @@ describe('factory2', () => {
     }
   }, 20_000);
 
+  it('project.remove stops the active run before deleting its rows', async () => {
+    const otherRepo = join(dir, 'remove-repo');
+    mkdirSync(otherRepo);
+    writeFileSync(join(otherRepo, 'TODO-sleep.md'), '# TODO sleep\n');
+    writeFileSync(join(otherRepo, 'TODO.md'), '# TODO queued\n');
+    execFileSync('git', ['init', '-b', 'main'], { cwd: otherRepo, stdio: 'ignore' });
+    execFileSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@test', 'commit', '--allow-empty', '-m', 'init'], {
+      cwd: otherRepo, stdio: 'ignore',
+    });
+    const other = await client.call<Project>('project.add', { repoPath: otherRepo });
+    const sleepTask = await client.call<Task>('task.add', { projectId: other.id, path: 'TODO-sleep.md' });
+    const snapshot = await client.waitFor((s) => {
+      const row = s.tasks.find((t) => t.id === sleepTask.id);
+      return row?.status === 'running' && (s.runs.find((r) => r.task_id === sleepTask.id)?.pid ?? 0) > 0;
+    });
+    const pid = snapshot.runs.find((r) => r.task_id === sleepTask.id)!.pid!;
+    await client.call<Task>('task.add', { projectId: other.id, path: 'TODO.md' });
+    expect(await client.call<boolean>('project.remove', { id: other.id })).toBe(true);
+    let alive = true;
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      try {
+        process.kill(pid, 0);
+        await sleep(50);
+      } catch {
+        alive = false;
+        break;
+      }
+    }
+    expect(alive).toBe(false);
+    const after = await client.call<Snapshot>('snapshot.get');
+    expect(after.projects.some((project) => project.id === other.id)).toBe(false);
+    expect(after.tasks.some((task) => task.project_id === other.id)).toBe(false);
+  }, 20_000);
+
+  it('server stays up after an orphaned queued task loses its project', async () => {
+    const orphanRepo = join(dir, 'orphan-repo');
+    mkdirSync(orphanRepo);
+    writeFileSync(join(orphanRepo, 'TODO-sleep.md'), '# TODO sleep\n');
+    writeFileSync(join(orphanRepo, 'TODO.md'), '# TODO queued\n');
+    execFileSync('git', ['init', '-b', 'main'], { cwd: orphanRepo, stdio: 'ignore' });
+    execFileSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@test', 'commit', '--allow-empty', '-m', 'init'], {
+      cwd: orphanRepo, stdio: 'ignore',
+    });
+    const orphan = await client.call<Project>('project.add', { repoPath: orphanRepo });
+    const sleepTask = await client.call<Task>('task.add', { projectId: orphan.id, path: 'TODO-sleep.md' });
+    await client.waitFor((s) => s.tasks.find((t) => t.id === sleepTask.id)?.status === 'running');
+    await client.call<Task>('task.add', { projectId: orphan.id, path: 'TODO.md' });
+    await client.call('project.remove', { id: orphan.id });
+    await sleep(300);
+    expect((await client.call<Snapshot>('snapshot.get')).projects.some((p) => p.id === orphan.id)).toBe(false);
+
+    const freshRepo = join(dir, 'fresh-repo');
+    mkdirSync(freshRepo);
+    writeFileSync(join(freshRepo, 'TODO.md'), '# TODO fresh\n');
+    execFileSync('git', ['init', '-b', 'main'], { cwd: freshRepo, stdio: 'ignore' });
+    execFileSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@test', 'commit', '--allow-empty', '-m', 'init'], {
+      cwd: freshRepo, stdio: 'ignore',
+    });
+    const fresh = await client.call<Project>('project.add', { repoPath: freshRepo });
+    const task = await client.call<Task>('task.add', { projectId: fresh.id, path: 'TODO.md' });
+    const done = await client.waitFor((s) =>
+      s.tasks.find((t) => t.id === task.id)?.status === 'done', 20_000);
+    expect(done.tasks.find((t) => t.id === task.id)!.error).toBeNull();
+  }, 30_000);
+
   it('stops the active run and kills its process', async () => {
     const task = await client.call<Task>('task.add', { projectId, path: 'TODO-sleep.md' });
     const snapshot = await client.waitFor((s) => {

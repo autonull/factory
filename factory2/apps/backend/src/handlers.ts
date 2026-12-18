@@ -5,7 +5,7 @@ import {
   type Dispatch, type EventFields, type TaskRow,
 } from './db.js';
 import { emit } from '../../../packages/core/src/events.js';
-import { enqueue, getRunWithOutput, listRunsForTask, runnerDeps, stopActive } from './runner.js';
+import { enqueue, getRunWithOutput, listRunsForTask, runnerDeps, stopActive, stopActiveForProject } from './runner.js';
 import { PROMPT_PRESETS } from '../../../packages/core/src/presets.js';
 import { todoFilesOf, branchOf, validateRepoPath } from '../../../packages/core/src/git.js';
 import { addTask, retryTask, setDispatch, removeTask, getPromptPreview } from '../../../packages/core/src/runner.js';
@@ -101,6 +101,7 @@ export async function handle(method: string, params: Record<string, unknown>): P
 
     case 'project.remove': {
       const project = requireProject(db, text(params.id));
+      await stopActiveForProject(project.id);
       db.prepare('DELETE FROM projects WHERE id = ?').run(project.id);
       record('project.removed', { projectId: project.id, payload: { name: project.name } });
       broadcast();

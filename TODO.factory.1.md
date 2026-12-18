@@ -1,5 +1,5 @@
 <!-- factory:schema: 2 -->
-<!-- factory:progress: 15% -->
+<!-- factory:progress: 30% -->
 
 # Factory2 — Continuation Plan (core usability first)
 
@@ -79,14 +79,14 @@ Consolidating: **D1+D2** = run lifecycle safety; **D3** = plan loop progress; **
 
 ### W1 — Run/queue lifecycle safety (D1 + D2) — **highest priority**
 
-- [ ] **W1.1 Crash-proof queue:**
+- [x] **W1.1 Crash-proof queue:**
   - Wrap the whole `runTask` body (including `waitForModel`, run insert, `getPromptForTask`) in a try/catch: on error, log it and (if rows still exist) mark the run/task failed with the message + `ended_at`, emit `snapshot`; never throw out of `runTask`.
   - In `enqueue`, `queue.add(() => runTask(task).catch(...))` and add a `queue.on('error', ...)` listener so PQueue never throws an unhandled `'error'` event.
   - Leave `finally` resetting `runningChild / runningTaskId / runningRunId / stoppingRunId` and `outputs`.
-- [ ] **W1.2 Remove project stops its run first:**
+- [x] **W1.2 Remove project stops its run first:**
   - Expose `stopActiveForProject(projectId)` from the runner (matches the active run's project, sends SIGTERM, awaits the child promise with the adapter's 2 s force-kill, returns boolean).
   - In `handlers.ts` `project.remove`, `await stopActiveForProject(project.id)` before deleting.
-- [ ] **W1.3 Integration tests** (in `tests/factory.test.ts`):
+- [x] **W1.3 Integration tests** (in `tests/factory.test.ts`):
   1. Start `TODO-sleep.md`; wait `running` + pid; queue `TODO.md`; `project.remove`; wait pid dead (≤ 5 s); assert `snapshot.get` answers, `projects` empty.
   2. After the above (or fresh project), add project + `TODO.md` → `done` — server still works and the orphaned queued task did not crash it.
 
