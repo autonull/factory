@@ -3,8 +3,9 @@
 **One job:** queue plan files and prompts for a repo, run `opencode run` on them,
 stream the output live, mark done or failed.
 
-The old `factory/` grew to ~15.5K lines / 169 tests. Its core job still failed
-in practice. This rewrite keeps the design small and relaxed.
+The old v1 factory (archived in `factory-archive/`) grew to ~15.5K lines / 169
+tests. Its core job still failed in practice. This rewrite keeps the design
+small and relaxed.
 
 ## What it does
 
@@ -29,7 +30,7 @@ in practice. This rewrite keeps the design small and relaxed.
 |---------|-----------------------|
 | Provider registry, catalog discovery, provider health | Models are identifiers; the queue is a flat ordered list |
 | Provider concurrency slots | One task at a time, serial |
-| Interventions, preflight, recovery, backups | Errors are shown on the run |
+| Interventions, heavy recovery, backups | Errors are shown on the run; startup only clears stale runs and verifies agent pids; light preflight is advisory |
 | Review / verification / handoff / wrap-up | opencode handles the work |
 | Session branches / context gauge / prompt wrapping | `-s <id>` / `--fork` only |
 | Git policy / shim / maintenance jobs / portfolio sync | opencode's own git |
@@ -52,7 +53,7 @@ models(id, identifier UNIQUE, enabled, priority, cooldown_until, created_at)
 - `project.session_id`: the lane's current OpenCode session (adopted from runs)
 - `project.model`: optional lane preference (tried first, then the queue)
 - `run.model`: model used by the latest attempt (fallback updates it)
-- `run.output`: last 512 KB; the live stream goes over WS (`output` push)
+- `run.output`: capped at `maxOutput` bytes (512 KB), keeping head + `[output truncated]` + tail; the live stream goes over WS (`output` push)
 - `models`: selection queue; lower `priority` runs first, `enabled` and
   `cooldown_until` gate availability
 - `events`: newest 2000 kept
@@ -72,7 +73,7 @@ Request `{ id, method, params }` → Response `{ id, result }` or `{ id, error }
 | `model.retry` | `{ id }` | `true` (clear cooldown now) |
 | `project.add` | `{ repoPath, name? }` | project |
 | `project.remove` | `{ id }` | `true` |
-| `project.info` | `{ id }` | `{ todoFiles, branch }` |
+| `project.info` | `{ id }` | `{ todoFiles, branch, dirty, head }` |
 | `project.setModel` | `{ id, model }` | project (`null` = Auto) |
 | `project.clearSession` | `{ id }` | `true` |
 | `task.add` | `{ projectId, path, dispatch? }` | task (plan) |
@@ -125,8 +126,8 @@ TUI session. The wrapper does the same:
    A final `step_finish reason=stop` gets a 3 s exit grace, then the CLI is
    killed and the run settles `done` instead of burning the timeout.
 
-The heavier `factory/` orchestration is kept as a reference, not the wrapper
-path. Use `factory2/` for the manual TUI workflow.
+The heavier v1 orchestration is archived in `factory-archive/` as a reference,
+not the wrapper path. Use `factory2/` for the manual TUI workflow.
 
 ## Session dispatch
 
@@ -159,6 +160,45 @@ Top to bottom is the selection queue (`priority` order). Each run picks the firs
 - **Cooldown persistence:** cooldowns are in SQLite, so a restart keeps them
   until they expire. Context-window lookup failure no longer blocks the run.
 
+## Architecture map
+
+| Path | Role |
+|------|------|
+| `packages/core/src/store.ts` | SQLite schema, rows, snapshots, events |
+| `packages/core/src/runner.ts` | Queue, run lifecycle, model fallback, plan loop, recovery |
+| `packages/core/src/adapter.ts` | Spawn `opencode run`, parse JSON output, timeouts |
+| `packages/core/src/plan.ts` | Progress reports, checkbox derivation, bounded plan reads |
+| `packages/core/src/bytes.ts` | UTF-8-safe head/tail caps and bounded file reads |
+| `packages/core/src/models.ts` | Context-window lookup, overflow and failure classification |
+| `packages/core/src/process.ts` | `/proc` checks for safe orphan recovery |
+| `packages/core/src/preflight.ts` | Light startup preflight event |
+| `packages/core/src/git.ts` | TODO file discovery and git context helpers |
+| `packages/core/src/presets.ts` | Manual workflow prompt templates |
+| `apps/backend/src/main.ts` | Fastify, WebSocket RPC, startup preflight |
+| `apps/backend/src/handlers.ts` | RPC method handlers |
+| `apps/backend/src/db.ts` | Backend DB and snapshot exports |
+| `apps/backend/src/runner.ts` | Backend runner facade |
+| `apps/dashboard/` | Single-page dashboard UI |
+| `tests/` | Vitest unit and fake-opencode integration suites |
+
+## Commands
+
+```bash
+cd /home/me/bizagent/factory2
+npm run factory              # start the backend + dashboard
+npm run factory:dev          # watch-mode backend
+npm run typecheck            # strict TypeScript check
+npm test                     # unit + integration suites
+npm run test:unit            # unit tests only
+npm run test:integration     # fake-opencode integration tests
+npm run lab:new              # create a toy repo
+npm run lab:accept           # real CLI toy run
+npm run vendor               # rebuild GoldenLayout vendor assets
+```
+
+From the workspace root, the same checks are available as `factory:test`,
+`factory:test:unit`, `factory:test:integration`, and `factory:typecheck`.
+
 ## Run
 
 ```bash
@@ -185,12 +225,14 @@ fails), `FACTORY_CONTINUE_PROMPT` (`continue`),
 
 `pnpm typecheck` — strict TypeScript check (`tsc --noEmit`).
 
-`pnpm test` — fake-opencode suite (19 tests): plan run + output + session,
-failed run error, retry continues session, fresh vs continue dispatch, fork
-dispatch, prompt task, project info, event lifecycle, serialized queue,
-per-project model + fallback, model queue order/disable + hold-until-enabled,
-first-output/stall timeouts, stop, shutdown kills child, plan auto-continue
-loop (same session + fresh), presets, visible tool/thinking output.
+`pnpm test` — unit + fake-opencode integration suites (37 tests): plan run +
+output + session, failed run error, retry continues session, fresh vs continue
+dispatch, fork dispatch, prompt task, project info, event lifecycle,
+serialized queue, per-project model + fallback, model queue order/disable +
+hold-until-enabled, first-output/stall timeouts, stop, shutdown kills child,
+plan auto-continue loop (same session + fresh), overflow fresh retry, checkbox
+plan completion, startup preflight, safe project removal, orphan recovery,
+presets, visible tool/thinking output.
 
 `pnpm run lab:accept` — real CLI toy run (fresh toy repo, TODO1 + TODO2 in the
 same session, checks commits + plan updates). `pnpm run lab:accept -- <model>`

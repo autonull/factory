@@ -1,3 +1,5 @@
+> **Archived v1 specification.** Superseded by `factory2/` and `TODO.factory.1.md`. Kept for reference; not the active plan.
+
 Below is the consolidated implementation specification. It incorporates the requirements discussed, distinguishes essential functionality from future extensions, and provides architectural decisions, workflows, data models, state transitions, and acceptance criteria.
 
 The intended audience is an OpenCode coding session that will use this document as its primary development blueprint.
