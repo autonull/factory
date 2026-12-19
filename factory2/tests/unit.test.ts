@@ -15,6 +15,7 @@ import {
   isPlanSignalLine, parsePlanSignals, parseWorkItems, progressMarkerOf,
 } from '../packages/core/src/plan.js';
 import { autoResumeAfterTimeout, shouldReenqueue } from '../packages/core/src/runner.js';
+import { buildContinuePrompt, summarizeDirty } from '../packages/core/src/prompt.js';
 
 describe('runner timeout recovery', () => {
   const plan = { kind: 'plan' as const, dispatch: 'continue' as const };
@@ -29,6 +30,40 @@ describe('runner timeout recovery', () => {
     expect(autoResumeAfterTimeout({ timedOut: true }, { ...plan, kind: 'prompt' }, 1)).toBe(false);
     expect(autoResumeAfterTimeout({ timedOut: false }, plan, 1)).toBe(false);
     expect(autoResumeAfterTimeout(null, plan, 1)).toBe(false);
+  });
+});
+
+describe('delta continuation prompt', () => {
+  it('includes known facts and ends with the progress rule', () => {
+    const text = buildContinuePrompt({
+      planPath: 'TODO.md',
+      nextItem: 'Implement the parser',
+      remaining: 3,
+      branch: 'main',
+      dirty: summarizeDirty(' M a.ts\n?? b.ts\n'),
+    });
+    expect(text).toContain('Plan: TODO.md');
+    expect(text).toContain('Next unchecked item: Implement the parser');
+    expect(text).toContain('Remaining: 3 items');
+    expect(text).toContain('Branch: main');
+    expect(text).toContain('Working tree: 2 changed files');
+    expect(text).toContain('Plan progress: <N>%');
+    expect(text.endsWith('Plan progress: <N>%` (estimated percentage of the plan completed so far).')).toBe(true);
+  });
+
+  it('omits unknown facts and renders no unresolved tokens', () => {
+    const bare = buildContinuePrompt({});
+    expect(bare).not.toMatch(/Plan:|Next unchecked item:|Remaining:|Branch:|Working tree:/);
+    expect(bare).not.toMatch(/undefined|null|\$\{/);
+    const sparse = buildContinuePrompt({ planPath: 'TODO.md', remaining: 0, dirty: null, branch: null });
+    expect(sparse).toContain('Plan: TODO.md');
+    expect(sparse).not.toContain('Remaining:');
+    expect(sparse).not.toContain('Branch:');
+    expect(sparse).not.toContain('Working tree:');
+    expect(sparse).not.toMatch(/undefined|null|\$\{/);
+    expect(summarizeDirty('')).toBe('clean');
+    expect(summarizeDirty(null)).toBeNull();
+    expect(summarizeDirty(' M one.ts\n')).toBe('1 changed file');
   });
 });
 

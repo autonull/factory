@@ -129,7 +129,7 @@ const bump = (name) => {
   writeFileSync(file, String(n));
   return n;
 };
-if (prompt.includes('loop-progress') || prompt === 'continue') {
+if (prompt.includes('loop-progress') || prompt === 'continue' || prompt.startsWith('Continue the plan')) {
   const n = bump('progress');
   const finish = (tokens) => console.log(JSON.stringify({ type: 'step_finish', sessionID, part: { type: 'step-finish', reason: 'stop', tokens } }));
   console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: 'worked ' + n + '; Plan progress: ' + (n >= 2 ? 100 : 50) + '%' } }));
@@ -940,6 +940,64 @@ describe('factory2', () => {
       second.kill('SIGKILL');
       sleepChild.kill('SIGKILL');
       await new Promise((resolve) => second.once('exit', resolve));
+    }
+  }, 30_000);
+
+  it('builds a delta continuation prompt when FACTORY_CONTINUE_MODE=delta', async () => {
+    const deltaPort = port + 1400 + Math.floor(Math.random() * 100);
+    const deltaDb = join(dir, 'delta.db');
+    createDb(deltaDb).close();
+    const deltaPlan = join(repo, 'TODO-delta.md');
+    writeFileSync(deltaPlan, '# Delta plan\n- [ ] first unchecked item\n');
+    try { rmSync(join(dir, 'loop-progress')); } catch { /* fresh counter */ }
+    const delta = spawn(process.execPath, ['--import', 'tsx', 'apps/backend/src/main.ts'], {
+      cwd: root,
+      env: {
+        ...process.env,
+        PORT: String(deltaPort),
+        DB_PATH: deltaDb,
+        OPENCODE_BIN: join(dir, 'fake-opencode.mjs'),
+        FAKE_DIR: dir,
+        FAKE_LOG: join(dir, 'delta.log'),
+        FACTORY_MODEL: 'fake/model',
+        FACTORY_FALLBACK_MODELS: '',
+        FACTORY_CONTINUE_GAP_MS: '20',
+        FACTORY_CONTINUE_MODE: 'delta',
+        FACTORY_MODELS_DEV_CACHE: join(dir, 'models.json'),
+      },
+      stdio: 'ignore',
+    });
+    let deltaClient: Client | undefined;
+    try {
+      deltaClient = await connect(deltaPort);
+      const project = await deltaClient.call<Project>('project.add', { repoPath: repo });
+      const task = await deltaClient.call<Task>('task.addPrompt', {
+        projectId: project.id, prompt: 'loop-progress delta', planPath: 'TODO-delta.md',
+      });
+      const snapshot = await deltaClient.waitFor((s) => {
+        const rows = s.tasks.filter((t) => t.plan_path === 'TODO-delta.md');
+        return rows.length === 2 && rows.every((t) => t.status === 'done')
+          && s.tasks.find((t) => t.id === task.id)?.status === 'done';
+      }, 20_000);
+      const rows = snapshot.tasks.filter((t) => t.plan_path === 'TODO-delta.md');
+      const cont = rows.find((t) => t.iteration === 2)!;
+      expect(cont.prompt).not.toBe('continue');
+      expect(cont.prompt).toContain('TODO-delta.md');
+      expect(cont.prompt).toContain('first unchecked item');
+      expect(cont.prompt).toContain('Branch: main');
+      expect(cont.prompt).toContain('Remaining: 1 item');
+      expect(cont.prompt).toContain('Plan progress: <N>%');
+      const deltaArgs = argsLog(join(dir, 'delta.log')).filter((a) => a.at(-1) === cont.prompt);
+      expect(deltaArgs.length).toBeGreaterThan(0);
+      expect(deltaArgs.at(-1)).toContain('-s');
+      const events = await deltaClient.call<EventRow[]>('event.list', { limit: 500 });
+      expect(events.some((e) => e.type === 'plan.complete'
+        && JSON.stringify(e.payload).includes('TODO-delta.md'))).toBe(true);
+    } finally {
+      deltaClient?.close();
+      delta.kill('SIGKILL');
+      await new Promise((resolve) => delta.once('exit', resolve));
+      rmSync(deltaPlan, { force: true });
     }
   }, 30_000);
 

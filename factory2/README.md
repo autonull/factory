@@ -248,6 +248,8 @@ Env: `PORT` (8092), `FACTORY_HOST` (`0.0.0.0` — LAN reachable; use
 `FACTORY_CONTEXT_WINDOW_TOKENS` (1000000 — fallback when the API lookup and
 models cache both miss), `FACTORY_MODELS_DEV_CACHE` (opencode models cache
 path), `FACTORY_CONTINUE_PROMPT` (`continue`),
+`FACTORY_CONTINUE_MODE` (`plain`; `delta` builds a short continuation prompt
+with known plan/branch facts),
 `FACTORY_CONTINUE_GAP_MS` (1000), `FACTORY_MAX_ITERATIONS` (0 = unlimited),
 `OPENCODE_BIN` (`opencode`), `DB_PATH` (`data/factory2.db`),
 `FACTORY_TIMEOUT_MS` (1800000), `FACTORY_FIRST_OUTPUT_TIMEOUT_MS` (120000),
@@ -289,6 +291,12 @@ Plan tasks (`Queue plan`) and prompt tasks with a plan path (plan chips, the
 - Failed / timed-out / stopped runs end the loop. Retry or Continue resumes it.
 - Events: `plan.continue`, `plan.complete`, `plan.progressMissing`,
   `plan.capReached` (only when `FACTORY_MAX_ITERATIONS` > 0).
+- **Continue mode:** `FACTORY_CONTINUE_MODE=plain` (default) sends the literal
+  `continue` (or `FACTORY_CONTINUE_PROMPT`). `delta` sends a short prompt
+  built from known facts only: plan path, next unchecked item, remaining
+  count, branch, and working-tree summary, ending with the progress rule.
+  Unknown facts are omitted. The fresh-session fallback still uses the full
+  original prompt, and prompt-task text is never rewritten.
 
 ## Try it on SpaceGraphJS
 

@@ -21,10 +21,12 @@ import {
   extractPlanPath, fileDerivation, fileProgress, derivedPercent, reportedProgress, PROGRESS_REPORT_RULE,
 } from './plan.js';
 import { isContextOverflowError, resolveContextWindow, type ContextWindowSource } from './models.js';
+import { buildContinuePrompt, summarizeDirty } from './prompt.js';
 import { capOutput } from './bytes.js';
 import {
   killProcessGroupByPid, pidAlive, processGroupAlive, processLooksLikeAgent,
 } from './process.js';
+import { branchOf, statusPorcelain } from './git.js';
 import { createLogger } from './logger.js';
 import { emit } from './events.js';
 
@@ -606,7 +608,7 @@ export function createRunner(deps: RunnerDependencies) {
     const output = getOutput(runId);
     const reported = reportedProgress(output);
     const marker = reported === null ? fileProgress(repoPath, planPath) : null;
-    const derivation = reported === null && marker === null ? fileDerivation(repoPath, planPath) : null;
+    const derivation = fileDerivation(repoPath, planPath);
     const progress = reported ?? marker ?? derivedPercent(derivation);
     if (progress === null) {
       const payload: Record<string, unknown> = {
@@ -656,9 +658,18 @@ export function createRunner(deps: RunnerDependencies) {
       : null;
     const fresh = contextPercent !== null && contextPercent > deps.config.contextThresholdPercent;
     const sourcePrompt = task.source_prompt ?? getPromptForTask(task);
+    const continuedPrompt = deps.config.continueMode === 'delta'
+      ? buildContinuePrompt({
+        planPath,
+        nextItem: derivation?.next?.text ?? null,
+        remaining: derivation?.remaining ?? null,
+        branch: branchOf(repoPath),
+        dirty: summarizeDirty(statusPorcelain(repoPath)),
+      })
+      : deps.config.continuePrompt;
     scheduleContinuation(task, {
       planPath,
-      prompt: fresh ? sourcePrompt : deps.config.continuePrompt,
+      prompt: fresh ? sourcePrompt : continuedPrompt,
       dispatch: fresh ? 'fresh' : 'continue',
       sourcePrompt,
       iteration: nextIteration,
