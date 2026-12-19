@@ -35,6 +35,17 @@ export interface RunnerDependencies {
   config: FactoryConfig;
 }
 
+export function autoResumeAfterTimeout(
+  result: { timedOut: boolean } | null | undefined,
+  task: Pick<TaskRow, 'kind' | 'dispatch'>,
+  timeoutFailures: number,
+): boolean {
+  return Boolean(result?.timedOut)
+    && task.kind === 'plan'
+    && task.dispatch !== 'fresh'
+    && timeoutFailures <= 1;
+}
+
 function emitEvent(db: Database, config: FactoryConfig, type: string, fields: EventFields = {}): void {
   const entry = recordEvent(db, type, fields, config.eventRetention);
   emit('event', entry);
@@ -53,6 +64,8 @@ export function getPromptForTask(task: TaskRow): string {
 
 export function createRunner(deps: RunnerDependencies) {
   const outputs = new Map<string, string>();
+  const outputFlushTimers = new Map<string, NodeJS.Timeout>();
+  const OUTPUT_FLUSH_MS = 1_000;
   const queue = new PQueue({ concurrency: 1, autoStart: true });
   queue.addEventListener('error', (event) => {
     const detail = (event as { detail?: unknown }).detail;
@@ -263,9 +276,39 @@ export function createRunner(deps: RunnerDependencies) {
   }
 
   function appendOutput(runId: string, text: string) {
-    const next = (outputs.get(runId) ?? '') + text;
+    if (runId !== runningRunId) return;
+    const next = getOutput(runId) + text;
     outputs.set(runId, capOutput(next, deps.config.maxOutput));
+    scheduleOutputFlush(runId);
     emit('output', { runId, text });
+  }
+
+  function cancelOutputFlush(runId: string) {
+    const timer = outputFlushTimers.get(runId);
+    if (timer) clearTimeout(timer);
+    outputFlushTimers.delete(runId);
+  }
+
+  function flushOutput(runId: string) {
+    cancelOutputFlush(runId);
+    const text = outputs.get(runId);
+    if (text === undefined) return;
+    try {
+      deps.db.prepare("UPDATE runs SET output = ? WHERE id = ? AND status = 'running'")
+        .run(capOutput(text, deps.config.maxOutput), runId);
+    } catch (error) {
+      log.warn('[output] flush failed run=%s: %s', runId, error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  function scheduleOutputFlush(runId: string) {
+    if (outputFlushTimers.has(runId)) return;
+    const timer = setTimeout(() => {
+      outputFlushTimers.delete(runId);
+      flushOutput(runId);
+    }, OUTPUT_FLUSH_MS);
+    timer.unref();
+    outputFlushTimers.set(runId, timer);
   }
 
   async function runTask(task: TaskRow & { repo_path: string }) {
@@ -281,8 +324,10 @@ export function createRunner(deps: RunnerDependencies) {
         : deps.db.prepare("SELECT id FROM runs WHERE task_id = ? AND status = 'running' ORDER BY started_at DESC LIMIT 1")
           .get(task.id) as { id: string } | undefined;
       if (runRow) {
-        deps.db.prepare("UPDATE runs SET status = 'failed', error = ?, ended_at = ? WHERE id = ?")
-          .run(message, endedAt, runRow.id);
+        appendOutput(runRow.id, `\n[run.failed] ${message}\n`);
+        cancelOutputFlush(runRow.id);
+        deps.db.prepare("UPDATE runs SET status = 'failed', error = ?, output = ?, ended_at = ? WHERE id = ?")
+          .run(message, capOutput(getOutput(runRow.id), deps.config.maxOutput), endedAt, runRow.id);
       }
       if (deps.db.prepare('SELECT id FROM tasks WHERE id = ?').get(task.id)) {
         deps.db.prepare("UPDATE tasks SET status = 'failed', error = ?, updated_at = ? WHERE id = ?")
@@ -371,6 +416,11 @@ export function createRunner(deps: RunnerDependencies) {
             deps.db.prepare('UPDATE runs SET pid = ? WHERE id = ?').run(pid, runId);
             emit('snapshot', snapshot(deps.db, deps.config.model));
           },
+          onContext: (tokens) => {
+            deps.db.prepare('UPDATE runs SET context_tokens = ? WHERE id = ?').run(tokens, runId);
+            const window = contextWindows.get(model) ?? deps.config.contextWindowTokens;
+            emit('context', { runId, contextTokens: tokens, contextWindow: window });
+          },
         });
         runningChild = child;
         const attempt = await child.promise;
@@ -414,19 +464,27 @@ export function createRunner(deps: RunnerDependencies) {
         const contextTokens = result?.contextTokens ?? null;
         const contextWindow = usedModel ? await contextWindowFor(usedModel) : null;
         const planPath = task.plan_path ?? (task.kind === 'plan' ? task.path : extractPlanPath(task.prompt));
-        const planProgress = !failed && planPath
+        const planProgress = planPath
           ? reportedProgress(getOutput(runId))
             ?? fileProgress(task.repo_path, planPath)
             ?? derivedPercent(fileDerivation(task.repo_path, planPath))
           : null;
+        appendOutput(runId, failed ? `\n[run.failed] ${error ?? 'run failed'}\n` : '\n[run.done]\n');
+        cancelOutputFlush(runId);
         deps.db.prepare(`UPDATE runs SET status = ?, session_id = ?, error = ?, output = ?, context_tokens = ?, context_window = ?, ended_at = ? WHERE id = ?`)
           .run(failed ? 'failed' : 'done', result?.sessionId ?? sessionId, error,
             capOutput(getOutput(runId), deps.config.maxOutput), contextTokens, contextWindow, endedAt, runId);
+        const timeoutFailures = (deps.db.prepare("SELECT COUNT(*) AS n FROM runs WHERE task_id = ? AND error LIKE 'timeout after %'")
+          .get(task.id) as { n: number }).n;
+        const timeoutRetry = failed && autoResumeAfterTimeout(result, task, timeoutFailures);
         const taskUpdated = overflowRetry
           ? deps.db.prepare("UPDATE tasks SET status = 'pending', error = NULL, dispatch = 'fresh', updated_at = ? WHERE id = ?")
             .run(endedAt, task.id)
-          : deps.db.prepare('UPDATE tasks SET status = ?, error = ?, updated_at = ? WHERE id = ?')
-            .run(failed ? 'failed' : 'done', error, endedAt, task.id);
+          : timeoutRetry
+            ? deps.db.prepare("UPDATE tasks SET status = 'pending', error = NULL, dispatch = 'continue', updated_at = ? WHERE id = ?")
+              .run(endedAt, task.id)
+            : deps.db.prepare('UPDATE tasks SET status = ?, error = ?, updated_at = ? WHERE id = ?')
+              .run(failed ? 'failed' : 'done', error, endedAt, task.id);
         logEvent(failed ? 'run.failed' : 'run.done', {
           projectId: task.project_id,
           taskId: task.id,
@@ -439,12 +497,13 @@ export function createRunner(deps: RunnerDependencies) {
             contextTokens: result?.contextTokens ?? null,
             durationMs: endedAt - startedAt,
             ...(planProgress !== null ? { planProgress } : {}),
+            ...(timeoutRetry ? { autoResume: true } : {}),
           },
         });
         if (result?.sessionId && result.sessionId !== project.session_id) {
           deps.db.prepare('UPDATE projects SET session_id = ? WHERE id = ?').run(result.sessionId, project.id);
         }
-        if (overflowRetry && taskUpdated.changes > 0) {
+        if ((overflowRetry || timeoutRetry) && taskUpdated.changes > 0) {
           scheduleRetry(task.id, task.repo_path);
         }
         if (!failed && result && deps.config.autoContinue) {
@@ -462,17 +521,20 @@ export function createRunner(deps: RunnerDependencies) {
     if (!runningTaskId || !runningRunId) return false;
     const runId = runningRunId;
     const taskId = runningTaskId;
-    const row = deps.db.prepare('SELECT project_id, started_at, model FROM runs WHERE id = ?').get(runId) as unknown as
-      { project_id: string; started_at: number; model: string | null } | undefined;
+    const row = deps.db.prepare('SELECT project_id, started_at, model, context_tokens FROM runs WHERE id = ?').get(runId) as unknown as
+      { project_id: string; started_at: number; model: string | null; context_tokens: number | null } | undefined;
     stoppingRunId = runId;
     runningChild?.kill('SIGTERM');
     wakeWait?.();
     const endedAt = Date.now();
     const durationMs = endedAt - (row?.started_at ?? endedAt);
-    const contextTokens = null; // adapter captures in step_finish, not accessible here
+    const contextTokens = row?.context_tokens ?? null;
+    appendOutput(runId, '\n[run.stopped]\n');
+    cancelOutputFlush(runId);
+    const finalOutput = capOutput(getOutput(runId), deps.config.maxOutput);
     const contextWindow = row?.model ? await contextWindowFor(row.model) : null;
     deps.db.prepare("UPDATE runs SET status = 'stopped', output = ?, context_tokens = ?, context_window = ?, ended_at = ? WHERE id = ?")
-      .run(capOutput(getOutput(runId), deps.config.maxOutput), contextTokens, contextWindow, endedAt, runId);
+      .run(finalOutput, contextTokens, contextWindow, endedAt, runId);
     deps.db.prepare("UPDATE tasks SET status = 'stopped', updated_at = ? WHERE id = ?").run(endedAt, taskId);
     logEvent('run.stopped', {
       projectId: row?.project_id ?? null,
@@ -619,8 +681,8 @@ export function createRunner(deps: RunnerDependencies) {
           },
         });
       }
-      deps.db.prepare("UPDATE runs SET status = 'failed', error = 'interrupted by restart', ended_at = ? WHERE id = ?")
-        .run(Date.now(), run.id);
+      deps.db.prepare("UPDATE runs SET status = 'failed', error = 'interrupted by restart', output = COALESCE(output, '') || ?, ended_at = ? WHERE id = ?")
+        .run('\n[run.failed] interrupted by restart\n', Date.now(), run.id);
     }
     deps.db.prepare("UPDATE tasks SET status = 'pending', updated_at = ? WHERE status = 'running'").run(Date.now());
     // Re-enqueue pending tasks
@@ -705,6 +767,13 @@ export function retryTask(deps: RunnerDependencies, taskId: string): boolean {
 
 export function setDispatch(deps: RunnerDependencies, taskId: string, dispatch: 'continue' | 'fresh' | 'fork'): void {
   const task = requireTask(deps.db, taskId);
+  if (task.dispatch !== dispatch) {
+    emitEvent(deps.db, deps.config, 'task.dispatch', {
+      projectId: task.project_id,
+      taskId: task.id,
+      payload: { from: task.dispatch, to: dispatch },
+    });
+  }
   deps.db.prepare('UPDATE tasks SET dispatch = ?, updated_at = ? WHERE id = ?')
     .run(dispatch, Date.now(), task.id);
   emit('snapshot', snapshot(deps.db, deps.config.model));

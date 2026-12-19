@@ -5,6 +5,7 @@
 import Fastify from 'fastify';
 import fastifyStatic from '@fastify/static';
 import fastifyWebsocket from '@fastify/websocket';
+import { closeSync, openSync, readFileSync, statSync, unlinkSync, writeSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { networkInterfaces } from 'node:os';
@@ -14,9 +15,62 @@ import { handle } from './handlers.js';
 import { healOnStartup, shutdown } from './runner.js';
 import { on } from '../../../packages/core/src/events.js';
 import { runPreflight } from '../../../packages/core/src/preflight.js';
+import { resolveDbPath } from '../../../packages/core/src/store.js';
 
 const root = resolve(fileURLToPath(import.meta.url), '../../../..');
 const DASHBOARD_DIR = resolve(root, 'apps/dashboard');
+
+const LOCK_FILE = `${resolveDbPath()}.lock`;
+
+function acquireInstanceLock(): void {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const fd = openSync(LOCK_FILE, 'wx');
+      writeSync(fd, String(process.pid));
+      closeSync(fd);
+      return;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+      let pid: number | null = null;
+      try {
+        const parsed = Number(readFileSync(LOCK_FILE, 'utf8').trim());
+        if (Number.isInteger(parsed) && parsed > 0) pid = parsed;
+      } catch { /* unreadable lock: treat as stale */ }
+      let alive = false;
+      if (pid !== null) {
+        try {
+          process.kill(pid, 0);
+          alive = true;
+        } catch (error) {
+          alive = (error as NodeJS.ErrnoException).code === 'EPERM';
+        }
+      } else {
+        let ageMs = Infinity;
+        try { ageMs = Date.now() - statSync(LOCK_FILE).mtimeMs; } catch { /* vanished */ }
+        if (ageMs < 5_000) {
+          console.error(`factory2: lock ${LOCK_FILE} is being created by another instance; retry in a moment.`);
+          process.exit(1);
+        }
+      }
+      if (alive) {
+        console.error(`factory2: another instance (pid ${pid}) is already using ${LOCK_FILE}. Stop it or set a different DB_PATH.`);
+        process.exit(1);
+      }
+      try { unlinkSync(LOCK_FILE); } catch { /* another starter won the race */ }
+    }
+  }
+  console.error(`factory2: could not acquire instance lock ${LOCK_FILE}`);
+  process.exit(1);
+}
+
+function releaseInstanceLock(): void {
+  try {
+    if (readFileSync(LOCK_FILE, 'utf8').trim() === String(process.pid)) unlinkSync(LOCK_FILE);
+  } catch { /* already removed */ }
+}
+
+acquireInstanceLock();
+process.on('exit', releaseInstanceLock);
 
 const app = Fastify({ logger: false });
 
@@ -64,6 +118,7 @@ healOnStartup();
 on('snapshot', (data) => broadcast({ type: 'snapshot', snapshot: { ...data, limits } }));
 on('event', (data) => broadcast({ type: 'event', event: data }));
 on('output', (data) => broadcast({ type: 'output', runId: data.runId, text: data.text }));
+on('context', (data) => broadcast({ type: 'context', ...data }));
 
 async function exit() {
   // Give WebSocket messages time to flush

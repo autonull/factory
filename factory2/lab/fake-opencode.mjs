@@ -66,6 +66,7 @@ if (prompt.includes('loop-progress') || prompt === 'continue') {
   finish({ input: 6000, output: 10, reasoning: 0, cache: { read: 0, write: 0 } });
 } else if (prompt.includes('sleep')) {
   console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: 'sleeping' } }));
+  console.log(JSON.stringify({ type: 'step_finish', sessionID, part: { type: 'step-finish', tokens: { input: 3000, output: 10, reasoning: 0, cache: { read: 0, write: 0 } } } }));
   process.on('SIGTERM', () => {});
   setInterval(() => console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: 'still sleeping' } })), 500);
 } else if (prompt.includes('stall')) {

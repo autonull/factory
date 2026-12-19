@@ -3,6 +3,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import Database from 'better-sqlite3';
 import WebSocket from 'ws';
 
 const root = resolve(import.meta.dirname, '..');
@@ -37,6 +38,7 @@ interface Run {
   pid: number | null;
   error: string | null;
   model: string | null;
+  context_tokens?: number | null;
   started_at: number;
   ended_at: number | null;
 }
@@ -134,6 +136,7 @@ if (prompt.includes('loop-progress') || prompt === 'continue') {
   finish({ input: 6000, output: 10, reasoning: 0, cache: { read: 0, write: 0 } });
 } else if (prompt.includes('sleep')) {
   console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: 'sleeping' } }));
+  console.log(JSON.stringify({ type: 'step_finish', sessionID, part: { type: 'step-finish', tokens: { input: 3000, output: 10, reasoning: 0, cache: { read: 0, write: 0 } } } }));
   process.on('SIGTERM', () => {});
   setInterval(() => console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: ' still here' } })), 300);
 } else if (prompt.includes('silent')) {
@@ -158,6 +161,7 @@ class Client {
     timer: ReturnType<typeof setTimeout>;
   }> = [];
   snapshot: Snapshot = { projects: [], tasks: [], runs: [], model: '', models: [] };
+  contexts: Array<{ runId: string; contextTokens: number; contextWindow: number }> = [];
 
   constructor(private ws: WebSocket) {
     ws.on('message', (data) => {
@@ -171,6 +175,12 @@ class Client {
             waiter.resolve(this.snapshot);
           }
         }
+      } else if (message.type === 'context') {
+        this.contexts.push({
+          runId: String(message.runId),
+          contextTokens: Number(message.contextTokens),
+          contextWindow: Number(message.contextWindow),
+        });
       } else if (typeof message.id === 'number') {
         const entry = this.pending.get(message.id);
         if (!entry) return;
@@ -301,6 +311,7 @@ describe('factory2', () => {
     expect(run.output).toContain('[run.started]');
     expect(run.output).toContain('[step] started');
     expect(run.output).toContain('hello world');
+    expect(run.output).toContain('[run.done]');
     expect(snapshot.projects.find((p) => p.id === projectId)!.session_id).toBe('ses_new_1');
   });
 
@@ -312,6 +323,8 @@ describe('factory2', () => {
     expect(row.error).toBe('simulated failure');
     const runs = await client.call<Run[]>('run.list', { taskId: task.id });
     expect(runs[0]!.error).toBe('simulated failure');
+    const run = await client.call<Run & { output: string }>('run.get', { id: runs[0]!.id });
+    expect(run.output).toContain('[run.failed] simulated failure');
   });
 
   it('retries a failed task in the same OpenCode session', async () => {
@@ -695,12 +708,33 @@ describe('factory2', () => {
       if (!liveOutput.includes('sleeping')) await sleep(50);
     }
     expect(liveOutput).toContain('sleeping');
+    let liveContext = client.contexts.find((c) => c.runId === run.id);
+    for (let attempt = 0; attempt < 40 && !liveContext; attempt += 1) {
+      await sleep(50);
+      liveContext = client.contexts.find((c) => c.runId === run.id);
+    }
+    expect(liveContext?.contextTokens).toBeGreaterThanOrEqual(3000);
+    const raw = new Database(join(dir, 'factory2.db'), { readonly: true });
+    try {
+      let persisted = '';
+      for (let attempt = 0; attempt < 40 && !persisted.includes('sleeping'); attempt += 1) {
+        const row = raw.prepare('SELECT output FROM runs WHERE id = ?').get(run.id) as { output?: string } | undefined;
+        persisted = row?.output ?? '';
+        if (!persisted.includes('sleeping')) await sleep(50);
+      }
+      expect(persisted).toContain('sleeping');
+    } finally {
+      raw.close();
+    }
     expect(await client.call<boolean>('task.stop')).toBe(true);
     await client.waitFor((s) => s.tasks.find((t) => t.id === task.id)?.status === 'stopped');
     await client.waitFor((s) => Boolean(s.runs.find((r) => r.task_id === task.id)?.session_id));
     const runs = await client.call<Run[]>('run.list', { taskId: task.id });
     expect(runs[0]!.status).toBe('stopped');
     expect(runs[0]!.session_id).toBeTruthy();
+    const stopped = await client.call<Run & { output: string }>('run.get', { id: runs[0]!.id });
+    expect(stopped.output).toContain('[run.stopped]');
+    expect(stopped.context_tokens).toBeGreaterThan(0);
     let alive = true;
     for (let attempt = 0; attempt < 100; attempt += 1) {
       try {
@@ -712,6 +746,23 @@ describe('factory2', () => {
       }
     }
     expect(alive).toBe(false);
+  }, 20_000);
+
+  it('refuses a second backend on the same database', async () => {
+    const second = spawn(process.execPath, ['--import', 'tsx', 'apps/backend/src/main.ts'], {
+      cwd: root,
+      env: {
+        ...process.env,
+        PORT: String(port + 1),
+        DB_PATH: join(dir, 'factory2.db'),
+      },
+      stdio: ['ignore', 'ignore', 'pipe'],
+    });
+    let stderr = '';
+    second.stderr.on('data', (chunk) => { stderr += String(chunk); });
+    const code = await new Promise<number | null>((resolve) => second.once('exit', resolve));
+    expect(code).toBe(1);
+    expect(stderr).toContain('another instance');
   }, 20_000);
 
   it('kills the child process on shutdown', async () => {

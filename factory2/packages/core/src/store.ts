@@ -8,10 +8,14 @@ type Db = Database.Database;
 
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 
-export function createDb(dbPath?: string): Db {
-  const DB_PATH = isAbsolute(dbPath ?? '')
+export function resolveDbPath(dbPath?: string): string {
+  return isAbsolute(dbPath ?? '')
     ? dbPath!
     : resolve(root, dbPath ?? process.env.DB_PATH ?? 'data/factory2.db');
+}
+
+export function createDb(dbPath?: string): Db {
+  const DB_PATH = resolveDbPath(dbPath);
 
   mkdirSync(dirname(DB_PATH), { recursive: true });
   const db = new Database(DB_PATH);
@@ -374,7 +378,8 @@ export function snapshot(db: Db, model: string): Snapshot {
     tasks: db.prepare('SELECT * FROM tasks ORDER BY created_at').all() as unknown as TaskRow[],
     runs: db
       .prepare(
-        `SELECT id, task_id, project_id, status, session_id, pid, error, model, started_at, ended_at
+        `SELECT id, task_id, project_id, status, session_id, pid, error, model,
+                context_tokens, context_window, started_at, ended_at
        FROM runs ORDER BY started_at DESC LIMIT 100`,
       )
       .all() as unknown as RunRow[],

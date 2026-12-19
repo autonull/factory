@@ -13,6 +13,23 @@ import {
   COMPLETE_MARKER, contentLines, deriveWork, derivedPercent, fileDerivation, fileProgress,
   isPlanSignalLine, parsePlanSignals, parseWorkItems, progressMarkerOf,
 } from '../packages/core/src/plan.js';
+import { autoResumeAfterTimeout } from '../packages/core/src/runner.js';
+
+describe('runner timeout recovery', () => {
+  const plan = { kind: 'plan' as const, dispatch: 'continue' as const };
+
+  it('auto-resumes a plan once after a hard timeout', () => {
+    expect(autoResumeAfterTimeout({ timedOut: true }, plan, 1)).toBe(true);
+  });
+
+  it('does not auto-resume twice, on a fresh run, on prompt tasks, or after a stall', () => {
+    expect(autoResumeAfterTimeout({ timedOut: true }, plan, 2)).toBe(false);
+    expect(autoResumeAfterTimeout({ timedOut: true }, { ...plan, dispatch: 'fresh' }, 1)).toBe(false);
+    expect(autoResumeAfterTimeout({ timedOut: true }, { ...plan, kind: 'prompt' }, 1)).toBe(false);
+    expect(autoResumeAfterTimeout({ timedOut: false }, plan, 1)).toBe(false);
+    expect(autoResumeAfterTimeout(null, plan, 1)).toBe(false);
+  });
+});
 
 describe('bytes', () => {
   it('takes head and tail byte budgets without splitting code points', () => {

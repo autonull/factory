@@ -10,6 +10,7 @@ export interface FactoryEvents {
   snapshot: [data: FactorySnapshot];
   event: [data: EventRow];
   output: [data: { runId: string; text: string }];
+  context: [data: { runId: string; contextTokens: number; contextWindow: number }];
 }
 
 type FactoryHandlers = { [K in keyof FactoryEvents]: (...args: FactoryEvents[K]) => void };

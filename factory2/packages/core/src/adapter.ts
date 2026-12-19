@@ -49,6 +49,7 @@ function toolOutput(output: unknown): string {
 export interface AdapterCallbacks {
   onOutput: (text: string) => void;
   onSpawn: (pid: number) => void;
+  onContext?: (tokens: number) => void;
 }
 
 function errorFromStdout(text: string): string | null {
@@ -177,6 +178,7 @@ export function runOpencode(
         const total = (tokens.input ?? 0) + (tokens.output ?? 0) + (tokens.reasoning ?? 0)
           + (tokens.cache?.read ?? 0) + (tokens.cache?.write ?? 0);
         contextTokens = Math.max(contextTokens ?? 0, total);
+        callbacks.onContext?.(contextTokens);
       }
       if (part.reason === 'stop') {
         setTimeout(() => {
