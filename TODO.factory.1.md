@@ -7,7 +7,7 @@
 **Audience:** fresh OpenCode session in `/home/me/bizagent`.
 **Goal:** make the one core job of factory2 — *queue a plan/prompt, run `opencode run`, stream output, repeat until done* — reliable and usable, then land the optional extras.
 
-**Status (2026-12-19):** W0–W5 and B1–B11 are complete. `factory2` typecheck is clean; `npx vitest run` is **40/40** (26 integration + 14 unit); root `node bin/verify.js` is 0 errors, 6 orphan warnings. Remaining work is optional only (B5 deferred, WS `output` coalescing skipped, held pending `task.stop` unimplemented). B6–B11 shipped live output + layout persistence, hotkey modal cleanup, run robustness (debounced transcript flush, terminal lines, single-instance lock, dispatch audit), UI quick wins (dispatch labels, empty states, copy/download, disconnect banner), queue position/elapsed, and one-shot plan timeout recovery. W3 landed before W2 because W2.2 depends on `readHead` from W3.1. `TODO.factory.md` v1 spec moved to `factory-archive/TODO.factory.v1.md`. Stale project session `ses_d7940b947ffeA8jo2oN7QJKPoq` cleared locally (its OpenCode record remains); runs emit `[run.started]` and `[step] started` immediately so long-starting OpenCode sessions are visible.
+**Status (2026-12-19):** W0–W5 and B1–B12 are complete. `factory2` typecheck is clean; `npx vitest run` is **41/41** (27 integration + 14 unit); root `node bin/verify.js` is 0 errors, 6 orphan warnings. Remaining work is optional only (B5 deferred, WS `output` coalescing skipped). B6–B11 shipped live output + layout persistence, hotkey modal cleanup, run robustness (debounced transcript flush, terminal lines, single-instance lock, dispatch audit), UI quick wins (dispatch labels, empty states, copy/download, disconnect banner), queue position/elapsed, and one-shot plan timeout recovery. B12 adds stopping a held pending task (no run row) with retry and an in-flight enqueue guard. W3 landed before W2 because W2.2 depends on `readHead` from W3.1. `TODO.factory.md` v1 spec moved to `factory-archive/TODO.factory.v1.md`. Stale project session `ses_d7940b947ffeA8jo2oN7QJKPoq` cleared locally (its OpenCode record remains); runs emit `[run.started]` and `[step] started` immediately so long-starting OpenCode sessions are visible.
 
 ---
 
@@ -28,7 +28,7 @@ Already done — **do not redo**:
 ```bash
 cd /home/me/bizagent/factory2
 npm run typecheck          # clean
-npx vitest run              # 40/40 (26 integration + 14 unit), ~18 s
+npx vitest run              # 41/41 (27 integration + 14 unit), ~19 s
 cd /home/me/bizagent && node bin/verify.js   # 0 errors, 6 orphan warnings
 ```
 
@@ -54,7 +54,7 @@ Consolidating: **D1+D2** = run lifecycle safety; **D3** = plan loop progress; **
 
 ## 3. Guardrails
 
-- After every package: `npm run typecheck` clean, `npx vitest run` **40/40** (26 integration + 14 unit), plus that package's new tests. (Historical acceptance lines below say 19/19; that was the suite size when written.)
+- After every package: `npm run typecheck` clean, `npx vitest run` **41/41** (27 integration + 14 unit), plus that package's new tests. (Historical acceptance lines below say 19/19; that was the suite size when written.)
 - One logical change per commit (`factory2: W<n> — <scope>`).
 - Prompt tasks: the last arg to `opencode run` must be **exactly** `task.prompt`; continuation prompt must stay **exactly** `continue` (tests filter/assert these).
 - Keep `plan.progressMissing` when there is no report, marker, or checkbox data (test `event.list records...` requires it).
@@ -158,12 +158,12 @@ Ordered by value; each one commit, keep green.
 - [x] **B9 UI/UX quick wins:** labeled dispatch select (`continue session` / `fresh` / `fork`) and a retry hint that says whether Retry resumes or starts fresh; output empty states (no run / loading / waiting / filter miss); copy + download transcript buttons; fixed disconnect banner when the WS drops (silent 1.5 s retries previously).
 - [x] **B10 Remaining UI/UX:** queue position (`#N in queue`) and live running elapsed on task cards (shared 1 s ticker); audited every button for text or `aria-label` (none left bare); fixed tool expand/collapse (state now survives re-parse) with an expand/collapse-all toggle. (Meter color coding and modal focus trap already exist; ETA left out — duration varies too much to predict.)
 - [x] **B11 Timeout recovery for plan tasks:** one auto-resume after a hard timeout (`result.timedOut`, plan only, keeps `continue` unless dispatch is `fresh`); a second timeout fails the task, and the dashboard toasts when a plan auto-resumes. Stall and first-output timeouts do not auto-resume because they indicate a real hang. Decision helper covered by unit tests.
+- [x] **B12 Stop a held pending task:** `task.stop` accepts an optional `id`; a pending task is marked `stopped` without a run row (UI shows a Stop button on pending cards), and the active run still stops when no id is given. An in-flight enqueue guard (`activeTaskIds`) prevents duplicate queue callbacks when a stopped task is retried quickly; integration test stops a model-held task, checks `task.stopped`, retries, and asserts exactly one run.
 
 **Remaining work (optional only):**
 
 - **B5** stays deferred until a shown need appears (prompt templates/delta, heavier preflight/recovery/retention).
 - **WS `output` coalescing** was skipped because the dashboard showed no lag; revisit only if profiling proves a problem.
-- **`task.stop` for a held pending task** (remove it from the queue without running) is the only unimplemented UX candidate.
 - No unchecked W or B item remains. If new core-loop defects appear, add them as `W` items with a reproduction first.
 
 **Out of scope (dropped in v2):** provider registry/catalog, provider health, concurrency slots, interventions, backups, portfolio sync, review/verification gates, maintenance jobs, migrations.
@@ -173,6 +173,6 @@ Ordered by value; each one commit, keep green.
 ## 6. Fresh-session protocol
 
 1. Read `factory2/README.md`, `factory-archive/README.md` (Adoption Attempt Log), this file.
-2. Run the baseline check; confirm 40/40.
-3. Do W0 first, then the first unchecked W/B item; run its acceptance; commit. (All W0–W5 and B1–B11 boxes are checked; only optional items remain — see Remaining work.)
+2. Run the baseline check; confirm 41/41.
+3. Do W0 first, then the first unchecked W/B item; run its acceptance; commit. (All W0–W5 and B1–B12 boxes are checked; only optional items remain — see Remaining work.)
 4. Tick the box, bump `<!-- factory:progress: N% -->` (count W0–W5 boxes), commit the plan.
