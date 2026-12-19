@@ -28,7 +28,7 @@
 | Task | Description | Acceptance | Effort | Status |
 |------|-------------|------------|--------|--------|
 | 2.1 | Startup model validation: probe `opencode api GET /api/model` | If default model missing → warn + auto-pick first available; log decision | S | ✅ |
-| 2.2 | Dashboard model selector: fetch from opencode API, not static list | `enqueue.js` calls `opencode api GET /api/model`; unavailable models flagged | S | |
+| 2.2 | Dashboard model selector: fetch from opencode API, not static list | `enqueue.js` calls `opencode api GET /api/model`; unavailable models flagged | S | ✅ |
 | 2.3 | Model cooldown UI: countdown timer in lane header + model dropdown | Lane header shows "cooling (45s)"; dropdown shows per-model countdown | S | |
 | 2.4 | Config: `FACTORY_MODEL` validates against opencode at startup | Invalid default → warning + fallback; no silent failure | S | ✅ (part of 2.1) |
 
@@ -138,7 +138,7 @@ WP4 ──► WP6 (Nice-to-Have)
 
 ### Session 2: Model Fix + Wrap Up ✅ DONE
 1. ✅ Startup model validation (2.1)
-2. Dashboard model selector from opencode API (2.2)
+2. ✅ Dashboard model selector from opencode API (2.2)
 3. ✅ Wrap Up button (3.1)
 
 ### Session 3: Dashboard Queue UX

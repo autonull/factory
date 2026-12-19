@@ -11,6 +11,7 @@ import {
   todoFilesOf, branchOf, headSha, statusPorcelain, validateRepoPath,
 } from '../../../packages/core/src/git.js';
 import { addTask, retryTask, setDispatch, removeTask, getPromptPreview } from '../../../packages/core/src/runner.js';
+import { execa } from 'execa';
 
 const broadcast = () => emit('snapshot', snapshot(config.model));
 
@@ -85,6 +86,23 @@ export async function handle(method: string, params: Record<string, unknown>): P
         broadcast();
       }
       return true;
+    }
+
+    case 'model.fetch': {
+      const provider = text(params.provider) ?? '';
+      if (!provider) throw new Error('provider required');
+      try {
+        const { stdout } = await execa(config.opencodeBin, ['api', 'GET', `/api/model?providerID=${encodeURIComponent(provider)}`], { timeout: 15_000 });
+        const parsed = JSON.parse(stdout) as { data?: Array<{ providerID?: string; modelID?: string; id?: string }> };
+        const models = (parsed.data ?? []).map((m) => {
+          const id = m.id ?? m.modelID ?? '';
+          const pid = m.providerID ?? provider;
+          return id ? `${pid}/${id}` : '';
+        }).filter(Boolean);
+        return { provider, models };
+      } catch (error) {
+        throw new Error(`failed to fetch models: ${error instanceof Error ? error.message : String(error)}`);
+      }
     }
 
     case 'project.add': {

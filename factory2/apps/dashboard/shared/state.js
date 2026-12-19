@@ -520,6 +520,44 @@ export function modelsView() {
       }).catch(fail);
     } },
   }, addInput, h('button', { type: 'submit' }, icon('➕'), ' Add'));
+
+  // Fetch from API
+  const apiProviderInput = h('input', {
+    'aria-label': 'Provider ID (e.g., openai, anthropic, openscale)',
+    placeholder: 'provider-id',
+    value: state.draft.apiProvider,
+    on: { input: (event) => { state.draft.apiProvider = event.target.value; } },
+  });
+  const apiFetchBtn = h('button', {
+    type: 'button',
+    on: { click: async () => {
+      const provider = apiProviderInput.value.trim();
+      if (!provider) return;
+      apiFetchBtn.disabled = true;
+      apiFetchBtn.textContent = '⏳ Fetching...';
+      const apiModels = await fetchModelsFromApi(provider);
+      if (apiModels.length > 0) {
+        let added = 0;
+        for (const model of apiModels) {
+          try {
+            await call('model.add', { identifier: model });
+            added++;
+          } catch { /* already exists */ }
+        }
+        state.notice = `✅ Added ${added} model(s) from ${provider}`;
+      } else {
+        state.notice = `⚠️ No models found for provider "${provider}"`;
+      }
+      setTimeout(() => { if (state.notice?.startsWith('✅') || state.notice?.startsWith('⚠️')) { state.notice = ''; render(); } }, 3000);
+      apiFetchBtn.disabled = false;
+      apiFetchBtn.textContent = '🔄 Fetch from API';
+      render();
+    } },
+  }, '🔄 Fetch from API');
+  const apiForm = h('form', {
+    class: 'row add-model',
+    on: { submit: (event) => { event.preventDefault(); apiFetchBtn.click(); } },
+  }, apiProviderInput, apiFetchBtn);
   const rows = models.map((model, index) => {
     const availability = modelAvailability(model);
     const badge = h('span', { class: `badge ${availability}` }, badgeIcon(availability), ` ${availability}`);
@@ -596,6 +634,12 @@ export function modelsView() {
       h('p', { class: 'small muted' },
         'Models are enabled when added. Use ↑↓ to set priority; a lane model preference is tried first, then the queue takes over.'),
     ),
+    h('section', { class: 'panel stack' },
+      h('div', { class: 'side-group' }, icon('🔄'), ' Fetch from opencode API'),
+      apiForm,
+      h('p', { class: 'small muted' },
+        'Enter a provider ID (e.g., openai, anthropic, openscale) to fetch available models and add them to the queue.'),
+    ),
     models.length === 0
       ? null
       : h('ul', { class: 'model-list', 'aria-label': 'Model selection queue' }, ...rows),
@@ -613,6 +657,16 @@ function queueSummary() {
 
 function listModels() {
   return state.snapshot.models;
+}
+
+async function fetchModelsFromApi(provider) {
+  try {
+    const result = await call('model.fetch', { provider });
+    return result.models ?? [];
+  } catch (error) {
+    fail(error);
+    return [];
+  }
 }
 
 function modelAvailability(model) {
