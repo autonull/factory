@@ -1,4 +1,5 @@
-import { closeSync, fstatSync, openSync, readSync } from 'node:fs';
+import { closeSync, fstatSync, openSync, readSync, writeFileSync, mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
 
 export const OUTPUT_TRUNCATED_MARKER = '\n[output truncated]\n';
 
@@ -61,4 +62,27 @@ export function capOutput(
   const headBudget = Math.floor((maxBytes - markerBytes) / 2);
   const tailBudget = maxBytes - markerBytes - headBudget;
   return `${headBytes(text, headBudget)}${marker}${tailBytes(text, tailBudget)}`;
+}
+
+/** Read entire file as UTF-8 string with byte limit; null on error. */
+export function readFile(path: string, maxBytes: number): string | null {
+  let fd: number | undefined;
+  try {
+    fd = openSync(path, 'r');
+    const size = fstatSync(fd).size;
+    if (size > maxBytes) return null;
+    const buffer = Buffer.alloc(size);
+    if (size > 0) readSync(fd, buffer, 0, size, 0);
+    return new TextDecoder('utf-8').decode(buffer);
+  } catch {
+    return null;
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+  }
+}
+
+/** Write string as UTF-8 file, creating parent directories. */
+export function writeFile(path: string, content: string): void {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, content, 'utf-8');
 }

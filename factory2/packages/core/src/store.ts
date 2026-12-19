@@ -82,6 +82,7 @@ export function createDb(dbPath?: string): Db {
     plan_path: 'TEXT',
     source_prompt: 'TEXT',
     iteration: 'INTEGER NOT NULL DEFAULT 1',
+    priority: 'INTEGER NOT NULL DEFAULT 0',
   });
   ensureColumns(db, 'runs', {
     model: 'TEXT',
@@ -131,6 +132,7 @@ export interface TaskRow {
   plan_path: string | null;
   source_prompt: string | null;
   iteration: number;
+  priority: number;
   created_at: number;
   updated_at: number;
 }
@@ -285,6 +287,25 @@ export function reorderModels(db: Db, ids: string[]): void {
   db.transaction(() => {
     ids.forEach((id, index) => {
       requireModel(db, id);
+      update.run(index, id);
+    });
+  })();
+}
+
+export function reorderTasks(db: Db, projectId: string, ids: string[]): void {
+  const all = db.prepare('SELECT id FROM tasks WHERE project_id = ? AND status = \'pending\' ORDER BY priority, created_at')
+    .all(projectId) as { id: string }[];
+  if (ids.length !== all.length || new Set(ids).size !== ids.length) {
+    throw new Error('ids must list every pending task once');
+  }
+  const update = db.prepare('UPDATE tasks SET priority = ? WHERE id = ?');
+  db.transaction(() => {
+    ids.forEach((id, index) => {
+      // Verify task belongs to project and is pending
+      const task = db.prepare('SELECT project_id, status FROM tasks WHERE id = ?').get(id) as { project_id: string; status: string } | undefined;
+      if (!task || task.project_id !== projectId || task.status !== 'pending') {
+        throw new Error(`task ${id} not found or not pending in project ${projectId}`);
+      }
       update.run(index, id);
     });
   })();

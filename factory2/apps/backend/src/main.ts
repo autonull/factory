@@ -16,9 +16,12 @@ import { healOnStartup, runRetention, shutdown } from './runner.js';
 import { on } from '../../../packages/core/src/events.js';
 import { runPreflight } from '../../../packages/core/src/preflight.js';
 import { resolveDbPath } from '../../../packages/core/src/store.js';
+import { createLogger } from '../../../packages/core/src/logger.js';
 
 const root = resolve(fileURLToPath(import.meta.url), '../../../..');
 const DASHBOARD_DIR = resolve(root, 'apps/dashboard');
+
+const log = createLogger('factory2');
 
 const LOCK_FILE = `${resolveDbPath()}.lock`;
 
@@ -81,21 +84,88 @@ await app.register(fastifyStatic, {
   index: ['index.html'],
 });
 
-const clients = new Set<import('ws').WebSocket>();
+// Health check endpoint (for load balancers, monitoring)
+app.get('/health', async () => {
+  const dbOk = db.prepare('SELECT 1').get() !== undefined;
+  return { status: dbOk ? 'ok' : 'degraded', timestamp: Date.now(), uptime: process.uptime() };
+});
+
+// Metrics endpoint (JSON for Prometheus/Grafana scraping)
+app.get('/metrics', async () => {
+  const projects = db.prepare('SELECT COUNT(*) AS n FROM projects').get() as { n: number };
+  const tasks = db.prepare('SELECT COUNT(*) AS n FROM tasks').get() as { n: number };
+  const runs = db.prepare('SELECT COUNT(*) AS n FROM runs').get() as { n: number };
+  const events = db.prepare('SELECT COUNT(*) AS n FROM events').get() as { n: number };
+  const models = db.prepare('SELECT COUNT(*) AS n FROM models').get() as { n: number };
+  const pendingTasks = db.prepare("SELECT COUNT(*) AS n FROM tasks WHERE status = 'pending'").get() as { n: number };
+  const runningTasks = db.prepare("SELECT COUNT(*) AS n FROM tasks WHERE status = 'running'").get() as { n: number };
+  const runningRuns = db.prepare("SELECT COUNT(*) AS n FROM runs WHERE status = 'running'").get() as { n: number };
+  const mem = process.memoryUsage();
+  return {
+    timestamp: Date.now(),
+    uptime_seconds: Math.floor(process.uptime()),
+    projects: projects.n,
+    tasks_total: tasks.n,
+    tasks_pending: pendingTasks.n,
+    tasks_running: runningTasks.n,
+    runs_total: runs.n,
+    runs_running: runningRuns.n,
+    events: events.n,
+    models: models.n,
+    memory: {
+      rss_bytes: mem.rss,
+      heap_used_bytes: mem.heapUsed,
+      heap_total_bytes: mem.heapTotal,
+      external_bytes: mem.external,
+    },
+    cpu: process.cpuUsage(),
+  };
+});
+
+const clients = new Map<string, import('ws').WebSocket>();
 
 function broadcast(message: unknown) {
   const data = JSON.stringify(message);
-  for (const ws of clients) {
+  for (const ws of clients.values()) {
     try {
       if (ws.readyState === 1) ws.send(data);
     } catch { /* socket dropped mid-send */ }
   }
 }
 
-app.get('/ws', { websocket: true }, (ws) => {
-  clients.add(ws);
+app.get('/ws', { websocket: true }, (ws, req) => {
+  const clientId = `${req.socket.remoteAddress}:${req.socket.remotePort}:${Date.now()}`;
+  clients.set(clientId, ws);
+  log.info('[ws] client connected: %s (%d total)', clientId, clients.size);
   ws.send(JSON.stringify({ type: 'snapshot', snapshot: snapshot(MODEL) }));
-  ws.on('close', () => clients.delete(ws));
+
+  // Heartbeat: ping every 30s, close if no pong within 60s
+  let lastPong = Date.now();
+  const pingTimer = setInterval(() => {
+    if (ws.readyState !== 1) {
+      clearInterval(pingTimer);
+      clients.delete(clientId);
+      return;
+    }
+    if (Date.now() - lastPong > 60_000) {
+      log.warn('[ws] client %s heartbeat timeout, closing', clientId);
+      ws.close(1008, 'heartbeat timeout');
+      clearInterval(pingTimer);
+      clients.delete(clientId);
+      return;
+    }
+    try { ws.ping(); } catch { /* socket may be closing */ }
+  }, 30_000);
+  pingTimer.unref();
+
+  ws.on('pong', () => { lastPong = Date.now(); });
+
+  ws.on('close', (code) => {
+    clearInterval(pingTimer);
+    clients.delete(clientId);
+    log.info('[ws] client disconnected: %s (code=%d, %d remaining)', clientId, code, clients.size);
+  });
+
   ws.on('message', async (data) => {
     let msg: { id?: unknown; method?: unknown; params?: Record<string, unknown> };
     try {
@@ -117,11 +187,29 @@ runRetention();
 const retentionTimer = setInterval(() => runRetention(), 24 * 60 * 60 * 1000);
 retentionTimer.unref();
 
+// Periodic database maintenance (vacuum + analyze)
+const maintenanceTimer = setInterval(() => {
+  try {
+    log.info('[db] running vacuum and analyze');
+    db.exec('VACUUM');
+    db.exec('ANALYZE');
+    log.info('[db] maintenance complete');
+  } catch (error) {
+    log.error('[db] maintenance failed: %s', error instanceof Error ? error.message : String(error));
+  }
+}, 7 * 24 * 60 * 60 * 1000); // weekly
+maintenanceTimer.unref();
+
 // Forward internal events to WebSocket clients
 on('snapshot', (data) => broadcast({ type: 'snapshot', snapshot: { ...data, limits } }));
 on('event', (data) => broadcast({ type: 'event', event: data }));
 on('output', (data) => broadcast({ type: 'output', runId: data.runId, text: data.text }));
 on('context', (data) => broadcast({ type: 'context', ...data }));
+
+// Periodic log of active connections
+setInterval(() => {
+  if (clients.size > 0) log.info('[ws] active connections: %d', clients.size);
+}, 60_000);
 
 async function exit() {
   // Give WebSocket messages time to flush

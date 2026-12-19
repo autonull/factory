@@ -2,7 +2,7 @@ import {
   createDb, recordEvent as coreRecordEvent, listEvents as coreListEvents,
   snapshot as coreSnapshot, newId, DISPATCHES, requireProject, requireTask,
   seedModelQueue, addModelRow, removeModelRow, setModelEnabled, reorderModels,
-  requireModel, clearModelCooldown,
+  reorderTasks, requireModel, clearModelCooldown,
   type EventFields, type Dispatch, type TaskRow,
 } from '../../../packages/core/src/store.js';
 import { limitsOf, type SnapshotLimits } from '../../../packages/core/src/config.js';
@@ -19,6 +19,6 @@ export const recordEvent = (type: string, fields: EventFields = {}) =>
 
 export {
   DISPATCHES, newId, requireProject, requireTask, addModelRow, removeModelRow,
-  setModelEnabled, reorderModels, requireModel, clearModelCooldown,
+  setModelEnabled, reorderModels, reorderTasks, requireModel, clearModelCooldown,
 };
 export type { EventFields, Dispatch, TaskRow };

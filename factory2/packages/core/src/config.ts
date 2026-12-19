@@ -7,7 +7,7 @@ export const FactoryConfigSchema = z.object({
   fallbackModels: z.array(z.string().min(1)).default([]),
   cooldownMs: z.number().int().positive().default(120_000),
   opencodeBin: z.string().min(1).default('opencode'),
-  timeoutMs: z.number().int().positive().default(1_800_000),
+  timeoutMs: z.number().int().positive().default(3_600_000),
   autoContinue: z.boolean().default(true),
   contextThresholdPercent: z.number().positive().max(100).default(30),
   contextWindowTokens: z.number().int().positive().default(1_000_000),
@@ -57,7 +57,8 @@ export const defaultConfig: FactoryConfig = FactoryConfigSchema.parse({
   fallbackModels: (process.env.FACTORY_FALLBACK_MODELS ?? '').split(',').map((m) => m.trim()).filter(Boolean),
   cooldownMs: Number(process.env.FACTORY_COOLDOWN_MS ?? 120_000),
   opencodeBin: process.env.OPENCODE_BIN ?? 'opencode',
-  timeoutMs: Number(process.env.FACTORY_TIMEOUT_MS ?? 1_800_000),
+  // Default 1 hour (3_600_000 ms). Override with FACTORY_TIMEOUT_MS (milliseconds).
+  timeoutMs: Number(process.env.FACTORY_TIMEOUT_MS ?? 3_600_000),
   autoContinue: !['0', 'false', 'off'].includes((process.env.FACTORY_AUTO_CONTINUE ?? '1').toLowerCase()),
   contextThresholdPercent: Number(process.env.FACTORY_CONTEXT_THRESHOLD ?? 30),
   contextWindowTokens: Number(process.env.FACTORY_CONTEXT_WINDOW_TOKENS ?? 1_000_000),

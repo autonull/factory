@@ -1,7 +1,7 @@
 import { config } from './config.js';
 import {
   DISPATCHES, db, recordEvent, listEvents, newId, snapshot, requireProject, requireTask,
-  addModelRow, removeModelRow, setModelEnabled, reorderModels, requireModel, clearModelCooldown,
+  addModelRow, removeModelRow, setModelEnabled, reorderModels, reorderTasks, requireModel, clearModelCooldown,
   type Dispatch, type EventFields, type TaskRow,
 } from './db.js';
 import { emit } from '../../../packages/core/src/events.js';
@@ -172,6 +172,16 @@ export async function handle(method: string, params: Record<string, unknown>): P
       setDispatch(runnerDeps, text(params.id), dispatchParam(params.dispatch));
       return true;
 
+    case 'task.reorder': {
+      const projectId = text(params.projectId);
+      const ids = Array.isArray(params.ids) ? params.ids.map((v: unknown) => String(v ?? '')) : [];
+      if (!ids.length) throw new Error('ids required');
+      reorderTasks(db, projectId, ids);
+      record('task.reordered', { projectId, payload: { ids } });
+      broadcast();
+      return true;
+    }
+
     case 'task.remove':
       return removeTask(runnerDeps, text(params.id));
 
@@ -196,6 +206,33 @@ export async function handle(method: string, params: Record<string, unknown>): P
         level: optString(params.level),
         limit: typeof params.limit === 'number' ? params.limit : undefined,
       });
+
+    case 'project.readFile': {
+      const projectId = text(params.id);
+      const relPath = text(params.path);
+      const project = requireProject(db, projectId);
+      const { readFile } = await import('../../../packages/core/src/bytes.js');
+      const { resolve } = await import('node:path');
+      const fullPath = resolve(project.repo_path, relPath);
+      // Security: ensure path is within repo
+      if (!fullPath.startsWith(project.repo_path)) throw new Error('path escapes repo');
+      const content = readFile(fullPath, 500_000);
+      if (content === null) throw new Error('file not found or too large');
+      return { content };
+    }
+
+    case 'project.writeFile': {
+      const projectId = text(params.id);
+      const relPath = text(params.path);
+      const content = String(params.content ?? '');
+      const project = requireProject(db, projectId);
+      const { writeFile } = await import('../../../packages/core/src/bytes.js');
+      const { resolve } = await import('node:path');
+      const fullPath = resolve(project.repo_path, relPath);
+      if (!fullPath.startsWith(project.repo_path)) throw new Error('path escapes repo');
+      writeFile(fullPath, content);
+      return { ok: true };
+    }
 
     default:
       throw new Error(`unknown method: ${method}`);
