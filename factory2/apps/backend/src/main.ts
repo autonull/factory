@@ -12,7 +12,7 @@ import { networkInterfaces } from 'node:os';
 import { HOST, MODEL, PORT, config } from './config.js';
 import { db, snapshot, limits } from './db.js';
 import { handle } from './handlers.js';
-import { healOnStartup, shutdown } from './runner.js';
+import { healOnStartup, runRetention, shutdown } from './runner.js';
 import { on } from '../../../packages/core/src/events.js';
 import { runPreflight } from '../../../packages/core/src/preflight.js';
 import { resolveDbPath } from '../../../packages/core/src/store.js';
@@ -113,6 +113,9 @@ app.get('/ws', { websocket: true }, (ws) => {
 });
 
 healOnStartup();
+runRetention();
+const retentionTimer = setInterval(() => runRetention(), 24 * 60 * 60 * 1000);
+retentionTimer.unref();
 
 // Forward internal events to WebSocket clients
 on('snapshot', (data) => broadcast({ type: 'snapshot', snapshot: { ...data, limits } }));

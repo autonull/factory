@@ -175,6 +175,21 @@ WS message carries the same source. The dashboard shows an absolute token count
 instead of a percentage when the source is `fallback`, because the fallback
 window is a guess.
 
+## Retention
+
+At startup (after recovery) and once a day, old history is pruned:
+
+- keep the newest run of every task, any `running` run, and runs newer than
+  `FACTORY_RUN_RETENTION_DAYS`;
+- delete only the remaining old runs;
+- delete events older than the same window;
+- emit `system.retention` with `{ runsDeleted, eventsDeleted, kept }`.
+
+`FACTORY_RUN_RETENTION_DAYS=0` disables pruning. `run.list` returns the newest
+`FACTORY_RUN_LIST_LIMIT` runs for a task; the dashboard marks the run count when
+the list is capped. A pruned run's output is gone, so export a transcript first
+if you need to keep it.
+
 ## Startup recovery
 
 On start, every run left `running` is closed as `failed` (output gets
@@ -202,6 +217,8 @@ to its task:
 | `packages/core/src/process.ts` | `/proc` checks for safe orphan recovery |
 | `packages/core/src/preflight.ts` | Light startup preflight event |
 | `packages/core/src/git.ts` | TODO file discovery and git context helpers |
+| `packages/core/src/prompt.ts` | Opt-in delta continuation prompt |
+| `packages/core/src/retention.ts` | Old-run and expired-event pruning |
 | `packages/core/src/presets.ts` | Manual workflow prompt templates |
 | `apps/backend/src/main.ts` | Fastify, WebSocket RPC, startup preflight |
 | `apps/backend/src/handlers.ts` | RPC method handlers |
@@ -253,7 +270,9 @@ with known plan/branch facts),
 `FACTORY_CONTINUE_GAP_MS` (1000), `FACTORY_MAX_ITERATIONS` (0 = unlimited),
 `OPENCODE_BIN` (`opencode`), `DB_PATH` (`data/factory2.db`),
 `FACTORY_TIMEOUT_MS` (1800000), `FACTORY_FIRST_OUTPUT_TIMEOUT_MS` (120000),
-`FACTORY_STALL_TIMEOUT_MS` (300000).
+`FACTORY_STALL_TIMEOUT_MS` (300000), `FACTORY_RUN_RETENTION_DAYS`
+(30; `0` disables pruning), `FACTORY_RUN_LIST_LIMIT` (100 — newest runs
+returned by `run.list`).
 
 `pnpm typecheck` — strict TypeScript check (`tsc --noEmit`).
 

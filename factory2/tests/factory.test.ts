@@ -1001,6 +1001,70 @@ describe('factory2', () => {
     }
   }, 30_000);
 
+  it('prunes old runs, expires events, and caps run.list on startup', async () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const now = Date.now();
+    const retentionPort = port + 1600 + Math.floor(Math.random() * 100);
+    const retentionDb = join(dir, 'retention.db');
+    const seed = createDb(retentionDb);
+    seed.prepare('INSERT INTO projects (id, name, repo_path, created_at) VALUES (?, ?, ?, ?)')
+      .run('p-ret', 'ret', repo, now);
+    const task = seed.prepare(`INSERT INTO tasks
+      (id, project_id, kind, prompt, dispatch, status, source_prompt, iteration, created_at, updated_at)
+      VALUES (?, 'p-ret', 'prompt', 'x', 'continue', 'done', 'x', 1, ?, ?)`);
+    for (const id of ['t-old', 't-fresh', 't-limit']) task.run(id, now, now);
+    const run = seed.prepare(`INSERT INTO runs
+      (id, task_id, project_id, status, output, started_at, ended_at)
+      VALUES (?, ?, 'p-ret', 'done', ?, ?, ?)`);
+    run.run('r-old', 't-old', 'old output', now - 40 * DAY, now - 40 * DAY);
+    run.run('r-latest', 't-old', 'latest output', now - 35 * DAY, now - 35 * DAY);
+    run.run('r-fresh', 't-fresh', 'fresh output', now - 1 * DAY, now - 1 * DAY);
+    run.run('r-new1', 't-limit', 'newer output', now - 2 * DAY, now - 2 * DAY);
+    run.run('r-new2', 't-limit', 'newest output', now - 1 * DAY, now - 1 * DAY);
+    const event = seed.prepare('INSERT INTO events (type, level, payload, ts) VALUES (?, ?, ?, ?)');
+    event.run('old.event', 'info', null, now - 40 * DAY);
+    event.run('fresh.event', 'info', null, now - 1 * DAY);
+    seed.close();
+
+    const retention = spawn(process.execPath, ['--import', 'tsx', 'apps/backend/src/main.ts'], {
+      cwd: root,
+      env: {
+        ...process.env,
+        PORT: String(retentionPort),
+        DB_PATH: retentionDb,
+        OPENCODE_BIN: join(dir, 'fake-opencode.mjs'),
+        FAKE_DIR: dir,
+        FAKE_LOG: join(dir, 'retention.log'),
+        FACTORY_MODEL: 'fake/model',
+        FACTORY_FALLBACK_MODELS: '',
+        FACTORY_RUN_RETENTION_DAYS: '30',
+        FACTORY_RUN_LIST_LIMIT: '1',
+      },
+      stdio: 'ignore',
+    });
+    let retentionClient: Client | undefined;
+    try {
+      retentionClient = await connect(retentionPort);
+      const events = await retentionClient.call<EventRow[]>('event.list', { limit: 500 });
+      const retentionEvent = events.find((e) => e.type === 'system.retention')!;
+      expect(retentionEvent).toBeTruthy();
+      expect(retentionEvent.payload).toMatchObject({ runsDeleted: 1, eventsDeleted: 1, kept: 4 });
+      expect(events.some((e) => e.type === 'old.event')).toBe(false);
+      expect(events.some((e) => e.type === 'fresh.event')).toBe(true);
+      const oldRuns = await retentionClient.call<Run[]>('run.list', { taskId: 't-old' });
+      expect(oldRuns.map((r) => r.id)).toEqual(['r-latest']);
+      const limited = await retentionClient.call<Run[]>('run.list', { taskId: 't-limit' });
+      expect(limited.map((r) => r.id)).toEqual(['r-new2']);
+      const fresh = await retentionClient.call<Run[]>('run.list', { taskId: 't-fresh' });
+      expect(fresh.map((r) => r.id)).toEqual(['r-fresh']);
+      await expect(retentionClient.call('run.get', { id: 'r-old' })).rejects.toThrow('run not found');
+    } finally {
+      retentionClient?.close();
+      retention.kill('SIGKILL');
+      await new Promise((resolve) => retention.once('exit', resolve));
+    }
+  }, 30_000);
+
   it('refuses a second backend on the same database', async () => {
     const second = spawn(process.execPath, ['--import', 'tsx', 'apps/backend/src/main.ts'], {
       cwd: root,

@@ -1466,7 +1466,10 @@ function createQueuePane() {
             statusBadge(task.status),
           ),
           h('span', { class: 'row' },
-            h('span', { class: 'muted small' }, icon('📊'), ` ${taskRuns.length} run${taskRuns.length === 1 ? '' : 's'}`),
+            h('span', { class: 'muted small' }, icon('📊'), ` ${taskRuns.length} run${taskRuns.length === 1 ? '' : 's'}`,
+              snap.limits?.runListLimit && taskRuns.length >= snap.limits.runListLimit
+                ? ` (newest ${snap.limits.runListLimit})`
+                : ''),
             queuePos ? h('span', { class: 'small muted' }, icon('⏳'), ` #${queuePos} in queue`) : null,
             activeRun ? h('span', { class: 'small muted' }, icon('⏱'), ' ',
               h('span', { 'data-started': activeRun.started_at }, `${fmtDuration(Date.now() - activeRun.started_at)} elapsed`)) : null,

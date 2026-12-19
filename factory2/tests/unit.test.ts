@@ -2,6 +2,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import { createLineSplitter } from '../packages/core/src/adapter.js';
 import { capOutput, headBytes, readHead, tailBytes } from '../packages/core/src/bytes.js';
@@ -16,6 +17,7 @@ import {
 } from '../packages/core/src/plan.js';
 import { autoResumeAfterTimeout, shouldReenqueue } from '../packages/core/src/runner.js';
 import { buildContinuePrompt, summarizeDirty } from '../packages/core/src/prompt.js';
+import { pruneHistory, selectRunsToPrune } from '../packages/core/src/retention.js';
 
 describe('runner timeout recovery', () => {
   const plan = { kind: 'plan' as const, dispatch: 'continue' as const };
@@ -64,6 +66,42 @@ describe('delta continuation prompt', () => {
     expect(summarizeDirty('')).toBe('clean');
     expect(summarizeDirty(null)).toBeNull();
     expect(summarizeDirty(' M one.ts\n')).toBe('1 changed file');
+  });
+});
+
+describe('run retention', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const now = 1_000 * DAY;
+  const runs = [
+    { id: 'old', task_id: 't1', status: 'done', started_at: now - 40 * DAY },
+    { id: 'latest', task_id: 't1', status: 'done', started_at: now - 35 * DAY },
+    { id: 'fresh', task_id: 't2', status: 'done', started_at: now - 1 * DAY },
+    { id: 'running', task_id: 't3', status: 'running', started_at: now - 50 * DAY },
+    { id: 'only', task_id: 't4', status: 'failed', started_at: now - 50 * DAY },
+  ];
+
+  it('prunes only old runs that are not newest for their task or running', () => {
+    expect(selectRunsToPrune(runs, now, { runRetentionDays: 30 }).map((r) => r.id)).toEqual(['old']);
+    expect(selectRunsToPrune(runs, now, { runRetentionDays: 60 }).map((r) => r.id)).toEqual([]);
+    expect(selectRunsToPrune(runs, now, { runRetentionDays: 0 })).toEqual([]);
+  });
+
+  it('deletes selected runs and expired events only', () => {
+    const db = new Database(':memory:');
+    db.exec('CREATE TABLE runs (id TEXT PRIMARY KEY, task_id TEXT, status TEXT, started_at INTEGER)');
+    db.exec('CREATE TABLE events (id INTEGER PRIMARY KEY, type TEXT, ts INTEGER)');
+    const insertRun = db.prepare('INSERT INTO runs VALUES (?, ?, ?, ?)');
+    for (const run of runs) insertRun.run(run.id, run.task_id, run.status, run.started_at);
+    db.prepare('INSERT INTO events VALUES (1, ?, ?)').run('old.event', now - 40 * DAY);
+    db.prepare('INSERT INTO events VALUES (2, ?, ?)').run('fresh.event', now - 1 * DAY);
+    const result = pruneHistory(db, { runRetentionDays: 30 }, now);
+    expect(result).toEqual({ runsDeleted: 1, eventsDeleted: 1, kept: 4 });
+    const ids = (db.prepare('SELECT id FROM runs ORDER BY id').all() as Array<{ id: string }>).map((r) => r.id);
+    expect(ids).not.toContain('old');
+    expect(ids).toHaveLength(4);
+    const events = (db.prepare('SELECT type FROM events').all() as Array<{ type: string }>).map((e) => e.type);
+    expect(events).toEqual(['fresh.event']);
+    expect(pruneHistory(db, { runRetentionDays: 0 }, now)).toEqual({ runsDeleted: 0, eventsDeleted: 0, kept: 0 });
   });
 });
 

@@ -22,6 +22,7 @@ import {
 } from './plan.js';
 import { isContextOverflowError, resolveContextWindow, type ContextWindowSource } from './models.js';
 import { buildContinuePrompt, summarizeDirty } from './prompt.js';
+import { pruneHistory } from './retention.js';
 import { capOutput } from './bytes.js';
 import {
   killProcessGroupByPid, pidAlive, processGroupAlive, processLooksLikeAgent,
@@ -705,6 +706,16 @@ export function createRunner(deps: RunnerDependencies) {
       });
   }
 
+  function runRetention(now = Date.now()): { runsDeleted: number; eventsDeleted: number; kept: number } {
+    const result = pruneHistory(
+      deps.db,
+      { runRetentionDays: deps.config.runRetentionDays },
+      now,
+    );
+    logEvent('system.retention', { payload: result });
+    return result;
+  }
+
   function healOnStartup() {
     const markers = new Set(['opencode', basename(deps.config.opencodeBin)]);
     const alive = (pid: number) => pidAlive(pid) || processGroupAlive(pid);
@@ -791,6 +802,7 @@ export function createRunner(deps: RunnerDependencies) {
   return {
     enqueue,
     healOnStartup,
+    runRetention,
     shutdown,
     stopActive,
     stopActiveForProject,
@@ -879,7 +891,8 @@ export function getPromptPreview(deps: RunnerDependencies, taskId: string): stri
 export function listRunsForTask(deps: RunnerDependencies, taskId: string): RunRow[] {
   return deps.db.prepare(`SELECT id, task_id, project_id, status, session_id, pid, error, model,
       context_tokens, context_window, started_at, ended_at
-    FROM runs WHERE task_id = ? ORDER BY started_at DESC`).all(taskId) as unknown as RunRow[];
+    FROM runs WHERE task_id = ? ORDER BY started_at DESC LIMIT ?`)
+    .all(taskId, deps.config.runListLimit) as unknown as RunRow[];
 }
 
 function getRunOutput(db: Database, runId: string, maxOutput: number): string {
