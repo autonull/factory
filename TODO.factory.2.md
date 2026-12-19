@@ -120,12 +120,15 @@ Current state reference:
 
 ---
 
-## 4. Human decisions needed before implementing
+## 4. Human decisions (defaults shipped — confirm or override)
 
-- **P3 delta prompt:** keep opt-in (`FACTORY_CONTINUE_MODE=delta`) or make it default after a trial? Recommendation: ship opt-in, revisit after a real plan run.
-- **P4 retention defaults:** 30 days and keep newest per task? Recommendation: yes; `0` disables.
-- **P5 preflight:** should it list OpenCode models/auth (slow, requires network)? Recommendation: no; keep only local checks.
-- **P6 gate:** start with 1000 messages/run or measure a few real runs first? Recommendation: measure first.
+All packages shipped with the recommended option. Overrides are config-only
+unless noted; no code change is needed to change a default.
+
+- **P3 delta prompt:** shipped opt-in (`FACTORY_CONTINUE_MODE=delta`); default stays `plain`. Promote to default only after a real long plan run loses the thread with `continue`.
+- **P4 retention defaults:** shipped 30 days and newest-run-per-task retention; `FACTORY_RUN_RETENTION_DAYS=0` disables. Default kept; override if a longer history is needed.
+- **P5 preflight:** shipped local checks only; no OpenCode model/auth network probes. Add those only if a support case needs them.
+- **P6 gate:** measured real runs first (see §7.1); no coalescer. Re-measure before building one.
 
 ---
 
@@ -138,14 +141,18 @@ Review/verification gates, review and maintenance prompt templates, commit assoc
 ## 6. Fresh-session protocol
 
 1. Read `factory2/README.md`, `factory-archive/README.md` (Adoption Attempt Log), `TODO.factory.1.md` (closed), and this file.
-2. Run the baseline check; confirm 45/45 (update this line as packages land).
-3. Pick the first unchecked package, implement one commit per logical change, run its acceptance, commit.
-4. Tick the boxes, bump `<!-- factory:progress: N% -->` (count P1–P6 sub-boxes on a 0–100 scale), and commit the plan.
+2. Run the baseline check; confirm 60/60 tests (35 integration + 25 unit), typecheck clean, and `node bin/verify.js` 0 errors.
+3. All packages P1–P6 are checked; take only a §7.2 trigger, or stop if none fired.
+4. For any new work, follow the same loop: one logical commit per change, run its acceptance, tick the box, bump `<!-- factory:progress: N% -->` (count P1–P6 sub-boxes on a 0–100 scale), and commit the plan.
 ---
 
-## 4. Completion log (2026-12-19)
+## 7. Completion log (2026-12-19)
 
 All packages committed individually; this plan updated in a final docs commit.
+
+**Fresh-session verification (2026-12-19, after `6b8800a`):**
+`npm run typecheck` clean; `npx vitest run` 60/60 passed (24.1 s);
+`node bin/verify.js` 0 errors, 6 orphan warnings. No unchecked packages.
 
 | Package | Commit | What shipped |
 |---------|--------|--------------|
@@ -156,7 +163,7 @@ All packages committed individually; this plan updated in a final docs commit.
 | P5 | `11c32d6` | Advisory `repos`, `datadir`, `sqlite`, `disk-projection` preflight checks; tests + README |
 | P6 | `68352d5` | Per-run `outputMessages`/`outputBytes` on `run.done`/`run.failed`; measurement test; gate evaluated, no coalescer; README note |
 
-### P6 gate measurements
+### 7.1 P6 gate measurements
 
 Measured with the runner's own counters over live WS `output` messages in real
 `opencode` runs (model `apivolta/deepseek-v4.1-flash-1017`):
@@ -171,14 +178,15 @@ second — far below the gate (>1,000 messages per run, or >1 MB/s sustained for
 5 s). The dashboard already coalesces rendering per frame, so no
 `OutputCoalescer` was built.
 
-### Remaining work
+### 7.2 Remaining work (trigger-based; no planned code work)
 
-None planned here. Optional follow-ups if evidence appears:
+None of these are scheduled. Act only when the trigger fires; otherwise this
+plan is closed and a new `TODO.factory.3.md` should be drafted only for new
+scope.
 
-- Re-check the P6 gate if a future adapter emits token-level lines or a real run
-  shows lag; add `OutputCoalescer` then, with the P6.3 tests.
-- P4 event expiry uses the same days as `runRetentionDays`; split into a
-  separate `eventRetentionDays` config only if audit history needs a longer
-  window.
-- P2.3 fallback labeling depends on the live `context` source; past runs keep
-  their stored `context_window` without a source label.
+| Trigger | Action |
+|---------|--------|
+| WS lag, token-level adapter output, or a run with >1,000 `outputMessages` / >1 MB/s for 5 s | Re-run the P6 gate; if met, build `OutputCoalescer` (100 ms window, head+tail cap, flush on end/stop) with P6.3 tests |
+| Audit history must outlive run output | Add `eventRetentionDays` to config/retention (default = `runRetentionDays`) |
+| Past-run context needs a source label | Persist `context_window_source` on the run row (currently only live `run.done`/`plan.continue`/`context` carry it) |
+| A real long plan loop loses the thread with `continue` | Evaluate promoting `FACTORY_CONTINUE_MODE=delta` to the default |
