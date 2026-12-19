@@ -1225,6 +1225,23 @@ describe('factory2', () => {
     expect(alive).toBe(false);
   }, 20_000);
 
+  it('serves JSON and Prometheus text metrics (WP5.6)', async () => {
+    const base = `http://127.0.0.1:${port}/metrics`;
+    const json = await (await fetch(base)).json() as Record<string, unknown>;
+    expect(typeof json.tasks_total).toBe('number');
+    expect(typeof json.tasks_queued).toBe('number');
+
+    const prom = await fetch(`${base}?format=prometheus`);
+    expect(prom.headers.get('content-type')).toContain('text/plain');
+    const text = await prom.text();
+    expect(text).toContain('# TYPE factory2_tasks_queued gauge');
+    expect(text).toMatch(/factory2_tasks_queued \d+/);
+    expect(text).toContain('factory2_memory_rss_bytes');
+
+    const negotiated = await fetch(base, { headers: { accept: 'text/plain' } });
+    expect(await negotiated.text()).toContain('factory2_projects');
+  });
+
   it('yields a long run so queued tasks finish first, then resumes it (WP5.2)', async () => {
     const fairPort = port + 1700 + Math.floor(Math.random() * 100);
     const fairDb = join(dir, 'fairness.db');

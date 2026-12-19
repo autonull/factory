@@ -1,6 +1,6 @@
 # Factory2 — Issues & Improvements (Revised)
 
-<!-- factory:progress: 60% -->
+<!-- factory:progress: 70% -->
 
 **Date:** 2026-12-19
 **Context:** UI experimentation with SpaceGraphJS and toy-project
@@ -86,8 +86,8 @@
 | 5.2 | Integration test: queue fairness | 1 long + 5 short tasks → short tasks complete before long monopolizes | M | ✅ |
 | 5.3 | Integration test: model fallback chain | Primary fails → cooldown → fallback used → task completes | M | ✅ |
 | 5.4 | Integration test: "Wrap Up" flow E2E | Click button → agent finishes → commits → task done | M | |
-| 5.5 | WebSocket heartbeat: increase timeout for background tabs | 60s ping → 120s; 30s interval → 60s | S | |
-| 5.6 | Metrics: add Prometheus text format endpoint | `/metrics` returns both JSON and Prometheus text | S | |
+| 5.5 | WebSocket heartbeat: increase timeout for background tabs | 60s ping → 120s; 30s interval → 60s | S | ✅ |
+| 5.6 | Metrics: add Prometheus text format endpoint | `/metrics` returns both JSON and Prometheus text | S | ✅ |
 
 **Dependencies:** WP1, WP2.
 
@@ -100,7 +100,7 @@
 |------|-------------|------------|--------|
 | 6.1 | Task presets UI in enqueue pane | Dropdown to select `PROMPT_PRESETS` when adding task | S |
 | 6.2 | Run history search/filter | Search by task ID, model, date range, status | S |
-| 6.3 | Prometheus text format metrics | `/metrics` returns Prometheus format + JSON | S |
+| 6.3 | Prometheus text format metrics | `/metrics` returns Prometheus format + JSON | S | ✅ (5.6) |
 | 6.4 | Dark/light theme toggle | Toggle in sidebar; persists in localStorage | S |
 | 6.5 | Keyboard shortcuts: document all in help modal | `?` modal shows all shortcuts including `Ctrl+Enter` | S |
 
