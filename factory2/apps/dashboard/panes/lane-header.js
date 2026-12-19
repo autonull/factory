@@ -1,4 +1,4 @@
-import { h, state, icon, currentProject, call, fail, modelSelect, modelHintNode, planContextOf, planContextNode, toggleSidebar, shortText, statusBadge } from '../shared/state.js';
+import { h, state, icon, currentProject, call, fail, modelSelect, modelHintNode, planContextOf, planContextNode, toggleSidebar, shortText, statusBadge, wrapUp } from '../shared/state.js';
 
 export function createLaneHeaderPane() {
   const header = h('div', { class: 'lane-header-pane' });
@@ -29,6 +29,11 @@ export function createLaneHeaderPane() {
           ),
           h('span', { class: 'small muted model-hint' }, ...modelHintNode(project)),
           h('span', { class: 'lane-counts' }, icon('⏳'), ` ${queued.length} queued · `, icon('❌'), ` ${failed} failed`),
+          h('button', {
+            class: 'wrap-up-btn',
+            title: 'Wrap Up (W) — queue a prompt to finish the current plan and commit',
+            on: { click: () => wrapUp() },
+          }, icon('✅'), ' Wrap Up'),
           h('button', {
             class: 'side-toggle',
             title: 'Toggle sidebar (B) — reloads the fixed default layout',

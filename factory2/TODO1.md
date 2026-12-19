@@ -41,7 +41,7 @@
 
 | Task | Description | Acceptance | Effort | Status |
 |------|-------------|------------|--------|--------|
-| 3.1 | "Wrap Up" button in lane header | Click → sends `task.addPrompt` with wrap-up prompt + `dispatch: "continue"`; task marked done on commit | S | |
+| 3.1 | "Wrap Up" button in lane header | Click → sends `task.addPrompt` with wrap-up prompt + `dispatch: "continue"`; task marked done on commit | S | ✅ |
 | 3.2 | Add `queued` state to task lifecycle | `pending` (created) → `queued` (dequeued, waiting) → `running` → `done/failed` | S | ✅ |
 | 3.3 | Dashboard queue pane: list `queued` tasks with position | Queue pane shows all queued tasks; badge "waiting for turn" / "waiting for model" | S | ✅ |
 | 3.4 | Lane header: show context %, last tool, current file | Lane header displays live context %, last tool name, active file path | M | |
@@ -136,10 +136,10 @@ WP4 ──► WP6 (Nice-to-Have)
 2. ✅ Pipeline runner: process queued while running (1.2)
 3. ✅ Priority dequeue (1.3) — existing `reorderTasks`
 
-### Session 2: Model Fix + Wrap Up
+### Session 2: Model Fix + Wrap Up ✅ DONE
 1. ✅ Startup model validation (2.1)
 2. Dashboard model selector from opencode API (2.2)
-3. Wrap Up button (3.1)
+3. ✅ Wrap Up button (3.1)
 
 ### Session 3: Dashboard Queue UX
 1. ✅ Queue pane shows queued tasks (3.3)
