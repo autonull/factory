@@ -1,5 +1,5 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -71,6 +71,7 @@ interface EventRow {
 
 const FAKE = `#!/usr/bin/env node
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 
 const args = process.argv.slice(2);
 
@@ -104,6 +105,17 @@ if (prompt.includes('failprimary') && modelArg.includes('primary')) {
 if (prompt.includes('failalways')) {
   console.log(JSON.stringify({ type: 'error', sessionID, error: { message: 'simulated failure' } }));
   process.exit(1);
+}
+
+if (prompt.includes('Wrap it up')) {
+  writeFileSync('wrapped.txt', 'done\\n');
+  try {
+    execFileSync('git', ['add', '-A'], { stdio: 'ignore' });
+    execFileSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@test', 'commit', '-m', 'wrap up'], { stdio: 'ignore' });
+  } catch { /* nothing to commit */ }
+  console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: 'wrapped; Plan progress: 100%' } }));
+  console.log(JSON.stringify({ type: 'step_finish', sessionID, part: { type: 'step-finish', reason: 'stop' } }));
+  process.exit(0);
 }
 if (prompt.includes('failonce')) {
   const marker = process.env.FAKE_DIR + '/failed-once-' + modelArg.replace(/[^a-z0-9]/gi, '_');
@@ -1201,6 +1213,55 @@ describe('factory2', () => {
     expect(stderr).toContain('another instance');
   }, 20_000);
 
+  it('runs a wrap-up prompt in the lane session and commits (WP5.4)', async () => {
+    const wrapRepo = join(dir, 'wrap-repo');
+    mkdirSync(wrapRepo);
+    writeFileSync(join(wrapRepo, 'TODO-wrap.md'), '# Wrap\n- [ ] finish\n');
+    execFileSync('git', ['init', '-b', 'main'], { cwd: wrapRepo, stdio: 'ignore' });
+    execFileSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@test', 'commit', '--allow-empty', '-m', 'init'], {
+      cwd: wrapRepo, stdio: 'ignore',
+    });
+    const project = await client.call<Project>('project.add', { repoPath: wrapRepo });
+    const seed = await client.call<Task>('task.addPrompt', { projectId: project.id, prompt: 'seed wrap session' });
+    await client.waitFor((s) => s.tasks.find((t) => t.id === seed.id)?.status === 'done', 20_000);
+    const seeded = await client.call<Snapshot>('snapshot.get');
+    const session = seeded.projects.find((row) => row.id === project.id)!.session_id;
+    expect(session).toBeTruthy();
+
+    const wrap = await client.call<Task>('task.addPrompt', {
+      projectId: project.id,
+      prompt: 'Wrap it up — finish the TODO-wrap.md plan. Complete any remaining items, verify the changes, and commit.',
+      planPath: 'TODO-wrap.md',
+      dispatch: 'continue',
+    });
+    await client.waitFor((s) => s.tasks.find((t) => t.id === wrap.id)?.status === 'done', 20_000);
+    const runs = await client.call<Run[]>('run.list', { taskId: wrap.id });
+    expect(runs).toHaveLength(1);
+    expect(runs[0]!.session_id).toBe(session);
+    const run = await client.call<Run & { output: string }>('run.get', { id: runs[0]!.id });
+    expect(run.output).toContain('wrapped');
+    expect(existsSync(join(wrapRepo, 'wrapped.txt'))).toBe(true);
+    const subject = execFileSync('git', ['log', '-1', '--pretty=%s'], { cwd: wrapRepo, encoding: 'utf8' }).trim();
+    expect(subject).toBe('wrap up');
+  }, 30_000);
+
+  it('serves JSON and Prometheus text metrics (WP5.6)', async () => {
+    const base = `http://127.0.0.1:${port}/metrics`;
+    const json = await (await fetch(base)).json() as Record<string, unknown>;
+    expect(typeof json.tasks_total).toBe('number');
+    expect(typeof json.tasks_queued).toBe('number');
+
+    const prom = await fetch(`${base}?format=prometheus`);
+    expect(prom.headers.get('content-type')).toContain('text/plain');
+    const text = await prom.text();
+    expect(text).toContain('# TYPE factory2_tasks_queued gauge');
+    expect(text).toMatch(/factory2_tasks_queued \d+/);
+    expect(text).toContain('factory2_memory_rss_bytes');
+
+    const negotiated = await fetch(base, { headers: { accept: 'text/plain' } });
+    expect(await negotiated.text()).toContain('factory2_projects');
+  });
+
   it('kills the child process on shutdown', async () => {
     const task = await client.call<Task>('task.add', { projectId, path: 'TODO-sleep.md' });
     const snapshot = await client.waitFor((s) => {
@@ -1224,23 +1285,6 @@ describe('factory2', () => {
     }
     expect(alive).toBe(false);
   }, 20_000);
-
-  it('serves JSON and Prometheus text metrics (WP5.6)', async () => {
-    const base = `http://127.0.0.1:${port}/metrics`;
-    const json = await (await fetch(base)).json() as Record<string, unknown>;
-    expect(typeof json.tasks_total).toBe('number');
-    expect(typeof json.tasks_queued).toBe('number');
-
-    const prom = await fetch(`${base}?format=prometheus`);
-    expect(prom.headers.get('content-type')).toContain('text/plain');
-    const text = await prom.text();
-    expect(text).toContain('# TYPE factory2_tasks_queued gauge');
-    expect(text).toMatch(/factory2_tasks_queued \d+/);
-    expect(text).toContain('factory2_memory_rss_bytes');
-
-    const negotiated = await fetch(base, { headers: { accept: 'text/plain' } });
-    expect(await negotiated.text()).toContain('factory2_projects');
-  });
 
   it('yields a long run so queued tasks finish first, then resumes it (WP5.2)', async () => {
     const fairPort = port + 1700 + Math.floor(Math.random() * 100);
