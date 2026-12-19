@@ -51,6 +51,13 @@ function emitEvent(db: Database, config: FactoryConfig, type: string, fields: Ev
   emit('event', entry);
 }
 
+export type RecoveryOutcome = 'dead' | 'killed' | 'not-agent' | 'survived' | 'no-pid';
+
+/** Re-enqueue the interrupted task only when no old agent can still be working. */
+export function shouldReenqueue(outcome: RecoveryOutcome): boolean {
+  return outcome !== 'not-agent' && outcome !== 'survived';
+}
+
 export function getPromptForTask(task: TaskRow): string {
   if (task.kind === 'prompt') return task.prompt ?? '';
   return [
@@ -679,7 +686,7 @@ export function createRunner(deps: RunnerDependencies) {
     const sleepSync = (ms: number) => {
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
     };
-    const killOrphan = (pid: number): 'dead' | 'killed' | 'not-agent' | 'survived' => {
+    const killOrphan = (pid: number): RecoveryOutcome => {
       if (!alive(pid)) return 'dead';
       if (!processLooksLikeAgent(pid, markers)) return 'not-agent';
       killProcessGroupByPid(pid, 'SIGTERM');
@@ -692,10 +699,19 @@ export function createRunner(deps: RunnerDependencies) {
       }
       return alive(pid) ? 'survived' : 'killed';
     };
+    const heldTasks = new Map<string, string>();
     const stale = deps.db.prepare("SELECT id, pid, project_id, task_id FROM runs WHERE status = 'running'").all() as unknown as
       Array<{ id: string; pid: number | null; project_id: string; task_id: string }>;
     for (const run of stale) {
       const outcome = run.pid ? killOrphan(run.pid) : 'no-pid';
+      if (!shouldReenqueue(outcome)) {
+        heldTasks.set(
+          run.task_id,
+          outcome === 'not-agent'
+            ? 'recovered after restart: recorded pid is not the agent'
+            : 'recovered after restart: previous agent still running',
+        );
+      }
       if (outcome !== 'killed') {
         logEvent('run.recoverySkipped', {
           projectId: run.project_id,
@@ -718,6 +734,10 @@ export function createRunner(deps: RunnerDependencies) {
         .run('\n[run.failed] interrupted by restart\n', Date.now(), run.id);
     }
     deps.db.prepare("UPDATE tasks SET status = 'pending', updated_at = ? WHERE status = 'running'").run(Date.now());
+    for (const [taskId, error] of heldTasks) {
+      deps.db.prepare("UPDATE tasks SET status = 'failed', error = ?, updated_at = ? WHERE id = ?")
+        .run(error, Date.now(), taskId);
+    }
     // Re-enqueue pending tasks
     const pending = deps.db.prepare(`
       SELECT t.*, p.repo_path FROM tasks t JOIN projects p ON p.id = t.project_id

@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import Database from 'better-sqlite3';
 import WebSocket from 'ws';
+import { createDb } from '../packages/core/src/store.js';
 
 const root = resolve(import.meta.dirname, '..');
 const port = 18000 + Math.floor(Math.random() * 1000);
@@ -244,10 +245,10 @@ class Client {
   }
 }
 
-async function connect(): Promise<Client> {
+async function connect(targetPort = port): Promise<Client> {
   for (let attempt = 0; attempt < 100; attempt += 1) {
     try {
-      const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+      const ws = new WebSocket(`ws://127.0.0.1:${targetPort}/ws`);
       await new Promise<void>((resolve, reject) => {
         ws.once('open', () => resolve());
         ws.once('error', reject);
@@ -845,6 +846,69 @@ describe('factory2', () => {
     }
     expect(alive).toBe(false);
   }, 20_000);
+
+  it('does not re-enqueue a task whose old agent may still be alive', async () => {
+    const secondPort = port + 1200 + Math.floor(Math.random() * 100);
+    const secondDb = join(dir, 'recovery.db');
+    const seed = createDb(secondDb);
+    const now = Date.now();
+    seed.prepare('INSERT INTO projects (id, name, repo_path, created_at) VALUES (?, ?, ?, ?)')
+      .run('p-recover', 'recover', repo, now);
+    const insertTask = seed.prepare(`INSERT INTO tasks
+      (id, project_id, kind, path, prompt, dispatch, status, plan_path, source_prompt, iteration, created_at, updated_at)
+      VALUES (?, 'p-recover', ?, ?, ?, 'continue', 'running', ?, ?, 1, ?, ?)`);
+    insertTask.run('t-held', 'plan', 'TODO.md', null, 'TODO.md', null, now, now);
+    insertTask.run('t-normal', 'prompt', null, 'hello after restart', null, 'hello after restart', now, now);
+    const insertRun = seed.prepare(`INSERT INTO runs
+      (id, task_id, project_id, status, pid, started_at) VALUES (?, ?, 'p-recover', 'running', ?, ?)`);
+    const sleepChild = spawn('sleep', ['60'], { stdio: 'ignore' });
+    insertRun.run('r-held', 't-held', sleepChild.pid ?? 0, now);
+    insertRun.run('r-normal', 't-normal', 999_999, now - 1000);
+    seed.close();
+
+    const second = spawn(process.execPath, ['--import', 'tsx', 'apps/backend/src/main.ts'], {
+      cwd: root,
+      env: {
+        ...process.env,
+        PORT: String(secondPort),
+        DB_PATH: secondDb,
+        OPENCODE_BIN: join(dir, 'fake-opencode.mjs'),
+        FAKE_DIR: dir,
+        FAKE_LOG: join(dir, 'recovery.log'),
+        FACTORY_MODEL: 'fake/model',
+        FACTORY_FALLBACK_MODELS: '',
+        FACTORY_CONTINUE_GAP_MS: '20',
+        FACTORY_AUTO_CONTINUE: '0',
+      },
+      stdio: 'ignore',
+    });
+    let secondClient: Client | undefined;
+    try {
+      secondClient = await connect(secondPort);
+      const snapshot = await secondClient.waitFor((s) => {
+        const held = s.tasks.find((t) => t.id === 't-held');
+        const normal = s.tasks.find((t) => t.id === 't-normal');
+        return held?.status === 'failed' && normal?.status === 'done';
+      }, 20_000);
+      const held = snapshot.tasks.find((t) => t.id === 't-held')!;
+      expect(held.error).toContain('recovered after restart');
+      expect(held.error).toContain('not the agent');
+      const heldRuns = await secondClient.call<Run[]>('run.list', { taskId: 't-held' });
+      expect(heldRuns.map((r) => r.id)).toEqual(['r-held']);
+      expect(heldRuns[0]!.status).toBe('failed');
+      const normalRuns = await secondClient.call<Run[]>('run.list', { taskId: 't-normal' });
+      expect(normalRuns).toHaveLength(2);
+      expect(normalRuns.some((r) => r.status === 'done')).toBe(true);
+      const events = await secondClient.call<EventRow[]>('event.list', { limit: 200 });
+      expect(events.some((e) => e.type === 'run.recoverySkipped'
+        && JSON.stringify(e.payload).includes('does not look like the agent'))).toBe(true);
+    } finally {
+      secondClient?.close();
+      second.kill('SIGKILL');
+      sleepChild.kill('SIGKILL');
+      await new Promise((resolve) => second.once('exit', resolve));
+    }
+  }, 30_000);
 
   it('refuses a second backend on the same database', async () => {
     const second = spawn(process.execPath, ['--import', 'tsx', 'apps/backend/src/main.ts'], {

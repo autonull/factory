@@ -160,6 +160,20 @@ Top to bottom is the selection queue (`priority` order). Each run picks the firs
 - **Cooldown persistence:** cooldowns are in SQLite, so a restart keeps them
   until they expire. Context-window lookup failure no longer blocks the run.
 
+## Startup recovery
+
+On start, every run left `running` is closed as `failed` (output gets
+`[run.failed] interrupted by restart`). The recorded pid decides what happens
+to its task:
+
+- **Gone, killed, or no pid** — the old agent cannot still be working; the task
+  is re-queued and runs again.
+- **Pid belongs to another process, or the agent survived the kill** — the task
+  is marked `failed` with `recovered after restart: ...` and is **not**
+  re-enqueued. A reused pid is not evidence that the old agent is gone, and a
+  second agent must never run in the same worktree. `run.recoverySkipped`
+  records the reason; retry the task manually after checking the process.
+
 ## Architecture map
 
 | Path | Role |

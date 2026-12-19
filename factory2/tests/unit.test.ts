@@ -14,7 +14,7 @@ import {
   COMPLETE_MARKER, contentLines, deriveWork, derivedPercent, fileDerivation, fileProgress,
   isPlanSignalLine, parsePlanSignals, parseWorkItems, progressMarkerOf,
 } from '../packages/core/src/plan.js';
-import { autoResumeAfterTimeout } from '../packages/core/src/runner.js';
+import { autoResumeAfterTimeout, shouldReenqueue } from '../packages/core/src/runner.js';
 
 describe('runner timeout recovery', () => {
   const plan = { kind: 'plan' as const, dispatch: 'continue' as const };
@@ -29,6 +29,16 @@ describe('runner timeout recovery', () => {
     expect(autoResumeAfterTimeout({ timedOut: true }, { ...plan, kind: 'prompt' }, 1)).toBe(false);
     expect(autoResumeAfterTimeout({ timedOut: false }, plan, 1)).toBe(false);
     expect(autoResumeAfterTimeout(null, plan, 1)).toBe(false);
+  });
+});
+
+describe('startup recovery re-enqueue decision', () => {
+  it('re-enqueues only when no old agent can still be running', () => {
+    expect(shouldReenqueue('dead')).toBe(true);
+    expect(shouldReenqueue('killed')).toBe(true);
+    expect(shouldReenqueue('no-pid')).toBe(true);
+    expect(shouldReenqueue('not-agent')).toBe(false);
+    expect(shouldReenqueue('survived')).toBe(false);
   });
 });
 
