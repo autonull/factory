@@ -175,6 +175,19 @@ WS message carries the same source. The dashboard shows an absolute token count
 instead of a percentage when the source is `fallback`, because the fallback
 window is a guess.
 
+## Preflight
+
+On start, `system.preflight` records diagnostics. Only `git`, `opencode`,
+`disk`, and `models` are critical; the rest are advisory and never pause the
+queue:
+
+- `git`, `opencode` — `--version` succeeds
+- `disk` — at least 100 MB free; `disk-projection` warns below 200 MB
+- `models` — at least one enabled model
+- `repos` — every registered project path is a git repo root (bad paths named)
+- `datadir` — the database directory is writable (probe file created and removed)
+- `sqlite` — `PRAGMA quick_check` returns `ok`
+
 ## Retention
 
 At startup (after recovery) and once a day, old history is pruned:

@@ -18,6 +18,7 @@ import {
 import { autoResumeAfterTimeout, shouldReenqueue } from '../packages/core/src/runner.js';
 import { buildContinuePrompt, summarizeDirty } from '../packages/core/src/prompt.js';
 import { pruneHistory, selectRunsToPrune } from '../packages/core/src/retention.js';
+import { checkRepoRoots, probeWritableDir } from '../packages/core/src/preflight.js';
 
 describe('runner timeout recovery', () => {
   const plan = { kind: 'plan' as const, dispatch: 'continue' as const };
@@ -66,6 +67,34 @@ describe('delta continuation prompt', () => {
     expect(summarizeDirty('')).toBe('clean');
     expect(summarizeDirty(null)).toBeNull();
     expect(summarizeDirty(' M one.ts\n')).toBe('1 changed file');
+  });
+});
+
+describe('preflight diagnostics', () => {
+  it('probes a writable data dir and flags a non-directory', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'factory2-preflight-'));
+    try {
+      expect(probeWritableDir(dir).ok).toBe(true);
+      const file = join(dir, 'not-a-dir');
+      writeFileSync(file, 'x');
+      expect(probeWritableDir(file).ok).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('flags missing repo paths and passes a git root', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'factory2-repos-'));
+    try {
+      execFileSync('git', ['init', '-b', 'main'], { cwd: dir, stdio: 'ignore' });
+      expect(checkRepoRoots([]).ok).toBe(true);
+      expect(checkRepoRoots([dir]).ok).toBe(true);
+      const result = checkRepoRoots([dir, join(dir, 'missing')]);
+      expect(result.ok).toBe(false);
+      expect(result.detail).toContain('missing');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

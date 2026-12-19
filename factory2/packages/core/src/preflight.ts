@@ -1,8 +1,10 @@
 import { spawnSync } from 'node:child_process';
-import { statfsSync } from 'node:fs';
+import { mkdirSync, statfsSync, unlinkSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import type { Database } from 'better-sqlite3';
 import type { FactoryConfig } from './config.js';
-import { listModels, recordEvent } from './store.js';
+import { listModels, recordEvent, resolveDbPath } from './store.js';
+import { isRepoRoot } from './git.js';
 import { emit } from './events.js';
 
 export interface PreflightCheck {
@@ -19,6 +21,39 @@ export interface PreflightResult {
 }
 
 const MIN_DISK_MB = 100;
+
+/** Create and remove a probe file; never leaves anything behind. */
+export function probeWritableDir(dir: string): { ok: boolean; detail: string } {
+  const probe = join(dir, `.preflight-${process.pid}-${Date.now()}`);
+  try {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(probe, '');
+    unlinkSync(probe);
+    return { ok: true, detail: `${dir} is writable` };
+  } catch (error) {
+    try { unlinkSync(probe); } catch { /* best effort */ }
+    return { ok: false, detail: `${dir} is not writable: ${error instanceof Error ? error.message : String(error)}` };
+  }
+}
+
+/** One check for every registered project; the detail names bad paths. */
+export function checkRepoRoots(paths: string[]): { ok: boolean; detail: string } {
+  if (paths.length === 0) return { ok: true, detail: 'no projects registered' };
+  const bad = paths.filter((path) => !isRepoRoot(path));
+  return bad.length === 0
+    ? { ok: true, detail: `${paths.length} repo(s) ok` }
+    : { ok: false, detail: `not a git repo root: ${bad.join(', ')}` };
+}
+
+function quickCheck(db: Database): { ok: boolean; detail: string } {
+  try {
+    const rows = db.pragma('quick_check') as Array<{ quick_check: string }>;
+    const detail = rows.map((row) => row.quick_check).join('; ') || 'no result';
+    return { ok: rows.length === 1 && rows[0]?.quick_check === 'ok', detail };
+  } catch (error) {
+    return { ok: false, detail: error instanceof Error ? error.message : String(error) };
+  }
+}
 
 /** Light startup probes. Emits system.preflight and never pauses the queue. */
 export function runPreflight(
@@ -54,9 +89,22 @@ export function runPreflight(
     freeMb = 0;
   }
   add('disk', freeMb >= MIN_DISK_MB, `${freeMb} MB free; ${MIN_DISK_MB} MB required`);
+  add('disk-projection', freeMb >= MIN_DISK_MB * 2, `${freeMb} MB free; projected floor ${MIN_DISK_MB * 2} MB`, false);
 
   const models = listModels(deps.db).filter((model) => model.enabled);
   add('models', models.length > 0, `${models.length} enabled model(s)`);
+
+  const projects = deps.db.prepare('SELECT repo_path FROM projects ORDER BY created_at')
+    .all() as unknown as Array<{ repo_path: string }>;
+  const repos = checkRepoRoots(projects.map((project) => project.repo_path));
+  add('repos', repos.ok, repos.detail, false);
+
+  const dataDir = dirname(resolveDbPath());
+  const writable = probeWritableDir(dataDir);
+  add('datadir', writable.ok, writable.detail, false);
+
+  const integrity = quickCheck(deps.db);
+  add('sqlite', integrity.ok, integrity.detail, false);
 
   const result: PreflightResult = {
     ok: checks.every((item) => item.ok || !item.critical),

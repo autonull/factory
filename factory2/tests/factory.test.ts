@@ -1065,6 +1065,60 @@ describe('factory2', () => {
     }
   }, 30_000);
 
+  it('flags a missing project repo in preflight without pausing the queue', async () => {
+    const preflightPort = port + 1800 + Math.floor(Math.random() * 100);
+    const preflightDb = join(dir, 'preflight.db');
+    const seed = createDb(preflightDb);
+    const now = Date.now();
+    const insert = seed.prepare('INSERT INTO projects (id, name, repo_path, created_at) VALUES (?, ?, ?, ?)');
+    insert.run('p-good', 'good', repo, now);
+    insert.run('p-missing', 'missing', '/nonexistent/factory2-missing-repo', now);
+    seed.close();
+
+    const preflight = spawn(process.execPath, ['--import', 'tsx', 'apps/backend/src/main.ts'], {
+      cwd: root,
+      env: {
+        ...process.env,
+        PORT: String(preflightPort),
+        DB_PATH: preflightDb,
+        OPENCODE_BIN: join(dir, 'fake-opencode.mjs'),
+        FAKE_DIR: dir,
+        FAKE_LOG: join(dir, 'preflight.log'),
+        FACTORY_MODEL: 'fake/model',
+        FACTORY_FALLBACK_MODELS: '',
+      },
+      stdio: 'ignore',
+    });
+    let preflightClient: Client | undefined;
+    try {
+      preflightClient = await connect(preflightPort);
+      const task = await preflightClient.call<Task>('task.addPrompt', {
+        projectId: 'p-good', prompt: 'runs beside a missing project',
+      });
+      await preflightClient.waitFor((s) => s.tasks.find((t) => t.id === task.id)?.status === 'done', 20_000);
+      const events = await preflightClient.call<EventRow[]>('event.list', { limit: 200 });
+      const entry = events.find((e) => e.type === 'system.preflight')!;
+      const payload = entry.payload as {
+        ok: boolean;
+        checks: Array<{ name: string; ok: boolean; critical: boolean; detail: string }>;
+      };
+      for (const name of ['repos', 'datadir', 'sqlite', 'disk-projection']) {
+        expect(payload.checks.some((check) => check.name === name)).toBe(true);
+      }
+      const repos = payload.checks.find((check) => check.name === 'repos')!;
+      expect(repos.ok).toBe(false);
+      expect(repos.critical).toBe(false);
+      expect(repos.detail).toContain('factory2-missing-repo');
+      expect(payload.checks.find((check) => check.name === 'datadir')!.ok).toBe(true);
+      expect(payload.checks.find((check) => check.name === 'sqlite')!.ok).toBe(true);
+      expect(payload.ok).toBe(true);
+    } finally {
+      preflightClient?.close();
+      preflight.kill('SIGKILL');
+      await new Promise((resolve) => preflight.once('exit', resolve));
+    }
+  }, 30_000);
+
   it('refuses a second backend on the same database', async () => {
     const second = spawn(process.execPath, ['--import', 'tsx', 'apps/backend/src/main.ts'], {
       cwd: root,
