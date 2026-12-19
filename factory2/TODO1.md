@@ -67,7 +67,7 @@
 
 | Task | Description | Acceptance | Effort | Status |
 |------|-------------|------------|--------|--------|
-| 4.1 | Queue controls: Cancel all, Pause, Reorder (drag-drop) | Queue pane: "Pause" button, drag handles on tasks, "Cancel all" | M | |
+| 4.1 | Queue controls: Cancel all, Pause, Reorder (drag-drop) | Queue pane: "Pause" button, drag handles on tasks, "Cancel all" | M | ✅ |
 | 4.2 | Run output preview in queue pane | Expandable run cards: last 10 lines, context %, duration, status | S | |
 | 4.3 | Model cooldown countdown in lane header + dropdown | Lane header: "cooling (45s)"; dropdown: per-model countdown | S | ✅ (2.3) |
 | 4.4 | Stalled task badge in lane header | "stalled (2m)" badge when stall timeout approaching | S | |
@@ -155,10 +155,10 @@ WP4 ──► WP6 (Nice-to-Have)
 3. ✅ Wrap Up button (3.1)
 4. ✅ Model cooldown UI (2.3)
 
-### Session 3: Dashboard Queue UX
+### Session 3: Dashboard Queue UX ✅ DONE
 1. ✅ Queue pane shows queued tasks (3.3)
 2. ✅ Context % in lane header (3.4)
-3. Queue controls: pause, reorder, cancel (4.1)
+3. ✅ Queue controls: pause, reorder, cancel (4.1)
 
 ---
 

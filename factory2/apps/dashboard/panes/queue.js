@@ -1,21 +1,68 @@
-import { h, state, icon, DISPATCHES, dispatchOptions, taskLabel, call, fail, fmtDuration, statusBadge, laneData, fmtTime } from '../shared/state.js';
+import { h, state, icon, dispatchOptions, taskLabel, call, fail, fmtDuration, statusBadge, render } from '../shared/state.js';
 
 export function createQueuePane() {
   const list = h('ul', { class: 'tasks', 'aria-label': 'Tasks' });
   const empty = h('p', { class: 'empty' }, icon('📋'), ' Nothing queued yet.');
-  const el = h('div', { class: 'pane pane-side pane-queue' }, empty, list);
+  let currentProjectId = null;
+
+  const pauseBtn = h('button', {
+    class: 'queue-pause',
+    title: 'Pause or resume this queue',
+    on: { click: () => togglePause() },
+  });
+  const cancelAllBtn = h('button', {
+    class: 'queue-cancel',
+    title: 'Stop every queued task in this lane',
+    on: { click: () => cancelAll() },
+  }, icon('⏹'), ' Stop all');
+  const toolbar = h('div', { class: 'row small queue-toolbar' }, pauseBtn, cancelAllBtn);
+  const el = h('div', { class: 'pane pane-side pane-queue' }, toolbar, empty, list);
+
+  function paintPause() {
+    pauseBtn.replaceChildren(icon(state.queuePaused ? '▶️' : '⏸️'), state.queuePaused ? ' Resume' : ' Pause');
+    pauseBtn.classList.toggle('paused', state.queuePaused);
+    pauseBtn.setAttribute('aria-pressed', String(state.queuePaused));
+  }
+
+  async function togglePause() {
+    const result = await call(state.queuePaused ? 'queue.resume' : 'queue.pause').catch(fail);
+    if (!result) return;
+    state.queuePaused = Boolean(result.paused);
+    state.queueKnown = true;
+    paintPause();
+  }
+
+  async function cancelAll() {
+    if (!currentProjectId) return;
+    await call('task.cancelAll', { projectId: currentProjectId }).catch(fail);
+  }
+
+  function reorderFromDom() {
+    return Array.from(list.querySelectorAll('li.task[data-id]'))
+      .map((li) => li.getAttribute('data-id'))
+      .filter(Boolean)
+      .reverse();
+  }
+
+  paintPause();
+
   return {
     el,
     update(projectId, data) {
-      const { queued, snap } = data;
+      currentProjectId = projectId;
+      if (!state.queueKnown) {
+        state.queueKnown = true;
+        call('queue.state')
+          .then((queue) => { state.queuePaused = Boolean(queue?.paused); paintPause(); })
+          .catch(() => {});
+      }
+      paintPause();
+      const { queued, runs } = data;
       empty.style.display = queued.length === 0 ? '' : 'none';
       if (queued.length === 0) { list.replaceChildren(); return; }
-      const queueOrder = new Map(
-        queued.map((task, index) => [task.id, index + 1]),
-      );
+      const queueOrder = new Map(queued.map((task, index) => [task.id, index + 1]));
       list.replaceChildren(...queued.toReversed().map((task) => {
-        const taskRuns = snap.runs.filter((r) => r.task_id === task.id);
-        const activeRun = taskRuns.find((r) => r.status === 'running');
+        const taskRuns = runs.filter((run) => run.task_id === task.id);
         const queuePos = queueOrder.get(task.id);
         const label = taskLabel(task);
         const select = h('select', {
@@ -31,18 +78,16 @@ export function createQueuePane() {
             class: 'task-main',
             on: { click: () => { state.viewTaskId = task.id; render(); } },
           },
-            h('span', { class: `badge kind ${task.kind}` }, badgeIcon(task.kind), ` ${task.kind}`),
+            h('span', { class: `badge kind ${task.kind}` }, icon(task.kind === 'plan' ? '📋' : '💬'), ` ${task.kind}`),
             h('strong', { title: label ?? '' }, (label ?? '').slice(0, 120)),
             statusBadge(task.status),
           ),
           h('span', { class: 'row' },
             h('span', { class: 'muted small' }, icon('📊'), ` ${taskRuns.length} run${taskRuns.length === 1 ? '' : 's'}`,
-              snap.limits?.runListLimit && taskRuns.length >= snap.limits.runListLimit
-                ? ` (newest ${snap.limits.runListLimit})`
+              state.snapshot.limits?.runListLimit && taskRuns.length >= state.snapshot.limits.runListLimit
+                ? ` (newest ${state.snapshot.limits.runListLimit})`
                 : ''),
             queuePos ? h('span', { class: 'small muted' }, icon('⏳'), ` #${queuePos} in queue`) : null,
-            activeRun ? h('span', { class: 'small muted' }, icon('⏱'), ' ',
-              h('span', { 'data-started': activeRun.started_at }, `${fmtDuration(Date.now() - activeRun.started_at)} elapsed`)) : null,
             h('span', { class: 'small muted' }, icon('🔗'), ' session'),
             select,
             task.status === 'queued' ? h('button', {
@@ -76,17 +121,15 @@ export function createQueuePane() {
                   const dragging = document.querySelector('.dragging');
                   if (dragging && dragging !== target) {
                     const listEl = target.closest('ul.tasks');
-                    if (listEl) listEl.insertBefore(dragging.closest('li')!, target.closest('li')!);
+                    const source = dragging.closest('li');
+                    const destination = target.closest('li');
+                    if (listEl && source && destination) listEl.insertBefore(source, destination);
                   }
                 },
                 drop: async (e) => {
                   e.preventDefault();
-                  const ids = Array.from(document.querySelectorAll('ul.tasks li.task[data-id]'))
-                    .map(li => li.getAttribute('data-id')!);
-                  const r = parseRoute();
-                  if (r.projectId) {
-                    await call('task.reorder', { projectId: r.projectId, ids });
-                  }
+                  if (!currentProjectId) return;
+                  await call('task.reorder', { projectId: currentProjectId, ids: reorderFromDom() }).catch(fail);
                 },
               },
             }, icon('⋮⋮')) : null,
@@ -95,21 +138,6 @@ export function createQueuePane() {
             `${task.error} — ${task.status === 'stopped' ? 'Retry (R) to run it again.' : retryHint}`) : null,
         );
       }));
-
-      tasks.forEach(task => {
-        if (task.kind !== 'plan') return;
-        const taskRuns = snap.runs.filter((r) => r.task_id === task.id);
-        for (const run of taskRuns.toReversed()) {
-          if (run.output) {
-            const match = run.output.match(/Plan progress:\s*(\d+)%/i);
-            if (match) {
-              const el = document.getElementById(`progress-${task.id}`);
-              if (el) el.textContent = `📈 ${match[1]}%`;
-              break;
-            }
-          }
-        }
-      });
     },
   };
 }

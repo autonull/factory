@@ -5,7 +5,7 @@ import {
   type Dispatch, type EventFields, type TaskRow,
 } from './db.js';
 import { emit } from '../../../packages/core/src/events.js';
-import { enqueue, getRunWithOutput, listRunsForTask, runnerDeps, stopActiveForProject, stopTask } from './runner.js';
+import { enqueue, refreshQueue, getRunWithOutput, listRunsForTask, runnerDeps, stopActiveForProject, stopTask, pauseQueue, resumeQueue, queueState, cancelQueued } from './runner.js';
 import { PROMPT_PRESETS } from '../../../packages/core/src/presets.js';
 import {
   todoFilesOf, branchOf, headSha, statusPorcelain, validateRepoPath,
@@ -195,6 +195,7 @@ export async function handle(method: string, params: Record<string, unknown>): P
       const ids = Array.isArray(params.ids) ? params.ids.map((v: unknown) => String(v ?? '')) : [];
       if (!ids.length) throw new Error('ids required');
       reorderTasks(db, projectId, ids);
+      refreshQueue();
       record('task.reordered', { projectId, payload: { ids } });
       broadcast();
       return true;
@@ -205,6 +206,25 @@ export async function handle(method: string, params: Record<string, unknown>): P
 
     case 'task.stop':
       return await stopTask(optString(params.id));
+
+    case 'queue.pause':
+      pauseQueue();
+      broadcast();
+      return queueState();
+
+    case 'queue.resume':
+      resumeQueue();
+      broadcast();
+      return queueState();
+
+    case 'queue.state':
+      return queueState();
+
+    case 'task.cancelAll': {
+      const projectId = optString(params.projectId);
+      const ids = cancelQueued(projectId);
+      return ids.length;
+    }
 
     case 'task.prompt':
       return getPromptPreview(runnerDeps, text(params.id));

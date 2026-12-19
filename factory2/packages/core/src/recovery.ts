@@ -90,7 +90,7 @@ export function healOnStartup(
   // Re-enqueue queued tasks
   const pending = deps.db.prepare(`
     SELECT t.*, p.repo_path FROM tasks t JOIN projects p ON p.id = t.project_id
-    WHERE t.status = 'queued' ORDER BY t.created_at
+    WHERE t.status = 'queued' ORDER BY t.priority, t.created_at
   `).all() as unknown as Array<TaskRow & { repo_path: string }>;
   for (const task of pending) enqueue(task);
 }

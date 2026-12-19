@@ -431,6 +431,10 @@ ul.tasks, ul.events { list-style: none; margin: 0; padding: 0; display: flex; fl
 .task > .error { flex-basis: 100%; font-size: 0.74rem; }
 .task select { font-size: 0.7rem; padding: 0.18rem 0.35rem; }
 
+.queue-toolbar { justify-content: flex-end; gap: 0.4rem; margin-bottom: 0.35rem; }
+.queue-toolbar button { font-size: 0.72rem; padding: 0.2rem 0.5rem; }
+.queue-pause.paused { color: var(--accent); background: var(--tint-accent); }
+
 /* Lane view: header + GoldenLayout dock (output focus, collapsible sidebar) */
 main.lane-host {
   padding: 0; display: flex; min-width: 0; height: 100dvh; overflow: hidden;

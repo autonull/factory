@@ -186,6 +186,8 @@ export let state = {
   focusedBeforeModal: null,
   selectedPlan: '',
   outputMeta: new Map(),
+  queuePaused: false,
+  queueKnown: false,
 };
 
 export function setStateRefs(refs) {
@@ -231,7 +233,8 @@ export function laneData(projectId) {
   const tasks = state.snapshot.tasks.filter((t) => t.project_id === projectId);
   const runs = runsOf(projectId);
   const running = tasks.some((t) => t.status === 'running');
-  const queued = tasks.filter((t) => t.status === 'queued');
+  const queued = tasks.filter((t) => t.status === 'queued')
+    .toSorted((left, right) => (left.priority ?? 0) - (right.priority ?? 0) || left.created_at - right.created_at);
   const retryable = tasks.some((t) => t.status === 'failed' || t.status === 'stopped');
   return { project, status: running ? 'running' : queued.length ? 'queued' : 'idle', tasks, queued, runs, running, retryable };
 }

@@ -626,6 +626,43 @@ describe('factory2', () => {
     expect(ra.ended_at!).toBeLessThanOrEqual(rb.started_at);
   });
 
+  it('pauses the queue, runs tasks in reordered priority, and cancels all queued (WP4.1)', async () => {
+    expect((await client.call<{ paused: boolean }>('queue.state')).paused).toBe(false);
+    await client.call('queue.pause');
+    try {
+      expect((await client.call<{ paused: boolean }>('queue.state')).paused).toBe(true);
+      const first = await client.call<Task>('task.addPrompt', { projectId, prompt: 'order alpha' });
+      const second = await client.call<Task>('task.addPrompt', { projectId, prompt: 'order beta' });
+      const third = await client.call<Task>('task.addPrompt', { projectId, prompt: 'order gamma' });
+      await sleep(250);
+      const held = await client.call<Snapshot>('snapshot.get');
+      for (const task of [first, second, third]) {
+        expect(held.tasks.find((row) => row.id === task.id)?.status).toBe('queued');
+      }
+      await client.call('task.reorder', { projectId, ids: [third.id, first.id, second.id] });
+      await client.call('queue.resume');
+      await client.waitFor((s) =>
+        [first, second, third].every((task) => s.tasks.find((row) => row.id === task.id)?.status === 'done'), 20_000);
+      const prompts = argsLog(logFile).slice(-3).map((args) => args.at(-1));
+      expect(prompts).toEqual(['order gamma', 'order alpha', 'order beta']);
+
+      await client.call('queue.pause');
+      const cancelA = await client.call<Task>('task.addPrompt', { projectId, prompt: 'cancel alpha' });
+      const cancelB = await client.call<Task>('task.addPrompt', { projectId, prompt: 'cancel beta' });
+      await sleep(200);
+      expect(await client.call<number>('task.cancelAll', { projectId })).toBe(2);
+      const cancelled = await client.call<Snapshot>('snapshot.get');
+      for (const task of [cancelA, cancelB]) {
+        expect(cancelled.tasks.find((row) => row.id === task.id)?.status).toBe('stopped');
+      }
+      expect((await client.call<{ paused: boolean; queued: number }>('queue.state')).queued).toBe(0);
+      const events = await client.call<EventRow[]>('event.list', { limit: 500 });
+      expect(events.some((event) => event.type === 'queue.cancelled')).toBe(true);
+    } finally {
+      await client.call('queue.resume').catch(() => {});
+    }
+  }, 30_000);
+
   it('uses the per-project model and falls back when it fails', async () => {
     await client.call('project.setModel', { id: projectId, model: 'fake/primary' });
     const first = await client.call<Task>('task.addPrompt', { projectId, prompt: 'use the project model' });

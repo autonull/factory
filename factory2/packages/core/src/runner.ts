@@ -132,6 +132,11 @@ export function createRunner(deps: RunnerDependencies) {
 
   async function runTaskOnce(task: TaskRow & { repo_path: string }, onRunId: (runId: string) => void) {
     log.info('[runTask] starting task=%s project=%s', task.id, task.project_id);
+    const fresh = deps.db.prepare('SELECT status FROM tasks WHERE id = ?').get(task.id) as { status: string } | undefined;
+    if (!fresh || fresh.status !== 'queued') {
+      log.info('[runTask] skipping task=%s status=%s', task.id, fresh?.status ?? 'missing');
+      return;
+    }
     const project = requireProject(deps.db, task.project_id);
     if (!(await waitForModel(task))) return;
     const runId = newId();
@@ -421,6 +426,19 @@ export function createRunner(deps: RunnerDependencies) {
       });
   }
 
+  function refreshQueue(): void {
+    for (const id of [...activeTaskIds]) {
+      if (id !== runningTaskId) activeTaskIds.delete(id);
+    }
+    pendingEnqueues.clear();
+    queue.clear();
+    const rows = deps.db.prepare(`
+      SELECT t.*, p.repo_path FROM tasks t JOIN projects p ON p.id = t.project_id
+      WHERE t.status = 'queued' ORDER BY t.priority, t.created_at
+    `).all() as Array<TaskRow & { repo_path: string }>;
+    for (const row of rows) enqueue(row);
+  }
+
   continuationScheduler.setEnqueue(enqueue);
 
   function runRetention(now = Date.now()): { runsDeleted: number; eventsDeleted: number; kept: number } {
@@ -500,18 +518,63 @@ export function createRunner(deps: RunnerDependencies) {
     return true;
   }
 
+  function pauseQueue(): boolean {
+    if (queue.isPaused) return false;
+    queue.pause();
+    logEvent('queue.paused', { payload: { queued: queue.size } });
+    emit('snapshot', snapshot(deps.db, deps.config.model));
+    return true;
+  }
+
+  function resumeQueue(): boolean {
+    if (!queue.isPaused) return false;
+    queue.start();
+    logEvent('queue.resumed', { payload: { queued: queue.size } });
+    emit('snapshot', snapshot(deps.db, deps.config.model));
+    return true;
+  }
+
+  function queueState(): { paused: boolean; queued: number; waiting: number } {
+    return { paused: queue.isPaused, queued: queue.size, waiting: queue.pending };
+  }
+
+  function cancelQueued(projectId?: string): string[] {
+    const rows = (projectId
+      ? deps.db.prepare("SELECT id FROM tasks WHERE status = 'queued' AND project_id = ?").all(projectId)
+      : deps.db.prepare("SELECT id FROM tasks WHERE status = 'queued'").all()) as { id: string }[];
+    if (rows.length === 0) return [];
+    const now = Date.now();
+    const ids = rows.map((row) => row.id);
+    const update = deps.db.prepare("UPDATE tasks SET status = 'stopped', updated_at = ? WHERE id = ? AND status = 'queued'");
+    deps.db.transaction(() => {
+      for (const id of ids) {
+        update.run(now, id);
+        pendingEnqueues.delete(id);
+      }
+    })();
+    logEvent('queue.cancelled', { projectId: projectId ?? null, payload: { count: ids.length, ids } });
+    refreshQueue();
+    emit('snapshot', snapshot(deps.db, deps.config.model));
+    return ids;
+  }
+
   function getOutput(runId: string): string {
     return outputBuffer.get(runId);
   }
 
   return {
     enqueue,
+    refreshQueue,
     healOnStartup: () => healOnStartup(deps, enqueue),
     runRetention,
     shutdown,
     stopActive,
     stopActiveForProject,
     stopTask,
+    pauseQueue,
+    resumeQueue,
+    queueState,
+    cancelQueued,
     getOutput,
   };
 }
