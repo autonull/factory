@@ -74,6 +74,7 @@ export function getPromptForTask(task: TaskRow): string {
 
 export function createRunner(deps: RunnerDependencies) {
   const outputs = new Map<string, string>();
+  const outputStats = new Map<string, { messages: number; bytes: number }>();
   const activeTaskIds = new Set<string>();
   const pendingEnqueues = new Map<string, TaskRow & { repo_path: string }>();
   const outputFlushTimers = new Map<string, NodeJS.Timeout>();
@@ -301,6 +302,10 @@ export function createRunner(deps: RunnerDependencies) {
     const next = getOutput(runId) + text;
     outputs.set(runId, capOutput(next, deps.config.maxOutput));
     scheduleOutputFlush(runId);
+    const stats = outputStats.get(runId) ?? { messages: 0, bytes: 0 };
+    stats.messages += 1;
+    stats.bytes += Buffer.byteLength(text, 'utf8');
+    outputStats.set(runId, stats);
     emit('output', { runId, text });
   }
 
@@ -360,7 +365,10 @@ export function createRunner(deps: RunnerDependencies) {
       runningTaskId = null;
       runningRunId = null;
       stoppingRunId = null;
-      if (activeRunId) outputs.delete(activeRunId);
+      if (activeRunId) {
+        outputs.delete(activeRunId);
+        outputStats.delete(activeRunId);
+      }
       emit('snapshot', snapshot(deps.db, deps.config.model));
     }
   }
@@ -508,6 +516,7 @@ export function createRunner(deps: RunnerDependencies) {
               .run(endedAt, task.id)
             : deps.db.prepare('UPDATE tasks SET status = ?, error = ?, updated_at = ? WHERE id = ?')
               .run(failed ? 'failed' : 'done', error, endedAt, task.id);
+        const outputCount = outputStats.get(runId) ?? { messages: 0, bytes: 0 };
         logEvent(failed ? 'run.failed' : 'run.done', {
           projectId: task.project_id,
           taskId: task.id,
@@ -519,6 +528,8 @@ export function createRunner(deps: RunnerDependencies) {
             model: usedModel,
             contextTokens: result?.contextTokens ?? null,
             durationMs: endedAt - startedAt,
+            outputMessages: outputCount.messages,
+            outputBytes: outputCount.bytes,
             ...(contextInfo ? { contextWindowSource: contextInfo.source } : {}),
             ...(planProgress !== null ? { planProgress } : {}),
             ...(timeoutRetry ? { autoResume: true } : {}),

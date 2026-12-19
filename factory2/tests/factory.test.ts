@@ -468,6 +468,26 @@ describe('factory2', () => {
     expect(JSON.stringify(contEvent.payload)).toContain('"fresh":true');
   }, 20_000);
 
+  it('records output message and byte counts on run.done and run.failed', async () => {
+    const doneTask = await client.call<Task>('task.addPrompt', { projectId, prompt: 'measure output done' });
+    await client.waitFor((s) => s.tasks.find((t) => t.id === doneTask.id)?.status === 'done');
+    const run = (await client.call<Run[]>('run.list', { taskId: doneTask.id }))[0]!;
+    const full = await client.call<Run & { output: string }>('run.get', { id: run.id });
+    let events = await client.call<EventRow[]>('event.list', { limit: 500 });
+    const doneEvent = events.find((e) => e.type === 'run.done' && e.task_id === doneTask.id)!;
+    const donePayload = doneEvent.payload as Record<string, unknown>;
+    expect(donePayload.outputMessages).toBeGreaterThan(0);
+    expect(donePayload.outputBytes).toBe(Buffer.byteLength(full.output, 'utf8'));
+
+    const failTask = await client.call<Task>('task.addPrompt', { projectId, prompt: 'failalways measure' });
+    await client.waitFor((s) => s.tasks.find((t) => t.id === failTask.id)?.status === 'failed');
+    events = await client.call<EventRow[]>('event.list', { limit: 500 });
+    const failEvent = events.find((e) => e.type === 'run.failed' && e.task_id === failTask.id)!;
+    const failPayload = failEvent.payload as Record<string, unknown>;
+    expect(failPayload.outputMessages).toBeGreaterThan(0);
+    expect(failPayload.outputBytes).toBeGreaterThan(0);
+  }, 20_000);
+
   it('falls back to the models cache when the api probe fails', async () => {
     const apiTask = await client.call<Task>('task.addPrompt', { projectId, prompt: 'api window probe' });
     await client.waitFor((s) => s.tasks.find((t) => t.id === apiTask.id)?.status === 'done');

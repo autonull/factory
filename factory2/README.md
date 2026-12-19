@@ -54,6 +54,8 @@ models(id, identifier UNIQUE, enabled, priority, cooldown_until, created_at)
 - `project.model`: optional lane preference (tried first, then the queue)
 - `run.model`: model used by the latest attempt (fallback updates it)
 - `run.output`: capped at `maxOutput` bytes (512 KB), keeping head + `[output truncated]` + tail; the live stream goes over WS (`output` push)
+- `run.done` / `run.failed` payloads carry `outputMessages` and `outputBytes`
+  for that run (WS `output` messages and UTF-8 bytes); measurement only
 - `models`: selection queue; lower `priority` runs first, `enabled` and
   `cooldown_until` gate availability
 - `events`: newest 2000 kept
