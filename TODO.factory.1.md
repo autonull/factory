@@ -7,7 +7,7 @@
 **Audience:** fresh OpenCode session in `/home/me/bizagent`.
 **Goal:** make the one core job of factory2 — *queue a plan/prompt, run `opencode run`, stream output, repeat until done* — reliable and usable, then land the optional extras.
 
-**Status (2026-12-19):** W0–W7 and B1–B12 are complete. `factory2` typecheck is clean; `npx vitest run` is **45/45** (29 integration + 16 unit); root `node bin/verify.js` is 0 errors, 6 orphan warnings. Remaining work is optional only (B5 deferred, WS `output` coalescing skipped). W6–W7 close two core-loop defects found after B12: a retry requested while a stopped run unwinds was dropped, and split stdout chunks were parsed as complete lines. B6–B11 shipped live output + layout persistence, hotkey modal cleanup, run robustness (debounced transcript flush, terminal lines, single-instance lock, dispatch audit), UI quick wins (dispatch labels, empty states, copy/download, disconnect banner), queue position/elapsed, and one-shot plan timeout recovery. B12 adds stopping a held pending task (no run row) with retry and an in-flight enqueue guard. W3 landed before W2 because W2.2 depends on `readHead` from W3.1. `TODO.factory.md` v1 spec moved to `factory-archive/TODO.factory.v1.md`. Stale project session `ses_d7940b947ffeA8jo2oN7QJKPoq` cleared locally (its OpenCode record remains); runs emit `[run.started]` and `[step] started` immediately so long-starting OpenCode sessions are visible.
+**Status (2026-12-19):** W0–W7 and B1–B12 are complete. `factory2` typecheck is clean; `npx vitest run` is **45/45** (29 integration + 16 unit); root `node bin/verify.js` is 0 errors, 6 orphan warnings. Remaining optional work is scoped in `TODO.factory.2.md`. W6–W7 close two core-loop defects found after B12: a retry requested while a stopped run unwinds was dropped, and split stdout chunks were parsed as complete lines. B6–B11 shipped live output + layout persistence, hotkey modal cleanup, run robustness (debounced transcript flush, terminal lines, single-instance lock, dispatch audit), UI quick wins (dispatch labels, empty states, copy/download, disconnect banner), queue position/elapsed, and one-shot plan timeout recovery. B12 adds stopping a held pending task (no run row) with retry and an in-flight enqueue guard. W3 landed before W2 because W2.2 depends on `readHead` from W3.1. `TODO.factory.md` v1 spec moved to `factory-archive/TODO.factory.v1.md`. Stale project session `ses_d7940b947ffeA8jo2oN7QJKPoq` cleared locally (its OpenCode record remains); runs emit `[run.started]` and `[step] started` immediately so long-starting OpenCode sessions are visible.
 
 ---
 
@@ -189,8 +189,7 @@ Ordered by value; each one commit, keep green.
 
 **Remaining work (optional only):**
 
-- **B5** stays deferred until a shown need appears (prompt templates/delta, heavier preflight/recovery/retention).
-- **WS `output` coalescing** was skipped because the dashboard showed no lag; revisit only if profiling proves a problem.
+- Collected and scoped in **`TODO.factory.2.md`** (P1–P6): stranded-run recovery guard, context-window cache fallback, opt-in delta continuation prompt, retention, preflight expansion, measured `output` coalescing.
 - No unchecked W or B item remains. If new core-loop defects appear, add them as `W` items with a reproduction first. The streaming splitter now hides chunk boundaries; the next weakest link in that path is the 1 s output flush (B8), which bounds restart loss.
 
 **Out of scope (dropped in v2):** provider registry/catalog, provider health, concurrency slots, interventions, backups, portfolio sync, review/verification gates, maintenance jobs, migrations.
