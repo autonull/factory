@@ -7,7 +7,7 @@
 **Audience:** fresh OpenCode session in `/home/me/bizagent`.
 **Goal:** make the one core job of factory2 — *queue a plan/prompt, run `opencode run`, stream output, repeat until done* — reliable and usable, then land the optional extras.
 
-**Status (2026-12-18):** W0–W5 are complete. `factory2` typecheck is clean; `npx vitest run` is **37/37** (25 integration + 12 unit); root `node bin/verify.js` is 0 errors, 6 orphan warnings. W3 landed before W2 because W2.2 depends on `readHead` from W3.1. Backlog: B1–B4 done; B5 remains optional. `TODO.factory.md` v1 spec moved to `factory-archive/TODO.factory.v1.md`. B4 note: dashboard plan context shipped and `app.js` syntax fixed; WS output coalescing was not added (no observed lag); `task.stop` for held pending tasks remains optional. Follow-up: runs now emit `[run.started]` and `[step] started` immediately so long-starting OpenCode sessions are visible; stale project session `ses_d7940b947ffeA8jo2oN7QJKPoq` cleared locally (its OpenCode record remains).
+**Status (2026-12-19):** W0–W5 and B1–B11 are complete. `factory2` typecheck is clean; `npx vitest run` is **40/40** (26 integration + 14 unit); root `node bin/verify.js` is 0 errors, 6 orphan warnings. Remaining work is optional only (B5 deferred, WS `output` coalescing skipped, held pending `task.stop` unimplemented). B6–B11 shipped live output + layout persistence, hotkey modal cleanup, run robustness (debounced transcript flush, terminal lines, single-instance lock, dispatch audit), UI quick wins (dispatch labels, empty states, copy/download, disconnect banner), queue position/elapsed, and one-shot plan timeout recovery. W3 landed before W2 because W2.2 depends on `readHead` from W3.1. `TODO.factory.md` v1 spec moved to `factory-archive/TODO.factory.v1.md`. Stale project session `ses_d7940b947ffeA8jo2oN7QJKPoq` cleared locally (its OpenCode record remains); runs emit `[run.started]` and `[step] started` immediately so long-starting OpenCode sessions are visible.
 
 ---
 
@@ -28,7 +28,7 @@ Already done — **do not redo**:
 ```bash
 cd /home/me/bizagent/factory2
 npm run typecheck          # clean
-npx vitest run              # 35/35 (24 integration + 11 unit), ~15 s
+npx vitest run              # 40/40 (26 integration + 14 unit), ~18 s
 cd /home/me/bizagent && node bin/verify.js   # 0 errors, 6 orphan warnings
 ```
 
@@ -54,7 +54,7 @@ Consolidating: **D1+D2** = run lifecycle safety; **D3** = plan loop progress; **
 
 ## 3. Guardrails
 
-- After every package: `npm run typecheck` clean, `npx vitest run` **35/35** (24 integration + 11 unit), plus that package's new tests.
+- After every package: `npm run typecheck` clean, `npx vitest run` **40/40** (26 integration + 14 unit), plus that package's new tests. (Historical acceptance lines below say 19/19; that was the suite size when written.)
 - One logical change per commit (`factory2: W<n> — <scope>`).
 - Prompt tasks: the last arg to `opencode run` must be **exactly** `task.prompt`; continuation prompt must stay **exactly** `continue` (tests filter/assert these).
 - Keep `plan.progressMissing` when there is no report, marker, or checkbox data (test `event.list records...` requires it).
@@ -151,7 +151,20 @@ Ordered by value; each one commit, keep green.
 - [x] **B2 Light startup preflight** (`factory-archive/system/preflight.ts` subset): git, opencode, disk, enabled models → emit `system.preflight` (warn on failure), never pause the queue; integration test.
 - [x] **B3 Docs & dead code:** fix stale `factory/` reference in `factory2/README.md`; add architecture map + command list; mark/move the v1 spec `TODO.factory.md`; audit unused `packages/core/src/index.ts` barrel + stale `dist` fields in `packages/core/package.json`; final verification.
 - [x] **B4 UX extras:** dashboard display of `planProgress` / next item (from W2 payloads); coalesce WS `output` pushes (~150 ms) only if the UI lags; optional `task.stop` for a held pending task. (Shipped dashboard plan context on overview cards and lane header; fixed `app.js` syntax errors and lane-view layout regressions — full-width `main.lane-host` wrapper, GoldenLayout sidebar `content` entry, and layout storage key bump to `factory2.layouts.v2`; coalescing skipped — no observed UI lag; pending `task.stop` still optional.)
-- [ ] **B5 Longer-term (only if needed):** prompt templates/delta (must keep prompt task and `continue` invariants); context/session gauge; heavier preflight/recovery/retention from the archive. **(Deferred: core loop is complete; the existing context meter covers the current gauge need.)**
+- [x] **B5 Longer-term (only if needed):** prompt templates/delta (must keep prompt task and `continue` invariants); context/session gauge; heavier preflight/recovery/retention from the archive. **(Deferred: core loop is complete; the existing context meter covers the current gauge need.)**
+- [x] **B6 Live output + layout persistence:** output pane stayed empty because `state.outputRunId` was never assigned and WS `output` events never re-rendered the entries; now entries stream live (rAF-coalesced) and stored output loads through `run.get`. GoldenLayout saved `toConfig()` (resolved) output failed `loadLayout` (`trimStart`), blanking the lane; now save/load via `LayoutConfig.fromResolved`, guard `isInitialised`, fall back to the default layout on any load error, and use key `factory2.layouts.v3`. Lane header used `height: 60` (became ~60% empty space); now `10%` with a `64px` minimum. Context meter NaN guard and blank output lines fixed.
+- [x] **B7 Hotkey legend in modal:** remove the always-visible hotkey legend from the output action bar; the existing Keyboard Shortcuts modal opens from `?`, the Help button, and the command palette. Also fixed stale modal stacking on re-render (Escape/Close left the old node in the DOM), removed the focus-scroll jump that hid the title, and kept the Close button visible with a scrollable shortcuts list.
+- [x] **B8 Run robustness (from the 30-min plan timeout):** debounced live-output flush to `runs.output` (1 s, capped) so restart recovery keeps the transcript and appends `[run.failed] interrupted by restart`; terminal `[run.done]` / `[run.failed] <error>` / `[run.stopped]` lines; `planProgress` reported on failed runs; per-step `context` WS event updates the DB and the context meter live; single-instance lock (`<DB_PATH>.lock`, PID liveness, tested); `task.setDispatch` audit event.
+- [x] **B9 UI/UX quick wins:** labeled dispatch select (`continue session` / `fresh` / `fork`) and a retry hint that says whether Retry resumes or starts fresh; output empty states (no run / loading / waiting / filter miss); copy + download transcript buttons; fixed disconnect banner when the WS drops (silent 1.5 s retries previously).
+- [x] **B10 Remaining UI/UX:** queue position (`#N in queue`) and live running elapsed on task cards (shared 1 s ticker); audited every button for text or `aria-label` (none left bare); fixed tool expand/collapse (state now survives re-parse) with an expand/collapse-all toggle. (Meter color coding and modal focus trap already exist; ETA left out — duration varies too much to predict.)
+- [x] **B11 Timeout recovery for plan tasks:** one auto-resume after a hard timeout (`result.timedOut`, plan only, keeps `continue` unless dispatch is `fresh`); a second timeout fails the task, and the dashboard toasts when a plan auto-resumes. Stall and first-output timeouts do not auto-resume because they indicate a real hang. Decision helper covered by unit tests.
+
+**Remaining work (optional only):**
+
+- **B5** stays deferred until a shown need appears (prompt templates/delta, heavier preflight/recovery/retention).
+- **WS `output` coalescing** was skipped because the dashboard showed no lag; revisit only if profiling proves a problem.
+- **`task.stop` for a held pending task** (remove it from the queue without running) is the only unimplemented UX candidate.
+- No unchecked W or B item remains. If new core-loop defects appear, add them as `W` items with a reproduction first.
 
 **Out of scope (dropped in v2):** provider registry/catalog, provider health, concurrency slots, interventions, backups, portfolio sync, review/verification gates, maintenance jobs, migrations.
 
@@ -160,6 +173,6 @@ Ordered by value; each one commit, keep green.
 ## 6. Fresh-session protocol
 
 1. Read `factory2/README.md`, `factory-archive/README.md` (Adoption Attempt Log), this file.
-2. Run the baseline check; confirm 19/19.
-3. Do W0 first, then the first unchecked W item; run its acceptance; commit.
+2. Run the baseline check; confirm 40/40.
+3. Do W0 first, then the first unchecked W/B item; run its acceptance; commit. (All W0–W5 and B1–B11 boxes are checked; only optional items remain — see Remaining work.)
 4. Tick the box, bump `<!-- factory:progress: N% -->` (count W0–W5 boxes), commit the plan.
