@@ -293,10 +293,10 @@ export function reorderModels(db: Db, ids: string[]): void {
 }
 
 export function reorderTasks(db: Db, projectId: string, ids: string[]): void {
-  const all = db.prepare('SELECT id FROM tasks WHERE project_id = ? AND status = \'pending\' ORDER BY priority, created_at')
+  const all = db.prepare("SELECT id FROM tasks WHERE project_id = ? AND status = 'queued' ORDER BY priority, created_at")
     .all(projectId) as { id: string }[];
   if (ids.length !== all.length || new Set(ids).size !== ids.length) {
-    throw new Error('ids must list every pending task once');
+    throw new Error('ids must list every queued task once');
   }
   const update = db.prepare('UPDATE tasks SET priority = ? WHERE id = ?');
   db.transaction(() => {

@@ -97,9 +97,11 @@ function createOutputPane() {
   const stageChip = (count, label, tone = '') =>
     h('span', { class: `stage-chip ${tone}`.trim() }, badgeIcon(label), ` ${count} ${label}`);
 
-  function parseEntries(rawOutput) {
+  function parseEntries(rawOutput, runId = null) {
     const entries = [];
     let currentEntry = null;
+    let lastTool = '';
+    let currentFile = '';
     const lines = rawOutput.split('\n');
     for (const line of lines) {
       if (line.trim() === '' && (!currentEntry || currentEntry.type !== 'text')) continue;
@@ -112,11 +114,18 @@ function createOutputPane() {
       } else if (line.match(/^\[(edit|read|write|bash|grep|glob|task|list|webfetch|websearch|patch|todo)/)) {
         if (currentEntry) entries.push(currentEntry);
         const match = line.match(/^\[(\w+)(?: failed)?\]\s*(.*)/);
+        const tool = match[1];
+        const detail = match[2]?.trim() || '';
         currentEntry = {
           type: 'tool',
           timestamp: Date.now(),
-          payload: { tool: match[1], detail: match[2]?.trim() || '', failed: line.includes(' failed') },
+          payload: { tool, detail, failed: line.includes(' failed') },
         };
+        // Track last tool and file
+        lastTool = tool;
+        // Extract file path from detail (e.g., "path/to/file.ts" or "path/to/file.ts 1: hello")
+        const fileMatch = detail.match(/^([^\s]+\.[a-z]+)(?:\s|$)/);
+        if (fileMatch) currentFile = fileMatch[1];
       } else if (line.startsWith('[models]')) {
         if (currentEntry) entries.push(currentEntry);
         currentEntry = { type: 'model_wait', timestamp: Date.now(), payload: line.slice(8).trim() };
@@ -136,6 +145,7 @@ function createOutputPane() {
       }
     }
     if (currentEntry) entries.push(currentEntry);
+    if (runId) state.outputMeta.set(runId, { lastTool, currentFile });
     return entries;
   }
 
@@ -196,7 +206,7 @@ function createOutputPane() {
   function renderEntries() {
     const runId = state.outputRunId;
     const raw = runId ? state.outputs.get(runId) ?? '' : '';
-    const entries = raw ? parseEntries(raw) : [];
+    const entries = raw ? parseEntries(raw, runId) : [];
     entries.forEach((entry, index) => { entry.index = index; });
     state.outputEntries = entries;
     copyBtn.disabled = !raw;

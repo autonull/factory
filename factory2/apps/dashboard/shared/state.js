@@ -185,6 +185,7 @@ export let state = {
   layout: {},
   focusedBeforeModal: null,
   selectedPlan: '',
+  outputMeta: new Map(),
 };
 
 export function setStateRefs(refs) {

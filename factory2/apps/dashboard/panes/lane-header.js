@@ -1,14 +1,21 @@
-import { h, state, icon, currentProject, call, fail, modelSelect, modelHintNode, planContextOf, planContextNode, toggleSidebar, shortText, statusBadge, wrapUp } from '../shared/state.js';
+import { h, state, icon, currentProject, call, fail, modelSelect, modelHintNode, planContextOf, planContextNode, toggleSidebar, shortText, statusBadge, wrapUp, displayedRun } from '../shared/state.js';
 
 export function createLaneHeaderPane() {
   const header = h('div', { class: 'lane-header-pane' });
   return {
     el: header,
     update(projectId, data) {
-      const { project, status, tasks, queued } = data;
+      const { project, status, tasks, queued, running } = data;
       const failed = tasks.filter((t) => t.status === 'failed').length;
       const info = state.info?.projectId === project.id ? state.info : null;
       const plan = planContextOf(project.id);
+      // Get running run for context info
+      const run = displayedRun(projectId);
+      const outputMeta = run ? state.outputMeta.get(run.id) ?? {} : {};
+      const contextPercent = run?.context_tokens && run?.context_window
+        ? Math.round((run.context_tokens / run.context_window) * 100)
+        : null;
+
       header.replaceChildren(
         h('div', { class: 'row lane-title' },
           h('h2', {}, icon('📁'), ' ', project.name),
@@ -29,6 +36,16 @@ export function createLaneHeaderPane() {
           ),
           h('span', { class: 'small muted model-hint' }, ...modelHintNode(project)),
           h('span', { class: 'lane-counts' }, icon('⏳'), ` ${queued.length} queued · `, icon('❌'), ` ${failed} failed`),
+          // Context %, last tool, current file
+          running && contextPercent !== null
+            ? h('span', { class: 'small muted context-info' }, icon('🧠'), ` ${contextPercent}% context`)
+            : null,
+          running && outputMeta.lastTool
+            ? h('span', { class: 'small muted tool-info' }, icon('🔧'), ` ${outputMeta.lastTool}`)
+            : null,
+          running && outputMeta.currentFile
+            ? h('span', { class: 'small muted file-info', title: outputMeta.currentFile }, icon('📄'), ` ${shortText(outputMeta.currentFile, 40)}`)
+            : null,
           h('button', {
             class: 'wrap-up-btn',
             title: 'Wrap Up (W) — queue a prompt to finish the current plan and commit',

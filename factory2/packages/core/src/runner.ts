@@ -234,10 +234,15 @@ export function createRunner(deps: RunnerDependencies) {
         },
       });
       runningChild = child;
+      const yieldPollMs = Math.max(10, Math.min(5_000, Math.floor(deps.config.maxRunTimeMs / 10)));
+      const yieldTimer = setInterval(() => { void checkYield(); }, yieldPollMs);
+      yieldTimer.unref?.();
       const attempt = await child.promise;
+      clearInterval(yieldTimer);
       runningChild = null;
       result = attempt;
       if (stoppingRunId === runId) break;
+      if (yielded) break;
       if (!attempt.timedOut && attempt.exitCode === 0) {
         modelSelector.noteSuccess(model, legacyCooldowns);
         lastError = null;

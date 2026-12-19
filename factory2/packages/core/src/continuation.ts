@@ -6,7 +6,7 @@ import { type ContextWindowSource } from './models.js';
 import { buildContinuePrompt, summarizeDirty } from './prompt.js';
 import { extractPlanPath, fileDerivation, fileProgress, derivedPercent, reportedProgress } from './plan.js';
 import { branchOf, statusPorcelain } from './git.js';
-import { recordEvent, type EventFields } from './store.js';
+import { recordEvent, snapshot, type EventFields } from './store.js';
 import { emit } from './events.js';
 
 const PROGRESS_REPORT_RULE = 'End your reply with one line: `Plan progress: <N>%` (estimated percentage of the plan completed so far).';
@@ -90,7 +90,7 @@ export function createContinuationScheduler(deps: ContinuationDeps): Continuatio
         contextWindowSource: fields.contextWindowSource,
       },
     });
-    emit('snapshot', { projects: [], tasks: [], runs: [], model: '', models: [] });
+    emit('snapshot', snapshot(deps.db, deps.config.model));
     const next = deps.db.prepare('SELECT * FROM tasks WHERE id = ?').get(id) as TaskRow;
     const timer = setTimeout(() => {
       continuationTimers.delete(timer);

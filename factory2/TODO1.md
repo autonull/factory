@@ -1,7 +1,19 @@
 # Factory2 — Issues & Improvements (Revised)
 
+<!-- factory:progress: 45% -->
+
 **Date:** 2026-12-19
 **Context:** UI experimentation with SpaceGraphJS and toy-project
+
+## Delivery Checklist
+
+- [x] WP1 — queue state, pipelining, priority order, fair yielding
+- [x] WP2 — startup model validation, API-backed selector, cooldown UI
+- [x] WP3.1–3.3 — Wrap Up button, queued lifecycle, queue pane
+- [x] WP3.4 — lane header: context %, last tool, current file
+- [ ] WP4 — queue controls, output preview, stalled badge, streaming
+- [ ] WP5 — fairness/fallback/wrap-up tests, heartbeat, Prometheus metrics
+- [ ] WP6 — presets, history search, theme toggle, shortcut docs
 
 ---
 
@@ -44,7 +56,7 @@
 | 3.1 | "Wrap Up" button in lane header | Click → sends `task.addPrompt` with wrap-up prompt + `dispatch: "continue"`; task marked done on commit | S | ✅ |
 | 3.2 | Add `queued` state to task lifecycle | `pending` (created) → `queued` (dequeued, waiting) → `running` → `done/failed` | S | ✅ |
 | 3.3 | Dashboard queue pane: list `queued` tasks with position | Queue pane shows all queued tasks; badge "waiting for turn" / "waiting for model" | S | ✅ |
-| 3.4 | Lane header: show context %, last tool, current file | Lane header displays live context %, last tool name, active file path | M | |
+| 3.4 | Lane header: show context %, last tool, current file | Lane header displays live context %, last tool name, active file path | M | ✅ |
 
 **Dependencies:** 1.1 (queued state), 2.1 (model validation).
 
@@ -53,13 +65,13 @@
 ### WP4: Dashboard Polish [MEDIUM]
 *Improves daily usability.*
 
-| Task | Description | Acceptance | Effort |
-|------|-------------|------------|--------|
-| 4.1 | Queue controls: Cancel all, Pause, Reorder (drag-drop) | Queue pane: "Pause" button, drag handles on tasks, "Cancel all" | M |
-| 4.2 | Run output preview in queue pane | Expandable run cards: last 10 lines, context %, duration, status | S |
-| 4.3 | Model cooldown countdown in lane header + dropdown | Lane header: "cooling (45s)"; dropdown: per-model countdown | S |
-| 4.4 | Stalled task badge in lane header | "stalled (2m)" badge when stall timeout approaching | S |
-| 4.5 | Run output streaming in queue cards | `output` events update queue run cards in real-time | S |
+| Task | Description | Acceptance | Effort | Status |
+|------|-------------|------------|--------|--------|
+| 4.1 | Queue controls: Cancel all, Pause, Reorder (drag-drop) | Queue pane: "Pause" button, drag handles on tasks, "Cancel all" | M | |
+| 4.2 | Run output preview in queue pane | Expandable run cards: last 10 lines, context %, duration, status | S | |
+| 4.3 | Model cooldown countdown in lane header + dropdown | Lane header: "cooling (45s)"; dropdown: per-model countdown | S | ✅ (2.3) |
+| 4.4 | Stalled task badge in lane header | "stalled (2m)" badge when stall timeout approaching | S | |
+| 4.5 | Run output streaming in queue cards | `output` events update queue run cards in real-time | S | |
 
 **Dependencies:** 1.1 (queued state), 3.3 (queue pane).
 
@@ -145,8 +157,8 @@ WP4 ──► WP6 (Nice-to-Have)
 
 ### Session 3: Dashboard Queue UX
 1. ✅ Queue pane shows queued tasks (3.3)
-2. Queue controls: pause, reorder, cancel (4.1)
-3. Context % in lane header (3.4)
+2. ✅ Context % in lane header (3.4)
+3. Queue controls: pause, reorder, cancel (4.1)
 
 ---
 
