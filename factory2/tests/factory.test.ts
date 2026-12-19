@@ -629,6 +629,33 @@ describe('factory2', () => {
     }
   }, 20_000);
 
+  it('stops a held pending task before it starts and can retry it', async () => {
+    const snap = await client.call<Snapshot>('snapshot.get');
+    try {
+      for (const model of snap.models) {
+        await client.call('model.setEnabled', { id: model.id, enabled: false });
+      }
+      const task = await client.call<Task>('task.addPrompt', { projectId, prompt: 'stop while held' });
+      await sleep(400);
+      expect(await client.call<boolean>('task.stop', { id: task.id })).toBe(true);
+      const stopped = await client.call<Snapshot>('snapshot.get');
+      expect(stopped.tasks.find((t) => t.id === task.id)?.status).toBe('stopped');
+      expect(stopped.runs.some((run) => run.task_id === task.id)).toBe(false);
+      const events = await client.call<EventRow[]>('event.list', { limit: 1000 });
+      expect(events.some((entry) => entry.type === 'task.stopped')).toBe(true);
+
+      await client.call('task.retry', { id: task.id });
+      await client.call('model.setEnabled', { id: snap.models[0]!.id, enabled: true });
+      await client.waitFor((s) => s.tasks.find((t) => t.id === task.id)?.status === 'done', 20_000);
+      const runs = await client.call<Run[]>('run.list', { taskId: task.id });
+      expect(runs).toHaveLength(1);
+    } finally {
+      for (const model of snap.models) {
+        await client.call('model.setEnabled', { id: model.id, enabled: true }).catch(() => {});
+      }
+    }
+  }, 20_000);
+
   it('project.remove stops the active run before deleting its rows', async () => {
     const otherRepo = join(dir, 'remove-repo');
     mkdirSync(otherRepo);

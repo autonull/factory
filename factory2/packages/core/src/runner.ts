@@ -64,6 +64,7 @@ export function getPromptForTask(task: TaskRow): string {
 
 export function createRunner(deps: RunnerDependencies) {
   const outputs = new Map<string, string>();
+  const activeTaskIds = new Set<string>();
   const outputFlushTimers = new Map<string, NodeJS.Timeout>();
   const OUTPUT_FLUSH_MS = 1_000;
   const queue = new PQueue({ concurrency: 1, autoStart: true });
@@ -546,6 +547,21 @@ export function createRunner(deps: RunnerDependencies) {
     return true;
   }
 
+  async function stopTask(taskId?: string): Promise<boolean> {
+    if (!taskId || taskId === runningTaskId) return stopActive();
+    const task = deps.db.prepare("SELECT * FROM tasks WHERE id = ? AND status = 'pending'").get(taskId) as TaskRow | undefined;
+    if (!task) return false;
+    const now = Date.now();
+    deps.db.prepare("UPDATE tasks SET status = 'stopped', updated_at = ? WHERE id = ? AND status = 'pending'").run(now, task.id);
+    logEvent('task.stopped', {
+      projectId: task.project_id,
+      taskId: task.id,
+      payload: { kind: task.kind, path: task.path, prompt: task.prompt },
+    });
+    emit('snapshot', snapshot(deps.db, deps.config.model));
+    return true;
+  }
+
   async function stopActiveForProject(projectId: string): Promise<boolean> {
     if (!runningTaskId || !runningRunId) return false;
     const row = deps.db.prepare('SELECT project_id FROM runs WHERE id = ?').get(runningRunId) as
@@ -634,10 +650,14 @@ export function createRunner(deps: RunnerDependencies) {
   }
 
   function enqueue(task: TaskRow & { repo_path: string }) {
-    queue.add(() => runTask(task)).catch((error: unknown) => {
-      const message = error instanceof Error ? error.message : String(error);
-      log.error('[queue] task=%s failed: %s', task.id, message);
-    });
+    if (activeTaskIds.has(task.id)) return;
+    activeTaskIds.add(task.id);
+    queue.add(() => runTask(task))
+      .catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : String(error);
+        log.error('[queue] task=%s failed: %s', task.id, message);
+      })
+      .finally(() => { activeTaskIds.delete(task.id); });
   }
 
   function healOnStartup() {
@@ -715,6 +735,7 @@ export function createRunner(deps: RunnerDependencies) {
     shutdown,
     stopActive,
     stopActiveForProject,
+    stopTask,
     getOutput,
   };
 }

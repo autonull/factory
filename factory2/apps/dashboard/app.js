@@ -1467,6 +1467,10 @@ function createQueuePane() {
               h('span', { 'data-started': activeRun.started_at }, `${fmtDuration(Date.now() - activeRun.started_at)} elapsed`)) : null,
             h('span', { class: 'small muted' }, icon('🔗'), ' session'),
             select,
+            task.status === 'pending' ? h('button', {
+              title: 'Stop this queued task before it starts',
+              on: { click: () => call('task.stop', { id: task.id }).catch(fail) },
+            }, icon('⏹'), ' Stop') : null,
             task.status === 'failed' || task.status === 'stopped' ? h('button', {
               title: 'Retry this task (R)',
               on: { click: () => call('task.retry', { id: task.id }).catch(fail) },

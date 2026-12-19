@@ -5,7 +5,7 @@ import {
   type Dispatch, type EventFields, type TaskRow,
 } from './db.js';
 import { emit } from '../../../packages/core/src/events.js';
-import { enqueue, getRunWithOutput, listRunsForTask, runnerDeps, stopActive, stopActiveForProject } from './runner.js';
+import { enqueue, getRunWithOutput, listRunsForTask, runnerDeps, stopActiveForProject, stopTask } from './runner.js';
 import { PROMPT_PRESETS } from '../../../packages/core/src/presets.js';
 import {
   todoFilesOf, branchOf, headSha, statusPorcelain, validateRepoPath,
@@ -176,7 +176,7 @@ export async function handle(method: string, params: Record<string, unknown>): P
       return removeTask(runnerDeps, text(params.id));
 
     case 'task.stop':
-      return await stopActive();
+      return await stopTask(optString(params.id));
 
     case 'task.prompt':
       return getPromptPreview(runnerDeps, text(params.id));
