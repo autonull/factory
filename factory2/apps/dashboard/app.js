@@ -1,6 +1,13 @@
-import { GoldenLayout } from './vendor/golden-layout.js';
+import { GoldenLayout, LayoutConfig } from './vendor/golden-layout.js';
 
 const app = document.getElementById('app');
+
+const connBanner = document.createElement('div');
+connBanner.className = 'conn-banner hidden';
+connBanner.setAttribute('role', 'status');
+connBanner.setAttribute('aria-live', 'polite');
+connBanner.textContent = '⚠️ Disconnected — reconnecting…';
+document.body.append(connBanner);
 
 function h(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -19,6 +26,13 @@ function h(tag, props = {}, ...children) {
 }
 
 const fmtTime = (ts) => (ts ? new Date(ts).toLocaleTimeString() : '—');
+function fmtDuration(ms) {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  if (m >= 60) return `${Math.floor(m / 60)}h ${m % 60}m`;
+  return m > 0 ? `${m}m ${String(s).padStart(2, '0')}s` : `${s}s`;
+}
 const DISPATCHES = ['continue', 'fresh', 'fork'];
 const dispatchLabel = (value) => value === 'continue'
   ? '🔗 continue session'
@@ -50,9 +64,10 @@ const state = {
   filter: { projectId: '', level: '' },
   viewTaskId: null,
   outputRunId: null,
-  output: '',
   outputs: new Map(),
+  outputLoading: new Set(),
   outputEntries: [],
+  expandedTools: new Set(),
   selectedEntryIndex: -1,
   outputFilter: '',
   scrollLock: false,
@@ -74,7 +89,28 @@ const state = {
 let ws;
 let laneDock = null;
 let nextId = 1;
+let outputFrame = 0;
 const pending = new Map();
+
+function scheduleOutputRender() {
+  if (outputFrame) return;
+  outputFrame = requestAnimationFrame(() => {
+    outputFrame = 0;
+    laneDock?.components.get('output')?.render?.();
+  });
+}
+
+function ensureRunOutput(runId) {
+  if (!runId || state.outputs.has(runId) || state.outputLoading.has(runId)) return;
+  state.outputLoading.add(runId);
+  call('run.get', { id: runId })
+    .then((run) => {
+      if (!state.outputs.has(run.id)) state.outputs.set(run.id, run.output ?? '');
+      if (state.outputRunId === run.id) scheduleOutputRender();
+    })
+    .catch(() => { /* output stays empty until the run streams */ })
+    .finally(() => state.outputLoading.delete(runId));
+}
 
 function call(method, params = {}) {
   const id = nextId++;
@@ -113,7 +149,7 @@ function focusTrap(element) {
     }
   }
   element.addEventListener('keydown', handleTab);
-  first?.focus();
+  element.focus({ preventScroll: true });
   return () => element.removeEventListener('keydown', handleTab);
 }
 
@@ -355,6 +391,7 @@ function connect() {
   const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
   ws = new WebSocket(`${protocol}//${location.host}/ws`);
   ws.onopen = () => {
+    connBanner.classList.add('hidden');
     call('prompt.presets').then((list) => {
       state.presets = list;
       render();
@@ -371,19 +408,24 @@ function connect() {
       state.ready = true;
       render();
     } else if (msg.type === 'output') {
-      const next = appendOutput(msg.runId, msg.text);
+      appendOutput(msg.runId, msg.text);
+      state.lastOutputAt = Date.now();
+      if (msg.runId === state.outputRunId) scheduleOutputRender();
+    } else if (msg.type === 'context') {
+      const run = state.snapshot.runs?.find((r) => r.id === msg.runId);
+      if (run) {
+        run.context_tokens = msg.contextTokens;
+        run.context_window = msg.contextWindow;
+      }
       if (msg.runId === state.outputRunId) {
-        state.output = next;
-        state.lastOutputAt = Date.now();
-        const pre = document.getElementById('output');
-        if (pre) {
-          const atBottom = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 40;
-          pre.textContent = state.output;
-          if (atBottom) pre.scrollTop = pre.scrollHeight;
-        }
+        laneDock?.components.get('output')?.setContext?.(msg.contextTokens, msg.contextWindow);
       }
     } else if (msg.type === 'event') {
       state.events = [msg.event, ...state.events].slice(0, 2000);
+      const payload = msg.event.payload;
+      if (msg.event.type === 'run.failed' && payload && typeof payload === 'object' && payload.autoResume) {
+        toast('Plan timed out — resuming automatically', 'warn', 5000);
+      }
       applyFilters();
     } else if ('id' in msg) {
       const entry = pending.get(msg.id);
@@ -393,7 +435,10 @@ function connect() {
       else entry.resolve(msg.result);
     }
   };
-  ws.onclose = () => setTimeout(connect, 1500);
+  ws.onclose = () => {
+    connBanner.classList.remove('hidden');
+    setTimeout(connect, 1500);
+  };
 }
 
 function parseRoute() {
@@ -465,11 +510,6 @@ function appendOutput(runId, text) {
   return capped;
 }
 
-function syncOutput(run) {
-  // Legacy function - new output pane uses renderEntries()
-  // Keep for compatibility but no-op since old #output element no longer exists
-}
-
 function ensureInfo(projectId) {
   if (state.info?.projectId === projectId) return;
   state.info = { projectId, todoFiles: [], branch: null };
@@ -500,6 +540,7 @@ function render() {
     app.replaceChildren(h('div', { class: 'app' }, sidebar(r), h('main', {}, mainView(r))));
   }
   // Render modals
+  for (const stale of app.querySelectorAll(':scope > .modal, :scope > .toast-container')) stale.remove();
   if (state.modal.type === 'addLane') {
     app.appendChild(createAddLaneModal());
   } else if (state.modal.type === 'hotkeys') {
@@ -628,14 +669,16 @@ function createHotkeysModal() {
     onClose: () => { state.modal = { type: null, data: null }; render(); },
     children: [
       h('h3', {}, icon('⌨️'), ' Keyboard Shortcuts'),
-      h('table', { class: 'hotkeys-table' },
-        h('thead', {}, h('tr', {}, h('th', {}, 'Key'), h('th', {}, 'Action'))),
-        h('tbody', {}, ...hotkeys.map((hk) =>
-          h('tr', {},
-            h('td', {}, h('kbd', { class: `key key-${hk.tone}` }, hk.key)),
-            h('td', {}, hk.action),
-          )
-        )),
+      h('div', { class: 'hotkeys-scroll' },
+        h('table', { class: 'hotkeys-table' },
+          h('thead', {}, h('tr', {}, h('th', {}, 'Key'), h('th', {}, 'Action'))),
+          h('tbody', {}, ...hotkeys.map((hk) =>
+            h('tr', {},
+              h('td', {}, h('kbd', { class: `key key-${hk.tone}` }, hk.key)),
+              h('td', {}, hk.action),
+            )
+          )),
+        ),
       ),
       h('div', { class: 'modal-actions' },
         h('button', {
@@ -881,7 +924,8 @@ function defaultDockConfig() {
               isClosable: false,
               reorderEnabled: false,
               header: { show: false },
-              height: 60,
+              size: '10%',
+              minSize: '64px',
             },
             {
               type: 'row',
@@ -934,7 +978,8 @@ function outputOnlyDockConfig() {
           isClosable: false,
           reorderEnabled: false,
           header: { show: false },
-          height: 60,
+          size: '10%',
+          minSize: '64px',
         },
         {
           type: 'component',
@@ -943,6 +988,7 @@ function outputOnlyDockConfig() {
           isClosable: false,
           reorderEnabled: false,
           header: { show: false },
+          size: '1fr',
         },
       ],
     },
@@ -986,6 +1032,54 @@ function createOutputPane() {
     type: 'search', placeholder: 'Filter entries…', class: 'output-filter', 'aria-label': 'Filter output entries',
     on: { input: (event) => { state.outputFilter = event.target.value; renderEntries(); } },
   });
+  const currentText = () => {
+    const runId = state.outputRunId;
+    return runId ? state.outputs.get(runId) ?? '' : '';
+  };
+  const copyBtn = h('button', {
+    class: 'output-action', title: 'Copy the full transcript', 'aria-label': 'Copy transcript',
+    on: {
+      click: async () => {
+        const text = currentText();
+        if (!text) return;
+        try {
+          await navigator.clipboard.writeText(text);
+          toast('Transcript copied');
+        } catch {
+          toast('Copy failed — clipboard blocked', 'error');
+        }
+      },
+    },
+  }, icon('📋'));
+  const downloadBtn = h('button', {
+    class: 'output-action', title: 'Download the transcript as a .log file', 'aria-label': 'Download transcript',
+    on: {
+      click: () => {
+        const runId = state.outputRunId;
+        const text = currentText();
+        if (!runId || !text) return;
+        const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+        const link = h('a', { href: url, download: `run-${runId.slice(0, 8)}.log` });
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1_000);
+      },
+    },
+  }, icon('💾'));
+  const expandAllGlyph = h('span', { class: 'emoji', 'aria-hidden': 'true' }, '⊞');
+  const expandAllBtn = h('button', {
+    class: 'output-action', title: 'Expand or collapse all tool output', 'aria-label': 'Toggle all tool output',
+    on: {
+      click: () => {
+        const tools = state.outputEntries.filter((entry) => entry.type === 'tool');
+        const allOpen = tools.length > 0 && tools.every((entry) => state.expandedTools.has(entry.index));
+        if (allOpen) state.expandedTools.clear();
+        else for (const entry of tools) state.expandedTools.add(entry.index);
+        renderEntries();
+      },
+    },
+  }, expandAllGlyph);
 
   const stopBtn = h('button', {
     class: 'stop',
@@ -1008,18 +1102,11 @@ function createOutputPane() {
     on: { click: () => wrapUp() },
   }, icon('🏁'), ' Wrap-up');
 
-  const hint = (key, symbol, label, tone) =>
-    h('span', { class: 'hint' },
-      h('kbd', { class: `key key-${tone}` }, key),
-      icon(symbol),
-      label,
-    );
-
   const el = h('div', { class: 'pane pane-output' },
     h('div', { class: 'spread output-head' },
-      h('div', { class: 'row small muted' }, statusEl, liveEl, meterEl),
+      h('div', { class: 'row small muted' }, statusEl, liveEl, meterEl, copyBtn, downloadBtn),
       statsEl,
-      h('div', { class: 'row small output-toolbar' }, fontSizeEl, filterInput),
+      h('div', { class: 'row small output-toolbar' }, expandAllBtn, fontSizeEl, filterInput),
     ),
     entriesContainer,
     h('div', { class: 'row actions' },
@@ -1027,22 +1114,6 @@ function createOutputPane() {
       continueBtn,
       retryBtn,
       wrapupBtn,
-      h('span', { class: 'small muted hotkeys' },
-        hint('Esc', '⏹️', 'stop', 'stop'),
-        hint('C', '▶️', 'continue', 'continue'),
-        hint('R', '🔄', 'retry', 'retry'),
-        hint('W', '🏁', 'wrap', 'wrap'),
-        hint('A', '➕', 'add', 'add'),
-        hint('T', '📋', 'tasks', 'tasks'),
-        hint('S', '⚙️', 'settings', 'settings'),
-        hint('L', '📜', 'log', 'log'),
-        hint('B', '↔️', 'sidebar', 'sidebar'),
-        hint('M', '🧠', 'models', 'models'),
-        hint('J/K', '↕', 'nav', 'nav'),
-        hint('/', '🔍', 'filter', 'filter'),
-        hint('Space', '🔒', 'scroll', 'scroll'),
-        hint('Cmd+K', '⌘', 'palette', 'help'),
-      ),
     ),
   );
 
@@ -1054,6 +1125,7 @@ function createOutputPane() {
     let currentEntry = null;
     const lines = rawOutput.split('\n');
     for (const line of lines) {
+      if (line.trim() === '' && (!currentEntry || currentEntry.type !== 'text')) continue;
       if (line.startsWith('[thinking]')) {
         if (currentEntry) entries.push(currentEntry);
         currentEntry = { type: 'thinking', timestamp: Date.now(), payload: line.slice(10).trim() };
@@ -1114,13 +1186,21 @@ function createOutputPane() {
       content = h('pre', { class: 'entry-text' }, entry.payload);
     } else if (entry.type === 'tool') {
       const { tool, detail, failed } = entry.payload;
+      const expanded = state.expandedTools.has(entry.index);
       content = h('div', { class: `entry-tool${failed ? ' failed' : ''}` },
         h('span', { class: 'tool-summary' }, `[${tool}] ${detail}`),
         h('button', {
-          class: 'tool-expand small', 'aria-label': 'Expand tool output',
-          on: { click: () => { entry.expanded = !entry.expanded; renderEntries(); } },
-        }, entry.expanded ? '▼' : '▶'),
-        entry.expanded ? h('pre', { class: 'tool-output' }, detail) : null,
+          class: 'tool-expand small',
+          'aria-label': expanded ? 'Collapse tool output' : 'Expand tool output',
+          on: {
+            click: () => {
+              if (expanded) state.expandedTools.delete(entry.index);
+              else state.expandedTools.add(entry.index);
+              renderEntries();
+            },
+          },
+        }, expanded ? '▼' : '▶'),
+        expanded ? h('pre', { class: 'tool-output' }, detail) : null,
       );
     } else if (entry.type === 'thinking') {
       content = h('div', { class: 'entry-thinking' },
@@ -1152,7 +1232,16 @@ function createOutputPane() {
     const runId = state.outputRunId;
     const raw = runId ? state.outputs.get(runId) ?? '' : '';
     const entries = raw ? parseEntries(raw) : [];
+    entries.forEach((entry, index) => { entry.index = index; });
     state.outputEntries = entries;
+    copyBtn.disabled = !raw;
+    downloadBtn.disabled = !raw;
+    const tools = entries.filter((entry) => entry.type === 'tool');
+    const allOpen = tools.length > 0 && tools.every((entry) => state.expandedTools.has(entry.index));
+    expandAllBtn.disabled = tools.length === 0;
+    expandAllBtn.title = allOpen ? 'Collapse all tool output' : 'Expand all tool output';
+    expandAllBtn.setAttribute('aria-label', allOpen ? 'Collapse all tool output' : 'Expand all tool output');
+    expandAllGlyph.textContent = allOpen ? '⊟' : '⊞';
     const filtered = entries.filter((e, i) => {
       const filter = state.outputFilter?.toLowerCase() ?? '';
       return !filter || JSON.stringify(e.payload).toLowerCase().includes(filter);
@@ -1163,17 +1252,21 @@ function createOutputPane() {
     const start = Math.max(0, filtered.length - MAX_ENTRIES);
     const visible = filtered.slice(start);
     const offset = start;
+    if (visible.length === 0) {
+      const message = !runId
+        ? 'No run selected — queue a task or pick one in Tasks.'
+        : !raw
+          ? (state.outputLoading?.has(runId) ? 'Loading output…' : 'No output yet — waiting for the run to start…')
+          : 'No entries match the filter.';
+      entriesContainer.replaceChildren(h('p', { class: 'empty output-empty' }, message));
+      return;
+    }
     entriesContainer.replaceChildren(...visible.map((entry, i) => renderEntry(entry, i + offset)));
     if (!state.scrollLock) entriesContainer.scrollTop = entriesContainer.scrollHeight;
   }
 
-  function updateMeter(run) {
-    if (!run) { meterEl.textContent = ''; return; }
-    const runData = state.outputs.get(run.id);
-    if (!runData) { meterEl.textContent = ''; return; }
-    const contextTokens = run.context_tokens;
-    const contextWindow = run.context_window;
-    if (contextTokens === null || contextWindow === null) {
+  function paintMeter(contextTokens, contextWindow) {
+    if (!contextTokens || !contextWindow) {
       meterEl.textContent = '🧠 —';
       return;
     }
@@ -1182,8 +1275,15 @@ function createOutputPane() {
     meterEl.innerHTML = `<span class="meter-label">🧠</span> <div class="meter-track"><div class="meter-fill ${colorClass}" style="width: ${percent}%"></div></div> <span class="meter-value">${percent}%</span> <span class="meter-detail">${(contextTokens/1000).toFixed(1)}k / ${(contextWindow/1000).toFixed(1)}k</span>`;
   }
 
+  function updateMeter(run) {
+    if (!run) { meterEl.textContent = ''; return; }
+    paintMeter(run.context_tokens, run.context_window);
+  }
+
   return {
     el,
+    render: renderEntries,
+    setContext: (contextTokens, contextWindow) => paintMeter(contextTokens, contextWindow),
     update(projectId, data) {
       const { running, pending, tasks, runs, retryable } = data;
       stopBtn.disabled = !running;
@@ -1199,7 +1299,13 @@ function createOutputPane() {
         h('span', { class: 'stage-chip muted' }, icon('📊'), ` ${runs.length} run${runs.length === 1 ? '' : 's'}`),
       );
       const run = displayedRun(projectId);
-      if (run) updateMeter(run);
+      const nextRunId = run?.id ?? null;
+      if (nextRunId !== state.outputRunId) state.expandedTools.clear();
+      state.outputRunId = nextRunId;
+      if (run) {
+        updateMeter(run);
+        ensureRunOutput(run.id);
+      }
       renderEntries();
       updateStatusLine();
     },
@@ -1329,14 +1435,22 @@ function createQueuePane() {
       const { tasks, snap } = data;
       empty.style.display = tasks.length === 0 ? '' : 'none';
       if (tasks.length === 0) { list.replaceChildren(); return; }
+      const pendingOrder = new Map(
+        tasks.filter((task) => task.status === 'pending').map((task, index) => [task.id, index + 1]),
+      );
       list.replaceChildren(...tasks.toReversed().map((task) => {
         const taskRuns = snap.runs.filter((r) => r.task_id === task.id);
+        const activeRun = taskRuns.find((r) => r.status === 'running');
+        const queuePos = pendingOrder.get(task.id);
         const label = taskLabel(task);
         const select = h('select', {
           'aria-label': `Dispatch for ${label}`,
           on: { change: (event) => call('task.setDispatch', { id: task.id, dispatch: event.target.value }).catch(fail) },
-        }, ...dispatchOptions());
+        }, ...dispatchOptions(true));
         select.value = task.dispatch;
+        const retryHint = task.dispatch === 'fresh'
+          ? 'Retry (R) starts a fresh session.'
+          : 'Retry (R) resumes the session.';
         return h('li', { class: `task ${task.status}${task.id === state.viewTaskId ? ' viewed' : ''}` },
           h('button', {
             class: 'task-main',
@@ -1348,6 +1462,9 @@ function createQueuePane() {
           ),
           h('span', { class: 'row' },
             h('span', { class: 'muted small' }, icon('📊'), ` ${taskRuns.length} run${taskRuns.length === 1 ? '' : 's'}`),
+            queuePos ? h('span', { class: 'small muted' }, icon('⏳'), ` #${queuePos} in queue`) : null,
+            activeRun ? h('span', { class: 'small muted' }, icon('⏱'), ' ',
+              h('span', { 'data-started': activeRun.started_at }, `${fmtDuration(Date.now() - activeRun.started_at)} elapsed`)) : null,
             h('span', { class: 'small muted' }, icon('🔗'), ' session'),
             select,
             task.status === 'failed' || task.status === 'stopped' ? h('button', {
@@ -1360,7 +1477,7 @@ function createQueuePane() {
             }, icon('🗑'), ' Remove') : null,
           ),
           task.error ? h('span', { class: 'error small' },
-            `${task.error} — ${task.status === 'stopped' ? 'Retry (R) to run it again.' : 'Retry (R), or switch model in Models (M).'}`) : null,
+            `${task.error} — ${task.status === 'stopped' ? 'Retry (R) to run it again.' : retryHint}`) : null,
         );
       }));
     },
@@ -1498,11 +1615,29 @@ function fillLaneHeader(dock, data) {
   }
 }
 
+const LAYOUT_KEY = 'factory2.layouts.v3';
+
+function normalizeDockConfig(config) {
+  if (!config) return null;
+  return config.resolved ? LayoutConfig.fromResolved(config) : config;
+}
+
 function loadDockLayout(dock, config) {
   dock.components.clear();
   try {
-    dock.layout.loadLayout(config);
-  } catch { /* keep the current dock if a reload fails */ }
+    dock.layout.loadLayout(normalizeDockConfig(config));
+    return true;
+  } catch (error) {
+    console.error('[dock] loadLayout failed, falling back to default', error);
+    try {
+      dock.components.clear();
+      dock.layout.loadLayout(state.dock.sidebar ? defaultDockConfig() : outputOnlyDockConfig());
+      return true;
+    } catch (fallbackError) {
+      console.error('[dock] default loadLayout failed', fallbackError);
+      return false;
+    }
+  }
 }
 
 function updateLaneDock() {
@@ -1513,7 +1648,6 @@ function updateLaneDock() {
   fillLaneHeader(dock, data);
   dock.layout.updateSizeFromContainer();
   for (const pane of dock.components.values()) pane.update?.(dock.projectId, data);
-  syncOutput(displayedRun(dock.projectId));
   applyFilters();
   updateStatusLine();
 }
@@ -1555,17 +1689,22 @@ function mountLane(projectId) {
   loadDockLayout(dock, config);
   updateLaneDock();
   // Save layout on changes
-  layout.on('stateChanged', () => saveLayout(projectId, layout.toConfig()));
+  layout.on('stateChanged', () => saveLayout(projectId));
 }
 
-function saveLayout(projectId, config) {
-  state.layout[projectId] = config;
-  localStorage.setItem('factory2.layouts.v2', JSON.stringify(state.layout));
+function saveLayout(projectId) {
+  if (!laneDock || laneDock.projectId !== projectId || !laneDock.layout.isInitialised) return;
+  try {
+    state.layout[projectId] = laneDock.layout.saveLayout();
+    localStorage.setItem(LAYOUT_KEY, JSON.stringify(state.layout));
+  } catch (error) {
+    console.error('[dock] saveLayout failed', error);
+  }
 }
 
 function loadSavedLayouts() {
   try {
-    const saved = localStorage.getItem('factory2.layouts.v2');
+    const saved = localStorage.getItem(LAYOUT_KEY);
     if (saved) state.layout = JSON.parse(saved);
   } catch { state.layout = {}; }
 }
@@ -1586,8 +1725,7 @@ function applySidebarCollapse() {
   const dock = laneDock;
   if (!dock) return;
   const config = state.dock.sidebar ? defaultDockConfig() : outputOnlyDockConfig();
-  loadDockLayout(dock, config);
-  saveLayout(dock.projectId, config);
+  if (loadDockLayout(dock, config)) saveLayout(dock.projectId);
 }
 
 function toggleSidebar() {
@@ -1843,7 +1981,6 @@ function applyFilters() {
 window.addEventListener('hashchange', () => {
   state.viewTaskId = null;
   state.outputRunId = null;
-  state.output = '';
   state.notice = '';
   destroyDock();
   render();
@@ -1940,6 +2077,10 @@ function tick() {
     const before = el.getAttribute('data-before') ?? '';
     const after = el.getAttribute('data-after') ?? '';
     el.textContent = `${before}${coolingLeft(until)}s${after}`;
+  }
+  for (const el of document.querySelectorAll('[data-started]')) {
+    const started = Number(el.getAttribute('data-started'));
+    if (started) el.textContent = `${fmtDuration(now - started)} elapsed`;
   }
   if (expired) render();
   updateStatusLine();
