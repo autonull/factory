@@ -4,6 +4,7 @@ import { recordEvent, type TaskRow } from './store.js';
 import { emit } from './events.js';
 import { pidAlive, processGroupAlive, processLooksLikeAgent, killProcessGroupByPid } from './process.js';
 import { basename } from 'node:path';
+import { setTaskStatus } from './task-state.js';
 
 export type RecoveryOutcome = 'dead' | 'killed' | 'not-agent' | 'survived' | 'no-pid';
 
@@ -82,10 +83,13 @@ export function healOnStartup(
     deps.db.prepare("UPDATE runs SET status = 'failed', error = 'interrupted by restart', output = COALESCE(output, '') || ?, ended_at = ? WHERE id = ?")
       .run('\n[run.failed] interrupted by restart\n', Date.now(), run.id);
   }
-  deps.db.prepare("UPDATE tasks SET status = 'queued', updated_at = ? WHERE status = 'running'").run(Date.now());
+  const now = Date.now();
+  const running = deps.db.prepare("SELECT id FROM tasks WHERE status = 'running'").all() as { id: string }[];
+  for (const { id } of running) {
+    setTaskStatus(deps.db, id, 'queued', { from: 'running', updatedAt: now });
+  }
   for (const [taskId, error] of heldTasks) {
-    deps.db.prepare("UPDATE tasks SET status = 'failed', error = ?, updated_at = ? WHERE id = ?")
-      .run(error, Date.now(), taskId);
+    setTaskStatus(deps.db, taskId, 'failed', { from: ['running', 'queued'], error, updatedAt: now });
   }
   // Re-enqueue queued tasks
   const pending = deps.db.prepare(`

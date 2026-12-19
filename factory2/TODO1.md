@@ -128,16 +128,33 @@ WP4 ──► WP6 (Nice-to-Have)
 
 | Component | Current Location | Unified Into | Rationale |
 |-----------|------------------|--------------|-----------|
-| Model selector logic | `packages/core/src/model-selector.ts` + dashboard `state.js` | Single module in core | Already done in refactor; dashboard imports from core |
-| Task state machine | Scattered in runner | `packages/core/src/task-state.ts` (new) | Centralize `pending`→`queued`→`running`→`done/failed` |
-| Model resolution | `models.ts` + `context-window.ts` + startup | `packages/core/src/model-registry.ts` (new) | Single source for model list, validation, cooldown |
-| Queue scheduling | Runner's `enqueue()` + `PQueue` | `packages/core/src/scheduler.ts` (new) | Extract priority, fairness, yielding logic |
-| Task lifecycle events | Runner + handlers | `packages/core/src/task-events.ts` (new) | Single event emission point |
+| Model selector logic | `packages/core/src/model-registry.ts` | Single module in core | ✅ `model-selector.ts` removed; dashboard uses core APIs |
+| Task state machine | `packages/core/src/task-state.ts` | Centralized transitions | ✅ `pending`→`queued`→`running`→`done/failed/stopped` validated |
+| Model resolution | `models.ts` + `context-window.ts` + startup | `packages/core/src/model-registry.ts` | ✅ single source for list, validation, cooldown |
+| Queue scheduling | `packages/core/src/scheduler.ts` | PQueue extracted from runner | ✅ priority, fairness, yielding, pause/cancel |
+| Task lifecycle events | Runner + handlers | `packages/core/src/task-events.ts` | ⏳ optional; no drift yet, skipped |
 
-**New modules to create (minimal, focused):**
-- `task-state.ts` — state transitions, validation
-- `model-registry.ts` — opencode API sync, validation, cooldown
-- `scheduler.ts` — priority, fairness, yielding, pipelining
+**New modules (created 2026-12-19):**
+- [x] `task-state.ts` — state transitions, validation
+- [x] `model-registry.ts` — opencode API sync, validation, cooldown
+- [x] `scheduler.ts` — priority, fairness, yielding, pipelining
+
+### Consolidation Pass (2026-12-19)
+
+| Module | Lines | Responsibility |
+|--------|-------|----------------|
+| `task-state.ts` | 78 | `TASK_STATUSES`, transition table, `canTransition`, `isRetryable`, `isRemovable`, `setTaskStatus` |
+| `model-registry.ts` | 170 | model list from DB/env, candidate order, cooldown table, API validation, fallback pick, `createModelRegistry` |
+| `scheduler.ts` | 148 | PQueue ownership, dedupe/reload, priority dequeue, pause/resume, cancel queued, `otherQueuedCount`, `shouldYieldTask` |
+
+- `runner.ts` 678 → 615 lines: queue bookkeeping and yield policy extracted; runner keeps run orchestration only.
+- `model-selector.ts` deleted; `runner.ts` and `preflight.ts` import the registry.
+- `models.ts` keeps error classification and context-window lookup.
+- `recovery.ts`, `retryTask`, `removeTask`, stop/cancel paths now use `setTaskStatus`.
+
+**Verification:** `npx tsc --noEmit` clean; `npx vitest run` 65/65 pass.
+
+**Remaining:** none in WP1–WP6. Optional future item: `task-events.ts` (single event emission point) from the Components table — only worth adding if event call sites drift.
 
 ---
 
@@ -186,8 +203,9 @@ WP4 ──► WP6 (Nice-to-Have)
 | File I/O handlers | `48c4799` |
 | Dashboard modularization (panes/) | `48c4799` |
 | Model selector shared module | `3e5f05a` |
-| **Add `queued` task state (1.1, 3.2)** | (this session) |
-| **Dashboard queue pane shows queued tasks with position (1.5, 3.3)** | (this session) |
+| **Add `queued` task state (1.1, 3.2)** | `31289c3` |
+| **Dashboard queue pane shows queued tasks with position (1.5, 3.3)** | `31289c3` |
+| **Consolidation: `task-state`, `model-registry`, `scheduler`** | (this commit) |
 
 ---
 

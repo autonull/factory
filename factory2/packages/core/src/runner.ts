@@ -1,6 +1,5 @@
 // @ts-nocheck
 import type { Database } from 'better-sqlite3';
-import PQueue from 'p-queue';
 import type { FactoryConfig } from './config.js';
 import {
   type EventFields,
@@ -24,9 +23,11 @@ import { createLogger } from './logger.js';
 import { emit } from './events.js';
 import { createOutputBuffer } from './output-buffer.js';
 import { createContextWindowResolver } from './context-window.js';
-import { createModelSelector } from './model-selector.js';
+import { createModelRegistry } from './model-registry.js';
 import { createContinuationScheduler, maybeContinue } from './continuation.js';
 import { healOnStartup, autoResumeAfterTimeout, shouldReenqueue } from './recovery.js';
+import { createScheduler, type QueuedTask, otherQueuedCount, shouldYieldTask } from './scheduler.js';
+import { isRemovable, isRetryable, setTaskStatus } from './task-state.js';
 
 const log = createLogger('runner');
 
@@ -38,21 +39,13 @@ export interface RunnerDependencies {
 export function createRunner(deps: RunnerDependencies) {
   const outputBuffer = createOutputBuffer();
   const contextWindowResolver = createContextWindowResolver({ config: deps.config });
-  const modelSelector = createModelSelector(deps);
+  const modelRegistry = createModelRegistry(deps);
   const continuationScheduler = createContinuationScheduler(deps);
-  const legacyCooldowns = new Map<string, number>();
-  const activeTaskIds = new Set<string>();
-  const pendingEnqueues = new Map<string, TaskRow & { repo_path: string }>();
-  const queue = new PQueue({ concurrency: 1, autoStart: true });
 
   function appendOutput(runId: string, text: string): void {
     outputBuffer.append(runId, text, runningRunId, deps.config);
     outputBuffer.scheduleFlush(runId, () => outputBuffer.flush(runId, deps.db, deps.config));
   }
-  queue.addEventListener('error', (event) => {
-    const detail = (event as { detail?: unknown }).detail;
-    log.error('[queue] task error: %s', detail instanceof Error ? detail.message : String(detail));
-  });
   let runningChild: AdapterChild | null = null;
   let runningTaskId: string | null = null;
   let runningRunId: string | null = null;
@@ -60,6 +53,15 @@ export function createRunner(deps: RunnerDependencies) {
   let shuttingDown = false;
   let wakeWait: (() => void) | null = null;
   let nextTaskPreparation: Promise<void> | null = null;
+
+  const scheduler = createScheduler({
+    db: deps.db,
+    run: (task) => runTask(task),
+    isCurrentTask: (id) => id === runningTaskId,
+    isShuttingDown: () => shuttingDown,
+    logEvent: (type, fields = {}) => logEvent(type, fields),
+    emitSnapshot: () => emit('snapshot', snapshot(deps.db, deps.config.model)),
+  });
 
   function logEvent(type: string, fields: EventFields = {}): void {
     const entry = recordEvent(deps.db, type, fields, deps.config.eventRetention);
@@ -74,7 +76,7 @@ export function createRunner(deps: RunnerDependencies) {
         { status: string } | undefined;
       if (!row || row.status !== 'queued') return false;
       const project = requireProject(deps.db, task.project_id);
-      const choice = modelSelector.nextModel(project.model, new Set(), legacyCooldowns);
+      const choice = modelRegistry.nextModel(project.model, new Set());
       if (choice.model) return true;
       const reason = choice.waitingFor
         ? `waiting for model ${choice.waitingFor} (cooling)`
@@ -148,7 +150,7 @@ export function createRunner(deps: RunnerDependencies) {
     nextTaskPreparation = prepareNextTask();
     deps.db.prepare("INSERT INTO runs (id, task_id, project_id, status, started_at) VALUES (?, ?, ?, 'running', ?)")
       .run(runId, task.id, task.project_id, startedAt);
-    deps.db.prepare("UPDATE tasks SET status = 'running', error = NULL, updated_at = ? WHERE id = ?").run(startedAt, task.id);
+    setTaskStatus(deps.db, task.id, 'running', { from: 'queued', error: null, updatedAt: startedAt });
     logEvent('run.started', {
       projectId: task.project_id,
       taskId: task.id,
@@ -170,21 +172,16 @@ export function createRunner(deps: RunnerDependencies) {
     async function checkYield(): Promise<boolean> {
       if (yielded) return false;
       const elapsed = Date.now() - runStartedAt;
-      if (elapsed >= deps.config.maxRunTimeMs) {
-        // Check if there are other queued tasks
-        const otherQueued = deps.db.prepare(`
-          SELECT COUNT(*) AS n FROM tasks WHERE status = 'queued' AND id != ?
-        `).get(task.id) as { n: number };
-        if (otherQueued.n > 0) {
-          log.info('[yield] task=%s yielding after %dms, %d other queued', task.id, elapsed, otherQueued.n);
-          appendOutput(runId, `\n[yield] yielding after ${Math.round(elapsed / 1000)}s to allow other tasks to run\n`);
-          // Stop the current run
-          const target = runningChild;
-          target?.kill('SIGTERM');
-          setTimeout(() => { target?.kill('SIGKILL'); }, 2_000).unref();
-          yielded = true;
-          return true;
-        }
+      const otherQueued = otherQueuedCount(deps.db, task.id);
+      if (shouldYieldTask(elapsed, deps.config.maxRunTimeMs, otherQueued)) {
+        log.info('[yield] task=%s yielding after %dms, %d other queued', task.id, elapsed, otherQueued);
+        appendOutput(runId, `\n[yield] yielding after ${Math.round(elapsed / 1000)}s to allow other tasks to run\n`);
+        // Stop the current run
+        const target = runningChild;
+        target?.kill('SIGTERM');
+        setTimeout(() => { target?.kill('SIGKILL'); }, 2_000).unref();
+        yielded = true;
+        return true;
       }
       return false;
     }
@@ -193,7 +190,7 @@ export function createRunner(deps: RunnerDependencies) {
       if (await checkYield()) break;
       if (stoppingRunId === runId || shuttingDown) break;
       const freshProject = requireProject(deps.db, task.project_id);
-      const choice = modelSelector.nextModel(freshProject.model, attempted, legacyCooldowns);
+      const choice = modelRegistry.nextModel(freshProject.model, attempted);
       if (!choice.model) {
         if (choice.waitingFor) {
           const reason = `waiting for model ${choice.waitingFor} (cooling)`;
@@ -245,15 +242,15 @@ export function createRunner(deps: RunnerDependencies) {
       if (stoppingRunId === runId) break;
       if (yielded) break;
       if (!attempt.timedOut && attempt.exitCode === 0) {
-        modelSelector.noteSuccess(model, legacyCooldowns);
+        modelRegistry.noteSuccess(model);
         lastError = null;
         break;
       }
       lastError = attempt.error;
-      modelSelector.noteFailure(model, legacyCooldowns);
+      modelRegistry.noteFailure(model);
       if (attempt.sessionId) sessionId = attempt.sessionId;
       emit('snapshot', snapshot(deps.db, deps.config.model));
-      const next = modelSelector.nextModel(freshProject.model, attempted, legacyCooldowns);
+      const next = modelRegistry.nextModel(freshProject.model, attempted);
       const target = next.model ?? next.waitingFor;
       if (target) {
         logEvent('run.fallback', {
@@ -289,13 +286,10 @@ export function createRunner(deps: RunnerDependencies) {
         .get(task.id) as { n: number }).n;
       const timeoutRetry = failed && autoResumeAfterTimeout(result, task, timeoutFailures);
       const taskUpdated = overflowRetry
-        ? deps.db.prepare("UPDATE tasks SET status = 'queued', error = NULL, dispatch = 'fresh', updated_at = ? WHERE id = ?")
-          .run(endedAt, task.id)
+        ? { changes: setTaskStatus(deps.db, task.id, 'queued', { from: 'running', error: null, dispatch: 'fresh', updatedAt: endedAt }) }
         : timeoutRetry
-          ? deps.db.prepare("UPDATE tasks SET status = 'queued', error = NULL, dispatch = 'continue', updated_at = ? WHERE id = ?")
-            .run(endedAt, task.id)
-          : deps.db.prepare('UPDATE tasks SET status = ?, error = ?, updated_at = ? WHERE id = ?')
-            .run(failed ? 'failed' : 'done', error, endedAt, task.id);
+          ? { changes: setTaskStatus(deps.db, task.id, 'queued', { from: 'running', error: null, dispatch: 'continue', updatedAt: endedAt }) }
+          : { changes: setTaskStatus(deps.db, task.id, failed ? 'failed' : 'done', { from: 'running', error, updatedAt: endedAt }) };
       const outputCount = outputBuffer.getStats(runId) ?? { messages: 0, bytes: 0 };
       logEvent(failed ? 'run.failed' : 'run.done', {
         projectId: task.project_id,
@@ -347,8 +341,7 @@ export function createRunner(deps: RunnerDependencies) {
       const contextWindow = contextInfo?.window ?? null;
       deps.db.prepare(`UPDATE runs SET status = 'yielded', session_id = ?, error = NULL, context_tokens = ?, context_window = ?, ended_at = ? WHERE id = ?`)
         .run(result?.sessionId ?? sessionId, contextTokens, contextWindow, endedAt, runId);
-      deps.db.prepare("UPDATE tasks SET status = 'queued', error = NULL, dispatch = 'continue', updated_at = ? WHERE id = ?")
-        .run(endedAt, task.id);
+      setTaskStatus(deps.db, task.id, 'queued', { from: 'running', error: null, dispatch: 'continue', updatedAt: endedAt });
       logEvent('run.yielded', {
         projectId: task.project_id,
         taskId: task.id,
@@ -387,8 +380,7 @@ export function createRunner(deps: RunnerDependencies) {
           .run(message, capOutput(outputBuffer.get(runRow.id), deps.config.maxOutput), endedAt, runRow.id);
       }
       if (deps.db.prepare('SELECT id FROM tasks WHERE id = ?').get(task.id)) {
-        deps.db.prepare("UPDATE tasks SET status = 'failed', error = ?, updated_at = ? WHERE id = ?")
-          .run(message, endedAt, task.id);
+        setTaskStatus(deps.db, task.id, 'failed', { force: true, error: message, updatedAt: endedAt });
       }
       emit('snapshot', snapshot(deps.db, deps.config.model));
     } finally {
@@ -403,40 +395,12 @@ export function createRunner(deps: RunnerDependencies) {
     }
   }
 
-  function enqueue(task: TaskRow & { repo_path: string }) {
-    if (shuttingDown) return;
-    if (activeTaskIds.has(task.id)) {
-      pendingEnqueues.set(task.id, task);
-      return;
-    }
-    activeTaskIds.add(task.id);
-    queue.add(() => runTask(task))
-      .catch((error: unknown) => {
-        const message = error instanceof Error ? error.message : String(error);
-        log.error('[queue] task=%s failed: %s', task.id, message);
-      })
-      .finally(() => {
-        activeTaskIds.delete(task.id);
-        if (!pendingEnqueues.delete(task.id) || shuttingDown) return;
-        const row = deps.db.prepare(`
-          SELECT t.*, p.repo_path FROM tasks t JOIN projects p ON p.id = t.project_id
-          WHERE t.id = ?
-        `).get(task.id) as (TaskRow & { repo_path: string }) | undefined;
-        if (row) enqueue(row);
-      });
+  function enqueue(task: QueuedTask): void {
+    scheduler.enqueue(task);
   }
 
   function refreshQueue(): void {
-    for (const id of [...activeTaskIds]) {
-      if (id !== runningTaskId) activeTaskIds.delete(id);
-    }
-    pendingEnqueues.clear();
-    queue.clear();
-    const rows = deps.db.prepare(`
-      SELECT t.*, p.repo_path FROM tasks t JOIN projects p ON p.id = t.project_id
-      WHERE t.status = 'queued' ORDER BY t.priority, t.created_at
-    `).all() as Array<TaskRow & { repo_path: string }>;
-    for (const row of rows) enqueue(row);
+    scheduler.refresh();
   }
 
   continuationScheduler.setEnqueue(enqueue);
@@ -456,16 +420,14 @@ export function createRunner(deps: RunnerDependencies) {
     wakeWait?.();
     for (const timer of (continuationScheduler as any).continuationTimers ?? []) clearTimeout(timer);
     continuationScheduler.clear();
-    pendingEnqueues.clear();
-    queue.pause();
-    queue.clear();
+    scheduler.stopPending();
     if (runningRunId) stoppingRunId = runningRunId;
     if (runningChild) {
       log.info('[shutdown] killing pid=%d', runningChild.pid);
       runningChild.kill('SIGTERM');
       await runningChild.promise;
     }
-    await queue.onIdle();
+    await scheduler.onIdle();
   }
 
   async function stopActive(): Promise<boolean> {
@@ -507,8 +469,7 @@ export function createRunner(deps: RunnerDependencies) {
     if (!taskId || taskId === runningTaskId) return stopActive();
     const task = deps.db.prepare("SELECT * FROM tasks WHERE id = ? AND status = 'queued'").get(taskId) as TaskRow | undefined;
     if (!task) return false;
-    const now = Date.now();
-    deps.db.prepare("UPDATE tasks SET status = 'stopped', updated_at = ? WHERE id = ? AND status = 'queued'").run(now, task.id);
+    setTaskStatus(deps.db, task.id, 'stopped', { from: 'queued' });
     logEvent('task.stopped', {
       projectId: task.project_id,
       taskId: task.id,
@@ -519,43 +480,19 @@ export function createRunner(deps: RunnerDependencies) {
   }
 
   function pauseQueue(): boolean {
-    if (queue.isPaused) return false;
-    queue.pause();
-    logEvent('queue.paused', { payload: { queued: queue.size } });
-    emit('snapshot', snapshot(deps.db, deps.config.model));
-    return true;
+    return scheduler.pause();
   }
 
   function resumeQueue(): boolean {
-    if (!queue.isPaused) return false;
-    queue.start();
-    logEvent('queue.resumed', { payload: { queued: queue.size } });
-    emit('snapshot', snapshot(deps.db, deps.config.model));
-    return true;
+    return scheduler.resume();
   }
 
   function queueState(): { paused: boolean; queued: number; waiting: number } {
-    return { paused: queue.isPaused, queued: queue.size, waiting: queue.pending };
+    return scheduler.state();
   }
 
   function cancelQueued(projectId?: string): string[] {
-    const rows = (projectId
-      ? deps.db.prepare("SELECT id FROM tasks WHERE status = 'queued' AND project_id = ?").all(projectId)
-      : deps.db.prepare("SELECT id FROM tasks WHERE status = 'queued'").all()) as { id: string }[];
-    if (rows.length === 0) return [];
-    const now = Date.now();
-    const ids = rows.map((row) => row.id);
-    const update = deps.db.prepare("UPDATE tasks SET status = 'stopped', updated_at = ? WHERE id = ? AND status = 'queued'");
-    deps.db.transaction(() => {
-      for (const id of ids) {
-        update.run(now, id);
-        pendingEnqueues.delete(id);
-      }
-    })();
-    logEvent('queue.cancelled', { projectId: projectId ?? null, payload: { count: ids.length, ids } });
-    refreshQueue();
-    emit('snapshot', snapshot(deps.db, deps.config.model));
-    return ids;
+    return scheduler.cancelQueued(projectId);
   }
 
   function getOutput(runId: string): string {
@@ -611,9 +548,9 @@ export function addTask(
 
 export function retryTask(deps: RunnerDependencies, taskId: string): boolean {
   const task = requireTask(deps.db, taskId);
-  if (task.status !== 'failed' && task.status !== 'stopped') throw new Error('only a failed or stopped task can be retried');
-  deps.db.prepare("UPDATE tasks SET status = 'queued', error = NULL, updated_at = ? WHERE id = ?")
-    .run(Date.now(), task.id);
+  if (!isRetryable(task.status)) throw new Error('only a failed or stopped task can be retried');
+  setTaskStatus(deps.db, task.id, 'queued', { from: 'failed', error: null });
+  setTaskStatus(deps.db, task.id, 'queued', { from: 'stopped', error: null });
   emit('event', recordEvent(deps.db, 'task.retried', { projectId: task.project_id, taskId: task.id }, deps.config.eventRetention));
   emit('snapshot', snapshot(deps.db, deps.config.model));
   return true;
@@ -635,7 +572,7 @@ export function setDispatch(deps: RunnerDependencies, taskId: string, dispatch: 
 
 export function removeTask(deps: RunnerDependencies, taskId: string): boolean {
   const task = requireTask(deps.db, taskId);
-  if (task.status === 'running') throw new Error('cannot remove a running task');
+  if (!isRemovable(task.status)) throw new Error('cannot remove a running task');
   deps.db.prepare('DELETE FROM tasks WHERE id = ?').run(task.id);
   emit('event', recordEvent(deps.db, 'task.removed', {
     projectId: task.project_id,

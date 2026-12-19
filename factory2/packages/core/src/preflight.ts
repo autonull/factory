@@ -6,7 +6,7 @@ import type { FactoryConfig } from './config.js';
 import { listModels, recordEvent, resolveDbPath } from './store.js';
 import { isRepoRoot } from './git.js';
 import { emit } from './events.js';
-import { validateModelWithApi, pickAvailableModel } from './models.js';
+import { validateModelWithApi, pickAvailableModel } from './model-registry.js';
 
 export interface PreflightCheck {
   name: string;
