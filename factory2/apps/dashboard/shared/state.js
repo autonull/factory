@@ -65,11 +65,16 @@ export function shortText(text, max = 48) {
 export function modelHintNode(project) {
   if (!project.model) return [icon('⚙️'), ' Auto'];
   const summary = modelSummary(project);
+  const now = Date.now();
   if (summary.preferredReady) {
     return [icon('✅'), ` ${project.model} preferred · next ready ${summary.next}`];
   }
   if (summary.preferredCooling) {
-    return [icon('⏳'), ` prefers ${project.model} (`, stateNode(summary.preferredCooling), `) · waiting for ${summary.waitingFor}`];
+    const preferredModel = summary.preferred;
+    const until = preferredModel?.cooldown_until ?? 0;
+    const label = until > now ? `cooling (${coolingLeft(until)}s)` : 'cooling';
+    const coolingEl = h('span', { class: 'warn', 'data-cooldown': until || '', 'data-before': 'cooling (', 'data-after': ')' }, label);
+    return [icon('⏳'), ` prefers ${project.model} (`, coolingEl, `) · waiting for ${summary.waitingFor}`];
   }
   if (summary.preferredDisabled) {
     return [icon('⛔'), ` prefers ${project.model} (`, stateNode(summary.preferredDisabled), ') · disabled'];
@@ -318,9 +323,17 @@ export function registerLaneForm() {
 export function fillModelSelect(select, project) {
   const models = state.snapshot.models;
   const marker = project.model && models.some((m) => m.identifier === project.model) ? '⭐ ' : '';
+  const now = Date.now();
   select.replaceChildren(
     h('option', { value: '' }, marker + 'Auto (queue)'),
-    ...models.map((model) => h('option', { value: model.identifier }, `${model.enabled ? '' : '⏸️ '}${model.identifier}`)),
+    ...models.map((model) => {
+      let label = `${model.enabled ? '' : '⏸️ '}${model.identifier}`;
+      if (model.enabled && model.cooldown_until && model.cooldown_until > now) {
+        const secs = Math.ceil((model.cooldown_until - now) / 1000);
+        label += ` ⏳ ${secs}s`;
+      }
+      return h('option', { value: model.identifier, 'data-cooldown': model.cooldown_until || '', 'data-before': label.split('⏳')[0].trim() + ' ⏳ ', 'data-after': '' }, label);
+    }),
   );
   select.value = project.model ?? '';
 }
