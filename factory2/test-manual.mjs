@@ -16,7 +16,10 @@ const args = process.argv.slice(2);
 
 // Handle 'opencode api GET /api/model?providerID=...' for context window lookup - DON'T LOG THIS
 if (args[0] === 'api' && args[1] === 'GET' && args[2]?.startsWith('/api/model')) {
-  console.log(JSON.stringify({ data: [{ providerID: args[2].split('=')[1]?.split('&')[0], modelID: 'test', id: 'test', limit: { context: 10000 } }] }));
+  const provider = args[2].split('=')[1]?.split('&')[0];
+  if (provider === 'cacheprov') process.exit(1);
+  const ids = ['model', 'spare', 'third', 'primary', 'secondary'];
+  console.log(JSON.stringify({ data: ids.map((id) => ({ providerID: provider, modelID: id, id, limit: { context: 10000 } })) }));
   process.exit(0);
 }
 if (args[0] === '--version') {

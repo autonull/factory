@@ -40,6 +40,7 @@ interface Run {
   error: string | null;
   model: string | null;
   context_tokens?: number | null;
+  context_window?: number | null;
   started_at: number;
   ended_at: number | null;
 }
@@ -75,7 +76,10 @@ const args = process.argv.slice(2);
 
 // Handle 'opencode api GET /api/model?providerID=...' for context window lookup - DON'T LOG THIS
 if (args[0] === 'api' && args[1] === 'GET' && args[2]?.startsWith('/api/model')) {
-  console.log(JSON.stringify({ data: [{ providerID: args[2].split('=')[1]?.split('&')[0], modelID: 'test', id: 'test', limit: { context: 10000 } }] }));
+  const provider = args[2].split('=')[1]?.split('&')[0];
+  if (provider === 'cacheprov') process.exit(1);
+  const ids = ['model', 'spare', 'third', 'primary', 'secondary'];
+  console.log(JSON.stringify({ data: ids.map((id) => ({ providerID: provider, modelID: id, id, limit: { context: 10000 } })) }));
   process.exit(0);
 }
 if (args[0] === '--version') {
@@ -187,7 +191,7 @@ class Client {
     timer: ReturnType<typeof setTimeout>;
   }> = [];
   snapshot: Snapshot = { projects: [], tasks: [], runs: [], model: '', models: [] };
-  contexts: Array<{ runId: string; contextTokens: number; contextWindow: number }> = [];
+  contexts: Array<{ runId: string; contextTokens: number; contextWindow: number; source?: string }> = [];
 
   constructor(private ws: WebSocket) {
     ws.on('message', (data) => {
@@ -206,6 +210,7 @@ class Client {
           runId: String(message.runId),
           contextTokens: Number(message.contextTokens),
           contextWindow: Number(message.contextWindow),
+          ...(message.source ? { source: String(message.source) } : {}),
         });
       } else if (typeof message.id === 'number') {
         const entry = this.pending.get(message.id);
@@ -291,6 +296,10 @@ describe('factory2', () => {
       cwd: repo, stdio: 'ignore',
     });
     logFile = join(dir, 'fake.log');
+    const modelsCache = join(dir, 'models.json');
+    writeFileSync(modelsCache, JSON.stringify({
+      cacheprov: { models: { model: { limit: { context: 20000 } } } },
+    }));
     server = spawn(process.execPath, ['--import', 'tsx', 'apps/backend/src/main.ts'], {
       cwd: root,
       env: {
@@ -306,6 +315,7 @@ describe('factory2', () => {
         FACTORY_COOLDOWN_MS: '10',
         FACTORY_CONTINUE_GAP_MS: '20',
         FACTORY_CONTEXT_WINDOW_TOKENS: '10000',
+        FACTORY_MODELS_DEV_CACHE: modelsCache,
         FACTORY_CONTEXT_THRESHOLD: '30',
         FACTORY_FIRST_OUTPUT_TIMEOUT_MS: '1500',
         FACTORY_STALL_TIMEOUT_MS: '1500',
@@ -456,6 +466,29 @@ describe('factory2', () => {
     const events = await client.call<EventRow[]>('event.list', { limit: 500 });
     const contEvent = events.find((e) => e.type === 'plan.continue' && JSON.stringify(e.payload).includes('TODO2.md'))!;
     expect(JSON.stringify(contEvent.payload)).toContain('"fresh":true');
+  }, 20_000);
+
+  it('falls back to the models cache when the api probe fails', async () => {
+    const apiTask = await client.call<Task>('task.addPrompt', { projectId, prompt: 'api window probe' });
+    await client.waitFor((s) => s.tasks.find((t) => t.id === apiTask.id)?.status === 'done');
+    const apiRuns = await client.call<Run[]>('run.list', { taskId: apiTask.id });
+    expect(apiRuns[0]!.context_window).toBe(10000);
+    const apiEvents = await client.call<EventRow[]>('event.list', { limit: 2000 });
+    const apiDone = apiEvents.find((e) => e.type === 'run.done' && e.task_id === apiTask.id)!;
+    expect((apiDone.payload as Record<string, unknown>).contextWindowSource).toBe('api');
+
+    await client.call('project.setModel', { id: projectId, model: 'cacheprov/model' });
+    try {
+      const task = await client.call<Task>('task.addPrompt', { projectId, prompt: 'cache window probe' });
+      await client.waitFor((s) => s.tasks.find((t) => t.id === task.id)?.status === 'done');
+      const runs = await client.call<Run[]>('run.list', { taskId: task.id });
+      expect(runs[0]!.context_window).toBe(20000);
+      const events = await client.call<EventRow[]>('event.list', { limit: 2000 });
+      const done = events.find((e) => e.type === 'run.done' && e.task_id === task.id)!;
+      expect((done.payload as Record<string, unknown>).contextWindowSource).toBe('cache');
+    } finally {
+      await client.call('project.setModel', { id: projectId, model: null });
+    }
   }, 20_000);
 
   it('retries a context-overflow failure once with a fresh session', async () => {

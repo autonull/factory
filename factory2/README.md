@@ -160,6 +160,21 @@ Top to bottom is the selection queue (`priority` order). Each run picks the firs
 - **Cooldown persistence:** cooldowns are in SQLite, so a restart keeps them
   until they expire. Context-window lookup failure no longer blocks the run.
 
+## Context window
+
+The window size comes from, in order:
+
+1. `opencode api GET /api/model?providerID=...` (per-model `limit.context`)
+2. the models.dev cache that opencode writes: `FACTORY_MODELS_DEV_CACHE`, else
+   `$XDG_CACHE_HOME/opencode/models.json`, else `~/.cache/opencode/models.json`
+3. the configured fallback `FACTORY_CONTEXT_WINDOW_TOKENS`
+
+The cache is re-read when its mtime changes. `run.done` and `plan.continue`
+payloads carry `contextWindowSource: api | cache | fallback`; the live `context`
+WS message carries the same source. The dashboard shows an absolute token count
+instead of a percentage when the source is `fallback`, because the fallback
+window is a guess.
+
 ## Startup recovery
 
 On start, every run left `running` is closed as `failed` (output gets
@@ -230,8 +245,9 @@ Env: `PORT` (8092), `FACTORY_HOST` (`0.0.0.0` — LAN reachable; use
 `FACTORY_EVENT_LOG` (optional JSONL file for all events),
 `FACTORY_AUTO_CONTINUE` (`1`; `0` disables the plan loop),
 `FACTORY_CONTEXT_THRESHOLD` (30 — fresh session above this % of context),
-`FACTORY_CONTEXT_WINDOW_TOKENS` (1000000 — fallback when the opencode lookup
-fails), `FACTORY_CONTINUE_PROMPT` (`continue`),
+`FACTORY_CONTEXT_WINDOW_TOKENS` (1000000 — fallback when the API lookup and
+models cache both miss), `FACTORY_MODELS_DEV_CACHE` (opencode models cache
+path), `FACTORY_CONTINUE_PROMPT` (`continue`),
 `FACTORY_CONTINUE_GAP_MS` (1000), `FACTORY_MAX_ITERATIONS` (0 = unlimited),
 `OPENCODE_BIN` (`opencode`), `DB_PATH` (`data/factory2.db`),
 `FACTORY_TIMEOUT_MS` (1800000), `FACTORY_FIRST_OUTPUT_TIMEOUT_MS` (120000),

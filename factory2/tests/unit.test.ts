@@ -1,5 +1,5 @@
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -8,7 +8,7 @@ import { capOutput, headBytes, readHead, tailBytes } from '../packages/core/src/
 import {
   changedFiles, headSha, isRepoRoot, logSinceSha, recentLog, statusPorcelain,
 } from '../packages/core/src/git.js';
-import { classifyError, isContextOverflowError } from '../packages/core/src/models.js';
+import { classifyError, isContextOverflowError, lookupContextWindowFromCache } from '../packages/core/src/models.js';
 import { killProcessGroupByPid, pidAlive, processLooksLikeAgent } from '../packages/core/src/process.js';
 import {
   COMPLETE_MARKER, contentLines, deriveWork, derivedPercent, fileDerivation, fileProgress,
@@ -61,6 +61,54 @@ describe('adapter line splitter', () => {
     expect(lines).toEqual(['one']);
     splitter.end();
     expect(lines).toEqual(['one', 'two']);
+  });
+});
+
+describe('models.dev context cache', () => {
+  const withCache = (content: string | null) => {
+    const dir = mkdtempSync(join(tmpdir(), 'factory2-models-'));
+    const file = join(dir, 'models.json');
+    if (content !== null) writeFileSync(file, content);
+    return { dir, file };
+  };
+
+  it('reads a provider/model context limit and tolerates missing or bad data', () => {
+    const good = withCache(JSON.stringify({
+      acme: { models: { big: { limit: { context: 200000 } }, small: { limit: {} } } },
+    }));
+    try {
+      expect(lookupContextWindowFromCache('acme/big', good.file)).toBe(200000);
+      expect(lookupContextWindowFromCache('acme/small', good.file)).toBeNull();
+      expect(lookupContextWindowFromCache('other/big', good.file)).toBeNull();
+      expect(lookupContextWindowFromCache('no-slash', good.file)).toBeNull();
+    } finally {
+      rmSync(good.dir, { recursive: true, force: true });
+    }
+    const malformed = withCache('{not json');
+    try {
+      expect(lookupContextWindowFromCache('acme/big', malformed.file)).toBeNull();
+    } finally {
+      rmSync(malformed.dir, { recursive: true, force: true });
+    }
+    const missing = withCache(null);
+    try {
+      expect(lookupContextWindowFromCache('acme/big', missing.file)).toBeNull();
+    } finally {
+      rmSync(missing.dir, { recursive: true, force: true });
+    }
+  });
+
+  it('re-reads the cache when the file mtime changes', () => {
+    const first = withCache(JSON.stringify({ acme: { models: { big: { limit: { context: 1000 } } } } }));
+    try {
+      expect(lookupContextWindowFromCache('acme/big', first.file)).toBe(1000);
+      writeFileSync(first.file, JSON.stringify({ acme: { models: { big: { limit: { context: 4000 } } } } }));
+      const future = new Date(Date.now() + 10_000);
+      utimesSync(first.file, future, future);
+      expect(lookupContextWindowFromCache('acme/big', first.file)).toBe(4000);
+    } finally {
+      rmSync(first.dir, { recursive: true, force: true });
+    }
   });
 });
 

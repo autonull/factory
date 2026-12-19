@@ -416,9 +416,10 @@ function connect() {
       if (run) {
         run.context_tokens = msg.contextTokens;
         run.context_window = msg.contextWindow;
+        run.context_source = msg.source;
       }
       if (msg.runId === state.outputRunId) {
-        laneDock?.components.get('output')?.setContext?.(msg.contextTokens, msg.contextWindow);
+        laneDock?.components.get('output')?.setContext?.(msg.contextTokens, msg.contextWindow, msg.source);
       }
     } else if (msg.type === 'event') {
       state.events = [msg.event, ...state.events].slice(0, 2000);
@@ -1265,9 +1266,13 @@ function createOutputPane() {
     if (!state.scrollLock) entriesContainer.scrollTop = entriesContainer.scrollHeight;
   }
 
-  function paintMeter(contextTokens, contextWindow) {
+  function paintMeter(contextTokens, contextWindow, source) {
     if (!contextTokens || !contextWindow) {
       meterEl.textContent = '🧠 —';
+      return;
+    }
+    if (source === 'fallback') {
+      meterEl.textContent = `🧠 ${(contextTokens / 1000).toFixed(1)}k tokens (window unknown)`;
       return;
     }
     const percent = Math.round((contextTokens / contextWindow) * 100);
@@ -1277,13 +1282,13 @@ function createOutputPane() {
 
   function updateMeter(run) {
     if (!run) { meterEl.textContent = ''; return; }
-    paintMeter(run.context_tokens, run.context_window);
+    paintMeter(run.context_tokens, run.context_window, run.context_source);
   }
 
   return {
     el,
     render: renderEntries,
-    setContext: (contextTokens, contextWindow) => paintMeter(contextTokens, contextWindow),
+    setContext: (contextTokens, contextWindow, source) => paintMeter(contextTokens, contextWindow, source),
     update(projectId, data) {
       const { running, pending, tasks, runs, retryable } = data;
       stopBtn.disabled = !running;

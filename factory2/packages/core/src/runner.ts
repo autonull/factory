@@ -20,7 +20,7 @@ import { type AdapterChild, runOpencode } from './adapter.js';
 import {
   extractPlanPath, fileDerivation, fileProgress, derivedPercent, reportedProgress, PROGRESS_REPORT_RULE,
 } from './plan.js';
-import { isContextOverflowError, lookupContextWindow } from './models.js';
+import { isContextOverflowError, resolveContextWindow, type ContextWindowSource } from './models.js';
 import { capOutput } from './bytes.js';
 import {
   killProcessGroupByPid, pidAlive, processGroupAlive, processLooksLikeAgent,
@@ -87,21 +87,28 @@ export function createRunner(deps: RunnerDependencies) {
   let shuttingDown = false;
   let wakeWait: (() => void) | null = null;
   const legacyCooldowns = new Map<string, number>();
-  const contextWindows = new Map<string, number | null>();
+  type WindowSource = ContextWindowSource | 'fallback';
+  interface WindowInfo { window: number; source: WindowSource }
+  const contextWindows = new Map<string, WindowInfo | null>();
+  const warnedFallback = new Set<string>();
   const continuationTimers = new Set<ReturnType<typeof setTimeout>>();
 
-  async function contextWindowFor(model: string): Promise<number> {
+  async function contextWindowFor(model: string): Promise<WindowInfo> {
     if (contextWindows.has(model)) {
-      return contextWindows.get(model) ?? deps.config.contextWindowTokens;
+      return contextWindows.get(model) ?? { window: deps.config.contextWindowTokens, source: 'fallback' };
     }
-    const window = await lookupContextWindow(deps.config, model);
-    if (window) {
-      contextWindows.set(model, window);
-      return window;
+    const resolved = await resolveContextWindow(deps.config, model);
+    if (resolved.window && resolved.source) {
+      const info: WindowInfo = { window: resolved.window, source: resolved.source };
+      contextWindows.set(model, info);
+      return info;
     }
-    log.warn('[context] lookup failed for %s; using fallback %d', model, deps.config.contextWindowTokens);
+    if (!warnedFallback.has(model)) {
+      warnedFallback.add(model);
+      log.warn('[context] lookup failed for %s; using fallback %d', model, deps.config.contextWindowTokens);
+    }
     contextWindows.set(model, null);
-    return deps.config.contextWindowTokens;
+    return { window: deps.config.contextWindowTokens, source: 'fallback' };
   }
 
   const logEvent = (type: string, fields: EventFields = {}) => emitEvent(deps.db, deps.config, type, fields);
@@ -119,6 +126,7 @@ export function createRunner(deps: RunnerDependencies) {
       contextTokens: number | null;
       contextPercent: number | null;
       windowTokens: number;
+      contextWindowSource: WindowSource;
     },
   ): void {
     const id = newId();
@@ -139,6 +147,7 @@ export function createRunner(deps: RunnerDependencies) {
         contextTokens: fields.contextTokens,
         contextPercent: fields.contextPercent,
         windowTokens: fields.windowTokens,
+        contextWindowSource: fields.contextWindowSource,
       },
     });
     emit('snapshot', snapshot(deps.db, deps.config.model));
@@ -427,8 +436,9 @@ export function createRunner(deps: RunnerDependencies) {
           },
           onContext: (tokens) => {
             deps.db.prepare('UPDATE runs SET context_tokens = ? WHERE id = ?').run(tokens, runId);
-            const window = contextWindows.get(model) ?? deps.config.contextWindowTokens;
-            emit('context', { runId, contextTokens: tokens, contextWindow: window });
+            const info = contextWindows.get(model)
+              ?? { window: deps.config.contextWindowTokens, source: 'fallback' as WindowSource };
+            emit('context', { runId, contextTokens: tokens, contextWindow: info.window, source: info.source });
           },
         });
         runningChild = child;
@@ -471,7 +481,8 @@ export function createRunner(deps: RunnerDependencies) {
         const overflowRetry = failed && error !== null && isContextOverflowError(error)
           && task.dispatch !== 'fresh';
         const contextTokens = result?.contextTokens ?? null;
-        const contextWindow = usedModel ? await contextWindowFor(usedModel) : null;
+        const contextInfo = usedModel ? await contextWindowFor(usedModel) : null;
+        const contextWindow = contextInfo?.window ?? null;
         const planPath = task.plan_path ?? (task.kind === 'plan' ? task.path : extractPlanPath(task.prompt));
         const planProgress = planPath
           ? reportedProgress(getOutput(runId))
@@ -505,6 +516,7 @@ export function createRunner(deps: RunnerDependencies) {
             model: usedModel,
             contextTokens: result?.contextTokens ?? null,
             durationMs: endedAt - startedAt,
+            ...(contextInfo ? { contextWindowSource: contextInfo.source } : {}),
             ...(planProgress !== null ? { planProgress } : {}),
             ...(timeoutRetry ? { autoResume: true } : {}),
           },
@@ -541,7 +553,7 @@ export function createRunner(deps: RunnerDependencies) {
     appendOutput(runId, '\n[run.stopped]\n');
     cancelOutputFlush(runId);
     const finalOutput = capOutput(getOutput(runId), deps.config.maxOutput);
-    const contextWindow = row?.model ? await contextWindowFor(row.model) : null;
+    const contextWindow = row?.model ? (await contextWindowFor(row.model)).window : null;
     deps.db.prepare("UPDATE runs SET status = 'stopped', output = ?, context_tokens = ?, context_window = ?, ended_at = ? WHERE id = ?")
       .run(finalOutput, contextTokens, contextWindow, endedAt, runId);
     deps.db.prepare("UPDATE tasks SET status = 'stopped', updated_at = ? WHERE id = ?").run(endedAt, taskId);
@@ -636,7 +648,8 @@ export function createRunner(deps: RunnerDependencies) {
       });
       return;
     }
-    const windowTokens = await contextWindowFor(usedModel);
+    const windowInfo = await contextWindowFor(usedModel);
+    const windowTokens = windowInfo.window;
     const contextTokens = result.contextTokens;
     const contextPercent = contextTokens && windowTokens
       ? Math.round((contextTokens / windowTokens) * 1000) / 10
@@ -654,6 +667,7 @@ export function createRunner(deps: RunnerDependencies) {
       contextTokens,
       contextPercent,
       windowTokens,
+      contextWindowSource: windowInfo.source,
     });
   }
 
@@ -852,7 +866,8 @@ export function getPromptPreview(deps: RunnerDependencies, taskId: string): stri
 }
 
 export function listRunsForTask(deps: RunnerDependencies, taskId: string): RunRow[] {
-  return deps.db.prepare(`SELECT id, task_id, project_id, status, session_id, pid, error, model, started_at, ended_at
+  return deps.db.prepare(`SELECT id, task_id, project_id, status, session_id, pid, error, model,
+      context_tokens, context_window, started_at, ended_at
     FROM runs WHERE task_id = ? ORDER BY started_at DESC`).all(taskId) as unknown as RunRow[];
 }
 

@@ -1,3 +1,6 @@
+import { readFileSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { execa } from 'execa';
 import type { FactoryConfig } from './config.js';
 
@@ -29,7 +32,61 @@ export function classifyError(message: string): FailureKind {
   return 'coding';
 }
 
-export async function lookupContextWindow(config: FactoryConfig, model: string): Promise<number | null> {
+export type ContextWindowSource = 'api' | 'cache';
+
+export interface ContextWindowResolution {
+  window: number | null;
+  source: ContextWindowSource | null;
+}
+
+export function modelsCachePath(explicit?: string): string {
+  if (explicit) return explicit;
+  if (process.env.FACTORY_MODELS_DEV_CACHE) return process.env.FACTORY_MODELS_DEV_CACHE;
+  const base = process.env.XDG_CACHE_HOME || join(homedir(), '.cache');
+  return join(base, 'opencode', 'models.json');
+}
+
+interface CacheState {
+  path: string;
+  mtimeMs: number;
+  windows: Map<string, number>;
+}
+
+let cacheState: CacheState | null = null;
+
+/**
+ * Read `provider/model` context limits from the opencode models.dev cache.
+ * Missing file, bad JSON, or missing fields yield `null`; results are cached by
+ * path + mtime so a refreshed cache is picked up without restarting.
+ */
+export function lookupContextWindowFromCache(model: string, cachePath?: string): number | null {
+  const slash = model.indexOf('/');
+  if (slash <= 0) return null;
+  const path = modelsCachePath(cachePath);
+  try {
+    const mtimeMs = statSync(path).mtimeMs;
+    if (!cacheState || cacheState.path !== path || cacheState.mtimeMs !== mtimeMs) {
+      const parsed = JSON.parse(readFileSync(path, 'utf8')) as unknown;
+      const windows = new Map<string, number>();
+      if (parsed && typeof parsed === 'object') {
+        for (const [providerID, provider] of Object.entries(parsed)) {
+          const models = (provider as { models?: unknown } | null)?.models;
+          if (!models || typeof models !== 'object') continue;
+          for (const [modelID, info] of Object.entries(models)) {
+            const context = (info as { limit?: { context?: unknown } } | null)?.limit?.context;
+            if (typeof context === 'number' && context > 0) windows.set(`${providerID}/${modelID}`, context);
+          }
+        }
+      }
+      cacheState = { path, mtimeMs, windows };
+    }
+    return cacheState.windows.get(model) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function lookupContextWindowFromApi(config: FactoryConfig, model: string): Promise<number | null> {
   const slash = model.indexOf('/');
   if (slash <= 0) return null;
   const providerID = model.slice(0, slash);
@@ -52,4 +109,20 @@ export async function lookupContextWindow(config: FactoryConfig, model: string):
     }
   }
   return null;
+}
+
+/** API probe first, then the models.dev cache; `source` names the winner. */
+export async function resolveContextWindow(
+  config: FactoryConfig,
+  model: string,
+): Promise<ContextWindowResolution> {
+  const api = await lookupContextWindowFromApi(config, model);
+  if (api) return { window: api, source: 'api' };
+  const cached = lookupContextWindowFromCache(model);
+  if (cached) return { window: cached, source: 'cache' };
+  return { window: null, source: null };
+}
+
+export async function lookupContextWindow(config: FactoryConfig, model: string): Promise<number | null> {
+  return (await resolveContextWindow(config, model)).window;
 }
