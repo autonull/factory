@@ -5,10 +5,8 @@ import {
   type EventFields,
   type TaskRow,
   type RunRow,
-  recordEvent,
   requireProject,
   requireTask,
-  snapshot,
   newId,
 } from './store.js';
 import { type AdapterChild, runOpencode } from './adapter.js';
@@ -21,6 +19,7 @@ import { capOutput } from './bytes.js';
 import { branchOf, statusPorcelain } from './git.js';
 import { createLogger } from './logger.js';
 import { emit } from './events.js';
+import { createEventLogger } from './task-events.js';
 import { createOutputBuffer } from './output-buffer.js';
 import { createContextWindowResolver } from './context-window.js';
 import { createModelRegistry } from './model-registry.js';
@@ -41,6 +40,7 @@ export function createRunner(deps: RunnerDependencies) {
   const contextWindowResolver = createContextWindowResolver({ config: deps.config });
   const modelRegistry = createModelRegistry(deps);
   const continuationScheduler = createContinuationScheduler(deps);
+  const events = createEventLogger(deps);
 
   function appendOutput(runId: string, text: string): void {
     outputBuffer.append(runId, text, runningRunId, deps.config);
@@ -60,12 +60,11 @@ export function createRunner(deps: RunnerDependencies) {
     isCurrentTask: (id) => id === runningTaskId,
     isShuttingDown: () => shuttingDown,
     logEvent: (type, fields = {}) => logEvent(type, fields),
-    emitSnapshot: () => emit('snapshot', snapshot(deps.db, deps.config.model)),
+    emitSnapshot: () => events.emitSnapshot(),
   });
 
   function logEvent(type: string, fields: EventFields = {}): void {
-    const entry = recordEvent(deps.db, type, fields, deps.config.eventRetention);
-    emit('event', entry);
+    events.record(type, fields);
   }
 
   async function waitForModel(task: TaskRow): Promise<boolean> {
@@ -157,7 +156,7 @@ export function createRunner(deps: RunnerDependencies) {
       runId,
       payload: { kind: task.kind, plan: task.path, dispatch: task.dispatch, sessionId: project.session_id },
     });
-    emit('snapshot', snapshot(deps.db, deps.config.model));
+    events.emitSnapshot();
 
     const prompt = getPromptForTask(task);
     const attempted = new Set<string>();
@@ -216,14 +215,14 @@ export function createRunner(deps: RunnerDependencies) {
       attempted.add(model);
       usedModel = model;
       deps.db.prepare('UPDATE runs SET model = ? WHERE id = ?').run(model, runId);
-      emit('snapshot', snapshot(deps.db, deps.config.model));
+      events.emitSnapshot();
       const effectiveSession = task.dispatch !== 'fresh' && sessionId ? sessionId : '(new)';
       appendOutput(runId, `\n[run.started] model=${model} dispatch=${task.dispatch} session=${effectiveSession}\n`);
       const child = runOpencode(deps.config, model, task.repo_path, prompt, sessionId, task.dispatch, {
         onOutput: (text) => appendOutput(runId, text),
         onSpawn: (pid) => {
           deps.db.prepare('UPDATE runs SET pid = ? WHERE id = ?').run(pid, runId);
-          emit('snapshot', snapshot(deps.db, deps.config.model));
+          events.emitSnapshot();
         },
         onContext: async (tokens) => {
           deps.db.prepare('UPDATE runs SET context_tokens = ? WHERE id = ?').run(tokens, runId);
@@ -249,7 +248,7 @@ export function createRunner(deps: RunnerDependencies) {
       lastError = attempt.error;
       modelRegistry.noteFailure(model);
       if (attempt.sessionId) sessionId = attempt.sessionId;
-      emit('snapshot', snapshot(deps.db, deps.config.model));
+      events.emitSnapshot();
       const next = modelRegistry.nextModel(freshProject.model, attempted);
       const target = next.model ?? next.waitingFor;
       if (target) {
@@ -349,7 +348,7 @@ export function createRunner(deps: RunnerDependencies) {
         payload: { elapsedMs: endedAt - runStartedAt, resumed: true },
       });
       enqueue({ ...task, status: 'queued', dispatch: 'continue' } as TaskRow & { repo_path: string });
-      emit('snapshot', snapshot(deps.db, deps.config.model));
+      events.emitSnapshot();
     } else if (result?.sessionId) {
       deps.db.prepare('UPDATE runs SET session_id = ? WHERE id = ?').run(result.sessionId, runId);
       if (result.sessionId !== project.session_id) {
@@ -382,7 +381,7 @@ export function createRunner(deps: RunnerDependencies) {
       if (deps.db.prepare('SELECT id FROM tasks WHERE id = ?').get(task.id)) {
         setTaskStatus(deps.db, task.id, 'failed', { force: true, error: message, updatedAt: endedAt });
       }
-      emit('snapshot', snapshot(deps.db, deps.config.model));
+      events.emitSnapshot();
     } finally {
       runningChild = null;
       runningTaskId = null;
@@ -391,7 +390,7 @@ export function createRunner(deps: RunnerDependencies) {
       if (activeRunId) {
         outputBuffer.remove(activeRunId);
       }
-      emit('snapshot', snapshot(deps.db, deps.config.model));
+      events.emitSnapshot();
     }
   }
 
@@ -450,7 +449,7 @@ export function createRunner(deps: RunnerDependencies) {
       .run(outputBuffer.get(runId), contextTokens, contextWindow, endedAt, runId);
     deps.db.prepare("UPDATE tasks SET status = 'stopped', updated_at = ? WHERE id = ?").run(endedAt, taskId);
     logEvent('run.stopped', { projectId: row?.project_id ?? null, taskId, runId, payload: { durationMs } });
-    emit('snapshot', snapshot(deps.db, deps.config.model));
+    events.emitSnapshot();
     return true;
   }
 
@@ -475,7 +474,7 @@ export function createRunner(deps: RunnerDependencies) {
       taskId: task.id,
       payload: { kind: task.kind, path: task.path, prompt: task.prompt },
     });
-    emit('snapshot', snapshot(deps.db, deps.config.model));
+    events.emitSnapshot();
     return true;
   }
 
@@ -528,6 +527,7 @@ export function addTask(
   },
 ): TaskRow {
   requireProject(deps.db, projectId);
+  const events = createEventLogger(deps);
   const id = newId();
   const now = Date.now();
   const prompt = fields.prompt ?? null;
@@ -537,49 +537,52 @@ export function addTask(
     id, projectId, fields.kind, fields.path ?? null, prompt, fields.dispatch,
     planPath, fields.kind === 'prompt' ? prompt : null, now, now,
   );
-  emit('event', recordEvent(deps.db, 'task.queued', {
+  events.record('task.queued', {
     projectId,
     taskId: id,
     payload: { kind: fields.kind, path: fields.path ?? null, prompt, planPath, dispatch: fields.dispatch },
-  }, deps.config.eventRetention));
-  emit('snapshot', snapshot(deps.db, deps.config.model));
+  });
+  events.emitSnapshot();
   return requireTask(deps.db, id);
 }
 
 export function retryTask(deps: RunnerDependencies, taskId: string): boolean {
   const task = requireTask(deps.db, taskId);
   if (!isRetryable(task.status)) throw new Error('only a failed or stopped task can be retried');
+  const events = createEventLogger(deps);
   setTaskStatus(deps.db, task.id, 'queued', { from: 'failed', error: null });
   setTaskStatus(deps.db, task.id, 'queued', { from: 'stopped', error: null });
-  emit('event', recordEvent(deps.db, 'task.retried', { projectId: task.project_id, taskId: task.id }, deps.config.eventRetention));
-  emit('snapshot', snapshot(deps.db, deps.config.model));
+  events.record('task.retried', { projectId: task.project_id, taskId: task.id });
+  events.emitSnapshot();
   return true;
 }
 
 export function setDispatch(deps: RunnerDependencies, taskId: string, dispatch: 'continue' | 'fresh' | 'fork'): void {
   const task = requireTask(deps.db, taskId);
+  const events = createEventLogger(deps);
   if (task.dispatch !== dispatch) {
-    emit('event', recordEvent(deps.db, 'task.dispatch', {
+    events.record('task.dispatch', {
       projectId: task.project_id,
       taskId: task.id,
       payload: { from: task.dispatch, to: dispatch },
-    }, deps.config.eventRetention));
+    });
   }
   deps.db.prepare('UPDATE tasks SET dispatch = ?, updated_at = ? WHERE id = ?')
     .run(dispatch, Date.now(), task.id);
-  emit('snapshot', snapshot(deps.db, deps.config.model));
+  events.emitSnapshot();
 }
 
 export function removeTask(deps: RunnerDependencies, taskId: string): boolean {
   const task = requireTask(deps.db, taskId);
   if (!isRemovable(task.status)) throw new Error('cannot remove a running task');
+  const events = createEventLogger(deps);
   deps.db.prepare('DELETE FROM tasks WHERE id = ?').run(task.id);
-  emit('event', recordEvent(deps.db, 'task.removed', {
+  events.record('task.removed', {
     projectId: task.project_id,
     taskId: task.id,
     payload: { kind: task.kind, path: task.path, prompt: task.prompt },
-  }, deps.config.eventRetention));
-  emit('snapshot', snapshot(deps.db, deps.config.model));
+  });
+  events.emitSnapshot();
   return true;
 }
 

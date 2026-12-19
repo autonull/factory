@@ -1,10 +1,10 @@
 import { config } from './config.js';
 import {
-  DISPATCHES, db, recordEvent, listEvents, newId, snapshot, requireProject, requireTask,
+  DISPATCHES, db, listEvents, newId, snapshot, requireProject, requireTask,
   addModelRow, removeModelRow, setModelEnabled, reorderModels, reorderTasks, requireModel, clearModelCooldown,
   type Dispatch, type EventFields, type TaskRow,
 } from './db.js';
-import { emit } from '../../../packages/core/src/events.js';
+import { createEventLogger } from '../../../packages/core/src/task-events.js';
 import { enqueue, refreshQueue, getRunWithOutput, listRunsForTask, runnerDeps, stopActiveForProject, stopTask, pauseQueue, resumeQueue, queueState, cancelQueued } from './runner.js';
 import { PROMPT_PRESETS } from '../../../packages/core/src/presets.js';
 import {
@@ -13,12 +13,16 @@ import {
 import { addTask, retryTask, setDispatch, removeTask, getPromptPreview } from '../../../packages/core/src/runner.js';
 import { execa } from 'execa';
 
-const broadcast = () => emit('snapshot', snapshot(config.model));
+const events = createEventLogger({
+  db,
+  config,
+  snapshot: () => snapshot(config.model),
+});
+
+const broadcast = () => events.emitSnapshot();
 
 function record(type: string, fields: EventFields = {}) {
-  const entry = recordEvent(type, fields);
-  emit('event', entry);
-  return entry;
+  return events.record(type, fields);
 }
 
 const text = (value: unknown) => String(value ?? '');

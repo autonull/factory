@@ -1,7 +1,7 @@
 import type { Database } from 'better-sqlite3';
 import type { FactoryConfig } from './config.js';
-import { recordEvent, type TaskRow } from './store.js';
-import { emit } from './events.js';
+import { type TaskRow } from './store.js';
+import { createEventLogger } from './task-events.js';
 import { pidAlive, processGroupAlive, processLooksLikeAgent, killProcessGroupByPid } from './process.js';
 import { basename } from 'node:path';
 import { setTaskStatus } from './task-state.js';
@@ -32,6 +32,7 @@ export function healOnStartup(
   deps: RecoveryDeps,
   enqueue: (task: TaskRow & { repo_path: string }) => void,
 ): void {
+  const events = createEventLogger(deps);
   const markers = new Set(['opencode', basename(deps.config.opencodeBin)]);
   const alive = (pid: number) => pidAlive(pid) || processGroupAlive(pid);
   const sleepSync = (ms: number) => {
@@ -71,14 +72,13 @@ export function healOnStartup(
           : outcome === 'dead'
             ? 'recorded pid is already gone'
             : 'no pid recorded';
-      const entry = recordEvent(deps.db, 'run.recoverySkipped', {
+      events.record('run.recoverySkipped', {
         projectId: run.project_id,
         taskId: run.task_id,
         runId: run.id,
         level: 'warn',
         payload: { pid: run.pid, reason },
-      }, deps.config.eventRetention);
-      emit('event', entry);
+      });
     }
     deps.db.prepare("UPDATE runs SET status = 'failed', error = 'interrupted by restart', output = COALESCE(output, '') || ?, ended_at = ? WHERE id = ?")
       .run('\n[run.failed] interrupted by restart\n', Date.now(), run.id);

@@ -1,5 +1,5 @@
 import {
-  createDb, recordEvent as coreRecordEvent, listEvents as coreListEvents,
+  createDb, listEvents as coreListEvents,
   snapshot as coreSnapshot, newId, DISPATCHES, requireProject, requireTask,
   seedModelQueue, addModelRow, removeModelRow, setModelEnabled, reorderModels,
   reorderTasks, requireModel, clearModelCooldown,
@@ -14,8 +14,6 @@ export const limits: SnapshotLimits = limitsOf(config);
 
 export const snapshot = (model: string) => ({ ...coreSnapshot(db, model), limits });
 export const listEvents = (filters: Parameters<typeof coreListEvents>[1]) => coreListEvents(db, filters);
-export const recordEvent = (type: string, fields: EventFields = {}) =>
-  coreRecordEvent(db, type, fields, config.eventRetention);
 
 export {
   DISPATCHES, newId, requireProject, requireTask, addModelRow, removeModelRow,

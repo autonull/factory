@@ -1,13 +1,12 @@
 import type { FactoryConfig } from './config.js';
 import type { Database } from 'better-sqlite3';
-import type { TaskRow } from './store.js';
+import type { EventFields, TaskRow } from './store.js';
 import { newId } from './store.js';
 import { type ContextWindowSource } from './models.js';
 import { buildContinuePrompt, summarizeDirty } from './prompt.js';
 import { extractPlanPath, fileDerivation, fileProgress, derivedPercent, reportedProgress } from './plan.js';
 import { branchOf, statusPorcelain } from './git.js';
-import { recordEvent, snapshot, type EventFields } from './store.js';
-import { emit } from './events.js';
+import { createEventLogger } from './task-events.js';
 
 const PROGRESS_REPORT_RULE = 'End your reply with one line: `Plan progress: <N>%` (estimated percentage of the plan completed so far).';
 
@@ -41,17 +40,11 @@ export interface ContinuationScheduler {
   setEnqueue(fn: (task: TaskRow & { repo_path: string }) => void): void;
 }
 
-function makeLogEvent(deps: ContinuationDeps) {
-  return function logEvent(type: string, fields: EventFields = {}): void {
-    const entry = recordEvent(deps.db, type, fields, deps.config.eventRetention);
-    emit('event', entry);
-  };
-}
-
 export function createContinuationScheduler(deps: ContinuationDeps): ContinuationScheduler {
   const continuationTimers = new Set<ReturnType<typeof setTimeout>>();
   let enqueueContinuation: (task: TaskRow & { repo_path: string }) => void = () => {};
-  const logEvent = makeLogEvent(deps);
+  const events = createEventLogger(deps);
+  const logEvent = events.record;
 
   function scheduleContinuation(
     task: TaskRow & { repo_path: string },
@@ -90,7 +83,7 @@ export function createContinuationScheduler(deps: ContinuationDeps): Continuatio
         contextWindowSource: fields.contextWindowSource,
       },
     });
-    emit('snapshot', snapshot(deps.db, deps.config.model));
+    events.emitSnapshot();
     const next = deps.db.prepare('SELECT * FROM tasks WHERE id = ?').get(id) as TaskRow;
     const timer = setTimeout(() => {
       continuationTimers.delete(timer);

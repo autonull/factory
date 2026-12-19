@@ -3,9 +3,9 @@ import { mkdirSync, statfsSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Database } from 'better-sqlite3';
 import type { FactoryConfig } from './config.js';
-import { listModels, recordEvent, resolveDbPath } from './store.js';
+import { listModels, resolveDbPath } from './store.js';
 import { isRepoRoot } from './git.js';
-import { emit } from './events.js';
+import { createEventLogger } from './task-events.js';
 import { validateModelWithApi, pickAvailableModel } from './model-registry.js';
 
 export interface PreflightCheck {
@@ -129,10 +129,9 @@ export async function runPreflight(
     at: new Date().toISOString(),
     checks,
   };
-  const entry = recordEvent(deps.db, 'system.preflight', {
+  createEventLogger(deps).record('system.preflight', {
     level: result.ok ? 'info' : 'warn',
     payload: result,
-  }, deps.config.eventRetention);
-  emit('event', entry);
+  });
   return result;
 }
