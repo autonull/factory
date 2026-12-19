@@ -10,13 +10,13 @@
 ### WP1: Queue Unblocking & Fair Scheduling [HIGH]
 *Unblocks everything else. Single workstream.*
 
-| Task | Description | Acceptance | Effort |
-|------|-------------|------------|--------|
-| 1.1 | Add `queued` task state (between `pending` → `running`) | `task.add` → `queued`; `run.list` shows position; dashboard shows queue | S |
-| 1.2 | Runner processes queued tasks while one runs (concurrency=1 but pipelined) | Long task + short task: short runs during long's continuation gap | M |
-| 1.3 | Priority scheduling: dequeue by `priority` column (already in DB) | `reorderTasks` UI reorders queue; runner respects priority | S |
-| 1.4 | Fair scheduling: long task yields after `maxRunTimeMs` (config) | 5-min task yields; next priority task runs; original resumes after | M |
-| 1.5 | Dashboard queue pane: show queued tasks with position/badges | Queue pane lists all `queued` tasks; "waiting for turn/model" | S |
+| Task | Description | Acceptance | Effort | Status |
+|------|-------------|------------|--------|--------|
+| 1.1 | Add `queued` task state (between `pending` → `running`) | `task.add` → `queued`; `run.list` shows position; dashboard shows queue | S | ✅ |
+| 1.2 | Runner processes queued tasks while one runs (concurrency=1 but pipelined) | Long task + short task: short runs during long's continuation gap | M | |
+| 1.3 | Priority scheduling: dequeue by `priority` column (already in DB) | `reorderTasks` UI reorders queue; runner respects priority | S | ✅ (existing) |
+| 1.4 | Fair scheduling: long task yields after `maxRunTimeMs` (config) | 5-min task yields; next priority task runs; original resumes after | M | |
+| 1.5 | Dashboard queue pane: show queued tasks with position/badges | Queue pane lists all `queued` tasks; "waiting for turn/model" | S | ✅ |
 
 **Dependencies:** None. Enables WP2, WP3.
 
@@ -39,12 +39,12 @@
 ### WP3: Core UX Flows [HIGH]
 *User-facing flows that make the tool usable.*
 
-| Task | Description | Acceptance | Effort |
-|------|-------------|------------|--------|
-| 3.1 | "Wrap Up" button in lane header | Click → sends `task.addPrompt` with wrap-up prompt + `dispatch: "continue"`; task marked done on commit | S |
-| 3.2 | Add `queued` state to task lifecycle | `pending` (created) → `queued` (dequeued, waiting) → `running` → `done/failed` | S |
-| 3.3 | Dashboard queue pane: list `queued` tasks with position | Queue pane shows all queued tasks; badge "waiting for turn" / "waiting for model" | S |
-| 3.4 | Lane header: show context %, last tool, current file | Lane header displays live context %, last tool name, active file path | M |
+| Task | Description | Acceptance | Effort | Status |
+|------|-------------|------------|--------|--------|
+| 3.1 | "Wrap Up" button in lane header | Click → sends `task.addPrompt` with wrap-up prompt + `dispatch: "continue"`; task marked done on commit | S | |
+| 3.2 | Add `queued` state to task lifecycle | `pending` (created) → `queued` (dequeued, waiting) → `running` → `done/failed` | S | ✅ |
+| 3.3 | Dashboard queue pane: list `queued` tasks with position | Queue pane shows all queued tasks; badge "waiting for turn" / "waiting for model" | S | ✅ |
+| 3.4 | Lane header: show context %, last tool, current file | Lane header displays live context %, last tool name, active file path | M | |
 
 **Dependencies:** 1.1 (queued state), 2.1 (model validation).
 
@@ -131,10 +131,10 @@ WP4 ──► WP6 (Nice-to-Have)
 
 ## Priority Order (Next 3 Sessions)
 
-### Session 1: Unblock Queue
-1. Add `queued` state (1.1, 3.2)
+### Session 1: Unblock Queue ✅ DONE
+1. ✅ Add `queued` state (1.1, 3.2)
 2. Pipeline runner: process queued while running (1.2)
-3. Priority dequeue (1.3)
+3. ✅ Priority dequeue (1.3) — existing `reorderTasks`
 
 ### Session 2: Model Fix + Wrap Up
 1. Startup model validation (2.1)
@@ -142,9 +142,9 @@ WP4 ──► WP6 (Nice-to-Have)
 3. Wrap Up button (3.1)
 
 ### Session 3: Dashboard Queue UX
-1. Queue pane shows queued tasks (3.3)
+1. ✅ Queue pane shows queued tasks (3.3)
 2. Queue controls: pause, reorder, cancel (4.1)
-4. Context % in lane header (3.4)
+3. Context % in lane header (3.4)
 
 ---
 
@@ -172,6 +172,8 @@ WP4 ──► WP6 (Nice-to-Have)
 | File I/O handlers | `48c4799` |
 | Dashboard modularization (panes/) | `48c4799` |
 | Model selector shared module | `3e5f05a` |
+| **Add `queued` task state (1.1, 3.2)** | (this session) |
+| **Dashboard queue pane shows queued tasks with position (1.5, 3.3)** | (this session) |
 
 ---
 

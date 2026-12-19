@@ -280,7 +280,7 @@ function createOutputPane() {
     render: renderEntries,
     setContext: (contextTokens, contextWindow, source) => paintMeter(contextTokens, contextWindow, source),
     update(projectId, data) {
-      const { running, pending, tasks, runs, retryable } = data;
+      const { running, queued, tasks, runs, retryable } = data;
       stopBtn.disabled = !running;
       retryBtn.disabled = !retryable;
       liveEl.textContent = running ? '● live' : '';
@@ -288,7 +288,7 @@ function createOutputPane() {
       const done = tasks.filter((t) => t.status === 'done').length;
       statsEl.replaceChildren(
         stageChip(running ? 1 : 0, 'running', running ? 'live' : ''),
-        stageChip(pending, 'queued', pending ? 'warn' : ''),
+        stageChip(queued.length, 'queued', queued.length ? 'warn' : ''),
         stageChip(done, 'done', done ? 'ok' : ''),
         stageChip(failed, 'failed', failed ? 'bad' : ''),
         h('span', { class: 'stage-chip muted' }, icon('📊'), ` ${runs.length} run${runs.length === 1 ? '' : 's'}`),

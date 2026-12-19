@@ -82,15 +82,15 @@ export function healOnStartup(
     deps.db.prepare("UPDATE runs SET status = 'failed', error = 'interrupted by restart', output = COALESCE(output, '') || ?, ended_at = ? WHERE id = ?")
       .run('\n[run.failed] interrupted by restart\n', Date.now(), run.id);
   }
-  deps.db.prepare("UPDATE tasks SET status = 'pending', updated_at = ? WHERE status = 'running'").run(Date.now());
+  deps.db.prepare("UPDATE tasks SET status = 'queued', updated_at = ? WHERE status = 'running'").run(Date.now());
   for (const [taskId, error] of heldTasks) {
     deps.db.prepare("UPDATE tasks SET status = 'failed', error = ?, updated_at = ? WHERE id = ?")
       .run(error, Date.now(), taskId);
   }
-  // Re-enqueue pending tasks
+  // Re-enqueue queued tasks
   const pending = deps.db.prepare(`
     SELECT t.*, p.repo_path FROM tasks t JOIN projects p ON p.id = t.project_id
-    WHERE t.status = 'pending' ORDER BY t.created_at
+    WHERE t.status = 'queued' ORDER BY t.created_at
   `).all() as unknown as Array<TaskRow & { repo_path: string }>;
   for (const task of pending) enqueue(task);
 }

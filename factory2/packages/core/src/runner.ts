@@ -71,7 +71,7 @@ export function createRunner(deps: RunnerDependencies) {
       if (shuttingDown) return false;
       const row = deps.db.prepare('SELECT status FROM tasks WHERE id = ?').get(task.id) as
         { status: string } | undefined;
-      if (!row || row.status !== 'pending') return false;
+      if (!row || row.status !== 'queued') return false;
       const project = requireProject(deps.db, task.project_id);
       const choice = modelSelector.nextModel(project.model, new Set(), legacyCooldowns);
       if (choice.model) return true;
@@ -237,10 +237,10 @@ export function createRunner(deps: RunnerDependencies) {
         .get(task.id) as { n: number }).n;
       const timeoutRetry = failed && autoResumeAfterTimeout(result, task, timeoutFailures);
       const taskUpdated = overflowRetry
-        ? deps.db.prepare("UPDATE tasks SET status = 'pending', error = NULL, dispatch = 'fresh', updated_at = ? WHERE id = ?")
+        ? deps.db.prepare("UPDATE tasks SET status = 'queued', error = NULL, dispatch = 'fresh', updated_at = ? WHERE id = ?")
           .run(endedAt, task.id)
         : timeoutRetry
-          ? deps.db.prepare("UPDATE tasks SET status = 'pending', error = NULL, dispatch = 'continue', updated_at = ? WHERE id = ?")
+          ? deps.db.prepare("UPDATE tasks SET status = 'queued', error = NULL, dispatch = 'continue', updated_at = ? WHERE id = ?")
             .run(endedAt, task.id)
           : deps.db.prepare('UPDATE tasks SET status = ?, error = ?, updated_at = ? WHERE id = ?')
             .run(failed ? 'failed' : 'done', error, endedAt, task.id);
@@ -419,10 +419,10 @@ export function createRunner(deps: RunnerDependencies) {
 
   async function stopTask(taskId?: string): Promise<boolean> {
     if (!taskId || taskId === runningTaskId) return stopActive();
-    const task = deps.db.prepare("SELECT * FROM tasks WHERE id = ? AND status = 'pending'").get(taskId) as TaskRow | undefined;
+    const task = deps.db.prepare("SELECT * FROM tasks WHERE id = ? AND status = 'queued'").get(taskId) as TaskRow | undefined;
     if (!task) return false;
     const now = Date.now();
-    deps.db.prepare("UPDATE tasks SET status = 'stopped', updated_at = ? WHERE id = ? AND status = 'pending'").run(now, task.id);
+    deps.db.prepare("UPDATE tasks SET status = 'stopped', updated_at = ? WHERE id = ? AND status = 'queued'").run(now, task.id);
     logEvent('task.stopped', {
       projectId: task.project_id,
       taskId: task.id,
@@ -465,7 +465,7 @@ export function addTask(
   const prompt = fields.prompt ?? null;
   const planPath = fields.planPath ?? (fields.kind === 'plan' ? fields.path ?? null : extractPlanPath(prompt));
   deps.db.prepare(`INSERT INTO tasks (id, project_id, kind, path, prompt, dispatch, status, plan_path, source_prompt, iteration, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?, 1, ?, ?)`).run(
+    VALUES (?, ?, ?, ?, ?, ?, 'queued', ?, ?, 1, ?, ?)`).run(
     id, projectId, fields.kind, fields.path ?? null, prompt, fields.dispatch,
     planPath, fields.kind === 'prompt' ? prompt : null, now, now,
   );
@@ -481,7 +481,7 @@ export function addTask(
 export function retryTask(deps: RunnerDependencies, taskId: string): boolean {
   const task = requireTask(deps.db, taskId);
   if (task.status !== 'failed' && task.status !== 'stopped') throw new Error('only a failed or stopped task can be retried');
-  deps.db.prepare("UPDATE tasks SET status = 'pending', error = NULL, updated_at = ? WHERE id = ?")
+  deps.db.prepare("UPDATE tasks SET status = 'queued', error = NULL, updated_at = ? WHERE id = ?")
     .run(Date.now(), task.id);
   emit('event', recordEvent(deps.db, 'task.retried', { projectId: task.project_id, taskId: task.id }, deps.config.eventRetention));
   emit('snapshot', snapshot(deps.db, deps.config.model));

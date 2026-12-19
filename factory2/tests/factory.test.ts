@@ -692,7 +692,7 @@ describe('factory2', () => {
       const task = await client.call<Task>('task.addPrompt', { projectId, prompt: 'wait for a model' });
       await sleep(400);
       const held = await client.call<Snapshot>('snapshot.get');
-      expect(held.tasks.find((t) => t.id === task.id)?.status).toBe('pending');
+      expect(held.tasks.find((t) => t.id === task.id)?.status).toBe('queued');
       expect(held.runs.some((run) => run.task_id === task.id)).toBe(false);
       const events = await client.call<EventRow[]>('event.list', { limit: 500 });
       expect(events.some((entry) => entry.type === 'model.wait')).toBe(true);

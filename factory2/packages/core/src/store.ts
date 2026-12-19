@@ -106,7 +106,7 @@ function ensureColumns(db: Db, table: string, columns: Record<string, string>) {
 export const DISPATCHES = ['continue', 'fresh', 'fork'] as const;
 export type Dispatch = (typeof DISPATCHES)[number];
 
-export type TaskStatus = 'pending' | 'running' | 'done' | 'failed' | 'stopped';
+export type TaskStatus = 'queued' | 'pending' | 'running' | 'done' | 'failed' | 'stopped';
 export type TaskKind = 'plan' | 'prompt';
 export type RunStatus = 'running' | 'done' | 'failed' | 'stopped';
 export type EventLevel = 'info' | 'warn' | 'error';
@@ -301,10 +301,10 @@ export function reorderTasks(db: Db, projectId: string, ids: string[]): void {
   const update = db.prepare('UPDATE tasks SET priority = ? WHERE id = ?');
   db.transaction(() => {
     ids.forEach((id, index) => {
-      // Verify task belongs to project and is pending
+      // Verify task belongs to project and is queued
       const task = db.prepare('SELECT project_id, status FROM tasks WHERE id = ?').get(id) as { project_id: string; status: string } | undefined;
-      if (!task || task.project_id !== projectId || task.status !== 'pending') {
-        throw new Error(`task ${id} not found or not pending in project ${projectId}`);
+      if (!task || task.project_id !== projectId || task.status !== 'queued') {
+        throw new Error(`task ${id} not found or not queued in project ${projectId}`);
       }
       update.run(index, id);
     });

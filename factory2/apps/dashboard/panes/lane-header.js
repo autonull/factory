@@ -5,7 +5,7 @@ export function createLaneHeaderPane() {
   return {
     el: header,
     update(projectId, data) {
-      const { project, status, tasks, pending } = data;
+      const { project, status, tasks, queued } = data;
       const failed = tasks.filter((t) => t.status === 'failed').length;
       const info = state.info?.projectId === project.id ? state.info : null;
       const plan = planContextOf(project.id);
@@ -28,7 +28,7 @@ export function createLaneHeaderPane() {
             modelSelect(project),
           ),
           h('span', { class: 'small muted model-hint' }, ...modelHintNode(project)),
-          h('span', { class: 'lane-counts' }, icon('⏳'), ` ${pending} queued · `, icon('❌'), ` ${failed} failed`),
+          h('span', { class: 'lane-counts' }, icon('⏳'), ` ${queued.length} queued · `, icon('❌'), ` ${failed} failed`),
           h('button', {
             class: 'side-toggle',
             title: 'Toggle sidebar (B) — reloads the fixed default layout',

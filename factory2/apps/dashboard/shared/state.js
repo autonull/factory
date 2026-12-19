@@ -225,9 +225,9 @@ export function laneData(projectId) {
   const tasks = state.snapshot.tasks.filter((t) => t.project_id === projectId);
   const runs = runsOf(projectId);
   const running = tasks.some((t) => t.status === 'running');
-  const pending = tasks.filter((t) => t.status === 'pending');
+  const queued = tasks.filter((t) => t.status === 'queued');
   const retryable = tasks.some((t) => t.status === 'failed' || t.status === 'stopped');
-  return { project, status: running ? 'running' : pending.length ? 'pending' : 'idle', tasks, pending, runs, running, retryable };
+  return { project, status: running ? 'running' : queued.length ? 'queued' : 'idle', tasks, queued, runs, running, retryable };
 }
 
 export function displayedRun(projectId) {

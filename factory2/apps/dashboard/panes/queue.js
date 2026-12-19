@@ -7,16 +7,16 @@ export function createQueuePane() {
   return {
     el,
     update(projectId, data) {
-      const { tasks, snap } = data;
-      empty.style.display = tasks.length === 0 ? '' : 'none';
-      if (tasks.length === 0) { list.replaceChildren(); return; }
-      const pendingOrder = new Map(
-        tasks.filter((task) => task.status === 'pending').map((task, index) => [task.id, index + 1]),
+      const { queued, snap } = data;
+      empty.style.display = queued.length === 0 ? '' : 'none';
+      if (queued.length === 0) { list.replaceChildren(); return; }
+      const queueOrder = new Map(
+        queued.map((task, index) => [task.id, index + 1]),
       );
-      list.replaceChildren(...tasks.toReversed().map((task) => {
+      list.replaceChildren(...queued.toReversed().map((task) => {
         const taskRuns = snap.runs.filter((r) => r.task_id === task.id);
         const activeRun = taskRuns.find((r) => r.status === 'running');
-        const queuePos = pendingOrder.get(task.id);
+        const queuePos = queueOrder.get(task.id);
         const label = taskLabel(task);
         const select = h('select', {
           'aria-label': `Dispatch for ${label}`,
@@ -45,7 +45,7 @@ export function createQueuePane() {
               h('span', { 'data-started': activeRun.started_at }, `${fmtDuration(Date.now() - activeRun.started_at)} elapsed`)) : null,
             h('span', { class: 'small muted' }, icon('🔗'), ' session'),
             select,
-            task.status === 'pending' ? h('button', {
+            task.status === 'queued' ? h('button', {
               title: 'Stop this queued task before it starts',
               on: { click: () => call('task.stop', { id: task.id }).catch(fail) },
             }, icon('⏹'), ' Stop') : null,
@@ -57,7 +57,7 @@ export function createQueuePane() {
               title: 'Remove this task from the lane',
               on: { click: () => call('task.remove', { id: task.id }).catch(fail) },
             }, icon('🗑'), ' Remove') : null,
-            task.status === 'pending' ? h('button', {
+            task.status === 'queued' ? h('button', {
               class: 'drag-handle',
               title: 'Drag to reorder',
               'aria-label': 'Drag to reorder',

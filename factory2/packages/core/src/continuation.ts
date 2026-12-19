@@ -72,7 +72,7 @@ export function createContinuationScheduler(deps: ContinuationDeps): Continuatio
     const id = newId();
     const now = Date.now();
     deps.db.prepare(`INSERT INTO tasks (id, project_id, kind, path, prompt, dispatch, status, plan_path, source_prompt, iteration, created_at, updated_at)
-      VALUES (?, ?, 'prompt', NULL, ?, ?, 'pending', ?, ?, ?, ?, ?)`).run(
+      VALUES (?, ?, 'prompt', NULL, ?, ?, 'queued', ?, ?, ?, ?, ?)`).run(
       id, task.project_id, fields.prompt, fields.dispatch, fields.planPath, fields.sourcePrompt, fields.iteration, now, now,
     );
     logEvent('plan.continue', {

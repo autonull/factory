@@ -97,7 +97,7 @@ app.get('/metrics', async () => {
   const runs = db.prepare('SELECT COUNT(*) AS n FROM runs').get() as { n: number };
   const events = db.prepare('SELECT COUNT(*) AS n FROM events').get() as { n: number };
   const models = db.prepare('SELECT COUNT(*) AS n FROM models').get() as { n: number };
-  const pendingTasks = db.prepare("SELECT COUNT(*) AS n FROM tasks WHERE status = 'pending'").get() as { n: number };
+  const queuedTasks = db.prepare("SELECT COUNT(*) AS n FROM tasks WHERE status = 'queued'").get() as { n: number };
   const runningTasks = db.prepare("SELECT COUNT(*) AS n FROM tasks WHERE status = 'running'").get() as { n: number };
   const runningRuns = db.prepare("SELECT COUNT(*) AS n FROM runs WHERE status = 'running'").get() as { n: number };
   const mem = process.memoryUsage();
@@ -106,7 +106,7 @@ app.get('/metrics', async () => {
     uptime_seconds: Math.floor(process.uptime()),
     projects: projects.n,
     tasks_total: tasks.n,
-    tasks_pending: pendingTasks.n,
+    tasks_queued: queuedTasks.n,
     tasks_running: runningTasks.n,
     runs_total: runs.n,
     runs_running: runningRuns.n,
