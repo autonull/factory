@@ -238,7 +238,7 @@ function listenUrls() {
 try {
   await app.listen({ port: PORT, host: HOST });
   console.log(`factory2 listening on ${listenUrls().join('  ')}  (bind ${HOST}:${PORT})`);
-  runPreflight({ db, config }, root);
+  await runPreflight({ db, config }, root);
 } catch (err) {
   console.error(err);
   process.exit(1);

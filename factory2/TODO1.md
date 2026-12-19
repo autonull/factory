@@ -13,7 +13,7 @@
 | Task | Description | Acceptance | Effort | Status |
 |------|-------------|------------|--------|--------|
 | 1.1 | Add `queued` task state (between `pending` → `running`) | `task.add` → `queued`; `run.list` shows position; dashboard shows queue | S | ✅ |
-| 1.2 | Runner processes queued tasks while one runs (concurrency=1 but pipelined) | Long task + short task: short runs during long's continuation gap | M | |
+| 1.2 | Runner processes queued tasks while one runs (concurrency=1 but pipelined) | Long task + short task: short runs during long's continuation gap | M | ✅ |
 | 1.3 | Priority scheduling: dequeue by `priority` column (already in DB) | `reorderTasks` UI reorders queue; runner respects priority | S | ✅ (existing) |
 | 1.4 | Fair scheduling: long task yields after `maxRunTimeMs` (config) | 5-min task yields; next priority task runs; original resumes after | M | |
 | 1.5 | Dashboard queue pane: show queued tasks with position/badges | Queue pane lists all `queued` tasks; "waiting for turn/model" | S | ✅ |
@@ -25,12 +25,12 @@
 ### WP2: Model Resolution & Validation [HIGH]
 *Fixes silent failures. Independent workstream.*
 
-| Task | Description | Acceptance | Effort |
-|------|-------------|------------|--------|
-| 2.1 | Startup model validation: probe `opencode api GET /api/model` | If default model missing → warn + auto-pick first available; log decision | S |
-| 2.2 | Dashboard model selector: fetch from opencode API, not static list | `enqueue.js` calls `opencode api GET /api/model`; unavailable models flagged | S |
-| 2.3 | Model cooldown UI: countdown timer in lane header + model dropdown | Lane header shows "cooling (45s)"; dropdown shows per-model countdown | S |
-| 2.4 | Config: `FACTORY_MODEL` validates against opencode at startup | Invalid default → warning + fallback; no silent failure | S |
+| Task | Description | Acceptance | Effort | Status |
+|------|-------------|------------|--------|--------|
+| 2.1 | Startup model validation: probe `opencode api GET /api/model` | If default model missing → warn + auto-pick first available; log decision | S | ✅ |
+| 2.2 | Dashboard model selector: fetch from opencode API, not static list | `enqueue.js` calls `opencode api GET /api/model`; unavailable models flagged | S | |
+| 2.3 | Model cooldown UI: countdown timer in lane header + model dropdown | Lane header shows "cooling (45s)"; dropdown shows per-model countdown | S | |
+| 2.4 | Config: `FACTORY_MODEL` validates against opencode at startup | Invalid default → warning + fallback; no silent failure | S | ✅ (part of 2.1) |
 
 **Dependencies:** None. Can run in parallel with WP1.
 
@@ -68,14 +68,14 @@
 ### WP5: Reliability & Observability [MEDIUM]
 *Hardening & tests.*
 
-| Task | Description | Acceptance | Effort |
-|------|-------------|------------|--------|
-| 5.1 | Startup model validation (WP2.1) + config default fix | Default model validated; missing → warning + auto-pick | S |
-| 5.2 | Integration test: queue fairness | 1 long + 5 short tasks → short tasks complete before long monopolizes | M |
-| 5.3 | Integration test: model fallback chain | Primary fails → cooldown → fallback used → task completes | M |
-| 5.4 | Integration test: "Wrap Up" flow E2E | Click button → agent finishes → commits → task done | M |
-| 5.5 | WebSocket heartbeat: increase timeout for background tabs | 60s ping → 120s; 30s interval → 60s | S |
-| 5.6 | Metrics: add Prometheus text format endpoint | `/metrics` returns both JSON and Prometheus text | S |
+| Task | Description | Acceptance | Effort | Status |
+|------|-------------|------------|--------|--------|
+| 5.1 | Startup model validation (WP2.1) + config default fix | Default model validated; missing → warning + auto-pick | S | ✅ |
+| 5.2 | Integration test: queue fairness | 1 long + 5 short tasks → short tasks complete before long monopolizes | M | |
+| 5.3 | Integration test: model fallback chain | Primary fails → cooldown → fallback used → task completes | M | |
+| 5.4 | Integration test: "Wrap Up" flow E2E | Click button → agent finishes → commits → task done | M | |
+| 5.5 | WebSocket heartbeat: increase timeout for background tabs | 60s ping → 120s; 30s interval → 60s | S | |
+| 5.6 | Metrics: add Prometheus text format endpoint | `/metrics` returns both JSON and Prometheus text | S | |
 
 **Dependencies:** WP1, WP2.
 
@@ -133,11 +133,11 @@ WP4 ──► WP6 (Nice-to-Have)
 
 ### Session 1: Unblock Queue ✅ DONE
 1. ✅ Add `queued` state (1.1, 3.2)
-2. Pipeline runner: process queued while running (1.2)
+2. ✅ Pipeline runner: process queued while running (1.2)
 3. ✅ Priority dequeue (1.3) — existing `reorderTasks`
 
 ### Session 2: Model Fix + Wrap Up
-1. Startup model validation (2.1)
+1. ✅ Startup model validation (2.1)
 2. Dashboard model selector from opencode API (2.2)
 3. Wrap Up button (3.1)
 

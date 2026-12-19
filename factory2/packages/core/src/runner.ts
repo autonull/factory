@@ -59,6 +59,7 @@ export function createRunner(deps: RunnerDependencies) {
   let stoppingRunId: string | null = null;
   let shuttingDown = false;
   let wakeWait: (() => void) | null = null;
+  let nextTaskPreparation: Promise<void> | null = null;
 
   function logEvent(type: string, fields: EventFields = {}): void {
     const entry = recordEvent(deps.db, type, fields, deps.config.eventRetention);
@@ -104,6 +105,20 @@ export function createRunner(deps: RunnerDependencies) {
     });
   }
 
+  async function prepareNextTask(): Promise<void> {
+    if (shuttingDown) return;
+    const nextTask = deps.db.prepare(`
+      SELECT t.*, p.repo_path FROM tasks t JOIN projects p ON p.id = t.project_id
+      WHERE t.status = 'queued'
+      ORDER BY t.priority, t.created_at
+      LIMIT 1
+    `).get() as (TaskRow & { repo_path: string }) | undefined;
+    if (!nextTask) return;
+    log.info('[pipeline] preparing next task=%s', nextTask.id);
+    await waitForModel(nextTask);
+    log.info('[pipeline] next task=%s ready', nextTask.id);
+  }
+
   function getPromptForTask(task: TaskRow): string {
     if (task.kind === 'prompt') return task.prompt ?? '';
     return [
@@ -124,6 +139,8 @@ export function createRunner(deps: RunnerDependencies) {
     const startedAt = Date.now();
     runningTaskId = task.id;
     runningRunId = runId;
+    // Pipeline: prepare next queued task while this one runs
+    nextTaskPreparation = prepareNextTask();
     deps.db.prepare("INSERT INTO runs (id, task_id, project_id, status, started_at) VALUES (?, ?, ?, 'running', ?)")
       .run(runId, task.id, task.project_id, startedAt);
     deps.db.prepare("UPDATE tasks SET status = 'running', error = NULL, updated_at = ? WHERE id = ?").run(startedAt, task.id);
@@ -292,6 +309,8 @@ export function createRunner(deps: RunnerDependencies) {
         deps.db.prepare('UPDATE projects SET session_id = ? WHERE id = ?').run(result.sessionId, project.id);
       }
     }
+    // Pipeline: clear preparation reference
+    nextTaskPreparation = null;
   }
 
   async function runTask(task: TaskRow & { repo_path: string }) {

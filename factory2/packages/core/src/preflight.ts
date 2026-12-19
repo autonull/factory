@@ -6,6 +6,7 @@ import type { FactoryConfig } from './config.js';
 import { listModels, recordEvent, resolveDbPath } from './store.js';
 import { isRepoRoot } from './git.js';
 import { emit } from './events.js';
+import { validateModelWithApi, pickAvailableModel } from './models.js';
 
 export interface PreflightCheck {
   name: string;
@@ -56,10 +57,10 @@ function quickCheck(db: Database): { ok: boolean; detail: string } {
 }
 
 /** Light startup probes. Emits system.preflight and never pauses the queue. */
-export function runPreflight(
+export async function runPreflight(
   deps: { db: Database; config: FactoryConfig },
   rootDir = process.cwd(),
-): PreflightResult {
+): Promise<PreflightResult> {
   const checks: PreflightCheck[] = [];
   const add = (name: string, ok: boolean, detail: string, critical = true) => {
     checks.push({ name, ok, critical, detail });
@@ -80,6 +81,23 @@ export function runPreflight(
     opencode.status === 0,
     (opencode.stdout || opencode.stderr || opencode.error?.message || 'missing').trim(),
   );
+
+  // Validate default model against opencode API
+  const defaultModel = deps.config.model;
+  const modelValidation = await validateModelWithApi(deps.config, defaultModel);
+  if (modelValidation.valid) {
+    add('model.default', true, `default model "${defaultModel}" available`);
+  } else {
+    const fallback = await pickAvailableModel(deps.config, defaultModel);
+    if (fallback) {
+      add('model.default', false, `default model "${defaultModel}" not found; fallback to "${fallback}"`, false);
+      // Update config default model
+      deps.config.model = fallback;
+    } else {
+      const available = modelValidation.availableModels.join(', ') || 'none';
+      add('model.default', false, `default model "${defaultModel}" not found; available: ${available}`, false);
+    }
+  }
 
   let freeMb = 0;
   try {

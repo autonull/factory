@@ -126,3 +126,43 @@ export async function resolveContextWindow(
 export async function lookupContextWindow(config: FactoryConfig, model: string): Promise<number | null> {
   return (await resolveContextWindow(config, model)).window;
 }
+
+/** Check if a model identifier exists in opencode's model list. */
+export async function validateModelWithApi(config: FactoryConfig, model: string): Promise<{ valid: boolean; availableModels: string[] }> {
+  const slash = model.indexOf('/');
+  if (slash <= 0) return { valid: false, availableModels: [] };
+  const providerID = model.slice(0, slash);
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const { stdout } = await execa(
+        config.opencodeBin,
+        ['api', 'GET', `/api/model?providerID=${encodeURIComponent(providerID)}`],
+        { timeout: 15_000 },
+      );
+      const parsed = JSON.parse(stdout) as { data?: ModelInfo[] };
+      const availableModels = (parsed.data ?? []).map((m) => {
+        const id = m.id ?? m.modelID ?? '';
+        const pid = m.providerID ?? providerID;
+        return id ? `${pid}/${id}` : '';
+      }).filter(Boolean);
+      const valid = availableModels.includes(model);
+      return { valid, availableModels };
+    } catch {
+      if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+  }
+  return { valid: false, availableModels: [] };
+}
+
+/** Auto-pick the first available model from the provider if default is missing. */
+export async function pickAvailableModel(config: FactoryConfig, preferred: string): Promise<string | null> {
+  const { valid, availableModels } = await validateModelWithApi(config, preferred);
+  if (valid) return preferred;
+  if (availableModels.length > 0) return availableModels[0] ?? null;
+  // Fallback to fallbackModels
+  for (const fb of config.fallbackModels) {
+    const { valid: fbValid } = await validateModelWithApi(config, fb);
+    if (fbValid) return fb;
+  }
+  return null;
+}
