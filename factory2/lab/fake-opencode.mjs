@@ -64,6 +64,31 @@ if (prompt.includes('loop-progress') || prompt === 'continue') {
   const finish = (tokens) => console.log(JSON.stringify({ type: 'step_finish', sessionID, part: { type: 'step-finish', reason: 'stop', tokens } }));
   console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: 'worked ' + n + '; Plan progress: ' + (n >= 2 ? 100 : 50) + '%' } }));
   finish({ input: 6000, output: 10, reasoning: 0, cache: { read: 0, write: 0 } });
+} else if (prompt.includes('holdthen')) {
+  if (args.includes('-s')) {
+    console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: 'continued after stop' } }));
+    console.log(JSON.stringify({ type: 'step_finish', sessionID, part: { type: 'step-finish', reason: 'stop' } }));
+  } else {
+    console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: 'holding' } }));
+    process.on('SIGTERM', () => {});
+    setInterval(() => console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: ' holding' } })), 300);
+  }
+} else if (prompt.includes('splitline')) {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const events = [
+    { type: 'step_start', sessionID: 'ses_split', part: { type: 'step-start' } },
+    { type: 'text', sessionID: 'ses_split', part: { type: 'text', text: 'héllo ✓ world' } },
+    { type: 'step_finish', sessionID: 'ses_split', part: { type: 'step-finish', reason: 'stop' } },
+  ];
+  for (const event of events) {
+    const line = Buffer.from(JSON.stringify(event) + '\n');
+    const cut = event.part.type === 'text'
+      ? line.indexOf(Buffer.from('✓')) + 1
+      : Math.floor(line.length / 2);
+    process.stdout.write(line.subarray(0, cut));
+    await wait(40);
+    process.stdout.write(line.subarray(cut));
+  }
 } else if (prompt.includes('sleep')) {
   console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: 'sleeping' } }));
   console.log(JSON.stringify({ type: 'step_finish', sessionID, part: { type: 'step-finish', tokens: { input: 3000, output: 10, reasoning: 0, cache: { read: 0, write: 0 } } } }));

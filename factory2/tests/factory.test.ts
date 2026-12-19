@@ -134,6 +134,31 @@ if (prompt.includes('loop-progress') || prompt === 'continue') {
   const finish = (tokens) => console.log(JSON.stringify({ type: 'step_finish', sessionID, part: { type: 'step-finish', reason: 'stop', tokens } }));
   console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: 'worked ' + n + '; Plan progress: ' + (n >= 2 ? 100 : 50) + '%' } }));
   finish({ input: 6000, output: 10, reasoning: 0, cache: { read: 0, write: 0 } });
+} else if (prompt.includes('holdthen')) {
+  if (args.includes('-s')) {
+    console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: 'continued after stop' } }));
+    console.log(JSON.stringify({ type: 'step_finish', sessionID, part: { type: 'step-finish', reason: 'stop' } }));
+  } else {
+    console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: 'holding' } }));
+    process.on('SIGTERM', () => {});
+    setInterval(() => console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: ' holding' } })), 300);
+  }
+} else if (prompt.includes('splitline')) {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const events = [
+    { type: 'step_start', sessionID: 'ses_split', part: { type: 'step-start' } },
+    { type: 'text', sessionID: 'ses_split', part: { type: 'text', text: 'héllo ✓ world' } },
+    { type: 'step_finish', sessionID: 'ses_split', part: { type: 'step-finish', reason: 'stop' } },
+  ];
+  for (const event of events) {
+    const line = Buffer.from(JSON.stringify(event) + '\\n');
+    const cut = event.part.type === 'text'
+      ? line.indexOf(Buffer.from('✓')) + 1
+      : Math.floor(line.length / 2);
+    process.stdout.write(line.subarray(0, cut));
+    await wait(40);
+    process.stdout.write(line.subarray(cut));
+  }
 } else if (prompt.includes('sleep')) {
   console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: 'sleeping' } }));
   console.log(JSON.stringify({ type: 'step_finish', sessionID, part: { type: 'step-finish', tokens: { input: 3000, output: 10, reasoning: 0, cache: { read: 0, write: 0 } } } }));
@@ -720,6 +745,52 @@ describe('factory2', () => {
       s.tasks.find((t) => t.id === task.id)?.status === 'done', 20_000);
     expect(done.tasks.find((t) => t.id === task.id)!.error).toBeNull();
   }, 30_000);
+
+  it('retries a task stopped before its run unwinds', async () => {
+    const stopRepo = join(dir, 'stop-repo');
+    mkdirSync(stopRepo);
+    execFileSync('git', ['init', '-b', 'main'], { cwd: stopRepo, stdio: 'ignore' });
+    execFileSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@test', 'commit', '--allow-empty', '-m', 'init'], {
+      cwd: stopRepo, stdio: 'ignore',
+    });
+    const project = await client.call<Project>('project.add', { repoPath: stopRepo });
+    const task = await client.call<Task>('task.addPrompt', { projectId: project.id, prompt: 'holdthen until stopped' });
+    await client.waitFor((s) => {
+      const row = s.tasks.find((t) => t.id === task.id);
+      return row?.status === 'running' && (s.runs.find((r) => r.task_id === task.id)?.pid ?? 0) > 0;
+    });
+    const firstRun = (await client.call<Run[]>('run.list', { taskId: task.id }))[0]!;
+    let held = '';
+    for (let attempt = 0; attempt < 40 && !held.includes('holding'); attempt += 1) {
+      held = (await client.call<Run & { output: string }>('run.get', { id: firstRun.id })).output;
+      if (!held.includes('holding')) await sleep(50);
+    }
+    expect(held).toContain('holding');
+    expect(await client.call<boolean>('task.stop')).toBe(true);
+    await client.call('task.retry', { id: task.id });
+    const done = await client.waitFor((s) =>
+      s.tasks.find((t) => t.id === task.id)?.status === 'done', 20_000);
+    expect(done.tasks.find((t) => t.id === task.id)!.error).toBeNull();
+    const runs = await client.call<Run[]>('run.list', { taskId: task.id });
+    expect(runs).toHaveLength(2);
+    expect(runs.map((run) => run.status).sort()).toEqual(['done', 'stopped']);
+    const finished = runs.find((run) => run.status === 'done')!;
+    const run = await client.call<Run & { output: string }>('run.get', { id: finished.id });
+    expect(run.output).toContain('continued after stop');
+  }, 30_000);
+
+  it('keeps text and session id when a line spans chunks', async () => {
+    const task = await client.call<Task>('task.addPrompt', { projectId, prompt: 'splitline demo' });
+    const snapshot = await client.waitFor((s) =>
+      s.tasks.find((t) => t.id === task.id)?.status === 'done', 20_000);
+    expect(snapshot.tasks.find((t) => t.id === task.id)!.error).toBeNull();
+    const runs = await client.call<Run[]>('run.list', { taskId: task.id });
+    expect(runs[0]!.session_id).toBe('ses_split');
+    const run = await client.call<Run & { output: string }>('run.get', { id: runs[0]!.id });
+    expect(run.output).toContain('[step] started');
+    expect(run.output).toContain('héllo ✓ world');
+    expect(run.output).not.toContain('{"type"');
+  });
 
   it('stops the active run and kills its process', async () => {
     const task = await client.call<Task>('task.add', { projectId, path: 'TODO-sleep.md' });

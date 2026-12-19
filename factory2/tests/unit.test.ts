@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { createLineSplitter } from '../packages/core/src/adapter.js';
 import { capOutput, headBytes, readHead, tailBytes } from '../packages/core/src/bytes.js';
 import {
   changedFiles, headSha, isRepoRoot, logSinceSha, recentLog, statusPorcelain,
@@ -28,6 +29,28 @@ describe('runner timeout recovery', () => {
     expect(autoResumeAfterTimeout({ timedOut: true }, { ...plan, kind: 'prompt' }, 1)).toBe(false);
     expect(autoResumeAfterTimeout({ timedOut: false }, plan, 1)).toBe(false);
     expect(autoResumeAfterTimeout(null, plan, 1)).toBe(false);
+  });
+});
+
+describe('adapter line splitter', () => {
+  it('emits only complete lines across chunk and code-point boundaries', () => {
+    const lines: string[] = [];
+    const splitter = createLineSplitter((line) => lines.push(line));
+    const buffer = Buffer.from('{"text":"héllo ✓"}\nsecond\n');
+    const cut = buffer.indexOf(Buffer.from('é')) + 1;
+    splitter.write(buffer.subarray(0, cut));
+    expect(lines).toEqual([]);
+    splitter.write(buffer.subarray(cut));
+    expect(lines).toEqual(['{"text":"héllo ✓"}', 'second']);
+  });
+
+  it('flushes a final line without a newline and skips blank lines', () => {
+    const lines: string[] = [];
+    const splitter = createLineSplitter((line) => lines.push(line));
+    splitter.write(Buffer.from('one\n\ntwo'));
+    expect(lines).toEqual(['one']);
+    splitter.end();
+    expect(lines).toEqual(['one', 'two']);
   });
 });
 

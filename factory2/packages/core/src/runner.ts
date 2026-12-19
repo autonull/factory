@@ -65,6 +65,7 @@ export function getPromptForTask(task: TaskRow): string {
 export function createRunner(deps: RunnerDependencies) {
   const outputs = new Map<string, string>();
   const activeTaskIds = new Set<string>();
+  const pendingEnqueues = new Map<string, TaskRow & { repo_path: string }>();
   const outputFlushTimers = new Map<string, NodeJS.Timeout>();
   const OUTPUT_FLUSH_MS = 1_000;
   const queue = new PQueue({ concurrency: 1, autoStart: true });
@@ -650,14 +651,26 @@ export function createRunner(deps: RunnerDependencies) {
   }
 
   function enqueue(task: TaskRow & { repo_path: string }) {
-    if (activeTaskIds.has(task.id)) return;
+    if (shuttingDown) return;
+    if (activeTaskIds.has(task.id)) {
+      pendingEnqueues.set(task.id, task);
+      return;
+    }
     activeTaskIds.add(task.id);
     queue.add(() => runTask(task))
       .catch((error: unknown) => {
         const message = error instanceof Error ? error.message : String(error);
         log.error('[queue] task=%s failed: %s', task.id, message);
       })
-      .finally(() => { activeTaskIds.delete(task.id); });
+      .finally(() => {
+        activeTaskIds.delete(task.id);
+        if (!pendingEnqueues.delete(task.id) || shuttingDown) return;
+        const row = deps.db.prepare(`
+          SELECT t.*, p.repo_path FROM tasks t JOIN projects p ON p.id = t.project_id
+          WHERE t.id = ?
+        `).get(task.id) as (TaskRow & { repo_path: string }) | undefined;
+        if (row) enqueue(row);
+      });
   }
 
   function healOnStartup() {
@@ -718,6 +731,7 @@ export function createRunner(deps: RunnerDependencies) {
     wakeWait?.();
     for (const timer of continuationTimers) clearTimeout(timer);
     continuationTimers.clear();
+    pendingEnqueues.clear();
     queue.pause();
     queue.clear();
     if (runningRunId) stoppingRunId = runningRunId;

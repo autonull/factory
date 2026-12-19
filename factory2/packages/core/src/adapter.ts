@@ -1,8 +1,39 @@
 import { execa } from 'execa';
+import { StringDecoder } from 'node:string_decoder';
 import type { FactoryConfig } from './config.js';
 import { createLogger } from './logger.js';
 
 const log = createLogger('adapter');
+
+/** Emits only newline-terminated lines; a write may split a line or a code point. */
+export function createLineSplitter(onLine: (line: string) => void) {
+  const decoder = new StringDecoder('utf8');
+  let buffer = '';
+  const emitLine = (line: string) => {
+    const trimmed = line.replace(/\r$/, '');
+    if (trimmed.trim()) onLine(trimmed);
+  };
+  const drain = () => {
+    let newline = buffer.indexOf('\n');
+    while (newline >= 0) {
+      emitLine(buffer.slice(0, newline));
+      buffer = buffer.slice(newline + 1);
+      newline = buffer.indexOf('\n');
+    }
+  };
+  return {
+    write(chunk: Buffer | string) {
+      buffer += typeof chunk === 'string' ? chunk : decoder.write(chunk);
+      drain();
+    },
+    end() {
+      buffer += decoder.end();
+      drain();
+      if (buffer.trim()) emitLine(buffer);
+      buffer = '';
+    },
+  };
+}
 
 export interface OpencodeOutput {
   type: string;
@@ -189,21 +220,17 @@ export function runOpencode(
     }
   };
 
+  const stdoutLines = createLineSplitter(handleLine);
   child.stdout?.on('data', (chunk: Buffer) => {
     touch();
-    let data = chunk.toString('utf8');
-    let newline = data.indexOf('\n');
-    while (newline >= 0) {
-      handleLine(data.slice(0, newline).replace(/\r$/, ''));
-      data = data.slice(newline + 1);
-      newline = data.indexOf('\n');
-    }
-    if (data) handleLine(data.replace(/\r$/, ''));
+    stdoutLines.write(chunk);
   });
+  child.stdout?.on('end', () => stdoutLines.end());
 
+  const stderrDecoder = new StringDecoder('utf8');
   child.stderr?.on('data', (chunk: Buffer) => {
     touch();
-    const text = chunk.toString('utf8');
+    const text = stderrDecoder.write(chunk);
     lastText = `${lastText}${text}`.slice(-500);
     callbacks.onOutput(text);
   });
