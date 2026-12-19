@@ -7,7 +7,7 @@
 **Audience:** fresh OpenCode session in `/home/me/bizagent`.
 **Goal:** make the one core job of factory2 — *queue a plan/prompt, run `opencode run`, stream output, repeat until done* — reliable and usable, then land the optional extras.
 
-**Status (2026-12-19):** W0–W5 and B1–B12 are complete. `factory2` typecheck is clean; `npx vitest run` is **41/41** (27 integration + 14 unit); root `node bin/verify.js` is 0 errors, 6 orphan warnings. Remaining work is optional only (B5 deferred, WS `output` coalescing skipped). B6–B11 shipped live output + layout persistence, hotkey modal cleanup, run robustness (debounced transcript flush, terminal lines, single-instance lock, dispatch audit), UI quick wins (dispatch labels, empty states, copy/download, disconnect banner), queue position/elapsed, and one-shot plan timeout recovery. B12 adds stopping a held pending task (no run row) with retry and an in-flight enqueue guard. W3 landed before W2 because W2.2 depends on `readHead` from W3.1. `TODO.factory.md` v1 spec moved to `factory-archive/TODO.factory.v1.md`. Stale project session `ses_d7940b947ffeA8jo2oN7QJKPoq` cleared locally (its OpenCode record remains); runs emit `[run.started]` and `[step] started` immediately so long-starting OpenCode sessions are visible.
+**Status (2026-12-19):** W0–W7 and B1–B12 are complete. `factory2` typecheck is clean; `npx vitest run` is **45/45** (29 integration + 16 unit); root `node bin/verify.js` is 0 errors, 6 orphan warnings. Remaining work is optional only (B5 deferred, WS `output` coalescing skipped). W6–W7 close two core-loop defects found after B12: a retry requested while a stopped run unwinds was dropped, and split stdout chunks were parsed as complete lines. B6–B11 shipped live output + layout persistence, hotkey modal cleanup, run robustness (debounced transcript flush, terminal lines, single-instance lock, dispatch audit), UI quick wins (dispatch labels, empty states, copy/download, disconnect banner), queue position/elapsed, and one-shot plan timeout recovery. B12 adds stopping a held pending task (no run row) with retry and an in-flight enqueue guard. W3 landed before W2 because W2.2 depends on `readHead` from W3.1. `TODO.factory.md` v1 spec moved to `factory-archive/TODO.factory.v1.md`. Stale project session `ses_d7940b947ffeA8jo2oN7QJKPoq` cleared locally (its OpenCode record remains); runs emit `[run.started]` and `[step] started` immediately so long-starting OpenCode sessions are visible.
 
 ---
 
@@ -28,7 +28,7 @@ Already done — **do not redo**:
 ```bash
 cd /home/me/bizagent/factory2
 npm run typecheck          # clean
-npx vitest run              # 41/41 (27 integration + 14 unit), ~19 s
+npx vitest run              # 45/45 (29 integration + 16 unit), ~22 s
 cd /home/me/bizagent && node bin/verify.js   # 0 errors, 6 orphan warnings
 ```
 
@@ -54,7 +54,7 @@ Consolidating: **D1+D2** = run lifecycle safety; **D3** = plan loop progress; **
 
 ## 3. Guardrails
 
-- After every package: `npm run typecheck` clean, `npx vitest run` **41/41** (27 integration + 14 unit), plus that package's new tests. (Historical acceptance lines below say 19/19; that was the suite size when written.)
+- After every package: `npm run typecheck` clean, `npx vitest run` **45/45** (29 integration + 16 unit), plus that package's new tests. (Historical acceptance lines below say 19/19; that was the suite size when written.)
 - One logical change per commit (`factory2: W<n> — <scope>`).
 - Prompt tasks: the last arg to `opencode run` must be **exactly** `task.prompt`; continuation prompt must stay **exactly** `continue` (tests filter/assert these).
 - Keep `plan.progressMissing` when there is no report, marker, or checkbox data (test `event.list records...` requires it).
@@ -65,7 +65,7 @@ Consolidating: **D1+D2** = run lifecycle safety; **D3** = plan loop progress; **
 
 ---
 
-## 4. Packages (W0–W5 complete; execution order)
+## 4. Packages (W0–W7 complete; execution order)
 
 ### W0 — Baseline + targeted test runs (enabler, ~15 min)
 
@@ -143,7 +143,34 @@ Consolidating: **D1+D2** = run lifecycle safety; **D3** = plan loop progress; **
 
 ---
 
-## 5. Backlog — optional improvements (after W0–W5)
+### W6 — A retry requested while a stopped run unwinds is not lost
+
+**Defect:** `enqueue` silently drops a request while `activeTaskIds` holds the task. `task.stop` marks the run/task `stopped` and returns before the child promise settles (SIGTERM is ignored by some agents, so ~2 s of force-kill grace remain). `task.retry` in that window sets the row `pending`, its enqueue is dropped, and no queue entry remains: the task sits `pending` until restart or an unrelated enqueue.
+
+**Repro:** prompt `holdthen` on a fresh project → first run holds (no `-s`) → `task.stop` → `task.retry` immediately → the retried task never starts.
+
+- [x] **W6.1 Deferred enqueue:** keep `pendingEnqueues` keyed by task id; when `runTask` settles, delete the active id, re-read `tasks JOIN projects`, and enqueue that row again. Clear the map on shutdown and skip the flush while shutting down.
+- [x] **W6.2 Fake + integration test:** `holdthen` holds without `-s` and finishes with `-s` (added to all three fake copies); test waits for the first `holding` output, stops, retries before the run unwinds, and expects 2 runs (stopped, done).
+
+**Acceptance:** 42/42; retried task reaches `done`; no duplicate run.
+
+---
+
+### W7 — Stream framing survives chunk and code-point boundaries
+
+**Defect:** the adapter's stdout `data` handler treated every chunk as whole newline-delimited lines and decoded UTF-8 per chunk. A JSON event split across writes is emitted as raw garbage; its text, session id, context tokens, and error are lost. A split multi-byte character becomes U+FFFD.
+
+**Repro:** fake `splitline` mode writes one event per line in two writes 40 ms apart, splitting inside `✓`. Before the fix the output contains `{"type":"step_start"…` raw and `run.session_id` is null.
+
+- [x] **W7.1 `createLineSplitter`:** exported from `adapter.ts`; `StringDecoder` + newline buffer; `end()` flushes a final line without a newline; blank lines skipped.
+- [x] **W7.2 Adapter wiring:** stdout through the splitter (flush on `end`), stderr through a `StringDecoder` so stderr text is not split mid-code-point.
+- [x] **W7.3 Fake + tests:** `splitline` mode in all three fakes; unit tests for the splitter (chunk + code-point boundary, final line without newline); integration `keeps text and session id when a line spans chunks`.
+
+**Acceptance:** 45/45; `run.get` output contains the full text, no raw `{"type"` fragment, and `session_id = ses_split`.
+
+---
+
+## 5. Backlog — optional improvements (after W0–W7)
 
 Ordered by value; each one commit, keep green.
 
@@ -164,7 +191,7 @@ Ordered by value; each one commit, keep green.
 
 - **B5** stays deferred until a shown need appears (prompt templates/delta, heavier preflight/recovery/retention).
 - **WS `output` coalescing** was skipped because the dashboard showed no lag; revisit only if profiling proves a problem.
-- No unchecked W or B item remains. If new core-loop defects appear, add them as `W` items with a reproduction first.
+- No unchecked W or B item remains. If new core-loop defects appear, add them as `W` items with a reproduction first. The streaming splitter now hides chunk boundaries; the next weakest link in that path is the 1 s output flush (B8), which bounds restart loss.
 
 **Out of scope (dropped in v2):** provider registry/catalog, provider health, concurrency slots, interventions, backups, portfolio sync, review/verification gates, maintenance jobs, migrations.
 
@@ -173,6 +200,6 @@ Ordered by value; each one commit, keep green.
 ## 6. Fresh-session protocol
 
 1. Read `factory2/README.md`, `factory-archive/README.md` (Adoption Attempt Log), this file.
-2. Run the baseline check; confirm 41/41.
-3. Do W0 first, then the first unchecked W/B item; run its acceptance; commit. (All W0–W5 and B1–B12 boxes are checked; only optional items remain — see Remaining work.)
-4. Tick the box, bump `<!-- factory:progress: N% -->` (count W0–W5 boxes), commit the plan.
+2. Run the baseline check; confirm 45/45.
+3. Do W0 first, then the first unchecked W/B item; run its acceptance; commit. (All W0–W7 and B1–B12 boxes are checked; only optional items remain — see Remaining work.)
+4. Tick the box, bump `<!-- factory:progress: N% -->` (count W0–W7 boxes), commit the plan.

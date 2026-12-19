@@ -166,7 +166,7 @@ Top to bottom is the selection queue (`priority` order). Each run picks the firs
 |------|------|
 | `packages/core/src/store.ts` | SQLite schema, rows, snapshots, events |
 | `packages/core/src/runner.ts` | Queue, run lifecycle, model fallback, plan loop, recovery |
-| `packages/core/src/adapter.ts` | Spawn `opencode run`, parse JSON output, timeouts |
+| `packages/core/src/adapter.ts` | Spawn `opencode run`, chunk-safe JSON line parsing, timeouts |
 | `packages/core/src/plan.ts` | Progress reports, checkbox derivation, bounded plan reads |
 | `packages/core/src/bytes.ts` | UTF-8-safe head/tail caps and bounded file reads |
 | `packages/core/src/models.ts` | Context-window lookup, overflow and failure classification |
@@ -225,14 +225,15 @@ fails), `FACTORY_CONTINUE_PROMPT` (`continue`),
 
 `pnpm typecheck` — strict TypeScript check (`tsc --noEmit`).
 
-`pnpm test` — unit + fake-opencode integration suites (37 tests): plan run +
+`pnpm test` — unit + fake-opencode integration suites (45 tests): plan run +
 output + session, failed run error, retry continues session, fresh vs continue
 dispatch, fork dispatch, prompt task, project info, event lifecycle,
 serialized queue, per-project model + fallback, model queue order/disable +
-hold-until-enabled, first-output/stall timeouts, stop, shutdown kills child,
+hold-until-enabled, first-output/stall timeouts, stop (pending and active),
+retry before a stopped run unwinds, shutdown kills child,
 plan auto-continue loop (same session + fresh), overflow fresh retry, checkbox
 plan completion, startup preflight, safe project removal, orphan recovery,
-presets, visible tool/thinking output.
+presets, visible tool/thinking output, chunk-split stream lines.
 
 `pnpm run lab:accept` — real CLI toy run (fresh toy repo, TODO1 + TODO2 in the
 same session, checks commits + plan updates). `pnpm run lab:accept -- <model>`
