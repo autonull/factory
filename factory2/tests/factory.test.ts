@@ -27,14 +27,14 @@ interface Task {
   source_prompt?: string | null;
   iteration?: number;
   dispatch: 'continue' | 'fresh' | 'fork';
-  status: 'pending' | 'running' | 'done' | 'failed' | 'stopped';
+  status: 'pending' | 'queued' | 'running' | 'done' | 'failed' | 'stopped';
   error: string | null;
 }
 interface Run {
   id: string;
   task_id: string;
   project_id: string;
-  status: 'running' | 'done' | 'failed' | 'stopped';
+  status: 'running' | 'done' | 'failed' | 'stopped' | 'yielded';
   session_id: string | null;
   pid: number | null;
   error: string | null;
@@ -139,6 +139,14 @@ if (prompt.includes('loop-progress') || prompt === 'continue' || prompt.startsWi
   const finish = (tokens) => console.log(JSON.stringify({ type: 'step_finish', sessionID, part: { type: 'step-finish', reason: 'stop', tokens } }));
   console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: 'worked ' + n + '; Plan progress: ' + (n >= 2 ? 100 : 50) + '%' } }));
   finish({ input: 6000, output: 10, reasoning: 0, cache: { read: 0, write: 0 } });
+} else if (prompt.includes('yieldable')) {
+  const n = bump('yield');
+  console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: 'yield attempt ' + n } }));
+  console.log(JSON.stringify({ type: 'step_finish', sessionID, part: { type: 'step-finish', reason: 'stop', tokens: { input: 1000, output: 10, reasoning: 0, cache: { read: 0, write: 0 } } } }));
+  if (n === 1) {
+    process.on('SIGTERM', () => process.exit(0));
+    setInterval(() => {}, 1000);
+  }
 } else if (prompt.includes('holdthen')) {
   if (args.includes('-s')) {
     console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: 'continued after stop' } }));
@@ -1179,4 +1187,112 @@ describe('factory2', () => {
     }
     expect(alive).toBe(false);
   }, 20_000);
+
+  it('yields a long run so queued tasks finish first, then resumes it (WP5.2)', async () => {
+    const fairPort = port + 1700 + Math.floor(Math.random() * 100);
+    const fairDb = join(dir, 'fairness.db');
+    createDb(fairDb).close();
+    try { rmSync(join(dir, 'loop-yield')); } catch { /* fresh counter */ }
+    const fair = spawn(process.execPath, ['--import', 'tsx', 'apps/backend/src/main.ts'], {
+      cwd: root,
+      env: {
+        ...process.env,
+        PORT: String(fairPort),
+        DB_PATH: fairDb,
+        OPENCODE_BIN: join(dir, 'fake-opencode.mjs'),
+        FAKE_DIR: dir,
+        FAKE_LOG: join(dir, 'fairness.log'),
+        FACTORY_MODEL: 'fake/model',
+        FACTORY_FALLBACK_MODELS: '',
+        FACTORY_AUTO_CONTINUE: '0',
+        FACTORY_MAX_RUN_TIME_MS: '800',
+        FACTORY_CONTINUE_GAP_MS: '20',
+        FACTORY_FIRST_OUTPUT_TIMEOUT_MS: '30000',
+        FACTORY_STALL_TIMEOUT_MS: '30000',
+      },
+      stdio: 'ignore',
+    });
+    let fairClient: Client | undefined;
+    try {
+      fairClient = await connect(fairPort);
+      const project = await fairClient.call<Project>('project.add', { repoPath: repo });
+      const long = await fairClient.call<Task>('task.addPrompt', { projectId: project.id, prompt: 'yieldable long' });
+      await fairClient.waitFor((s) => s.tasks.find((t) => t.id === long.id)?.status === 'running');
+      const shorts: Task[] = [];
+      for (const path of ['TODO.md', 'TODO2.md', 'TODO10.md', 'TODO.md']) {
+        shorts.push(await fairClient.call<Task>('task.add', { projectId: project.id, path }));
+      }
+      await fairClient.waitFor((s) =>
+        s.tasks.find((t) => t.id === long.id)?.status === 'done'
+        && shorts.every((task) => s.tasks.find((t) => t.id === task.id)?.status === 'done'), 30_000);
+
+      const longRuns = await fairClient.call<Run[]>('run.list', { taskId: long.id });
+      expect(longRuns.map((run) => run.status).sort()).toEqual(['done', 'yielded']);
+      const yielded = longRuns.find((run) => run.status === 'yielded')!;
+      const resumed = longRuns.find((run) => run.status === 'done')!;
+      for (const task of shorts) {
+        const run = (await fairClient.call<Run[]>('run.list', { taskId: task.id }))[0]!;
+        expect(run.started_at).toBeGreaterThanOrEqual(yielded.ended_at!);
+        expect(run.ended_at!).toBeLessThanOrEqual(resumed.started_at);
+      }
+      const events = await fairClient.call<EventRow[]>('event.list', { limit: 500 });
+      expect(events.filter((event) => event.type === 'run.yielded')).toHaveLength(1);
+      expect(events.find((event) => event.type === 'run.yielded')!.payload).toMatchObject({ resumed: true });
+    } finally {
+      fairClient?.close();
+      fair.kill('SIGKILL');
+      await new Promise((resolve) => fair.once('exit', resolve));
+    }
+  }, 40_000);
+
+  it('cools a failing primary model and completes on the fallback (WP5.3)', async () => {
+    const fallbackPort = port + 1800 + Math.floor(Math.random() * 100);
+    const fallbackDb = join(dir, 'fallback.db');
+    createDb(fallbackDb).close();
+    const fallback = spawn(process.execPath, ['--import', 'tsx', 'apps/backend/src/main.ts'], {
+      cwd: root,
+      env: {
+        ...process.env,
+        PORT: String(fallbackPort),
+        DB_PATH: fallbackDb,
+        OPENCODE_BIN: join(dir, 'fake-opencode.mjs'),
+        FAKE_DIR: dir,
+        FAKE_LOG: join(dir, 'fallback.log'),
+        FACTORY_MODEL: 'fake/model',
+        FACTORY_FALLBACK_MODELS: 'fake/spare',
+        FACTORY_COOLDOWN_MS: '60000',
+        FACTORY_AUTO_CONTINUE: '0',
+      },
+      stdio: 'ignore',
+    });
+    let fallbackClient: Client | undefined;
+    try {
+      fallbackClient = await connect(fallbackPort);
+      const project = await fallbackClient.call<Project>('project.add', { repoPath: repo });
+      await fallbackClient.call('model.add', { identifier: 'fake/primary' });
+      await fallbackClient.call('project.setModel', { id: project.id, model: 'fake/primary' });
+      const task = await fallbackClient.call<Task>('task.addPrompt', { projectId: project.id, prompt: 'failprimary please' });
+      await fallbackClient.waitFor((s) => s.tasks.find((t) => t.id === task.id)?.status === 'done', 20_000);
+      const runs = await fallbackClient.call<Run[]>('run.list', { taskId: task.id });
+      expect(runs).toHaveLength(1);
+      expect(runs[0]!.status).toBe('done');
+      expect(runs[0]!.model).toBe('fake/model');
+
+      const cooled = await fallbackClient.call<Snapshot>('snapshot.get');
+      const primary = cooled.models.find((model) => model.identifier === 'fake/primary')!;
+      expect(primary.cooldown_until).toBeGreaterThan(Date.now());
+      const events = await fallbackClient.call<EventRow[]>('event.list', { limit: 200 });
+      const fallbackEvent = events.find((event) => event.type === 'run.fallback')!;
+      expect(fallbackEvent.payload).toMatchObject({ from: 'fake/primary', to: 'fake/model', waiting: false });
+
+      const next = await fallbackClient.call<Task>('task.addPrompt', { projectId: project.id, prompt: 'after cooldown' });
+      await fallbackClient.waitFor((s) => s.tasks.find((t) => t.id === next.id)?.status === 'done', 20_000);
+      const nextArgs = argsLog(join(dir, 'fallback.log')).at(-1)!;
+      expect(nextArgs[nextArgs.indexOf('--model') + 1]).toBe('fake/model');
+    } finally {
+      fallbackClient?.close();
+      fallback.kill('SIGKILL');
+      await new Promise((resolve) => fallback.once('exit', resolve));
+    }
+  }, 30_000);
 });

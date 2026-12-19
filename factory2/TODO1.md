@@ -83,8 +83,8 @@
 | Task | Description | Acceptance | Effort | Status |
 |------|-------------|------------|--------|--------|
 | 5.1 | Startup model validation (WP2.1) + config default fix | Default model validated; missing → warning + auto-pick | S | ✅ |
-| 5.2 | Integration test: queue fairness | 1 long + 5 short tasks → short tasks complete before long monopolizes | M | |
-| 5.3 | Integration test: model fallback chain | Primary fails → cooldown → fallback used → task completes | M | |
+| 5.2 | Integration test: queue fairness | 1 long + 5 short tasks → short tasks complete before long monopolizes | M | ✅ |
+| 5.3 | Integration test: model fallback chain | Primary fails → cooldown → fallback used → task completes | M | ✅ |
 | 5.4 | Integration test: "Wrap Up" flow E2E | Click button → agent finishes → commits → task done | M | |
 | 5.5 | WebSocket heartbeat: increase timeout for background tabs | 60s ping → 120s; 30s interval → 60s | S | |
 | 5.6 | Metrics: add Prometheus text format endpoint | `/metrics` returns both JSON and Prometheus text | S | |

@@ -173,14 +173,10 @@ export function createRunner(deps: RunnerDependencies) {
         if (otherQueued.n > 0) {
           log.info('[yield] task=%s yielding after %dms, %d other queued', task.id, elapsed, otherQueued.n);
           appendOutput(runId, `\n[yield] yielding after ${Math.round(elapsed / 1000)}s to allow other tasks to run\n`);
-          logEvent('run.yielded', {
-            projectId: task.project_id,
-            taskId: task.id,
-            runId,
-            payload: { elapsedMs: elapsed, otherQueued: otherQueued.n },
-          });
           // Stop the current run
-          runningChild?.kill('SIGTERM');
+          const target = runningChild;
+          target?.kill('SIGTERM');
+          setTimeout(() => { target?.kill('SIGKILL'); }, 2_000).unref();
           yielded = true;
           return true;
         }
@@ -354,6 +350,7 @@ export function createRunner(deps: RunnerDependencies) {
         runId,
         payload: { elapsedMs: endedAt - runStartedAt, resumed: true },
       });
+      enqueue({ ...task, status: 'queued', dispatch: 'continue' } as TaskRow & { repo_path: string });
       emit('snapshot', snapshot(deps.db, deps.config.model));
     } else if (result?.sessionId) {
       deps.db.prepare('UPDATE runs SET session_id = ? WHERE id = ?').run(result.sessionId, runId);
