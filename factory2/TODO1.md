@@ -1,6 +1,6 @@
 # Factory2 — Issues & Improvements (Revised)
 
-<!-- factory:progress: 45% -->
+<!-- factory:progress: 60% -->
 
 **Date:** 2026-12-19
 **Context:** UI experimentation with SpaceGraphJS and toy-project
@@ -11,7 +11,7 @@
 - [x] WP2 — startup model validation, API-backed selector, cooldown UI
 - [x] WP3.1–3.3 — Wrap Up button, queued lifecycle, queue pane
 - [x] WP3.4 — lane header: context %, last tool, current file
-- [ ] WP4 — queue controls, output preview, stalled badge, streaming
+- [x] WP4 — queue controls, output preview, stalled badge, streaming
 - [ ] WP5 — fairness/fallback/wrap-up tests, heartbeat, Prometheus metrics
 - [ ] WP6 — presets, history search, theme toggle, shortcut docs
 
@@ -68,10 +68,10 @@
 | Task | Description | Acceptance | Effort | Status |
 |------|-------------|------------|--------|--------|
 | 4.1 | Queue controls: Cancel all, Pause, Reorder (drag-drop) | Queue pane: "Pause" button, drag handles on tasks, "Cancel all" | M | ✅ |
-| 4.2 | Run output preview in queue pane | Expandable run cards: last 10 lines, context %, duration, status | S | |
+| 4.2 | Run output preview in queue pane | Expandable run cards: last 10 lines, context %, duration, status | S | ✅ |
 | 4.3 | Model cooldown countdown in lane header + dropdown | Lane header: "cooling (45s)"; dropdown: per-model countdown | S | ✅ (2.3) |
-| 4.4 | Stalled task badge in lane header | "stalled (2m)" badge when stall timeout approaching | S | |
-| 4.5 | Run output streaming in queue cards | `output` events update queue run cards in real-time | S | |
+| 4.4 | Stalled task badge in lane header | "stalled (2m)" badge when stall timeout approaching | S | ✅ |
+| 4.5 | Run output streaming in queue cards | `output` events update queue run cards in real-time | S | ✅ |
 
 **Dependencies:** 1.1 (queued state), 3.3 (queue pane).
 

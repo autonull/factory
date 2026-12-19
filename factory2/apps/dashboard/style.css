@@ -435,6 +435,14 @@ ul.tasks, ul.events { list-style: none; margin: 0; padding: 0; display: flex; fl
 .queue-toolbar button { font-size: 0.72rem; padding: 0.2rem 0.5rem; }
 .queue-pause.paused { color: var(--accent); background: var(--tint-accent); }
 
+.run-preview { flex-basis: 100%; font-size: 0.72rem; }
+.run-preview summary { cursor: pointer; color: var(--muted); display: flex; gap: 0.4rem; align-items: center; }
+.run-preview-text {
+  margin: 0.3rem 0 0; padding: 0.4rem 0.5rem; max-height: 9rem; overflow: auto;
+  background: var(--bg-inset, rgba(0, 0, 0, 0.18)); border-radius: 0.3rem;
+  font-size: 0.68rem; white-space: pre-wrap; word-break: break-word;
+}
+
 /* Lane view: header + GoldenLayout dock (output focus, collapsible sidebar) */
 main.lane-host {
   padding: 0; display: flex; min-width: 0; height: 100dvh; overflow: hidden;

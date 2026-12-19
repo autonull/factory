@@ -1,9 +1,18 @@
-import { h, state, icon, dispatchOptions, taskLabel, call, fail, fmtDuration, statusBadge, render } from '../shared/state.js';
+import { h, state, icon, dispatchOptions, taskLabel, call, fail, fmtDuration, statusBadge, render, ensureRunOutput } from '../shared/state.js';
+
+const PREVIEW_LINES = 10;
+
+function lastLines(raw) {
+  const lines = raw.split('\n');
+  while (lines.length && lines.at(-1) === '') lines.pop();
+  return lines.slice(-PREVIEW_LINES).join('\n');
+}
 
 export function createQueuePane() {
   const list = h('ul', { class: 'tasks', 'aria-label': 'Tasks' });
   const empty = h('p', { class: 'empty' }, icon('📋'), ' Nothing queued yet.');
   let currentProjectId = null;
+  const previewRefs = new Map();
 
   const pauseBtn = h('button', {
     class: 'queue-pause',
@@ -38,16 +47,64 @@ export function createQueuePane() {
   }
 
   function reorderFromDom() {
-    return Array.from(list.querySelectorAll('li.task[data-id]'))
+    return Array.from(list.querySelectorAll('li.task.queued[data-id]'))
       .map((li) => li.getAttribute('data-id'))
       .filter(Boolean)
       .reverse();
+  }
+
+  function paintMeta(ref) {
+    const run = ref.run;
+    const end = run.ended_at ?? Date.now();
+    const duration = run.started_at ? `${fmtDuration(end - run.started_at)}${run.ended_at ? '' : ' elapsed'}` : '';
+    const context = run.context_tokens && run.context_window
+      ? `${Math.round((run.context_tokens / run.context_window) * 100)}% ctx`
+      : '';
+    ref.meta.textContent = [duration, context].filter(Boolean).join(' · ');
+  }
+
+  function paintOutput(runId) {
+    const ref = previewRefs.get(runId);
+    if (!ref) return;
+    ref.pre.textContent = lastLines(state.outputs.get(runId) ?? '');
+  }
+
+  function previewFor(task, taskRuns) {
+    const latest = task.status === 'running'
+      ? taskRuns.find((run) => run.status === 'running') ?? taskRuns[0]
+      : taskRuns[0];
+    if (!latest) return null;
+    ensureRunOutput(latest.id);
+    const pre = h('pre', { class: 'run-preview-text' }, lastLines(state.outputs.get(latest.id) ?? ''));
+    const meta = h('span', { class: 'small muted run-preview-meta' });
+    const ref = { pre, meta, run: latest };
+    previewRefs.set(latest.id, ref);
+    paintMeta(ref);
+    return h('details', {
+      class: 'run-preview',
+      open: task.status === 'running',
+      title: `Run ${latest.id} · ${latest.status}`,
+    },
+      h('summary', {},
+        icon('📜'), ` run ${latest.id.slice(0, 6)} `,
+        h('span', { class: `badge status ${latest.status}` }, latest.status),
+        meta,
+      ),
+      pre,
+    );
   }
 
   paintPause();
 
   return {
     el,
+    onOutput(runId) {
+      paintOutput(runId);
+    },
+    onContext(runId) {
+      const ref = previewRefs.get(runId);
+      if (ref) paintMeta(ref);
+    },
     update(projectId, data) {
       currentProjectId = projectId;
       if (!state.queueKnown) {
@@ -57,11 +114,14 @@ export function createQueuePane() {
           .catch(() => {});
       }
       paintPause();
-      const { queued, runs } = data;
-      empty.style.display = queued.length === 0 ? '' : 'none';
-      if (queued.length === 0) { list.replaceChildren(); return; }
+      const { tasks, queued, runs } = data;
+      const running = tasks.filter((task) => task.status === 'running');
+      const visible = [...running, ...queued.toReversed()];
+      previewRefs.clear();
+      empty.style.display = visible.length === 0 ? '' : 'none';
+      if (visible.length === 0) { list.replaceChildren(); return; }
       const queueOrder = new Map(queued.map((task, index) => [task.id, index + 1]));
-      list.replaceChildren(...queued.toReversed().map((task) => {
+      list.replaceChildren(...visible.map((task) => {
         const taskRuns = runs.filter((run) => run.task_id === task.id);
         const queuePos = queueOrder.get(task.id);
         const label = taskLabel(task);
@@ -134,6 +194,7 @@ export function createQueuePane() {
               },
             }, icon('⋮⋮')) : null,
           ),
+          previewFor(task, taskRuns),
           task.error ? h('span', { class: 'error small' },
             `${task.error} — ${task.status === 'stopped' ? 'Retry (R) to run it again.' : retryHint}`) : null,
         );

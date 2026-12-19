@@ -1,4 +1,4 @@
-import { h, state, icon, currentProject, call, fail, modelSelect, modelHintNode, planContextOf, planContextNode, toggleSidebar, shortText, statusBadge, wrapUp, displayedRun } from '../shared/state.js';
+import { h, state, icon, currentProject, call, fail, modelSelect, modelHintNode, planContextOf, planContextNode, toggleSidebar, shortText, statusBadge, wrapUp, displayedRun, fmtDuration } from '../shared/state.js';
 
 export function createLaneHeaderPane() {
   const header = h('div', { class: 'lane-header-pane' });
@@ -15,6 +15,10 @@ export function createLaneHeaderPane() {
       const contextPercent = run?.context_tokens && run?.context_window
         ? Math.round((run.context_tokens / run.context_window) * 100)
         : null;
+      const stallMs = state.snapshot.limits?.stallMs ?? 0;
+      const lastActivity = run ? state.runActivity.get(run.id) ?? run.started_at : 0;
+      const idleMs = running && run ? Date.now() - lastActivity : 0;
+      const stalled = Boolean(running && run && stallMs > 0 && idleMs >= stallMs * 0.8);
 
       header.replaceChildren(
         h('div', { class: 'row lane-title' },
@@ -45,6 +49,15 @@ export function createLaneHeaderPane() {
             : null,
           running && outputMeta.currentFile
             ? h('span', { class: 'small muted file-info', title: outputMeta.currentFile }, icon('📄'), ` ${shortText(outputMeta.currentFile, 40)}`)
+            : null,
+          running && run && stallMs > 0
+            ? h('span', {
+              class: 'small warn stalled',
+              'data-stall-last': lastActivity,
+              'data-stall-ms': stallMs,
+              hidden: !stalled,
+              title: `No output for ${fmtDuration(idleMs)}; stall timeout ${fmtDuration(stallMs)}`,
+            }, `⚠️ stalled (${fmtDuration(idleMs)})`)
             : null,
           h('button', {
             class: 'wrap-up-btn',

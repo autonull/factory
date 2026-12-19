@@ -186,6 +186,7 @@ export let state = {
   focusedBeforeModal: null,
   selectedPlan: '',
   outputMeta: new Map(),
+  runActivity: new Map(),
   queuePaused: false,
   queueKnown: false,
 };
@@ -246,11 +247,12 @@ export function displayedRun(projectId) {
 }
 
 export function appendOutput(runId, text) {
-  if (runId !== state.outputRunId) return;
   const next = (state.outputs.get(runId) ?? '') + text;
   if (next.length > 512_000) state.outputs.set(runId, next.slice(-512_000));
   else state.outputs.set(runId, next);
-  scheduleOutputRender();
+  if (runId === state.outputRunId) scheduleOutputRender();
+  state.runActivity.set(runId, Date.now());
+  laneDock?.components.get('queue')?.onOutput?.(runId);
 }
 
 export function ensureInfo(projectId) {
@@ -371,6 +373,7 @@ export function ensureRunOutput(runId) {
     .then((run) => {
       if (!state.outputs.has(run.id)) state.outputs.set(run.id, run.output ?? '');
       if (state.outputRunId === run.id) scheduleOutputRender();
+      laneDock?.components.get('queue')?.onOutput?.(run.id);
     })
     .catch(() => { /* output stays empty until the run streams */ })
     .finally(() => state.outputLoading.delete(runId));
@@ -955,6 +958,7 @@ export function connect() {
       if (msg.runId === state.outputRunId) {
         laneDock?.components.get('output')?.setContext?.(msg.contextTokens, msg.contextWindow, msg.source);
       }
+      laneDock?.components.get('queue')?.onContext?.(msg.runId);
     }
   };
 }
@@ -979,6 +983,15 @@ export function tick() {
   for (const el of document.querySelectorAll('[data-started]')) {
     const started = Number(el.getAttribute('data-started'));
     if (started) el.textContent = `${fmtDuration(now - started)} elapsed`;
+  }
+  for (const el of document.querySelectorAll('[data-stall-last]')) {
+    const last = Number(el.getAttribute('data-stall-last'));
+    const stallMs = Number(el.getAttribute('data-stall-ms'));
+    if (!last || !stallMs) continue;
+    const idle = now - last;
+    const stalled = idle >= stallMs * 0.8;
+    el.hidden = !stalled;
+    if (stalled) el.textContent = `⚠️ stalled (${fmtDuration(idle)})`;
   }
   if (expired) render();
   applyFilters();
