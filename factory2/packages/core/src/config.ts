@@ -22,6 +22,7 @@ export const FactoryConfigSchema = z.object({
   eventRetention: z.number().int().positive().default(2000),
   runRetentionDays: z.number().int().min(0).default(30),
   runListLimit: z.number().int().positive().default(100),
+  maxRunTimeMs: z.number().int().positive().default(5 * 60 * 1000),
 });
 
 export type FactoryConfig = z.infer<typeof FactoryConfigSchema>;
@@ -36,6 +37,7 @@ export interface SnapshotLimits {
   continuePrompt: string;
   maxIterations: number;
   runListLimit: number;
+  maxRunTimeMs: number;
 }
 
 export const limitsOf = (config: FactoryConfig): SnapshotLimits => ({
@@ -48,6 +50,7 @@ export const limitsOf = (config: FactoryConfig): SnapshotLimits => ({
   continuePrompt: config.continuePrompt,
   maxIterations: config.maxIterations,
   runListLimit: config.runListLimit,
+  maxRunTimeMs: config.maxRunTimeMs,
 });
 
 export const defaultConfig: FactoryConfig = FactoryConfigSchema.parse({
@@ -73,6 +76,7 @@ export const defaultConfig: FactoryConfig = FactoryConfigSchema.parse({
   eventRetention: 2000,
   runRetentionDays: Number(process.env.FACTORY_RUN_RETENTION_DAYS ?? 30),
   runListLimit: Number(process.env.FACTORY_RUN_LIST_LIMIT ?? 100),
+  maxRunTimeMs: Number(process.env.FACTORY_MAX_RUN_TIME_MS ?? 5 * 60 * 1000),
 });
 
 export function loadConfig(overrides: Partial<FactoryConfig> = {}): FactoryConfig {

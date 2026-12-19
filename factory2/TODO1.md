@@ -15,7 +15,7 @@
 | 1.1 | Add `queued` task state (between `pending` → `running`) | `task.add` → `queued`; `run.list` shows position; dashboard shows queue | S | ✅ |
 | 1.2 | Runner processes queued tasks while one runs (concurrency=1 but pipelined) | Long task + short task: short runs during long's continuation gap | M | ✅ |
 | 1.3 | Priority scheduling: dequeue by `priority` column (already in DB) | `reorderTasks` UI reorders queue; runner respects priority | S | ✅ (existing) |
-| 1.4 | Fair scheduling: long task yields after `maxRunTimeMs` (config) | 5-min task yields; next priority task runs; original resumes after | M | |
+| 1.4 | Fair scheduling: long task yields after `maxRunTimeMs` (config) | 5-min task yields; next priority task runs; original resumes after | M | ✅ |
 | 1.5 | Dashboard queue pane: show queued tasks with position/badges | Queue pane lists all `queued` tasks; "waiting for turn/model" | S | ✅ |
 
 **Dependencies:** None. Enables WP2, WP3.
@@ -135,6 +135,7 @@ WP4 ──► WP6 (Nice-to-Have)
 1. ✅ Add `queued` state (1.1, 3.2)
 2. ✅ Pipeline runner: process queued while running (1.2)
 3. ✅ Priority dequeue (1.3) — existing `reorderTasks`
+4. ✅ Fair scheduling: maxRunTimeMs yielding (1.4)
 
 ### Session 2: Model Fix + Wrap Up ✅ DONE
 1. ✅ Startup model validation (2.1)

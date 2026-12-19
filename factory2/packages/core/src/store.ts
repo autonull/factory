@@ -108,7 +108,7 @@ export type Dispatch = (typeof DISPATCHES)[number];
 
 export type TaskStatus = 'queued' | 'pending' | 'running' | 'done' | 'failed' | 'stopped';
 export type TaskKind = 'plan' | 'prompt';
-export type RunStatus = 'running' | 'done' | 'failed' | 'stopped';
+export type RunStatus = 'running' | 'done' | 'failed' | 'stopped' | 'yielded';
 export type EventLevel = 'info' | 'warn' | 'error';
 
 export interface ProjectRow {

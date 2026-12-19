@@ -159,8 +159,37 @@ export function createRunner(deps: RunnerDependencies) {
     let usedModel: string | null = null;
     let result: Awaited<AdapterChild['promise']> | null = null;
     let lastError: string | null = null;
+    const runStartedAt = Date.now();
+    let yielded = false;
+
+    async function checkYield(): Promise<boolean> {
+      if (yielded) return false;
+      const elapsed = Date.now() - runStartedAt;
+      if (elapsed >= deps.config.maxRunTimeMs) {
+        // Check if there are other queued tasks
+        const otherQueued = deps.db.prepare(`
+          SELECT COUNT(*) AS n FROM tasks WHERE status = 'queued' AND id != ?
+        `).get(task.id) as { n: number };
+        if (otherQueued.n > 0) {
+          log.info('[yield] task=%s yielding after %dms, %d other queued', task.id, elapsed, otherQueued.n);
+          appendOutput(runId, `\n[yield] yielding after ${Math.round(elapsed / 1000)}s to allow other tasks to run\n`);
+          logEvent('run.yielded', {
+            projectId: task.project_id,
+            taskId: task.id,
+            runId,
+            payload: { elapsedMs: elapsed, otherQueued: otherQueued.n },
+          });
+          // Stop the current run
+          runningChild?.kill('SIGTERM');
+          yielded = true;
+          return true;
+        }
+      }
+      return false;
+    }
 
     for (;;) {
+      if (await checkYield()) break;
       if (stoppingRunId === runId || shuttingDown) break;
       const freshProject = requireProject(deps.db, task.project_id);
       const choice = modelSelector.nextModel(freshProject.model, attempted, legacyCooldowns);
@@ -232,7 +261,7 @@ export function createRunner(deps: RunnerDependencies) {
     }
     const stopped = stoppingRunId === runId;
     const endedAt = Date.now();
-    if (!stopped) {
+    if (!stopped && !yielded) {
       const failed = !result || result.timedOut || result.exitCode !== 0;
       const error = failed ? lastError ?? result?.error ?? 'run failed' : null;
       const overflowRetry = failed && error !== null && isContextOverflowError(error)
@@ -303,6 +332,24 @@ export function createRunner(deps: RunnerDependencies) {
           continuationScheduler.scheduleContinuation(task, continuation);
         }
       }
+    } else if (yielded) {
+      // Task yielded - re-queue with continue dispatch
+      appendOutput(runId, '\n[run.yielded] will resume later\n');
+      outputBuffer.flush(runId, deps.db, deps.config);
+      const contextTokens = result?.contextTokens ?? null;
+      const contextInfo = usedModel ? await contextWindowResolver.contextWindowFor(usedModel) : null;
+      const contextWindow = contextInfo?.window ?? null;
+      deps.db.prepare(`UPDATE runs SET status = 'yielded', session_id = ?, error = NULL, context_tokens = ?, context_window = ?, ended_at = ? WHERE id = ?`)
+        .run(result?.sessionId ?? sessionId, contextTokens, contextWindow, endedAt, runId);
+      deps.db.prepare("UPDATE tasks SET status = 'queued', error = NULL, dispatch = 'continue', updated_at = ? WHERE id = ?")
+        .run(endedAt, task.id);
+      logEvent('run.yielded', {
+        projectId: task.project_id,
+        taskId: task.id,
+        runId,
+        payload: { elapsedMs: endedAt - runStartedAt, resumed: true },
+      });
+      emit('snapshot', snapshot(deps.db, deps.config.model));
     } else if (result?.sessionId) {
       deps.db.prepare('UPDATE runs SET session_id = ? WHERE id = ?').run(result.sessionId, runId);
       if (result.sessionId !== project.session_id) {
