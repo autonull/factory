@@ -1,5 +1,18 @@
 // Shared state and utilities - no circular dependencies
 
+import { GoldenLayout, LayoutConfig } from '../vendor/golden-layout.js';
+import { fmtTime } from './dom.js';
+import { createOutputPane } from '../panes/output.js';
+import { createEnqueuePane } from '../panes/enqueue.js';
+import { createQueuePane } from '../panes/queue.js';
+import { createAdvancedPane } from '../panes/advanced.js';
+import { createEventsPane } from '../panes/events.js';
+import { createSidebarPane } from '../panes/sidebar.js';
+import { createLaneHeaderPane } from '../panes/lane-header.js';
+import { createPlanPane } from '../panes/plan.js';
+
+const app = document.getElementById('app');
+
 export const STATUS_ICONS = {
   running: '🏃', queued: '⏳', waiting: '🕒', blocked: '🚫', done: '✅', failed: '❌', stopped: '⏹️',
   idle: '⚪', pending: '⏳', error: '❌', warn: '⚠️', info: 'ℹ️', ready: '✅', cooling: '⏳', disabled: '⏸️',
@@ -116,15 +129,6 @@ export function modelSummary(project) {
   };
 }
 
-function queueSummary() {
-  return { models: listModels() };
-}
-
-function listModels() {
-  // Placeholder - will be overridden
-  return [];
-}
-
 export function modelCandidates(project) {
   let queue = listModels();
   if (queue.length === 0) return [];
@@ -156,6 +160,7 @@ export function nextReadyModel(project) {
 }
 
 // Will be initialized by app.js
+export let laneDock = null;
 export let state = {
   snapshot: { projects: [], tasks: [], runs: [], model: '', models: [] },
   events: [],
@@ -189,12 +194,39 @@ export let state = {
   runActivity: new Map(),
   queuePaused: false,
   queueKnown: false,
+  theme: localStorage.getItem('factory2.theme') ?? 'auto',
+  runFilter: { q: '', status: '', model: '', from: '', to: '' },
 };
+
+export function resolvedTheme() {
+  if (state.theme === 'dark' || state.theme === 'light') return state.theme;
+  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: light)').matches
+    ? 'light'
+    : 'dark';
+}
+
+export function applyTheme() {
+  const root = document.documentElement;
+  if (state.theme === 'dark' || state.theme === 'light') root.setAttribute('data-theme', state.theme);
+  else root.removeAttribute('data-theme');
+}
+
+export function toggleTheme() {
+  state.theme = resolvedTheme() === 'light' ? 'dark' : 'light';
+  localStorage.setItem('factory2.theme', state.theme);
+  applyTheme();
+  render();
+}
 
 export function setStateRefs(refs) {
   if (refs.state) state = refs.state;
   if (refs.listModels) listModels = refs.listModels;
 }
+
+let ws;
+let nextId = 1;
+let outputFrame = 0;
+const pending = new Map();
 
 // DOM helpers
 export function h(tag, props = {}, ...children) {
@@ -441,17 +473,238 @@ export function render() {
 }
 
 export function parseRoute() {
-  const hash = location.hash.slice(1);
+  const hash = location.hash.replace(/^#\/?/, '');
   if (!hash) return { view: 'overview' };
   if (hash.startsWith('lane/')) return { view: 'lane', projectId: hash.slice(5) };
   if (hash === 'models') return { view: 'models' };
   if (hash === 'activity') return { view: 'activity' };
+  if (hash === 'runs') return { view: 'runs' };
   return { view: 'overview' };
+}
+
+export function updateStatusLine() {
+  const el = document.getElementById('output-status');
+  if (!el) return;
+  const r = parseRoute();
+  if (r.view !== 'lane') { el.textContent = ''; return; }
+  const lane = laneData(r.projectId);
+  if (lane.queued.length && !lane.running && lane.project) {
+    const next = nextReadyModel(lane.project);
+    if (!next) {
+      el.textContent = `⛔ no ready model — ${lane.queued.length} queued · open 🧠 Models (M)`;
+      return;
+    }
+  }
+  const run = displayedRun(r.projectId);
+  if (!run) { el.textContent = ''; return; }
+  const model = run.model ? ` · ${run.model.split('/').pop()}` : '';
+  if (run.status !== 'running') {
+    const took = run.ended_at ? ` · took ${Math.round((run.ended_at - run.started_at) / 1000)}s` : '';
+    const next = run.status === 'failed'
+      ? ' — 🔄 Retry (R) or 🧠 switch model (M)'
+      : run.status === 'stopped' ? ' — 🔄 Retry (R)' : '';
+    el.textContent = `${STATUS_ICONS[run.status] ?? '•'} ${run.status}${model}${run.error ? `: ${run.error}` : ''}${took}${next}`;
+    return;
+  }
+  const age = Math.max(0, Math.round((Date.now() - run.started_at) / 1000));
+  const idle = state.outputRunId === run.id && state.lastOutputAt
+    ? ` · last output ${Math.max(0, Math.round((Date.now() - state.lastOutputAt) / 1000))}s ago`
+    : '';
+  el.textContent = `🏃 running${model} · started ${age}s ago${idle}`;
+}
+
+function overviewModelText(project) {
+  const summary = modelSummary(project);
+  if (project.model) {
+    const preferred = summary.preferred;
+    const label = preferred
+      ? (preferred.enabled ? (preferred.cooldown_until ? 'cooling' : 'ready') : 'disabled')
+      : 'not in queue';
+    const tail = summary.ready.length ? ` · next ${summary.next}` : summary.cooling.length ? ' · all cooling' : '';
+    return `prefers ${project.model} (${label})${tail}`;
+  }
+  if (summary.ready.length) return `next ${summary.next}`;
+  if (summary.cooling.length) return 'all cooling';
+  return summary.models.length === 0 ? 'no models configured' : 'no model enabled';
+}
+
+function systemStatusBar() {
+  const models = queueSummary().models;
+  const enabled = models.filter((model) => model.enabled);
+  const ready = enabled.filter((model) => !model.cooldown_until);
+  const cooling = enabled.filter((model) => model.cooldown_until);
+  const tasks = state.snapshot.tasks;
+  const runs = state.snapshot.runs;
+  const queued = tasks.filter((task) => task.status === 'queued').length;
+  const failed = tasks.filter((task) => task.status === 'failed').length;
+  const active = runs.filter((run) => run.status === 'running').length;
+  const modelTone = enabled.length === 0 ? 'bad' : ready.length === 0 ? 'warn' : '';
+  const nextCooling = cooling.toSorted((a, b) => a.cooldown_until - b.cooldown_until)[0];
+  const modelDetail = models.length === 0
+    ? 'no models configured'
+    : enabled.length === 0
+      ? 'no models enabled'
+      : ready.length > 0
+        ? `${ready.length} ready · next ${ready[0].identifier}`
+        : `all cooling · next ${nextCooling.identifier} in ${coolingLeft(nextCooling.cooldown_until)}s`;
+  return h('div', { class: 'status-strip', role: 'status', 'aria-label': 'System status' },
+    h('a', { class: `status-pill ${modelTone}`, href: '#/models', title: 'Open the model queue (M)' },
+      h('span', { class: 'status-label' }, icon('🧠'), ' Models'),
+      h('span', {}, modelDetail),
+    ),
+    h('span', { class: `status-pill ${queued ? 'warn' : ''}` },
+      h('span', { class: 'status-label' }, icon('⏳'), ' Queue'),
+      h('span', {}, `${queued} waiting`),
+    ),
+    h('span', { class: `status-pill ${active ? 'live' : ''}` },
+      h('span', { class: 'status-label' }, icon('🏃'), ' Running'),
+      h('span', {}, String(active)),
+    ),
+    h('span', { class: `status-pill ${failed ? 'bad' : ''}` },
+      h('span', { class: 'status-label' }, icon('❌'), ' Failed'),
+      h('span', {}, String(failed)),
+    ),
+  );
+}
+
+function overviewView() {
+  const snap = state.snapshot;
+  const cards = snap.projects.map((project) => {
+    const data = laneData(project.id);
+    const failed = data.tasks.filter((task) => task.status === 'failed').length;
+    const plan = planContextOf(project.id);
+    return h('a', { class: 'lane-card', href: `#lane/${project.id}` },
+      h('div', { class: 'spread' },
+        h('strong', {}, icon('📁'), ' ', project.name),
+        statusBadge(data.status),
+      ),
+      h('div', { class: 'row small' },
+        h('span', { class: 'muted' }, icon('🧠'), ' model'),
+        h('span', {}, overviewModelText(project)),
+      ),
+      h('div', { class: 'row small muted' },
+        h('span', {}, icon('⏳'), ` ${data.queued.length} queued`),
+        h('span', {}, icon('❌'), ` ${failed} failed`),
+        h('span', {}, icon('📊'), ` ${data.runs.length} run${data.runs.length === 1 ? '' : 's'}`),
+        project.session_id
+          ? h('span', {}, icon('🔗'), ` session ${project.session_id.slice(0, 10)}…`)
+          : h('span', {}, icon('⚪'), ' no session'),
+      ),
+      planContextNode(plan) ? h('div', { class: 'row small muted plan-context-row' }, planContextNode(plan)) : null,
+    );
+  });
+  return h('div', { class: 'stack' },
+    h('header', { class: 'spread' },
+      h('h2', {}, icon('📁'), ' Lanes'),
+      h('span', { class: 'muted small' }, `${snap.projects.length} lane${snap.projects.length === 1 ? '' : 's'}`),
+    ),
+    systemStatusBar(),
+    snap.projects.length === 0
+      ? h('p', { class: 'empty' }, 'No lanes yet — register a repository in the sidebar.')
+      : h('div', { class: 'lane-cards' }, ...cards),
+  );
+}
+
+function runsView() {
+  const filter = state.runFilter;
+  const models = [...new Set(state.snapshot.runs.map((run) => run.model).filter(Boolean))].sort();
+  const statuses = ['running', 'done', 'failed', 'stopped', 'yielded'];
+  const tbody = h('tbody');
+  const countEl = h('span', { class: 'muted small' });
+
+  const qInput = h('input', {
+    type: 'search', placeholder: 'Task or run ID…', 'aria-label': 'Search runs by task or run ID',
+    value: filter.q,
+    on: { input: (event) => { filter.q = event.target.value; applyRuns(); } },
+  });
+  const statusSelect = h('select', {
+    'aria-label': 'Filter runs by status',
+    on: { change: (event) => { filter.status = event.target.value; applyRuns(); } },
+  },
+    h('option', { value: '' }, 'Any status'),
+    ...statuses.map((status) => h('option', { value: status }, status)),
+  );
+  statusSelect.value = filter.status;
+  const modelSelect = h('select', {
+    'aria-label': 'Filter runs by model',
+    on: { change: (event) => { filter.model = event.target.value; applyRuns(); } },
+  },
+    h('option', { value: '' }, 'Any model'),
+    ...models.map((model) => h('option', { value: model }, model)),
+  );
+  modelSelect.value = filter.model;
+  const fromInput = h('input', {
+    type: 'date', 'aria-label': 'Runs started on or after',
+    value: filter.from,
+    on: { change: (event) => { filter.from = event.target.value; applyRuns(); } },
+  });
+  const toInput = h('input', {
+    type: 'date', 'aria-label': 'Runs started on or before',
+    value: filter.to,
+    on: { change: (event) => { filter.to = event.target.value; applyRuns(); } },
+  });
+
+  const timeOf = (ms) => (ms ? new Date(ms).toLocaleString() : '—');
+  const row = (run) => {
+    const project = currentProject(run.project_id);
+    const took = run.started_at && run.ended_at ? fmtDuration(run.ended_at - run.started_at) : '—';
+    return h('tr', { class: 'run-row', title: run.error ?? '' },
+      h('td', {}, statusBadge(run.status)),
+      h('td', { class: 'mono small' }, run.task_id ? run.task_id.slice(0, 8) : '—'),
+      h('td', { class: 'mono small' }, run.id.slice(0, 8)),
+      h('td', { class: 'small' }, run.model ?? '—'),
+      h('td', { class: 'small' }, project?.name ?? run.project_id),
+      h('td', { class: 'small muted' }, timeOf(run.started_at)),
+      h('td', { class: 'small' }, took),
+      h('td', { class: 'small muted' }, run.error ?? ''),
+    );
+  };
+
+  function matches(run) {
+    if (filter.status && run.status !== filter.status) return false;
+    if (filter.model && run.model !== filter.model) return false;
+    if (filter.q) {
+      const needle = filter.q.toLowerCase();
+      if (!`${run.task_id ?? ''} ${run.id}`.toLowerCase().includes(needle)) return false;
+    }
+    const started = run.started_at ?? 0;
+    if (filter.from && started < new Date(`${filter.from}T00:00:00`).getTime()) return false;
+    if (filter.to && started > new Date(`${filter.to}T23:59:59.999`).getTime()) return false;
+    return true;
+  }
+
+  function applyRuns() {
+    const runs = state.snapshot.runs.filter(matches);
+    tbody.replaceChildren(...(runs.length
+      ? runs.map(row)
+      : [h('tr', {}, h('td', { colspan: '8', class: 'empty' }, 'No runs match these filters.'))]));
+    countEl.textContent = `${runs.length} of ${state.snapshot.runs.length} runs`;
+  }
+
+  applyRuns();
+  return h('div', { class: 'stack' },
+    h('header', { class: 'spread' },
+      h('h2', {}, icon('📊'), ' Runs'),
+      countEl,
+    ),
+    h('div', { class: 'row filter-bar run-filters' }, qInput, statusSelect, modelSelect, fromInput, toInput),
+    h('div', { class: 'run-table-wrap' },
+      h('table', { class: 'run-table' },
+        h('thead', {}, h('tr', {},
+          h('th', {}, 'Status'), h('th', {}, 'Task'), h('th', {}, 'Run'),
+          h('th', {}, 'Model'), h('th', {}, 'Lane'), h('th', {}, 'Started'),
+          h('th', {}, 'Took'), h('th', {}, 'Error'),
+        )),
+        tbody,
+      ),
+    ),
+  );
 }
 
 export function mainView(r) {
   if (r.view === 'activity') return activityView();
   if (r.view === 'models') return modelsView();
+  if (r.view === 'runs') return runsView();
   return overviewView();
 }
 
@@ -466,6 +719,7 @@ export function sidebar(r) {
       h('a', { class: 'nav-overview' + (r.view === 'overview' ? ' active' : ''), href: '#', on: { click: (e) => { e.preventDefault(); location.hash = ''; } } }, icon('🏠'), h('span', {}, 'Overview')),
       h('a', { class: 'nav-models' + (r.view === 'models' ? ' active' : ''), href: '#/models' }, icon('🧠'), h('span', {}, 'Models'), h('kbd', { class: 'key key-models' }, 'M')),
       h('a', { class: 'nav-activity' + (r.view === 'activity' ? ' active' : ''), href: '#/activity' }, icon('📜'), h('span', {}, 'Activity')),
+      h('a', { class: 'nav-runs' + (r.view === 'runs' ? ' active' : ''), href: '#/runs' }, icon('📊'), h('span', {}, 'Runs')),
       ...projects.map((project) => h('a', { class: 'nav-lane' + (r.view === 'lane' && r.projectId === project.id ? ' active' : ''), href: `#lane/${project.id}` }, icon('📁'), h('span', {}, project.name))),
     ),
     h('div', { class: 'side-group' }, icon('➕'), ' Add lane'),
@@ -476,6 +730,11 @@ export function sidebar(r) {
       title: 'Keyboard shortcuts (?)',
       on: { click: () => { state.modal = { type: 'hotkeys', data: {} }; render(); } },
     }, '?'),
+    h('button', {
+      class: 'theme-btn',
+      title: 'Toggle light/dark theme',
+      on: { click: () => toggleTheme() },
+    }, icon(resolvedTheme() === 'light' ? '🌙' : '☀️'), resolvedTheme() === 'light' ? ' Dark theme' : ' Light theme'),
     state.notice ? h('p', { class: 'error small' }, icon('⚠️'), ' ', state.notice) : null,
   );
 }
@@ -666,7 +925,7 @@ export function modelsView() {
   );
 }
 
-function queueSummary() {
+export function queueSummary() {
   const models = listModels();
   const enabled = models.filter((m) => m.enabled);
   const ready = enabled.filter((m) => !m.cooldown_until);
@@ -675,7 +934,7 @@ function queueSummary() {
   return { models, enabled, ready, cooling, disabled, summary: { enabled, ready, cooling, disabled } };
 }
 
-function listModels() {
+export function listModels() {
   return state.snapshot.models;
 }
 
@@ -689,7 +948,7 @@ async function fetchModelsFromApi(provider) {
   }
 }
 
-function modelAvailability(model) {
+export function modelAvailability(model) {
   return !model.enabled ? 'disabled' : model.cooldown_until && model.cooldown_until > Date.now() ? 'cooling' : 'ready';
 }
 
@@ -727,10 +986,17 @@ export function createAddLaneModal() {
 export function createHotkeysModal() {
   const commands = [
     { key: 'Enter', label: 'Submit form (when focused)', tone: 'queue' },
+    { key: 'Ctrl+Enter', label: 'Submit the surrounding form (prompt, model, lane)', tone: 'queue' },
+    { key: 'Ctrl+K', label: 'Open the command palette', tone: 'queue' },
     { key: 'Esc', label: 'Stop run / close modal / blur', tone: 'stop' },
-    { key: 'C', label: 'Continue Plan', tone: 'continue', action: continuePlan },
-    { key: 'R', label: 'Retry Last', tone: 'retry', action: retryLast },
-    { key: 'W', label: 'Wrap Up', tone: 'wrap', action: wrapUp },
+    { key: 'C', label: 'Continue Plan (lane)', tone: 'continue', action: continuePlan },
+    { key: 'R', label: 'Retry Last (lane)', tone: 'retry', action: retryLast },
+    { key: 'W', label: 'Wrap Up (lane)', tone: 'wrap', action: wrapUp },
+    { key: 'A', label: 'Focus Add task (lane)', tone: 'add', action: () => { if (focusPane('enqueue')) laneDock?.components.get('enqueue')?.focus?.(); } },
+    { key: 'T', label: 'Focus Tasks (lane)', tone: 'queue', action: () => focusPane('queue') },
+    { key: 'S', label: 'Focus Settings (lane)', tone: 'models', action: () => focusPane('advanced') },
+    { key: 'L', label: 'Focus Log (lane)', tone: 'muted', action: () => focusPane('events') },
+    { key: 'M', label: 'Open Models', tone: 'models', action: () => { location.hash = '#/models'; } },
     { key: 'B', label: 'Toggle Sidebar', tone: 'sidebar', action: toggleSidebar },
     { key: '?', label: 'Show Hotkeys', tone: 'help', action: () => { state.modal = { type: 'hotkeys', data: {} }; render(); } },
     { key: 'N', label: 'New Lane', tone: 'add', action: () => { state.modal = { type: 'addLane', data: {} }; render(); } },
@@ -773,9 +1039,11 @@ export function createCommandPalette() {
   function renderCommandPalette() {
     const filter = (state.commandFilter || '').toLowerCase();
     const filtered = commands.filter((c) => c.label.toLowerCase().includes(filter) || c.key.toLowerCase().includes(filter));
-    list.replaceChildren(...filtered.map((cmd) => h('li', { class: 'command-item' },
-      h('kbd', { class: `key key-${cmd.tone || 'muted'}` }, cmd.key), h('span', {}, cmd.label),
+    list.replaceChildren(...filtered.map((cmd) => h('li', {
+      class: 'command-item',
       on: { click: () => { cmd.action(); state.modal = { type: null, data: null }; render(); } },
+    },
+      h('kbd', { class: `key key-${cmd.tone || 'muted'}` }, cmd.key), h('span', {}, cmd.label),
     )));
   }
   setTimeout(() => { input.focus(); renderCommandPalette(); }, 0);
@@ -791,27 +1059,46 @@ export function createCommandPalette() {
 
 export function initDock(projectId) {
   ensureInfo(projectId);
-  const Dock = GoldenLayout;
-  laneDock = { projectId, components: new Map(), layout: null, narrow: false, media: null, onMedia: null, observer: null };
-  registerDockComponents(laneDock);
-  const config = loadSavedLayouts()[projectId] ?? (state.dock.sidebar ? defaultDockConfig() : outputOnlyDockConfig());
+  const host = h('div', { id: 'lane-dock', class: 'lane-dock' });
+  app.replaceChildren(h('main', { class: 'lane-host' }, host));
+  laneDock = {
+    projectId, host, components: new Map(), layout: null, narrow: false,
+    media: null, onMedia: null, observer: null,
+    projectsKey: state.snapshot.projects.map((p) => p.id).join(','),
+  };
   try {
-    laneDock.layout = new Dock(config, laneDock, { container: document.getElementById('app') });
+    laneDock.layout = new GoldenLayout(host);
   } catch (error) {
     console.error('[dock] init failed', error);
     return;
   }
   laneDock.media = window.matchMedia('(max-width: 50rem)');
+  laneDock.narrow = laneDock.media.matches;
   laneDock.onMedia = () => {
-    if (laneDock.narrow === laneDock.media.matches) return;
+    if (!laneDock || laneDock.media.matches === laneDock.narrow) return;
     laneDock.narrow = laneDock.media.matches;
-    const newConfig = laneDock.narrow ? outputOnlyDockConfig() : (state.dock.sidebar ? defaultDockConfig() : outputOnlyDockConfig());
-    try { laneDock.layout.loadLayout(newConfig); } catch { /* ignore */ }
+    loadDockLayout(laneDock, laneDock.narrow
+      ? outputOnlyDockConfig()
+      : (state.dock.sidebar ? defaultDockConfig() : outputOnlyDockConfig()));
   };
   laneDock.media.addEventListener('change', laneDock.onMedia);
-  laneDock.observer = new ResizeObserver(() => { laneDock.layout?.updateSize(); });
-  laneDock.observer.observe(document.body);
+  laneDock.observer = new ResizeObserver(() => { laneDock?.layout?.updateSizeFromContainer(); });
+  laneDock.observer.observe(host);
+  registerDockComponents(laneDock);
+  laneDock.layout.on('stateChanged', () => saveDockLayout(laneDock));
+  loadDockLayout(laneDock, loadSavedLayouts()[projectId] ?? (state.dock.sidebar ? defaultDockConfig() : outputOnlyDockConfig()));
   updateDock(projectId);
+}
+
+export function focusPane(type) {
+  if (!laneDock) return false;
+  let item = null;
+  try {
+    item = laneDock.layout.getAllContentItems().find((entry) => entry.componentType === type) ?? null;
+  } catch { return false; }
+  if (!item) return false;
+  try { laneDock.layout.focusComponent(item, true); } catch { return false; }
+  return true;
 }
 
 export function updateDock(projectId) {
@@ -855,13 +1142,18 @@ function loadDockLayout(dock, config) {
 }
 
 function saveDockLayout(dock) {
-  if (!dock.layout) return;
+  if (!dock.layout?.isInitialised) return;
   const layouts = loadSavedLayouts();
-  layouts[dock.projectId] = dock.layout.toConfig();
+  try {
+    layouts[dock.projectId] = dock.layout.saveLayout();
+  } catch (error) {
+    console.error('[dock] saveLayout failed', error);
+    return;
+  }
   localStorage.setItem(LAYOUT_KEY, JSON.stringify(layouts));
 }
 
-function loadSavedLayouts() {
+export function loadSavedLayouts() {
   try {
     return JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? '{}');
   } catch {
@@ -932,9 +1224,27 @@ export function registerDockComponents(dock) {
 
 export function connect() {
   const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const banner = () => document.querySelector('.conn-banner');
   ws = new WebSocket(`${protocol}//${location.host}/ws`);
-  ws.onopen = () => { connBanner.classList.add('hidden'); state.ready = true; render(); };
-  ws.onclose = () => { connBanner.classList.remove('hidden'); connBanner.textContent = '⚠️ Disconnected — reconnecting…'; setTimeout(connect, 2000); };
+  ws.onopen = () => {
+    banner()?.classList.add('hidden');
+    state.ready = true;
+    call('prompt.presets').then((list) => {
+      state.presets = list;
+      if (laneDock) laneDock.components.get('enqueue')?.update?.(laneDock.projectId);
+      render();
+    }).catch(() => { /* presets optional */ });
+    call('event.list', { limit: 200 }).then((list) => {
+      state.events = list;
+      applyFilters();
+    }).catch(() => { /* retried on reconnect */ });
+    render();
+  };
+  ws.onclose = () => {
+    banner()?.classList.remove('hidden');
+    state.ready = false;
+    setTimeout(connect, 1500);
+  };
   ws.onmessage = (event) => {
     let msg;
     try { msg = JSON.parse(event.data); } catch { return; }
@@ -959,6 +1269,12 @@ export function connect() {
         laneDock?.components.get('output')?.setContext?.(msg.contextTokens, msg.contextWindow, msg.source);
       }
       laneDock?.components.get('queue')?.onContext?.(msg.runId);
+    } else if ('id' in msg) {
+      const entry = pending.get(msg.id);
+      if (!entry) return;
+      pending.delete(msg.id);
+      if (msg.error) entry.reject(new Error(msg.error));
+      else entry.resolve(msg.result);
     }
   };
 }
@@ -997,7 +1313,7 @@ export function tick() {
   applyFilters();
 }
 
-function applyFilters() {
+export function applyFilters() {
   const projectName = (id) => currentProject(id)?.name ?? id;
   const matches = (entry, projectId) =>
     (!projectId || entry.project_id === projectId)
@@ -1033,6 +1349,6 @@ function applyFilters() {
   }
 }
 
-function coolingLeft(until) {
+export function coolingLeft(until) {
   return Math.max(1, Math.ceil((until - Date.now()) / 1000));
 }

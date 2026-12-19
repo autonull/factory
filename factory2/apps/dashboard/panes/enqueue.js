@@ -1,4 +1,4 @@
-import { h, state, icon, DISPATCHES, dispatchOptions, taskLabel, call, fail, toast, laneData, fmtDuration } from '../shared/state.js';
+import { h, state, laneDock, icon, DISPATCHES, dispatchOptions, taskLabel, call, fail, toast, laneData, fmtDuration, render } from '../shared/state.js';
 
 export function createEnqueuePane() {
   const dispatch = h('select', {

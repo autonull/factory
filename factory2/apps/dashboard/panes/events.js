@@ -1,4 +1,5 @@
-import { h, state, icon, fmtTime, call, fail, toast, laneData, statusBadge } from '../shared/state.js';
+import { h, state, laneDock, icon, call, fail, toast, laneData, statusBadge } from '../shared/state.js';
+import { fmtTime } from '../shared/dom.js';
 
 export function createEventsPane() {
   const filterInput = h('input', {

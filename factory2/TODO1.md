@@ -1,6 +1,6 @@
 # Factory2 — Issues & Improvements (Revised)
 
-<!-- factory:progress: 80% -->
+<!-- factory:progress: 100% -->
 
 **Date:** 2026-12-19
 **Context:** UI experimentation with SpaceGraphJS and toy-project
@@ -13,7 +13,7 @@
 - [x] WP3.4 — lane header: context %, last tool, current file
 - [x] WP4 — queue controls, output preview, stalled badge, streaming
 - [x] WP5 — fairness/fallback/wrap-up tests, heartbeat, Prometheus metrics
-- [ ] WP6 — presets, history search, theme toggle, shortcut docs
+- [x] WP6 — presets, history search, theme toggle, shortcut docs
 
 ---
 
@@ -98,11 +98,11 @@
 
 | Task | Description | Acceptance | Effort |
 |------|-------------|------------|--------|
-| 6.1 | Task presets UI in enqueue pane | Dropdown to select `PROMPT_PRESETS` when adding task | S |
-| 6.2 | Run history search/filter | Search by task ID, model, date range, status | S |
+| 6.1 | Task presets UI in enqueue pane | Dropdown to select `PROMPT_PRESETS` when adding task | S | ✅ |
+| 6.2 | Run history search/filter | Search by task ID, model, date range, status | S | ✅ |
 | 6.3 | Prometheus text format metrics | `/metrics` returns Prometheus format + JSON | S | ✅ (5.6) |
-| 6.4 | Dark/light theme toggle | Toggle in sidebar; persists in localStorage | S |
-| 6.5 | Keyboard shortcuts: document all in help modal | `?` modal shows all shortcuts including `Ctrl+Enter` | S |
+| 6.4 | Dark/light theme toggle | Toggle in sidebar; persists in localStorage | S | ✅ |
+| 6.5 | Keyboard shortcuts: document all in help modal | `?` modal shows all shortcuts including `Ctrl+Enter` | S | ✅ |
 
 **Dependencies:** None. Can pick up anytime.
 

@@ -354,7 +354,7 @@ Single page with hash routes:
 - `#/models` — Model queue: top-to-bottom priority, enabled toggle, ↑↓ order,
   `next` badge, cooling countdown, `Retry now`, armed `Remove`, add identifier.
   Warnings when no model is enabled or all enabled models are cooling.
-- `#/p/<id>` — Lane (fixed GoldenLayout dock). Header: name, repo path, status,
+- `#lane/<id>` — Lane (fixed GoldenLayout dock). Header: name, repo path, status,
   branch, plan progress / next item, session, **model selector**
   (`Auto — next: …` or a lane preference),
   model queue summary, counts, sidebar toggle (`B`). Tabs: `➕ Add task`,
@@ -374,11 +374,17 @@ Single page with hash routes:
   default layout (output + tab stack; collapsed leaves output only). Narrow
   screens stack the output above the tabs.
 - `#/activity` — 📜 Activity: event list with project + level filters
+- `#/runs` — 📊 Runs: recent run history with task/run ID search and status,
+  model, and date-range filters
+- Sidebar footer: `?` opens the shortcut modal; the theme toggle switches
+  light/dark and persists in `localStorage` (`factory2.theme`)
 
 Hotkeys (lane): `Esc` stop (blurs a field first), `C` continue-plan, `R` retry
-last failed/stopped, `B` toggle the dock sidebar / reset the layout, `A` Add
+last failed/stopped, `W` wrap up, `B` toggle the dock sidebar / reset the layout, `A` Add
 task, `T` Tasks, `S` Settings, `L` Log, `M` Models, `Ctrl/Cmd+Enter` queue from
-the focused sidebar form. On other views `M` opens Models; `Esc` blurs a field.
+the focused sidebar form, `Ctrl/Cmd+K` open the command palette, `N` new lane,
+`?` show all shortcuts (including `Ctrl+Enter`). On other views `M` opens
+Models; `Esc` blurs a field.
 Nav also shows the Models keycap (`M`).
 
 **Mnemonics and color coding**
@@ -388,6 +394,7 @@ Nav also shows the Models keycap (`M`).
 | `Esc` | ⏹️ | red | stop the active run |
 | `C` | ▶️ | green | continue the current plan |
 | `R` | 🔄 | amber | retry the last failed/stopped task |
+| `W` | 🏁 | green | wrap up: finish, verify, and commit |
 | `A` | ➕ | green | open Add task and focus the plan field |
 | `T` | 📋 | cyan | show Tasks |
 | `S` | ⚙️ | violet | show Settings |
@@ -395,6 +402,9 @@ Nav also shows the Models keycap (`M`).
 | `B` | ↔️ | muted | toggle dock sidebar / reset layout |
 | `M` | 🧠 | violet | open Models |
 | `Ctrl+Enter` | ➕ | amber | queue from the focused form |
+| `Ctrl+K` | ⌘ | muted | open the command palette |
+| `N` | ➕ | muted | new lane |
+| `?` | ⌨️ | muted | show all shortcuts |
 
 Statuses always show an emoji + text and keep their semantic color: 🏃 running
 (cyan), ⏳ queued/pending (amber), 🕒 waiting (amber), 🚫 blocked (red),

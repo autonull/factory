@@ -1,8 +1,17 @@
-import { h, state, icon, currentProject, call, fail, fmtDuration } from '../shared/state.js';
-import { fillModelSelect, modelSelect, modelHintNode } from '../shared/state.js';
+import { h, state, laneDock, icon, currentProject, call, fail, fmtDuration } from '../shared/state.js';
+import { fillModelSelect, modelHintNode } from '../shared/state.js';
 
 export function createAdvancedPane() {
-  const select = modelSelect(currentProject(laneDock?.projectId));
+  let paneProjectId = laneDock?.projectId ?? null;
+  const select = h('select', {
+    class: 'model-select',
+    'aria-label': 'Lane model preference',
+    title: 'Auto follows the model queue. A specific model is tried first; if it cools down, the next ready model takes over.',
+    on: { change: (event) => {
+      if (!paneProjectId) return;
+      call('project.setModel', { id: paneProjectId, model: event.target.value || null }).catch(fail);
+    } },
+  });
   const modelNote = h('span', { class: 'small muted' });
   const limits = h('div', { class: 'small muted limits' });
   const el = h('div', { class: 'pane pane-side pane-advanced' },
@@ -18,7 +27,7 @@ export function createAdvancedPane() {
     h('div', { class: 'row' },
       h('button', {
         on: { click: () => {
-          if (laneDock) call('project.clearSession', { id: laneDock.projectId }).catch(fail);
+          if (paneProjectId) call('project.clearSession', { id: paneProjectId }).catch(fail);
         } },
       }, icon('🧹'), ' Clear session'),
     ),
@@ -28,6 +37,7 @@ export function createAdvancedPane() {
   return {
     el,
     update(projectId) {
+      paneProjectId = projectId;
       const project = currentProject(projectId);
       if (!project) return;
       const snap = state.snapshot;

@@ -1,4 +1,5 @@
-import { icon, STATUS_ICONS, badgeIcon, statusBadge } from '../app.js';
+import { icon } from './state.js';
+import { TOAST_DEFAULT_DURATION } from './constants.js';
 
 export function h(tag, props = {}, ...children) {
   const node = document.createElement(tag);

@@ -1,4 +1,4 @@
-import { h, state, icon, call, fail, toast, laneData, fmtDuration } from '../shared/state.js';
+import { h, state, laneDock, icon, call, fail, toast, laneData, fmtDuration } from '../shared/state.js';
 
 export function createPlanPane() {
   const select = h('select', {
