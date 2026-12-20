@@ -224,7 +224,15 @@ to its task:
 | Path | Role |
 |------|------|
 | `packages/core/src/store.ts` | SQLite schema, rows, snapshots, events |
-| `packages/core/src/runner.ts` | Queue, run lifecycle, model fallback, plan loop, recovery |
+| `packages/core/src/runner.ts` | Run lifecycle, model fallback, plan loop orchestration |
+| `packages/core/src/scheduler.ts` | Priority queue pipeline, pause/cancel, fair yielding |
+| `packages/core/src/task-state.ts` | Task status transition table and guarded updates |
+| `packages/core/src/task-events.ts` | Single event/snapshot emission point |
+| `packages/core/src/model-registry.ts` | Model list, selection order, cooldowns, API validation |
+| `packages/core/src/continuation.ts` | Plan continuation prompts and retry scheduling |
+| `packages/core/src/context-window.ts` | Cached context-window resolution per model |
+| `packages/core/src/recovery.ts` | Startup orphan-run recovery and re-enqueue policy |
+| `packages/core/src/output-buffer.ts` | In-memory run output buffering and flushing |
 | `packages/core/src/adapter.ts` | Spawn `opencode run`, chunk-safe JSON line parsing, timeouts |
 | `packages/core/src/plan.ts` | Progress reports, checkbox derivation, bounded plan reads |
 | `packages/core/src/bytes.ts` | UTF-8-safe head/tail caps and bounded file reads |

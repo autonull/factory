@@ -159,6 +159,15 @@ WP4 ──► WP6 (Nice-to-Have)
 
 **Remaining:** none in WP1–WP6 and none in the Components table.
 
+### Post-Completion Audit (2026-12-20)
+
+Claims re-checked against code. One regression found and fixed:
+
+- **Dashboard tick loop was dead code.** `tick()` (cooldown countdowns, elapsed timers, stalled badge) was defined in `shared/state.js` but never scheduled after the dashboard modularization (`48c4799`) — the pre-modularization `setInterval(tick, 1000)` was dropped. Restored in `apps/dashboard/app.js`. Countdown/stalled UI previously only refreshed on unrelated snapshot renders.
+- Stale dashboard heartbeat constants (30s/60s, unused) removed; the server owns the heartbeat (60s ping, 120s timeout, WP5.5).
+
+Everything else verified present: queue pause/cancel/drag-reorder, run previews + streaming, runs view search/filters/date range, presets, theme toggle, shortcut modal + Ctrl+K, Prometheus metrics, wrap-up flow.
+
 ---
 
 ## Priority Order (Next 3 Sessions)
@@ -209,7 +218,8 @@ WP4 ──► WP6 (Nice-to-Have)
 | **Add `queued` task state (1.1, 3.2)** | `31289c3` |
 | **Dashboard queue pane shows queued tasks with position (1.5, 3.3)** | `31289c3` |
 | **Consolidation: `task-state`, `model-registry`, `scheduler`** | `f1d5aa6` |
-| **Consolidation: `task-events` single emission point** | (this commit) |
+| **Consolidation: `task-events` single emission point** | `d2ebe90` |
+| **Audit fix: restore dashboard 1s tick loop (WP2.3/WP4.3/WP4.4)** | (this commit) |
 
 ---
 

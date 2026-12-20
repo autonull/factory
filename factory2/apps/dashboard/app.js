@@ -1,6 +1,6 @@
 import {
   state, laneDock, loadSavedLayouts, connect, render, applyTheme, parseRoute, laneData,
-  focusPane, continuePlan, retryLast, wrapUp, toggleSidebar, call, fail,
+  focusPane, continuePlan, retryLast, wrapUp, toggleSidebar, call, fail, tick,
 } from './shared/state.js';
 
 const connBanner = document.createElement('div');
@@ -16,6 +16,10 @@ document.documentElement.style.setProperty('--output-font-size', state.fontSize 
 applyTheme();
 connect();
 render();
+
+// 1s loop: cooldown countdowns, elapsed timers, stalled badge (lost in the
+// dashboard modularization; restored).
+setInterval(tick, 1000);
 
 window.addEventListener('hashchange', render);
 
