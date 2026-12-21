@@ -1,4 +1,4 @@
-import { h, state, laneDock, icon, call, toast } from '../shared/state.js';
+import { h, state, laneDock, icon, call, toast, planOptions } from '../shared/state.js';
 
 export function createPlanPane() {
   const select = h('select', {
@@ -62,10 +62,7 @@ export function createPlanPane() {
     update(projectId) {
       const info = state.info?.projectId === projectId ? state.info : null;
       const todoFiles = info?.todoFiles ?? [];
-      select.replaceChildren(
-        h('option', { value: '' }, '📝 Select plan…'),
-        ...todoFiles.map((file) => h('option', { value: file }, file)),
-      );
+      select.replaceChildren(...planOptions(todoFiles));
       if (state.selectedPlan && todoFiles.includes(state.selectedPlan)) {
         select.value = state.selectedPlan;
         loadPlan();

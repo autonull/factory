@@ -72,6 +72,14 @@ export function planContextNode(plan) {
   return null;
 }
 
+/** Render the "Select plan…" dropdown options from a project's todo files. */
+export function planOptions(todoFiles) {
+  return [
+    h('option', { value: '' }, '📝 Select plan…'),
+    ...todoFiles.map((file) => h('option', { value: file }, file)),
+  ];
+}
+
 export function shortText(text, max = 48) {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }

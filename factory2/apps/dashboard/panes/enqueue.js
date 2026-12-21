@@ -1,4 +1,4 @@
-import { h, state, laneDock, icon, dispatchOptions, call, fail, laneData, render } from '../shared/state.js';
+import { h, state, laneDock, icon, dispatchOptions, call, fail, laneData, render, planOptions } from '../shared/state.js';
 
 export function createEnqueuePane() {
   const dispatch = h('select', {
@@ -99,10 +99,7 @@ export function createEnqueuePane() {
     update(projectId) {
       const info = state.info?.projectId === projectId ? state.info : null;
       const todoFiles = info?.todoFiles ?? [];
-      planSelect.replaceChildren(
-        h('option', { value: '' }, '📝 Select plan…'),
-        ...todoFiles.map((file) => h('option', { value: file }, file)),
-      );
+      planSelect.replaceChildren(...planOptions(todoFiles));
       planSelect.value = state.draft.planPath;
       presetSelect.replaceChildren(
         h('option', { value: '' }, '✨ Preset prompt…'),
