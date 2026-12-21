@@ -602,9 +602,8 @@ export function retryTask(deps: RunnerDependencies, taskId: string): boolean {
 
 export function setDispatch(deps: RunnerDependencies, taskId: string, dispatch: 'continue' | 'fresh' | 'fork'): void {
   const task = requireTask(deps.db, taskId);
-  const events = createEventLogger(deps);
   if (task.dispatch !== dispatch) {
-    events.record('task.dispatch', {
+    emitEvent(deps, 'task.dispatch', {
       projectId: task.project_id,
       taskId: task.id,
       payload: { from: task.dispatch, to: dispatch },
@@ -612,7 +611,6 @@ export function setDispatch(deps: RunnerDependencies, taskId: string, dispatch: 
   }
   deps.db.prepare('UPDATE tasks SET dispatch = ?, updated_at = ? WHERE id = ?')
     .run(dispatch, Date.now(), task.id);
-  events.emitSnapshot();
 }
 
 export function removeTask(deps: RunnerDependencies, taskId: string): boolean {

@@ -23,12 +23,9 @@ const events = createEventLogger({
 
 const broadcast = () => events.emitSnapshot();
 
-function record(type: string, fields: EventFields = {}) {
-  return events.record(type, fields);
-}
 /** Persist an event, broadcast the snapshot, and return the result. */
 const reply = (type: string, fields: EventFields = {}, result: unknown): unknown => {
-  record(type, fields);
+  events.record(type, fields);
   broadcast();
   return result;
 };

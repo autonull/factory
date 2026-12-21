@@ -35,7 +35,7 @@ export function createLineSplitter(onLine: (line: string) => void) {
   };
 }
 
-export interface OpencodeOutput {
+interface OpencodeOutput {
   type: string;
   sessionID?: string;
   part?: Record<string, unknown>;
