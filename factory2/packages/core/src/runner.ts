@@ -18,7 +18,7 @@ import { pruneHistory } from './retention.js';
 import { capOutput } from './bytes.js';
 import { createLogger } from './logger.js';
 import { emit } from './events.js';
-import { createEventLogger } from './task-events.js';
+import type { EventLogger } from './task-events.js';
 import { createOutputBuffer } from './output-buffer.js';
 import { createContextWindowResolver } from './context-window.js';
 import { createModelRegistry } from './model-registry.js';
@@ -28,13 +28,6 @@ import { createScheduler, type QueuedTask, otherQueuedCount, shouldYieldTask } f
 import { isRemovable, isRetryable, setTaskStatus } from './task-state.js';
 
 const log = createLogger('runner');
-
-/** Record an event and broadcast the snapshot through an event logger. */
-function emitEvent(deps: RunnerDependencies, type: string, fields: EventFields = {}): void {
-  const events = createEventLogger(deps);
-  events.record(type, fields);
-  events.emitSnapshot();
-}
 
 /** Mark a run as terminal, writing the common run columns. Callers pass only
  * the columns that differ; omitted columns are left untouched. */
@@ -62,6 +55,7 @@ function finalizeRun(db: Database, runId: string, fields: {
 export interface RunnerDependencies {
   db: Database;
   config: FactoryConfig;
+  events: EventLogger;
 }
 
 export function createRunner(deps: RunnerDependencies) {
@@ -69,7 +63,7 @@ export function createRunner(deps: RunnerDependencies) {
   const contextWindowResolver = createContextWindowResolver({ config: deps.config });
   const modelRegistry = createModelRegistry(deps);
   const continuationScheduler = createContinuationScheduler(deps);
-  const events = createEventLogger(deps);
+  const events = deps.events;
 
   function appendOutput(runId: string, text: string): void {
     outputBuffer.append(runId, text, runningRunId, deps.config);
@@ -584,11 +578,12 @@ export function addTask(
     created_at: now,
     updated_at: now,
   });
-  emitEvent(deps, 'task.queued', {
+  deps.events.record('task.queued', {
     projectId,
     taskId: id,
     payload: { kind: fields.kind, path: fields.path ?? null, prompt, planPath, dispatch: fields.dispatch },
   });
+  deps.events.emitSnapshot();
   return requireTask(deps.db, id);
 }
 
@@ -596,14 +591,15 @@ export function retryTask(deps: RunnerDependencies, taskId: string): boolean {
   const task = requireTask(deps.db, taskId);
   if (!isRetryable(task.status)) throw new Error('only a failed or stopped task can be retried');
   setTaskStatus(deps.db, task.id, 'queued', { from: ['failed', 'stopped'], error: null });
-  emitEvent(deps, 'task.retried', { projectId: task.project_id, taskId: task.id });
+  deps.events.record('task.retried', { projectId: task.project_id, taskId: task.id });
+  deps.events.emitSnapshot();
   return true;
 }
 
 export function setDispatch(deps: RunnerDependencies, taskId: string, dispatch: 'continue' | 'fresh' | 'fork'): void {
   const task = requireTask(deps.db, taskId);
   if (task.dispatch !== dispatch) {
-    emitEvent(deps, 'task.dispatch', {
+    deps.events.record('task.dispatch', {
       projectId: task.project_id,
       taskId: task.id,
       payload: { from: task.dispatch, to: dispatch },
@@ -611,17 +607,19 @@ export function setDispatch(deps: RunnerDependencies, taskId: string, dispatch: 
   }
   deps.db.prepare('UPDATE tasks SET dispatch = ?, updated_at = ? WHERE id = ?')
     .run(dispatch, Date.now(), task.id);
+  deps.events.emitSnapshot();
 }
 
 export function removeTask(deps: RunnerDependencies, taskId: string): boolean {
   const task = requireTask(deps.db, taskId);
   if (!isRemovable(task.status)) throw new Error('cannot remove a running task');
   deps.db.prepare('DELETE FROM tasks WHERE id = ?').run(task.id);
-  emitEvent(deps, 'task.removed', {
+  deps.events.record('task.removed', {
     projectId: task.project_id,
     taskId: task.id,
     payload: { kind: task.kind, path: task.path, prompt: task.prompt },
   });
+  deps.events.emitSnapshot();
   return true;
 }
 

@@ -39,7 +39,7 @@ export interface ContextWindowResolution {
   source: ContextWindowSource | null;
 }
 
-export function modelsCachePath(explicit?: string): string {
+function modelsCachePath(explicit?: string): string {
   if (explicit) return explicit;
   if (process.env.FACTORY_MODELS_DEV_CACHE) return process.env.FACTORY_MODELS_DEV_CACHE;
   const base = process.env.XDG_CACHE_HOME || join(homedir(), '.cache');

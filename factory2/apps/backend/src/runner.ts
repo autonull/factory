@@ -2,10 +2,13 @@ import {
   createRunner, getRunWithOutput as readRun, listRunsForTask as listRuns,
   type RunnerDependencies,
 } from '../../../packages/core/src/runner.js';
+import { createEventLogger } from '../../../packages/core/src/task-events.js';
 import { config } from './config.js';
 import { db } from './db.js';
 
-export const runnerDeps: RunnerDependencies = { db, config };
+const events = createEventLogger({ db, config });
+
+export const runnerDeps: RunnerDependencies = { db, config, events };
 
 const runner = createRunner(runnerDeps);
 
