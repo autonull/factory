@@ -1,6 +1,5 @@
 import { h, state, icon, dispatchOptions, taskLabel, call, fail, fmtDuration, statusBadge, render, ensureRunOutput, contextPercent } from '../shared/state.js';
-
-const PREVIEW_LINES = 10;
+import { PREVIEW_LINES } from '../shared/constants.js';
 
 function lastLines(raw) {
   const lines = raw.split('\n');

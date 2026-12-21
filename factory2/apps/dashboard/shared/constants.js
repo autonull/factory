@@ -1,6 +1,9 @@
 export const DEFAULT_CONTEXT_WINDOW = 1_000_000;
 export const URL_REVOKE_DELAY_MS = 1_000;
 export const SPARKLINE_MAX_RUNS = 20;
+export const SPARKLINE_WIDTH = 120;
+export const SPARKLINE_HEIGHT = 24;
+export const PREVIEW_LINES = 10;
 export const EVENTS_DISPLAY_LIMIT = 300;
 export const OUTPUT_ENTRIES_MAX = 500;
 export const TOAST_DEFAULT_DURATION = 3_000;

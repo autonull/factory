@@ -1,5 +1,5 @@
 import { h, state, icon, badgeIcon, ensureRunOutput, call, fail, toast, continuePlan, retryLast, wrapUp, displayedRun, updateStatusLine, contextPercent, contextFraction } from '../shared/state.js';
-import { DEFAULT_CONTEXT_WINDOW, SPARKLINE_MAX_RUNS, URL_REVOKE_DELAY_MS, OUTPUT_ENTRIES_MAX } from '../shared/constants.js';
+import { DEFAULT_CONTEXT_WINDOW, SPARKLINE_MAX_RUNS, SPARKLINE_WIDTH, SPARKLINE_HEIGHT, URL_REVOKE_DELAY_MS, OUTPUT_ENTRIES_MAX } from '../shared/constants.js';
 import { makeButton, copyToClipboard, downloadBlob } from '../shared/dom.js';
 
 function createOutputPane() {
@@ -10,7 +10,7 @@ function createOutputPane() {
   const timeoutEl = h('span', { id: 'output-timeout', class: 'timeout-countdown', 'aria-live': 'polite' });
   const modelEl = h('span', { id: 'output-model', class: 'model-badge' });
   const sessionEl = h('span', { id: 'output-session', class: 'session-badge' });
-  const sparklineEl = h('canvas', { id: 'output-sparkline', class: 'context-sparkline', width: '120', height: '24', 'aria-label': 'Context usage trend' });
+  const sparklineEl = h('canvas', { id: 'output-sparkline', class: 'context-sparkline', width: SPARKLINE_WIDTH, height: SPARKLINE_HEIGHT, 'aria-label': 'Context usage trend' });
   const fontSizeEl = h('input', {
     type: 'range', min: '0.7', max: '1.3', step: '0.05', value: String(state.fontSize),
     'aria-label': 'Font size', class: 'font-size-slider', title: 'Font size (0.7–1.3rem)',
@@ -239,8 +239,8 @@ function createOutputPane() {
       .slice(-SPARKLINE_MAX_RUNS)
       .map(r => contextFraction(r.context_tokens, r.context_window ?? DEFAULT_CONTEXT_WINDOW))
       .filter(v => v !== null);
-    if (data.length < 2) { ctx.clearRect(0, 0, 120, 24); return; }
-    const w = 120, h = 24;
+    if (data.length < 2) { ctx.clearRect(0, 0, SPARKLINE_WIDTH, SPARKLINE_HEIGHT); return; }
+    const w = SPARKLINE_WIDTH, h = SPARKLINE_HEIGHT;
     ctx.clearRect(0, 0, w, h);
     ctx.beginPath();
     data.forEach((v, i) => {
