@@ -1,7 +1,7 @@
 import type { Database } from 'better-sqlite3';
 import type { FactoryConfig } from './config.js';
 import { setModelCooldown, clearModelCooldown, listModels, getModelByIdentifier } from './store.js';
-import { fetchOpencodeModels, parseModelId } from './models.js';
+import { fetchOpencodeModels, mapModelIds, parseModelId } from './models.js';
 
 export interface ModelChoice {
   model: string | null;
@@ -115,11 +115,7 @@ export async function validateModelWithApi(
   if (!ids) return { valid: false, availableModels: [] };
   const models = await fetchOpencodeModels(config, ids.providerID);
   if (!models) return { valid: false, availableModels: [] };
-  const availableModels = models.map((m) => {
-    const id = m.id ?? m.modelID ?? '';
-    const pid = m.providerID ?? ids.providerID;
-    return id ? `${pid}/${id}` : '';
-  }).filter(Boolean);
+  const availableModels = mapModelIds(models, ids.providerID);
   return { valid: availableModels.includes(model), availableModels };
 }
 

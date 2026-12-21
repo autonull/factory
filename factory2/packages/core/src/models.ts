@@ -61,6 +61,17 @@ export function parseModelId(model: string): { providerID: string; modelID: stri
   return { providerID: model.slice(0, slash), modelID: model.slice(slash + 1) };
 }
 
+/** Map opencode model entries to `"provider/model"` identifier strings. */
+export function mapModelIds(models: ModelInfo[], providerID: string): string[] {
+  return models
+    .map((m) => {
+      const id = m.id ?? m.modelID ?? '';
+      const pid = m.providerID ?? providerID;
+      return id ? `${pid}/${id}` : '';
+    })
+    .filter(Boolean);
+}
+
 /**
  * Read `provider/model` context limits from the opencode models.dev cache.
  * Missing file, bad JSON, or missing fields yield `null`; results are cached by

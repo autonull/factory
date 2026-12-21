@@ -7,7 +7,7 @@ import {
 import { createEventLogger } from '../../../packages/core/src/task-events.js';
 import { createRunner } from '../../../packages/core/src/runner.js';
 import { PROMPT_PRESETS } from '../../../packages/core/src/presets.js';
-import { fetchOpencodeModels } from '../../../packages/core/src/models.js';
+import { fetchOpencodeModels, mapModelIds } from '../../../packages/core/src/models.js';
 import {
   todoFilesOf, branchOf, headSha, statusPorcelain, validateRepoPath,
 } from '../../../packages/core/src/git.js';
@@ -101,11 +101,7 @@ export async function handle(method: string, params: Record<string, unknown>): P
       if (!provider) throw new Error('provider required');
       const fetched = await fetchOpencodeModels(config, provider);
       if (fetched === null) throw new Error('failed to fetch models: opencode API unavailable');
-      const models = fetched.map((m) => {
-        const id = m.id ?? m.modelID ?? '';
-        const pid = m.providerID ?? provider;
-        return id ? `${pid}/${id}` : '';
-      }).filter(Boolean);
+      const models = mapModelIds(fetched, provider);
       return { provider, models };
     }
 
