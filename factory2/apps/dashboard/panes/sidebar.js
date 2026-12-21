@@ -1,4 +1,4 @@
-import { h, state, icon, currentProject, parseRoute, call, fail, fmtDuration, shortText, statusBadge, taskLabel, laneData, render } from '../shared/state.js';
+import { h, state, icon, parseRoute, render } from '../shared/state.js';
 
 export function createSidebarPane() {
   const sidebarEl = sidebar(parseRoute());

@@ -1,4 +1,4 @@
-import { icon, shortText, h } from './state.js';
+import { icon, h } from './state.js';
 
 export function fmtTime(ts) {
   return ts ? new Date(ts).toLocaleTimeString() : '—';
