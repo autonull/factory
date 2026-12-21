@@ -10,14 +10,17 @@ function signalZero(target: number): boolean {
 }
 
 export function pidAlive(pid: number): boolean {
-  if (!Number.isInteger(pid) || pid <= 0) return false;
-  return signalZero(pid);
+  return signalIf(pid, pid);
 }
 
 /** True when any process remains in the group led by `pid`. */
 export function processGroupAlive(pid: number): boolean {
+  return signalIf(pid, -pid);
+}
+
+function signalIf(pid: number, target: number): boolean {
   if (!Number.isInteger(pid) || pid <= 0) return false;
-  return signalZero(-pid);
+  return signalZero(target);
 }
 
 /** Command line of `pid`, or null when /proc is unavailable for it. */

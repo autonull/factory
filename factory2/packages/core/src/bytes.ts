@@ -32,16 +32,25 @@ export function tailBytes(text: string, maxBytes: number): string {
   return chars.slice(start).join('');
 }
 
+/** Open, read up to `length` bytes from `fd`, decode UTF-8, close fd. */
+function readFd(fd: number, length: number, stream: boolean): string | null {
+  try {
+    const size = fstatSync(fd).size;
+    const n = Math.min(size, Math.max(0, length));
+    const buffer = Buffer.alloc(n);
+    if (n > 0) readSync(fd, buffer, 0, n, 0);
+    return new TextDecoder('utf-8').decode(buffer, { stream });
+  } catch {
+    return null;
+  }
+}
+
 /** Bounded UTF-8 read of a file's first `maxBytes` bytes; null when unreadable. */
 export function readHead(path: string, maxBytes: number): string | null {
   let fd: number | undefined;
   try {
     fd = openSync(path, 'r');
-    const size = fstatSync(fd).size;
-    const length = Math.min(size, Math.max(0, maxBytes));
-    const buffer = Buffer.alloc(length);
-    if (length > 0) readSync(fd, buffer, 0, length, 0);
-    return new TextDecoder('utf-8').decode(buffer, { stream: true });
+    return readFd(fd, maxBytes, true);
   } catch {
     return null;
   } finally {
@@ -64,16 +73,14 @@ export function capOutput(
   return `${headBytes(text, headBudget)}${marker}${tailBytes(text, tailBudget)}`;
 }
 
-/** Read entire file as UTF-8 string with byte limit; null on error. */
+/** Read entire file as UTF-8 string with byte limit; null on error or when too large. */
 export function readFile(path: string, maxBytes: number): string | null {
   let fd: number | undefined;
   try {
     fd = openSync(path, 'r');
     const size = fstatSync(fd).size;
     if (size > maxBytes) return null;
-    const buffer = Buffer.alloc(size);
-    if (size > 0) readSync(fd, buffer, 0, size, 0);
-    return new TextDecoder('utf-8').decode(buffer);
+    return readFd(fd, size, false);
   } catch {
     return null;
   } finally {

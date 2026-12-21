@@ -1,5 +1,4 @@
-import { h, state, laneDock, icon, currentProject, call, fail, fmtDuration } from '../shared/state.js';
-import { fillModelSelect, modelHintNode } from '../shared/state.js';
+import { h, state, laneDock, icon, currentProject, call, fail, fmtDuration, fillModelSelect, modelHintNode } from '../shared/state.js';
 
 export function createAdvancedPane() {
   let paneProjectId = laneDock?.projectId ?? null;

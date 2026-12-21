@@ -1,4 +1,4 @@
-import { icon } from './state.js';
+import { icon, shortText } from './state.js';
 import { TOAST_DEFAULT_DURATION } from './constants.js';
 
 export function h(tag, props = {}, ...children) {
@@ -27,10 +27,6 @@ export function fmtDuration(ms) {
   const s = total % 60;
   if (m >= 60) return `${Math.floor(m / 60)}h ${m % 60}m`;
   return m > 0 ? `${m}m ${String(s).padStart(2, '0')}s` : `${s}s`;
-}
-
-export function shortText(text, max = 48) {
-  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
 export function makeSelect(options, { placeholder, value, onChange, ariaLabel } = {}) {

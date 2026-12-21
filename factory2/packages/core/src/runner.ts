@@ -1,4 +1,3 @@
-// @ts-nocheck
 import type { Database } from 'better-sqlite3';
 import type { FactoryConfig } from './config.js';
 import {
@@ -15,10 +14,8 @@ import {
 import { type AdapterChild, runOpencode } from './adapter.js';
 import { extractPlanPath, fileDerivation, fileProgress, derivedPercent, reportedProgress, getPromptForTask } from './plan.js';
 import { isContextOverflowError } from './models.js';
-import { buildContinuePrompt, summarizeDirty } from './prompt.js';
 import { pruneHistory } from './retention.js';
 import { capOutput } from './bytes.js';
-import { branchOf, statusPorcelain } from './git.js';
 import { createLogger } from './logger.js';
 import { emit } from './events.js';
 import { createEventLogger } from './task-events.js';
@@ -32,7 +29,7 @@ import { isRemovable, isRetryable, setTaskStatus } from './task-state.js';
 
 const log = createLogger('runner');
 
-/** Record an event and broadcast the snapshot through a fresh event logger. */
+/** Record an event and broadcast the snapshot through an event logger. */
 function emitEvent(deps: RunnerDependencies, type: string, fields: EventFields = {}): void {
   const events = createEventLogger(deps);
   events.record(type, fields);
@@ -84,7 +81,6 @@ export function createRunner(deps: RunnerDependencies) {
   let stoppingRunId: string | null = null;
   let shuttingDown = false;
   let wakeWait: (() => void) | null = null;
-  let nextTaskPreparation: Promise<void> | null = null;
 
   const scheduler = createScheduler({
     db: deps.db,
@@ -167,7 +163,7 @@ export function createRunner(deps: RunnerDependencies) {
     runningTaskId = task.id;
     runningRunId = runId;
     // Pipeline: prepare next queued task while this one runs
-    nextTaskPreparation = prepareNextTask();
+    void prepareNextTask();
     deps.db.prepare("INSERT INTO runs (id, task_id, project_id, status, started_at) VALUES (?, ?, ?, 'running', ?)")
       .run(runId, task.id, task.project_id, startedAt);
     setTaskStatus(deps.db, task.id, 'running', { from: 'queued', error: null, updatedAt: startedAt });
@@ -312,7 +308,7 @@ export function createRunner(deps: RunnerDependencies) {
         .get(task.id) as { n: number }).n;
       const timeoutRetry = failed && autoResumeAfterTimeout(result, task, timeoutFailures);
       let taskStatus: TaskStatus;
-      let taskDispatch: Dispatch | null = null;
+      let taskDispatch: Dispatch | undefined;
       if (overflowRetry) {
         taskStatus = 'queued';
         taskDispatch = 'fresh';
@@ -394,8 +390,6 @@ export function createRunner(deps: RunnerDependencies) {
         deps.db.prepare('UPDATE projects SET session_id = ? WHERE id = ?').run(result.sessionId, project.id);
       }
     }
-    // Pipeline: clear preparation reference
-    nextTaskPreparation = null;
   }
 
   async function runTask(task: TaskRow & { repo_path: string }) {
@@ -495,7 +489,7 @@ export function createRunner(deps: RunnerDependencies) {
       contextWindow,
       endedAt,
     });
-    deps.db.prepare("UPDATE tasks SET status = 'stopped', updated_at = ? WHERE id = ?").run(endedAt, taskId);
+    setTaskStatus(deps.db, taskId, 'stopped', { from: 'running', updatedAt: endedAt });
     logEvent('run.stopped', { projectId: row?.project_id ?? null, taskId, runId, payload: { durationMs } });
     events.emitSnapshot();
     return true;
