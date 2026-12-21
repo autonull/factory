@@ -541,10 +541,7 @@ function overviewModelText(project) {
 }
 
 function systemStatusBar() {
-  const models = queueSummary().models;
-  const enabled = models.filter((model) => model.enabled);
-  const ready = enabled.filter((model) => !model.cooldown_until);
-  const cooling = enabled.filter((model) => model.cooldown_until);
+  const { models, enabled, ready, cooling } = queueSummary();
   const tasks = state.snapshot.tasks;
   const runs = state.snapshot.runs;
   const queued = tasks.filter((task) => task.status === 'queued').length;
