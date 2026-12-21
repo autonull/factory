@@ -1,8 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
 
-function signalZero(target: number): boolean {
+/** True when `pid` exists (signal 0 succeeds, or EPERM means it exists but we can't signal it). */
+function isProcessAlive(pid: number): boolean {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
   try {
-    process.kill(target, 0);
+    process.kill(pid, 0);
     return true;
   } catch (error) {
     return (error as NodeJS.ErrnoException).code === 'EPERM';
@@ -10,17 +12,12 @@ function signalZero(target: number): boolean {
 }
 
 export function pidAlive(pid: number): boolean {
-  return signalIf(pid, pid);
+  return isProcessAlive(pid);
 }
 
 /** True when any process remains in the group led by `pid`. */
 export function processGroupAlive(pid: number): boolean {
-  return signalIf(pid, -pid);
-}
-
-function signalIf(pid: number, target: number): boolean {
-  if (!Number.isInteger(pid) || pid <= 0) return false;
-  return signalZero(target);
+  return isProcessAlive(-pid);
 }
 
 /** Command line of `pid`, or null when /proc is unavailable for it. */
