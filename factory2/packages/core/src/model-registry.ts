@@ -1,7 +1,7 @@
 import type { Database } from 'better-sqlite3';
 import type { FactoryConfig } from './config.js';
-import { setModelCooldown, clearModelCooldown, type ModelRow } from './store.js';
-import { fetchOpencodeModels } from './models.js';
+import { setModelCooldown, clearModelCooldown, listModels, getModelByIdentifier } from './store.js';
+import { fetchOpencodeModels, parseModelId } from './models.js';
 
 export interface ModelChoice {
   model: string | null;
@@ -15,23 +15,12 @@ export interface ModelRegistryDeps {
   config: FactoryConfig;
 }
 
-export function listModelsFromDb(db: Database): ModelRow[] {
-  return db.prepare('SELECT * FROM models ORDER BY priority, created_at, id')
-    .all() as unknown as ModelRow[];
-}
-
-export function getModelByIdentifier(db: Database, identifier: string): ModelRow | undefined {
-  const row = db.prepare('SELECT * FROM models WHERE identifier = ?')
-    .get(identifier) as (Omit<ModelRow, 'enabled'> & { enabled: number }) | undefined;
-  return row ? { ...row, enabled: Boolean(row.enabled) } : undefined;
-}
-
 export function modelCandidates(
   db: Database,
   projectModel: string | null,
   config: FactoryConfig,
 ): string[] {
-  let queue = listModelsFromDb(db);
+  let queue = listModels(db);
   if (queue.length === 0) {
     queue = [config.model, ...config.fallbackModels]
       .filter((identifier): identifier is string => Boolean(identifier))
@@ -122,14 +111,13 @@ export async function validateModelWithApi(
   config: FactoryConfig,
   model: string,
 ): Promise<{ valid: boolean; availableModels: string[] }> {
-  const slash = model.indexOf('/');
-  if (slash <= 0) return { valid: false, availableModels: [] };
-  const providerID = model.slice(0, slash);
-  const models = await fetchOpencodeModels(config, providerID);
+  const ids = parseModelId(model);
+  if (!ids) return { valid: false, availableModels: [] };
+  const models = await fetchOpencodeModels(config, ids.providerID);
   if (!models) return { valid: false, availableModels: [] };
   const availableModels = models.map((m) => {
     const id = m.id ?? m.modelID ?? '';
-    const pid = m.providerID ?? providerID;
+    const pid = m.providerID ?? ids.providerID;
     return id ? `${pid}/${id}` : '';
   }).filter(Boolean);
   return { valid: availableModels.includes(model), availableModels };

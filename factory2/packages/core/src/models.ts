@@ -54,14 +54,21 @@ interface CacheState {
 
 let cacheState: CacheState | null = null;
 
+/** Split `"provider/model"` into `{ providerID, modelID }`; null when malformed. */
+export function parseModelId(model: string): { providerID: string; modelID: string } | null {
+  const slash = model.indexOf('/');
+  if (slash <= 0) return null;
+  return { providerID: model.slice(0, slash), modelID: model.slice(slash + 1) };
+}
+
 /**
  * Read `provider/model` context limits from the opencode models.dev cache.
  * Missing file, bad JSON, or missing fields yield `null`; results are cached by
  * path + mtime so a refreshed cache is picked up without restarting.
  */
 export function lookupContextWindowFromCache(model: string, cachePath?: string): number | null {
-  const slash = model.indexOf('/');
-  if (slash <= 0) return null;
+  const ids = parseModelId(model);
+  if (!ids) return null;
   const path = modelsCachePath(cachePath);
   try {
     const mtimeMs = statSync(path).mtimeMs;
@@ -108,15 +115,13 @@ export async function fetchOpencodeModels(
 }
 
 export async function lookupContextWindowFromApi(config: FactoryConfig, model: string): Promise<number | null> {
-  const slash = model.indexOf('/');
-  if (slash <= 0) return null;
-  const providerID = model.slice(0, slash);
-  const modelID = model.slice(slash + 1);
-  const models = await fetchOpencodeModels(config, providerID);
+  const ids = parseModelId(model);
+  if (!ids) return null;
+  const models = await fetchOpencodeModels(config, ids.providerID);
   if (!models) return null;
   const entry = models.find((m) =>
-    (m.providerID === undefined || m.providerID === providerID)
-    && (m.modelID === modelID || m.id === modelID));
+    (m.providerID === undefined || m.providerID === ids.providerID)
+    && (m.modelID === ids.modelID || m.id === ids.modelID));
   const context = entry?.limit?.context;
   return typeof context === 'number' && context > 0 ? context : null;
 }

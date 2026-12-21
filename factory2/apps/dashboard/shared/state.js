@@ -261,9 +261,15 @@ export function matchesEvent(entry, projectId) {
     && (!state.filter.level || entry.level === state.filter.level);
 }
 
+/** Context usage as a 0-1 fraction; null when tokens or window is unavailable. */
+export function contextFraction(tokens, window) {
+  return tokens && window ? tokens / window : null;
+}
+
 /** Context usage as a rounded percent; null when tokens or window is unavailable. */
 export function contextPercent(tokens, window) {
-  return tokens && window ? Math.round((tokens / window) * 100) : null;
+  const f = contextFraction(tokens, window);
+  return f !== null ? Math.round(f * 100) : null;
 }
 
 export function runsOf(projectId) {

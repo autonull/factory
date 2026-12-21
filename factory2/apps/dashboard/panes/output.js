@@ -1,4 +1,4 @@
-import { h, state, icon, STATUS_ICONS, badgeIcon, statusBadge, fmtDuration, scheduleOutputRender, ensureRunOutput, call, fail, toast, continuePlan, retryLast, wrapUp, displayedRun, updateStatusLine } from '../shared/state.js';
+import { h, state, icon, STATUS_ICONS, badgeIcon, statusBadge, fmtDuration, scheduleOutputRender, ensureRunOutput, call, fail, toast, continuePlan, retryLast, wrapUp, displayedRun, updateStatusLine, contextPercent, contextFraction } from '../shared/state.js';
 import { MAX_OUTPUT_CHARS, DEFAULT_CONTEXT_WINDOW, SPARKLINE_MAX_RUNS, URL_REVOKE_DELAY_MS, OUTPUT_ENTRIES_MAX } from '../shared/constants.js';
 import { makeSelect, makeButton, makeInput, makeTextarea, makeForm, copyToClipboard, downloadBlob } from '../shared/dom.js';
 
@@ -224,7 +224,7 @@ function createOutputPane() {
       meterEl.textContent = `🧠 ${(contextTokens / 1000).toFixed(1)}k tokens (window unknown)`;
       return;
     }
-    const percent = Math.round((contextTokens / contextWindow) * 100);
+    const percent = contextPercent(contextTokens, contextWindow);
     const colorClass = percent < 50 ? 'green' : percent < 80 ? 'amber' : 'red';
     meterEl.innerHTML = `<span class="meter-label">🧠</span> <div class="meter-track"><div class="meter-fill ${colorClass}" style="width: ${percent}%"></div></div> <span class="meter-value">${percent}%</span> <span class="meter-detail">${(contextTokens/1000).toFixed(1)}k / ${(contextWindow/1000).toFixed(1)}k</span>`;
   }
@@ -239,7 +239,7 @@ function createOutputPane() {
     if (!ctx) return;
     const data = runs
       .slice(-SPARKLINE_MAX_RUNS)
-      .map(r => r.context_tokens ? r.context_tokens / (r.context_window || DEFAULT_CONTEXT_WINDOW) : null)
+      .map(r => contextFraction(r.context_tokens, r.context_window ?? DEFAULT_CONTEXT_WINDOW))
       .filter(v => v !== null);
     if (data.length < 2) { ctx.clearRect(0, 0, 120, 24); return; }
     const w = 120, h = 24;

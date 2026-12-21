@@ -1,21 +1,5 @@
-import { icon, shortText } from './state.js';
+import { icon, shortText, h } from './state.js';
 import { TOAST_DEFAULT_DURATION } from './constants.js';
-
-export function h(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (key === 'class') node.className = value;
-    else if (key === 'on') for (const [event, fn] of Object.entries(value)) node.addEventListener(event, fn);
-    else if (key === 'text') node.textContent = value;
-    else if (key in node) node[key] = value;
-    else node.setAttribute(key, value);
-  }
-  for (const child of children.flat()) {
-    if (child === null || child === undefined || child === false) continue;
-    node.append(child instanceof Node ? child : String(child));
-  }
-  return node;
-}
 
 export function fmtTime(ts) {
   return ts ? new Date(ts).toLocaleTimeString() : '—';
