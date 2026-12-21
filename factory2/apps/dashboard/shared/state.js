@@ -110,11 +110,8 @@ function stateNode(state) {
 }
 
 export function modelSummary(project) {
-  const models = queueSummary().models;
+  const { models, ready, cooling, disabled } = queueSummary();
   const preferred = project.model ? models.find(m => m.identifier === project.model) : null;
-  const ready = models.filter(m => m.enabled && !m.cooldown_until);
-  const cooling = models.filter(m => m.enabled && m.cooldown_until);
-  const disabled = models.filter(m => !m.enabled);
   const next = ready[0] ?? cooling[0] ?? null;
   return {
     preferred,
@@ -255,6 +252,17 @@ export function fmtDuration(ms) {
 
 export function currentProject(projectId) {
   return state.snapshot.projects.find((p) => p.id === projectId);
+}
+
+/** Event passes the project + level filter (shared by applyFilters and the events pane). */
+export function matchesEvent(entry, projectId) {
+  return (!projectId || entry.project_id === projectId)
+    && (!state.filter.level || entry.level === state.filter.level);
+}
+
+/** Context usage as a rounded percent; null when tokens or window is unavailable. */
+export function contextPercent(tokens, window) {
+  return tokens && window ? Math.round((tokens / window) * 100) : null;
 }
 
 export function runsOf(projectId) {
@@ -1315,9 +1323,6 @@ export function tick() {
 
 export function applyFilters() {
   const projectName = (id) => currentProject(id)?.name ?? id;
-  const matches = (entry, projectId) =>
-    (!projectId || entry.project_id === projectId)
-    && (!state.filter.level || entry.level === state.filter.level);
   const fill = (id, entries) => {
     const list = document.getElementById(id);
     if (!list) return;

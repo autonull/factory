@@ -1,4 +1,4 @@
-import { h, state, icon, currentProject, call, fail, modelSelect, modelHintNode, planContextOf, planContextNode, toggleSidebar, shortText, statusBadge, wrapUp, displayedRun, fmtDuration } from '../shared/state.js';
+import { h, state, icon, currentProject, call, fail, modelSelect, modelHintNode, planContextOf, planContextNode, toggleSidebar, shortText, statusBadge, wrapUp, displayedRun, fmtDuration, contextPercent } from '../shared/state.js';
 
 export function createLaneHeaderPane() {
   const header = h('div', { class: 'lane-header-pane' });
@@ -12,9 +12,7 @@ export function createLaneHeaderPane() {
       // Get running run for context info
       const run = displayedRun(projectId);
       const outputMeta = run ? state.outputMeta.get(run.id) ?? {} : {};
-      const contextPercent = run?.context_tokens && run?.context_window
-        ? Math.round((run.context_tokens / run.context_window) * 100)
-        : null;
+      const pct = contextPercent(run?.context_tokens, run?.context_window);
       const stallMs = state.snapshot.limits?.stallMs ?? 0;
       const lastActivity = run ? state.runActivity.get(run.id) ?? run.started_at : 0;
       const idleMs = running && run ? Date.now() - lastActivity : 0;
@@ -41,8 +39,8 @@ export function createLaneHeaderPane() {
           h('span', { class: 'small muted model-hint' }, ...modelHintNode(project)),
           h('span', { class: 'lane-counts' }, icon('⏳'), ` ${queued.length} queued · `, icon('❌'), ` ${failed} failed`),
           // Context %, last tool, current file
-          running && contextPercent !== null
-            ? h('span', { class: 'small muted context-info' }, icon('🧠'), ` ${contextPercent}% context`)
+          running && pct !== null
+            ? h('span', { class: 'small muted context-info' }, icon('🧠'), ` ${pct}% context`)
             : null,
           running && outputMeta.lastTool
             ? h('span', { class: 'small muted tool-info' }, icon('🔧'), ` ${outputMeta.lastTool}`)

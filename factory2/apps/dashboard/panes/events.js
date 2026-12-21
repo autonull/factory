@@ -1,4 +1,4 @@
-import { h, state, laneDock, icon, call, fail, toast, laneData, statusBadge } from '../shared/state.js';
+import { h, state, laneDock, icon, call, fail, toast, laneData, statusBadge, currentProject, matchesEvent } from '../shared/state.js';
 import { fmtTime } from '../shared/dom.js';
 
 export function createEventsPane() {
@@ -33,12 +33,8 @@ export function createEventsPane() {
   function renderEvents() {
     const list = document.getElementById('lane-events');
     if (!list) return;
-    const laneEntries = state.events.filter((entry) => matches(entry, laneDock?.projectId ?? state.filter.projectId));
-    const filtered = laneEntries.filter(e => {
-      const text = (state.eventFilter || '').toLowerCase();
-      const level = state.eventLevelFilter || '';
-      return (!text || JSON.stringify(e).toLowerCase().includes(text)) && (!level || e.level === level);
-    });
+    const laneEntries = state.events.filter((entry) => matchesEvent(entry, laneDock?.projectId ?? state.filter.projectId));
+    const filtered = filterEventEntries(laneEntries);
     list.replaceChildren(...filtered.slice(0, 300).map((entry) => h('li', { class: `event ${entry.level}` },
       h('span', { class: 'muted small' }, fmtTime(entry.ts)),
       statusBadge(entry.level),
@@ -51,12 +47,8 @@ export function createEventsPane() {
   }
 
   function exportEvents() {
-    const events = state.events.filter((entry) => matches(entry, laneDock?.projectId ?? state.filter.projectId));
-    const filtered = events.filter(e => {
-      const text = (state.eventFilter || '').toLowerCase();
-      const level = state.eventLevelFilter || '';
-      return (!text || JSON.stringify(e).toLowerCase().includes(text)) && (!level || e.level === level);
-    });
+    const events = state.events.filter((entry) => matchesEvent(entry, laneDock?.projectId ?? state.filter.projectId));
+    const filtered = filterEventEntries(events);
     const data = JSON.stringify(filtered, null, 2);
     const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
     const link = h('a', { href: url, download: `events-${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}.json` });
@@ -66,17 +58,16 @@ export function createEventsPane() {
     setTimeout(() => URL.revokeObjectURL(url), 1_000);
   }
 
+  function filterEventEntries(entries) {
+    const text = (state.eventFilter || '').toLowerCase();
+    const level = state.eventLevelFilter || '';
+    return entries.filter(e =>
+      (!text || JSON.stringify(e).toLowerCase().includes(text)) && (!level || e.level === level)
+    );
+  }
+
   return {
     el,
     update() { renderEvents(); },
   };
-}
-
-function matches(entry, projectId) {
-  return (!projectId || entry.project_id === projectId)
-    && (!state.filter.level || entry.level === state.filter.level);
-}
-
-function currentProject(id) {
-  return state.snapshot.projects.find((p) => p.id === id);
 }

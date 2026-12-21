@@ -1,4 +1,4 @@
-import { h, state, icon, dispatchOptions, taskLabel, call, fail, fmtDuration, statusBadge, render, ensureRunOutput } from '../shared/state.js';
+import { h, state, icon, dispatchOptions, taskLabel, call, fail, fmtDuration, statusBadge, render, ensureRunOutput, contextPercent } from '../shared/state.js';
 
 const PREVIEW_LINES = 10;
 
@@ -57,9 +57,8 @@ export function createQueuePane() {
     const run = ref.run;
     const end = run.ended_at ?? Date.now();
     const duration = run.started_at ? `${fmtDuration(end - run.started_at)}${run.ended_at ? '' : ' elapsed'}` : '';
-    const context = run.context_tokens && run.context_window
-      ? `${Math.round((run.context_tokens / run.context_window) * 100)}% ctx`
-      : '';
+    const pct = contextPercent(run.context_tokens, run.context_window);
+    const context = pct !== null ? `${pct}% ctx` : '';
     ref.meta.textContent = [duration, context].filter(Boolean).join(' · ');
   }
 
