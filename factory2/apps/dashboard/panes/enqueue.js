@@ -1,6 +1,7 @@
-import { h, state, laneDock, icon, DISPATCHES, dispatchOptions, taskLabel, call, fail, toast, laneData, fmtDuration, render } from '../shared/state.js';
+import { h, state, icon, DISPATCHES, dispatchOptions, taskLabel, call, fail, toast, laneData, fmtDuration, render } from '../shared/state.js';
 
 export function createEnqueuePane() {
+  let currentProjectId = null;
   const dispatch = h('select', {
     'aria-label': 'Session dispatch',
     on: { change: (event) => { state.draft.dispatch = event.target.value; } },
@@ -28,8 +29,8 @@ export function createEnqueuePane() {
     on: { submit: (event) => {
       event.preventDefault();
       const path = planPath.value.trim();
-      if (!path || !laneDock) return;
-      call('task.add', { projectId: laneDock.projectId, path, dispatch: dispatch.value }).then(() => {
+      if (!path || !currentProjectId) return;
+      call('task.add', { projectId: currentProjectId, path, dispatch: dispatch.value }).then(() => {
         state.draft.planPath = '';
         planPath.value = '';
         state.notice = '';
@@ -63,9 +64,9 @@ export function createEnqueuePane() {
     on: { submit: (event) => {
       event.preventDefault();
       const prompt = promptText.value.trim();
-      if (!prompt || !laneDock) return;
+      if (!prompt || !currentProjectId) return;
       call('task.addPrompt', {
-        projectId: laneDock.projectId,
+        projectId: currentProjectId,
         prompt,
         planPath: state.draft.planPath.trim() || undefined,
         dispatch: dispatch.value,
@@ -97,6 +98,7 @@ export function createEnqueuePane() {
       planPath.select?.();
     },
     update(projectId) {
+      currentProjectId = projectId;
       const info = state.info?.projectId === projectId ? state.info : null;
       const todoFiles = info?.todoFiles ?? [];
       planSelect.replaceChildren(

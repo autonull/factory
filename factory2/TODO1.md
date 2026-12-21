@@ -68,3 +68,14 @@ Every work package is done. `runner.ts` was split into `task-state`, `model-regi
 - **Dashboard tick loop was dead code** after modularization — restored `setInterval(tick, 1000)` so cooldown countdowns and the stalled badge update live.
 - **Sidebar froze in lane view** — `replaceWith()` orphaned its element; the reference is now kept current.
 - **Non-lane views wiped the whole app on every render** — now preserves the `.app` shell, replaces only sidebar/main contents, and restores input focus after rebuild.
+
+## UI reorganization (2026-12-21)
+
+The dashboard was reorganized to declutter and improve flow:
+
+- **Removed the GoldenLayout dock** (8 draggable, buggy panes: lane-header, enqueue, queue, output, events, advanced, plan, sidebar) in favor of a clean shell: top app bar + lane sidebar + main content.
+- **Removed the "Toggle sidebar" button** — the sidebar stays in place; the lane view is now a focused two-column layout (enqueue + queue left, live output right).
+- **Decluttered:** merged redundant info (lane-header/output/overview all showed model+counts+context), dropped the sparkline and duplicate stats, folded plan/events/advanced/sidebar panes into their proper views.
+- **Better flow:** overview (lane cards) → lane (focused queue + output + actions) → models/activity/runs as dedicated pages.
+- Preserved all RPC functionality (pause/cancel/reorder, continue/retry/wrap-up, model add/fetch/enable, run history) and keyboard shortcuts.
+- Rewrote `style.css` for the new layout; all dashboard JS passes `node --check`.

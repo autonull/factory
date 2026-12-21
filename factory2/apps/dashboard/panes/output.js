@@ -1,38 +1,14 @@
-import { h, state, icon, STATUS_ICONS, badgeIcon, statusBadge, fmtDuration, scheduleOutputRender, ensureRunOutput, call, fail, toast, continuePlan, retryLast, wrapUp, displayedRun, updateStatusLine } from '../shared/state.js';
-import { MAX_OUTPUT_CHARS, DEFAULT_CONTEXT_WINDOW, SPARKLINE_MAX_RUNS, URL_REVOKE_DELAY_MS, OUTPUT_ENTRIES_MAX } from '../shared/constants.js';
+import { h, state, icon, STATUS_ICONS, badgeIcon, statusBadge, fmtDuration, ensureRunOutput, call, fail, toast, continuePlan, retryLast, wrapUp, displayedRun, updateStatusLine } from '../shared/state.js';
+import { MAX_OUTPUT_CHARS, DEFAULT_CONTEXT_WINDOW, OUTPUT_ENTRIES_MAX } from '../shared/constants.js';
 import { makeSelect, makeButton, makeInput, makeTextarea, makeForm } from '../shared/dom.js';
 
 let outputEl = null;
 
 function createOutputPane() {
-  const statusEl = h('span', { id: 'output-status' });
   const liveEl = h('span', { id: 'output-live' });
-  const statsEl = h('div', { class: 'row small stats', 'aria-label': 'Run counts' });
-  const meterEl = h('span', { id: 'context-meter', class: 'context-meter', 'aria-label': 'Context usage' });
-  const timeoutEl = h('span', { id: 'output-timeout', class: 'timeout-countdown', 'aria-live': 'polite' });
-  const modelEl = h('span', { id: 'output-model', class: 'model-badge' });
-  const sessionEl = h('span', { id: 'output-session', class: 'session-badge' });
-  const sparklineEl = h('canvas', { id: 'output-sparkline', class: 'context-sparkline', width: '120', height: '24', 'aria-label': 'Context usage trend' });
-  const fontSizeEl = h('input', {
-    type: 'range', min: '0.7', max: '1.3', step: '0.05', value: String(state.fontSize),
-    'aria-label': 'Font size', class: 'font-size-slider', title: 'Font size (0.7–1.3rem)',
-    on: { input: (event) => {
-      state.fontSize = parseFloat(event.target.value);
-      document.documentElement.style.setProperty('--output-font-size', state.fontSize + 'rem');
-      localStorage.setItem('factory2.fontSize', String(state.fontSize));
-    } },
-  });
-  const entriesContainer = h('div', { class: 'output-entries', tabindex: 0, 'aria-label': 'Structured output log' });
-  const filterInput = h('input', {
-    type: 'search', placeholder: 'Filter entries…', class: 'output-filter', 'aria-label': 'Filter output entries',
-    on: { input: (event) => { state.outputFilter = event.target.value; renderEntries(); } },
-  });
-  const currentText = () => {
-    const runId = state.outputRunId;
-    return runId ? state.outputs.get(runId) ?? '' : '';
-  };
   const copyBtn = makeButton({ label: 'Copy', title: 'Copy the full transcript', icon: '📋', class: 'output-action', onClick: async () => {
-    const text = currentText();
+    const runId = state.outputRunId;
+    const text = runId ? state.outputs.get(runId) ?? '' : '';
     if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
@@ -41,26 +17,16 @@ function createOutputPane() {
       toast('Copy failed — clipboard blocked', 'error');
     }
   }});
-  const copyRunIdBtn = makeButton({ label: 'Run ID', title: 'Copy run ID', icon: '🆔', class: 'output-action', onClick: async () => {
-    const runId = state.outputRunId;
-    if (!runId) return;
-    try {
-      await navigator.clipboard.writeText(runId);
-      toast('Run ID copied');
-    } catch {
-      toast('Copy failed — clipboard blocked', 'error');
-    }
-  }});
   const downloadBtn = makeButton({ label: 'Download', title: 'Download the transcript as a .log file', icon: '💾', class: 'output-action', onClick: () => {
     const runId = state.outputRunId;
-    const text = currentText();
+    const text = runId ? state.outputs.get(runId) ?? '' : '';
     if (!runId || !text) return;
     const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
     const link = h('a', { href: url, download: `run-${runId.slice(0, 8)}.log` });
     document.body.append(link);
     link.click();
     link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), URL_REVOKE_DELAY_MS);
+    setTimeout(() => URL.revokeObjectURL(url), 1_000);
   }});
   const expandAllGlyph = h('span', { class: 'emoji', 'aria-hidden': 'true' }, '⊞');
   const expandAllBtn = makeButton({ label: '', title: 'Expand or collapse all tool output', icon: '⊞', class: 'output-action', onClick: () => {
@@ -77,11 +43,16 @@ function createOutputPane() {
   const retryBtn = makeButton({ label: 'Retry', title: 'Retry the last failed or stopped task (R)', icon: '🔄', class: 'retry', onClick: () => retryLast() });
   const wrapupBtn = makeButton({ label: 'Wrap-up', title: 'Wrap up — finish and commit (W)', icon: '🏁', class: 'wrapup', onClick: () => wrapUp() });
 
+  const entriesContainer = h('div', { class: 'output-entries', tabindex: 0, 'aria-label': 'Structured output log' });
+  const filterInput = h('input', {
+    type: 'search', placeholder: 'Filter entries…', class: 'output-filter', 'aria-label': 'Filter output entries',
+    on: { input: (event) => { state.outputFilter = event.target.value; renderEntries(); } },
+  });
+
   const el = h('div', { class: 'pane pane-output' },
     h('div', { class: 'spread output-head' },
-      h('div', { class: 'row small muted' }, statusEl, liveEl, meterEl, timeoutEl, modelEl, sessionEl, copyBtn, downloadBtn, copyRunIdBtn),
-      h('div', { class: 'row small stats' }, statsEl, sparklineEl),
-      h('div', { class: 'row small output-toolbar' }, expandAllBtn, fontSizeEl, filterInput),
+      h('div', { class: 'row small muted' }, liveEl, copyBtn, downloadBtn, expandAllBtn),
+      h('div', { class: 'row small output-toolbar' }, filterInput),
     ),
     entriesContainer,
     h('div', { class: 'row actions' }, stopBtn, continueBtn, retryBtn, wrapupBtn),
@@ -287,53 +258,11 @@ function createOutputPane() {
       stopBtn.disabled = !running;
       retryBtn.disabled = !retryable;
       liveEl.textContent = running ? '● live' : '';
-      const failed = tasks.filter((t) => t.status === 'failed').length;
-      const done = tasks.filter((t) => t.status === 'done').length;
-      statsEl.replaceChildren(
-        stageChip(running ? 1 : 0, 'running', running ? 'live' : ''),
-        stageChip(queued.length, 'queued', queued.length ? 'warn' : ''),
-        stageChip(done, 'done', done ? 'ok' : ''),
-        stageChip(failed, 'failed', failed ? 'bad' : ''),
-        h('span', { class: 'stage-chip muted' }, icon('📊'), ` ${runs.length} run${runs.length === 1 ? '' : 's'}`),
-      );
-
       const run = displayedRun(projectId);
-      if (run && running && run.started_at) {
-        const timeoutMs = 3_600_000;
-        const elapsed = Date.now() - run.started_at;
-        const remaining = Math.max(0, timeoutMs - elapsed);
-        const mins = Math.floor(remaining / 60000);
-        const secs = Math.floor((remaining % 60000) / 1000);
-        timeoutEl.textContent = remaining > 0 ? `⏱ ${mins}:${String(secs).padStart(2, '0')}` : '';
-        timeoutEl.className = 'timeout-countdown' + (remaining < 300000 ? ' warn' : remaining < 60000 ? ' danger' : '');
-      } else {
-        timeoutEl.textContent = '';
-      }
-
-      if (run?.model) {
-        const window = run.context_window ?? DEFAULT_CONTEXT_WINDOW;
-        const modelName = run.model.split('/').pop() ?? run.model;
-        modelEl.textContent = `🤖 ${modelName} • ${(window/1000).toFixed(0)}k ctx`;
-        modelEl.className = 'model-badge';
-      } else {
-        modelEl.textContent = '';
-      }
-
-      if (run?.session_id) {
-        const sessionShort = run.session_id.slice(0, 12) + '…';
-        sessionEl.textContent = `🔗 ${sessionShort} (${runs.length} runs)`;
-        sessionEl.className = 'session-badge';
-      } else {
-        sessionEl.textContent = '';
-      }
-
-      drawSparkline(runs);
-
       const nextRunId = run?.id ?? null;
       if (nextRunId !== state.outputRunId) state.expandedTools.clear();
       state.outputRunId = nextRunId;
       if (run) {
-        updateMeter(run);
         ensureRunOutput(run.id);
       }
       renderEntries();
