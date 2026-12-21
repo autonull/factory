@@ -1,9 +1,11 @@
 import { z } from 'zod';
 
+export const DEFAULT_MODEL = 'openscale/deepseek/deepseek-v4.1-flash';
+
 export const FactoryConfigSchema = z.object({
   port: z.number().int().positive().default(8092),
   host: z.string().min(1).default('0.0.0.0'),
-  model: z.string().min(1),
+  model: z.string().min(1).default(DEFAULT_MODEL),
   fallbackModels: z.array(z.string().min(1)).default([]),
   cooldownMs: z.number().int().positive().default(120_000),
   opencodeBin: z.string().min(1).default('opencode'),
@@ -56,7 +58,7 @@ export const limitsOf = (config: FactoryConfig): SnapshotLimits => ({
 const defaultConfig: FactoryConfig = FactoryConfigSchema.parse({
   port: Number(process.env.PORT ?? 8092),
   host: process.env.FACTORY_HOST ?? '0.0.0.0',
-  model: process.env.FACTORY_MODEL,
+  model: process.env.FACTORY_MODEL || DEFAULT_MODEL,
   fallbackModels: (process.env.FACTORY_FALLBACK_MODELS ?? '').split(',').map((m) => m.trim()).filter(Boolean),
   cooldownMs: Number(process.env.FACTORY_COOLDOWN_MS ?? 120_000),
   opencodeBin: process.env.OPENCODE_BIN ?? 'opencode',
