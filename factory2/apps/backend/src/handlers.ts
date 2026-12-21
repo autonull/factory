@@ -5,7 +5,7 @@ import {
   type Dispatch, type EventFields, type TaskRow,
 } from './db.js';
 import { createEventLogger } from '../../../packages/core/src/task-events.js';
-import { enqueue, refreshQueue, getRunWithOutput, listRunsForTask, runnerDeps, stopActiveForProject, stopTask, pauseQueue, resumeQueue, queueState, cancelQueued } from './runner.js';
+import { createRunner, type RunnerDependencies, getRunWithOutput as readRun, listRunsForTask as listRuns } from '../../../packages/core/src/runner.js';
 import { PROMPT_PRESETS } from '../../../packages/core/src/presets.js';
 import { fetchOpencodeModels } from '../../../packages/core/src/models.js';
 import {
@@ -22,6 +22,21 @@ const events = createEventLogger({
 });
 
 const broadcast = () => events.emitSnapshot();
+
+const runnerDeps: RunnerDependencies = { db, config, events };
+const runner = createRunner(runnerDeps);
+
+const {
+  enqueue, refreshQueue, stopActiveForProject, stopTask, pauseQueue, resumeQueue,
+  queueState, cancelQueued,
+} = runner;
+export const { healOnStartup, runRetention, shutdown } = runner;
+
+const getRunWithOutput = (runId: string) => {
+  const run = readRun(runnerDeps, runId);
+  return run?.status === 'running' ? { ...run, output: runner.getOutput(runId) } : run;
+};
+const listRunsForTask = (taskId: string) => listRuns(runnerDeps, taskId);
 
 /** Persist an event, broadcast the snapshot, and return the result. */
 const reply = (type: string, fields: EventFields = {}, result: unknown): unknown => {
