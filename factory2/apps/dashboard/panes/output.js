@@ -1,6 +1,6 @@
 import { h, state, icon, badgeIcon, ensureRunOutput, call, fail, toast, continuePlan, retryLast, wrapUp, displayedRun, updateStatusLine, contextPercent, contextFraction } from '../shared/state.js';
 import { DEFAULT_CONTEXT_WINDOW, SPARKLINE_MAX_RUNS, URL_REVOKE_DELAY_MS, OUTPUT_ENTRIES_MAX } from '../shared/constants.js';
-import { makeSelect, makeButton, makeInput, makeTextarea, makeForm, copyToClipboard, downloadBlob } from '../shared/dom.js';
+import { makeButton, copyToClipboard, downloadBlob } from '../shared/dom.js';
 
 let outputEl = null;
 
@@ -282,7 +282,7 @@ function createOutputPane() {
 
       const run = displayedRun(projectId);
       if (run && running && run.started_at) {
-        const timeoutMs = 3_600_000;
+        const timeoutMs = state.snapshot.limits?.totalMs ?? 3_600_000;
         const elapsed = Date.now() - run.started_at;
         const remaining = Math.max(0, timeoutMs - elapsed);
         const mins = Math.floor(remaining / 60000);
