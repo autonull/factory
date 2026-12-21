@@ -10,6 +10,7 @@ import {
   requireProject,
   requireTask,
   newId,
+  insertTask,
 } from './store.js';
 import { type AdapterChild, runOpencode } from './adapter.js';
 import { extractPlanPath, fileDerivation, fileProgress, derivedPercent, reportedProgress, getPromptForTask } from './plan.js';
@@ -534,11 +535,19 @@ export function addTask(
   const now = Date.now();
   const prompt = fields.prompt ?? null;
   const planPath = fields.planPath ?? (fields.kind === 'plan' ? fields.path ?? null : extractPlanPath(prompt));
-  deps.db.prepare(`INSERT INTO tasks (id, project_id, kind, path, prompt, dispatch, status, plan_path, source_prompt, iteration, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, 'queued', ?, ?, 1, ?, ?)`).run(
-    id, projectId, fields.kind, fields.path ?? null, prompt, fields.dispatch,
-    planPath, fields.kind === 'prompt' ? prompt : null, now, now,
-  );
+  insertTask(deps.db, {
+    id,
+    project_id: projectId,
+    kind: fields.kind,
+    path: fields.path ?? null,
+    prompt,
+    dispatch: fields.dispatch,
+    plan_path: planPath,
+    source_prompt: fields.kind === 'prompt' ? prompt : null,
+    iteration: 1,
+    created_at: now,
+    updated_at: now,
+  });
   emitEvent(deps, 'task.queued', {
     projectId,
     taskId: id,

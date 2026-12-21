@@ -2,6 +2,7 @@
 
 import { GoldenLayout, LayoutConfig } from '../vendor/golden-layout.js';
 import { fmtTime } from './dom.js';
+import { EVENTS_DISPLAY_LIMIT } from './constants.js';
 import { createOutputPane } from '../panes/output.js';
 import { createEnqueuePane } from '../panes/enqueue.js';
 import { createQueuePane } from '../panes/queue.js';
@@ -1321,31 +1322,39 @@ export function tick() {
   applyFilters();
 }
 
+/** Render a single event list item (shared by applyFilters and the events pane). */
+export function renderEventEntry(entry) {
+  return h('li', { class: `event ${entry.level}` },
+    h('span', { class: 'muted small' }, fmtTime(entry.ts)),
+    statusBadge(entry.level),
+    h('span', { class: 'small' }, entry.type),
+    entry.project_id ? h('span', { class: 'small muted' }, currentProject(entry.project_id)?.name ?? entry.project_id) : null,
+    entry.payload
+      ? h('span', { class: 'small muted event-payload' }, JSON.stringify(entry.payload).slice(0, 140))
+      : null,
+  );
+}
+
+/** Apply the event text + level filter (shared by applyFilters and the events pane). */
+export function filterEventEntries(entries) {
+  const text = (state.eventFilter || '').toLowerCase();
+  const level = state.eventLevelFilter || '';
+  return entries.filter(e =>
+    (!text || JSON.stringify(e).toLowerCase().includes(text)) && (!level || e.level === level)
+  );
+}
+
 export function applyFilters() {
-  const projectName = (id) => currentProject(id)?.name ?? id;
   const fill = (id, entries) => {
     const list = document.getElementById(id);
     if (!list) return;
-    list.replaceChildren(...entries.slice(0, 300).map((entry) => h('li', { class: `event ${entry.level}` },
-      h('span', { class: 'muted small' }, fmtTime(entry.ts)),
-      statusBadge(entry.level),
-      h('span', { class: 'small' }, entry.type),
-      entry.project_id ? h('span', { class: 'small muted' }, projectName(entry.project_id)) : null,
-      entry.payload
-        ? h('span', { class: 'small muted event-payload' }, JSON.stringify(entry.payload).slice(0, 140))
-        : null,
-    )));
+    list.replaceChildren(...entries.slice(0, EVENTS_DISPLAY_LIMIT).map(renderEventEntry));
   };
   if (laneDock) {
-    const laneEntries = state.events.filter((entry) => matches(entry, laneDock.projectId));
-    const filtered = laneEntries.filter(e => {
-      const text = (state.eventFilter || '').toLowerCase();
-      const level = state.eventLevelFilter || '';
-      return (!text || JSON.stringify(e).toLowerCase().includes(text)) && (!level || e.level === level);
-    });
-    fill('lane-events', filtered);
+    const laneEntries = state.events.filter((entry) => matchesEvent(entry, laneDock.projectId));
+    fill('lane-events', filterEventEntries(laneEntries));
   }
-  fill('all-events', state.events.filter((entry) => matches(entry, state.filter.projectId)));
+  fill('all-events', filterEventEntries(state.events.filter((entry) => matchesEvent(entry, state.filter.projectId))));
   const live = document.getElementById('output-live');
   if (live) {
     const r = parseRoute();

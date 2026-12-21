@@ -1,7 +1,7 @@
 import type { FactoryConfig } from './config.js';
 import type { Database } from 'better-sqlite3';
 import type { EventFields, TaskRow } from './store.js';
-import { newId } from './store.js';
+import { newId, insertTask } from './store.js';
 import { buildContinuePrompt, summarizeDirty } from './prompt.js';
 import { extractPlanPath, fileDerivation, fileProgress, derivedPercent, reportedProgress, getPromptForTask } from './plan.js';
 import { branchOf, statusPorcelain } from './git.js';
@@ -68,10 +68,19 @@ export function createContinuationScheduler(deps: ContinuationDeps): Continuatio
   ): void {
     const id = newId();
     const now = Date.now();
-    deps.db.prepare(`INSERT INTO tasks (id, project_id, kind, path, prompt, dispatch, status, plan_path, source_prompt, iteration, created_at, updated_at)
-      VALUES (?, ?, 'prompt', NULL, ?, ?, 'queued', ?, ?, ?, ?, ?)`).run(
-      id, task.project_id, fields.prompt, fields.dispatch, fields.planPath, fields.sourcePrompt, fields.iteration, now, now,
-    );
+    insertTask(deps.db, {
+      id,
+      project_id: task.project_id,
+      kind: 'prompt',
+      path: null,
+      prompt: fields.prompt,
+      dispatch: fields.dispatch,
+      plan_path: fields.planPath,
+      source_prompt: fields.sourcePrompt,
+      iteration: fields.iteration,
+      created_at: now,
+      updated_at: now,
+    });
     logEvent('plan.continue', {
       projectId: task.project_id,
       taskId: id,

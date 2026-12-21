@@ -208,6 +208,28 @@ export function requireTask(db: Db, id: string): TaskRow {
   return task;
 }
 
+/** Insert a new queued task row. Centralizes the tasks INSERT so callers
+ * (addTask, continuation scheduling) cannot drift out of sync on columns. */
+export function insertTask(db: Db, fields: {
+  id: string;
+  project_id: string;
+  kind: TaskKind;
+  path: string | null;
+  prompt: string | null;
+  dispatch: Dispatch;
+  plan_path: string | null;
+  source_prompt: string | null;
+  iteration: number;
+  created_at: number;
+  updated_at: number;
+}): void {
+  db.prepare(`INSERT INTO tasks (id, project_id, kind, path, prompt, dispatch, status, plan_path, source_prompt, iteration, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?)`).run(
+    fields.id, fields.project_id, fields.kind, fields.path, fields.prompt, fields.dispatch,
+    fields.plan_path, fields.source_prompt, fields.iteration, fields.created_at, fields.updated_at,
+  );
+}
+
 type RawModelRow = Omit<ModelRow, 'enabled'> & { enabled: number };
 
 const toModel = (row: RawModelRow): ModelRow => ({ ...row, enabled: Boolean(row.enabled) });

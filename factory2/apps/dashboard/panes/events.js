@@ -1,5 +1,6 @@
-import { h, state, laneDock, icon, call, fail, toast, laneData, statusBadge, currentProject, matchesEvent } from '../shared/state.js';
-import { fmtTime } from '../shared/dom.js';
+import { h, state, laneDock, icon, call, fail, toast, laneData, matchesEvent, renderEventEntry, filterEventEntries } from '../shared/state.js';
+import { EVENTS_DISPLAY_LIMIT } from '../shared/constants.js';
+import { downloadBlob } from '../shared/dom.js';
 
 export function createEventsPane() {
   const filterInput = h('input', {
@@ -34,36 +35,15 @@ export function createEventsPane() {
     const list = document.getElementById('lane-events');
     if (!list) return;
     const laneEntries = state.events.filter((entry) => matchesEvent(entry, laneDock?.projectId ?? state.filter.projectId));
-    const filtered = filterEventEntries(laneEntries);
-    list.replaceChildren(...filtered.slice(0, 300).map((entry) => h('li', { class: `event ${entry.level}` },
-      h('span', { class: 'muted small' }, fmtTime(entry.ts)),
-      statusBadge(entry.level),
-      h('span', { class: 'small' }, entry.type),
-      entry.project_id ? h('span', { class: 'small muted' }, currentProject(entry.project_id)?.name ?? entry.project_id) : null,
-      entry.payload
-        ? h('span', { class: 'small muted event-payload' }, JSON.stringify(entry.payload).slice(0, 140))
-        : null,
-    )));
+    list.replaceChildren(...filterEventEntries(laneEntries).slice(0, EVENTS_DISPLAY_LIMIT).map(renderEventEntry));
   }
 
   function exportEvents() {
     const events = state.events.filter((entry) => matchesEvent(entry, laneDock?.projectId ?? state.filter.projectId));
     const filtered = filterEventEntries(events);
     const data = JSON.stringify(filtered, null, 2);
-    const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
-    const link = h('a', { href: url, download: `events-${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}.json` });
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1_000);
-  }
-
-  function filterEventEntries(entries) {
-    const text = (state.eventFilter || '').toLowerCase();
-    const level = state.eventLevelFilter || '';
-    return entries.filter(e =>
-      (!text || JSON.stringify(e).toLowerCase().includes(text)) && (!level || e.level === level)
-    );
+    const stamp = new Date().toISOString().slice(0, 19).replace(/:/g, '-');
+    downloadBlob(data, `events-${stamp}.json`, 'application/json');
   }
 
   return {

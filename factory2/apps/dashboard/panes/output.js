@@ -1,6 +1,6 @@
 import { h, state, icon, STATUS_ICONS, badgeIcon, statusBadge, fmtDuration, scheduleOutputRender, ensureRunOutput, call, fail, toast, continuePlan, retryLast, wrapUp, displayedRun, updateStatusLine } from '../shared/state.js';
 import { MAX_OUTPUT_CHARS, DEFAULT_CONTEXT_WINDOW, SPARKLINE_MAX_RUNS, URL_REVOKE_DELAY_MS, OUTPUT_ENTRIES_MAX } from '../shared/constants.js';
-import { makeSelect, makeButton, makeInput, makeTextarea, makeForm } from '../shared/dom.js';
+import { makeSelect, makeButton, makeInput, makeTextarea, makeForm, copyToClipboard, downloadBlob } from '../shared/dom.js';
 
 let outputEl = null;
 
@@ -31,36 +31,19 @@ function createOutputPane() {
     const runId = state.outputRunId;
     return runId ? state.outputs.get(runId) ?? '' : '';
   };
-  const copyBtn = makeButton({ label: 'Copy', title: 'Copy the full transcript', icon: '📋', class: 'output-action', onClick: async () => {
+  const copyBtn = makeButton({ label: 'Copy', title: 'Copy the full transcript', icon: '📋', class: 'output-action', onClick: () => {
     const text = currentText();
-    if (!text) return;
-    try {
-      await navigator.clipboard.writeText(text);
-      toast('Transcript copied');
-    } catch {
-      toast('Copy failed — clipboard blocked', 'error');
-    }
+    copyToClipboard(text, () => toast('Transcript copied'), () => toast('Copy failed — clipboard blocked', 'error'));
   }});
-  const copyRunIdBtn = makeButton({ label: 'Run ID', title: 'Copy run ID', icon: '🆔', class: 'output-action', onClick: async () => {
+  const copyRunIdBtn = makeButton({ label: 'Run ID', title: 'Copy run ID', icon: '🆔', class: 'output-action', onClick: () => {
     const runId = state.outputRunId;
-    if (!runId) return;
-    try {
-      await navigator.clipboard.writeText(runId);
-      toast('Run ID copied');
-    } catch {
-      toast('Copy failed — clipboard blocked', 'error');
-    }
+    copyToClipboard(runId, () => toast('Run ID copied'), () => toast('Copy failed — clipboard blocked', 'error'));
   }});
   const downloadBtn = makeButton({ label: 'Download', title: 'Download the transcript as a .log file', icon: '💾', class: 'output-action', onClick: () => {
     const runId = state.outputRunId;
     const text = currentText();
     if (!runId || !text) return;
-    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
-    const link = h('a', { href: url, download: `run-${runId.slice(0, 8)}.log` });
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), URL_REVOKE_DELAY_MS);
+    downloadBlob(text, `run-${runId.slice(0, 8)}.log`, 'text/plain', URL_REVOKE_DELAY_MS);
   }});
   const expandAllGlyph = h('span', { class: 'emoji', 'aria-hidden': 'true' }, '⊞');
   const expandAllBtn = makeButton({ label: '', title: 'Expand or collapse all tool output', icon: '⊞', class: 'output-action', onClick: () => {
