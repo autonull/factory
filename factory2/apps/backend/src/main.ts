@@ -7,7 +7,6 @@ import fastifyStatic from '@fastify/static';
 import fastifyWebsocket from '@fastify/websocket';
 import { closeSync, openSync, readFileSync, statSync, unlinkSync, writeSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { networkInterfaces } from 'node:os';
 import { HOST, MODEL, PORT, config } from './config.js';
 import { db, snapshot, limits } from './db.js';
@@ -17,13 +16,12 @@ import { healOnStartup, runRetention, shutdown } from './runner.js';
 import { pidAlive } from '../../../packages/core/src/process.js';
 import { on } from '../../../packages/core/src/events.js';
 import { runPreflight } from '../../../packages/core/src/preflight.js';
-import { resolveDbPath } from '../../../packages/core/src/store.js';
+import { resolveDbPath, root } from '../../../packages/core/src/store.js';
 import { createLogger } from '../../../packages/core/src/logger.js';
 
-const root = resolve(fileURLToPath(import.meta.url), '../../../..');
-const DASHBOARD_DIR = resolve(root, 'apps/dashboard');
-
 const log = createLogger('factory2');
+
+const DASHBOARD_DIR = resolve(root, 'apps/dashboard');
 
 const LOCK_FILE = `${resolveDbPath()}.lock`;
 
