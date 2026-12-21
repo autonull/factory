@@ -15,7 +15,6 @@ import { type AdapterChild, runOpencode } from './adapter.js';
 import { extractPlanPath, fileDerivation, fileProgress, derivedPercent, reportedProgress, getPromptForTask } from './plan.js';
 import { isContextOverflowError } from './models.js';
 import { buildContinuePrompt, summarizeDirty } from './prompt.js';
-// @ts-nocheck
 import { pruneHistory } from './retention.js';
 import { capOutput } from './bytes.js';
 import { branchOf, statusPorcelain } from './git.js';
@@ -320,7 +319,6 @@ export function createRunner(deps: RunnerDependencies) {
         continuationScheduler.scheduleRetry(task.id, task.repo_path);
       }
       if (!failed && result && deps.config.autoContinue) {
-        const logEventForContinuation = logEvent;
         const continuation = await maybeContinue(
           deps,
           task,
@@ -330,7 +328,7 @@ export function createRunner(deps: RunnerDependencies) {
           usedModel ?? deps.config.model,
           outputBuffer.get,
           contextWindowResolver.contextWindowFor,
-          logEventForContinuation,
+          logEvent,
         );
         if (continuation) {
           continuationScheduler.scheduleContinuation(task, continuation);
@@ -552,8 +550,7 @@ export function addTask(
 export function retryTask(deps: RunnerDependencies, taskId: string): boolean {
   const task = requireTask(deps.db, taskId);
   if (!isRetryable(task.status)) throw new Error('only a failed or stopped task can be retried');
-  setTaskStatus(deps.db, task.id, 'queued', { from: 'failed', error: null });
-  setTaskStatus(deps.db, task.id, 'queued', { from: 'stopped', error: null });
+  setTaskStatus(deps.db, task.id, 'queued', { from: ['failed', 'stopped'], error: null });
   emitEvent(deps, 'task.retried', { projectId: task.project_id, taskId: task.id });
   return true;
 }

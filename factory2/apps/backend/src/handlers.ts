@@ -26,6 +26,12 @@ const broadcast = () => events.emitSnapshot();
 function record(type: string, fields: EventFields = {}) {
   return events.record(type, fields);
 }
+/** Persist an event, broadcast the snapshot, and return the result. */
+const reply = (type: string, fields: EventFields = {}, result: unknown): unknown => {
+  record(type, fields);
+  broadcast();
+  return result;
+};
 
 const text = (value: unknown) => String(value ?? '');
 
@@ -54,42 +60,33 @@ export async function handle(method: string, params: Record<string, unknown>): P
 
     case 'model.add': {
       const model = addModelRow(db, text(params.identifier));
-      record('model.added', { payload: { identifier: model.identifier } });
-      broadcast();
-      return model;
+      return reply('model.added', { payload: { identifier: model.identifier } }, model);
     }
 
     case 'model.remove': {
       const model = removeModelRow(db, text(params.id));
-      record('model.removed', { payload: { identifier: model.identifier } });
-      broadcast();
-      return true;
+      return reply('model.removed', { payload: { identifier: model.identifier } }, true);
     }
 
     case 'model.setEnabled': {
       if (typeof params.enabled !== 'boolean') throw new Error('enabled must be true or false');
       const model = setModelEnabled(db, text(params.id), params.enabled);
-      record(model.enabled ? 'model.enabled' : 'model.disabled', {
+      return reply(model.enabled ? 'model.enabled' : 'model.disabled', {
         payload: { identifier: model.identifier },
-      });
-      broadcast();
-      return model;
+      }, model);
     }
 
     case 'model.reorder': {
       const ids = Array.isArray(params.ids) ? params.ids.map(text) : [];
       if (!ids.length) throw new Error('ids required');
       reorderModels(db, ids);
-      record('model.reordered', { payload: { ids } });
-      broadcast();
-      return true;
+      return reply('model.reordered', { payload: { ids } }, true);
     }
 
     case 'model.retry': {
       const model = requireModel(db, text(params.id));
       if (clearModelCooldown(db, model.identifier)) {
-        record('model.ready', { payload: { identifier: model.identifier } });
-        broadcast();
+        return reply('model.ready', { payload: { identifier: model.identifier } }, true);
       }
       return true;
     }
@@ -116,35 +113,27 @@ export async function handle(method: string, params: Record<string, unknown>): P
       const name = optString(params.name) ?? repoPath.split('/').filter(Boolean).pop() ?? repoPath;
       db.prepare('INSERT INTO projects (id, name, repo_path, created_at) VALUES (?, ?, ?, ?)')
         .run(id, name, repoPath, Date.now());
-      record('project.added', { projectId: id, payload: { name, repoPath } });
-      broadcast();
-      return requireProject(db, id);
+      return reply('project.added', { projectId: id, payload: { name, repoPath } }, requireProject(db, id));
     }
 
     case 'project.remove': {
       const project = requireProject(db, text(params.id));
       await stopActiveForProject(project.id);
       db.prepare('DELETE FROM projects WHERE id = ?').run(project.id);
-      record('project.removed', { projectId: project.id, payload: { name: project.name } });
-      broadcast();
-      return true;
+      return reply('project.removed', { projectId: project.id, payload: { name: project.name } }, true);
     }
 
     case 'project.setModel': {
       const project = requireProject(db, text(params.id));
       const model = optString(params.model) ?? null;
       db.prepare('UPDATE projects SET model = ? WHERE id = ?').run(model, project.id);
-      record('project.model', { projectId: project.id, payload: { model } });
-      broadcast();
-      return requireProject(db, project.id);
+      return reply('project.model', { projectId: project.id, payload: { model } }, requireProject(db, project.id));
     }
 
     case 'project.clearSession': {
       const project = requireProject(db, text(params.id));
       db.prepare('UPDATE projects SET session_id = NULL WHERE id = ?').run(project.id);
-      record('project.sessionCleared', { projectId: project.id });
-      broadcast();
-      return requireProject(db, project.id);
+      return reply('project.sessionCleared', { projectId: project.id }, requireProject(db, project.id));
     }
 
     case 'project.info': {
@@ -198,9 +187,7 @@ export async function handle(method: string, params: Record<string, unknown>): P
       if (!ids.length) throw new Error('ids required');
       reorderTasks(db, projectId, ids);
       refreshQueue();
-      record('task.reordered', { projectId, payload: { ids } });
-      broadcast();
-      return true;
+      return reply('task.reordered', { projectId, payload: { ids } }, true);
     }
 
     case 'task.remove':
