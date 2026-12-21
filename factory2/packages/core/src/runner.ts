@@ -406,7 +406,6 @@ export function createRunner(deps: RunnerDependencies) {
           .get(task.id) as { id: string } | undefined;
       if (runRow) {
         appendOutput(runRow.id, `\n[run.failed] ${message}\n`);
-        outputBuffer.cancelFlush(runRow.id);
         outputBuffer.flush(runRow.id, deps.db, deps.config);
         finalizeRun(deps.db, runRow.id, {
           status: 'failed',
@@ -479,7 +478,6 @@ export function createRunner(deps: RunnerDependencies) {
     const durationMs = endedAt - (row?.started_at ?? endedAt);
     const contextTokens = row?.context_tokens ?? null;
     appendOutput(runId, '\n[run.stopped]\n');
-    outputBuffer.cancelFlush(runId);
     outputBuffer.flush(runId, deps.db, deps.config);
     const contextWindow = row?.model ? (await contextWindowResolver.contextWindowFor(row.model)).window : null;
     finalizeRun(deps.db, runId, {
