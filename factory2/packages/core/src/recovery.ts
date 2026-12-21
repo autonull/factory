@@ -6,6 +6,9 @@ import { pidAlive, processGroupAlive, processLooksLikeAgent, killProcessGroupByP
 import { basename } from 'node:path';
 import { setTaskStatus } from './task-state.js';
 
+/** Shared buffer for synchronous sleeps in killOrphan; avoids reallocating per call. */
+const sleepBuffer = new Int32Array(new SharedArrayBuffer(4));
+
 export type RecoveryOutcome = 'dead' | 'killed' | 'not-agent' | 'survived' | 'no-pid';
 
 export interface RecoveryDeps {
@@ -36,20 +39,22 @@ export function healOnStartup(
   const markers = new Set(['opencode', basename(deps.config.opencodeBin)]);
   const alive = (pid: number) => pidAlive(pid) || processGroupAlive(pid);
   const sleepSync = (ms: number) => {
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+    Atomics.wait(sleepBuffer, 0, 0, ms);
+  };
+  const waitForDead = (pid: number, timeoutMs: number): boolean => {
+    const deadline = Date.now() + timeoutMs;
+    while (alive(pid) && Date.now() < deadline) sleepSync(100);
+    return !alive(pid);
   };
   const killOrphan = (pid: number): RecoveryOutcome => {
     if (!alive(pid)) return 'dead';
     if (!processLooksLikeAgent(pid, markers)) return 'not-agent';
     killProcessGroupByPid(pid, 'SIGTERM');
-    const deadline = Date.now() + 5_000;
-    while (alive(pid) && Date.now() < deadline) sleepSync(100);
-    if (alive(pid)) {
+    if (!waitForDead(pid, 5_000)) {
       killProcessGroupByPid(pid, 'SIGKILL');
-      const killDeadline = Date.now() + 3_000;
-      while (alive(pid) && Date.now() < killDeadline) sleepSync(100);
+      return waitForDead(pid, 3_000) ? 'killed' : 'survived';
     }
-    return alive(pid) ? 'survived' : 'killed';
+    return 'killed';
   };
   const heldTasks = new Map<string, string>();
   const stale = deps.db.prepare("SELECT id, pid, project_id, task_id FROM runs WHERE status = 'running'").all() as unknown as
