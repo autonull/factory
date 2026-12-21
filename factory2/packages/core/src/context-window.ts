@@ -4,7 +4,7 @@ import { createLogger } from './logger.js';
 
 const log = createLogger('context-window');
 
-type WindowSource = ContextWindowSource | 'fallback';
+export type WindowSource = ContextWindowSource | 'fallback';
 export interface WindowInfo { window: number; source: WindowSource }
 
 export interface ContextWindowDeps {

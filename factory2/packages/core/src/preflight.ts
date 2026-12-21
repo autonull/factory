@@ -91,8 +91,6 @@ export async function runPreflight(
     const fallback = await pickAvailableModel(deps.config, defaultModel);
     if (fallback) {
       add('model.default', false, `default model "${defaultModel}" not found; fallback to "${fallback}"`, false);
-      // Update config default model
-      deps.config.model = fallback;
     } else {
       const available = modelValidation.availableModels.join(', ') || 'none';
       add('model.default', false, `default model "${defaultModel}" not found; available: ${available}`, false);

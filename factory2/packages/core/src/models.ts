@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { execa } from 'execa';
 import type { FactoryConfig } from './config.js';
 
-interface ModelInfo {
+export interface ModelInfo {
   providerID?: string;
   modelID?: string;
   id?: string;
@@ -86,11 +86,11 @@ export function lookupContextWindowFromCache(model: string, cachePath?: string):
   }
 }
 
-export async function lookupContextWindowFromApi(config: FactoryConfig, model: string): Promise<number | null> {
-  const slash = model.indexOf('/');
-  if (slash <= 0) return null;
-  const providerID = model.slice(0, slash);
-  const modelID = model.slice(slash + 1);
+/** Probe the opencode API for models of a provider; retries once on failure. */
+export async function fetchOpencodeModels(
+  config: FactoryConfig,
+  providerID: string,
+): Promise<ModelInfo[] | null> {
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       const { stdout } = await execa(
@@ -99,16 +99,26 @@ export async function lookupContextWindowFromApi(config: FactoryConfig, model: s
         { timeout: 15_000 },
       );
       const parsed = JSON.parse(stdout) as { data?: ModelInfo[] };
-      const entry = (parsed.data ?? []).find((m) =>
-        (m.providerID === undefined || m.providerID === providerID)
-        && (m.modelID === modelID || m.id === modelID));
-      const context = entry?.limit?.context;
-      return typeof context === 'number' && context > 0 ? context : null;
+      return parsed.data ?? [];
     } catch {
       if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 500));
     }
   }
   return null;
+}
+
+export async function lookupContextWindowFromApi(config: FactoryConfig, model: string): Promise<number | null> {
+  const slash = model.indexOf('/');
+  if (slash <= 0) return null;
+  const providerID = model.slice(0, slash);
+  const modelID = model.slice(slash + 1);
+  const models = await fetchOpencodeModels(config, providerID);
+  if (!models) return null;
+  const entry = models.find((m) =>
+    (m.providerID === undefined || m.providerID === providerID)
+    && (m.modelID === modelID || m.id === modelID));
+  const context = entry?.limit?.context;
+  return typeof context === 'number' && context > 0 ? context : null;
 }
 
 /** API probe first, then the models.dev cache; `source` names the winner. */

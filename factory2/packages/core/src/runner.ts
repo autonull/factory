@@ -5,12 +5,14 @@ import {
   type EventFields,
   type TaskRow,
   type RunRow,
+  type TaskStatus,
+  type Dispatch,
   requireProject,
   requireTask,
   newId,
 } from './store.js';
 import { type AdapterChild, runOpencode } from './adapter.js';
-import { extractPlanPath, fileDerivation, fileProgress, derivedPercent, reportedProgress, PROGRESS_REPORT_RULE } from './plan.js';
+import { extractPlanPath, fileDerivation, fileProgress, derivedPercent, reportedProgress, PROGRESS_REPORT_RULE, getPromptForTask } from './plan.js';
 import { isContextOverflowError } from './models.js';
 import { buildContinuePrompt, summarizeDirty } from './prompt.js';
 // @ts-nocheck
@@ -120,17 +122,6 @@ export function createRunner(deps: RunnerDependencies) {
     log.info('[pipeline] next task=%s ready', nextTask.id);
   }
 
-  function getPromptForTask(task: TaskRow): string {
-    if (task.kind === 'prompt') return task.prompt ?? '';
-    return [
-      `Complete the plan file ${task.path} in this repository.`,
-      'Read it first, then implement the next incomplete item as the smallest complete, verified slice.',
-      "Follow the repository's AGENTS.md. Commit logical changes when the slice is complete.",
-      'Update the plan file as you go; mark it complete when nothing remains.',
-      PROGRESS_REPORT_RULE,
-    ].join(' ');
-  }
-
   async function runTaskOnce(task: TaskRow & { repo_path: string }, onRunId: (runId: string) => void) {
     log.info('[runTask] starting task=%s project=%s', task.id, task.project_id);
     const fresh = deps.db.prepare('SELECT status FROM tasks WHERE id = ?').get(task.id) as { status: string } | undefined;
@@ -158,7 +149,7 @@ export function createRunner(deps: RunnerDependencies) {
     });
     events.emitSnapshot();
 
-    const prompt = getPromptForTask(task);
+    const prompt = task.kind === 'prompt' ? (task.prompt ?? '') : getPromptForTask(task.path);
     const attempted = new Set<string>();
     const announcedWaits = new Set<string>();
     let sessionId = project.session_id;
@@ -284,11 +275,18 @@ export function createRunner(deps: RunnerDependencies) {
       const timeoutFailures = (deps.db.prepare("SELECT COUNT(*) AS n FROM runs WHERE task_id = ? AND error LIKE 'timeout after %'")
         .get(task.id) as { n: number }).n;
       const timeoutRetry = failed && autoResumeAfterTimeout(result, task, timeoutFailures);
-      const taskUpdated = overflowRetry
-        ? { changes: setTaskStatus(deps.db, task.id, 'queued', { from: 'running', error: null, dispatch: 'fresh', updatedAt: endedAt }) }
-        : timeoutRetry
-          ? { changes: setTaskStatus(deps.db, task.id, 'queued', { from: 'running', error: null, dispatch: 'continue', updatedAt: endedAt }) }
-          : { changes: setTaskStatus(deps.db, task.id, failed ? 'failed' : 'done', { from: 'running', error, updatedAt: endedAt }) };
+      let taskStatus: TaskStatus;
+      let taskDispatch: Dispatch | null = null;
+      if (overflowRetry) {
+        taskStatus = 'queued';
+        taskDispatch = 'fresh';
+      } else if (timeoutRetry) {
+        taskStatus = 'queued';
+        taskDispatch = 'continue';
+      } else {
+        taskStatus = failed ? 'failed' : 'done';
+      }
+      const taskUpdated = { changes: setTaskStatus(deps.db, task.id, taskStatus, { from: 'running', error, dispatch: taskDispatch, updatedAt: endedAt }) };
       const outputCount = outputBuffer.getStats(runId) ?? { messages: 0, bytes: 0 };
       logEvent(failed ? 'run.failed' : 'run.done', {
         projectId: task.project_id,

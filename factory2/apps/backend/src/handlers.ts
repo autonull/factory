@@ -12,6 +12,8 @@ import {
 } from '../../../packages/core/src/git.js';
 import { addTask, retryTask, setDispatch, removeTask, getPromptPreview } from '../../../packages/core/src/runner.js';
 import { execa } from 'execa';
+import { readFile, writeFile } from '../../../packages/core/src/bytes.js';
+import { resolve } from 'node:path';
 
 const events = createEventLogger({
   db,
@@ -253,8 +255,6 @@ export async function handle(method: string, params: Record<string, unknown>): P
       const projectId = text(params.id);
       const relPath = text(params.path);
       const project = requireProject(db, projectId);
-      const { readFile } = await import('../../../packages/core/src/bytes.js');
-      const { resolve } = await import('node:path');
       const fullPath = resolve(project.repo_path, relPath);
       // Security: ensure path is within repo
       if (!fullPath.startsWith(project.repo_path)) throw new Error('path escapes repo');
@@ -268,8 +268,6 @@ export async function handle(method: string, params: Record<string, unknown>): P
       const relPath = text(params.path);
       const content = String(params.content ?? '');
       const project = requireProject(db, projectId);
-      const { writeFile } = await import('../../../packages/core/src/bytes.js');
-      const { resolve } = await import('node:path');
       const fullPath = resolve(project.repo_path, relPath);
       if (!fullPath.startsWith(project.repo_path)) throw new Error('path escapes repo');
       writeFile(fullPath, content);

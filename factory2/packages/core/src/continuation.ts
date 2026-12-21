@@ -2,21 +2,16 @@ import type { FactoryConfig } from './config.js';
 import type { Database } from 'better-sqlite3';
 import type { EventFields, TaskRow } from './store.js';
 import { newId } from './store.js';
-import { type ContextWindowSource } from './models.js';
 import { buildContinuePrompt, summarizeDirty } from './prompt.js';
-import { extractPlanPath, fileDerivation, fileProgress, derivedPercent, reportedProgress } from './plan.js';
+import { extractPlanPath, fileDerivation, fileProgress, derivedPercent, reportedProgress, getPromptForTask } from './plan.js';
 import { branchOf, statusPorcelain } from './git.js';
 import { createEventLogger } from './task-events.js';
-
-const PROGRESS_REPORT_RULE = 'End your reply with one line: `Plan progress: <N>%` (estimated percentage of the plan completed so far).';
+import type { WindowInfo, WindowSource } from './context-window.js';
 
 export interface ContinuationDeps {
   db: Database;
   config: FactoryConfig;
 }
-
-type WindowSource = ContextWindowSource | 'fallback';
-interface WindowInfo { window: number; source: WindowSource }
 
 export interface ContinuationScheduler {
   scheduleContinuation(
@@ -122,17 +117,6 @@ export function createContinuationScheduler(deps: ContinuationDeps): Continuatio
   return { scheduleContinuation, scheduleRetry, clear, setEnqueue };
 }
 
-function getPromptForTask(task: TaskRow): string {
-  if (task.kind === 'prompt') return task.prompt ?? '';
-  return [
-    `Complete the plan file ${task.path} in this repository.`,
-    'Read it first, then implement the next incomplete item as the smallest complete, verified slice.',
-    "Follow the repository's AGENTS.md. Commit logical changes when the slice is complete.",
-    'Update the plan file as you go; mark it complete when nothing remains.',
-    PROGRESS_REPORT_RULE,
-  ].join(' ');
-}
-
 export async function maybeContinue(
   deps: ContinuationDeps,
   task: TaskRow & { repo_path: string },
@@ -212,7 +196,7 @@ export async function maybeContinue(
     ? Math.round((contextTokens / windowTokens) * 1000) / 10
     : null;
   const fresh = contextPercent !== null && contextPercent > deps.config.contextThresholdPercent;
-  const sourcePrompt = task.source_prompt ?? getPromptForTask(task);
+  const sourcePrompt = task.source_prompt ?? getPromptForTask(task.path);
   const continuedPrompt = deps.config.continueMode === 'delta'
     ? buildContinuePrompt({
       planPath,

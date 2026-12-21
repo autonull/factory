@@ -179,3 +179,14 @@ export function derivedPercent(derivation: WorkDerivation | null | undefined): n
   if (derivation.total === 0 && !derivation.complete) return null;
   return derivation.percent ?? null;
 }
+
+/** Build the default prompt for a plan task (shared by runner and continuation). */
+export function getPromptForTask(path: string | null): string {
+  return [
+    `Complete the plan file ${path} in this repository.`,
+    'Read it first, then implement the next incomplete item as the smallest complete, verified slice.',
+    "Follow the repository's AGENTS.md. Commit logical changes when the slice is complete.",
+    'Update the plan file as you go; mark it complete when nothing remains.',
+    PROGRESS_REPORT_RULE,
+  ].join(' ');
+}

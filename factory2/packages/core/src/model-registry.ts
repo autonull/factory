@@ -1,7 +1,7 @@
 import type { Database } from 'better-sqlite3';
-import { execa } from 'execa';
 import type { FactoryConfig } from './config.js';
 import type { ModelRow } from './store.js';
+import { fetchOpencodeModels } from './models.js';
 
 export interface ModelChoice {
   model: string | null;
@@ -13,13 +13,6 @@ export interface ModelChoice {
 export interface ModelRegistryDeps {
   db: Database;
   config: FactoryConfig;
-}
-
-interface ModelInfo {
-  providerID?: string;
-  modelID?: string;
-  id?: string;
-  limit?: { context?: number };
 }
 
 export function listModelsFromDb(db: Database): ModelRow[] {
@@ -136,25 +129,14 @@ export async function validateModelWithApi(
   const slash = model.indexOf('/');
   if (slash <= 0) return { valid: false, availableModels: [] };
   const providerID = model.slice(0, slash);
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    try {
-      const { stdout } = await execa(
-        config.opencodeBin,
-        ['api', 'GET', `/api/model?providerID=${encodeURIComponent(providerID)}`],
-        { timeout: 15_000 },
-      );
-      const parsed = JSON.parse(stdout) as { data?: ModelInfo[] };
-      const availableModels = (parsed.data ?? []).map((m) => {
-        const id = m.id ?? m.modelID ?? '';
-        const pid = m.providerID ?? providerID;
-        return id ? `${pid}/${id}` : '';
-      }).filter(Boolean);
-      return { valid: availableModels.includes(model), availableModels };
-    } catch {
-      if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 500));
-    }
-  }
-  return { valid: false, availableModels: [] };
+  const models = await fetchOpencodeModels(config, providerID);
+  if (!models) return { valid: false, availableModels: [] };
+  const availableModels = models.map((m) => {
+    const id = m.id ?? m.modelID ?? '';
+    const pid = m.providerID ?? providerID;
+    return id ? `${pid}/${id}` : '';
+  }).filter(Boolean);
+  return { valid: availableModels.includes(model), availableModels };
 }
 
 /** Auto-pick the first available model from the provider if default is missing. */
