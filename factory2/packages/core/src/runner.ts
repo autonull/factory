@@ -535,9 +535,110 @@ export function createRunner(deps: RunnerDependencies) {
     return outputBuffer.get(runId);
   }
 
+  function addTask(projectId: string, fields: {
+    kind: 'plan' | 'prompt';
+    path?: string | null;
+    prompt?: string | null;
+    planPath?: string | null;
+    dispatch: 'continue' | 'fresh' | 'fork';
+  }): TaskRow {
+    requireProject(deps.db, projectId);
+    const id = newId();
+    const now = Date.now();
+    const prompt = fields.prompt ?? null;
+    const planPath = fields.planPath ?? (fields.kind === 'plan' ? fields.path ?? null : extractPlanPath(prompt));
+    insertTask(deps.db, {
+      id,
+      project_id: projectId,
+      kind: fields.kind,
+      path: fields.path ?? null,
+      prompt,
+      dispatch: fields.dispatch,
+      plan_path: planPath,
+      source_prompt: fields.kind === 'prompt' ? prompt : null,
+      iteration: 1,
+      created_at: now,
+      updated_at: now,
+    });
+    deps.events.record('task.queued', {
+      projectId,
+      taskId: id,
+      payload: { kind: fields.kind, path: fields.path ?? null, prompt, planPath, dispatch: fields.dispatch },
+    });
+    deps.events.emitSnapshot();
+    return requireTask(deps.db, id);
+  }
+
+  function retryTask(taskId: string): boolean {
+    const task = requireTask(deps.db, taskId);
+    if (!isRetryable(task.status)) throw new Error('only a failed or stopped task can be retried');
+    setTaskStatus(deps.db, task.id, 'queued', { from: ['failed', 'stopped'], error: null });
+    deps.events.record('task.retried', { projectId: task.project_id, taskId: task.id });
+    deps.events.emitSnapshot();
+    return true;
+  }
+
+  function setDispatch(taskId: string, dispatch: 'continue' | 'fresh' | 'fork'): void {
+    const task = requireTask(deps.db, taskId);
+    if (task.dispatch !== dispatch) {
+      deps.events.record('task.dispatch', {
+        projectId: task.project_id,
+        taskId: task.id,
+        payload: { from: task.dispatch, to: dispatch },
+      });
+    }
+    deps.db.prepare('UPDATE tasks SET dispatch = ?, updated_at = ? WHERE id = ?')
+      .run(dispatch, Date.now(), task.id);
+    deps.events.emitSnapshot();
+  }
+
+  function removeTask(taskId: string): boolean {
+    const task = requireTask(deps.db, taskId);
+    if (!isRemovable(task.status)) throw new Error('cannot remove a running task');
+    deps.db.prepare('DELETE FROM tasks WHERE id = ?').run(task.id);
+    deps.events.record('task.removed', {
+      projectId: task.project_id,
+      taskId: task.id,
+      payload: { kind: task.kind, path: task.path, prompt: task.prompt },
+    });
+    deps.events.emitSnapshot();
+    return true;
+  }
+
+  function getPromptPreview(taskId: string): string {
+    const task = requireTask(deps.db, taskId);
+    if (task.kind === 'prompt') return task.prompt ?? '';
+    return getPromptForTask(task.path);
+  }
+
+  function listRunsForTask(taskId: string): RunRow[] {
+    return deps.db.prepare(`SELECT id, task_id, project_id, status, session_id, pid, error, model,
+        context_tokens, context_window, started_at, ended_at
+      FROM runs WHERE task_id = ? ORDER BY started_at DESC LIMIT ?`)
+      .all(taskId, deps.config.runListLimit) as unknown as RunRow[];
+  }
+
+  function getRunOutput(db: Database, runId: string, maxOutput: number): string {
+    const row = db.prepare('SELECT output FROM runs WHERE id = ?').get(runId) as { output?: string } | undefined;
+    return capOutput(row?.output ?? '', maxOutput);
+  }
+
+  function getRunWithOutput(runId: string): RunRow & { output: string } | null {
+    const run = deps.db.prepare('SELECT * FROM runs WHERE id = ?').get(runId) as unknown as RunRow | undefined;
+    if (!run) return null;
+    return { ...run, output: getRunOutput(deps.db, runId, deps.config.maxOutput) };
+  }
+
   return {
     enqueue,
     refreshQueue,
+    addTask,
+    retryTask,
+    setDispatch,
+    removeTask,
+    getPromptPreview,
+    listRunsForTask,
+    getRunWithOutput,
     healOnStartup: () => healOnStartup(deps, enqueue),
     runRetention,
     shutdown,
@@ -550,104 +651,6 @@ export function createRunner(deps: RunnerDependencies) {
     cancelQueued,
     getOutput,
   };
-}
-
-export function addTask(
-  deps: RunnerDependencies,
-  projectId: string,
-  fields: {
-    kind: 'plan' | 'prompt';
-    path?: string | null;
-    prompt?: string | null;
-    planPath?: string | null;
-    dispatch: 'continue' | 'fresh' | 'fork';
-  },
-): TaskRow {
-  requireProject(deps.db, projectId);
-  const id = newId();
-  const now = Date.now();
-  const prompt = fields.prompt ?? null;
-  const planPath = fields.planPath ?? (fields.kind === 'plan' ? fields.path ?? null : extractPlanPath(prompt));
-  insertTask(deps.db, {
-    id,
-    project_id: projectId,
-    kind: fields.kind,
-    path: fields.path ?? null,
-    prompt,
-    dispatch: fields.dispatch,
-    plan_path: planPath,
-    source_prompt: fields.kind === 'prompt' ? prompt : null,
-    iteration: 1,
-    created_at: now,
-    updated_at: now,
-  });
-  deps.events.record('task.queued', {
-    projectId,
-    taskId: id,
-    payload: { kind: fields.kind, path: fields.path ?? null, prompt, planPath, dispatch: fields.dispatch },
-  });
-  deps.events.emitSnapshot();
-  return requireTask(deps.db, id);
-}
-
-export function retryTask(deps: RunnerDependencies, taskId: string): boolean {
-  const task = requireTask(deps.db, taskId);
-  if (!isRetryable(task.status)) throw new Error('only a failed or stopped task can be retried');
-  setTaskStatus(deps.db, task.id, 'queued', { from: ['failed', 'stopped'], error: null });
-  deps.events.record('task.retried', { projectId: task.project_id, taskId: task.id });
-  deps.events.emitSnapshot();
-  return true;
-}
-
-export function setDispatch(deps: RunnerDependencies, taskId: string, dispatch: 'continue' | 'fresh' | 'fork'): void {
-  const task = requireTask(deps.db, taskId);
-  if (task.dispatch !== dispatch) {
-    deps.events.record('task.dispatch', {
-      projectId: task.project_id,
-      taskId: task.id,
-      payload: { from: task.dispatch, to: dispatch },
-    });
-  }
-  deps.db.prepare('UPDATE tasks SET dispatch = ?, updated_at = ? WHERE id = ?')
-    .run(dispatch, Date.now(), task.id);
-  deps.events.emitSnapshot();
-}
-
-export function removeTask(deps: RunnerDependencies, taskId: string): boolean {
-  const task = requireTask(deps.db, taskId);
-  if (!isRemovable(task.status)) throw new Error('cannot remove a running task');
-  deps.db.prepare('DELETE FROM tasks WHERE id = ?').run(task.id);
-  deps.events.record('task.removed', {
-    projectId: task.project_id,
-    taskId: task.id,
-    payload: { kind: task.kind, path: task.path, prompt: task.prompt },
-  });
-  deps.events.emitSnapshot();
-  return true;
-}
-
-export function getPromptPreview(deps: RunnerDependencies, taskId: string): string {
-  const task = requireTask(deps.db, taskId);
-  if (task.kind === 'prompt') return task.prompt ?? '';
-  return getPromptForTask(task.path);
-}
-
-export function listRunsForTask(deps: RunnerDependencies, taskId: string): RunRow[] {
-  return deps.db.prepare(`SELECT id, task_id, project_id, status, session_id, pid, error, model,
-      context_tokens, context_window, started_at, ended_at
-    FROM runs WHERE task_id = ? ORDER BY started_at DESC LIMIT ?`)
-    .all(taskId, deps.config.runListLimit) as unknown as RunRow[];
-}
-
-function getRunOutput(db: Database, runId: string, maxOutput: number): string {
-  const row = db.prepare('SELECT output FROM runs WHERE id = ?').get(runId) as { output?: string } | undefined;
-  return capOutput(row?.output ?? '', maxOutput);
-}
-
-export function getRunWithOutput(deps: RunnerDependencies, runId: string): RunRow & { output: string } | null {
-  const run = deps.db.prepare('SELECT * FROM runs WHERE id = ?').get(runId) as unknown as RunRow | undefined;
-  if (!run) return null;
-  return { ...run, output: getRunOutput(deps.db, runId, deps.config.maxOutput) };
 }
 
 export { autoResumeAfterTimeout, shouldReenqueue };

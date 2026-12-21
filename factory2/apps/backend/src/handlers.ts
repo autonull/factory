@@ -5,13 +5,12 @@ import {
   type Dispatch, type EventFields, type TaskRow,
 } from './db.js';
 import { createEventLogger } from '../../../packages/core/src/task-events.js';
-import { createRunner, type RunnerDependencies, getRunWithOutput as readRun, listRunsForTask as listRuns } from '../../../packages/core/src/runner.js';
+import { createRunner } from '../../../packages/core/src/runner.js';
 import { PROMPT_PRESETS } from '../../../packages/core/src/presets.js';
 import { fetchOpencodeModels } from '../../../packages/core/src/models.js';
 import {
   todoFilesOf, branchOf, headSha, statusPorcelain, validateRepoPath,
 } from '../../../packages/core/src/git.js';
-import { addTask, retryTask, setDispatch, removeTask, getPromptPreview } from '../../../packages/core/src/runner.js';
 import { readFile, writeFile } from '../../../packages/core/src/bytes.js';
 import { resolve } from 'node:path';
 
@@ -23,20 +22,14 @@ const events = createEventLogger({
 
 const broadcast = () => events.emitSnapshot();
 
-const runnerDeps: RunnerDependencies = { db, config, events };
-const runner = createRunner(runnerDeps);
+const runner = createRunner({ db, config, events });
 
 const {
-  enqueue, refreshQueue, stopActiveForProject, stopTask, pauseQueue, resumeQueue,
+  enqueue, refreshQueue, addTask, retryTask, setDispatch, removeTask, getPromptPreview,
+  listRunsForTask, getRunWithOutput, stopActiveForProject, stopTask, pauseQueue, resumeQueue,
   queueState, cancelQueued,
 } = runner;
 export const { healOnStartup, runRetention, shutdown } = runner;
-
-const getRunWithOutput = (runId: string) => {
-  const run = readRun(runnerDeps, runId);
-  return run?.status === 'running' ? { ...run, output: runner.getOutput(runId) } : run;
-};
-const listRunsForTask = (taskId: string) => listRuns(runnerDeps, taskId);
 
 /** Persist an event, broadcast the snapshot, and return the result. */
 const reply = (type: string, fields: EventFields = {}, result: unknown): unknown => {
@@ -163,7 +156,7 @@ export async function handle(method: string, params: Record<string, unknown>): P
       const path = text(params.path).trim();
       if (!path) throw new Error('path required');
       const projectId = text(params.projectId);
-      const task = addTask(runnerDeps, projectId, { kind: 'plan', path, dispatch: dispatchParam(params.dispatch) });
+      const task = addTask(projectId, { kind: 'plan', path, dispatch: dispatchParam(params.dispatch) });
       enqueueTask(task);
       return task;
     }
@@ -172,7 +165,7 @@ export async function handle(method: string, params: Record<string, unknown>): P
       const prompt = text(params.prompt).trim();
       if (!prompt) throw new Error('prompt required');
       const projectId = text(params.projectId);
-      const task = addTask(runnerDeps, projectId, {
+      const task = addTask(projectId, {
         kind: 'prompt',
         prompt,
         planPath: optString(params.planPath) ?? null,
@@ -184,13 +177,13 @@ export async function handle(method: string, params: Record<string, unknown>): P
 
     case 'task.retry': {
       const taskId = text(params.id);
-      retryTask(runnerDeps, taskId);
+      retryTask(taskId);
       enqueueTask(requireTask(db, taskId));
       return true;
     }
 
     case 'task.setDispatch':
-      setDispatch(runnerDeps, text(params.id), dispatchParam(params.dispatch));
+      setDispatch(text(params.id), dispatchParam(params.dispatch));
       return true;
 
     case 'task.reorder': {
@@ -203,7 +196,7 @@ export async function handle(method: string, params: Record<string, unknown>): P
     }
 
     case 'task.remove':
-      return removeTask(runnerDeps, text(params.id));
+      return removeTask(text(params.id));
 
     case 'task.stop':
       return await stopTask(optString(params.id));
@@ -228,7 +221,7 @@ export async function handle(method: string, params: Record<string, unknown>): P
     }
 
     case 'task.prompt':
-      return getPromptPreview(runnerDeps, text(params.id));
+      return getPromptPreview(text(params.id));
 
     case 'run.get': {
       const run = getRunWithOutput(text(params.id));
