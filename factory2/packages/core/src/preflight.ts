@@ -89,12 +89,10 @@ export async function runPreflight(
     add('model.default', true, `default model "${defaultModel}" available`);
   } else {
     const fallback = await pickAvailableModel(deps.config, defaultModel);
-    if (fallback) {
-      add('model.default', false, `default model "${defaultModel}" not found; fallback to "${fallback}"`, false);
-    } else {
-      const available = modelValidation.availableModels.join(', ') || 'none';
-      add('model.default', false, `default model "${defaultModel}" not found; available: ${available}`, false);
-    }
+    const available = modelValidation.availableModels.join(', ') || 'none';
+    add('model.default', false, fallback
+      ? `default model "${defaultModel}" not found; fallback to "${fallback}"`
+      : `default model "${defaultModel}" not found; available: ${available}`, false);
   }
 
   let freeMb = 0;
