@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
 
-export function sequenceNumberOf(name: string): number | null {
+function sequenceNumberOf(name: string): number | null {
   const match = /^TODO(\d*)\.md$/i.exec(name);
   if (!match) return null;
   return match[1] ? Number(match[1]) : 1;
@@ -69,7 +69,7 @@ export function statusPorcelain(repoPath: string, timeout = 30_000): string | nu
   return gitOutput(repoPath, ['status', '--porcelain'], timeout);
 }
 
-export function untrackedFiles(repoPath: string): string[] {
+function untrackedFiles(repoPath: string): string[] {
   return (git(repoPath, ['ls-files', '--others', '--exclude-standard'], 30_000) ?? '')
     .split('\n').filter(Boolean);
 }

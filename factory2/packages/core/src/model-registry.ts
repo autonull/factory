@@ -50,7 +50,7 @@ export function modelCandidates(
   return candidates;
 }
 
-export function cooldownUntil(
+function cooldownUntil(
   db: Database,
   identifier: string,
   legacyCooldowns: Map<string, number>,
