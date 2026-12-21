@@ -168,6 +168,11 @@ Claims re-checked against code. One regression found and fixed:
 
 Everything else verified present: queue pause/cancel/drag-reorder, run previews + streaming, runs view search/filters/date range, presets, theme toggle, shortcut modal + Ctrl+K, Prometheus metrics, wrap-up flow.
 
+### Dashboard fixes (post-plan, 2026-12-21)
+
+- **Sidebar froze in lane view.** `createSidebarPane.update()` detached its element via `replaceWith()` without updating `this.el`/closure reference, so `pane.el` pointed at a dead node after the first update. Now keeps the reference current.
+- **Non-lane views (overview/models/activity/runs) wiped the whole app on every render.** `render()` did `app.replaceChildren(...)` per WebSocket event, destroying form focus/scroll and making inputs unusable mid-type. Now preserves the `.app` shell and only replaces sidebar/main contents; restores focus to the matching input after rebuild.
+
 ---
 
 ## Priority Order (Next 3 Sessions)

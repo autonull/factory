@@ -1,12 +1,14 @@
 import { h, state, icon, currentProject, parseRoute, call, fail, fmtDuration, shortText, statusBadge, taskLabel, laneData, render } from '../shared/state.js';
 
 export function createSidebarPane() {
-  const sidebarEl = sidebar(parseRoute());
+  let sidebarEl = sidebar(parseRoute());
   return {
     el: sidebarEl,
     update() {
       const fresh = sidebar(parseRoute());
       sidebarEl.replaceWith(fresh);
+      sidebarEl = fresh;
+      this.el = fresh;
     },
   };
 }

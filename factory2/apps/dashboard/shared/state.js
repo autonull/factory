@@ -12,6 +12,19 @@ import { createLaneHeaderPane } from '../panes/lane-header.js';
 import { createPlanPane } from '../panes/plan.js';
 
 const app = document.getElementById('app');
+let appShell = null;
+let sidebarShell = null;
+let mainShell = null;
+
+function ensureAppShell() {
+  if (!appShell) {
+    sidebarShell = h('div', { class: 'sidebar-shell' });
+    mainShell = h('div', { class: 'main-shell' });
+    appShell = h('div', { class: 'app' }, sidebarShell, mainShell);
+    app.replaceChildren(appShell);
+  }
+  return { sidebarShell, mainShell };
+}
 
 export const STATUS_ICONS = {
   running: '🏃', queued: '⏳', waiting: '🕒', blocked: '🚫', done: '✅', failed: '❌', stopped: '⏹️',
@@ -443,15 +456,39 @@ export function destroyDock() {
   laneDock = null;
 }
 
+function focusDescriptor(el) {
+  if (!(el instanceof HTMLElement)) return null;
+  const tag = el.tagName.toLowerCase();
+  if (tag !== 'input' && tag !== 'textarea' && tag !== 'select') return null;
+  const label = el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.name || el.id;
+  return { tag, type: el.type, label };
+}
+
+function findFocusable(root, desc) {
+  if (!desc || !root) return null;
+  for (const el of root.querySelectorAll('input, textarea, select')) {
+    if (el.tagName.toLowerCase() !== desc.tag) continue;
+    if (desc.type && el.type !== desc.type) continue;
+    const label = el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.name || el.id;
+    if (desc.label && label === desc.label) return el;
+    if (!desc.label && !label && !el.getAttribute('aria-label') && !el.getAttribute('placeholder') && !el.name && !el.id) return el;
+  }
+  return null;
+}
+
 export function render() {
   const r = parseRoute();
+  const previouslyFocused = document.activeElement;
+  const focusDesc = focusDescriptor(previouslyFocused);
   if (r.view === 'lane') {
     if (!laneDock) initDock(r.projectId);
     else if (laneDock.projectId !== r.projectId) { destroyDock(); initDock(r.projectId); }
     else updateDock(r.projectId);
   } else {
     destroyDock();
-    app.replaceChildren(h('div', { class: 'app' }, sidebar(r), h('main', {}, mainView(r))));
+    const { sidebarShell, mainShell } = ensureAppShell();
+    sidebarShell.replaceChildren(sidebar(r));
+    mainShell.replaceChildren(h('main', {}, mainView(r)));
   }
   for (const stale of app.querySelectorAll(':scope > .modal, :scope > .toast-container')) stale.remove();
   if (state.modal.type === 'addLane') {
@@ -469,6 +506,13 @@ export function render() {
       )),
     );
     app.appendChild(toastContainer);
+  }
+  if (focusDesc && previouslyFocused && !previouslyFocused.isConnected) {
+    const replacement = findFocusable(app, focusDesc) ?? findFocusable(document.body, focusDesc);
+    if (replacement) {
+      replacement.focus();
+      replacement.scrollIntoView?.({ block: 'nearest' });
+    }
   }
 }
 
