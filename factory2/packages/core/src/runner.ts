@@ -32,6 +32,13 @@ import { isRemovable, isRetryable, setTaskStatus } from './task-state.js';
 
 const log = createLogger('runner');
 
+/** Record an event and broadcast the snapshot through a fresh event logger. */
+function emitEvent(deps: RunnerDependencies, type: string, fields: EventFields = {}): void {
+  const events = createEventLogger(deps);
+  events.record(type, fields);
+  events.emitSnapshot();
+}
+
 export interface RunnerDependencies {
   db: Database;
   config: FactoryConfig;
@@ -525,7 +532,6 @@ export function addTask(
   },
 ): TaskRow {
   requireProject(deps.db, projectId);
-  const events = createEventLogger(deps);
   const id = newId();
   const now = Date.now();
   const prompt = fields.prompt ?? null;
@@ -535,23 +541,20 @@ export function addTask(
     id, projectId, fields.kind, fields.path ?? null, prompt, fields.dispatch,
     planPath, fields.kind === 'prompt' ? prompt : null, now, now,
   );
-  events.record('task.queued', {
+  emitEvent(deps, 'task.queued', {
     projectId,
     taskId: id,
     payload: { kind: fields.kind, path: fields.path ?? null, prompt, planPath, dispatch: fields.dispatch },
   });
-  events.emitSnapshot();
   return requireTask(deps.db, id);
 }
 
 export function retryTask(deps: RunnerDependencies, taskId: string): boolean {
   const task = requireTask(deps.db, taskId);
   if (!isRetryable(task.status)) throw new Error('only a failed or stopped task can be retried');
-  const events = createEventLogger(deps);
   setTaskStatus(deps.db, task.id, 'queued', { from: 'failed', error: null });
   setTaskStatus(deps.db, task.id, 'queued', { from: 'stopped', error: null });
-  events.record('task.retried', { projectId: task.project_id, taskId: task.id });
-  events.emitSnapshot();
+  emitEvent(deps, 'task.retried', { projectId: task.project_id, taskId: task.id });
   return true;
 }
 
@@ -573,14 +576,12 @@ export function setDispatch(deps: RunnerDependencies, taskId: string, dispatch: 
 export function removeTask(deps: RunnerDependencies, taskId: string): boolean {
   const task = requireTask(deps.db, taskId);
   if (!isRemovable(task.status)) throw new Error('cannot remove a running task');
-  const events = createEventLogger(deps);
   deps.db.prepare('DELETE FROM tasks WHERE id = ?').run(task.id);
-  events.record('task.removed', {
+  emitEvent(deps, 'task.removed', {
     projectId: task.project_id,
     taskId: task.id,
     payload: { kind: task.kind, path: task.path, prompt: task.prompt },
   });
-  events.emitSnapshot();
   return true;
 }
 

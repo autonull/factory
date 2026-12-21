@@ -238,6 +238,17 @@ export function listModels(db: Db): ModelRow[] {
   return rows.map(toModel);
 }
 
+/** All queued tasks joined with their project repo path, in queue order. */
+export interface QueuedTaskWithRepo extends TaskRow {
+  repo_path: string;
+}
+export function listQueuedTasks(db: Db): QueuedTaskWithRepo[] {
+  return db.prepare(
+    `SELECT t.*, p.repo_path FROM tasks t JOIN projects p ON p.id = t.project_id
+     WHERE t.status = 'queued' ORDER BY t.priority, t.created_at`,
+  ).all() as unknown as QueuedTaskWithRepo[];
+}
+
 export function getModelByIdentifier(db: Db, identifier: string): ModelRow | undefined {
   const row = db.prepare('SELECT * FROM models WHERE identifier = ?')
     .get(identifier) as RawModelRow | undefined;

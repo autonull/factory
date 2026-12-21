@@ -1,6 +1,6 @@
 import type { Database } from 'better-sqlite3';
 import type { FactoryConfig } from './config.js';
-import { type TaskRow } from './store.js';
+import { type TaskRow, listQueuedTasks } from './store.js';
 import { createEventLogger } from './task-events.js';
 import { pidAlive, processGroupAlive, processLooksLikeAgent, killProcessGroupByPid } from './process.js';
 import { basename } from 'node:path';
@@ -92,9 +92,6 @@ export function healOnStartup(
     setTaskStatus(deps.db, taskId, 'failed', { from: ['running', 'queued'], error, updatedAt: now });
   }
   // Re-enqueue queued tasks
-  const pending = deps.db.prepare(`
-    SELECT t.*, p.repo_path FROM tasks t JOIN projects p ON p.id = t.project_id
-    WHERE t.status = 'queued' ORDER BY t.priority, t.created_at
-  `).all() as unknown as Array<TaskRow & { repo_path: string }>;
+  const pending = listQueuedTasks(deps.db);
   for (const task of pending) enqueue(task);
 }

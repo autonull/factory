@@ -1,6 +1,6 @@
 import type { Database } from 'better-sqlite3';
 import PQueue from 'p-queue';
-import { type EventFields, type TaskRow } from './store.js';
+import { type EventFields, type TaskRow, listQueuedTasks } from './store.js';
 import { createLogger } from './logger.js';
 import { setTaskStatus } from './task-state.js';
 
@@ -53,10 +53,7 @@ export function createScheduler(deps: SchedulerDeps) {
   });
 
   function queuedRows(): QueuedTask[] {
-    return deps.db.prepare(`
-      SELECT t.*, p.repo_path FROM tasks t JOIN projects p ON p.id = t.project_id
-      WHERE t.status = 'queued' ORDER BY t.priority, t.created_at
-    `).all() as QueuedTask[];
+    return listQueuedTasks(deps.db);
   }
 
   function enqueue(task: QueuedTask): void {

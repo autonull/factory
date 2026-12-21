@@ -41,6 +41,15 @@ export function createContinuationScheduler(deps: ContinuationDeps): Continuatio
   const events = createEventLogger(deps);
   const logEvent = events.record;
 
+  function scheduleTimer(work: () => void): void {
+    const timer = setTimeout(() => {
+      continuationTimers.delete(timer);
+      work();
+    }, deps.config.continueGapMs);
+    timer.unref?.();
+    continuationTimers.add(timer);
+  }
+
   function scheduleContinuation(
     task: TaskRow & { repo_path: string },
     fields: {
@@ -80,12 +89,9 @@ export function createContinuationScheduler(deps: ContinuationDeps): Continuatio
     });
     events.emitSnapshot();
     const next = deps.db.prepare('SELECT * FROM tasks WHERE id = ?').get(id) as TaskRow;
-    const timer = setTimeout(() => {
-      continuationTimers.delete(timer);
+    scheduleTimer(() => {
       enqueueContinuation({ ...next, repo_path: task.repo_path });
-    }, deps.config.continueGapMs);
-    timer.unref?.();
-    continuationTimers.add(timer);
+    });
   }
 
   function setEnqueue(fn: (task: TaskRow & { repo_path: string }) => void): void {
@@ -93,8 +99,7 @@ export function createContinuationScheduler(deps: ContinuationDeps): Continuatio
   }
 
   function scheduleRetry(taskId: string, repoPath: string): void {
-    const timer = setTimeout(() => {
-      continuationTimers.delete(timer);
+    scheduleTimer(() => {
       try {
         const row = deps.db.prepare('SELECT * FROM tasks WHERE id = ?').get(taskId) as TaskRow | undefined;
         if (!row) return;
@@ -104,9 +109,7 @@ export function createContinuationScheduler(deps: ContinuationDeps): Continuatio
       } catch {
         // Optional: log warning
       }
-    }, deps.config.continueGapMs);
-    timer.unref?.();
-    continuationTimers.add(timer);
+    });
   }
 
   function clear(): void {
