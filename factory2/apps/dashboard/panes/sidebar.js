@@ -1,4 +1,4 @@
-import { h, state, icon, parseRoute, render } from '../shared/state.js';
+import { h, state, icon, parseRoute, render, registerLaneForm } from '../shared/state.js';
 
 export function createSidebarPane() {
   const sidebarEl = sidebar(parseRoute());
@@ -34,11 +34,4 @@ function sidebar(r) {
     }, '?'),
     state.notice ? h('p', { class: 'error small' }, icon('⚠️'), ' ', state.notice) : null,
   );
-}
-
-function registerLaneForm() {
-  return h('button', {
-    class: 'add-lane-btn',
-    on: { click: () => { state.modal = { type: 'addLane', data: {} }; render(); } },
-  }, icon('➕'), ' Add lane');
 }
