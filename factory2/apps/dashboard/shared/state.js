@@ -23,7 +23,7 @@ export const STATUS_ICONS = {
 export const DISPATCHES = ['continue', 'fresh', 'fork'];
 
 export function icon(symbol) {
-  return document.createElement('span').replaceWith?.() || Object.assign(document.createElement('span'), { className: 'emoji', 'aria-hidden': 'true', textContent: symbol });
+  return Object.assign(document.createElement('span'), { className: 'emoji', 'aria-hidden': 'true', textContent: symbol });
 }
 
 export function badgeIcon(status) {
@@ -179,7 +179,7 @@ export let state = {
   notice: '',
   presets: [],
   draft: { repoPath: '', planPath: '', prompt: '', dispatch: 'continue', presetId: '', newModel: '' },
-  outputEl: null,
+  commandFilter: '',
   lastOutputAt: 0,
   ready: false,
   dock: { sidebar: localStorage.getItem('factory2.dock.sidebar') !== '0' },

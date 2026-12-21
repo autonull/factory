@@ -2,8 +2,6 @@ import { h, state, icon, badgeIcon, ensureRunOutput, call, fail, toast, continue
 import { DEFAULT_CONTEXT_WINDOW, SPARKLINE_MAX_RUNS, URL_REVOKE_DELAY_MS, OUTPUT_ENTRIES_MAX } from '../shared/constants.js';
 import { makeButton, copyToClipboard, downloadBlob } from '../shared/dom.js';
 
-let outputEl = null;
-
 function createOutputPane() {
   const statusEl = h('span', { id: 'output-status' });
   const liveEl = h('span', { id: 'output-live' });
