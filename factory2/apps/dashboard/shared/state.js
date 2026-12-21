@@ -216,11 +216,6 @@ export function toggleTheme() {
   render();
 }
 
-export function setStateRefs(refs) {
-  if (refs.state) state = refs.state;
-  if (refs.listModels) listModels = refs.listModels;
-}
-
 let ws;
 let nextId = 1;
 let outputFrame = 0;
@@ -1302,7 +1297,6 @@ export function connect() {
 
 export function tick() {
   const now = Date.now();
-  let expired = false;
   for (const el of document.querySelectorAll('[data-cooldown]')) {
     const until = Number(el.getAttribute('data-cooldown'));
     if (!until) continue;
@@ -1330,7 +1324,6 @@ export function tick() {
     el.hidden = !stalled;
     if (stalled) el.textContent = `⚠️ stalled (${fmtDuration(idle)})`;
   }
-  if (expired) render();
   applyFilters();
 }
 
