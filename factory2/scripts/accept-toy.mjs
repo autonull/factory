@@ -9,7 +9,7 @@ import WebSocket from 'ws';
 import { PROMPT_PRESETS } from '../packages/core/src/presets.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const model = process.argv[2] ?? process.env.ACCEPT_MODEL ?? 'openscale/deepseek/deepseek-v4.1-flash';
+const model = process.argv[2] ?? process.env.ACCEPT_MODEL;
 const timeoutMs = Number(process.env.ACCEPT_TIMEOUT_MS ?? 600_000);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

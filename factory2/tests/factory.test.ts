@@ -1203,6 +1203,7 @@ describe('factory2', () => {
         ...process.env,
         PORT: String(port + 1),
         DB_PATH: join(dir, 'factory2.db'),
+        FACTORY_MODEL: 'fake/model',
       },
       stdio: ['ignore', 'ignore', 'pipe'],
     });

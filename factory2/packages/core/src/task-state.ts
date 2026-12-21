@@ -5,7 +5,6 @@ import type { Dispatch, TaskStatus } from './store.js';
  * Task lifecycle: pending (created) -> queued (waiting) -> running ->
  * done/failed/stopped. Failed, stopped, and done rows can be re-queued.
  */
-export const TASK_STATUSES = ['pending', 'queued', 'running', 'done', 'failed', 'stopped'] as const;
 
 const TRANSITIONS: Record<TaskStatus, readonly TaskStatus[]> = {
   pending: ['queued', 'stopped'],
@@ -16,7 +15,7 @@ const TRANSITIONS: Record<TaskStatus, readonly TaskStatus[]> = {
   stopped: ['queued'],
 };
 
-export function canTransition(from: TaskStatus, to: TaskStatus): boolean {
+function canTransition(from: TaskStatus, to: TaskStatus): boolean {
   return TRANSITIONS[from].includes(to);
 }
 
