@@ -24,7 +24,7 @@ function signalIf(pid: number, target: number): boolean {
 }
 
 /** Command line of `pid`, or null when /proc is unavailable for it. */
-export function procCmdline(pid: number): string | null {
+function procCmdline(pid: number): string | null {
   try {
     return readFileSync(`/proc/${pid}/cmdline`, 'utf8').replace(/\0/g, ' ');
   } catch {
