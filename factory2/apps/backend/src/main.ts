@@ -13,6 +13,7 @@ import { HOST, MODEL, PORT, config } from './config.js';
 import { db, snapshot, limits } from './db.js';
 import { handle } from './handlers.js';
 import { healOnStartup, runRetention, shutdown } from './runner.js';
+import { pidAlive } from '../../../packages/core/src/process.js';
 import { on } from '../../../packages/core/src/events.js';
 import { runPreflight } from '../../../packages/core/src/preflight.js';
 import { resolveDbPath } from '../../../packages/core/src/store.js';
@@ -39,15 +40,8 @@ function acquireInstanceLock(): void {
         const parsed = Number(readFileSync(LOCK_FILE, 'utf8').trim());
         if (Number.isInteger(parsed) && parsed > 0) pid = parsed;
       } catch { /* unreadable lock: treat as stale */ }
-      let alive = false;
-      if (pid !== null) {
-        try {
-          process.kill(pid, 0);
-          alive = true;
-        } catch (error) {
-          alive = (error as NodeJS.ErrnoException).code === 'EPERM';
-        }
-      } else {
+      const alive = pid !== null && pidAlive(pid);
+      if (pid === null) {
         let ageMs = Infinity;
         try { ageMs = Date.now() - statSync(LOCK_FILE).mtimeMs; } catch { /* vanished */ }
         if (ageMs < 5_000) {

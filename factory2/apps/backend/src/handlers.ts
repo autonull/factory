@@ -7,11 +7,11 @@ import {
 import { createEventLogger } from '../../../packages/core/src/task-events.js';
 import { enqueue, refreshQueue, getRunWithOutput, listRunsForTask, runnerDeps, stopActiveForProject, stopTask, pauseQueue, resumeQueue, queueState, cancelQueued } from './runner.js';
 import { PROMPT_PRESETS } from '../../../packages/core/src/presets.js';
+import { fetchOpencodeModels } from '../../../packages/core/src/models.js';
 import {
   todoFilesOf, branchOf, headSha, statusPorcelain, validateRepoPath,
 } from '../../../packages/core/src/git.js';
 import { addTask, retryTask, setDispatch, removeTask, getPromptPreview } from '../../../packages/core/src/runner.js';
-import { execa } from 'execa';
 import { readFile, writeFile } from '../../../packages/core/src/bytes.js';
 import { resolve } from 'node:path';
 
@@ -97,18 +97,14 @@ export async function handle(method: string, params: Record<string, unknown>): P
     case 'model.fetch': {
       const provider = text(params.provider) ?? '';
       if (!provider) throw new Error('provider required');
-      try {
-        const { stdout } = await execa(config.opencodeBin, ['api', 'GET', `/api/model?providerID=${encodeURIComponent(provider)}`], { timeout: 15_000 });
-        const parsed = JSON.parse(stdout) as { data?: Array<{ providerID?: string; modelID?: string; id?: string }> };
-        const models = (parsed.data ?? []).map((m) => {
-          const id = m.id ?? m.modelID ?? '';
-          const pid = m.providerID ?? provider;
-          return id ? `${pid}/${id}` : '';
-        }).filter(Boolean);
-        return { provider, models };
-      } catch (error) {
-        throw new Error(`failed to fetch models: ${error instanceof Error ? error.message : String(error)}`);
-      }
+      const fetched = await fetchOpencodeModels(config, provider);
+      if (fetched === null) throw new Error('failed to fetch models: opencode API unavailable');
+      const models = fetched.map((m) => {
+        const id = m.id ?? m.modelID ?? '';
+        const pid = m.providerID ?? provider;
+        return id ? `${pid}/${id}` : '';
+      }).filter(Boolean);
+      return { provider, models };
     }
 
     case 'project.add': {

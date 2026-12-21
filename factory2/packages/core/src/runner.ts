@@ -12,7 +12,7 @@ import {
   newId,
 } from './store.js';
 import { type AdapterChild, runOpencode } from './adapter.js';
-import { extractPlanPath, fileDerivation, fileProgress, derivedPercent, reportedProgress, PROGRESS_REPORT_RULE, getPromptForTask } from './plan.js';
+import { extractPlanPath, fileDerivation, fileProgress, derivedPercent, reportedProgress, getPromptForTask } from './plan.js';
 import { isContextOverflowError } from './models.js';
 import { buildContinuePrompt, summarizeDirty } from './prompt.js';
 // @ts-nocheck
@@ -587,13 +587,7 @@ export function removeTask(deps: RunnerDependencies, taskId: string): boolean {
 export function getPromptPreview(deps: RunnerDependencies, taskId: string): string {
   const task = requireTask(deps.db, taskId);
   if (task.kind === 'prompt') return task.prompt ?? '';
-  return [
-    `Complete the plan file ${task.path} in this repository.`,
-    'Read it first, then implement the next incomplete item as the smallest complete, verified slice.',
-    "Follow the repository's AGENTS.md. Commit logical changes when the slice is complete.",
-    'Update the plan file as you go; mark it complete when nothing remains.',
-    PROGRESS_REPORT_RULE,
-  ].join(' ');
+  return getPromptForTask(task.path);
 }
 
 export function listRunsForTask(deps: RunnerDependencies, taskId: string): RunRow[] {

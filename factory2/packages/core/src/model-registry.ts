@@ -1,6 +1,6 @@
 import type { Database } from 'better-sqlite3';
 import type { FactoryConfig } from './config.js';
-import type { ModelRow } from './store.js';
+import { setModelCooldown, clearModelCooldown, type ModelRow } from './store.js';
 import { fetchOpencodeModels } from './models.js';
 
 export interface ModelChoice {
@@ -108,15 +108,11 @@ export function createModelRegistry(deps: ModelRegistryDeps): ModelRegistry {
     },
     noteFailure(identifier: string): number {
       const until = Date.now() + deps.config.cooldownMs;
-      const updated = deps.db.prepare('UPDATE models SET cooldown_until = ? WHERE identifier = ?')
-        .run(until, identifier).changes > 0;
-      if (!updated) legacyCooldowns.set(identifier, until);
+      if (!setModelCooldown(deps.db, identifier, until)) legacyCooldowns.set(identifier, until);
       return until;
     },
     noteSuccess(identifier: string): void {
-      const updated = deps.db.prepare('UPDATE models SET cooldown_until = NULL WHERE identifier = ? AND cooldown_until IS NOT NULL')
-        .run(identifier).changes > 0;
-      if (!updated) legacyCooldowns.delete(identifier);
+      if (!clearModelCooldown(deps.db, identifier)) legacyCooldowns.delete(identifier);
     },
   };
 }
