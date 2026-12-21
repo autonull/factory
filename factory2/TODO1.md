@@ -1,11 +1,11 @@
 # Factory2 — Plan & Implementation Record
 
-**Status:** complete — WP1 through WP6, plus component consolidation
+**Status:** complete — WP1 through WP6, component consolidation, and TODO2 UI/UX refactor
 **Updated:** 2026-12-21
 
 ## Summary
 
-Every work package is done. `runner.ts` was split into `task-state`, `model-registry`, `scheduler`, and `task-events`; `model-selector.ts` was deleted. Post-completion regressions (dashboard tick loop, sidebar freeze, input focus loss) were fixed. Verified: `npx tsc --noEmit` clean; `npx vitest run` — 65/65 pass.
+Every work package is done. `runner.ts` was split into `task-state`, `model-registry`, `scheduler`, and `task-events`; `model-selector.ts` was deleted. Post-completion regressions (dashboard tick loop, sidebar freeze, input focus loss) were addressed, and the superseding `TODO2.md` UI/UX refactor is complete. Verified: `npx tsc --noEmit` clean; `npx vitest run` — 65/65 pass.
 
 ## What was built
 
@@ -66,16 +66,18 @@ Every work package is done. `runner.ts` was split into `task-state`, `model-regi
 ## Regressions fixed post-completion
 
 - **Dashboard tick loop was dead code** after modularization — restored `setInterval(tick, 1000)` so cooldown countdowns and the stalled badge update live.
-- **Sidebar froze in lane view** — `replaceWith()` orphaned its element; the reference is now kept current.
-- **Non-lane views wiped the whole app on every render** — now preserves the `.app` shell, replaces only sidebar/main contents, and restores input focus after rebuild.
+- **Sidebar/input focus loss** — the old sidebar pane used `replaceWith()`, orphaning its element. TODO2 removed that pane and introduced one persistent `.app` shell (sidebar + main + overlay root) that replaces only view content and restores focus for form controls/buttons across snapshot renders.
+- **Non-lane views wiped the whole app on every render** — corrected in TODO2: the shell is created once and only the main view content (or lane pane data) is updated.
 
-## UI reorganization (2026-12-21)
+## UI/UX refactor — TODO2 (2026-12-21) — complete
 
-The dashboard was reorganized to declutter and improve flow:
+`TODO2.md` superseded the earlier aspirational UI notes and is fully implemented. The shipped dashboard now has:
 
-- **Removed the GoldenLayout dock** (8 draggable, buggy panes: lane-header, enqueue, queue, output, events, advanced, plan, sidebar) in favor of a clean shell: top app bar + lane sidebar + main content.
-- **Removed the "Toggle sidebar" button** — the sidebar stays in place; the lane view is now a focused two-column layout (enqueue + queue left, live output right).
-- **Decluttered:** merged redundant info (lane-header/output/overview all showed model+counts+context), dropped the sparkline and duplicate stats, folded plan/events/advanced/sidebar panes into their proper views.
-- **Better flow:** overview (lane cards) → lane (focused queue + output + actions) → models/activity/runs as dedicated pages.
-- Preserved all RPC functionality (pause/cancel/reorder, continue/retry/wrap-up, model add/fetch/enable, run history) and keyboard shortcuts.
-- Rewrote `style.css` for the new layout; all dashboard JS passes `node --check`.
+- One persistent `.app` shell (sidebar, main view, overlay root), focus-safe modal overlays, and one focus/state-preserving render path.
+- No GoldenLayout: vendor assets, dependency, build script, and `sidebar.js`/`lane-header.js` panes were removed. GoldenLayout was never actually removed by the earlier reorganization note; TODO2 completed that migration.
+- A fixed lane layout: full-width header (back link, name, status, branch, session, model selector/hint, counts, context %, last tool/current file, stall badge), dominant output pane with 3-row header and sticky Stop/Continue/Retry/Wrap-up action bar, and right tabbed panel: **Add task**, **Tasks**, **Plan**, **Settings**, **Log**.
+- TODO plan chips + custom path input, dispatch selector (never silently reset), preset/prompt actions with queued feedback, Continue/Wrap-up `dispatch: "continue"` semantics, Plan editor (`project.readFile`/`writeFile`), Settings (clear session, limits, guarded Remove lane), lane-scoped Log with filters/export, and shared event rendering.
+- Model page markup/CSS aligned with `.model-list`/`.model-row`/`.model-main`/`.model-rank`/`.model-actions`; cooldown comparison uses `Date.now()` so expired cooldowns are ready; `apiProvider` defaults to `''`; `Fetch from opencode API` is behind `<details>`.
+- Keyboard shortcuts retained plus `P` for Plan; `B` now toggles the responsive sidebar drawer; `?` modal and command palette updated; `Esc` closes modals before stopping runs; typing in forms never fires shortcuts.
+- Responsive drawer/sidebar stacking, accessibility roles/labels/live regions, cleaned CSS tokens/themes, and refreshed screenshots.
+- Verification: `npx tsc --noEmit` clean, `npx vitest run` 65/65 pass, and ad-hoc headless Chromium smoke checks passed with no console errors. No backend schema or RPC changes were made.

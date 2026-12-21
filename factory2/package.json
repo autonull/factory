@@ -11,8 +11,7 @@
     "test:integration": "vitest run tests/factory.test.ts",
     "typecheck": "tsc --noEmit",
     "lab:new": "node scripts/new-toy-repo.mjs",
-    "lab:accept": "node --import tsx scripts/accept-toy.mjs",
-    "vendor": "esbuild node_modules/golden-layout/dist/esm/index.js --bundle --format=esm --minify --outfile=apps/dashboard/vendor/golden-layout.js && cp node_modules/golden-layout/dist/css/goldenlayout-base.css apps/dashboard/vendor/goldenlayout-base.css"
+    "lab:accept": "node --import tsx scripts/accept-toy.mjs"
   },
   "dependencies": {
     "@fastify/static": "^11.0.0",
@@ -21,7 +20,6 @@
     "eventemitter3": "^5.0.4",
     "execa": "^10.2.1",
     "fastify": "^5.12.10",
-    "golden-layout": "^2.6.0",
     "p-queue": "^10.0.0",
     "pino": "^10.4.0",
     "ws": "^8.23.4",

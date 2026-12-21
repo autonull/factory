@@ -247,7 +247,12 @@ to its task:
 | `apps/backend/src/handlers.ts` | RPC method handlers |
 | `apps/backend/src/db.ts` | Backend DB and snapshot exports |
 | `apps/backend/src/runner.ts` | Backend runner facade |
-| `apps/dashboard/` | Single-page dashboard UI |
+| `apps/dashboard/app.js` | Dashboard entry point, keyboard shortcuts, WebSocket bootstrap |
+| `apps/dashboard/shared/state.js` | State, RPC client, views, modals, theme, event rendering |
+| `apps/dashboard/shared/lane.js` | Lane controller, tab registry, lane header |
+| `apps/dashboard/shared/{dom,helpers}.js` | DOM builders, focus helpers, pure state/queue helpers |
+| `apps/dashboard/panes/` | Output, Add task, Tasks, Plan, Settings, Log panes |
+| `apps/dashboard/style.css` | Design tokens, fixed shell layout, responsive rules |
 | `tests/` | Vitest unit and fake-opencode integration suites |
 
 ## Commands
@@ -262,7 +267,6 @@ npm run test:unit            # unit tests only
 npm run test:integration     # fake-opencode integration tests
 npm run lab:new              # create a toy repo
 npm run lab:accept           # real CLI toy run
-npm run vendor               # rebuild GoldenLayout vendor assets
 ```
 
 From the workspace root, the same checks are available as `factory:test`,
@@ -351,65 +355,92 @@ cd /home/me/bizagent/factory2 && pnpm run factory
 
 ## UI
 
-Single page with hash routes:
+Single page with hash routes, served by the Fastify backend (no backend schema or RPC changes):
 
-- `#/` — Overview: system status strip (models ready/cooling/disabled, queue
-  waiting, running, failed) and lane cards (status, next model, queued / failed
-  / runs / session, plan progress and next item when known). Lane status:
-  `running`, `queued`, `waiting` (queued, all
-  enabled models cooling), `blocked` (queued, no model enabled), `done`,
-  `failed`, `stopped`, `idle`.
-- `#/models` — Model queue: top-to-bottom priority, enabled toggle, ↑↓ order,
-  `next` badge, cooling countdown, `Retry now`, armed `Remove`, add identifier.
-  Warnings when no model is enabled or all enabled models are cooling.
-- `#lane/<id>` — Lane (fixed GoldenLayout dock). Header: name, repo path, status,
-  branch, plan progress / next item, session, **model selector**
-  (`Auto — next: …` or a lane preference),
-  model queue summary, counts, sidebar toggle (`B`). Tabs: `➕ Add task`,
-  `📋 Tasks`, `⚙️ Settings`, `📜 Log`. Output pane is the focus: status line
-  (model, started / last output age, or final status + error + duration + next
-  action; waiting / blocked note when queued without a ready model), stage
-  chips (running/queued/done/failed/runs), output (model text + one
-  `[tool] detail` line per tool call, indented output clipped to 2 KB,
-  `[thinking]`, `[error]`, `[models]` wait notes), and the color-coded action
-  bar (Stop, Continue, Retry + keycap hints). `➕ Add task`: dispatch, plan
-  chips + plan form, preset, prompt, Queue plan/prompt. `📋 Tasks`: status,
-  runs, dispatch, Retry, Remove, error + next action. `⚙️ Settings`: lane
-  model preference, Clear session, limits and plan loop settings. `📜 Log`:
-  raw lane events.
-  The layout is intentionally fixed: tabs cannot be dragged or reordered,
-  layouts are not saved, and toggling the dock sidebar (`B`) reloads the
-  default layout (output + tab stack; collapsed leaves output only). Narrow
-  screens stack the output above the tabs.
-- `#/activity` — 📜 Activity: event list with project + level filters
-- `#/runs` — 📊 Runs: recent run history with task/run ID search and status,
-  model, and date-range filters
-- Sidebar footer: `?` opens the shortcut modal; the theme toggle switches
-  light/dark and persists in `localStorage` (`factory2.theme`)
+- `#/` — Overview: Add-lane CTA in the header and empty state, system status
+  strip (models ready/cooling/disabled, queue waiting, running, failed), and
+  clickable lane cards (status, model summary, queued / failed / runs /
+  session, plan progress when known). Lane status: `running`, `queued`,
+  `waiting` (queued, all enabled models cooling), `blocked` (queued, no model
+  enabled), `done`, `failed`, `stopped`, `idle`.
+- `#/models` — Model queue: top-to-bottom priority with rank, enabled toggle,
+  availability badge (`ready`/`cooling`/`disabled`), `next` badge, cooldown
+  countdown, `Retry now`, reorder ↑/↓, and Remove with confirmation. Add an
+  identifier directly; `Fetch from opencode API` lives behind a `<details>`
+  helper. Notes when no models exist, none is enabled, or all enabled models
+  are cooling.
+- `#lane/<id>` — Lane: full-width header above a responsive two-column body.
+  - Header: Overview link, name, repo path, status badge, branch, session,
+    model selector (`Auto (queue)` or a lane preference) + live model hint,
+    counts (queued/done/failed/stopped), live context %, last tool, current
+    file, and stalled badge. Action controls live in the output action bar
+    instead of being duplicated in the header.
+  - Left: Output pane, the primary focus. Row 1: status line + `● live` +
+    selected-task chip with `View latest`. Row 2: model/session badges,
+    context meter (with fallback-source handling), timeout countdown,
+    sparkline. Row 3: output filter, expand-all, font-size, copy, copy run ID,
+    download. Sticky action bar: Stop, Continue, Retry, Wrap-up with key
+    hints. Empty states link directly to Add task. Output entries stay compact
+    and color-coded (text, tool, thinking, error, wait/fallback, system).
+  - Right tabbed panel: `➕ Add task`, `📋 Tasks`, `📄 Plan`, `⚙️ Settings`,
+    `📜 Log`. Tabs expose counts, use `role=tablist`/`tab`/`tabpanel` with
+    arrow-key navigation, and persist the active tab in `factory2.laneTab`.
+  - `➕ Add task`: session dispatch selector with clear labels (continue /
+    fresh / fork; never silently reset by updates), TODO plan chips from
+    `project.info.todoFiles` plus a custom plan path input, preset dropdown,
+    prompt textarea, action row (Queue plan / Queue prompt), and inline +
+    toast queued feedback. `Ctrl/Cmd+Enter` submits the focused form.
+  - `📋 Tasks`: running tasks, queued tasks in true execution order (`#1`
+    first, priority ascending; drag reorder), then history (done/failed/
+    stopped newest first). Each row shows kind/label/status, run count, queue
+    position, dispatch selector, stop/retry/remove actions, error + next-action
+    hint, and an expandable run preview. Pause/Resume and Stop all; paused state
+    is labelled.
+  - `📄 Plan`: TODO file picker, Reload, editable content, Save via
+    `project.readFile` / `project.writeFile`, and a status/error line.
+  - `⚙️ Settings`: model preference + hint, Clear session (confirmed), limits
+    summary, and a guarded Remove lane (`project.remove`, confirmed, returns
+    to Overview).
+  - `📜 Log`: lane-scoped events with text + level filters, Clear filters, and
+    Export JSON; shares the compact event renderer with Activity.
+  - Selecting a task drives the output pane (its running run, else its latest
+    run, else the lane's running run, else the latest lane run) and shows a
+    `Viewing … · View latest` reset chip.
+  - The layout is fixed (no dock/GoldenLayout): output and tabs are separate
+    panes; narrow screens stack the output above the tabs and collapse the
+    sidebar into a drawer. Sidebar state persists in `factory2.sidebarOpen`.
+- `#/activity` — Activity: project + level filters, text search, immediate
+  population on navigation, and live updates on new events.
+- `#/runs` — Runs: task/run ID search, status/model/date-range filters, lane
+  links, polished empty states, and a capped-run note.
+- Sidebar: Workspace nav, Lanes, Add lane, Help (`?`), and theme toggle; active
+  links expose `aria-current`. Persisted keys: `factory2.theme`,
+  `factory2.fontSize`, `factory2.sidebarOpen`, `factory2.laneTab`.
 
-Hotkeys (lane): `Esc` stop (blurs a field first), `C` continue-plan, `R` retry
-last failed/stopped, `W` wrap up, `B` toggle the dock sidebar / reset the layout, `A` Add
-task, `T` Tasks, `S` Settings, `L` Log, `M` Models, `Ctrl/Cmd+Enter` queue from
-the focused sidebar form, `Ctrl/Cmd+K` open the command palette, `N` new lane,
-`?` show all shortcuts (including `Ctrl+Enter`). On other views `M` opens
-Models; `Esc` blurs a field.
-Nav also shows the Models keycap (`M`).
+Hotkeys (lane): `Esc` closes a modal first, then blurs a field, then stops the
+active run; `C` continue-plan; `R` retry last failed/stopped; `W` wrap up; `A`
+Add task tab + focus plan field; `T` Tasks; `P` Plan tab + focus editor; `S`
+Settings; `L` Log; `B` toggle sidebar; `M` Models; `Ctrl/Cmd+Enter` submit the
+focused form; `Ctrl/Cmd+K` command palette; `N` new lane; `?` shortcuts modal.
+Typing in forms never triggers shortcuts. On other views `M` opens Models;
+`Esc` blurs a field. Nav shows the Models keycap (`M`).
 
 **Mnemonics and color coding**
 
 | Key | Emoji | Color | Action |
 |-----|-------|-------|--------|
-| `Esc` | ⏹️ | red | stop the active run |
+| `Esc` | ⏹️ | red | close modal / blur field / stop active run |
 | `C` | ▶️ | green | continue the current plan |
 | `R` | 🔄 | amber | retry the last failed/stopped task |
 | `W` | 🏁 | green | wrap up: finish, verify, and commit |
 | `A` | ➕ | green | open Add task and focus the plan field |
 | `T` | 📋 | cyan | show Tasks |
+| `P` | 📄 | cyan | show Plan and focus the editor |
 | `S` | ⚙️ | violet | show Settings |
 | `L` | 📜 | muted | show Log |
-| `B` | ↔️ | muted | toggle dock sidebar / reset layout |
+| `B` | ↔️ | muted | toggle sidebar (drawer on narrow screens) |
 | `M` | 🧠 | violet | open Models |
-| `Ctrl+Enter` | ➕ | amber | queue from the focused form |
+| `Ctrl+Enter` | ➕ | amber | submit the focused form |
 | `Ctrl+K` | ⌘ | muted | open the command palette |
 | `N` | ➕ | muted | new lane |
 | `?` | ⌨️ | muted | show all shortcuts |
@@ -424,20 +455,20 @@ never the only signal.
 
 - Surfaces use semi-opaque tinted gradients, not flat gray: page radial
   cyan/violet wash, gradient sidebar, gradient cards and panels, tinted
-  badges, status pills, stage chips, task rows, model rows, notices and event
-  rows. Each status keeps its color family (cyan active, green ready, amber
+  badges, status pills, task rows, model rows, notices and event rows. Each
+  status keeps its color family (cyan active, green ready, amber
   waiting/retry, red failed/stop, violet config/models).
 - Typography separates roles: system sans-serif for UI, headings, labels and
   prose; monospace for run output, identifiers, paths, limits, events and
-  keycaps. Size/weight vary by hierarchy (`h2` strong and larger, labels
-  uppercase/letter-spaced, identifiers bold, metadata smaller and muted).
-- The sidebar is grouped into `Workspace`, `Lanes`, and `Add lane` sections;
-  the lane header groups state, model selection, counts and sidebar toggle;
-  Activity filters sit in their own gradient bar.
+  keycaps. The output log uses a compact, calm style with selectable entries
+  and preserved scroll/expand state.
+- The sidebar is grouped into Workspace, Lanes, Add lane and Help sections;
+  the lane header groups state, model selection and counts; Activity filters
+  sit in their own gradient bar. Dark/light themes use shared CSS tokens, with
+  reduced-motion support and visible focus rings.
 
-GoldenLayout is vendored into `apps/dashboard/vendor/` as an ES module bundle
-(`golden-layout` 2.6.0, minified). Rebuild it with `pnpm run vendor`; the
-package itself is a dependency in `package.json`.
+GoldenLayout was removed in TODO2 (2026-12-21); the dashboard ships no
+vendored layout dependency and needs no backend schema or RPC changes.
 
 Dark-mode screenshots (headless Chromium, fake CLI) live in `screenshots/`:
 
@@ -445,23 +476,16 @@ Dark-mode screenshots (headless Chromium, fake CLI) live in `screenshots/`:
 |------|----------------|
 | `overview-empty.png` | Overview, no lanes yet |
 | `overview.png` | Overview with a lane and status strip |
-| `overview-models.png` | Overview with a reordered model queue |
-| `models-initial.png` | Models page after first seed |
-| `models.png` | Models page with a reordered queue |
-| `models-cooling.png` | Models page, all enabled models cooling |
-| `lane-empty.png` | Lane, fresh (Add task tab, output focused) |
-| `lane-preset.png` | Lane, plan chip + preset prompt filled |
-| `lane-running.png` | Lane, running (model, ages, live chips) |
-| `lane-queue.png` | Lane, Tasks tab (running + done tasks) |
-| `lane-stopped.png` | Lane, stopped |
+| `models.png` | Models page with the seeded queue |
+| `lane-empty.png` | Lane, fresh (Add task tab, empty output) |
+| `lane-running.png` | Lane, running (live output, action bar) |
+| `lane-queue.png` | Lane, Tasks tab (paused queue order) |
 | `lane-done.png` | Lane, done (model, output) |
-| `lane-settings.png` | Lane, Settings tab (model preference, session, limits) |
-| `lane-events.png` | Lane, Log tab (raw lane events) |
-| `lane-collapsed.png` | Lane, dock sidebar collapsed (output only) |
-| `lane-blocked.png` | Lane, queued with no model enabled |
-| `lane-resumed.png` | Lane, held task resumed after enabling a model |
-| `lane-failed.png` | Lane, failed with cooldown + next action |
-| `mobile-overview.png` | Mobile overview |
+| `lane-failed.png` | Lane, failed with error + next action |
+| `lane-plan.png` | Lane, Plan tab (editor) |
+| `lane-settings.png` | Lane, Settings tab (model, session, limits, danger zone) |
+| `lane-log.png` | Lane, Log tab (lane events + filters) |
+| `activity.png` | Activity |
+| `mobile-overview.png` | Mobile overview (drawer closed) |
 | `mobile-models.png` | Mobile Models page |
 | `mobile-lane.png` | Mobile lane (stacked output + tabs) |
-| `activity.png` | Activity |

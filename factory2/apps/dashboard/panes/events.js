@@ -1,53 +1,96 @@
-import { h, state, laneDock, icon, matchesEvent, renderEventEntry, filterEventEntries } from '../shared/state.js';
-import { EVENTS_DISPLAY_LIMIT } from '../shared/constants.js';
-import { downloadBlob } from '../shared/dom.js';
+import { h, icon, downloadBlob } from '../shared/dom.js';
+import {
+  state, renderEventEntries, filterEvents, toast,
+} from '../shared/state.js';
 
 export function createEventsPane() {
+  let currentProjectId = null;
+
   const filterInput = h('input', {
     type: 'search',
-    placeholder: 'Filter events…',
+    placeholder: 'Filter lane events…',
     class: 'event-filter',
     'aria-label': 'Filter events',
-    on: { input: (e) => { state.eventFilter = e.target.value; renderEvents(); } },
+    value: state.eventFilter ?? '',
+    on: { input: (event) => { state.eventFilter = event.target.value; renderEvents(); } },
   });
   const levelSelect = h('select', {
     class: 'event-level-filter',
     'aria-label': 'Filter by level',
-    on: { change: (e) => { state.eventLevelFilter = e.target.value || ''; renderEvents(); } },
-  }, h('option', { value: '' }, 'All levels'), h('option', { value: 'info' }, 'Info'), h('option', { value: 'warn' }, 'Warn'), h('option', { value: 'error' }, 'Error'));
-  const exportBtn = h('button', {
-    class: 'small',
-    title: 'Export filtered events as JSON',
-    on: { click: () => exportEvents() },
-  }, icon('💾'), ' Export');
+    on: { change: (event) => { state.eventLevelFilter = event.target.value || ''; renderEvents(); } },
+  },
+    h('option', { value: '' }, 'All levels'),
+    h('option', { value: 'info' }, 'ℹ️ Info'),
+    h('option', { value: 'warn' }, '⚠️ Warn'),
+    h('option', { value: 'error' }, '❌ Error'),
+  );
+  levelSelect.value = state.eventLevelFilter ?? '';
   const clearBtn = h('button', {
     class: 'small',
-    title: 'Clear filter',
-    on: { click: () => { state.eventFilter = ''; state.eventLevelFilter = ''; filterInput.value = ''; levelSelect.value = ''; renderEvents(); } },
+    type: 'button',
+    title: 'Clear the event filters',
+    on: {
+      click: () => {
+        state.eventFilter = '';
+        state.eventLevelFilter = '';
+        filterInput.value = '';
+        levelSelect.value = '';
+        renderEvents();
+      },
+    },
   }, icon('✕'), ' Clear');
+  const exportBtn = h('button', {
+    class: 'small',
+    type: 'button',
+    title: 'Export filtered lane events as JSON',
+    on: { click: () => exportEvents() },
+  }, icon('💾'), ' Export');
+  const listEl = h('ul', { class: 'events', 'aria-label': 'Lane events' });
+  const countEl = h('span', { class: 'muted small', role: 'status' });
 
-  const el = h('div', { class: 'pane pane-side pane-events' },
-    h('div', { class: 'row small' }, filterInput, levelSelect, exportBtn, clearBtn),
-    h('ul', { class: 'events', id: 'lane-events' }),
+  const el = h('div', { class: 'pane pane-log stack' },
+    h('div', { class: 'row small event-toolbar' }, filterInput, levelSelect, clearBtn, exportBtn),
+    h('div', { class: 'row small' }, countEl),
+    listEl,
   );
 
+  function laneEntries() {
+    return state.events.filter((entry) => entry.project_id === currentProjectId);
+  }
+
+  function filteredEntries() {
+    return filterEvents(laneEntries(), { text: state.eventFilter, level: state.eventLevelFilter });
+  }
+
   function renderEvents() {
-    const list = document.getElementById('lane-events');
-    if (!list) return;
-    const laneEntries = state.events.filter((entry) => matchesEvent(entry, laneDock?.projectId ?? state.filter.projectId));
-    list.replaceChildren(...filterEventEntries(laneEntries).slice(0, EVENTS_DISPLAY_LIMIT).map(renderEventEntry));
+    const all = laneEntries();
+    const filtered = filteredEntries();
+    const message = all.length === 0 ? 'No events for this lane yet.' : 'No events match these filters.';
+    listEl.replaceChildren(...renderEventEntries(filtered, message));
+    countEl.textContent = `${filtered.length} of ${all.length} events`;
   }
 
   function exportEvents() {
-    const events = state.events.filter((entry) => matchesEvent(entry, laneDock?.projectId ?? state.filter.projectId));
-    const filtered = filterEventEntries(events);
+    const filtered = filteredEntries();
     const data = JSON.stringify(filtered, null, 2);
     const stamp = new Date().toISOString().slice(0, 19).replace(/:/g, '-');
-    downloadBlob(data, `events-${stamp}.json`, 'application/json');
+    downloadBlob(data, `events-${currentProjectId ?? 'lane'}-${stamp}.json`, 'application/json');
+    toast('Events exported', 'success');
   }
 
   return {
     el,
-    update() { renderEvents(); },
+    focus() {
+      filterInput.focus();
+    },
+    refresh() {
+      renderEvents();
+    },
+    update(projectId) {
+      currentProjectId = projectId;
+      if (filterInput.value !== (state.eventFilter ?? '')) filterInput.value = state.eventFilter ?? '';
+      if (levelSelect.value !== (state.eventLevelFilter ?? '')) levelSelect.value = state.eventLevelFilter ?? '';
+      renderEvents();
+    },
   };
 }

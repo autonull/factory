@@ -1,10 +1,11 @@
 # TODO2.md — factory2 UI/UX Refactor
 
-**Status:** planned — not implemented
+**Status:** complete — implemented 2026-12-21 (all P0–P5 items)
 **Supersedes:** `TODO.ui.md` (removed)
 **Reconciles:** the stale “UI reorganization” section in `TODO1.md`
 **Scope:** `factory2/apps/dashboard/**` plus the docs/screenshots that describe it. No backend schema or RPC contract changes.
 **Baseline:** `factory2/README.md`, `AGENTS.md`, existing dashboard code, and `factory2/screenshots/` as visual input.
+**Verification:** `npx tsc --noEmit` clean; `npx vitest run` 65/65 pass; headless Chromium smoke flows and screenshots checked with zero console errors.
 
 ## Outcome
 
@@ -31,73 +32,73 @@ While doing this, keep every existing capability, remove layout bugs, and leave 
 
 Do this first; later work builds directly on it.
 
-- [ ] **0.1 Persistent app shell:** create one `.app` shell with sidebar, main region, and overlay root. Reuse it across renders; replace only view content. Preserve focus for `input`/`textarea`/`select` (tag + aria-label/placeholder descriptor) across snapshot-driven renders. Remove the stale `sidebar pane` and keep `sidebarOpen` in state + localStorage.
-- [ ] **0.2 Overlay/modal fix:** make `modal()` own exactly one overlay. Fix `createAddLaneModal`, `createHotkeysModal`, and `createCommandPalette` (they currently pass another `modalOverlay()` into `modal()`), which intercepts pointer events and closes the dialog. Add-lane must submit via click and Enter, auto-focus the path field, and return focus on close.
-- [ ] **0.3 Lane controller + pane contract:** replace `laneDock`/GoldenLayout plumbing with one lane controller. Define a small pane contract:
+- [x] **0.1 Persistent app shell:** create one `.app` shell with sidebar, main region, and overlay root. Reuse it across renders; replace only view content. Preserve focus for `input`/`textarea`/`select` (tag + aria-label/placeholder descriptor) across snapshot-driven renders. Remove the stale `sidebar pane` and keep `sidebarOpen` in state + localStorage.
+- [x] **0.2 Overlay/modal fix:** make `modal()` own exactly one overlay. Fix `createAddLaneModal`, `createHotkeysModal`, and `createCommandPalette` (they currently pass another `modalOverlay()` into `modal()`), which intercepts pointer events and closes the dialog. Add-lane must submit via click and Enter, auto-focus the path field, and return focus on close.
+- [x] **0.3 Lane controller + pane contract:** replace `laneDock`/GoldenLayout plumbing with one lane controller. Define a small pane contract:
   - `{ el, update(projectId, data), focus?(), render?(), tick?(), onOutput?(runId), onContext?(runId), setContext?(tokens, window, source) }`
   - Lane state: `{ projectId, tab, panes, setTab }`
   - Keep pane updates independent of whether the tab is attached. Pane elements are created once per lane view, not recreated by every snapshot.
-- [ ] **0.4 State cleanup:** add `laneTab` (persisted), `sidebarOpen` (persisted), `draft.apiProvider` (default `''` instead of `undefined`), selected-task state (`viewTaskId`), selected plan state, and focus-safe modal state. Keep existing localStorage keys where already used (`factory2.theme`, `factory2.fontSize`).
-- [ ] **0.5 Timer/lifecycle refresh:** ensure the 1-second `tick()` updates cooldown countdowns, elapsed timers, stall badge, output timeout, status line, and live indicator—not just the event lists.
-- [ ] **0.6 Shared view helpers:** centralize sidebar/status/tab/row helpers so views do not duplicate DOM construction. Keep pure helpers testable and side-effect free.
-- [ ] **0.7 Remove GoldenLayout from the lane path:** the dock’s default config currently renders `lane-header` as a narrow column and stacks every pane in a narrow middle column. Migrate the lane to the fixed layout below, then remove the GoldenLayout import, vendor CSS/JS references, `vendor` build script, and `golden-layout` dependency if unused. Update `package.json`/lockfile only if the dependency is actually removed.
+- [x] **0.4 State cleanup:** add `laneTab` (persisted), `sidebarOpen` (persisted), `draft.apiProvider` (default `''` instead of `undefined`), selected-task state (`viewTaskId`), selected plan state, and focus-safe modal state. Keep existing localStorage keys where already used (`factory2.theme`, `factory2.fontSize`).
+- [x] **0.5 Timer/lifecycle refresh:** ensure the 1-second `tick()` updates cooldown countdowns, elapsed timers, stall badge, output timeout, status line, and live indicator—not just the event lists.
+- [x] **0.6 Shared view helpers:** centralize sidebar/status/tab/row helpers so views do not duplicate DOM construction. Keep pure helpers testable and side-effect free.
+- [x] **0.7 Remove GoldenLayout from the lane path:** the dock’s default config currently renders `lane-header` as a narrow column and stacks every pane in a narrow middle column. Migrate the lane to the fixed layout below, then remove the GoldenLayout import, vendor CSS/JS references, `vendor` build script, and `golden-layout` dependency if unused. Update `package.json`/lockfile only if the dependency is actually removed.
 
 ## P1 — Core lane view
 
-- [ ] **1.1 Lane layout:** full-width lane header above a responsive two-column body:
+- [x] **1.1 Lane layout:** full-width lane header above a responsive two-column body:
   - primary output panel (left, dominant)
   - right tabbed panel: **Add task**, **Tasks**, **Plan**, **Settings**, **Log**
   - stack on narrow screens; keep output usable without horizontal scrolling
-- [ ] **1.2 Lane header:** back link to Overview, name, status badge, branch, session, model selector + live model hint, counts (queued/done/failed/stopped), live context %, last tool, current file, stalled badge. Remove duplicate Wrap Up/Continue/Retry actions if the output action bar already exposes them.
-- [ ] **1.3 Tabs:** readable labels with icons/counts; `role="tablist"`/`tab`/`tabpanel`; keyboard-friendly; active tab persisted in `laneTab`. Call `pane.update()` on tab switch so newly attached panes have current data.
-- [ ] **1.4 Output pane:** rework the crowded header into rows:
+- [x] **1.2 Lane header:** back link to Overview, name, status badge, branch, session, model selector + live model hint, counts (queued/done/failed/stopped), live context %, last tool, current file, stalled badge. Remove duplicate Wrap Up/Continue/Retry actions if the output action bar already exposes them.
+- [x] **1.3 Tabs:** readable labels with icons/counts; `role="tablist"`/`tab`/`tabpanel`; keyboard-friendly; active tab persisted in `laneTab`. Call `pane.update()` on tab switch so newly attached panes have current data.
+- [x] **1.4 Output pane:** rework the crowded header into rows:
   - row 1: status line + live indicator + selected-task chip
   - row 2: model/session badges, context meter (with fallback-source handling), timeout countdown, sparkline
   - row 3: output filter, expand-all, font-size, copy, copy run ID, download
   - sticky action bar: Stop, Continue, Retry, Wrap-up (with key hints)
   - fix timeout warning precedence (danger `60s` before warn `300s`), refresh every tick, improve empty states with a direct Add-task action.
-- [ ] **1.5 Task selection drives output:** clicking a task sets `viewTaskId`; `displayedRun(projectId)` chooses that task’s running run, else its latest run, else the lane’s running run, else the latest lane run. Show a “Viewing task … · View latest” banner/reset control. Clear the selection on lane change when appropriate.
-- [ ] **1.6 Tasks tab:** render all states in one clear list:
+- [x] **1.5 Task selection drives output:** clicking a task sets `viewTaskId`; `displayedRun(projectId)` chooses that task’s running run, else its latest run, else the lane’s running run, else the latest lane run. Show a “Viewing task … · View latest” banner/reset control. Clear the selection on lane change when appropriate.
+- [x] **1.6 Tasks tab:** render all states in one clear list:
   - running
   - queued in true execution order (`#1` first, priority ascending)
   - recent history: done, failed, stopped (newest first)
   - per task: kind/label, status, run count, queue position, dispatch selector, stop/retry/remove actions, error + next-action hint, expandable run preview.
   - fix drag-reorder so DOM order equals submitted priority order (remove the current reverse compensation).
   - keep Pause/Resume and Stop all; show paused state clearly.
-- [ ] **1.7 Empty states:** no lanes, no runs, no output yet, no tasks, no matching events, no models, all models cooling.
+- [x] **1.7 Empty states:** no lanes, no runs, no output yet, no tasks, no matching events, no models, all models cooling.
 
 ## P2 — Add task, settings, plan, log
 
-- [ ] **2.1 Add task tab:** session dispatch selector with clear labels; do **not** silently reset user dispatch to `continue` during `update()`.
-- [ ] **2.2 Plan selection:** replace the duplicate dropdown + input ambiguity with TODO plan chips + custom path input. Chips come from `project.info.todoFiles`; active chip tracks `state.draft.planPath`; keep preset placeholders (`{{plan}}`) working. Focus the plan field on `A`.
-- [ ] **2.3 Presets/prompt:** keep preset dropdown and prompt textarea; place submit buttons in a clear action row; add queued feedback (toast or inline notice); keep `Ctrl+Enter` submission.
-- [ ] **2.4 Continue/Wrap Up semantics:** keep existing plan-loop behavior; Continue/Wrap-up use `dispatch: 'continue'` and the existing `task.addPrompt` payload. Resolve plan via draft plan → last plan task → first TODO file; give a clear error when none exists.
-- [ ] **2.5 Settings tab:** model preference + hint, clear session, limits summary, and a guarded “Remove lane” action (`project.remove` → navigate to Overview). Keep confirmation for destructive actions.
-- [ ] **2.6 Plan tab (repurpose existing `plan.js`):** expose plan file picker, reload, editable content, save (`project.readFile`/`writeFile`), status/error. Remove its dependency on `laneDock`.
-- [ ] **2.7 Log tab:** lane-scoped events with text/level filter, clear, export JSON; own list element instead of global `getElementById`. Keep event rows compact and color-coded.
+- [x] **2.1 Add task tab:** session dispatch selector with clear labels; do **not** silently reset user dispatch to `continue` during `update()`.
+- [x] **2.2 Plan selection:** replace the duplicate dropdown + input ambiguity with TODO plan chips + custom path input. Chips come from `project.info.todoFiles`; active chip tracks `state.draft.planPath`; keep preset placeholders (`{{plan}}`) working. Focus the plan field on `A`.
+- [x] **2.3 Presets/prompt:** keep preset dropdown and prompt textarea; place submit buttons in a clear action row; add queued feedback (toast or inline notice); keep `Ctrl+Enter` submission.
+- [x] **2.4 Continue/Wrap Up semantics:** keep existing plan-loop behavior; Continue/Wrap-up use `dispatch: 'continue'` and the existing `task.addPrompt` payload. Resolve plan via draft plan → last plan task → first TODO file; give a clear error when none exists.
+- [x] **2.5 Settings tab:** model preference + hint, clear session, limits summary, and a guarded “Remove lane” action (`project.remove` → navigate to Overview). Keep confirmation for destructive actions.
+- [x] **2.6 Plan tab (repurpose existing `plan.js`):** expose plan file picker, reload, editable content, save (`project.readFile`/`writeFile`), status/error. Remove its dependency on `laneDock`.
+- [x] **2.7 Log tab:** lane-scoped events with text/level filter, clear, export JSON; own list element instead of global `getElementById`. Keep event rows compact and color-coded.
 
 ## P3 — Supporting views and models
 
-- [ ] **3.1 Models page:** align markup and CSS (`.model-list`, `.model-row`, `.model-main`, `.model-rank`, `.model-actions`) so rows keep card/grid styling. Show rank, enabled toggle, availability (`ready`/`cooling`/`disabled`), `next` badge, cooldown countdown, `Retry now`, reorder ↑/↓, and Remove. Keep Add + Fetch from opencode API; put the API helper behind `<details>` if it reduces noise.
-- [ ] **3.2 Model correctness:** make `queueSummary()` and model hints compare `cooldown_until` with `Date.now()`; expired cooldowns must count as ready. Fill missing draft values (`apiProvider`) with `''`. Avoid `undefined` rendering.
-- [ ] **3.3 Overview:** add an Add-lane CTA in the header and empty state; keep system status strip, lane cards, counts, model summary, and session. Make lane cards clearly clickable and improve metadata hierarchy.
-- [ ] **3.4 Runs:** keep search + status/model/date filters; add lane links; polish empty states; keep capped-run note.
-- [ ] **3.5 Activity:** keep project/level filters and add text search; populate immediately on navigation and update on new events (no 1s blank delay). Consider a shared event-list renderer with the lane Log tab.
+- [x] **3.1 Models page:** align markup and CSS (`.model-list`, `.model-row`, `.model-main`, `.model-rank`, `.model-actions`) so rows keep card/grid styling. Show rank, enabled toggle, availability (`ready`/`cooling`/`disabled`), `next` badge, cooldown countdown, `Retry now`, reorder ↑/↓, and Remove. Keep Add + Fetch from opencode API; put the API helper behind `<details>` if it reduces noise.
+- [x] **3.2 Model correctness:** make `queueSummary()` and model hints compare `cooldown_until` with `Date.now()`; expired cooldowns must count as ready. Fill missing draft values (`apiProvider`) with `''`. Avoid `undefined` rendering.
+- [x] **3.3 Overview:** add an Add-lane CTA in the header and empty state; keep system status strip, lane cards, counts, model summary, and session. Make lane cards clearly clickable and improve metadata hierarchy.
+- [x] **3.4 Runs:** keep search + status/model/date filters; add lane links; polish empty states; keep capped-run note.
+- [x] **3.5 Activity:** keep project/level filters and add text search; populate immediately on navigation and update on new events (no 1s blank delay). Consider a shared event-list renderer with the lane Log tab.
 
 ## P4 — Interaction, accessibility, visual polish
 
-- [ ] **4.1 Keyboard and command palette:** retain `Esc`, `C`, `R`, `W`, `A`, `T`, `S`, `L`, `M`, `B`, `N`, `?`, `Ctrl/Cmd+Enter`, `Ctrl/Cmd+K`. Update the `?` modal and command palette to match the final layout; add Plan-tab focus shortcut if useful (`P`). Ensure Escape closes modal before stopping a run, and typing in forms never triggers shortcuts.
-- [ ] **4.2 Accessibility:** `aria-current`, `role=tab*`, `aria-selected`, `aria-label` on icon buttons, visible focus rings, `aria-live` for status/toasts, and status color + text/icon (never color alone).
-- [ ] **4.3 Visual system:** clean `style.css`; remove duplicate dead rules from old dashboards; keep CSS variables/tokens for dark and light themes; tighten typography, spacing, borders, and status tones. Use a compact, calm log style for output.
-- [ ] **4.4 Responsive:** sidebar drawer/collapse on narrow screens; stack output and right tabs; allow output actions/toolbar to wrap cleanly; verify mobile overview/models/lane.
-- [ ] **4.5 Motion/focus polish:** retain reduced-motion support; avoid layout jank on live output; preserve scroll lock and selected/expanded output state.
+- [x] **4.1 Keyboard and command palette:** retain `Esc`, `C`, `R`, `W`, `A`, `T`, `S`, `L`, `M`, `B`, `N`, `?`, `Ctrl/Cmd+Enter`, `Ctrl/Cmd+K`. Update the `?` modal and command palette to match the final layout; add Plan-tab focus shortcut if useful (`P`). Ensure Escape closes modal before stopping a run, and typing in forms never triggers shortcuts.
+- [x] **4.2 Accessibility:** `aria-current`, `role=tab*`, `aria-selected`, `aria-label` on icon buttons, visible focus rings, `aria-live` for status/toasts, and status color + text/icon (never color alone).
+- [x] **4.3 Visual system:** clean `style.css`; remove duplicate dead rules from old dashboards; keep CSS variables/tokens for dark and light themes; tighten typography, spacing, borders, and status tones. Use a compact, calm log style for output.
+- [x] **4.4 Responsive:** sidebar drawer/collapse on narrow screens; stack output and right tabs; allow output actions/toolbar to wrap cleanly; verify mobile overview/models/lane.
+- [x] **4.5 Motion/focus polish:** retain reduced-motion support; avoid layout jank on live output; preserve scroll lock and selected/expanded output state.
 
 ## P5 — Documentation, screenshots, verification
 
-- [ ] **5.1 Documentation:** update `factory2/README.md` UI/layout/architecture sections (remove GoldenLayout claims if removed; document tabs, shortcuts, models, plan tab, no backend changes). Correct `TODO1.md`’s stale UI-reorganization and focus/app-shell claims; mark `TODO2.md` completion there.
-- [ ] **5.2 Screenshots:** refresh `factory2/screenshots/*.png` for the current fake-opencode setup: overview-empty, overview, models, lane empty/add, lane running, lane done, lane tasks/queue, lane failed, lane plan/settings/log, activity, mobile overview/models/lane. Update README screenshot table.
-- [ ] **5.3 Verification:** run `npx tsc --noEmit` and `npx vitest run` (65/65 baseline). Use an ad-hoc headless browser smoke pass for key UI flows: add lane, queue prompt/plan, stream output, stop, retry, reorder, pause/resume, select task, model add/reorder/disable/cooldown, theme toggle, shortcuts, modals. Do not add brittle DOM tests to the main suite; add pure unit coverage only for new helper logic if valuable.
-- [ ] **5.4 Cleanup:** delete unused pane/module code (`panes/sidebar.js` is obsolete; keep or repurpose `plan.js`), remove dead CSS/imports/helpers, and ensure no console errors in the browser.
+- [x] **5.1 Documentation:** update `factory2/README.md` UI/layout/architecture sections (remove GoldenLayout claims if removed; document tabs, shortcuts, models, plan tab, no backend changes). Correct `TODO1.md`’s stale UI-reorganization and focus/app-shell claims; mark `TODO2.md` completion there.
+- [x] **5.2 Screenshots:** refresh `factory2/screenshots/*.png` for the current fake-opencode setup: overview-empty, overview, models, lane empty/add, lane running, lane done, lane tasks/queue, lane failed, lane plan/settings/log, activity, mobile overview/models/lane. Update README screenshot table.
+- [x] **5.3 Verification:** run `npx tsc --noEmit` and `npx vitest run` (65/65 baseline). Use an ad-hoc headless browser smoke pass for key UI flows: add lane, queue prompt/plan, stream output, stop, retry, reorder, pause/resume, select task, model add/reorder/disable/cooldown, theme toggle, shortcuts, modals. Do not add brittle DOM tests to the main suite; add pure unit coverage only for new helper logic if valuable.
+- [x] **5.4 Cleanup:** delete unused pane/module code (`panes/sidebar.js` is obsolete; keep or repurpose `plan.js`), remove dead CSS/imports/helpers, and ensure no console errors in the browser.
 
 ## Files expected to change
 
@@ -120,3 +121,11 @@ Do this first; later work builds directly on it.
 - Non-lane inputs keep focus across snapshot updates; keyboard shortcuts and command palette match docs.
 - Theme, responsive mobile layout, plan editor, activity, runs, and event export all remain functional.
 - `npx tsc --noEmit` passes; `npx vitest run` stays green (65/65 baseline unless deliberately extended); README/screenshots match the shipped UI.
+
+## Completion notes (2026-12-21)
+
+- **Implemented modules:** `apps/dashboard/shared/state.js` (state, RPC, views, modals, event renderer), `shared/lane.js` (lane controller + tab registry + header), `shared/helpers.js` (pure queue/plan/context/filter helpers), `shared/dom.js` (DOM + focus helpers), and `panes/{output,enqueue,queue,plan,advanced,events}.js`.
+- **Removed:** GoldenLayout import/vendor assets, `golden-layout` dependency/lockfile entry, `vendor` script (and root `factory:vendor`), `panes/sidebar.js`, `panes/lane-header.js`, and dead dock CSS.
+- **Behavior notes:** Add task uses TODO plan chips + custom path input; Continue/Wrap-up always use `dispatch: "continue"`; entering an expired cooldown counts as `ready` using `Date.now()`; Plan tab autoloads the first selected TODO file but never overwrites unsaved edits without Reload; sidebar defaults closed on narrow screens and persists `factory2.sidebarOpen`; active lane tab persists `factory2.laneTab`; `P` opens Plan and focuses the editor.
+- **Screenshots:** refreshed partition: `overview-empty`, `overview`, `models`, `lane-empty`, `lane-running`, `lane-queue`, `lane-done`, `lane-failed`, `lane-plan`, `lane-settings`, `lane-log`, `activity`, `mobile-overview`, `mobile-models`, `mobile-lane`; obsolete old UI captures removed and README table updated.
+- **Remaining work:** none planned for TODO2. Backend schema/RPC stayed unchanged.

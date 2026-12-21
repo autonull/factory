@@ -1,95 +1,190 @@
-import { h, state, laneDock, icon, dispatchOptions, call, fail, laneData, render, planOptions } from '../shared/state.js';
+import { h, icon } from '../shared/dom.js';
+import {
+  state, dispatchOptions, call, fail, toast,
+} from '../shared/state.js';
 
 export function createEnqueuePane() {
+  let currentProjectId = null;
+  let feedbackTimer = 0;
+
   const dispatch = h('select', {
     'aria-label': 'Session dispatch',
     on: { change: (event) => { state.draft.dispatch = event.target.value; } },
   }, ...dispatchOptions(true));
-  dispatch.value = state.draft.dispatch;
+  dispatch.value = state.draft.dispatch ?? 'continue';
 
-  const planSelect = h('select', {
-    'aria-label': 'Plan file',
-    value: state.draft.planPath,
-    on: { change: (event) => {
-      state.draft.planPath = event.target.value;
-      const preset = state.presets.find((item) => item.id === state.draft.presetId);
-      if (preset?.needsPlan) applyPreset(preset);
-      render();
-    } },
-  });
+  const planChips = h('div', { class: 'plan-chips', role: 'group', 'aria-label': 'TODO plans' });
   const planPath = h('input', {
-    'aria-label': 'Plan file path (custom)',
-    placeholder: 'TODO12.md',
-    value: state.draft.planPath,
-    on: { input: (event) => { state.draft.planPath = event.target.value; } },
+    'aria-label': 'Plan file path',
+    placeholder: 'TODO12.md (or pick a chip above)',
+    value: state.draft.planPath ?? '',
+    on: {
+      input: (event) => {
+        state.draft.planPath = event.target.value;
+        paintChips();
+        syncPresetForPlan();
+      },
+    },
   });
-  const addPlan = h('form', {
-    class: 'add-row add-plan',
-    on: { submit: (event) => {
-      event.preventDefault();
-      const path = planPath.value.trim();
-      if (!path || !laneDock) return;
-      call('task.add', { projectId: laneDock.projectId, path, dispatch: dispatch.value }).then(() => {
-        state.draft.planPath = '';
-        planPath.value = '';
-        state.notice = '';
-      }).catch(fail);
-    } },
-  }, planPath, h('button', { type: 'submit' }, icon('➕'), ' Queue plan'));
 
+  const presetSelect = h('select', {
+    'aria-label': 'Prompt preset',
+    on: {
+      change: (event) => {
+        const preset = state.presets.find((item) => item.id === event.target.value);
+        state.draft.presetId = preset?.id ?? '';
+        applyPreset(preset);
+      },
+    },
+  });
   const promptText = h('textarea', {
     'aria-label': 'Prompt',
     placeholder: 'Ask the model to do something…',
-    rows: 3,
-    value: state.draft.prompt,
+    rows: 5,
+    value: state.draft.prompt ?? '',
     on: { input: (event) => { state.draft.prompt = event.target.value; } },
   });
-  const applyPreset = (preset) => {
-    if (!preset) return;
-    const plan = state.draft.planPath.trim() || 'TODO.md';
-    state.draft.prompt = preset.template.replaceAll('{{plan}}', plan);
-    promptText.value = state.draft.prompt;
-  };
-  const presetSelect = h('select', {
-    'aria-label': 'Prompt preset',
-    on: { change: (event) => {
-      const preset = state.presets.find((item) => item.id === event.target.value);
-      state.draft.presetId = preset?.id ?? '';
-      applyPreset(preset);
-    } },
-  });
-  const addPrompt = h('form', {
-    class: 'add-row add-prompt',
-    on: { submit: (event) => {
-      event.preventDefault();
-      const prompt = promptText.value.trim();
-      if (!prompt || !laneDock) return;
-      call('task.addPrompt', {
-        projectId: laneDock.projectId,
-        prompt,
-        planPath: state.draft.planPath.trim() || undefined,
-        dispatch: dispatch.value,
-      }).then(() => {
-        state.draft.prompt = '';
-        state.draft.presetId = '';
-        promptText.value = '';
-        presetSelect.value = '';
-        state.notice = '';
-      }).catch(fail);
-    } },
-  }, promptText, h('button', { type: 'submit' }, icon('➕'), ' Queue prompt'));
+  const feedback = h('p', { class: 'small muted queue-feedback', role: 'status', 'aria-live': 'polite' });
 
-  const el = h('div', { class: 'pane pane-side pane-enqueue' },
-    h('div', { class: 'side-group' }, icon('🔗'), ' Session'),
-    dispatch,
+  function currentInfo() {
+    return state.info?.projectId === currentProjectId ? state.info : null;
+  }
+
+  function setFeedback(message, tone = '') {
+    if (feedbackTimer) clearTimeout(feedbackTimer);
+    feedback.textContent = message;
+    feedback.className = `small queue-feedback${tone ? ` ${tone}` : ''}`;
+    if (message) {
+      feedbackTimer = setTimeout(() => {
+        if (feedback.textContent === message) feedback.textContent = '';
+      }, 3000);
+    }
+  }
+
+  function applyPreset(preset) {
+    if (!preset) return;
+    const plan = state.draft.planPath.trim() || currentInfo()?.todoFiles?.[0] || 'TODO.md';
+    state.draft.prompt = String(preset.template ?? '').replaceAll('{{plan}}', plan);
+    if (promptText.value !== state.draft.prompt) promptText.value = state.draft.prompt;
+  }
+
+  function syncPresetForPlan() {
+    if (!state.draft.presetId) return;
+    const preset = state.presets.find((item) => item.id === state.draft.presetId);
+    if (preset) applyPreset(preset);
+  }
+
+  function paintChips() {
+    const todoFiles = currentInfo()?.todoFiles ?? [];
+    if (!todoFiles.length) {
+      planChips.replaceChildren(h('span', { class: 'small muted' }, 'No TODO files detected in this repo.'));
+      return;
+    }
+    const activePath = state.draft.planPath.trim();
+    planChips.replaceChildren(...todoFiles.map((file) => h('button', {
+      class: `chip plan-chip${activePath === file ? ' active' : ''}`,
+      type: 'button',
+      'aria-pressed': String(activePath === file),
+      title: file,
+      on: {
+        click: () => {
+          state.draft.planPath = file;
+          planPath.value = file;
+          paintChips();
+          syncPresetForPlan();
+          setFeedback('');
+        },
+      },
+    }, icon('📝'), ` ${file}`)));
+  }
+
+  function submitPlan() {
+    if (!currentProjectId) return;
+    const path = (planPath.value.trim() || state.draft.planPath.trim());
+    if (!path) {
+      setFeedback('Enter a plan path or choose a TODO chip.', 'error');
+      return;
+    }
+    call('task.add', {
+      projectId: currentProjectId,
+      path,
+      dispatch: dispatch.value,
+    }).then(() => {
+      state.draft.planPath = '';
+      planPath.value = '';
+      paintChips();
+      state.notice = '';
+      setFeedback(`Queued plan: ${path}`);
+      toast(`Plan queued: ${path}`, 'success');
+    }).catch((error) => {
+      setFeedback(error instanceof Error ? error.message : String(error), 'error');
+      fail(error);
+    });
+  }
+
+  function submitPrompt() {
+    if (!currentProjectId) return;
+    const prompt = promptText.value.trim();
+    if (!prompt) {
+      setFeedback('Write a prompt before queueing.', 'error');
+      return;
+    }
+    const planPathValue = state.draft.planPath.trim() || undefined;
+    call('task.addPrompt', {
+      projectId: currentProjectId,
+      prompt,
+      planPath: planPathValue,
+      dispatch: dispatch.value,
+    }).then(() => {
+      state.draft.prompt = '';
+      state.draft.presetId = '';
+      promptText.value = '';
+      presetSelect.value = '';
+      state.notice = '';
+      setFeedback(planPathValue ? `Queued prompt for ${planPathValue}` : 'Queued prompt');
+      toast('Prompt queued', 'success');
+    }).catch((error) => {
+      setFeedback(error instanceof Error ? error.message : String(error), 'error');
+      fail(error);
+    });
+  }
+
+  const planForm = h('form', {
+    class: 'stack tight add-plan',
+    on: { submit: (event) => { event.preventDefault(); submitPlan(); } },
+  },
     h('div', { class: 'side-group' }, icon('📝'), ' Plan'),
-    planSelect,
-    addPlan,
+    planChips,
+    h('div', { class: 'plan-input-row' }, planPath),
+  );
+
+  const promptForm = h('form', {
+    class: 'stack tight add-prompt',
+    on: { submit: (event) => { event.preventDefault(); submitPrompt(); } },
+  },
     h('div', { class: 'side-group' }, icon('✨'), ' Preset'),
     presetSelect,
     h('div', { class: 'side-group' }, icon('💬'), ' Prompt'),
-    addPrompt,
+    promptText,
   );
+
+  const actionRow = h('div', { class: 'action-row' },
+    h('button', { class: 'primary', type: 'button', on: { click: submitPlan } }, icon('➕'), ' Queue plan'),
+    h('button', { class: 'primary', type: 'button', on: { click: submitPrompt } }, icon('💬'), ' Queue prompt'),
+  );
+
+  const el = h('div', { class: 'pane pane-add' },
+    h('div', { class: 'side-group' }, icon('🔗'), ' Session'),
+    dispatch,
+    h('p', { class: 'small muted' }, 'Continue keeps the session, fresh starts a new one, fork branches it.'),
+    planForm,
+    promptForm,
+    actionRow,
+    feedback,
+  );
+
+  paintChips();
+
   return {
     el,
     focus() {
@@ -97,25 +192,24 @@ export function createEnqueuePane() {
       planPath.select?.();
     },
     update(projectId) {
-      const info = state.info?.projectId === projectId ? state.info : null;
-      const todoFiles = info?.todoFiles ?? [];
-      planSelect.replaceChildren(...planOptions(todoFiles));
-      planSelect.value = state.draft.planPath;
-      presetSelect.replaceChildren(
+      currentProjectId = projectId;
+      paintChips();
+      const presetOptions = [
         h('option', { value: '' }, '✨ Preset prompt…'),
         ...state.presets.map((preset) => h('option', { value: preset.id }, `✨ ${preset.name}`)),
-      );
-      presetSelect.value = state.draft.presetId;
-
-      const { tasks } = laneData(projectId);
-      const lastPlanTask = tasks.toReversed().find(t => t.kind === 'plan' && t.status === 'done');
-      if (lastPlanTask && state.draft.dispatch !== 'continue') {
-        state.draft.dispatch = 'continue';
-      }
-      dispatch.value = state.draft.dispatch;
-
-      if (planPath.value !== state.draft.planPath) planPath.value = state.draft.planPath;
-      if (promptText.value !== state.draft.prompt) promptText.value = state.draft.prompt;
+      ];
+      presetSelect.replaceChildren(...presetOptions);
+      presetSelect.value = state.presets.some((preset) => preset.id === state.draft.presetId)
+        ? state.draft.presetId
+        : '';
+      if (state.draft.presetId && !presetSelect.value) state.draft.presetId = '';
+      dispatch.value = state.draft.dispatch ?? 'continue';
+      if (planPath.value !== (state.draft.planPath ?? '')) planPath.value = state.draft.planPath ?? '';
+      if (promptText.value !== (state.draft.prompt ?? '')) promptText.value = state.draft.prompt ?? '';
+    },
+    destroy() {
+      if (feedbackTimer) clearTimeout(feedbackTimer);
+      feedbackTimer = 0;
     },
   };
 }

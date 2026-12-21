@@ -7,3 +7,11 @@ export const PREVIEW_LINES = 10;
 export const EVENTS_DISPLAY_LIMIT = 300;
 export const OUTPUT_ENTRIES_MAX = 500;
 export const TOAST_DEFAULT_DURATION = 3_000;
+
+export const STATUS_ICONS = {
+  running: '🏃', queued: '⏳', waiting: '🕒', blocked: '🚫', done: '✅', failed: '❌', stopped: '⏹️',
+  idle: '⚪', pending: '⏳', error: '❌', warn: '⚠️', info: 'ℹ️', ready: '✅', cooling: '⏳', disabled: '⏸️',
+  success: '✅', next: '▶', plan: '📝', prompt: '💬',
+};
+
+export const DISPATCHES = ['continue', 'fresh', 'fork'];

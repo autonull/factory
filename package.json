@@ -13,7 +13,6 @@
     "factory:typecheck": "pnpm --dir factory2 typecheck",
     "factory:lab:new": "pnpm --dir factory2 lab:new",
     "factory:lab:accept": "pnpm --dir factory2 lab:accept",
-    "factory:vendor": "pnpm --dir factory2 vendor",
     "dashboard:build": "cd dashboard && npm run build",
     "dashboard:dev": "cd dashboard && npm run dev",
     "web:build": "cd web && npm run build",

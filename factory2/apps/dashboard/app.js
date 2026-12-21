@@ -1,6 +1,6 @@
 import {
-  state, laneDock, loadSavedLayouts, connect, render, applyTheme, parseRoute, laneData,
-  focusPane, continuePlan, retryLast, wrapUp, toggleSidebar, call, fail, tick,
+  state, connect, render, applyTheme, parseRoute, laneData, toggleSidebar, call, fail, tick,
+  openModal, closeModal, continuePlan, retryLast, wrapUp,
 } from './shared/state.js';
 
 const connBanner = document.createElement('div');
@@ -10,15 +10,11 @@ connBanner.setAttribute('aria-live', 'polite');
 connBanner.textContent = '⚠️ Disconnected — reconnecting…';
 document.body.append(connBanner);
 
-// Start the app
-loadSavedLayouts();
-document.documentElement.style.setProperty('--output-font-size', state.fontSize + 'rem');
+document.documentElement.style.setProperty('--output-font-size', `${state.fontSize}rem`);
 applyTheme();
 connect();
 render();
 
-// 1s loop: cooldown countdowns, elapsed timers, stalled badge (lost in the
-// dashboard modularization; restored).
 setInterval(tick, 1000);
 
 window.addEventListener('hashchange', render);
@@ -37,14 +33,13 @@ document.addEventListener('keydown', (event) => {
   }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
     event.preventDefault();
-    state.modal = { type: 'commandPalette', data: {} };
-    render();
+    openModal('commandPalette');
     return;
   }
   if (event.key === 'Escape') {
     if (state.modal.type) {
-      state.modal = { type: null, data: null };
-      render();
+      event.preventDefault();
+      closeModal();
     } else if (typing) {
       target.blur();
     } else {
@@ -66,17 +61,17 @@ document.addEventListener('keydown', (event) => {
   }
   if (event.key === '?' || (event.shiftKey && key === '/')) {
     event.preventDefault();
-    state.modal = { type: 'hotkeys', data: {} };
-    render();
+    openModal('hotkeys');
     return;
   }
-  if (key === 'b') { event.preventDefault(); toggleSidebar(); }
-  else if (key === 'n') { event.preventDefault(); state.modal = { type: 'addLane', data: {} }; render(); }
-  else if (r.view === 'lane') {
-    if (key === 'a') { event.preventDefault(); if (focusPane('enqueue')) laneDock?.components.get('enqueue')?.focus?.(); }
-    else if (key === 't') { event.preventDefault(); focusPane('queue'); }
-    else if (key === 's') { event.preventDefault(); focusPane('advanced'); }
-    else if (key === 'l') { event.preventDefault(); focusPane('events'); }
+  if (key === 'b') { event.preventDefault(); toggleSidebar(); return; }
+  if (key === 'n') { event.preventDefault(); openModal('addLane'); return; }
+  if (r.view === 'lane') {
+    if (key === 'a') { event.preventDefault(); state.lane?.focusTab('add'); }
+    else if (key === 't') { event.preventDefault(); state.lane?.setTab('tasks'); }
+    else if (key === 'p') { event.preventDefault(); state.lane?.focusTab('plan'); }
+    else if (key === 's') { event.preventDefault(); state.lane?.setTab('settings'); }
+    else if (key === 'l') { event.preventDefault(); state.lane?.setTab('log'); }
     else if (key === 'c') { event.preventDefault(); continuePlan(); }
     else if (key === 'r') { event.preventDefault(); retryLast(); }
     else if (key === 'w') { event.preventDefault(); wrapUp(); }

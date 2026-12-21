@@ -1,176 +1,43 @@
-// Shared state and utilities - no circular dependencies
+// Shared state, RPC, and view composition for the dashboard.
 
-import { GoldenLayout, LayoutConfig } from '../vendor/golden-layout.js';
-import { fmtTime } from './dom.js';
-import { EVENTS_DISPLAY_LIMIT, TOAST_DEFAULT_DURATION } from './constants.js';
-import { createOutputPane } from '../panes/output.js';
-import { createEnqueuePane } from '../panes/enqueue.js';
-import { createQueuePane } from '../panes/queue.js';
-import { createAdvancedPane } from '../panes/advanced.js';
-import { createEventsPane } from '../panes/events.js';
-import { createSidebarPane } from '../panes/sidebar.js';
-import { createLaneHeaderPane } from '../panes/lane-header.js';
-import { createPlanPane } from '../panes/plan.js';
+import { EVENTS_DISPLAY_LIMIT, TOAST_DEFAULT_DURATION, STATUS_ICONS, DISPATCHES } from './constants.js';
+import {
+  h, icon, badgeIcon, statusBadge, fmtTime, makeButton, copyToClipboard, downloadBlob,
+  focusDescriptor, restoreFocusDescriptor,
+} from './dom.js';
+import {
+  fmtDuration, coolingLeft, isCooling, modelAvailability, contextFraction, contextPercent,
+  dispatchLabel, taskLabel, shortText, lastLines, displayedRunFrom,
+  resolvePlanPathFrom, queueSummaryFromModels, filterEvents,
+} from './helpers.js';
+import { createLaneController, destroyLaneController } from './lane.js';
+
+export { h, icon, badgeIcon, statusBadge, fmtTime, makeButton, copyToClipboard, downloadBlob };
+export {
+  fmtDuration, coolingLeft, modelAvailability, contextFraction, contextPercent,
+  dispatchLabel, taskLabel, shortText, lastLines, filterEvents,
+};
+export { STATUS_ICONS, DISPATCHES };
 
 const app = document.getElementById('app');
+let shell = null;
+let pendingFocus = null;
 
-export const STATUS_ICONS = {
-  running: '🏃', queued: '⏳', waiting: '🕒', blocked: '🚫', done: '✅', failed: '❌', stopped: '⏹️',
-  idle: '⚪', pending: '⏳', error: '❌', warn: '⚠️', info: 'ℹ️', ready: '✅', cooling: '⏳', disabled: '⏸️',
-  next: '▶', plan: '📝', prompt: '💬',
-};
-
-export const DISPATCHES = ['continue', 'fresh', 'fork'];
-
-export function icon(symbol) {
-  return Object.assign(document.createElement('span'), { className: 'emoji', 'aria-hidden': 'true', textContent: symbol });
+function savedFontSize() {
+  const value = parseFloat(localStorage.getItem('factory2.fontSize') ?? '');
+  return Number.isFinite(value) && value >= 0.7 && value <= 1.3 ? value : 1.0;
 }
 
-export function badgeIcon(status) {
-  return icon(STATUS_ICONS[status] ?? '•');
+function initialSidebarOpen() {
+  const saved = localStorage.getItem('factory2.sidebarOpen');
+  if (saved !== null) return saved !== '0';
+  return !(typeof window !== 'undefined' && window.matchMedia?.('(max-width: 50rem)').matches);
 }
 
-export function statusBadge(status, extra = '') {
-  return h('span', { class: `badge ${status}${extra ? ` ${extra}` : ''}` },
-    badgeIcon(status), ' ', status);
-}
-
-export function dispatchLabel(value) {
-  return value === 'continue'
-    ? '🔗 continue session'
-    : value === 'fresh' ? '🆕 fresh (new session)' : '🌿 fork session';
-}
-
-export function dispatchOptions(labels = false) {
-  return DISPATCHES.map((value) => h('option', { value }, labels ? dispatchLabel(value) : value));
-}
-
-export function taskLabel(task) {
-  if (task.kind !== 'prompt') return task.path;
-  if (task.plan_path && task.prompt === 'continue') return `continue ${task.plan_path}`;
-  if (task.plan_path && (task.iteration ?? 1) > 1) return `fresh ${task.plan_path}`;
-  return task.prompt;
-}
-
-export function planContextOf(projectId) {
-  const info = state.info?.projectId === projectId ? state.info : null;
-  return info?.plan ?? null;
-}
-
-export function planContextNode(plan) {
-  if (!plan) return null;
-  const { percent, checked, total, next } = plan;
-  if (percent !== undefined) {
-    return h('span', { class: 'plan-progress' }, icon('📈'), ` ${percent}%`);
-  }
-  if (checked !== undefined && total !== undefined) {
-    return h('span', { class: 'plan-progress' }, icon('📋'), ` ${checked}/${total}`);
-  }
-  if (next?.text) {
-    return h('span', { class: 'plan-progress' }, icon('⏭️'), ` ${shortText(next.text)}`);
-  }
-  return null;
-}
-
-/** Render the "Select plan…" dropdown options from a project's todo files. */
-export function planOptions(todoFiles) {
-  return [
-    h('option', { value: '' }, '📝 Select plan…'),
-    ...todoFiles.map((file) => h('option', { value: file }, file)),
-  ];
-}
-
-export function shortText(text, max = 48) {
-  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
-}
-
-export function modelHintNode(project) {
-  if (!project.model) return [icon('⚙️'), ' Auto'];
-  const summary = modelSummary(project);
-  const now = Date.now();
-  if (summary.preferredReady) {
-    return [icon('✅'), ` ${project.model} preferred · next ready ${summary.next}`];
-  }
-  if (summary.preferredCooling) {
-    const preferredModel = summary.preferred;
-    const until = preferredModel?.cooldown_until ?? 0;
-    const label = until > now ? `cooling (${coolingLeft(until)}s)` : 'cooling';
-    const coolingEl = h('span', { class: 'warn', 'data-cooldown': until || '', 'data-before': 'cooling (', 'data-after': ')' }, label);
-    return [icon('⏳'), ` prefers ${project.model} (`, coolingEl, `) · waiting for ${summary.waitingFor}`];
-  }
-  if (summary.preferredDisabled) {
-    return [icon('⛔'), ` prefers ${project.model} (`, stateNode(summary.preferredDisabled), ') · disabled'];
-  }
-  if (summary.ready.length) {
-    return [icon('✅'), ` ${summary.ready.length} ready · `, icon('⏳'), ` ${summary.cooling.length} cooling · `, icon('⏸️'), ` ${summary.disabled.length} disabled`];
-  }
-  if (summary.cooling.length) {
-    return [icon('⏳'), ` all enabled models cooling down · next ${summary.waitingFor}`];
-  }
-  return summary.models.length === 0
-    ? [icon('⚙️'), ' no models configured — open Models (M)']
-    : [icon('⛔'), ' no model enabled — open Models (M)'];
-}
-
-function stateNode(state) {
-  if (state === 'ready') return h('span', {}, 'ready');
-  if (state === 'cooling') return h('span', { class: 'warn' }, 'cooling');
-  return h('span', { class: 'muted' }, 'disabled');
-}
-
-export function modelSummary(project) {
-  const { models, ready, cooling, disabled } = queueSummary();
-  const preferred = project.model ? models.find(m => m.identifier === project.model) : null;
-  const next = ready[0] ?? cooling[0] ?? null;
-  return {
-    preferred,
-    preferredReady: preferred?.enabled && !preferred?.cooldown_until,
-    preferredCooling: preferred?.enabled && preferred?.cooldown_until,
-    preferredDisabled: preferred && !preferred.enabled,
-    ready,
-    cooling,
-    disabled,
-    next: next?.identifier,
-    waitingFor: next?.identifier ?? 'none',
-  };
-}
-
-function modelCandidates(project) {
-  let queue = listModels();
-  if (queue.length === 0) return [];
-  const byName = new Map(queue.map((model) => [model.identifier, model]));
-  const enabled = queue
-    .filter((model) => model.enabled)
-    .toSorted((left, right) => left.priority - right.priority || left.created_at - right.created_at)
-    .map((model) => model.identifier);
-  const candidates = [];
-  const add = (identifier) => {
-    if (!identifier) return;
-    const row = byName.get(identifier);
-    if (row && !row.enabled) return;
-    if (!candidates.includes(identifier)) candidates.push(identifier);
-  };
-  add(project.model);
-  for (const identifier of enabled) add(identifier);
-  return candidates;
-}
-
-function nextReadyModel(project) {
-  const now = Date.now();
-  const candidates = modelCandidates(project);
-  if (candidates.length === 0) return null;
-  return candidates.find((model) => {
-    const m = listModels().find(m => m.identifier === model);
-    return m && !m.cooldown_until;
-  }) ?? null;
-}
-
-// Will be initialized by app.js
-export let laneDock = null;
 export let state = {
-  snapshot: { projects: [], tasks: [], runs: [], model: '', models: [] },
+  snapshot: { projects: [], tasks: [], runs: [], model: '', models: [], limits: {} },
   events: [],
-  filter: { projectId: '', level: '' },
+  filter: { projectId: '', level: '', q: '' },
   eventFilter: '',
   eventLevelFilter: '',
   viewTaskId: null,
@@ -182,19 +49,23 @@ export let state = {
   selectedEntryIndex: -1,
   outputFilter: '',
   scrollLock: false,
-  fontSize: 1.0,
+  fontSize: savedFontSize(),
   info: null,
   notice: '',
   presets: [],
-  draft: { repoPath: '', planPath: '', prompt: '', dispatch: 'continue', presetId: '', newModel: '' },
+  draft: {
+    repoPath: '', planPath: '', prompt: '', dispatch: 'continue',
+    presetId: '', newModel: '', apiProvider: '',
+  },
   commandFilter: '',
+  commandSelected: 0,
   lastOutputAt: 0,
   ready: false,
-  dock: { sidebar: localStorage.getItem('factory2.dock.sidebar') !== '0' },
+  sidebarOpen: initialSidebarOpen(),
+  laneTab: localStorage.getItem('factory2.laneTab') || 'add',
   modal: { type: null, data: null },
-  toasts: [],
-  layout: {},
   focusedBeforeModal: null,
+  toasts: [],
   selectedPlan: '',
   outputMeta: new Map(),
   runActivity: new Map(),
@@ -202,7 +73,13 @@ export let state = {
   queueKnown: false,
   theme: localStorage.getItem('factory2.theme') ?? 'auto',
   runFilter: { q: '', status: '', model: '', from: '', to: '' },
+  lane: null,
+  activityRefresh: null,
 };
+
+/* ------------------------------------------------------------------ */
+/* Theme                                                               */
+/* ------------------------------------------------------------------ */
 
 export function resolvedTheme() {
   if (state.theme === 'dark' || state.theme === 'light') return state.theme;
@@ -224,212 +101,14 @@ export function toggleTheme() {
   render();
 }
 
+/* ------------------------------------------------------------------ */
+/* RPC + notifications                                                 */
+/* ------------------------------------------------------------------ */
+
 let ws;
 let nextId = 1;
 let outputFrame = 0;
 const pending = new Map();
-
-// DOM helpers
-export function h(tag, props = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (key === 'class') node.className = value;
-    else if (key === 'on') for (const [event, fn] of Object.entries(value)) node.addEventListener(event, fn);
-    else if (key === 'text') node.textContent = value;
-    else if (key in node) node[key] = value;
-    else node.setAttribute(key, value);
-  }
-  for (const child of children.flat()) {
-    if (child === null || child === undefined || child === false) continue;
-    node.append(child instanceof Node ? child : String(child));
-  }
-  return node;
-}
-
-export function fmtDuration(ms) {
-  const total = Math.max(0, Math.floor(ms / 1000));
-  const m = Math.floor(total / 60);
-  const s = total % 60;
-  if (m >= 60) return `${Math.floor(m / 60)}h ${m % 60}m`;
-  return m > 0 ? `${m}m ${String(s).padStart(2, '0')}s` : `${s}s`;
-}
-
-export function currentProject(projectId) {
-  return state.snapshot.projects.find((p) => p.id === projectId);
-}
-
-/** Event passes the project + level filter (shared by applyFilters and the events pane). */
-export function matchesEvent(entry, projectId) {
-  return (!projectId || entry.project_id === projectId)
-    && (!state.filter.level || entry.level === state.filter.level);
-}
-
-/** Context usage as a 0-1 fraction; null when tokens or window is unavailable. */
-export function contextFraction(tokens, window) {
-  return tokens && window ? tokens / window : null;
-}
-
-/** Context usage as a rounded percent; null when tokens or window is unavailable. */
-export function contextPercent(tokens, window) {
-  const f = contextFraction(tokens, window);
-  return f !== null ? Math.round(f * 100) : null;
-}
-
-export function runsOf(projectId) {
-  return state.snapshot.runs.filter((r) => r.project_id === projectId);
-}
-
-export function laneData(projectId) {
-  const project = currentProject(projectId);
-  const tasks = state.snapshot.tasks.filter((t) => t.project_id === projectId);
-  const runs = runsOf(projectId);
-  const running = tasks.some((t) => t.status === 'running');
-  const queued = tasks.filter((t) => t.status === 'queued')
-    .toSorted((left, right) => (left.priority ?? 0) - (right.priority ?? 0) || left.created_at - right.created_at);
-  const retryable = tasks.some((t) => t.status === 'failed' || t.status === 'stopped');
-  return { project, status: running ? 'running' : queued.length ? 'queued' : 'idle', tasks, queued, runs, running, retryable };
-}
-
-export function displayedRun(projectId) {
-  const runs = runsOf(projectId).filter((r) => r.status === 'running');
-  if (runs.length) return runs[0];
-  return runsOf(projectId).toSorted((a, b) => b.started_at - a.started_at)[0] ?? null;
-}
-
-export function appendOutput(runId, text) {
-  const next = (state.outputs.get(runId) ?? '') + text;
-  if (next.length > 512_000) state.outputs.set(runId, next.slice(-512_000));
-  else state.outputs.set(runId, next);
-  if (runId === state.outputRunId) scheduleOutputRender();
-  state.runActivity.set(runId, Date.now());
-  laneDock?.components.get('queue')?.onOutput?.(runId);
-}
-
-export function ensureInfo(projectId) {
-  if (state.info?.projectId === projectId) return;
-  call('project.info', { id: projectId })
-    .then((info) => { state.info = { ...info, projectId }; render(); })
-    .catch(() => { /* info stays null */ });
-}
-
-export function continuePlan() {
-  const r = parseRoute();
-  if (r.view !== 'lane') return;
-  const plan = resolvePlanPath(r.projectId);
-  if (!plan) { fail(new Error('Pick a plan in the sidebar first, or type a plan path.')); return; }
-  const prompt = state.draft.prompt.trim() || `Continue implementing the \`${plan}\` plan
-- After completing work:
-  - Update the plan to track progress and facilitate/clarify remaining work
-  - git commit
-
-- Minimize/batch unnecessary/redundant test executions, saving time/energy
-- End your reply with one line: \`Plan progress: <N>%\` (estimated percentage of the plan completed so far).`;
-  addPlanPromptTask(r.projectId, prompt, plan);
-}
-
-export function retryLast() {
-  const r = parseRoute();
-  if (r.view !== 'lane') return;
-  const { tasks } = laneData(r.projectId);
-  const last = tasks.toReversed().find((t) => t.status === 'failed' || t.status === 'stopped');
-  if (!last) return;
-  call('task.retry', { id: last.id }).catch(fail);
-}
-
-export function wrapUp() {
-  const r = parseRoute();
-  if (r.view !== 'lane') return;
-  const plan = resolvePlanPath(r.projectId);
-  if (!plan) { fail(new Error('Pick a plan in the sidebar first, or type a plan path.')); return; }
-  const prompt = `Wrap it up — finish the ${plan} plan. Complete any remaining items, verify the changes, and commit.`;
-  toast('Wrap-up queued — finishing current plan', 'info');
-  addPlanPromptTask(r.projectId, prompt, plan);
-}
-
-/** Resolve the plan path for the current lane: draft path, last done plan, or first todo file. */
-function resolvePlanPath(projectId) {
-  const { tasks } = laneData(projectId);
-  const lastPlan = tasks.toReversed().find((t) => t.kind === 'plan' && t.path);
-  const info = state.info?.projectId === projectId ? state.info : null;
-  return state.draft.planPath.trim() || lastPlan?.path || info?.todoFiles?.[0] || null;
-}
-
-/** Queue a prompt task for a plan in the current lane. */
-function addPlanPromptTask(projectId, prompt, planPath) {
-  call('task.addPrompt', {
-    projectId,
-    prompt,
-    planPath,
-    dispatch: state.draft.dispatch,
-  }).catch(fail);
-}
-
-export function toggleSidebar() {
-  state.dock.sidebar = !state.dock.sidebar;
-  localStorage.setItem('factory2.dock.sidebar', state.dock.sidebar ? '1' : '0');
-  destroyDock();
-  render();
-}
-
-export function registerLaneForm() {
-  return h('button', {
-    class: 'add-lane-btn',
-    on: { click: () => { state.modal = { type: 'addLane', data: {} }; render(); } },
-  }, icon('➕'), ' Add lane');
-}
-
-export function fillModelSelect(select, project) {
-  const models = state.snapshot.models;
-  const marker = project.model && models.some((m) => m.identifier === project.model) ? '⭐ ' : '';
-  const now = Date.now();
-  select.replaceChildren(
-    h('option', { value: '' }, marker + 'Auto (queue)'),
-    ...models.map((model) => {
-      let label = `${model.enabled ? '' : '⏸️ '}${model.identifier}`;
-      if (model.enabled && model.cooldown_until && model.cooldown_until > now) {
-        const secs = Math.ceil((model.cooldown_until - now) / 1000);
-        label += ` ⏳ ${secs}s`;
-      }
-      return h('option', { value: model.identifier, 'data-cooldown': model.cooldown_until || '', 'data-before': label.split('⏳')[0].trim() + ' ⏳ ', 'data-after': '' }, label);
-    }),
-  );
-  select.value = project.model ?? '';
-}
-
-export function modelSelect(project) {
-  const select = h('select', {
-    class: 'model-select',
-    'aria-label': 'Lane model preference',
-    title: 'Auto follows the model queue. A specific model is tried first; if it cools down, the next ready model takes over.',
-    on: { change: (event) => {
-      if (!project) return;
-      call('project.setModel', { id: project.id, model: event.target.value || null }).catch(fail);
-    } },
-  });
-  fillModelSelect(select, project);
-  return select;
-}
-
-export function scheduleOutputRender() {
-  if (outputFrame) return;
-  outputFrame = requestAnimationFrame(() => {
-    outputFrame = 0;
-    laneDock?.components.get('output')?.render?.();
-  });
-}
-
-export function ensureRunOutput(runId) {
-  if (!runId || state.outputs.has(runId) || state.outputLoading.has(runId)) return;
-  state.outputLoading.add(runId);
-  call('run.get', { id: runId })
-    .then((run) => {
-      if (!state.outputs.has(run.id)) state.outputs.set(run.id, run.output ?? '');
-      if (state.outputRunId === run.id) scheduleOutputRender();
-      laneDock?.components.get('queue')?.onOutput?.(run.id);
-    })
-    .catch(() => { /* output stays empty until the run streams */ })
-    .finally(() => state.outputLoading.delete(runId));
-}
 
 export function call(method, params = {}) {
   const id = nextId++;
@@ -441,104 +120,667 @@ export function call(method, params = {}) {
 }
 
 export function fail(error) {
-  state.notice = error instanceof Error ? error.message : String(error);
-  render();
+  const message = error instanceof Error ? error.message : String(error);
+  state.notice = message;
+  toast(message, 'error', 5000);
 }
 
 export function toast(message, type = 'info', duration = TOAST_DEFAULT_DURATION) {
+  const text = String(message ?? '');
   const id = Date.now() + Math.random();
-  state.toasts.push({ id, message, type, duration });
+  state.toasts.push({ id, message: text, type, duration });
   render();
   setTimeout(() => {
-    state.toasts = state.toasts.filter((t) => t.id !== id);
+    state.toasts = state.toasts.filter((item) => item.id !== id);
     render();
   }, duration);
 }
 
-export function destroyDock() {
-  if (!laneDock) return;
-  laneDock.observer?.disconnect();
-  laneDock.media?.removeEventListener('change', laneDock.onMedia);
-  try { laneDock.layout.destroy(); } catch { /* already gone */ }
-  laneDock = null;
+/* ------------------------------------------------------------------ */
+/* Domain helpers                                                      */
+/* ------------------------------------------------------------------ */
+
+export function currentProject(projectId) {
+  return state.snapshot.projects.find((project) => project.id === projectId);
 }
 
-export function render() {
-  const r = parseRoute();
-  if (r.view === 'lane') {
-    if (!laneDock) initDock(r.projectId);
-    else if (laneDock.projectId !== r.projectId) { destroyDock(); initDock(r.projectId); }
-    else updateDock(r.projectId);
+export function runsOf(projectId) {
+  return state.snapshot.runs.filter((run) => run.project_id === projectId);
+}
+
+function tasksOf(projectId) {
+  return state.snapshot.tasks.filter((task) => task.project_id === projectId);
+}
+
+export function laneData(projectId) {
+  const project = currentProject(projectId);
+  const tasks = tasksOf(projectId);
+  const runs = runsOf(projectId);
+  const runningTasks = tasks.filter((task) => task.status === 'running');
+  const queued = tasks
+    .filter((task) => task.status === 'queued' || task.status === 'pending')
+    .toSorted((left, right) => (left.priority ?? 0) - (right.priority ?? 0) || (left.created_at ?? 0) - (right.created_at ?? 0));
+  const history = tasks
+    .filter((task) => ['done', 'failed', 'stopped'].includes(task.status))
+    .toSorted((left, right) => (right.updated_at ?? right.created_at ?? 0) - (left.updated_at ?? left.created_at ?? 0));
+  const running = runningTasks.length > 0;
+  let status = 'idle';
+  if (running) status = 'running';
+  else if (queued.length) {
+    const queue = queueSummary();
+    if (queue.models.length === 0 || queue.enabled.length === 0) status = 'blocked';
+    else if (queue.ready.length === 0 && queue.cooling.length > 0) status = 'waiting';
+    else status = 'queued';
   } else {
-    destroyDock();
-    app.replaceChildren(h('div', { class: 'app' }, sidebar(r), h('main', {}, mainView(r))));
+    const latest = tasks.toSorted((left, right) => (right.updated_at ?? right.created_at ?? 0) - (left.updated_at ?? left.created_at ?? 0))[0];
+    if (latest && ['done', 'failed', 'stopped'].includes(latest.status)) status = latest.status;
   }
-  for (const stale of app.querySelectorAll(':scope > .modal, :scope > .toast-container')) stale.remove();
-  if (state.modal.type === 'addLane') {
-    app.appendChild(createAddLaneModal());
-  } else if (state.modal.type === 'hotkeys') {
-    app.appendChild(createHotkeysModal());
-  } else if (state.modal.type === 'commandPalette') {
-    app.appendChild(createCommandPalette());
-  }
-  if (state.toasts.length) {
-    const toastContainer = h('div', { class: 'toast-container' },
-      ...state.toasts.map((t) => h('div', { class: `toast ${t.type}` },
-        h('span', {}, t.message),
-        h('button', { class: 'toast-close', on: { click: () => { state.toasts = state.toasts.filter((x) => x.id !== t.id); render(); } } }, '✕'),
-      )),
-    );
-    app.appendChild(toastContainer);
-  }
+  const retryable = tasks.some((task) => task.status === 'failed' || task.status === 'stopped');
+  const counts = {
+    running: runningTasks.length,
+    queued: queued.length,
+    done: tasks.filter((task) => task.status === 'done').length,
+    failed: tasks.filter((task) => task.status === 'failed').length,
+    stopped: tasks.filter((task) => task.status === 'stopped').length,
+  };
+  return {
+    project, status, tasks, queued, history, runningTasks, runs, running, retryable, counts,
+  };
 }
 
-export function parseRoute() {
-  const hash = location.hash.replace(/^#\/?/, '');
-  if (!hash) return { view: 'overview' };
-  if (hash.startsWith('lane/')) return { view: 'lane', projectId: hash.slice(5) };
-  if (hash === 'models') return { view: 'models' };
-  if (hash === 'activity') return { view: 'activity' };
-  if (hash === 'runs') return { view: 'runs' };
-  return { view: 'overview' };
+export function displayedRun(projectId) {
+  return displayedRunFrom(runsOf(projectId), tasksOf(projectId), state.viewTaskId);
 }
 
-export function updateStatusLine() {
-  const el = document.getElementById('output-status');
-  if (!el) return;
-  const r = parseRoute();
-  if (r.view !== 'lane') { el.textContent = ''; return; }
-  const lane = laneData(r.projectId);
+export function planContextOf(projectId) {
+  const info = state.info?.projectId === projectId ? state.info : null;
+  return info?.plan ?? null;
+}
+
+export function planContextNode(plan) {
+  if (!plan) return null;
+  const { percent, checked, total, next } = plan;
+  if (percent !== undefined) return h('span', { class: 'plan-progress' }, icon('📈'), ` ${percent}%`);
+  if (checked !== undefined && total !== undefined) return h('span', { class: 'plan-progress' }, icon('📋'), ` ${checked}/${total}`);
+  if (next?.text) return h('span', { class: 'plan-progress' }, icon('⏭️'), ` ${shortText(next.text)}`);
+  return null;
+}
+
+export function dispatchOptions(labels = false) {
+  return DISPATCHES.map((value) => h('option', { value }, labels ? dispatchLabel(value) : value));
+}
+
+export function planOptions(todoFiles) {
+  return [
+    h('option', { value: '' }, '📝 Select plan…'),
+    ...(todoFiles ?? []).map((file) => h('option', { value: file }, file)),
+  ];
+}
+
+/* ------------------------------------------------------------------ */
+/* Models                                                              */
+/* ------------------------------------------------------------------ */
+
+export function listModels() {
+  return state.snapshot.models ?? [];
+}
+
+export function queueSummary() {
+  return queueSummaryFromModels(listModels(), Date.now());
+}
+
+export function modelSummary(project) {
+  const { models, ready, cooling, disabled } = queueSummary();
+  const now = Date.now();
+  const preferred = project?.model ? models.find((model) => model.identifier === project.model) ?? null : null;
+  const preferredCooling = Boolean(preferred?.enabled && isCooling(preferred, now));
+  const preferredReady = Boolean(preferred?.enabled && !preferredCooling);
+  const sortedCooling = cooling.toSorted((a, b) => (a.cooldown_until ?? 0) - (b.cooldown_until ?? 0));
+  const next = ready[0] ?? sortedCooling[0] ?? null;
+  return {
+    preferred,
+    preferredReady,
+    preferredCooling,
+    preferredDisabled: Boolean(preferred && !preferred.enabled),
+    ready,
+    cooling,
+    disabled,
+    next: next?.identifier,
+    waitingFor: next?.identifier ?? 'none',
+  };
+}
+
+function stateNode(value) {
+  if (value === 'ready') return h('span', {}, 'ready');
+  if (value === 'cooling') return h('span', { class: 'warn' }, 'cooling');
+  return h('span', { class: 'muted' }, 'disabled');
+}
+
+export function modelHintNode(project) {
+  if (!project?.model) return [icon('⚙️'), ' Auto'];
+  const summary = modelSummary(project);
+  if (summary.preferredReady) {
+    return [icon('✅'), ` ${project.model} preferred · next ready ${summary.next ?? '—'}`];
+  }
+  if (summary.preferredCooling) {
+    const until = summary.preferred?.cooldown_until ?? 0;
+    const coolingEl = h('span', {
+      class: 'warn',
+      'data-cooldown': until || '',
+      'data-before': 'cooling (',
+      'data-after': ')',
+    }, `cooling (${until > Date.now() ? coolingLeft(until) : 1}s)`);
+    return [icon('⏳'), ` prefers ${project.model} (`, coolingEl, `) · waiting for ${summary.waitingFor}`];
+  }
+  if (summary.preferredDisabled) {
+    return [icon('⛔'), ` prefers ${project.model} (`, stateNode('disabled'), ') · disabled'];
+  }
+  if (summary.ready.length) {
+    return [icon('✅'), ` ${summary.ready.length} ready · `, icon('⏳'), ` ${summary.cooling.length} cooling · `, icon('⏸️'), ` ${summary.disabled.length} disabled`];
+  }
+  if (summary.cooling.length) {
+    return [icon('⏳'), ` all enabled models cooling down · next ${summary.waitingFor}`];
+  }
+  return summary.models.length === 0
+    ? [icon('⚙️'), ' no models configured — open Models (M)']
+    : [icon('⛔'), ' no model enabled — open Models (M)'];
+}
+
+function modelCandidates(project) {
+  const queue = listModels();
+  if (queue.length === 0) return [];
+  const byName = new Map(queue.map((model) => [model.identifier, model]));
+  const enabled = queue
+    .filter((model) => model.enabled)
+    .toSorted((left, right) => (left.priority ?? 0) - (right.priority ?? 0) || (left.created_at ?? 0) - (right.created_at ?? 0))
+    .map((model) => model.identifier);
+  const candidates = [];
+  const add = (identifier) => {
+    if (!identifier) return;
+    const row = byName.get(identifier);
+    if (row && !row.enabled) return;
+    if (!candidates.includes(identifier)) candidates.push(identifier);
+  };
+  add(project?.model);
+  for (const identifier of enabled) add(identifier);
+  return candidates;
+}
+
+function nextReadyModel(project) {
+  const now = Date.now();
+  const candidates = modelCandidates(project);
+  if (candidates.length === 0) return null;
+  return candidates.find((identifier) => {
+    const model = listModels().find((item) => item.identifier === identifier);
+    return model && !isCooling(model, now);
+  }) ?? null;
+}
+
+export function fillModelSelect(select, project) {
+  const models = state.snapshot.models ?? [];
+  const marker = project.model && models.some((model) => model.identifier === project.model) ? '⭐ ' : '';
+  const now = Date.now();
+  select.replaceChildren(
+    h('option', { value: '' }, marker + 'Auto (queue)'),
+    ...models.map((model) => {
+      const cooling = isCooling(model, now);
+      let label = `${model.enabled ? '' : '⏸️ '}${model.identifier}`;
+      if (cooling) label += ` ⏳ ${coolingLeft(model.cooldown_until, now)}s`;
+      return h('option', {
+        value: model.identifier,
+        'data-cooldown': cooling ? model.cooldown_until : '',
+        'data-before': cooling ? `${label.split('⏳')[0].trim()} ⏳ ` : '',
+        'data-after': cooling ? 's' : '',
+      }, label);
+    }),
+  );
+  select.value = project.model ?? '';
+}
+
+export function modelSelect(project) {
+  const select = h('select', {
+    class: 'model-select',
+    'aria-label': 'Lane model preference',
+    title: 'Auto follows the model queue. A specific model is tried first; if it cools down, the next ready model takes over.',
+    on: {
+      change: (event) => {
+        if (!project) return;
+        call('project.setModel', { id: project.id, model: event.target.value || null }).catch(fail);
+      },
+    },
+  });
+  fillModelSelect(select, project);
+  return select;
+}
+
+/* ------------------------------------------------------------------ */
+/* Output + plan actions                                               */
+/* ------------------------------------------------------------------ */
+
+function visibleLane() {
+  const route = parseRoute();
+  return route.view === 'lane' ? route : null;
+}
+
+export function appendOutput(runId, text) {
+  const next = (state.outputs.get(runId) ?? '') + text;
+  state.outputs.set(runId, next.length > 512_000 ? next.slice(-512_000) : next);
+  state.runActivity.set(runId, Date.now());
+  if (runId === state.outputRunId) {
+    state.lastOutputAt = Date.now();
+    scheduleOutputRender();
+  }
+  state.lane?.notifyOutput(runId);
+}
+
+export function scheduleOutputRender() {
+  if (outputFrame) return;
+  outputFrame = requestAnimationFrame(() => {
+    outputFrame = 0;
+    state.lane?.renderOutput?.();
+  });
+}
+
+export function ensureRunOutput(runId) {
+  if (!runId || state.outputs.has(runId) || state.outputLoading.has(runId)) return;
+  state.outputLoading.add(runId);
+  call('run.get', { id: runId })
+    .then((run) => {
+      if (!state.outputs.has(run.id)) state.outputs.set(run.id, run.output ?? '');
+      if (state.outputRunId === run.id) scheduleOutputRender();
+      state.lane?.notifyOutput(run.id);
+    })
+    .catch(() => { /* output stays empty until the run streams */ })
+    .finally(() => state.outputLoading.delete(runId));
+}
+
+export function ensureInfo(projectId) {
+  if (state.info?.projectId === projectId) return;
+  call('project.info', { id: projectId })
+    .then((info) => {
+      const route = parseRoute();
+      if (route.view !== 'lane' || route.projectId !== projectId) return;
+      state.info = { ...info, projectId };
+      render();
+    })
+    .catch(() => { /* info stays null */ });
+}
+
+function resolvePlanPath(projectId) {
+  return resolvePlanPathFrom({
+    draftPlan: state.draft.planPath,
+    tasks: tasksOf(projectId),
+    info: state.info?.projectId === projectId ? state.info : null,
+  });
+}
+
+function addPlanPromptTask(projectId, prompt, planPath, dispatch = 'continue') {
+  return call('task.addPrompt', {
+    projectId, prompt, planPath, dispatch,
+  }).catch(fail);
+}
+
+export function continuePlan() {
+  const route = visibleLane();
+  if (!route) return;
+  const plan = resolvePlanPath(route.projectId);
+  if (!plan) {
+    fail(new Error('No plan found — pick a TODO plan or enter a path in Add task.'));
+    return;
+  }
+  const prompt = state.draft.prompt.trim() || `Continue implementing the \`${plan}\` plan
+- After completing work:
+  - Update the plan to track progress and facilitate/clarify remaining work
+  - git commit
+
+- Minimize/batch unnecessary/redundant test executions, saving time/energy
+- End your reply with one line: \`Plan progress: <N>%\` (estimated percentage of the plan completed so far).`;
+  addPlanPromptTask(route.projectId, prompt, plan, 'continue')
+    .then(() => toast('Continue queued', 'info'));
+}
+
+export function wrapUp() {
+  const route = visibleLane();
+  if (!route) return;
+  const plan = resolvePlanPath(route.projectId);
+  if (!plan) {
+    fail(new Error('No plan found — pick a TODO plan or enter a path in Add task.'));
+    return;
+  }
+  const prompt = `Wrap it up — finish the ${plan} plan. Complete any remaining items, verify the changes, and commit.`;
+  addPlanPromptTask(route.projectId, prompt, plan, 'continue')
+    .then(() => toast('Wrap-up queued — finishing current plan', 'info'));
+}
+
+export function retryLast() {
+  const route = visibleLane();
+  if (!route) return;
+  const { tasks } = laneData(route.projectId);
+  const last = tasks.toReversed().find((task) => task.status === 'failed' || task.status === 'stopped');
+  if (!last) return;
+  call('task.retry', { id: last.id }).catch(fail);
+}
+
+export function statusLineText(projectId) {
+  const lane = laneData(projectId);
   if (lane.queued.length && !lane.running && lane.project) {
     const next = nextReadyModel(lane.project);
     if (!next) {
-      el.textContent = `⛔ no ready model — ${lane.queued.length} queued · open 🧠 Models (M)`;
-      return;
+      const queue = queueSummary();
+      if (queue.models.length === 0 || queue.enabled.length === 0) {
+        return `⛔ no model enabled — ${lane.queued.length} queued · open 🧠 Models (M)`;
+      }
+      const earliest = queue.cooling.toSorted((a, b) => (a.cooldown_until ?? 0) - (b.cooldown_until ?? 0))[0];
+      if (earliest) {
+        return `⏳ all enabled models cooling — ${lane.queued.length} queued · next ${earliest.identifier} in ${coolingLeft(earliest.cooldown_until)}s`;
+      }
     }
   }
-  const run = displayedRun(r.projectId);
-  if (!run) { el.textContent = ''; return; }
+  const run = displayedRun(projectId);
+  if (!run) return '';
   const model = run.model ? ` · ${run.model.split('/').pop()}` : '';
   if (run.status !== 'running') {
     const took = run.ended_at ? ` · took ${Math.round((run.ended_at - run.started_at) / 1000)}s` : '';
     const next = run.status === 'failed'
       ? ' — 🔄 Retry (R) or 🧠 switch model (M)'
       : run.status === 'stopped' ? ' — 🔄 Retry (R)' : '';
-    el.textContent = `${STATUS_ICONS[run.status] ?? '•'} ${run.status}${model}${run.error ? `: ${run.error}` : ''}${took}${next}`;
-    return;
+    return `${STATUS_ICONS[run.status] ?? '•'} ${run.status}${model}${run.error ? `: ${run.error}` : ''}${took}${next}`;
   }
-  const age = Math.max(0, Math.round((Date.now() - run.started_at) / 1000));
+  const age = Math.max(0, Math.round((Date.now() - (run.started_at ?? Date.now())) / 1000));
   const idle = state.outputRunId === run.id && state.lastOutputAt
     ? ` · last output ${Math.max(0, Math.round((Date.now() - state.lastOutputAt) / 1000))}s ago`
     : '';
-  el.textContent = `🏃 running${model} · started ${age}s ago${idle}`;
+  return `🏃 running${model} · started ${age}s ago${idle}`;
 }
+
+/* ------------------------------------------------------------------ */
+/* Sidebar + shell                                                     */
+/* ------------------------------------------------------------------ */
+
+export function registerLaneForm() {
+  return h('button', {
+    class: 'add-lane-btn',
+    type: 'button',
+    on: { click: () => openModal('addLane') },
+  }, icon('➕'), ' Add lane');
+}
+
+export function toggleSidebar() {
+  state.sidebarOpen = !state.sidebarOpen;
+  localStorage.setItem('factory2.sidebarOpen', state.sidebarOpen ? '1' : '0');
+  render();
+}
+
+function ensureShell() {
+  if (shell) return shell;
+  const sidebarEl = h('aside', { class: 'sidebar', 'aria-label': 'Workspace navigation' });
+  const mainEl = h('main', { class: 'view-root', id: 'view-root' });
+  const overlayRoot = h('div', { class: 'overlay-root', id: 'overlay-root' });
+  const menuBtn = h('button', {
+    class: 'shell-menu',
+    type: 'button',
+    title: 'Toggle sidebar (B)',
+    'aria-label': 'Toggle sidebar',
+    on: { click: () => toggleSidebar() },
+  }, icon('☰'));
+  const mainWrap = h('div', { class: 'main-wrap' }, menuBtn, mainEl);
+  const shellEl = h('div', { class: 'app' }, sidebarEl, mainWrap, overlayRoot);
+  app.replaceChildren(shellEl);
+  shell = { app: shellEl, sidebar: sidebarEl, main: mainEl, overlay: overlayRoot, menu: menuBtn };
+  return shell;
+}
+
+export function sidebar(r) {
+  const projects = state.snapshot.projects;
+  const navLink = ({ href, cls, iconName, label, active, key }) => h('a', {
+    class: `${cls}${active ? ' active' : ''}`,
+    href,
+    'aria-current': active ? 'page' : null,
+  }, icon(iconName), h('span', {}, label), key ? h('kbd', { class: `key ${key.class}` }, key.text) : null);
+  return h('aside', { class: 'sidebar' },
+    h('div', { class: 'brand' },
+      h('div', { class: 'brand-row' },
+        h('h1', {}, icon('📁'), ' Lanes'),
+        h('button', {
+          class: 'sidebar-collapse',
+          type: 'button',
+          title: 'Collapse sidebar (B)',
+          'aria-label': 'Collapse sidebar',
+          on: { click: () => toggleSidebar() },
+        }, icon('◀')),
+      ),
+      h('p', { class: 'brand-sub' }, projects.length ? `${projects.length} lane${projects.length === 1 ? '' : 's'}` : 'No lanes yet'),
+    ),
+    h('nav', { 'aria-label': 'Primary' },
+      navLink({ href: '#/', cls: 'nav-overview', iconName: '🏠', label: 'Overview', active: r.view === 'overview' }),
+      navLink({ href: '#/models', cls: 'nav-models', iconName: '🧠', label: 'Models', active: r.view === 'models', key: { text: 'M', class: 'key-models' } }),
+      navLink({ href: '#/activity', cls: 'nav-activity', iconName: '📜', label: 'Activity', active: r.view === 'activity' }),
+      navLink({ href: '#/runs', cls: 'nav-runs', iconName: '📊', label: 'Runs', active: r.view === 'runs' }),
+      ...projects.map((project) => navLink({
+        href: `#lane/${project.id}`,
+        cls: 'nav-lane',
+        iconName: '📁',
+        label: project.name ?? project.id,
+        active: r.view === 'lane' && r.projectId === project.id,
+      })),
+    ),
+    h('div', { class: 'side-group' }, icon('➕'), ' Add lane'),
+    registerLaneForm(),
+    h('div', { class: 'side-group' }, icon('⌨️'), ' Help'),
+    h('div', { class: 'row side-actions' },
+      h('button', {
+        class: 'help-btn',
+        type: 'button',
+        title: 'Keyboard shortcuts (?)',
+        'aria-label': 'Show keyboard shortcuts',
+        on: { click: () => openModal('hotkeys') },
+      }, '?'),
+      h('button', {
+        class: 'theme-btn',
+        type: 'button',
+        title: 'Toggle light/dark theme',
+        on: { click: () => toggleTheme() },
+      }, icon(resolvedTheme() === 'light' ? '🌙' : '☀️'), resolvedTheme() === 'light' ? ' Dark theme' : ' Light theme'),
+    ),
+    state.notice ? h('p', { class: 'error small', role: 'status' }, icon('⚠️'), ' ', state.notice) : null,
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Modals                                                              */
+/* ------------------------------------------------------------------ */
+
+export function openModal(type, data = {}) {
+  state.focusedBeforeModal = focusDescriptor(document.activeElement);
+  state.modal = { type, data };
+  if (type === 'commandPalette') {
+    state.commandFilter = '';
+    state.commandSelected = 0;
+  }
+  render();
+}
+
+export function closeModal() {
+  pendingFocus = state.focusedBeforeModal;
+  state.focusedBeforeModal = null;
+  state.modal = { type: null, data: null };
+  render();
+}
+
+/** Standard modal: owns exactly one backdrop so pointer events reach the dialog. */
+export function modal(...children) {
+  return h('div', {
+    class: 'modal-overlay',
+    on: {
+      click: (event) => {
+        if (event.target === event.currentTarget) closeModal();
+      },
+    },
+  },
+    h('div', { class: 'modal-content', role: 'dialog', 'aria-modal': 'true', tabIndex: -1 }, ...children),
+  );
+}
+
+export function createAddLaneModal() {
+  const input = h('input', {
+    placeholder: '/path/to/repo',
+    'aria-label': 'Repository path',
+    'data-autofocus': '',
+    value: state.draft.repoPath ?? '',
+    on: { input: (event) => { state.draft.repoPath = event.target.value; } },
+  });
+  const submit = () => {
+    const value = input.value.trim();
+    if (!value) return;
+    call('project.add', { repoPath: value }).then(() => {
+      state.draft.repoPath = '';
+      state.notice = '';
+      state.modal = { type: null, data: null };
+      state.focusedBeforeModal = null;
+      toast('Lane added', 'success');
+      render();
+    }).catch(fail);
+  };
+  const form = h('form', {
+    class: 'modal-form',
+    on: { submit: (event) => { event.preventDefault(); submit(); } },
+  },
+    h('div', { class: 'modal-field' }, input),
+    h('div', { class: 'modal-actions' },
+      h('button', { class: 'secondary', type: 'button', on: { click: () => closeModal() } }, 'Cancel'),
+      h('button', { type: 'submit' }, 'Register'),
+    ),
+  );
+  return modal(
+    h('h3', {}, icon('➕'), ' Add Lane'),
+    h('p', { class: 'small muted' }, 'Register a new repository as a lane.'),
+    form,
+  );
+}
+
+export function createHotkeysModal() {
+  const commands = [
+    { key: 'Ctrl+Enter', label: 'Submit the focused form', tone: 'queue' },
+    { key: 'Ctrl+K', label: 'Open the command palette', tone: 'queue' },
+    { key: 'Esc', label: 'Close modal / blur field / stop active run', tone: 'stop' },
+    { key: 'C', label: 'Continue Plan (lane)', tone: 'continue', action: continuePlan },
+    { key: 'R', label: 'Retry Last (lane)', tone: 'retry', action: retryLast },
+    { key: 'W', label: 'Wrap Up (lane)', tone: 'wrap', action: wrapUp },
+    { key: 'A', label: 'Add task tab + focus plan field (lane)', tone: 'add', action: () => state.lane?.focusTab('add') },
+    { key: 'T', label: 'Tasks tab (lane)', tone: 'queue', action: () => state.lane?.setTab('tasks') },
+    { key: 'P', label: 'Plan tab (lane)', tone: 'plan', action: () => state.lane?.focusTab('plan') },
+    { key: 'S', label: 'Settings tab (lane)', tone: 'models', action: () => state.lane?.setTab('settings') },
+    { key: 'L', label: 'Log tab (lane)', tone: 'muted', action: () => state.lane?.setTab('log') },
+    { key: 'M', label: 'Open Models', tone: 'models', action: () => { location.hash = '#/models'; } },
+    { key: 'B', label: 'Toggle sidebar', tone: 'sidebar', action: toggleSidebar },
+    { key: '?', label: 'Show hotkeys', tone: 'help', action: () => openModal('hotkeys') },
+    { key: 'N', label: 'New lane', tone: 'add', action: () => openModal('addLane') },
+  ];
+  const run = (cmd) => executeAction(() => cmd.action?.());
+  return modal(
+    h('h3', {}, icon('⌨️'), ' Keyboard Shortcuts'),
+    h('div', { class: 'hotkeys-scroll' },
+      h('table', { class: 'hotkeys-table' },
+        h('thead', {}, h('tr', {}, h('th', {}, 'Key'), h('th', {}, 'Action'))),
+        h('tbody', {},
+          ...commands.map((cmd) => h('tr', {
+            class: cmd.action ? 'clickable' : '',
+            on: cmd.action ? { click: () => run(cmd) } : {},
+          }, h('td', {}, h('kbd', { class: `key key-${cmd.tone || 'muted'}` }, cmd.key)), h('td', {}, cmd.label))),
+        ),
+      ),
+    ),
+    h('div', { class: 'modal-actions' },
+      h('button', { class: 'secondary', type: 'button', on: { click: () => closeModal() } }, 'Close'),
+    ),
+  );
+}
+
+export function createCommandPalette() {
+  const commands = [
+    { key: 'A', label: 'Add task (lane)', action: () => state.lane?.focusTab('add'), tone: 'add' },
+    { key: 'T', label: 'Tasks (lane)', action: () => state.lane?.setTab('tasks'), tone: 'queue' },
+    { key: 'P', label: 'Plan (lane)', action: () => state.lane?.focusTab('plan'), tone: 'plan' },
+    { key: 'S', label: 'Settings (lane)', action: () => state.lane?.setTab('settings'), tone: 'models' },
+    { key: 'L', label: 'Log (lane)', action: () => state.lane?.setTab('log'), tone: 'muted' },
+    { key: 'C', label: 'Continue Plan', action: continuePlan, tone: 'continue' },
+    { key: 'R', label: 'Retry Last', action: retryLast, tone: 'retry' },
+    { key: 'W', label: 'Wrap Up', action: wrapUp, tone: 'wrap' },
+    { key: 'M', label: 'Open Models', action: () => { location.hash = '#/models'; }, tone: 'models' },
+    { key: 'G', label: 'Open Activity', action: () => { location.hash = '#/activity'; }, tone: 'muted' },
+    { key: 'D', label: 'Open Runs', action: () => { location.hash = '#/runs'; }, tone: 'muted' },
+    { key: 'O', label: 'Open Overview', action: () => { location.hash = '#/'; }, tone: 'muted' },
+    { key: 'B', label: 'Toggle Sidebar', action: toggleSidebar, tone: 'sidebar' },
+    { key: 'Y', label: 'Toggle Theme', action: toggleTheme, tone: 'muted' },
+    { key: '?', label: 'Show Hotkeys', action: () => openModal('hotkeys'), tone: 'help' },
+    { key: 'N', label: 'New Lane', action: () => openModal('addLane'), tone: 'add' },
+  ];
+  const input = h('input', {
+    placeholder: 'Type a command…',
+    'aria-label': 'Command palette',
+    'data-autofocus': '',
+    value: state.commandFilter ?? '',
+    on: { input: (event) => {
+      state.commandFilter = event.target.value;
+      state.commandSelected = 0;
+      paint();
+    } },
+  });
+  const list = h('ul', { class: 'command-list', role: 'listbox', 'aria-label': 'Commands' });
+  const filteredCommands = () => {
+    const filter = (state.commandFilter || '').toLowerCase();
+    return commands.filter((cmd) => cmd.label.toLowerCase().includes(filter) || cmd.key.toLowerCase().includes(filter));
+  };
+  const execute = (cmd) => {
+    if (!cmd) return;
+    executeAction(() => cmd.action?.());
+  };
+  input.addEventListener('keydown', (event) => {
+    const filtered = filteredCommands();
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      state.commandSelected = Math.min(filtered.length - 1, state.commandSelected + 1);
+      paint();
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      state.commandSelected = Math.max(0, state.commandSelected - 1);
+      paint();
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      execute(filtered[Math.min(state.commandSelected, filtered.length - 1)]);
+    }
+  });
+  function paint() {
+    const filtered = filteredCommands();
+    if (state.commandSelected >= filtered.length) state.commandSelected = Math.max(0, filtered.length - 1);
+    list.replaceChildren(...filtered.map((cmd, index) => h('li', {
+      class: `command-item${index === state.commandSelected ? ' selected' : ''}`,
+      role: 'option',
+      'aria-selected': String(index === state.commandSelected),
+      on: { click: () => execute(cmd) },
+    },
+      h('kbd', { class: `key key-${cmd.tone || 'muted'}` }, cmd.key), h('span', {}, cmd.label),
+    )));
+  }
+  paint();
+  return modal(
+    h('h3', {}, icon('⌘'), ' Command Palette'),
+    h('div', { class: 'modal-form' }, input),
+    list,
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Overview / Runs / Activity / Models views                           */
+/* ------------------------------------------------------------------ */
 
 function overviewModelText(project) {
   const summary = modelSummary(project);
+  const now = Date.now();
   if (project.model) {
     const preferred = summary.preferred;
     const label = preferred
-      ? (preferred.enabled ? (preferred.cooldown_until ? 'cooling' : 'ready') : 'disabled')
+      ? (!preferred.enabled ? 'disabled' : isCooling(preferred, now) ? 'cooling' : 'ready')
       : 'not in queue';
     const tail = summary.ready.length ? ` · next ${summary.next}` : summary.cooling.length ? ' · all cooling' : '';
     return `prefers ${project.model} (${label})${tail}`;
@@ -552,11 +794,11 @@ function systemStatusBar() {
   const { models, enabled, ready, cooling } = queueSummary();
   const tasks = state.snapshot.tasks;
   const runs = state.snapshot.runs;
-  const queued = tasks.filter((task) => task.status === 'queued').length;
+  const queued = tasks.filter((task) => task.status === 'queued' || task.status === 'pending').length;
   const failed = tasks.filter((task) => task.status === 'failed').length;
   const active = runs.filter((run) => run.status === 'running').length;
   const modelTone = enabled.length === 0 ? 'bad' : ready.length === 0 ? 'warn' : '';
-  const nextCooling = cooling.toSorted((a, b) => a.cooldown_until - b.cooldown_until)[0];
+  const nextCooling = cooling.toSorted((a, b) => (a.cooldown_until ?? 0) - (b.cooldown_until ?? 0))[0];
   const modelDetail = models.length === 0
     ? 'no models configured'
     : enabled.length === 0
@@ -565,19 +807,19 @@ function systemStatusBar() {
         ? `${ready.length} ready · next ${ready[0].identifier}`
         : `all cooling · next ${nextCooling.identifier} in ${coolingLeft(nextCooling.cooldown_until)}s`;
   return h('div', { class: 'status-strip', role: 'status', 'aria-label': 'System status' },
-    h('a', { class: `status-pill ${modelTone}`, href: '#/models', title: 'Open the model queue (M)' },
+    h('a', { class: `status-pill ${modelTone}`.trim(), href: '#/models', title: 'Open the model queue (M)' },
       h('span', { class: 'status-label' }, icon('🧠'), ' Models'),
       h('span', {}, modelDetail),
     ),
-    h('span', { class: `status-pill ${queued ? 'warn' : ''}` },
+    h('span', { class: `status-pill ${queued ? 'warn' : ''}`.trim() },
       h('span', { class: 'status-label' }, icon('⏳'), ' Queue'),
       h('span', {}, `${queued} waiting`),
     ),
-    h('span', { class: `status-pill ${active ? 'live' : ''}` },
+    h('span', { class: `status-pill ${active ? 'live' : ''}`.trim() },
       h('span', { class: 'status-label' }, icon('🏃'), ' Running'),
       h('span', {}, String(active)),
     ),
-    h('span', { class: `status-pill ${failed ? 'bad' : ''}` },
+    h('span', { class: `status-pill ${failed ? 'bad' : ''}`.trim() },
       h('span', { class: 'status-label' }, icon('❌'), ' Failed'),
       h('span', {}, String(failed)),
     ),
@@ -588,19 +830,23 @@ function overviewView() {
   const snap = state.snapshot;
   const cards = snap.projects.map((project) => {
     const data = laneData(project.id);
-    const failed = data.tasks.filter((task) => task.status === 'failed').length;
+    const failed = data.counts.failed;
     const plan = planContextOf(project.id);
-    return h('a', { class: 'lane-card', href: `#lane/${project.id}` },
-      h('div', { class: 'spread' },
-        h('strong', {}, icon('📁'), ' ', project.name),
+    return h('a', {
+      class: 'lane-card',
+      href: `#lane/${project.id}`,
+      'aria-label': `Open lane ${project.name ?? project.id}`,
+    },
+      h('div', { class: 'spread lane-card-head' },
+        h('strong', {}, icon('📁'), ' ', project.name ?? project.id),
         statusBadge(data.status),
       ),
       h('div', { class: 'row small' },
         h('span', { class: 'muted' }, icon('🧠'), ' model'),
         h('span', {}, overviewModelText(project)),
       ),
-      h('div', { class: 'row small muted' },
-        h('span', {}, icon('⏳'), ` ${data.queued.length} queued`),
+      h('div', { class: 'row small muted lane-card-meta' },
+        h('span', {}, icon('⏳'), ` ${data.counts.queued} queued`),
         h('span', {}, icon('❌'), ` ${failed} failed`),
         h('span', {}, icon('📊'), ` ${data.runs.length} run${data.runs.length === 1 ? '' : 's'}`),
         project.session_id
@@ -610,14 +856,25 @@ function overviewView() {
       planContextNode(plan) ? h('div', { class: 'row small muted plan-context-row' }, planContextNode(plan)) : null,
     );
   });
-  return h('div', { class: 'stack' },
-    h('header', { class: 'spread' },
-      h('h2', {}, icon('📁'), ' Lanes'),
-      h('span', { class: 'muted small' }, `${snap.projects.length} lane${snap.projects.length === 1 ? '' : 's'}`),
+  return h('div', { class: 'stack overview-view' },
+    h('header', { class: 'spread page-header' },
+      h('div', { class: 'stack tight' },
+        h('h2', {}, icon('📁'), ' Lanes'),
+        h('span', { class: 'muted small' }, `${snap.projects.length} lane${snap.projects.length === 1 ? '' : 's'}`),
+      ),
+      h('button', {
+        class: 'primary',
+        type: 'button',
+        on: { click: () => openModal('addLane') },
+      }, icon('➕'), ' Add lane'),
     ),
     systemStatusBar(),
     snap.projects.length === 0
-      ? h('p', { class: 'empty' }, 'No lanes yet — register a repository in the sidebar.')
+      ? h('div', { class: 'empty' },
+        h('span', { class: 'emoji' }, '📁'),
+        h('p', {}, 'No lanes yet — register a repository to start.'),
+        h('button', { class: 'primary', type: 'button', on: { click: () => openModal('addLane') } }, icon('➕'), ' Add lane'),
+      )
       : h('div', { class: 'lane-cards' }, ...cards),
   );
 }
@@ -627,11 +884,12 @@ function runsView() {
   const models = [...new Set(state.snapshot.runs.map((run) => run.model).filter(Boolean))].sort();
   const statuses = ['running', 'done', 'failed', 'stopped', 'yielded'];
   const tbody = h('tbody');
-  const countEl = h('span', { class: 'muted small' });
-
+  const countEl = h('span', { class: 'muted small', role: 'status' });
   const qInput = h('input', {
-    type: 'search', placeholder: 'Task or run ID…', 'aria-label': 'Search runs by task or run ID',
-    value: filter.q,
+    type: 'search',
+    placeholder: 'Task or run ID…',
+    'aria-label': 'Search runs by task or run ID',
+    value: filter.q ?? '',
     on: { input: (event) => { filter.q = event.target.value; applyRuns(); } },
   });
   const statusSelect = h('select', {
@@ -639,28 +897,29 @@ function runsView() {
     on: { change: (event) => { filter.status = event.target.value; applyRuns(); } },
   },
     h('option', { value: '' }, 'Any status'),
-    ...statuses.map((status) => h('option', { value: status }, status)),
+    ...statuses.map((status) => h('option', { value: status }, `${STATUS_ICONS[status] ?? '•'} ${status}`)),
   );
-  statusSelect.value = filter.status;
-  const modelSelect = h('select', {
+  statusSelect.value = filter.status ?? '';
+  const modelSelectEl = h('select', {
     'aria-label': 'Filter runs by model',
     on: { change: (event) => { filter.model = event.target.value; applyRuns(); } },
   },
     h('option', { value: '' }, 'Any model'),
     ...models.map((model) => h('option', { value: model }, model)),
   );
-  modelSelect.value = filter.model;
+  modelSelectEl.value = filter.model ?? '';
   const fromInput = h('input', {
-    type: 'date', 'aria-label': 'Runs started on or after',
-    value: filter.from,
+    type: 'date',
+    'aria-label': 'Runs started on or after',
+    value: filter.from ?? '',
     on: { change: (event) => { filter.from = event.target.value; applyRuns(); } },
   });
   const toInput = h('input', {
-    type: 'date', 'aria-label': 'Runs started on or before',
-    value: filter.to,
+    type: 'date',
+    'aria-label': 'Runs started on or before',
+    value: filter.to ?? '',
     on: { change: (event) => { filter.to = event.target.value; applyRuns(); } },
   });
-
   const timeOf = (ms) => (ms ? new Date(ms).toLocaleString() : '—');
   const row = (run) => {
     const project = currentProject(run.project_id);
@@ -668,43 +927,48 @@ function runsView() {
     return h('tr', { class: 'run-row', title: run.error ?? '' },
       h('td', {}, statusBadge(run.status)),
       h('td', { class: 'mono small' }, run.task_id ? run.task_id.slice(0, 8) : '—'),
-      h('td', { class: 'mono small' }, run.id.slice(0, 8)),
+      h('td', { class: 'mono small' }, (run.id ?? '').slice(0, 8)),
       h('td', { class: 'small' }, run.model ?? '—'),
-      h('td', { class: 'small' }, project?.name ?? run.project_id),
+      h('td', { class: 'small' }, project
+        ? h('a', { class: 'lane-link', href: `#lane/${project.id}` }, icon('📁'), ` ${project.name ?? project.id}`)
+        : (run.project_id ?? '—')),
       h('td', { class: 'small muted' }, timeOf(run.started_at)),
       h('td', { class: 'small' }, took),
-      h('td', { class: 'small muted' }, run.error ?? ''),
+      h('td', { class: 'small muted run-error-cell' }, run.error ?? ''),
     );
   };
-
   function matches(run) {
     if (filter.status && run.status !== filter.status) return false;
     if (filter.model && run.model !== filter.model) return false;
     if (filter.q) {
       const needle = filter.q.toLowerCase();
-      if (!`${run.task_id ?? ''} ${run.id}`.toLowerCase().includes(needle)) return false;
+      if (!`${run.task_id ?? ''} ${run.id ?? ''}`.toLowerCase().includes(needle)) return false;
     }
     const started = run.started_at ?? 0;
     if (filter.from && started < new Date(`${filter.from}T00:00:00`).getTime()) return false;
     if (filter.to && started > new Date(`${filter.to}T23:59:59.999`).getTime()) return false;
     return true;
   }
-
   function applyRuns() {
     const runs = state.snapshot.runs.filter(matches);
+    const allCount = state.snapshot.runs.length;
+    const message = allCount === 0 ? 'No runs yet — queue a task in a lane.' : 'No runs match these filters.';
     tbody.replaceChildren(...(runs.length
       ? runs.map(row)
-      : [h('tr', {}, h('td', { colspan: '8', class: 'empty' }, 'No runs match these filters.'))]));
-    countEl.textContent = `${runs.length} of ${state.snapshot.runs.length} runs`;
+      : [h('tr', {}, h('td', { colspan: '8', class: 'empty' }, message))]));
+    countEl.textContent = `${runs.length} of ${allCount} runs`;
   }
-
   applyRuns();
-  return h('div', { class: 'stack' },
-    h('header', { class: 'spread' },
-      h('h2', {}, icon('📊'), ' Runs'),
+  const limit = state.snapshot.limits?.runListLimit;
+  return h('div', { class: 'stack runs-view' },
+    h('header', { class: 'spread page-header' },
+      h('div', { class: 'stack tight' },
+        h('h2', {}, icon('📊'), ' Runs'),
+        limit ? h('span', { class: 'muted small runs-note' }, `Task run lists are capped to the newest ${limit} runs.`) : null,
+      ),
       countEl,
     ),
-    h('div', { class: 'row filter-bar run-filters' }, qInput, statusSelect, modelSelect, fromInput, toInput),
+    h('div', { class: 'row filter-bar run-filters' }, qInput, statusSelect, modelSelectEl, fromInput, toInput),
     h('div', { class: 'run-table-wrap' },
       h('table', { class: 'run-table' },
         h('thead', {}, h('tr', {},
@@ -718,75 +982,75 @@ function runsView() {
   );
 }
 
-export function mainView(r) {
-  if (r.view === 'activity') return activityView();
-  if (r.view === 'models') return modelsView();
-  if (r.view === 'runs') return runsView();
-  return overviewView();
-}
-
-export function sidebar(r) {
-  const projects = state.snapshot.projects;
-  return h('aside', { class: 'sidebar' },
-    h('div', { class: 'brand' },
-      h('h1', {}, icon('📁'), ' Lanes'),
-      h('p', { class: 'brand-sub' }, projects.length ? `${projects.length} lane${projects.length === 1 ? '' : 's'}` : 'No lanes yet'),
-    ),
-    h('nav', {},
-      h('a', { class: 'nav-overview' + (r.view === 'overview' ? ' active' : ''), href: '#', on: { click: (e) => { e.preventDefault(); location.hash = ''; } } }, icon('🏠'), h('span', {}, 'Overview')),
-      h('a', { class: 'nav-models' + (r.view === 'models' ? ' active' : ''), href: '#/models' }, icon('🧠'), h('span', {}, 'Models'), h('kbd', { class: 'key key-models' }, 'M')),
-      h('a', { class: 'nav-activity' + (r.view === 'activity' ? ' active' : ''), href: '#/activity' }, icon('📜'), h('span', {}, 'Activity')),
-      h('a', { class: 'nav-runs' + (r.view === 'runs' ? ' active' : ''), href: '#/runs' }, icon('📊'), h('span', {}, 'Runs')),
-      ...projects.map((project) => h('a', { class: 'nav-lane' + (r.view === 'lane' && r.projectId === project.id ? ' active' : ''), href: `#lane/${project.id}` }, icon('📁'), h('span', {}, project.name))),
-    ),
-    h('div', { class: 'side-group' }, icon('➕'), ' Add lane'),
-    registerLaneForm(),
-    h('div', { class: 'side-group' }, icon('⌨️'), ' Help'),
-    h('button', {
-      class: 'help-btn',
-      title: 'Keyboard shortcuts (?)',
-      on: { click: () => { state.modal = { type: 'hotkeys', data: {} }; render(); } },
-    }, '?'),
-    h('button', {
-      class: 'theme-btn',
-      title: 'Toggle light/dark theme',
-      on: { click: () => toggleTheme() },
-    }, icon(resolvedTheme() === 'light' ? '🌙' : '☀️'), resolvedTheme() === 'light' ? ' Dark theme' : ' Light theme'),
-    state.notice ? h('p', { class: 'error small' }, icon('⚠️'), ' ', state.notice) : null,
+export function renderEventEntry(entry) {
+  return h('li', { class: `event ${entry.level ?? 'info'}` },
+    h('span', { class: 'muted small event-time' }, fmtTime(entry.ts)),
+    statusBadge(entry.level ?? 'info'),
+    h('span', { class: 'small event-type' }, entry.type ?? 'event'),
+    entry.project_id ? h('span', { class: 'small muted event-project' }, currentProject(entry.project_id)?.name ?? entry.project_id) : null,
+    entry.payload ? h('span', { class: 'small muted event-payload' }, JSON.stringify(entry.payload).slice(0, 140)) : null,
   );
 }
 
-export function activityView() {
+export function renderEventEntries(entries, emptyMessage = 'No events.') {
+  if (!entries.length) return [h('li', { class: 'empty' }, emptyMessage)];
+  return entries.slice(0, EVENTS_DISPLAY_LIMIT).map(renderEventEntry);
+}
+
+function activityView() {
   const projectFilter = h('select', {
     'aria-label': 'Project filter',
-    on: { change: (event) => { state.filter.projectId = event.target.value; render(); } },
+    on: { change: (event) => { state.filter.projectId = event.target.value; paint(); } },
   },
     h('option', { value: '' }, 'all lanes'),
-    ...state.snapshot.projects.map((project) => h('option', { value: project.id }, project.name)),
+    ...state.snapshot.projects.map((project) => h('option', { value: project.id }, project.name ?? project.id)),
   );
-  projectFilter.value = state.filter.projectId;
+  projectFilter.value = state.filter.projectId ?? '';
   const levelFilter = h('select', {
     'aria-label': 'Level filter',
-    on: { change: (event) => { state.filter.level = event.target.value; render(); } },
+    on: { change: (event) => { state.filter.level = event.target.value; paint(); } },
   },
     h('option', { value: '' }, 'all levels'),
     ...['info', 'warn', 'error'].map((level) => h('option', { value: level }, `${STATUS_ICONS[level]} ${level}`)),
   );
-  levelFilter.value = state.filter.level;
-  return h('div', { class: 'stack' },
-    h('header', { class: 'spread' },
+  levelFilter.value = state.filter.level ?? '';
+  const searchInput = h('input', {
+    type: 'search',
+    placeholder: 'Search events…',
+    'aria-label': 'Search activity events',
+    value: state.filter.q ?? '',
+    on: { input: (event) => { state.filter.q = event.target.value; paint(); } },
+  });
+  const list = h('ul', { class: 'events', 'aria-label': 'Activity events' });
+  const countEl = h('span', { class: 'muted small', role: 'status' });
+  function currentEntries() {
+    return state.events.filter((entry) => (!state.filter.projectId || entry.project_id === state.filter.projectId));
+  }
+  function paint() {
+    const filtered = filterEvents(currentEntries(), { text: state.filter.q, level: state.filter.level });
+    const all = currentEntries();
+    const message = all.length === 0 ? 'No events yet.' : 'No events match these filters.';
+    list.replaceChildren(...renderEventEntries(filtered, message));
+    countEl.textContent = `${filtered.length} of ${state.events.length} events`;
+  }
+  paint();
+  state.activityRefresh = paint;
+  return h('div', { class: 'stack activity-view' },
+    h('header', { class: 'spread page-header' },
       h('h2', {}, icon('📜'), ' Activity'),
-      h('span', { class: 'muted small' }, icon('📊'), ` ${state.events.length} events`),
+      countEl,
     ),
-    h('div', { class: 'row filter-bar' }, projectFilter, levelFilter),
-    h('ul', { class: 'events', id: 'all-events' }),
+    h('div', { class: 'row filter-bar activity-filters' }, projectFilter, levelFilter, searchInput),
+    list,
   );
 }
 
 export function modelsView() {
-  const summary = queueSummary();
-  const models = summary.models;
+  const queue = queueSummary();
+  const models = queue.models;
   const ids = models.map((model) => model.id);
+  const now = Date.now();
+  const nextIdentifier = queue.ready[0]?.identifier;
   const move = (index, delta) => {
     const target = index + delta;
     if (target < 0 || target >= ids.length) return;
@@ -797,131 +1061,158 @@ export function modelsView() {
   const addInput = h('input', {
     'aria-label': 'New model identifier',
     placeholder: 'provider/model-id (as opencode --model prints it)',
-    value: state.draft.newModel,
+    value: state.draft.newModel ?? '',
     on: { input: (event) => { state.draft.newModel = event.target.value; } },
   });
   const addForm = h('form', {
     class: 'row add-model',
-    on: { submit: (event) => {
-      event.preventDefault();
-      const identifier = addInput.value.trim();
-      if (!identifier) return;
-      call('model.add', { identifier }).then(() => {
-        state.notice = '';
-        state.draft.newModel = '';
-        addInput.value = '';
-        state.notice = '✅ Model added';
-        setTimeout(() => { if (state.notice === '✅ Model added') { state.notice = ''; render(); } }, 2000);
-        render();
-      }).catch(fail);
-    } },
+    on: {
+      submit: (event) => {
+        event.preventDefault();
+        const identifier = addInput.value.trim();
+        if (!identifier) return;
+        call('model.add', { identifier }).then(() => {
+          state.draft.newModel = '';
+          addInput.value = '';
+          toast('Model added', 'success');
+          render();
+        }).catch(fail);
+      },
+    },
   }, addInput, h('button', { type: 'submit' }, icon('➕'), ' Add'));
 
-  // Fetch from API
   const apiProviderInput = h('input', {
     'aria-label': 'Provider ID (e.g., openai, anthropic, openscale)',
     placeholder: 'provider-id',
-    value: state.draft.apiProvider,
+    value: state.draft.apiProvider ?? '',
     on: { input: (event) => { state.draft.apiProvider = event.target.value; } },
   });
   const apiFetchBtn = h('button', {
     type: 'button',
-    on: { click: async () => {
-      const provider = apiProviderInput.value.trim();
-      if (!provider) return;
-      apiFetchBtn.disabled = true;
-      apiFetchBtn.textContent = '⏳ Fetching...';
-      const apiModels = await fetchModelsFromApi(provider);
-      if (apiModels.length > 0) {
-        let added = 0;
-        for (const model of apiModels) {
-          try {
-            await call('model.add', { identifier: model });
-            added++;
-          } catch { /* already exists */ }
+    on: {
+      click: async () => {
+        const provider = apiProviderInput.value.trim();
+        if (!provider) return;
+        apiFetchBtn.disabled = true;
+        apiFetchBtn.textContent = '⏳ Fetching...';
+        const apiModels = await fetchModelsFromApi(provider);
+        if (apiModels.length > 0) {
+          let added = 0;
+          for (const model of apiModels) {
+            try {
+              await call('model.add', { identifier: model });
+              added += 1;
+            } catch { /* already exists */ }
+          }
+          toast(`Added ${added} model(s) from ${provider}`, 'success');
+        } else {
+          toast(`No models found for provider "${provider}"`, 'warn');
         }
-        state.notice = `✅ Added ${added} model(s) from ${provider}`;
-      } else {
-        state.notice = `⚠️ No models found for provider "${provider}"`;
-      }
-      setTimeout(() => { if (state.notice?.startsWith('✅') || state.notice?.startsWith('⚠️')) { state.notice = ''; render(); } }, 3000);
-      apiFetchBtn.disabled = false;
-      apiFetchBtn.textContent = '🔄 Fetch from API';
-      render();
-    } },
+        apiFetchBtn.disabled = false;
+        apiFetchBtn.textContent = '🔄 Fetch from API';
+        render();
+      },
+    },
   }, '🔄 Fetch from API');
   const apiForm = h('form', {
     class: 'row add-model',
     on: { submit: (event) => { event.preventDefault(); apiFetchBtn.click(); } },
   }, apiProviderInput, apiFetchBtn);
+
   const rows = models.map((model, index) => {
-    const availability = modelAvailability(model);
-    const badge = h('span', { class: `badge ${availability}` }, badgeIcon(availability), ` ${availability}`);
+    const availability = modelAvailability(model, now);
+    const cooling = availability === 'cooling';
+    const isNext = model.enabled && availability === 'ready' && model.identifier === nextIdentifier;
+    const meta = h('div', { class: 'row model-meta' },
+      h('span', { class: `badge ${availability}` }, badgeIcon(availability), ` ${availability}`),
+      isNext ? h('span', { class: 'badge next' }, icon('▶'), ' next') : null,
+      model.enabled && cooling
+        ? h('span', {
+          class: 'small warn model-cooldown',
+          'data-cooldown': model.cooldown_until || '',
+          'data-before': '⏳ cooling ',
+          'data-after': '',
+        }, `⏳ cooling ${coolingLeft(model.cooldown_until, now)}s`)
+        : null,
+    );
     const up = h('button', {
       class: 'small',
+      type: 'button',
       title: `Move ${model.identifier} up`,
       'aria-label': `Move ${model.identifier} up`,
       disabled: index === 0,
       on: { click: () => move(index, -1) },
-    }, '↑');
+    }, icon('⬆'), ' Up');
     const down = h('button', {
       class: 'small',
+      type: 'button',
       title: `Move ${model.identifier} down`,
       'aria-label': `Move ${model.identifier} down`,
       disabled: index === ids.length - 1,
       on: { click: () => move(index, 1) },
-    }, '↓');
-    const retry = availability === 'cooling' ? h('button', {
+    }, icon('⬇'), ' Down');
+    const retry = cooling ? h('button', {
       class: 'small',
+      type: 'button',
       title: 'Clear the cooldown and make this model available now',
       on: { click: () => call('model.retry', { id: model.id }).catch(fail) },
     }, icon('🔄'), ' Retry now') : null;
     const remove = h('button', {
-      class: 'small',
+      class: 'small danger',
+      type: 'button',
       title: `Remove ${model.identifier} from the queue`,
-      on: { click: () => {
-        if (!confirm(`Remove ${model.identifier} from the model queue?`)) return;
-        call('model.remove', { id: model.id }).catch(fail);
-      } },
+      'aria-label': `Remove ${model.identifier} from the queue`,
+      on: {
+        click: () => {
+          if (!confirm(`Remove ${model.identifier} from the model queue?`)) return;
+          call('model.remove', { id: model.id }).catch(fail);
+        },
+      },
     }, icon('🗑'), ' Remove');
-    return h('li', { class: `model ${availability}` },
-      h('div', { class: 'row' },
-        h('code', { class: 'model-id' }, model.identifier),
-        h('span', { class: 'model-rank small muted' }, `#${index + 1}`),
+    return h('li', { class: `model-row ${availability}${isNext ? ' is-next' : ''}` },
+      h('span', { class: 'model-rank', title: `Queue position ${index + 1}` }, `#${index + 1}`),
+      h('div', { class: 'model-main' },
+        h('code', { class: 'model-id', title: model.identifier }, model.identifier),
+        meta,
       ),
-      h('div', { class: 'row' }, badge),
       h('label', { class: 'row model-enabled', title: 'Enabled models take part in the selection queue' },
         h('input', {
           type: 'checkbox',
-          checked: model.enabled,
+          checked: Boolean(model.enabled),
           'aria-label': `Enable ${model.identifier}`,
-          on: { change: (event) => {
-            call('model.setEnabled', { id: model.id, enabled: event.target.checked }).catch(fail);
-          } },
+          on: {
+            change: (event) => {
+              call('model.setEnabled', { id: model.id, enabled: event.target.checked }).catch(fail);
+            },
+          },
         }),
         h('span', { class: 'small muted' }, icon(model.enabled ? '✅' : '⚪'), ' enabled'),
       ),
-      h('span', { class: 'row' }, up, down, retry, remove),
+      h('span', { class: 'row model-actions' }, up, down, retry, remove),
     );
   });
   let note = null;
   if (models.length === 0) {
     note = h('p', { class: 'notice' }, icon('💡'), ' No models in the queue yet. Add one below. The first model is the default; failures trigger cooldown and fallback to the next enabled model.');
+  } else if (queue.enabled.length === 0) {
+    note = h('p', { class: 'notice bad' }, icon('⛔'), ' No model is enabled — queued tasks will wait until you enable one.');
+  } else if (queue.ready.length === 0 && queue.cooling.length > 0) {
+    note = h('p', { class: 'notice warn' }, icon('⏳'), ' All enabled models are cooling down — tasks wait until a cooldown expires or you use Retry now.');
   }
   const counts = [
-    icon('✅'), ` ${summary.enabled.length} enabled · `,
-    icon('🟢'), ` ${summary.ready.length} ready · `,
-    icon('⏳'), ` ${summary.cooling.length} cooling · `,
-    icon('⏸️'), ` ${summary.disabled.length} disabled`,
+    icon('✅'), ` ${queue.enabled.length} enabled · `,
+    icon('🟢'), ` ${queue.ready.length} ready · `,
+    icon('⏳'), ` ${queue.cooling.length} cooling · `,
+    icon('⏸️'), ` ${queue.disabled.length} disabled`,
   ];
   return h('div', { class: 'stack models-page' },
-    h('header', { class: 'spread' },
+    h('header', { class: 'spread page-header' },
       h('div', { class: 'stack tight' },
         h('h2', {}, icon('🧠'), ' Models'),
         h('p', { class: 'muted small' },
           'Top to bottom is the model queue. Each task uses the first ready model; a failed model cools down and is skipped until its timer ends.'),
       ),
-      h('span', { class: 'muted small', role: 'status' }, ...counts),
+      h('span', { class: 'muted small models-counts', role: 'status' }, ...counts),
     ),
     note,
     h('section', { class: 'panel stack' },
@@ -930,8 +1221,8 @@ export function modelsView() {
       h('p', { class: 'small muted' },
         'Models are enabled when added. Use ↑↓ to set priority; a lane model preference is tried first, then the queue takes over.'),
     ),
-    h('section', { class: 'panel stack' },
-      h('div', { class: 'side-group' }, icon('🔄'), ' Fetch from opencode API'),
+    h('details', { class: 'panel stack api-helper' },
+      h('summary', {}, icon('🔄'), ' Fetch from opencode API'),
       apiForm,
       h('p', { class: 'small muted' },
         'Enter a provider ID (e.g., openai, anthropic, openscale) to fetch available models and add them to the queue.'),
@@ -942,305 +1233,145 @@ export function modelsView() {
   );
 }
 
-export function queueSummary() {
-  const models = listModels();
-  const enabled = models.filter((m) => m.enabled);
-  const ready = enabled.filter((m) => !m.cooldown_until);
-  const cooling = enabled.filter((m) => m.cooldown_until);
-  const disabled = models.filter((m) => !m.enabled);
-  return { models, enabled, ready, cooling, disabled, summary: { enabled, ready, cooling, disabled } };
-}
-
-export function listModels() {
-  return state.snapshot.models;
-}
-
 async function fetchModelsFromApi(provider) {
   try {
     const result = await call('model.fetch', { provider });
-    return result.models ?? [];
+    return result?.models ?? [];
   } catch (error) {
     fail(error);
     return [];
   }
 }
 
-function modelAvailability(model) {
-  return !model.enabled ? 'disabled' : model.cooldown_until && model.cooldown_until > Date.now() ? 'cooling' : 'ready';
+export function mainView(r) {
+  if (r.view === 'activity') return activityView();
+  if (r.view === 'models') return modelsView();
+  if (r.view === 'runs') return runsView();
+  return overviewView();
 }
 
-export function createAddLaneModal() {
-  const input = h('input', {
-    placeholder: '/path/to/repo',
-    'aria-label': 'Repository path',
-    value: state.draft.repoPath,
-    on: { input: (event) => { state.draft.repoPath = event.target.value; } },
-  });
-  return modal(modalOverlay(),
-    h('h3', {}, icon('➕'), ' Add Lane'),
-    h('p', { class: 'small muted' }, 'Register a new repository as a lane.'),
-    h('div', { class: 'modal-form' }, input),
-    h('div', { class: 'modal-actions' },
-      h('button', { class: 'secondary', on: { click: () => { state.modal = { type: null, data: null }; render(); } } }, 'Cancel'),
-      h('button', { type: 'submit', on: { click: (event) => {
-        event.preventDefault();
-        const value = input.value.trim();
-        if (!value) return;
-        call('project.add', { repoPath: value }).then(() => {
-          state.draft.repoPath = '';
-          input.value = '';
-          state.modal = { type: null, data: null };
-          render();
-        }).catch(fail);
-      } } }, 'Register'),
-    ),
-  );
+/* ------------------------------------------------------------------ */
+/* Routing + render orchestration                                      */
+/* ------------------------------------------------------------------ */
+
+export function parseRoute() {
+  const hash = location.hash.replace(/^#\/?/, '');
+  if (!hash) return { view: 'overview' };
+  if (hash.startsWith('lane/')) return { view: 'lane', projectId: hash.slice(5) };
+  if (hash === 'models') return { view: 'models' };
+  if (hash === 'activity') return { view: 'activity' };
+  if (hash === 'runs') return { view: 'runs' };
+  return { view: 'overview' };
 }
 
-/** Modal overlay that closes when clicking outside the content. */
-export function modalOverlay() {
-  return h('div', { class: 'modal-overlay', on: { click: (e) => { if (e.target === e.currentTarget) { state.modal = { type: null, data: null }; render(); } } } });
-}
-
-/** Wrap children in a standard modal dialog. */
-export function modal(...children) {
-  return h('div', { class: 'modal' },
-    modalOverlay(),
-    h('div', { class: 'modal-content', role: 'dialog', 'aria-modal': 'true', tabIndex: -1 }, ...children),
-  );
-}
-
-export function createHotkeysModal() {
-  const commands = [
-    { key: 'Enter', label: 'Submit form (when focused)', tone: 'queue' },
-    { key: 'Ctrl+Enter', label: 'Submit the surrounding form (prompt, model, lane)', tone: 'queue' },
-    { key: 'Ctrl+K', label: 'Open the command palette', tone: 'queue' },
-    { key: 'Esc', label: 'Stop run / close modal / blur', tone: 'stop' },
-    { key: 'C', label: 'Continue Plan (lane)', tone: 'continue', action: continuePlan },
-    { key: 'R', label: 'Retry Last (lane)', tone: 'retry', action: retryLast },
-    { key: 'W', label: 'Wrap Up (lane)', tone: 'wrap', action: wrapUp },
-    { key: 'A', label: 'Focus Add task (lane)', tone: 'add', action: () => { if (focusPane('enqueue')) laneDock?.components.get('enqueue')?.focus?.(); } },
-    { key: 'T', label: 'Focus Tasks (lane)', tone: 'queue', action: () => focusPane('queue') },
-    { key: 'S', label: 'Focus Settings (lane)', tone: 'models', action: () => focusPane('advanced') },
-    { key: 'L', label: 'Focus Log (lane)', tone: 'muted', action: () => focusPane('events') },
-    { key: 'M', label: 'Open Models', tone: 'models', action: () => { location.hash = '#/models'; } },
-    { key: 'B', label: 'Toggle Sidebar', tone: 'sidebar', action: toggleSidebar },
-    { key: '?', label: 'Show Hotkeys', tone: 'help', action: () => { state.modal = { type: 'hotkeys', data: {} }; render(); } },
-    { key: 'N', label: 'New Lane', tone: 'add', action: () => { state.modal = { type: 'addLane', data: {} }; render(); } },
-  ];
-  return modal(modalOverlay(),
-    h('h3', {}, icon('⌨️'), ' Keyboard Shortcuts'),
-    h('div', { class: 'hotkeys-scroll' },
-      h('table', { class: 'hotkeys-table' },
-        h('thead', {}, h('tr', {}, h('th', {}, 'Key'), h('th', {}, 'Action'))),
-        h('tbody', {},
-          ...commands.map((cmd) => h('tr', {
-            on: { click: () => { cmd.action?.(); state.modal = { type: null, data: null }; render(); } },
-          }, h('kbd', { class: `key key-${cmd.tone || 'muted'}` }, cmd.key), h('td', {}, cmd.label))),
-        ),
-      ),
-    ),
-  );
-}
-
-export function createCommandPalette() {
-  const commands = [
-    { key: 'Enter', label: 'Submit form', action: () => {}, tone: 'queue' },
-    { key: 'Esc', label: 'Stop run / close modal', action: () => {}, tone: 'stop' },
-    { key: 'C', label: 'Continue Plan', action: continuePlan, tone: 'continue' },
-    { key: 'R', label: 'Retry Last', action: retryLast, tone: 'retry' },
-    { key: 'W', label: 'Wrap Up', action: wrapUp, tone: 'wrap' },
-    { key: 'B', label: 'Toggle Sidebar', action: toggleSidebar, tone: 'sidebar' },
-    { key: '?', label: 'Show Hotkeys', action: () => { state.modal = { type: 'hotkeys', data: {} }; render(); }, tone: 'help' },
-    { key: 'N', label: 'New Lane', action: () => { state.modal = { type: 'addLane', data: {} }; render(); }, tone: 'add' },
-  ];
-  const input = h('input', {
-    placeholder: 'Type a command…',
-    'aria-label': 'Command palette',
-    on: { input: (e) => { state.commandFilter = e.target.value; renderCommandPalette(); } },
-  });
-  const list = h('ul', { class: 'command-list' });
-  function renderCommandPalette() {
-    const filter = (state.commandFilter || '').toLowerCase();
-    const filtered = commands.filter((c) => c.label.toLowerCase().includes(filter) || c.key.toLowerCase().includes(filter));
-    list.replaceChildren(...filtered.map((cmd) => h('li', {
-      class: 'command-item',
-      on: { click: () => { cmd.action(); state.modal = { type: null, data: null }; render(); } },
-    },
-      h('kbd', { class: `key key-${cmd.tone || 'muted'}` }, cmd.key), h('span', {}, cmd.label),
-    )));
+function restoreModalFocus(previous) {
+  if (state.modal.type) state.focusedBeforeModal = previous ?? state.focusedBeforeModal;
+  else {
+    pendingFocus = previous ?? null;
+    state.focusedBeforeModal = null;
   }
-  setTimeout(() => { input.focus(); renderCommandPalette(); }, 0);
-  return modal(modalOverlay(),
-    h('h3', {}, icon('⌘'), ' Command Palette'),
-    h('div', { class: 'modal-form' }, input),
-    list,
-  );
+  render();
 }
 
-export function initDock(projectId) {
-  ensureInfo(projectId);
-  const host = h('div', { id: 'lane-dock', class: 'lane-dock' });
-  app.replaceChildren(h('main', { class: 'lane-host' }, host));
-  laneDock = {
-    projectId, host, components: new Map(), layout: null, narrow: false,
-    media: null, onMedia: null, observer: null,
-    projectsKey: state.snapshot.projects.map((p) => p.id).join(','),
-  };
-  try {
-    laneDock.layout = new GoldenLayout(host);
-  } catch (error) {
-    console.error('[dock] init failed', error);
-    return;
-  }
-  laneDock.media = window.matchMedia('(max-width: 50rem)');
-  laneDock.narrow = laneDock.media.matches;
-  laneDock.onMedia = () => {
-    if (!laneDock || laneDock.media.matches === laneDock.narrow) return;
-    laneDock.narrow = laneDock.media.matches;
-    loadDockLayout(laneDock, laneDock.narrow
-      ? outputOnlyDockConfig()
-      : (state.dock.sidebar ? defaultDockConfig() : outputOnlyDockConfig()));
-  };
-  laneDock.media.addEventListener('change', laneDock.onMedia);
-  laneDock.observer = new ResizeObserver(() => { laneDock?.layout?.updateSizeFromContainer(); });
-  laneDock.observer.observe(host);
-  registerDockComponents(laneDock);
-  laneDock.layout.on('stateChanged', () => saveDockLayout(laneDock));
-  loadDockLayout(laneDock, loadSavedLayouts()[projectId] ?? (state.dock.sidebar ? defaultDockConfig() : outputOnlyDockConfig()));
-  updateDock(projectId);
+function executeAction(action) {
+  const previous = state.focusedBeforeModal;
+  state.modal = { type: null, data: null };
+  state.focusedBeforeModal = null;
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  action?.();
+  restoreModalFocus(previous);
 }
 
-export function focusPane(type) {
-  if (!laneDock) return false;
-  let item = null;
-  try {
-    item = laneDock.layout.getAllContentItems().find((entry) => entry.componentType === type) ?? null;
-  } catch { return false; }
-  if (!item) return false;
-  try { laneDock.layout.focusComponent(item, true); } catch { return false; }
-  return true;
-}
-
-export function updateDock(projectId) {
-  const data = laneData(projectId);
-  fillLaneHeader(laneDock, data);
-  for (const [type, pane] of laneDock.components) {
-    if (pane.update) pane.update(projectId, data);
+function renderOverlays() {
+  shell.overlay.replaceChildren();
+  if (state.modal.type === 'addLane') shell.overlay.appendChild(createAddLaneModal());
+  else if (state.modal.type === 'hotkeys') shell.overlay.appendChild(createHotkeysModal());
+  else if (state.modal.type === 'commandPalette') shell.overlay.appendChild(createCommandPalette());
+  if (state.toasts.length) {
+    shell.overlay.appendChild(h('div', { class: 'toast-container', role: 'status', 'aria-live': 'polite' },
+      ...state.toasts.map((item) => h('div', { class: `toast ${item.type}`, role: item.type === 'error' ? 'alert' : 'status' },
+        h('span', {}, item.message),
+        h('button', {
+          class: 'toast-close',
+          type: 'button',
+          'aria-label': 'Dismiss notification',
+          on: {
+            click: () => {
+              state.toasts = state.toasts.filter((toastItem) => toastItem.id !== item.id);
+              render();
+            },
+          },
+        }, '✕'),
+      )),
+    ));
   }
 }
 
-export function fillLaneHeader(dock, data) {
-  const headerPane = dock.components.get('lane-header');
-  if (headerPane && headerPane.update) {
-    headerPane.update(dock.projectId, data);
+export function render() {
+  const route = parseRoute();
+  const active = document.activeElement;
+  const descriptor = active && !active.closest?.('.modal-overlay, .toast-container')
+    ? focusDescriptor(active)
+    : null;
+  const activeInModal = Boolean(active?.closest?.('.modal-overlay'));
+  const shellRef = ensureShell();
+  shellRef.app.classList.toggle('sidebar-closed', !state.sidebarOpen);
+  shellRef.main.classList.toggle('lane-main', route.view === 'lane');
+
+  const freshSidebar = sidebar(route);
+  shellRef.sidebar.className = freshSidebar.className;
+  shellRef.sidebar.replaceChildren(...freshSidebar.childNodes);
+
+  state.activityRefresh = null;
+  if (route.view === 'lane') {
+    if (state.lane && state.lane.projectId !== route.projectId) {
+      state.viewTaskId = null;
+      state.outputRunId = null;
+      state.info = null;
+      state.selectedPlan = '';
+      state.draft.planPath = '';
+      destroyLaneController();
+      state.lane = null;
+    }
+    if (!state.lane) {
+      state.lane = createLaneController(route.projectId);
+      shellRef.main.replaceChildren(state.lane.el);
+    }
+    state.lane.update();
+  } else {
+    if (state.lane) {
+      destroyLaneController();
+      state.lane = null;
+    }
+    state.info = null;
+    shellRef.main.replaceChildren(mainView(route));
   }
-}
 
-const LAYOUT_KEY = 'factory2.layouts.v3';
+  renderOverlays();
 
-function normalizeDockConfig(config) {
-  if (!config) return null;
-  return config.resolved ? LayoutConfig.fromResolved(config) : config;
-}
-
-function loadDockLayout(dock, config) {
-  dock.components.clear();
-  try {
-    dock.layout.loadLayout(normalizeDockConfig(config));
-    return true;
-  } catch (error) {
-    console.error('[dock] loadLayout failed, falling back to default', error);
-    try {
-      dock.components.clear();
-      dock.layout.loadLayout(state.dock.sidebar ? defaultDockConfig() : outputOnlyDockConfig());
-      return true;
-    } catch (fallbackError) {
-      console.error('[dock] fallback loadLayout failed', fallbackError);
-      return false;
+  if (state.modal.type) {
+    const auto = shellRef.overlay.querySelector('[data-autofocus]');
+    if (auto) auto.focus({ preventScroll: true });
+    else shellRef.overlay.querySelector('.modal-content')?.focus?.({ preventScroll: true });
+  } else if (pendingFocus) {
+    const target = pendingFocus;
+    pendingFocus = null;
+    restoreFocusDescriptor(target);
+  } else if (descriptor && !activeInModal) {
+    const nowActive = document.activeElement;
+    if (!nowActive || nowActive === document.body || !nowActive.isConnected) {
+      restoreFocusDescriptor(descriptor);
     }
   }
 }
 
-function saveDockLayout(dock) {
-  if (!dock.layout?.isInitialised) return;
-  const layouts = loadSavedLayouts();
-  try {
-    layouts[dock.projectId] = dock.layout.saveLayout();
-  } catch (error) {
-    console.error('[dock] saveLayout failed', error);
-    return;
-  }
-  localStorage.setItem(LAYOUT_KEY, JSON.stringify(layouts));
-}
+/* ------------------------------------------------------------------ */
+/* WebSocket + lifecycle                                               */
+/* ------------------------------------------------------------------ */
 
-export function loadSavedLayouts() {
-  try {
-    return JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? '{}');
-  } catch {
-    return {};
-  }
-}
-
-function defaultDockConfig() {
-  return {
-    content: [{
-      type: 'row',
-      content: [
-        { type: 'component', componentName: 'lane-header', componentState: {} },
-        {
-          type: 'column',
-          width: 30,
-          content: [
-            { type: 'component', componentName: 'enqueue', componentState: {} },
-            { type: 'component', componentName: 'queue', componentState: {} },
-            { type: 'component', componentName: 'events', componentState: {} },
-            { type: 'component', componentName: 'advanced', componentState: {} },
-            { type: 'component', componentName: 'sidebar', componentState: {} },
-          ],
-        },
-        {
-          type: 'column',
-          content: [
-            { type: 'component', componentName: 'output', componentState: {} },
-          ],
-        },
-      ],
-    }],
-  };
-}
-
-function outputOnlyDockConfig() {
-  return {
-    content: [{
-      type: 'column',
-      content: [
-        { type: 'component', componentName: 'lane-header', componentState: {} },
-        { type: 'component', componentName: 'output', componentState: {} },
-      ],
-    }],
-  };
-}
-
-export function registerDockComponents(dock) {
-  const factories = {
-    output: createOutputPane,
-    enqueue: createEnqueuePane,
-    queue: createQueuePane,
-    advanced: createAdvancedPane,
-    events: createEventsPane,
-    sidebar: createSidebarPane,
-    'lane-header': createLaneHeaderPane,
-    plan: createPlanPane,
-  };
-  for (const [type, make] of Object.entries(factories)) {
-    dock.layout.registerComponentFactoryFunction(type, (container) => {
-      const pane = make();
-      container.element.appendChild(pane.el);
-      dock.components.set(type, pane);
-      return pane;
-    });
-  }
+export function refreshEventViews() {
+  if (state.activityRefresh) state.activityRefresh();
+  else if (state.lane) state.lane.refreshEvents();
 }
 
 export function connect() {
@@ -1251,13 +1382,12 @@ export function connect() {
     banner()?.classList.add('hidden');
     state.ready = true;
     call('prompt.presets').then((list) => {
-      state.presets = list;
-      if (laneDock) laneDock.components.get('enqueue')?.update?.(laneDock.projectId);
+      state.presets = list ?? [];
       render();
     }).catch(() => { /* presets optional */ });
     call('event.list', { limit: 200 }).then((list) => {
-      state.events = list;
-      applyFilters();
+      state.events = list ?? [];
+      refreshEventViews();
     }).catch(() => { /* retried on reconnect */ });
     render();
   };
@@ -1270,26 +1400,27 @@ export function connect() {
     let msg;
     try { msg = JSON.parse(event.data); } catch { return; }
     if (msg.type === 'snapshot') {
-      state.snapshot = msg.snapshot;
-      state.snapshot.limits = msg.snapshot.limits;
+      state.snapshot = msg.snapshot ?? state.snapshot;
+      if (!state.snapshot.limits) state.snapshot.limits = {};
       render();
     } else if (msg.type === 'event') {
       state.events.unshift(msg.event);
       if (state.events.length > 2000) state.events.length = 2000;
-      applyFilters();
+      refreshEventViews();
     } else if (msg.type === 'output') {
       appendOutput(msg.runId, msg.text);
     } else if (msg.type === 'context') {
-      const run = state.snapshot.runs?.find((r) => r.id === msg.runId);
+      const run = state.snapshot.runs?.find((item) => item.id === msg.runId);
       if (run) {
         run.context_tokens = msg.contextTokens;
         run.context_window = msg.contextWindow;
         run.context_source = msg.source;
       }
       if (msg.runId === state.outputRunId) {
-        laneDock?.components.get('output')?.setContext?.(msg.contextTokens, msg.contextWindow, msg.source);
+        state.lane?.setContext?.(msg.contextTokens, msg.contextWindow, msg.source);
       }
-      laneDock?.components.get('queue')?.onContext?.(msg.runId);
+      state.lane?.notifyContext?.(msg.runId);
+      state.lane?.refreshHeader?.();
     } else if ('id' in msg) {
       const entry = pending.get(msg.id);
       if (!entry) return;
@@ -1302,18 +1433,19 @@ export function connect() {
 
 export function tick() {
   const now = Date.now();
+  let expired = false;
   for (const el of document.querySelectorAll('[data-cooldown]')) {
     const until = Number(el.getAttribute('data-cooldown'));
     if (!until) continue;
-    const before = el.getAttribute('data-before') ?? '';
-    const after = el.getAttribute('data-after') ?? '';
     if (until <= now) {
+      expired = true;
       el.removeAttribute('data-cooldown');
       el.removeAttribute('data-before');
       el.removeAttribute('data-after');
-      render();
     } else {
-      el.textContent = `${before}${coolingLeft(until)}s${after}`;
+      const before = el.getAttribute('data-before') ?? '';
+      const after = el.getAttribute('data-after') ?? '';
+      el.textContent = `${before}${coolingLeft(until, now)}s${after}`;
     }
   }
   for (const el of document.querySelectorAll('[data-started]')) {
@@ -1329,50 +1461,9 @@ export function tick() {
     el.hidden = !stalled;
     if (stalled) el.textContent = `⚠️ stalled (${fmtDuration(idle)})`;
   }
-  applyFilters();
-}
-
-/** Render a single event list item (shared by applyFilters and the events pane). */
-export function renderEventEntry(entry) {
-  return h('li', { class: `event ${entry.level}` },
-    h('span', { class: 'muted small' }, fmtTime(entry.ts)),
-    statusBadge(entry.level),
-    h('span', { class: 'small' }, entry.type),
-    entry.project_id ? h('span', { class: 'small muted' }, currentProject(entry.project_id)?.name ?? entry.project_id) : null,
-    entry.payload
-      ? h('span', { class: 'small muted event-payload' }, JSON.stringify(entry.payload).slice(0, 140))
-      : null,
-  );
-}
-
-/** Apply the event text + level filter (shared by applyFilters and the events pane). */
-export function filterEventEntries(entries) {
-  const text = (state.eventFilter || '').toLowerCase();
-  const level = state.eventLevelFilter || '';
-  return entries.filter(e =>
-    (!text || JSON.stringify(e).toLowerCase().includes(text)) && (!level || e.level === level)
-  );
-}
-
-export function applyFilters() {
-  const fill = (id, entries) => {
-    const list = document.getElementById(id);
-    if (!list) return;
-    list.replaceChildren(...entries.slice(0, EVENTS_DISPLAY_LIMIT).map(renderEventEntry));
-  };
-  if (laneDock) {
-    const laneEntries = state.events.filter((entry) => matchesEvent(entry, laneDock.projectId));
-    fill('lane-events', filterEventEntries(laneEntries));
+  if (expired) {
+    render();
+    return;
   }
-  fill('all-events', filterEventEntries(state.events.filter((entry) => matchesEvent(entry, state.filter.projectId))));
-  const live = document.getElementById('output-live');
-  if (live) {
-    const r = parseRoute();
-    const running = r.view === 'lane' && runsOf(r.projectId).some((run) => run.status === 'running');
-    live.textContent = running ? '● live' : '';
-  }
-}
-
-export function coolingLeft(until) {
-  return Math.max(1, Math.ceil((until - Date.now()) / 1000));
+  state.lane?.tick?.();
 }
