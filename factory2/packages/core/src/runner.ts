@@ -39,6 +39,29 @@ function emitEvent(deps: RunnerDependencies, type: string, fields: EventFields =
   events.emitSnapshot();
 }
 
+/** Mark a run as terminal, writing the common run columns. Callers pass only
+ * the columns that differ; omitted columns are left untouched. */
+function finalizeRun(db: Database, runId: string, fields: {
+  status: string;
+  sessionId?: string | null;
+  error?: string | null;
+  output?: string | null;
+  contextTokens?: number | null;
+  contextWindow?: number | null;
+  endedAt: number;
+}): void {
+  const sets: string[] = ['status = ?'];
+  const params: Array<string | number | null> = [fields.status];
+  if (fields.sessionId !== undefined) { sets.push('session_id = ?'); params.push(fields.sessionId); }
+  if (fields.error !== undefined) { sets.push('error = ?'); params.push(fields.error); }
+  if (fields.output !== undefined) { sets.push('output = ?'); params.push(fields.output); }
+  if (fields.contextTokens !== undefined) { sets.push('context_tokens = ?'); params.push(fields.contextTokens); }
+  if (fields.contextWindow !== undefined) { sets.push('context_window = ?'); params.push(fields.contextWindow); }
+  sets.push('ended_at = ?'); params.push(fields.endedAt);
+  params.push(runId);
+  db.prepare(`UPDATE runs SET ${sets.join(', ')} WHERE id = ?`).run(...params);
+}
+
 export interface RunnerDependencies {
   db: Database;
   config: FactoryConfig;
@@ -277,8 +300,14 @@ export function createRunner(deps: RunnerDependencies) {
       outputBuffer.flush(runId, deps.db, deps.config);
       const contextTokens = result?.contextTokens ?? null;
       const contextWindow = contextInfo?.window ?? null;
-      deps.db.prepare(`UPDATE runs SET status = ?, session_id = ?, error = ?, context_tokens = ?, context_window = ?, ended_at = ? WHERE id = ?`)
-        .run(failed ? 'failed' : 'done', result?.sessionId ?? sessionId, error, contextTokens, contextWindow, endedAt, runId);
+      finalizeRun(deps.db, runId, {
+        status: failed ? 'failed' : 'done',
+        sessionId: result?.sessionId ?? sessionId,
+        error,
+        contextTokens,
+        contextWindow,
+        endedAt,
+      });
       const timeoutFailures = (deps.db.prepare("SELECT COUNT(*) AS n FROM runs WHERE task_id = ? AND error LIKE 'timeout after %'")
         .get(task.id) as { n: number }).n;
       const timeoutRetry = failed && autoResumeAfterTimeout(result, task, timeoutFailures);
@@ -342,8 +371,14 @@ export function createRunner(deps: RunnerDependencies) {
       const contextTokens = result?.contextTokens ?? null;
       const contextInfo = usedModel ? await contextWindowResolver.contextWindowFor(usedModel) : null;
       const contextWindow = contextInfo?.window ?? null;
-      deps.db.prepare(`UPDATE runs SET status = 'yielded', session_id = ?, error = NULL, context_tokens = ?, context_window = ?, ended_at = ? WHERE id = ?`)
-        .run(result?.sessionId ?? sessionId, contextTokens, contextWindow, endedAt, runId);
+      finalizeRun(deps.db, runId, {
+        status: 'yielded',
+        sessionId: result?.sessionId ?? sessionId,
+        error: null,
+        contextTokens,
+        contextWindow,
+        endedAt,
+      });
       setTaskStatus(deps.db, task.id, 'queued', { from: 'running', error: null, dispatch: 'continue', updatedAt: endedAt });
       logEvent('run.yielded', {
         projectId: task.project_id,
@@ -379,8 +414,12 @@ export function createRunner(deps: RunnerDependencies) {
         appendOutput(runRow.id, `\n[run.failed] ${message}\n`);
         outputBuffer.cancelFlush(runRow.id);
         outputBuffer.flush(runRow.id, deps.db, deps.config);
-        deps.db.prepare("UPDATE runs SET status = 'failed', error = ?, output = ?, ended_at = ? WHERE id = ?")
-          .run(message, capOutput(outputBuffer.get(runRow.id), deps.config.maxOutput), endedAt, runRow.id);
+        finalizeRun(deps.db, runRow.id, {
+          status: 'failed',
+          error: message,
+          output: capOutput(outputBuffer.get(runRow.id), deps.config.maxOutput),
+          endedAt,
+        });
       }
       if (deps.db.prepare('SELECT id FROM tasks WHERE id = ?').get(task.id)) {
         setTaskStatus(deps.db, task.id, 'failed', { force: true, error: message, updatedAt: endedAt });
@@ -449,8 +488,13 @@ export function createRunner(deps: RunnerDependencies) {
     outputBuffer.cancelFlush(runId);
     outputBuffer.flush(runId, deps.db, deps.config);
     const contextWindow = row?.model ? (await contextWindowResolver.contextWindowFor(row.model)).window : null;
-    deps.db.prepare("UPDATE runs SET status = 'stopped', output = ?, context_tokens = ?, context_window = ?, ended_at = ? WHERE id = ?")
-      .run(outputBuffer.get(runId), contextTokens, contextWindow, endedAt, runId);
+    finalizeRun(deps.db, runId, {
+      status: 'stopped',
+      output: outputBuffer.get(runId),
+      contextTokens,
+      contextWindow,
+      endedAt,
+    });
     deps.db.prepare("UPDATE tasks SET status = 'stopped', updated_at = ? WHERE id = ?").run(endedAt, taskId);
     logEvent('run.stopped', { projectId: row?.project_id ?? null, taskId, runId, payload: { durationMs } });
     events.emitSnapshot();
