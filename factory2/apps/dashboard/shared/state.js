@@ -2,7 +2,7 @@
 
 import { GoldenLayout, LayoutConfig } from '../vendor/golden-layout.js';
 import { fmtTime } from './dom.js';
-import { EVENTS_DISPLAY_LIMIT } from './constants.js';
+import { EVENTS_DISPLAY_LIMIT, TOAST_DEFAULT_DURATION } from './constants.js';
 import { createOutputPane } from '../panes/output.js';
 import { createEnqueuePane } from '../panes/enqueue.js';
 import { createQueuePane } from '../panes/queue.js';
@@ -312,10 +312,7 @@ export function ensureInfo(projectId) {
 export function continuePlan() {
   const r = parseRoute();
   if (r.view !== 'lane') return;
-  const { tasks } = laneData(r.projectId);
-  const lastPlan = tasks.toReversed().find((t) => t.kind === 'plan' && t.path);
-  const info = state.info?.projectId === r.projectId ? state.info : null;
-  const plan = state.draft.planPath.trim() || lastPlan?.path || info?.todoFiles?.[0];
+  const plan = resolvePlanPath(r.projectId);
   if (!plan) { fail(new Error('Pick a plan in the sidebar first, or type a plan path.')); return; }
   const prompt = state.draft.prompt.trim() || `Continue implementing the \`${plan}\` plan
 - After completing work:
@@ -324,12 +321,7 @@ export function continuePlan() {
 
 - Minimize/batch unnecessary/redundant test executions, saving time/energy
 - End your reply with one line: \`Plan progress: <N>%\` (estimated percentage of the plan completed so far).`;
-  call('task.addPrompt', {
-    projectId: r.projectId,
-    prompt,
-    planPath: plan,
-    dispatch: state.draft.dispatch,
-  }).catch(fail);
+  addPlanPromptTask(r.projectId, prompt, plan);
 }
 
 export function retryLast() {
@@ -344,17 +336,27 @@ export function retryLast() {
 export function wrapUp() {
   const r = parseRoute();
   if (r.view !== 'lane') return;
-  const { tasks } = laneData(r.projectId);
-  const lastPlan = tasks.toReversed().find((t) => t.kind === 'plan' && t.path);
-  const info = state.info?.projectId === r.projectId ? state.info : null;
-  const plan = state.draft.planPath.trim() || lastPlan?.path || info?.todoFiles?.[0];
+  const plan = resolvePlanPath(r.projectId);
   if (!plan) { fail(new Error('Pick a plan in the sidebar first, or type a plan path.')); return; }
   const prompt = `Wrap it up — finish the ${plan} plan. Complete any remaining items, verify the changes, and commit.`;
   toast('Wrap-up queued — finishing current plan', 'info');
+  addPlanPromptTask(r.projectId, prompt, plan);
+}
+
+/** Resolve the plan path for the current lane: draft path, last done plan, or first todo file. */
+export function resolvePlanPath(projectId) {
+  const { tasks } = laneData(projectId);
+  const lastPlan = tasks.toReversed().find((t) => t.kind === 'plan' && t.path);
+  const info = state.info?.projectId === projectId ? state.info : null;
+  return state.draft.planPath.trim() || lastPlan?.path || info?.todoFiles?.[0] || null;
+}
+
+/** Queue a prompt task for a plan in the current lane. */
+export function addPlanPromptTask(projectId, prompt, planPath) {
   call('task.addPrompt', {
-    projectId: r.projectId,
+    projectId,
     prompt,
-    planPath: plan,
+    planPath,
     dispatch: state.draft.dispatch,
   }).catch(fail);
 }
@@ -440,7 +442,7 @@ export function fail(error) {
   render();
 }
 
-export function toast(message, type = 'info', duration = 3000) {
+export function toast(message, type = 'info', duration = TOAST_DEFAULT_DURATION) {
   const id = Date.now() + Math.random();
   state.toasts.push({ id, message, type, duration });
   render();
@@ -974,27 +976,37 @@ export function createAddLaneModal() {
     value: state.draft.repoPath,
     on: { input: (event) => { state.draft.repoPath = event.target.value; } },
   });
-  return h('div', { class: 'modal' },
-    h('div', { class: 'modal-overlay', on: { click: (e) => { if (e.target === e.currentTarget) { state.modal = { type: null, data: null }; render(); } } } }),
-    h('div', { class: 'modal-content', role: 'dialog', 'aria-modal': 'true', tabIndex: -1 },
-      h('h3', {}, icon('➕'), ' Add Lane'),
-      h('p', { class: 'small muted' }, 'Register a new repository as a lane.'),
-      h('div', { class: 'modal-form' }, input),
-      h('div', { class: 'modal-actions' },
-        h('button', { class: 'secondary', on: { click: () => { state.modal = { type: null, data: null }; render(); } } }, 'Cancel'),
-        h('button', { type: 'submit', on: { click: (event) => {
-          event.preventDefault();
-          const value = input.value.trim();
-          if (!value) return;
-          call('project.add', { repoPath: value }).then(() => {
-            state.draft.repoPath = '';
-            input.value = '';
-            state.modal = { type: null, data: null };
-            render();
-          }).catch(fail);
-        } } }, 'Register'),
-      ),
+  return modal(modalOverlay(),
+    h('h3', {}, icon('➕'), ' Add Lane'),
+    h('p', { class: 'small muted' }, 'Register a new repository as a lane.'),
+    h('div', { class: 'modal-form' }, input),
+    h('div', { class: 'modal-actions' },
+      h('button', { class: 'secondary', on: { click: () => { state.modal = { type: null, data: null }; render(); } } }, 'Cancel'),
+      h('button', { type: 'submit', on: { click: (event) => {
+        event.preventDefault();
+        const value = input.value.trim();
+        if (!value) return;
+        call('project.add', { repoPath: value }).then(() => {
+          state.draft.repoPath = '';
+          input.value = '';
+          state.modal = { type: null, data: null };
+          render();
+        }).catch(fail);
+      } } }, 'Register'),
     ),
+  );
+}
+
+/** Modal overlay that closes when clicking outside the content. */
+export function modalOverlay() {
+  return h('div', { class: 'modal-overlay', on: { click: (e) => { if (e.target === e.currentTarget) { state.modal = { type: null, data: null }; render(); } } } });
+}
+
+/** Wrap children in a standard modal dialog. */
+export function modal(...children) {
+  return h('div', { class: 'modal' },
+    modalOverlay(),
+    h('div', { class: 'modal-content', role: 'dialog', 'aria-modal': 'true', tabIndex: -1 }, ...children),
   );
 }
 
@@ -1016,18 +1028,15 @@ export function createHotkeysModal() {
     { key: '?', label: 'Show Hotkeys', tone: 'help', action: () => { state.modal = { type: 'hotkeys', data: {} }; render(); } },
     { key: 'N', label: 'New Lane', tone: 'add', action: () => { state.modal = { type: 'addLane', data: {} }; render(); } },
   ];
-  return h('div', { class: 'modal' },
-    h('div', { class: 'modal-overlay', on: { click: (e) => { if (e.target === e.currentTarget) { state.modal = { type: null, data: null }; render(); } } } }),
-    h('div', { class: 'modal-content', role: 'dialog', 'aria-modal': 'true', tabIndex: -1 },
-      h('h3', {}, icon('⌨️'), ' Keyboard Shortcuts'),
-      h('div', { class: 'hotkeys-scroll' },
-        h('table', { class: 'hotkeys-table' },
-          h('thead', {}, h('tr', {}, h('th', {}, 'Key'), h('th', {}, 'Action'))),
-          h('tbody', {},
-            ...commands.map((cmd) => h('tr', {
-              on: { click: () => { cmd.action?.(); state.modal = { type: null, data: null }; render(); } },
-            }, h('kbd', { class: `key key-${cmd.tone || 'muted'}` }, cmd.key), h('td', {}, cmd.label))),
-          ),
+  return modal(modalOverlay(),
+    h('h3', {}, icon('⌨️'), ' Keyboard Shortcuts'),
+    h('div', { class: 'hotkeys-scroll' },
+      h('table', { class: 'hotkeys-table' },
+        h('thead', {}, h('tr', {}, h('th', {}, 'Key'), h('th', {}, 'Action'))),
+        h('tbody', {},
+          ...commands.map((cmd) => h('tr', {
+            on: { click: () => { cmd.action?.(); state.modal = { type: null, data: null }; render(); } },
+          }, h('kbd', { class: `key key-${cmd.tone || 'muted'}` }, cmd.key), h('td', {}, cmd.label))),
         ),
       ),
     ),
@@ -1062,13 +1071,10 @@ export function createCommandPalette() {
     )));
   }
   setTimeout(() => { input.focus(); renderCommandPalette(); }, 0);
-  return h('div', { class: 'modal' },
-    h('div', { class: 'modal-overlay', on: { click: (e) => { if (e.target === e.currentTarget) { state.modal = { type: null, data: null }; render(); } } } }),
-    h('div', { class: 'modal-content', role: 'dialog', 'aria-modal': 'true', tabIndex: -1 },
-      h('h3', {}, icon('⌘'), ' Command Palette'),
-      h('div', { class: 'modal-form' }, input),
-      list,
-    ),
+  return modal(modalOverlay(),
+    h('h3', {}, icon('⌘'), ' Command Palette'),
+    h('div', { class: 'modal-form' }, input),
+    list,
   );
 }
 

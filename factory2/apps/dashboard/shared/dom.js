@@ -1,16 +1,7 @@
 import { icon, shortText, h } from './state.js';
-import { TOAST_DEFAULT_DURATION } from './constants.js';
 
 export function fmtTime(ts) {
   return ts ? new Date(ts).toLocaleTimeString() : '—';
-}
-
-export function fmtDuration(ms) {
-  const total = Math.max(0, Math.floor(ms / 1000));
-  const m = Math.floor(total / 60);
-  const s = total % 60;
-  if (m >= 60) return `${Math.floor(m / 60)}h ${m % 60}m`;
-  return m > 0 ? `${m}m ${String(s).padStart(2, '0')}s` : `${s}s`;
 }
 
 export function makeSelect(options, { placeholder, value, onChange, ariaLabel } = {}) {
@@ -105,23 +96,4 @@ export function downloadBlob(data, filename, type = 'text/plain', revokeDelayMs 
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), revokeDelayMs);
-}
-
-export function toast(message, type = 'info', duration = TOAST_DEFAULT_DURATION) {
-  const id = Date.now() + Math.random();
-  const toastEl = h('div', { class: `toast ${type}` },
-    h('span', {}, message),
-    h('button', { class: 'toast-close', on: { click: () => removeToast(id) } }, '✕'),
-  );
-  const container = document.querySelector('.toast-container') || h('div', { class: 'toast-container' });
-  if (!container.parentElement) document.body.appendChild(container);
-  container.appendChild(toastEl);
-  const timer = setTimeout(() => removeToast(id), duration);
-  function removeToast(id) {
-    const el = container.querySelector(`[data-toast-id="${id}"]`) || toastEl;
-    el?.remove();
-    clearTimeout(timer);
-  }
-  toastEl.dataset.toastId = id;
-  return toastEl;
 }
