@@ -127,7 +127,7 @@ export function modelSummary(project) {
   };
 }
 
-export function modelCandidates(project) {
+function modelCandidates(project) {
   let queue = listModels();
   if (queue.length === 0) return [];
   const byName = new Map(queue.map((model) => [model.identifier, model]));
@@ -147,7 +147,7 @@ export function modelCandidates(project) {
   return candidates;
 }
 
-export function nextReadyModel(project) {
+function nextReadyModel(project) {
   const now = Date.now();
   const candidates = modelCandidates(project);
   if (candidates.length === 0) return null;
@@ -339,7 +339,7 @@ export function wrapUp() {
 }
 
 /** Resolve the plan path for the current lane: draft path, last done plan, or first todo file. */
-export function resolvePlanPath(projectId) {
+function resolvePlanPath(projectId) {
   const { tasks } = laneData(projectId);
   const lastPlan = tasks.toReversed().find((t) => t.kind === 'plan' && t.path);
   const info = state.info?.projectId === projectId ? state.info : null;
@@ -347,7 +347,7 @@ export function resolvePlanPath(projectId) {
 }
 
 /** Queue a prompt task for a plan in the current lane. */
-export function addPlanPromptTask(projectId, prompt, planPath) {
+function addPlanPromptTask(projectId, prompt, planPath) {
   call('task.addPrompt', {
     projectId,
     prompt,
@@ -960,7 +960,7 @@ async function fetchModelsFromApi(provider) {
   }
 }
 
-export function modelAvailability(model) {
+function modelAvailability(model) {
   return !model.enabled ? 'disabled' : model.cooldown_until && model.cooldown_until > Date.now() ? 'cooling' : 'ready';
 }
 
