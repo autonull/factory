@@ -1,12 +1,6 @@
-export const MAX_OUTPUT_CHARS = 512_000;
 export const DEFAULT_CONTEXT_WINDOW = 1_000_000;
 export const URL_REVOKE_DELAY_MS = 1_000;
 export const SPARKLINE_MAX_RUNS = 20;
 export const EVENTS_DISPLAY_LIMIT = 300;
 export const OUTPUT_ENTRIES_MAX = 500;
-export const MODEL_WAIT_MIN_MS = 250;
-export const MODEL_WAIT_MAX_MS = 1_000;
 export const TOAST_DEFAULT_DURATION = 3_000;
-export const RETENTION_INTERVAL_MS = 24 * 60 * 60 * 1_000;
-export const MAINTENANCE_INTERVAL_MS = 7 * 24 * 60 * 60 * 1_000;
-export const WS_CONNECTION_LOG_INTERVAL_MS = 60_000;

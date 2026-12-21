@@ -1,5 +1,5 @@
 import { h, state, icon, badgeIcon, ensureRunOutput, call, fail, toast, continuePlan, retryLast, wrapUp, displayedRun, updateStatusLine, contextPercent, contextFraction } from '../shared/state.js';
-import { MAX_OUTPUT_CHARS, DEFAULT_CONTEXT_WINDOW, SPARKLINE_MAX_RUNS, URL_REVOKE_DELAY_MS, OUTPUT_ENTRIES_MAX } from '../shared/constants.js';
+import { DEFAULT_CONTEXT_WINDOW, SPARKLINE_MAX_RUNS, URL_REVOKE_DELAY_MS, OUTPUT_ENTRIES_MAX } from '../shared/constants.js';
 import { makeSelect, makeButton, makeInput, makeTextarea, makeForm, copyToClipboard, downloadBlob } from '../shared/dom.js';
 
 let outputEl = null;
