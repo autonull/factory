@@ -68,6 +68,9 @@ export function createRunner(deps: RunnerDependencies) {
   function appendOutput(runId: string, text: string): void {
     outputBuffer.append(runId, text, runningRunId, deps.config);
     outputBuffer.scheduleFlush(runId, () => outputBuffer.flush(runId, deps.db, deps.config));
+    // Stream output chunks to connected dashboard clients (activates the on('output')
+    // listener in backend/main.ts and the msg.type === 'output' handler in state.js).
+    emit('output', { runId, text });
   }
   let runningChild: AdapterChild | null = null;
   let runningTaskId: string | null = null;

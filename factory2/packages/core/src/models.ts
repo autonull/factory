@@ -138,8 +138,5 @@ export async function resolveContextWindow(
   return { window: null, source: null };
 }
 
-export async function lookupContextWindow(config: FactoryConfig, model: string): Promise<number | null> {
-  return (await resolveContextWindow(config, model)).window;
-}
 
 
