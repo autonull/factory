@@ -1,7 +1,7 @@
 import { config } from './config.js';
 import {
   DISPATCHES, db, listEvents, newId, snapshot, requireProject, requireTask,
-  addModelRow, addModels, clearAllModels, removeModelRow, setModelEnabled, reorderModels, reorderTasks, requireModel, clearModelCooldown,
+  addModelRow, addModels, clearAllModels, removeModelRow, setModelEnabled, reorderModels, reorderTasks, requireModel, clearModelCooldown, health,
   type Dispatch, type EventFields, type TaskRow,
 } from './db.js';
 import { createEventLogger } from '../../../packages/core/src/task-events.js';
@@ -116,6 +116,10 @@ export async function handle(method: string, params: Record<string, unknown>): P
       if (fetched === null) throw new Error('failed to fetch models: opencode API unavailable');
       const models = mapModelIds(fetched, provider);
       return { provider, models };
+    }
+
+    case 'model.health': {
+      return health();
     }
 
     case 'project.add': {

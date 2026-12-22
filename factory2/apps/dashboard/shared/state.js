@@ -63,6 +63,7 @@ export let state = {
   laneFilter: '',
   modelsShowAll: false,
   modelFetchPreview: null,
+  modelHealth: null,
   lastOutputAt: 0,
   ready: false,
   sidebarOpen: initialSidebarOpen(),
@@ -1101,7 +1102,7 @@ function activityView() {
   );
 }
 
-export function modelsView() {
+export async function modelsView() {
   const queue = queueSummary();
   const models = queue.models;
   const ids = models.map((model) => model.id);
@@ -1114,6 +1115,15 @@ export function modelsView() {
     [next[index], next[target]] = [next[target], next[index]];
     call('model.reorder', { ids: next }).catch(fail);
   };
+
+  // Fetch model health if not already loaded
+  if (!state.modelHealth) {
+    try {
+      state.modelHealth = await call('model.health');
+    } catch {
+      state.modelHealth = [];
+    }
+  }
   const addInput = h('input', {
     'aria-label': 'New model identifier',
     placeholder: 'provider/model-id (as opencode --model prints it)',
@@ -1302,6 +1312,19 @@ export function modelsView() {
     const availability = modelAvailability(model, now);
     const cooling = availability === 'cooling';
     const isNext = model.enabled && availability === 'ready' && model.identifier === nextIdentifier;
+
+    // Look up health data for this model
+    const health = (state.modelHealth ?? []).find((h) => h.identifier === model.identifier);
+    const healthMeta = health && health.runsTotal > 0 ? h('span', {
+      class: 'small muted model-health',
+      title: `Done: ${health.runsDone} · Failed: ${health.runsFailed} · Stopped: ${health.runsStopped} · Total: ${health.runsTotal}${health.lastError ? `\nLast error: ${health.lastError.slice(0, 200)}` : ''}`,
+    }, [
+      icon(health.runsFailed > 0 ? '❌' : health.runsStopped > 0 ? '⏹️' : '✅'),
+      ` ${health.runsDone}/${health.runsTotal} done`,
+      health.runsFailed > 0 ? h('span', { class: 'bad' }, ` · ${health.runsFailed} failed`) : null,
+      health.runsStopped > 0 ? h('span', { class: 'warn' }, ` · ${health.runsStopped} stopped`) : null,
+    ]) : null;
+
     const meta = h('div', { class: 'row model-meta' },
       h('span', { class: `badge ${availability}` }, badgeIcon(availability), ` ${availability}`),
       isNext ? h('span', { class: 'badge next' }, icon('▶'), ' next') : null,
@@ -1313,6 +1336,7 @@ export function modelsView() {
           'data-after': '',
         }, `⏳ cooling ${coolingLeft(model.cooldown_until, now)}s`)
         : null,
+      healthMeta,
     );
     const up = h('button', {
       class: 'small',
@@ -1482,7 +1506,7 @@ async function validateModelIdentifier(identifier) {
   }
 }
 
-export function mainView(r) {
+export async function mainView(r) {
   if (r.view === 'activity') return activityView();
   if (r.view === 'models') return modelsView();
   if (r.view === 'runs') return runsView();
@@ -1546,7 +1570,7 @@ function renderOverlays() {
   }
 }
 
-export function render() {
+export async function render() {
   const route = parseRoute();
   const active = document.activeElement;
   const descriptor = active && !active.closest?.('.modal-overlay, .toast-container')
@@ -1583,7 +1607,8 @@ export function render() {
       state.lane = null;
     }
     state.info = null;
-    shellRef.main.replaceChildren(mainView(route));
+    const view = await mainView(route);
+    shellRef.main.replaceChildren(view);
   }
 
   renderOverlays();

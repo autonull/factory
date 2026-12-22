@@ -465,6 +465,60 @@ export function listEvents(
   }));
 }
 
+export interface ModelHealth {
+  identifier: string;
+  runsTotal: number;
+  runsDone: number;
+  runsFailed: number;
+  runsStopped: number;
+  lastError: string | null;
+  lastRunAt: number | null;
+}
+
+export function modelHealth(db: Db): ModelHealth[] {
+  const models = listModels(db);
+  const rows = db.prepare(
+    `SELECT model, status, error, started_at
+     FROM runs
+     WHERE model IS NOT NULL
+     ORDER BY started_at DESC`
+  ).all() as Array<{ model: string; status: string; error: string | null; started_at: number }>;
+
+  const byModel = new Map<string, ModelHealth>();
+  for (const m of models) {
+    byModel.set(m.identifier, {
+      identifier: m.identifier,
+      runsTotal: 0,
+      runsDone: 0,
+      runsFailed: 0,
+      runsStopped: 0,
+      lastError: null,
+      lastRunAt: null,
+    });
+  }
+
+  for (const r of rows) {
+    const h = byModel.get(r.model);
+    if (!h) continue;
+    h.runsTotal += 1;
+    if (r.status === 'done') h.runsDone += 1;
+    else if (r.status === 'failed') h.runsFailed += 1;
+    else if (r.status === 'stopped') h.runsStopped += 1;
+    if (r.error && !h.lastError) h.lastError = r.error;
+    if (!h.lastRunAt) h.lastRunAt = r.started_at;
+  }
+
+  return models.map((m) => byModel.get(m.identifier) ?? {
+    identifier: m.identifier,
+    runsTotal: 0,
+    runsDone: 0,
+    runsFailed: 0,
+    runsStopped: 0,
+    lastError: null,
+    lastRunAt: null,
+  });
+}
+
 export function snapshot(db: Db, model: string): Snapshot {
   return {
     projects: db.prepare('SELECT * FROM projects ORDER BY created_at').all() as unknown as ProjectRow[],
