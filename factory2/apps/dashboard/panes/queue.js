@@ -167,6 +167,20 @@ export function createQueuePane() {
         ? `${task.status} — ${task.status === 'stopped' ? 'Retry (R) to run it again.' : retryHint}`
         : null;
 
+    // 3.3 Loop budget: show iteration with warning if > threshold
+    const iteration = task.iteration ?? 1;
+    const maxIterations = state.snapshot.limits?.maxIterations ?? 0;
+    const iterationWarn = maxIterations > 0 && iteration >= maxIterations ? ' ⚠️' : '';
+
+    // 3.4 Retry counters: count auto-retries from runs
+    const autoRetryRuns = taskRuns.filter((r) =>
+      r.status === 'failed' &&
+      (r.error?.includes('auto-retry') || r.error?.includes('stall') || r.error?.includes('timeout'))
+    ).length;
+    const providerRetryRuns = taskRuns.filter((r) =>
+      r.status === 'failed' && r.error?.includes('providerAutoRetry')
+    ).length;
+
     const rowProps = {
       class: `task ${task.status}${task.id === state.viewTaskId ? ' viewed' : ''}`,
       'data-id': task.id,
@@ -213,7 +227,11 @@ export function createQueuePane() {
             : ''),
         queuePos ? h('span', { class: 'muted' }, icon('⏳'), ` #${queuePos} in queue`) : null,
         task.plan_path ? h('span', { class: 'muted' }, icon('📄'), ` ${task.plan_path}`) : null,
-        (task.iteration ?? 1) > 1 ? h('span', { class: 'muted' }, icon('🔁'), ` iteration ${task.iteration}`) : null,
+        iteration > 1
+          ? h('span', { class: iterationWarn ? 'warn' : 'muted' }, icon('🔁'), ` iteration ${iteration}${iterationWarn}`) : null,
+        // 3.4 Retry counters
+        (providerRetryRuns > 0 || autoRetryRuns > 0)
+          ? h('span', { class: 'muted' }, icon('🔄'), ` retries: ${providerRetryRuns}p/${autoRetryRuns}s`) : null,
         h('span', { class: 'muted' }, icon('🔗'), ' session'),
         select,
         ...taskActions(task, label),

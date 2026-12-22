@@ -484,19 +484,19 @@ never the only signal.
 
 **Visual system**
 
-- Surfaces use semi-opaque tinted gradients, not flat gray: page radial
-  cyan/violet wash, gradient sidebar, gradient cards and panels, tinted
-  badges, status pills, task rows, model rows, notices and event rows. Each
-  status keeps its color family (cyan active, green ready, amber
-  waiting/retry, red failed/stop, violet config/models).
-- Typography separates roles: system sans-serif for UI, headings, labels and
-  prose; monospace for run output, identifiers, paths, limits, events and
-  keycaps. The output log uses a compact, calm style with selectable entries
-  and preserved scroll/expand state.
-- The sidebar is grouped into Workspace, Lanes, Add lane and Help sections;
-  the lane header groups state, model selection and counts; Activity filters
-  sit in their own gradient bar. Dark/light themes use shared CSS tokens, with
-  reduced-motion support and visible focus rings.
+- Flat surfaces: only form inputs are boxed; buttons are ghost; primary
+  actions (Queue task, Add lane, modal submit) are solid accent; badges and
+  chips are borderless pills distinguished by shape and color, not borders.
+  Status badges = solid tints (cyan running, green ready/done, amber
+  queued/waiting/cooling, red failed/stopped); plan chips = transparent +
+  mono text.
+- Typography: system sans-serif for UI; monospace for output, identifiers,
+  paths, limits, events, keycaps. Output log is compact with selectable
+  entries, preserved scroll/expand state, incremental parsing, gap markers,
+  keyboard navigation (↑/↓/j/k, Home/End, Enter to expand).
+- Dark/light themes use shared CSS tokens with reduced-motion support and
+  visible focus rings. Gradient washes are halved; structural hairlines only
+  on inputs, table rows, modals, and sidebar active links.
 
 GoldenLayout was removed in TODO2 (2026-12-21); the dashboard ships no
 vendored layout dependency. The post-TODO2 follow-up (same day) moved Add task

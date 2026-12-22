@@ -286,8 +286,28 @@ export function createOutputPane() {
     } else if (entry.type === 'tool') {
       const { tool, detail, failed } = entry.payload;
       const expanded = state.expandedTools.has(entry.index);
+      // Middle-truncate long paths in detail (keep filename visible)
+      const truncateDetail = (detail) => {
+        const maxLen = 120;
+        if (detail.length <= maxLen) return detail;
+        // Try to find a path-like segment and truncate the middle
+        const pathMatch = detail.match(/(.+\/)([^/]+\.[a-z]+)(.*)/);
+        if (pathMatch) {
+          const [, prefix, filename, suffix] = pathMatch;
+          const available = maxLen - filename.length - 3; // 3 for '…'
+          if (available > 20) {
+            const keepPrefix = Math.floor(available / 2);
+            const keepSuffix = available - keepPrefix;
+            return `${prefix.slice(-keepPrefix)}…${filename}${suffix.slice(0, keepSuffix)}`;
+          }
+        }
+        // Fallback: simple middle truncation
+        const half = Math.floor((maxLen - 1) / 2);
+        return `${detail.slice(0, half)}…${detail.slice(-half)}`;
+      };
+      const displayDetail = truncateDetail(detail);
       content = h('div', { class: `entry-tool${failed ? ' failed' : ''}` },
-        h('span', { class: 'tool-summary', title: `[${tool}] ${detail}` }, `[${tool}] ${detail}`),
+        h('span', { class: 'tool-summary', title: `[${tool}] ${detail}` }, `[${tool}] ${displayDetail}`),
         h('button', {
           class: 'tool-expand small',
           type: 'button',

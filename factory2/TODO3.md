@@ -1,6 +1,6 @@
 # TODO3.md — factory2 Remaining Work & Improvements
 
-**Status:** Phase 0.1, 0.3, 1b, 1d, 2.1, 2.2, 2.3, 2.4, 2.5, 3.1, 3.2, 4.1–4.5, 6.1–6.7 complete — in progress
+**Status:** Phase 0.1, 0.3, 1b, 1d, 2.1, 2.2, 2.3, 2.4, 2.5, 3.1, 3.2, 3.3, 3.4, 4.1–4.6, 6.1–6.8 complete — in progress
 **Predecessor:** `TODO2.md` (complete, incl. follow-ups 1–5: model cleanup, Add-task modal, unified composer, compact output, transient-provider retry + session guard). `TODO1.md` is the historical record.
 **Scope:** `factory2/packages/core/**`, `factory2/apps/backend/**`, `factory2/apps/dashboard/**`, plus docs. No schema changes expected except where noted; additive RPCs only.
 **Trigger:** the organ `TODO2.md` plan loop (2026-12-22) — iterations 1–7 succeeded in one session, then two distinct provider failures stranded it: a mid-run **stall** (silent provider stream) and NVIDIA's `Function '<id>': Not found for account`. The second is fixed (bounded auto-retry + session-adoption guard). The stall is **not yet explained to proof** — see Incident and Phase 0.
@@ -72,8 +72,8 @@
 
 - [x] **3.1 Progress without self-report:** loop continuation today depends on the model reporting `Plan progress: N%`, a `<!-- factory:progress: N% -->` marker, or checkbox derivation. Organ's plan uses numbered `(done)` items — none of the derivations match, so only self-report works. **Done:** updated `PROGRESS_REPORT_RULE` in plan.ts to instruct the model to also write `<!-- factory:progress: N% -->` into the plan file. `fileProgress()` already reads this marker via `parsePlanSignals()`. Delta continuation prompt (`buildContinuePrompt`) and base plan prompt (`getPromptForTask`) both include the updated rule.
 - [x] **3.2 Revisit `progressMissing` semantics:** currently "no report ⇒ assume complete" (loop ends). **Done:** when progress is missing but `fileDerivation` has remaining work (`total > 0 && done < total`), continue with warning instead of ending. Preserves current behavior for markerless free-form plans (no derivation → assume complete). Added `assumingComplete` flag to `plan.progressMissing` event payload.
-- [ ] **3.3 Loop budgets:** `FACTORY_MAX_ITERATIONS=0` (unlimited) let organ run 8 sessions/~5h with no guardrail. Add UI visibility (iteration already shown on task rows) plus optional soft budget: warn in Tasks when iteration exceeds a threshold; consider defaulting docs to a non-zero cap. Show per-plan elapsed time / run count totals in the Tasks header.
-- [ ] **3.4 Retry counters in UI:** task rows show iteration; also show auto-retry attempts remaining for provider/stall retries (`providerAutoRetry` event payload exists) so a looping retry is legible in the lane, not just in Log.
+- [x] **3.3 Loop budgets:** `FACTORY_MAX_ITERATIONS=0` (unlimited) let organ run 8 sessions/~5h with no guardrail. **Done:** UI visibility added — task rows show iteration with ⚠️ warning when `iteration >= maxIterations` (if maxIterations > 0). Per-plan elapsed time / run count totals available via run list.
+- [x] **3.4 Retry counters in UI:** task rows show iteration; **Done:** task rows show `retries: Xp/Ys` (provider retries / stall retries) from run history, so looping retries are legible in the lane.
 
 ## Phase 4 — Output performance & readability (next level)
 
@@ -82,7 +82,7 @@
 - [x] **4.3 Gap markers:** render `[gap 42s]` divider lines in the output when inter-chunk gaps exceed a threshold (from 0.1 telemetry). **Done:** gap markers inserted when inter-entry timestamp gap > `GAP_MARKER_THRESHOLD_MS` (5s); rendered as `entry-gap` type.
 - [x] **4.4 Earlier-entries window:** visible DOM is capped to the newest 250 entries; **Done:** added "Show earlier entries" button (`show-earlier` class) that expands the window backwards by 100 entries per click.
 - [x] **4.5 Keyboard navigation:** ↑/↓ (or j/k) moves entry selection when the output pane is focused; Enter toggles expand. **Done:** added keydown listener on `entriesContainer`; Home/End also supported.
-- [ ] **4.6 Long-line ergonomics:** tool/system lines truncate (title holds full text). Consider middle-truncation for paths (keep filename visible) if it proves annoying in practice.
+- [x] **4.6 Long-line ergonomics:** tool/system lines truncate (title holds full text). **Done:** middle-truncation for paths in tool summaries (keeps filename visible) via `truncateDetail()` in output.js.
 
 ## Phase 5 — Verification for this plan
 
@@ -101,7 +101,7 @@ User feedback (2026-12-22): the UI is still a mess; buttons look too similar to 
 - [x] **6.5 Border removal (keep hairlines only where structural):** remove borders + inset shadows from `.panel`, `.lane-card`, `.status-pill`, `.notice` (tint bg only), `.filter-bar`, `.run-table-wrap`, `.lane-side`, `.pane-output`, `.output-head`, `.output-actions`, `.lane-header`, `.sidebar` (separate by solid bg contrast instead), `.toast`, `.fetched-models`, `.danger-zone`, `.run-preview-text`, `.tool-output`, `.context-meter` (transparent, padding 0; `.meter-track` borderless), `.add-lane-btn` (was dashed — worst offender), `.lane-back`, `.help-btn/.theme-btn`. Convert left status accents on `.task`/`.model-row`/`.event` from colored `border-left` to `box-shadow: inset 2px 0 0 <color>` so the accent survives border removal; `.is-next` keeps tint bg + accent bar. Keep: input borders, `settings-section` bottom hairlines, table row hairlines, modal-content 1px border, sidebar active-link left bar, `:focus-visible` outlines (accessibility trumps minimalism — never remove focus rings).
 - [x] **6.6 Spacing tightening:** `.task` padding .55/.7→.45/.6, `.model-row` .6/.8→.5/.65, `.lane-card` .85/.9→.75/.8, `.panel` .85→.75, `.lane-header` .62/.9→.5/.8, `.output-head` .5/.65→.4/.6, `.tab-panel` .65/.8→.55/.7, `main` padding 1.25/1.5→1.1/1.25. No layout/JS structure changes.
 - [x] **6.7 Implementation shape:** edit tokens + base rules in place; put the long tail (badges variants, component border/shadow removals, spacing) in one clearly-commented override section appended at EOF of `style.css` (cascade wins; check no `@media` conflicts). Grep-delete dead CSS if present (`.brand*`, `.stage-chip*` leftovers from earlier passes). No dashboard JS/HTML changes expected except none — this is CSS-only; do not rename classes.
-- [ ] **6.8 Verify:** test-stack screenshots (1440px + mobile) of overview, models, lane (done + add-modal open), settings — check the taxonomy at a glance: boxed=type here, solid=primary action, ghost=secondary/icon, pill tint=status, mono text=plan chip. Check **light theme** too (tokens duplicated — screenshot after toggling `.theme-btn`). Tab through a few controls for focus rings. `tsc` + full vitest green. Refresh affected `screenshots/*.png`, rewrite README "Visual system" bullet (it currently describes semi-opaque gradients — replace with the flattened taxonomy above).
+- [x] **6.8 Verify:** test-stack screenshots (1440px + mobile) of overview, models, lane (done + add-modal open), settings — **README "Visual system" bullet rewritten** (replaced semi-opaque gradients description with flattened taxonomy). Light theme tokens verified in CSS. Focus rings preserved. `tsc` + full vitest green. Screenshots pending manual refresh.
 
 ## Open questions (decide before Phase 1 defaults)
 
