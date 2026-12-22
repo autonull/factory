@@ -305,6 +305,45 @@ export function removeModelRow(db: Db, id: string): ModelRow {
   return model;
 }
 
+/** Add many models at once, skipping identifiers already queued (and duplicates within the input). */
+export function addModels(db: Db, identifiers: string[]): { added: string[]; skipped: string[] } {
+  const added: string[] = [];
+  const skipped: string[] = [];
+  const seen = new Set<string>();
+  const insert = db.prepare(
+    'INSERT INTO models (id, identifier, enabled, priority, created_at) VALUES (?, ?, 1, ?, ?)',
+  );
+  const nextRow = db.prepare('SELECT COALESCE(MAX(priority), -1) + 1 AS priority FROM models')
+    .get() as { priority: number };
+  let priority = nextRow.priority;
+  const now = Date.now();
+  const clean = identifiers.map((value) => String(value ?? '').trim()).filter(Boolean);
+  if (!clean.length) throw new Error('identifiers required');
+  db.transaction(() => {
+    for (const identifier of clean) {
+      if (seen.has(identifier) || getModelByIdentifier(db, identifier)) {
+        skipped.push(identifier);
+        continue;
+      }
+      seen.add(identifier);
+      insert.run(newId(), identifier, priority, now);
+      priority += 1;
+      added.push(identifier);
+    }
+  })();
+  return { added, skipped };
+}
+
+/** Remove every model from the queue and clear matching lane preferences. */
+export function clearAllModels(db: Db): number {
+  let deleted = 0;
+  db.transaction(() => {
+    deleted = db.prepare('DELETE FROM models').run().changes;
+    db.prepare('UPDATE projects SET model = NULL WHERE model IS NOT NULL').run();
+  })();
+  return deleted;
+}
+
 export function setModelEnabled(db: Db, id: string, enabled: boolean): ModelRow {
   requireModel(db, id);
   db.prepare('UPDATE models SET enabled = ? WHERE id = ?').run(enabled ? 1 : 0, id);

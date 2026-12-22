@@ -207,6 +207,8 @@ export function createQueuePane() {
             ? ` (newest ${state.snapshot.limits.runListLimit})`
             : ''),
         queuePos ? h('span', { class: 'muted' }, icon('⏳'), ` #${queuePos} in queue`) : null,
+        task.plan_path ? h('span', { class: 'muted' }, icon('📄'), ` ${task.plan_path}`) : null,
+        (task.iteration ?? 1) > 1 ? h('span', { class: 'muted' }, icon('🔁'), ` iteration ${task.iteration}`) : null,
         h('span', { class: 'muted' }, icon('🔗'), ' session'),
         select,
         ...taskActions(task, label),

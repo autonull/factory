@@ -1,7 +1,7 @@
 import {
   createDb, listEvents as coreListEvents,
   snapshot as coreSnapshot, newId, DISPATCHES, requireProject, requireTask,
-  seedModelQueue, addModelRow, removeModelRow, setModelEnabled, reorderModels,
+  seedModelQueue, addModelRow, addModels, clearAllModels, removeModelRow, setModelEnabled, reorderModels,
   reorderTasks, requireModel, clearModelCooldown,
   type EventFields, type Dispatch, type TaskRow,
 } from '../../../packages/core/src/store.js';
@@ -16,7 +16,7 @@ export const snapshot = (model: string) => ({ ...coreSnapshot(db, model), limits
 export const listEvents = (filters: Parameters<typeof coreListEvents>[1]) => coreListEvents(db, filters);
 
 export {
-  DISPATCHES, newId, requireProject, requireTask, addModelRow, removeModelRow,
+  DISPATCHES, newId, requireProject, requireTask, addModelRow, addModels, clearAllModels, removeModelRow,
   setModelEnabled, reorderModels, reorderTasks, requireModel, clearModelCooldown,
 };
 export type { EventFields, Dispatch, TaskRow };

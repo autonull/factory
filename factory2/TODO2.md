@@ -129,3 +129,14 @@ Do this first; later work builds directly on it.
 - **Behavior notes:** Add task uses TODO plan chips + custom path input; Continue/Wrap-up always use `dispatch: "continue"`; entering an expired cooldown counts as `ready` using `Date.now()`; Plan tab autoloads the first selected TODO file but never overwrites unsaved edits without Reload; sidebar defaults closed on narrow screens and persists `factory2.sidebarOpen`; active lane tab persists `factory2.laneTab`; `P` opens Plan and focuses the editor.
 - **Screenshots:** refreshed partition: `overview-empty`, `overview`, `models`, `lane-empty`, `lane-running`, `lane-queue`, `lane-done`, `lane-failed`, `lane-plan`, `lane-settings`, `lane-log`, `activity`, `mobile-overview`, `mobile-models`, `mobile-lane`; obsolete old UI captures removed and README table updated.
 - **Remaining work:** none planned for TODO2. Backend schema/RPC stayed unchanged.
+
+## Follow-up (2026-12-21, post-completion): model cleanup + Add task modal
+
+- [x] **F1 Live DB cleanup:** removed all 612 accidentally bulk-added models (kilo/openrouter/nvidia/opencode fetches) from `data/factory2.db`; backup kept at `/tmp/opencode/factory2.db.bak-models-612`. Queue reseeds the env default on next start.
+- [x] **F2 Clear all models:** new `model.clearAll` RPC + store helper, header button with count confirmation; clears lane preferences, returns `{ count }`.
+- [x] **F3 Fetch preview (root-cause fix):** `model.fetch` no longer auto-adds everything a provider returns. The UI previews fetched ids with filter + checkboxes (default none selected, already-queued disabled) and adds only the selection via new `model.addMany` (deduped, ≤1000).
+- [x] **F4 Long-queue guard:** Models page filters by text and caps rendering at 100 rows (`Show all` to expand); only visible rows are built.
+- [x] **F5 Add task modal:** removed the Add task tab; header `➕ Add task (A)` button (and empty-state/`A` shortcuts) opens a focus-trapped modal over the output. Queueing closes it back to live output; `Esc`/backdrop/X dismisses without queueing; focus returns to the opener.
+- [x] **F6 Plan-loop visibility:** Tasks rows now show plan path + `iteration N`, making multi-session plan continuations auditable in the UI.
+- [x] **F7 Multi-session verification:** headless run of the fake plan loop (`loop-progress`, 50% → continuation at 100%) completed as 2 done tasks in one lane session (`ses_new_1`); existing integration tests cover same-session and fresh (`>30%` context) continuations. Caveat: a run that reports no progress and whose plan file derives none still ends the loop after one iteration (`plan.progressMissing`, assumed complete) — the plan prompt asks for the `Plan progress: N%` line, and checkbox plans derive progress from the file.
+- [x] **F8 Tests/docs/screenshots:** store unit tests for `addModels`/`clearAllModels` (suite now 67/67, `tsc` clean); README/API updated (additive RPCs only — no schema changes); screenshots refreshed.

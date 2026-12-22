@@ -542,6 +542,18 @@ ul.events { list-style: none; margin: 0; padding: 0; display: flex; flex-directi
 .add-model input { flex: 1; min-width: 12rem; }
 .api-helper summary { cursor: pointer; color: var(--label); font-weight: 600; font-size: 0.78rem; }
 .api-helper[open] summary { margin-bottom: 0.35rem; }
+.models-header-actions { justify-content: flex-end; }
+.fetched-preview { gap: 0.45rem; }
+.fetched-models {
+  list-style: none; margin: 0; padding: 0.35rem;
+  max-height: 16rem; overflow: auto;
+  display: flex; flex-direction: column; gap: 0.15rem;
+  border: 1px solid var(--border); border-radius: 0.5rem; background: var(--code-bg);
+}
+.fetched-model label { flex-wrap: nowrap; gap: 0.4rem; cursor: pointer; padding: 0.1rem 0.25rem; }
+.fetched-model label:hover { background: var(--tint-muted); border-radius: 0.3rem; }
+.fetched-model input[type="checkbox"] { width: auto; flex: none; }
+.fetched-actions input[type="search"] { flex: 1 1 12rem; }
 .model-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.45rem; }
 .model-row {
   display: grid;
@@ -614,7 +626,8 @@ button.small { font-size: 0.72rem; padding: 0.2rem 0.45rem; }
   font-size: 0.7rem;
   color: var(--faint);
 }
-.lane-header-status { margin-left: auto; }
+.lane-header-actions { margin-left: auto; display: inline-flex; gap: 0.45rem; align-items: center; }
+.lane-add-btn { display: inline-flex; gap: 0.3rem; align-items: center; font-size: 0.78rem; padding: 0.32rem 0.65rem; }
 .lane-header-meta { display: flex; flex-wrap: wrap; gap: 0.4rem 0.65rem; align-items: center; }
 .lane-state { display: inline-flex; gap: 0.45rem; align-items: center; flex-wrap: wrap; }
 .lane-counts { display: inline-flex; gap: 0.3rem; align-items: center; white-space: nowrap; }
@@ -964,6 +977,27 @@ ul.tasks { list-style: none; margin: 0; padding: 0; display: flex; flex-directio
   white-space: pre-wrap;
   word-break: break-word;
 }
+
+/* Add task modal (composing never pushes live output aside) */
+.add-task-overlay {
+  position: fixed; inset: 0; z-index: 1300;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(2px);
+  padding: 1rem;
+}
+.add-task-overlay[hidden] { display: none; }
+.add-task-dialog {
+  width: min(42rem, 94vw); max-height: 88dvh; overflow: auto;
+  display: flex; flex-direction: column; gap: 0.6rem;
+  padding: 1.1rem 1.25rem;
+  border: 1px solid var(--border); border-radius: 0.65rem;
+  background: var(--panel-grad); box-shadow: var(--shadow);
+  animation: scaleIn 0.15s ease;
+}
+.add-task-head { flex: none; }
+.add-task-close { padding: 0.2rem 0.5rem; }
+.add-task-body input, .add-task-body select, .add-task-body textarea { width: 100%; min-width: 0; }
+.add-task-body textarea { min-height: 7rem; }
 
 /* Add task pane */
 .plan-chips { display: flex; flex-wrap: wrap; gap: 0.3rem; }

@@ -19,6 +19,7 @@ import { autoResumeAfterTimeout, shouldReenqueue } from '../packages/core/src/ru
 import { buildContinuePrompt, summarizeDirty } from '../packages/core/src/prompt.js';
 import { pruneHistory, selectRunsToPrune } from '../packages/core/src/retention.js';
 import { checkRepoRoots, probeWritableDir } from '../packages/core/src/preflight.js';
+import { createDb, addModels, clearAllModels, listModels, addModelRow } from '../packages/core/src/store.js';
 
 describe('runner timeout recovery', () => {
   const plan = { kind: 'plan' as const, dispatch: 'continue' as const };
@@ -434,5 +435,32 @@ describe('process recovery', () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
     expect(pidAlive(agentPid)).toBe(false);
+  });
+});
+
+describe('model queue bulk operations', () => {
+  it('addModels dedupes within input and against the queue, preserving order', () => {
+    const db = createDb(':memory:');
+    addModelRow(db, 'openscale/model');
+    const result = addModels(db, ['openscale/spare', 'openscale/model', 'openscale/spare', '  openscale/third  ']);
+    expect(result.added).toEqual(['openscale/spare', 'openscale/third']);
+    expect(result.skipped).toEqual(['openscale/model', 'openscale/spare']);
+    expect(listModels(db).map((m) => m.identifier)).toEqual([
+      'openscale/model', 'openscale/spare', 'openscale/third',
+    ]);
+    db.close();
+  });
+
+  it('clearAllModels empties the queue and clears lane preferences', () => {
+    const db = createDb(':memory:');
+    addModels(db, ['openscale/model', 'openscale/spare']);
+    // createDb seeds a demo project (id p1); point it at a queued model.
+    db.prepare('UPDATE projects SET model = ? WHERE id = ?').run('openscale/spare', 'p1');
+    const seeded = listModels(db).length;
+    expect(clearAllModels(db)).toBe(seeded);
+    expect(listModels(db)).toEqual([]);
+    expect(db.prepare('SELECT model FROM projects WHERE id = ?').get('p1')).toEqual({ model: null });
+    expect(clearAllModels(db)).toBe(0);
+    db.close();
   });
 });

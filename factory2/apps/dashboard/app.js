@@ -37,7 +37,10 @@ document.addEventListener('keydown', (event) => {
     return;
   }
   if (event.key === 'Escape') {
-    if (state.modal.type) {
+    if (state.lane?.isAddOpen?.()) {
+      event.preventDefault();
+      state.lane.closeAddTask();
+    } else if (state.modal.type) {
       event.preventDefault();
       closeModal();
     } else if (typing) {
@@ -67,7 +70,7 @@ document.addEventListener('keydown', (event) => {
   if (key === 'b') { event.preventDefault(); toggleSidebar(); return; }
   if (key === 'n') { event.preventDefault(); openModal('addLane'); return; }
   if (r.view === 'lane') {
-    if (key === 'a') { event.preventDefault(); state.lane?.focusTab('add'); }
+    if (key === 'a') { event.preventDefault(); state.lane?.openAddTask(); }
     else if (key === 't') { event.preventDefault(); state.lane?.setTab('tasks'); }
     else if (key === 'p') { event.preventDefault(); state.lane?.focusTab('plan'); }
     else if (key === 's') { event.preventDefault(); state.lane?.setTab('settings'); }

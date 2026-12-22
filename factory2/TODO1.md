@@ -81,3 +81,4 @@ Every work package is done. `runner.ts` was split into `task-state`, `model-regi
 - Keyboard shortcuts retained plus `P` for Plan; `B` now toggles the responsive sidebar drawer; `?` modal and command palette updated; `Esc` closes modals before stopping runs; typing in forms never fires shortcuts.
 - Responsive drawer/sidebar stacking, accessibility roles/labels/live regions, cleaned CSS tokens/themes, and refreshed screenshots.
 - Verification: `npx tsc --noEmit` clean, `npx vitest run` 65/65 pass, and ad-hoc headless Chromium smoke checks passed with no console errors. No backend schema or RPC changes were made.
+- **Post-TODO2 follow-up (2026-12-21):** cleared 612 accidentally bulk-added models, added `Clear all models` + fetch-preview/`model.addMany` (additive RPCs, no schema change), long-queue filter/cap, moved Add task from a tab into a header-button modal (`A`), and surfaced plan path/iteration on task rows. See the follow-up section in `TODO2.md`.

@@ -69,6 +69,8 @@ Request `{ id, method, params }` → Response `{ id, result }` or `{ id, error }
 | `snapshot.get` | — | `{ projects, tasks, runs, model, models, limits }` |
 | `prompt.presets` | — | preset list (`id`, `name`, `needsPlan`, `template`) |
 | `model.add` | `{ identifier }` | model (enabled, appended) |
+| `model.addMany` | `{ identifiers[] }` | `{ added[], skipped[] }` (deduped, ≤1000) |
+| `model.clearAll` | — | `{ count }` (clears lane preferences too) |
 | `model.remove` | `{ id }` | `true` (clears matching lane preferences) |
 | `model.setEnabled` | `{ id, enabled }` | model |
 | `model.reorder` | `{ ids }` | `true` (full ordered list) |
@@ -355,7 +357,7 @@ cd /home/me/bizagent/factory2 && pnpm run factory
 
 ## UI
 
-Single page with hash routes, served by the Fastify backend (no backend schema or RPC changes):
+Single page with hash routes, served by the Fastify backend (no schema changes; the post-TODO2 model cleanup added the additive `model.addMany` / `model.clearAll` RPCs):
 
 - `#/` — Overview: Add-lane CTA in the header and empty state, system status
   strip (models ready/cooling/disabled, queue waiting, running, failed), and
@@ -366,9 +368,13 @@ Single page with hash routes, served by the Fastify backend (no backend schema o
 - `#/models` — Model queue: top-to-bottom priority with rank, enabled toggle,
   availability badge (`ready`/`cooling`/`disabled`), `next` badge, cooldown
   countdown, `Retry now`, reorder ↑/↓, and Remove with confirmation. Add an
-  identifier directly; `Fetch from opencode API` lives behind a `<details>`
-  helper. Notes when no models exist, none is enabled, or all enabled models
-  are cooling.
+  identifier directly. `Clear all models` (header, confirmed) empties the queue
+  and clears lane preferences — the env default still acts as fallback until a
+  model is added or a restart reseeds it. `Fetch from opencode API` lives
+  behind a `<details>` helper and only previews results: tick the models to
+  queue (providers can return 300+), then `Add selected` (`model.addMany`).
+  Long queues are filtered/capped to 100 rows with `Show all`. Notes when no
+  models exist, none is enabled, or all enabled models are cooling.
 - `#lane/<id>` — Lane: full-width header above a responsive two-column body.
   - Header: Overview link, name, repo path, status badge, branch, session,
     model selector (`Auto (queue)` or a lane preference) + live model hint,
@@ -382,19 +388,23 @@ Single page with hash routes, served by the Fastify backend (no backend schema o
     download. Sticky action bar: Stop, Continue, Retry, Wrap-up with key
     hints. Empty states link directly to Add task. Output entries stay compact
     and color-coded (text, tool, thinking, error, wait/fallback, system).
-  - Right tabbed panel: `➕ Add task`, `📋 Tasks`, `📄 Plan`, `⚙️ Settings`,
-    `📜 Log`. Tabs expose counts, use `role=tablist`/`tab`/`tabpanel` with
-    arrow-key navigation, and persist the active tab in `factory2.laneTab`.
-  - `➕ Add task`: session dispatch selector with clear labels (continue /
-    fresh / fork; never silently reset by updates), TODO plan chips from
-    `project.info.todoFiles` plus a custom plan path input, preset dropdown,
-    prompt textarea, action row (Queue plan / Queue prompt), and inline +
-    toast queued feedback. `Ctrl/Cmd+Enter` submits the focused form.
+  - Right tabbed panel: `📋 Tasks`, `📄 Plan`, `⚙️ Settings`, `📜 Log`. Tabs
+    expose counts, use `role=tablist`/`tab`/`tabpanel` with arrow-key
+    navigation, and persist the active tab in `factory2.laneTab`.
+  - `➕ Add task` is a popup modal (header button or `A`), not a tab, so
+    composing never pushes live output aside. It contains the session dispatch
+    selector with clear labels (continue / fresh / fork; never silently reset
+    by updates), TODO plan chips from `project.info.todoFiles` plus a custom
+    plan path input, preset dropdown, prompt textarea, action row (Queue plan /
+    Queue prompt), and inline + toast queued feedback. Queueing closes the
+    modal back to the output; `Esc`/backdrop/X closes without queueing.
+    `Ctrl/Cmd+Enter` submits the focused form.
   - `📋 Tasks`: running tasks, queued tasks in true execution order (`#1`
     first, priority ascending; drag reorder), then history (done/failed/
     stopped newest first). Each row shows kind/label/status, run count, queue
-    position, dispatch selector, stop/retry/remove actions, error + next-action
-    hint, and an expandable run preview. Pause/Resume and Stop all; paused state
+    position, plan path and iteration (multi-session plan loops), dispatch
+    selector, stop/retry/remove actions, error + next-action hint, and an
+    expandable run preview. Pause/Resume and Stop all; paused state
     is labelled.
   - `📄 Plan`: TODO file picker, Reload, editable content, Save via
     `project.readFile` / `project.writeFile`, and a status/error line.
@@ -419,7 +429,7 @@ Single page with hash routes, served by the Fastify backend (no backend schema o
 
 Hotkeys (lane): `Esc` closes a modal first, then blurs a field, then stops the
 active run; `C` continue-plan; `R` retry last failed/stopped; `W` wrap up; `A`
-Add task tab + focus plan field; `T` Tasks; `P` Plan tab + focus editor; `S`
+opens the Add task modal + focuses the plan field; `T` Tasks; `P` Plan tab + focus editor; `S`
 Settings; `L` Log; `B` toggle sidebar; `M` Models; `Ctrl/Cmd+Enter` submit the
 focused form; `Ctrl/Cmd+K` command palette; `N` new lane; `?` shortcuts modal.
 Typing in forms never triggers shortcuts. On other views `M` opens Models;
@@ -468,7 +478,9 @@ never the only signal.
   reduced-motion support and visible focus rings.
 
 GoldenLayout was removed in TODO2 (2026-12-21); the dashboard ships no
-vendored layout dependency and needs no backend schema or RPC changes.
+vendored layout dependency. The post-TODO2 follow-up (same day) moved Add task
+into a modal, added model fetch preview + Clear all models, and appended a
+model-cleanup note to `TODO2.md`.
 
 Dark-mode screenshots (headless Chromium, fake CLI) live in `screenshots/`:
 
@@ -477,7 +489,8 @@ Dark-mode screenshots (headless Chromium, fake CLI) live in `screenshots/`:
 | `overview-empty.png` | Overview, no lanes yet |
 | `overview.png` | Overview with a lane and status strip |
 | `models.png` | Models page with the seeded queue |
-| `lane-empty.png` | Lane, fresh (Add task tab, empty output) |
+| `lane-empty.png` | Lane, fresh (empty output, Add task button) |
+| `lane-add.png` | Lane, Add task modal open over live output |
 | `lane-running.png` | Lane, running (live output, action bar) |
 | `lane-queue.png` | Lane, Tasks tab (paused queue order) |
 | `lane-done.png` | Lane, done (model, output) |

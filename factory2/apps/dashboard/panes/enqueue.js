@@ -3,7 +3,7 @@ import {
   state, dispatchOptions, call, fail, toast,
 } from '../shared/state.js';
 
-export function createEnqueuePane() {
+export function createEnqueuePane({ onQueued } = {}) {
   let currentProjectId = null;
   let feedbackTimer = 0;
 
@@ -116,6 +116,7 @@ export function createEnqueuePane() {
       state.notice = '';
       setFeedback(`Queued plan: ${path}`);
       toast(`Plan queued: ${path}`, 'success');
+      onQueued?.();
     }).catch((error) => {
       setFeedback(error instanceof Error ? error.message : String(error), 'error');
       fail(error);
@@ -143,6 +144,7 @@ export function createEnqueuePane() {
       state.notice = '';
       setFeedback(planPathValue ? `Queued prompt for ${planPathValue}` : 'Queued prompt');
       toast('Prompt queued', 'success');
+      onQueued?.();
     }).catch((error) => {
       setFeedback(error instanceof Error ? error.message : String(error), 'error');
       fail(error);

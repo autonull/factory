@@ -1,7 +1,7 @@
 import { config } from './config.js';
 import {
   DISPATCHES, db, listEvents, newId, snapshot, requireProject, requireTask,
-  addModelRow, removeModelRow, setModelEnabled, reorderModels, reorderTasks, requireModel, clearModelCooldown,
+  addModelRow, addModels, clearAllModels, removeModelRow, setModelEnabled, reorderModels, reorderTasks, requireModel, clearModelCooldown,
   type Dispatch, type EventFields, type TaskRow,
 } from './db.js';
 import { createEventLogger } from '../../../packages/core/src/task-events.js';
@@ -66,6 +66,19 @@ export async function handle(method: string, params: Record<string, unknown>): P
     case 'model.add': {
       const model = addModelRow(db, text(params.identifier));
       return reply('model.added', { payload: { identifier: model.identifier } }, model);
+    }
+
+    case 'model.addMany': {
+      const identifiers = Array.isArray(params.identifiers) ? params.identifiers.map(text) : [];
+      if (!identifiers.length) throw new Error('identifiers required');
+      if (identifiers.length > 1000) throw new Error('identifiers exceeds 1000 limit');
+      const result = addModels(db, identifiers);
+      return reply('models.added', { payload: { added: result.added.length, skipped: result.skipped.length } }, result);
+    }
+
+    case 'model.clearAll': {
+      const count = clearAllModels(db);
+      return reply('models.cleared', { payload: { count } }, { count });
     }
 
     case 'model.remove': {

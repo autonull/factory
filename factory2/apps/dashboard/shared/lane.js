@@ -12,7 +12,6 @@ import { createAdvancedPane } from '../panes/advanced.js';
 import { createEventsPane } from '../panes/events.js';
 
 const TABS = [
-  { id: 'add', label: 'Add task', icon: '➕', make: createEnqueuePane, key: 'A' },
   { id: 'tasks', label: 'Tasks', icon: '📋', make: createQueuePane, key: 'T' },
   { id: 'plan', label: 'Plan', icon: '📄', make: createPlanPane, key: 'P' },
   { id: 'settings', label: 'Settings', icon: '⚙️', make: createAdvancedPane, key: 'S' },
@@ -29,6 +28,80 @@ export function createLaneController(projectId) {
   const header = h('header', { class: 'lane-header' });
   const outputPane = createOutputPane();
   outputPane.el.classList.add('pane-output');
+
+  // Add task lives in a modal so composing never pushes the live output aside.
+  let addOpener = null;
+  let addOpen = false;
+  const enqueuePane = createEnqueuePane({ onQueued: () => closeAddTask() });
+  const addCloseBtn = h('button', {
+    class: 'add-task-close',
+    type: 'button',
+    title: 'Close (Esc)',
+    'aria-label': 'Close add task dialog',
+    on: { click: () => closeAddTask() },
+  }, icon('✕'));
+  const addDialog = h('div', {
+    class: 'add-task-dialog',
+    role: 'dialog',
+    'aria-modal': 'true',
+    'aria-labelledby': 'add-task-title',
+  },
+    h('div', { class: 'spread add-task-head' },
+      h('h2', { id: 'add-task-title' }, icon('➕'), ' Add task'),
+      addCloseBtn,
+    ),
+    h('div', { class: 'add-task-body' }, enqueuePane.el),
+  );
+  const addOverlay = h('div', {
+    class: 'add-task-overlay',
+    hidden: true,
+    on: {
+      click: (event) => { if (event.target === event.currentTarget) closeAddTask(); },
+      keydown: (event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          closeAddTask();
+          return;
+        }
+        if (event.key !== 'Tab') return;
+        const focusables = [...addDialog.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+          .filter((el) => el.offsetParent !== null || el === document.activeElement);
+        if (!focusables.length) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      },
+    },
+  }, addDialog);
+
+  function openAddTask(opener = null) {
+    const active = document.activeElement;
+    addOpener = opener ?? (active instanceof HTMLElement && active !== document.body ? active : null);
+    enqueuePane.update(activeProjectId, laneData(activeProjectId));
+    addOverlay.hidden = false;
+    addOpen = true;
+    enqueuePane.focus?.();
+    return true;
+  }
+
+  function closeAddTask() {
+    if (!addOpen) return;
+    addOpen = false;
+    addOverlay.hidden = true;
+    const target = addOpener;
+    addOpener = null;
+    if (target?.isConnected) target.focus?.({ preventScroll: true });
+    else el.querySelector('.lane-add-btn')?.focus?.({ preventScroll: true });
+  }
+
+  function isAddOpen() { return addOpen; }
 
   const tablist = h('div', { class: 'lane-tabs', role: 'tablist', 'aria-label': 'Lane panels' });
   const tabPanels = h('div', { class: 'tab-panels' });
@@ -73,11 +146,11 @@ export function createLaneController(projectId) {
 
   const side = h('section', { class: 'lane-side', 'aria-label': 'Lane controls' }, tablist, tabPanels);
   const body = h('div', { class: 'lane-body' }, outputPane.el, side);
-  const el = h('div', { class: 'lane' }, header, body);
+  const el = h('div', { class: 'lane' }, header, body, addOverlay);
 
   function applyTab() {
     const valid = TABS.some((def) => def.id === state.laneTab);
-    if (!valid) state.laneTab = 'add';
+    if (!valid) state.laneTab = 'tasks';
     for (const def of TABS) {
       const active = def.id === state.laneTab;
       const tab = tabButtons.get(def.id);
@@ -92,6 +165,7 @@ export function createLaneController(projectId) {
   }
 
   function setTab(tabId) {
+    if (tabId === 'add') { openAddTask(); return; }
     if (!TABS.some((def) => def.id === tabId)) return;
     state.laneTab = tabId;
     localStorage.setItem('factory2.laneTab', tabId);
@@ -101,6 +175,7 @@ export function createLaneController(projectId) {
   }
 
   function focusTab(tabId) {
+    if (tabId === 'add') return openAddTask();
     if (!TABS.some((def) => def.id === tabId)) return false;
     setTab(tabId);
     panes.get(tabId)?.focus?.();
@@ -167,7 +242,15 @@ export function createLaneController(projectId) {
           h('h2', {}, icon('📁'), ' ', project.name ?? project.id),
           h('span', { class: 'path', title: project.repo_path ?? '' }, project.repo_path ?? ''),
         ),
-        h('div', { class: 'lane-header-status' }, statusBadge(data.status)),
+        h('div', { class: 'lane-header-actions' },
+          h('button', {
+            class: 'primary lane-add-btn',
+            type: 'button',
+            title: 'Add task (A)',
+            on: { click: (event) => openAddTask(event.currentTarget) },
+          }, icon('➕'), ' Add task ', h('kbd', { class: 'key key-add' }, 'A')),
+          h('span', { class: 'lane-header-status' }, statusBadge(data.status)),
+        ),
       ),
       h('div', { class: 'lane-header-meta' },
         h('span', { class: 'lane-state' },
@@ -217,6 +300,7 @@ export function createLaneController(projectId) {
       state.viewTaskId = null;
     }
     outputPane.update(activeProjectId, data);
+    enqueuePane.update(activeProjectId, data);
     for (const def of TABS) {
       panes.get(def.id)?.update?.(activeProjectId, data);
     }
@@ -255,6 +339,7 @@ export function createLaneController(projectId) {
   }
 
   function destroy() {
+    enqueuePane.destroy?.();
     for (const pane of panes.values()) pane.destroy?.();
   }
 
@@ -265,10 +350,14 @@ export function createLaneController(projectId) {
     get projectId() { return activeProjectId; },
     get tab() { return state.laneTab; },
     panes,
+    enqueuePane,
     outputPane,
     update,
     setTab,
     focusTab,
+    openAddTask,
+    closeAddTask,
+    isAddOpen,
     refreshHeader,
     refreshEvents,
     tick,
