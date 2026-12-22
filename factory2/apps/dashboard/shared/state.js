@@ -60,6 +60,7 @@ export let state = {
   commandFilter: '',
   commandSelected: 0,
   modelFilter: '',
+  laneFilter: '',
   modelsShowAll: false,
   modelFetchPreview: null,
   lastOutputAt: 0,
@@ -540,26 +541,36 @@ export function sidebar(r) {
     href,
     'aria-current': active ? 'page' : null,
   }, icon(iconName), h('span', {}, label), key ? h('kbd', { class: `key ${key.class}` }, key.text) : null);
+  const laneNeedle = (state.laneFilter ?? '').toLowerCase();
+  const visibleProjects = laneNeedle
+    ? projects.filter((project) => (project.name ?? project.id).toLowerCase().includes(laneNeedle))
+    : projects;
   return h('aside', { class: 'sidebar' },
-    h('div', { class: 'brand' },
-      h('div', { class: 'brand-row' },
-        h('h1', {}, icon('📁'), ' Lanes'),
-        h('button', {
-          class: 'sidebar-collapse',
-          type: 'button',
-          title: 'Collapse sidebar (B)',
-          'aria-label': 'Collapse sidebar',
-          on: { click: () => toggleSidebar() },
-        }, icon('◀')),
-      ),
-      h('p', { class: 'brand-sub' }, projects.length ? `${projects.length} lane${projects.length === 1 ? '' : 's'}` : 'No lanes yet'),
+    h('div', { class: 'sidebar-tools' },
+      h('button', {
+        class: 'sidebar-collapse',
+        type: 'button',
+        title: 'Collapse sidebar (B)',
+        'aria-label': 'Collapse sidebar',
+        on: { click: () => toggleSidebar() },
+      }, icon('◀')),
     ),
     h('nav', { 'aria-label': 'Primary' },
       navLink({ href: '#/', cls: 'nav-overview', iconName: '🏠', label: 'Overview', active: r.view === 'overview' }),
       navLink({ href: '#/models', cls: 'nav-models', iconName: '🧠', label: 'Models', active: r.view === 'models', key: { text: 'M', class: 'key-models' } }),
       navLink({ href: '#/activity', cls: 'nav-activity', iconName: '📜', label: 'Activity', active: r.view === 'activity' }),
       navLink({ href: '#/runs', cls: 'nav-runs', iconName: '📊', label: 'Runs', active: r.view === 'runs' }),
-      ...projects.map((project) => navLink({
+      projects.length > 6
+        ? h('input', {
+          type: 'search',
+          class: 'lane-filter',
+          placeholder: 'Filter lanes…',
+          'aria-label': 'Filter lanes',
+          value: state.laneFilter ?? '',
+          on: { input: (event) => { state.laneFilter = event.target.value; render(); } },
+        })
+        : null,
+      ...visibleProjects.map((project) => navLink({
         href: `#lane/${project.id}`,
         cls: 'nav-lane',
         iconName: '📁',
@@ -701,6 +712,12 @@ export function createHotkeysModal() {
 
 export function createCommandPalette() {
   const commands = [
+    ...state.snapshot.projects.map((project) => ({
+      key: '📁',
+      label: `Open lane: ${project.name ?? project.id}`,
+      action: () => { location.hash = `#lane/${project.id}`; },
+      tone: 'muted',
+    })),
     { key: 'A', label: 'Add task (lane)', action: () => state.lane?.openAddTask?.(), tone: 'add' },
     { key: 'T', label: 'Tasks (lane)', action: () => state.lane?.setTab('tasks'), tone: 'queue' },
     { key: 'P', label: 'Plan (lane)', action: () => state.lane?.focusTab('plan'), tone: 'plan' },
@@ -755,8 +772,9 @@ export function createCommandPalette() {
   });
   function paint() {
     const filtered = filteredCommands();
-    if (state.commandSelected >= filtered.length) state.commandSelected = Math.max(0, filtered.length - 1);
-    list.replaceChildren(...filtered.map((cmd, index) => h('li', {
+    const limit = Math.min(filtered.length, 40);
+    if (state.commandSelected >= limit) state.commandSelected = Math.max(0, limit - 1);
+    list.replaceChildren(...filtered.slice(0, 40).map((cmd, index) => h('li', {
       class: `command-item${index === state.commandSelected ? ' selected' : ''}`,
       role: 'option',
       'aria-selected': String(index === state.commandSelected),
@@ -818,11 +836,16 @@ function systemStatusBar() {
       h('span', { class: 'status-label' }, icon('⏳'), ' Queue'),
       h('span', {}, `${queued} waiting`),
     ),
-    h('span', { class: `status-pill ${active ? 'live' : ''}`.trim() },
+    h('a', { class: `status-pill ${active ? 'live' : ''}`.trim(), href: '#/activity', title: 'Open Activity' },
       h('span', { class: 'status-label' }, icon('🏃'), ' Running'),
       h('span', {}, String(active)),
     ),
-    h('span', { class: `status-pill ${failed ? 'bad' : ''}`.trim() },
+    h('a', {
+      class: `status-pill ${failed ? 'bad' : ''}`.trim(),
+      href: '#/runs',
+      title: 'Open Runs filtered to failed',
+      on: { click: () => { state.runFilter.status = 'failed'; } },
+    },
       h('span', { class: 'status-label' }, icon('❌'), ' Failed'),
       h('span', {}, String(failed)),
     ),
@@ -929,7 +952,14 @@ function runsView() {
     const took = run.started_at && run.ended_at ? fmtDuration(run.ended_at - run.started_at) : '—';
     return h('tr', { class: 'run-row', title: run.error ?? '' },
       h('td', {}, statusBadge(run.status)),
-      h('td', { class: 'mono small' }, run.task_id ? run.task_id.slice(0, 8) : '—'),
+      h('td', { class: 'mono small' }, run.task_id && project
+        ? h('a', {
+          class: 'run-task-link',
+          href: `#lane/${project.id}`,
+          title: 'Open this lane at the task’s run',
+          on: { click: () => { state.viewTaskId = run.task_id; } },
+        }, run.task_id.slice(0, 8))
+        : (run.task_id ? run.task_id.slice(0, 8) : '—')),
       h('td', { class: 'mono small' }, (run.id ?? '').slice(0, 8)),
       h('td', { class: 'small' }, run.model ?? '—'),
       h('td', { class: 'small' }, project
@@ -1029,8 +1059,10 @@ function activityView() {
   function currentEntries() {
     return state.events.filter((entry) => (!state.filter.projectId || entry.project_id === state.filter.projectId));
   }
+  let lastFiltered = [];
   function paint() {
     const filtered = filterEvents(currentEntries(), { text: state.filter.q, level: state.filter.level });
+    lastFiltered = filtered;
     const all = currentEntries();
     const message = all.length === 0 ? 'No events yet.' : 'No events match these filters.';
     list.replaceChildren(...renderEventEntries(filtered, message));
@@ -1038,10 +1070,22 @@ function activityView() {
   }
   paint();
   state.activityRefresh = paint;
+  const exportBtn = h('button', {
+    class: 'small',
+    type: 'button',
+    title: 'Export filtered events as JSON',
+    on: {
+      click: () => {
+        const stamp = new Date().toISOString().slice(0, 19).replace(/:/g, '-');
+        downloadBlob(JSON.stringify(lastFiltered, null, 2), `activity-${stamp}.json`, 'application/json');
+        toast('Events exported', 'success');
+      },
+    },
+  }, icon('💾'), ' Export');
   return h('div', { class: 'stack activity-view' },
     h('header', { class: 'spread page-header' },
       h('h2', {}, icon('📜'), ' Activity'),
-      countEl,
+      h('div', { class: 'row' }, countEl, exportBtn),
     ),
     h('div', { class: 'row filter-bar activity-filters' }, projectFilter, levelFilter, searchInput),
     list,

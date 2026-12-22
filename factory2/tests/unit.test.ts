@@ -439,28 +439,47 @@ describe('process recovery', () => {
 });
 
 describe('model queue bulk operations', () => {
+  // createDb resolves relative paths against the repo root, so use a real
+  // temp file per test instead of ':memory:' (which becomes a shared file).
+  function tempDb() {
+    const dir = mkdtempSync(join(tmpdir(), 'factory2-models-'));
+    const db = createDb(join(dir, 'test.db'));
+    return {
+      db,
+      dir,
+      cleanup: () => { db.close(); rmSync(dir, { recursive: true, force: true }); },
+    };
+  }
+
   it('addModels dedupes within input and against the queue, preserving order', () => {
-    const db = createDb(':memory:');
-    addModelRow(db, 'openscale/model');
-    const result = addModels(db, ['openscale/spare', 'openscale/model', 'openscale/spare', '  openscale/third  ']);
-    expect(result.added).toEqual(['openscale/spare', 'openscale/third']);
-    expect(result.skipped).toEqual(['openscale/model', 'openscale/spare']);
-    expect(listModels(db).map((m) => m.identifier)).toEqual([
-      'openscale/model', 'openscale/spare', 'openscale/third',
-    ]);
-    db.close();
+    const { db, cleanup } = tempDb();
+    try {
+      addModelRow(db, 'openscale/model');
+      const result = addModels(db, ['openscale/spare', 'openscale/model', 'openscale/spare', '  openscale/third  ']);
+      expect(result.added).toEqual(['openscale/spare', 'openscale/third']);
+      expect(result.skipped).toEqual(['openscale/model', 'openscale/spare']);
+      expect(listModels(db).map((m) => m.identifier)).toEqual([
+        'openscale/model', 'openscale/spare', 'openscale/third',
+      ]);
+    } finally {
+      cleanup();
+    }
   });
 
   it('clearAllModels empties the queue and clears lane preferences', () => {
-    const db = createDb(':memory:');
-    addModels(db, ['openscale/model', 'openscale/spare']);
-    // createDb seeds a demo project (id p1); point it at a queued model.
-    db.prepare('UPDATE projects SET model = ? WHERE id = ?').run('openscale/spare', 'p1');
-    const seeded = listModels(db).length;
-    expect(clearAllModels(db)).toBe(seeded);
-    expect(listModels(db)).toEqual([]);
-    expect(db.prepare('SELECT model FROM projects WHERE id = ?').get('p1')).toEqual({ model: null });
-    expect(clearAllModels(db)).toBe(0);
-    db.close();
+    const { db, dir, cleanup } = tempDb();
+    try {
+      addModels(db, ['openscale/model', 'openscale/spare']);
+      db.prepare('INSERT INTO projects (id, name, repo_path, created_at) VALUES (?, ?, ?, ?)')
+        .run('ptest', 'demo', join(dir, 'repo'), Date.now());
+      db.prepare('UPDATE projects SET model = ? WHERE id = ?').run('openscale/spare', 'ptest');
+      const seeded = listModels(db).length;
+      expect(clearAllModels(db)).toBe(seeded);
+      expect(listModels(db)).toEqual([]);
+      expect(db.prepare('SELECT model FROM projects WHERE id = ?').get('ptest')).toEqual({ model: null });
+      expect(clearAllModels(db)).toBe(0);
+    } finally {
+      cleanup();
+    }
   });
 });

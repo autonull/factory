@@ -140,3 +140,15 @@ Do this first; later work builds directly on it.
 - [x] **F6 Plan-loop visibility:** Tasks rows now show plan path + `iteration N`, making multi-session plan continuations auditable in the UI.
 - [x] **F7 Multi-session verification:** headless run of the fake plan loop (`loop-progress`, 50% → continuation at 100%) completed as 2 done tasks in one lane session (`ses_new_1`); existing integration tests cover same-session and fresh (`>30%` context) continuations. Caveat: a run that reports no progress and whose plan file derives none still ends the loop after one iteration (`plan.progressMissing`, assumed complete) — the plan prompt asks for the `Plan progress: N%` line, and checkbox plans derive progress from the file.
 - [x] **F8 Tests/docs/screenshots:** store unit tests for `addModels`/`clearAllModels` (suite now 67/67, `tsc` clean); README/API updated (additive RPCs only — no schema changes); screenshots refreshed.
+
+## Follow-up 2 (2026-12-21): streamlining pass
+
+- [x] **F9 Command palette lanes:** `Ctrl/Cmd+K` now lists `Open lane: <name>` for every project (capped render at 40), so jumping lanes needs no sidebar hunt.
+- [x] **F10 Output Follow toggle:** explicit Following/Paused auto-scroll button in the output toolbar (scrolling up pauses follow; resuming scrolls to bottom). State already existed (`scrollLock`) but had no control.
+- [x] **F11 Plan-tab Queue plan:** Plan tab can queue the selected (saved) plan file directly with the Add-task dispatch, then switches to Tasks. Unsaved edits block with a clear status — the runner reads disk.
+- [x] **F12 Runs → task jump:** run rows link the task ID into the lane with that task selected (`viewTaskId`), so its run shows in the output pane.
+- [x] **F13 Overview pills are links:** Running → Activity, Failed → Runs pre-filtered to failed (Models already linked).
+- [x] **F14 Dispatch clarity:** task dispatch selectors are disabled while running/done (dispatch is already consumed) with an explanatory title.
+- [x] **F15 Activity Export:** filtered events export as JSON, matching the lane Log tab.
+- [x] **F16 Sidebar lane filter:** appears only with >6 lanes, filtering the nav list in place.
+- [x] **F17 Remove "Lanes" branding:** sidebar brand block deleted; only a compact collapse control remains (`B` shortcut and mobile menu unchanged). Lane count still shows on Overview.

@@ -147,8 +147,13 @@ export function createQueuePane() {
 
   function taskRow(task, taskRuns, queuePos) {
     const label = taskLabel(task) || task.kind || 'task';
+    const dispatchLocked = task.status === 'running' || task.status === 'done';
     const select = h('select', {
       'aria-label': `Dispatch for ${shortText(label, 40)}`,
+      disabled: dispatchLocked,
+      title: dispatchLocked
+        ? `Dispatch is fixed while this task is ${task.status}`
+        : 'Session dispatch for this task (used on start/retry)',
       on: { change: (event) => call('task.setDispatch', { id: task.id, dispatch: event.target.value }).catch(fail) },
     }, ...dispatchOptions(true));
     select.value = task.dispatch ?? 'continue';

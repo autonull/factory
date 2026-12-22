@@ -81,8 +81,32 @@ export function createOutputPane() {
   });
   expandAllBtn.prepend(expandAllGlyph);
 
+  const followBtn = h('button', {
+    class: 'output-action follow-btn',
+    type: 'button',
+    title: 'Follow live output (auto-scroll to bottom)',
+    'aria-pressed': 'true',
+    'aria-label': 'Toggle follow live output',
+    on: {
+      click: () => {
+        state.scrollLock = !state.scrollLock;
+        paintFollow();
+        if (!state.scrollLock) renderEntries();
+      },
+    },
+  });
+  function paintFollow() {
+    const following = !state.scrollLock;
+    followBtn.replaceChildren(icon(following ? '📌' : '⏸️'), following ? ' Following' : ' Paused');
+    followBtn.setAttribute('aria-pressed', String(following));
+    followBtn.classList.toggle('locked', !following);
+    followBtn.title = following
+      ? 'Following live output — click to pause auto-scroll and inspect earlier lines'
+      : 'Auto-scroll paused — click to resume following live output';
+  }
+
   const row3 = h('div', { class: 'output-row output-row-3 output-toolbar' },
-    filterInput, expandAllBtn, fontSizeEl, copyBtn, copyRunIdBtn, downloadBtn,
+    filterInput, expandAllBtn, followBtn, fontSizeEl, copyBtn, copyRunIdBtn, downloadBtn,
   );
 
   const entriesContainer = h('div', {
@@ -90,8 +114,13 @@ export function createOutputPane() {
   });
   entriesContainer.addEventListener('scroll', () => {
     const nearBottom = entriesContainer.scrollHeight - entriesContainer.scrollTop - entriesContainer.clientHeight <= 32;
-    state.scrollLock = !nearBottom;
+    const next = !nearBottom;
+    if (next !== state.scrollLock) {
+      state.scrollLock = next;
+      paintFollow();
+    }
   });
+  paintFollow();
 
   const actionBtn = (label, symbol, cls, key, keyClass, title, onClick) => h('button', {
     class: `action-btn ${cls}`,

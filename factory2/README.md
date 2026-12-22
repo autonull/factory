@@ -384,8 +384,8 @@ Single page with hash routes, served by the Fastify backend (no schema changes; 
   - Left: Output pane, the primary focus. Row 1: status line + `● live` +
     selected-task chip with `View latest`. Row 2: model/session badges,
     context meter (with fallback-source handling), timeout countdown,
-    sparkline. Row 3: output filter, expand-all, font-size, copy, copy run ID,
-    download. Sticky action bar: Stop, Continue, Retry, Wrap-up with key
+    sparkline. Row 3: output filter, expand-all, Following/Paused auto-scroll
+    toggle, font-size, copy, copy run ID, download. Sticky action bar: Stop, Continue, Retry, Wrap-up with key
     hints. Empty states link directly to Add task. Output entries stay compact
     and color-coded (text, tool, thinking, error, wait/fallback, system).
   - Right tabbed panel: `📋 Tasks`, `📄 Plan`, `⚙️ Settings`, `📜 Log`. Tabs
@@ -403,11 +403,12 @@ Single page with hash routes, served by the Fastify backend (no schema changes; 
     first, priority ascending; drag reorder), then history (done/failed/
     stopped newest first). Each row shows kind/label/status, run count, queue
     position, plan path and iteration (multi-session plan loops), dispatch
-    selector, stop/retry/remove actions, error + next-action hint, and an
-    expandable run preview. Pause/Resume and Stop all; paused state
-    is labelled.
+    selector (disabled while running/done), stop/retry/remove actions, error +
+    next-action hint, and an expandable run preview. Pause/Resume and Stop all;
+    paused state is labelled.
   - `📄 Plan`: TODO file picker, Reload, editable content, Save via
-    `project.readFile` / `project.writeFile`, and a status/error line.
+    `project.readFile` / `project.writeFile`, Queue plan (uses the selected
+    file + Add-task dispatch; blocked while unsaved), and a status/error line.
   - `⚙️ Settings`: model preference + hint, Clear session (confirmed), limits
     summary, and a guarded Remove lane (`project.remove`, confirmed, returns
     to Overview).
@@ -420,12 +421,17 @@ Single page with hash routes, served by the Fastify backend (no schema changes; 
     panes; narrow screens stack the output above the tabs and collapse the
     sidebar into a drawer. Sidebar state persists in `factory2.sidebarOpen`.
 - `#/activity` — Activity: project + level filters, text search, immediate
-  population on navigation, and live updates on new events.
+  population on navigation, live updates on new events, and Export JSON of the
+  filtered list.
 - `#/runs` — Runs: task/run ID search, status/model/date-range filters, lane
-  links, polished empty states, and a capped-run note.
+  links, task-ID links that jump into the lane at that task's run, polished
+  empty states, and a capped-run note. Overview status pills link here too
+  (Models, Running → Activity, Failed → Runs filtered to failed).
 - Sidebar: Workspace nav, Lanes, Add lane, Help (`?`), and theme toggle; active
-  links expose `aria-current`. Persisted keys: `factory2.theme`,
-  `factory2.fontSize`, `factory2.sidebarOpen`, `factory2.laneTab`.
+  links expose `aria-current`. Long lane lists get a filter box. Persisted
+  keys: `factory2.theme`, `factory2.fontSize`, `factory2.sidebarOpen`,
+  `factory2.laneTab`. The command palette (`Ctrl/Cmd+K`) also lists every lane
+  (`Open lane: …`) alongside view/lane actions.
 
 Hotkeys (lane): `Esc` closes a modal first, then blurs a field, then stops the
 active run; `C` continue-plan; `R` retry last failed/stopped; `W` wrap up; `A`
