@@ -1,6 +1,6 @@
 # TODO3.md — factory2 Remaining Work & Improvements
 
-**Status:** Phase 0.1, 0.3, 1b, 1d, 2.1, 2.2, 2.3, 2.4, 2.5, 3.1, 3.2, 3.3, 3.4, 4.1–4.6, 6.1–6.8 complete — in progress
+**Status:** Phase 0.1, 0.3, 1b, 1d, 2.1, 2.2, 2.3, 2.4, 2.5, 3.1, 3.2, 3.3, 3.4, 4.1–4.6, 6.1–6.8 complete; post-review hardening complete — in progress
 **Predecessor:** `TODO2.md` (complete, incl. follow-ups 1–5: model cleanup, Add-task modal, unified composer, compact output, transient-provider retry + session guard). `TODO1.md` is the historical record.
 **Scope:** `factory2/packages/core/**`, `factory2/apps/backend/**`, `factory2/apps/dashboard/**`, plus docs. No schema changes expected except where noted; additive RPCs only.
 **Trigger:** the organ `TODO2.md` plan loop (2026-12-22) — iterations 1–7 succeeded in one session, then two distinct provider failures stranded it: a mid-run **stall** (silent provider stream) and NVIDIA's `Function '<id>': Not found for account`. The second is fixed (bounded auto-retry + session-adoption guard). The stall is **not yet explained to proof** — see Incident and Phase 0.
@@ -102,6 +102,14 @@ User feedback (2026-12-22): the UI is still a mess; buttons look too similar to 
 - [x] **6.6 Spacing tightening:** `.task` padding .55/.7→.45/.6, `.model-row` .6/.8→.5/.65, `.lane-card` .85/.9→.75/.8, `.panel` .85→.75, `.lane-header` .62/.9→.5/.8, `.output-head` .5/.65→.4/.6, `.tab-panel` .65/.8→.55/.7, `main` padding 1.25/1.5→1.1/1.25. No layout/JS structure changes.
 - [x] **6.7 Implementation shape:** edit tokens + base rules in place; put the long tail (badges variants, component border/shadow removals, spacing) in one clearly-commented override section appended at EOF of `style.css` (cascade wins; check no `@media` conflicts). Grep-delete dead CSS if present (`.brand*`, `.stage-chip*` leftovers from earlier passes). No dashboard JS/HTML changes expected except none — this is CSS-only; do not rename classes.
 - [x] **6.8 Verify:** test-stack screenshots (1440px + mobile) of overview, models, lane (done + add-modal open), settings — **README "Visual system" bullet rewritten** (replaced semi-opaque gradients description with flattened taxonomy). Light theme tokens verified in CSS. Focus rings preserved. `tsc` + full vitest green. Screenshots pending manual refresh.
+
+## Post-review hardening (2026-12-22 logs review, do not redo)
+
+- [x] **Duplicate plan tasks:** `continuePlan()`/`wrapUp()` in `apps/dashboard/shared/state.js` now check for a queued/running task for the same `plan_path` and toast instead of queueing another copy (4 identical TODO1.md Continue tasks caused 2h of yield thrash).
+- [x] **Fair-yield rival count:** `otherQueuedCount()` (`packages/core/src/scheduler.ts`) excludes queued tasks for the same project+plan_path so same-plan duplicates cannot livelock each other via yield; `run.yielded` payload now includes `maxRunTimeMs`.
+- [x] **Plan-path extraction:** `extractPlanPath()` (`packages/core/src/plan.ts`) ignores non-plan docs (`AGENTS.md`, `README.md`, etc.) and only accepts plan-like names or paths preceded by the word "plan" (stops free-form prompts creating AGENTS.md plan loops and `plan.progressMissing` noise).
+- [x] **Non-English rate limits:** `isTransientProviderError()` and `classifyError()` (`packages/core/src/models.ts`) recognize Chinese rate-limit errors (`请求数限制`, `请求过于频繁`, `每分钟…请求`, `限流`) so they auto-retry as transient instead of failing as coding errors.
+- [x] **Tests:** added unit tests for plan-path extraction, fair-yield rival count, and Chinese rate-limit classification; added integration test that a prompt mentioning `AGENTS.md` does not become plan-linked (79 tests total).
 
 ## Open questions (decide before Phase 1 defaults)
 

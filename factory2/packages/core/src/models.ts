@@ -30,7 +30,7 @@ export function isContextOverflowError(message: string): boolean {
  */
 export function isTransientProviderError(message: string | null | undefined): boolean {
   if (!message) return false;
-  return /not found for account|function\s+'[^']+'\s*:\s*not found|rate.?limit|too many requests|\b429\b|quota exceeded|overloaded|service unavailable|bad gateway|temporarily unavailable|\b5\d\d\b|econnreset|socket hang up/i
+  return /not found for account|function\s+'[^']+'\s*:\s*not found|rate.?limit|too many requests|requests?\s+per\s+minute|\b429\b|quota exceeded|overloaded|service unavailable|bad gateway|temporarily unavailable|\b5\d\d\b|econnreset|socket hang up|请求(?:数)?限制|请求过于频繁|每分钟.{0,12}请求|限流/i
     .test(message);
 }
 
@@ -46,7 +46,7 @@ export function shouldAutoRetryTransientProviderError(
 export function classifyError(message: string): FailureKind {
   const value = message.toLowerCase();
   if (/401|403|unauthor|authenticat|api key/.test(value)) return 'auth';
-  if (/429|rate.?limit|quota|too many/.test(value)) return 'rate_limit';
+  if (/429|rate.?limit|quota|too many|请求(?:数)?限制|请求过于频繁|每分钟.{0,12}请求|限流/.test(value)) return 'rate_limit';
   if (/404|model.*(not found|unavailable|unknown)/.test(value)) return 'model_unavailable';
   if (/econnrefused|enotfound|etimedout|eai_again|network|socket hang up|timed? ?out/.test(value)) {
     return 'network';

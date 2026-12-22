@@ -33,16 +33,29 @@ const HEADING = /^#{1,6}\s+(.*)$/;
 const PROGRESS_MARKER = /^\s*(?:<!--\s*)?factory:\s*progress:\s*(\d{1,3})\s*%?\s*(?:-->)?\s*$/i;
 const FEEDBACK_MARKER = /^\s*(?:<!--\s*)?factory:\s*feedback:\s*(.*)$/i;
 const SCHEMA_VERSION_MARKER_RE = /^\s*(?:<!--\s*)?factory:\s*schema:\s*(\d+)\s*(?:-->)?\s*$/i;
-const PATH_RE = /`([^`\s]+\.md)`|([A-Za-z0-9_./-]+\.md)/;
+const PATH_RE = /`([^`\s]+\.md)`|([A-Za-z0-9_./-]+\.md)/g;
+const NON_PLAN_DOCS = /(^|\/)(agents|readme|changelog|contributing|license|claude|gemini|security|code_of_conduct)\.md$/i;
+const PLAN_NAME_HINT = /(^|\/)[^/]*(todo|plan|roadmap|backlog)[^/]*\.md$/i;
 
 function clamp(value: number): number {
   return Math.max(0, Math.min(100, value));
 }
 
+function looksLikePlanPath(candidate: string, prefix: string): boolean {
+  if (NON_PLAN_DOCS.test(candidate)) return false;
+  if (PLAN_NAME_HINT.test(candidate)) return true;
+  return /\bplan\b/i.test(prefix.slice(-60));
+}
+
+/** First `.md` path in the text that looks like a plan file. Docs such as
+ * `AGENTS.md` or `README.md` are ignored, even when backticked in prose. */
 export function extractPlanPath(text: string | null | undefined): string | null {
   if (!text) return null;
-  const match = PATH_RE.exec(text);
-  return match ? match[1] ?? match[2] ?? null : null;
+  for (const match of text.matchAll(PATH_RE)) {
+    const candidate = match[1] ?? match[2] ?? null;
+    if (candidate && looksLikePlanPath(candidate, text.slice(0, match.index ?? 0))) return candidate;
+  }
+  return null;
 }
 
 export function reportedProgress(output: string): number | null {

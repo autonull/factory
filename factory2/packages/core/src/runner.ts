@@ -185,7 +185,10 @@ export function createRunner(deps: RunnerDependencies) {
     async function checkYield(): Promise<boolean> {
       if (yielded) return false;
       const elapsed = Date.now() - runStartedAt;
-      const otherQueued = otherQueuedCount(deps.db, task.id);
+      const otherQueued = otherQueuedCount(deps.db, task.id, {
+        projectId: task.project_id,
+        planPath: task.plan_path,
+      });
       if (shouldYieldTask(elapsed, deps.config.maxRunTimeMs, otherQueued)) {
         log.info('[yield] task=%s yielding after %dms, %d other queued', task.id, elapsed, otherQueued);
         appendOutput(runId, `\n[yield] yielding after ${Math.round(elapsed / 1000)}s to allow other tasks to run\n`);
@@ -403,7 +406,7 @@ export function createRunner(deps: RunnerDependencies) {
         projectId: task.project_id,
         taskId: task.id,
         runId,
-        payload: { elapsedMs: endedAt - runStartedAt, resumed: true },
+        payload: { elapsedMs: endedAt - runStartedAt, resumed: true, maxRunTimeMs: deps.config.maxRunTimeMs },
       });
       enqueue({ ...task, status: 'queued', dispatch: 'continue' } as TaskRow & { repo_path: string });
       events.emitSnapshot();

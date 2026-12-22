@@ -15,14 +15,17 @@ import {
 } from '../packages/core/src/models.js';
 import { killProcessGroupByPid, pidAlive, processLooksLikeAgent } from '../packages/core/src/process.js';
 import {
-  COMPLETE_MARKER, contentLines, deriveWork, derivedPercent, fileDerivation, fileProgress,
-  isPlanSignalLine, parsePlanSignals, parseWorkItems, progressMarkerOf,
+  COMPLETE_MARKER, contentLines, deriveWork, derivedPercent, extractPlanPath, fileDerivation,
+  fileProgress, isPlanSignalLine, parsePlanSignals, parseWorkItems, progressMarkerOf,
 } from '../packages/core/src/plan.js';
+import { otherQueuedCount } from '../packages/core/src/scheduler.js';
 import { autoResumeAfterTimeout, shouldReenqueue } from '../packages/core/src/runner.js';
 import { buildContinuePrompt, summarizeDirty } from '../packages/core/src/prompt.js';
 import { pruneHistory, selectRunsToPrune } from '../packages/core/src/retention.js';
 import { checkRepoRoots, probeWritableDir } from '../packages/core/src/preflight.js';
-import { createDb, addModels, clearAllModels, listModels, addModelRow } from '../packages/core/src/store.js';
+import {
+  createDb, insertTask, addModels, clearAllModels, listModels, addModelRow,
+} from '../packages/core/src/store.js';
 
 describe('runner timeout recovery', () => {
   const plan = { kind: 'plan' as const, dispatch: 'continue' as const };
@@ -496,12 +499,15 @@ describe('model queue bulk operations', () => {
 
 describe('transient provider error retry policy', () => {
   const organError = "Function '8c5526a6-7ce6-4d65-b5d6-62c72144cf15': Not found for account 'FipA8j5jawFUlKSqYuL6I14HGN8B04oU4ZMCHTE5XvQ'";
+  const zhRateLimit = '您已达到总请求数限制：1分钟内最多请求1次，包括失败次数，请检查您的请求是否正确 (request id: 202612211410294322566808268d9d6AAMALWlA)';
 
   it('recognizes the organ iteration-8 provider error and other transients', () => {
     expect(isTransientProviderError(organError)).toBe(true);
     expect(isTransientProviderError('429 rate limit exceeded')).toBe(true);
     expect(isTransientProviderError('503 Service Unavailable')).toBe(true);
     expect(isTransientProviderError('socket hang up')).toBe(true);
+    expect(isTransientProviderError(zhRateLimit)).toBe(true);
+    expect(classifyError(zhRateLimit)).toBe('rate_limit');
   });
 
   it('does not retry auth, model-not-found, coding, or empty errors', () => {
@@ -519,5 +525,55 @@ describe('transient provider error retry policy', () => {
     expect(shouldAutoRetryTransientProviderError(organError, 2)).toBe(true);
     expect(shouldAutoRetryTransientProviderError(organError, 3)).toBe(false);
     expect(shouldAutoRetryTransientProviderError('simulated failure', 1)).toBe(false);
+  });
+});
+
+describe('plan path extraction', () => {
+  it('extracts plan files from plan prompts and todo paths', () => {
+    expect(extractPlanPath('Complete the plan file TODO.md in this repository.')).toBe('TODO.md');
+    expect(extractPlanPath('Continue implementing the `TODO30.md` plan')).toBe('TODO30.md');
+    expect(extractPlanPath('Follow docs/PLAN.md carefully')).toBe('docs/PLAN.md');
+    expect(extractPlanPath('Complete the plan file FOO.md now')).toBe('FOO.md');
+  });
+
+  it('ignores unrelated docs such as AGENTS.md or README.md', () => {
+    expect(extractPlanPath('Perform refactoring/cleanup throughout the codebase.\n- Apply `AGENTS.md` guidelines/principles')).toBeNull();
+    expect(extractPlanPath('Read README.md and CHANGELOG.md before editing')).toBeNull();
+    expect(extractPlanPath('no markdown path here')).toBeNull();
+    expect(extractPlanPath(null)).toBeNull();
+  });
+});
+
+describe('fair yield with duplicate plan tasks', () => {
+  function task(id: string, projectId: string, planPath: string | null): Parameters<typeof insertTask>[1] {
+    const now = Date.now();
+    return {
+      id, project_id: projectId, kind: 'prompt', path: null, prompt: 'continue',
+      dispatch: 'continue', plan_path: planPath, source_prompt: null, iteration: 1,
+      created_at: now, updated_at: now,
+    };
+  }
+
+  it('excludes same-plan queued duplicates from the yield rival count', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'factory2-yield-'));
+    const db = createDb(join(dir, 'test.db'));
+    try {
+      const now = Date.now();
+      const insertProject = db.prepare(
+        'INSERT INTO projects (id, name, repo_path, created_at) VALUES (?, ?, ?, ?)');
+      insertProject.run('p1', 'one', join(dir, 'repo1'), now);
+      insertProject.run('p2', 'two', join(dir, 'repo2'), now);
+      insertTask(db, task('t1', 'p1', 'TODO1.md'));
+      insertTask(db, task('t2', 'p1', 'TODO1.md'));
+      insertTask(db, task('t3', 'p1', 'TODO2.md'));
+      insertTask(db, task('t4', 'p2', 'TODO1.md'));
+
+      expect(otherQueuedCount(db, 't1', { projectId: 'p1', planPath: 'TODO1.md' })).toBe(2);
+      expect(otherQueuedCount(db, 't1')).toBe(3);
+      expect(otherQueuedCount(db, 't1', { projectId: 'p1', planPath: null })).toBe(3);
+    } finally {
+      db.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

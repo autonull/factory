@@ -608,6 +608,22 @@ describe('factory2', () => {
     expect(JSON.stringify(complete.payload)).toContain('"planProgress":100');
   });
 
+  it('does not link a free-form prompt to AGENTS.md or other docs', async () => {
+    const task = await client.call<Task>('task.addPrompt', {
+      projectId,
+      prompt: 'Perform refactoring/cleanup throughout the codebase. Apply `AGENTS.md` guidelines.',
+    });
+    expect(task.plan_path).toBeNull();
+    await client.waitFor((s) => s.tasks.find((t) => t.id === task.id)?.status === 'done');
+
+    const linked = await client.call<Task>('task.addPrompt', {
+      projectId,
+      prompt: 'Continue implementing the `TODO.md` plan',
+    });
+    expect(linked.plan_path).toBe('TODO.md');
+    await client.waitFor((s) => s.tasks.find((t) => t.id === linked.id)?.status === 'done');
+  }, 20_000);
+
   it('exposes the manual-workflow prompt presets', async () => {
     const presets = await client.call<Array<{ id: string; name: string; needsPlan: boolean; template: string }>>('prompt.presets');
     const ids = presets.map((preset) => preset.id);

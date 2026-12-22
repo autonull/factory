@@ -437,12 +437,31 @@ function addPlanPromptTask(projectId, prompt, planPath, dispatch = 'continue') {
   }).catch(fail);
 }
 
+/** Queued/running task for the same plan; used to prevent duplicate queueing. */
+function activePlanTask(projectId, planPath) {
+  return laneData(projectId).tasks.find((task) =>
+    (task.status === 'running' || task.status === 'queued' || task.status === 'pending')
+    && task.plan_path === planPath) ?? null;
+}
+
+function activeWrapUpTask(projectId, planPath) {
+  return laneData(projectId).tasks.find((task) =>
+    (task.status === 'running' || task.status === 'queued' || task.status === 'pending')
+    && task.plan_path === planPath
+    && String(task.prompt ?? '').startsWith('Wrap it up')) ?? null;
+}
+
 export function continuePlan() {
   const route = visibleLane();
   if (!route) return;
   const plan = resolvePlanPath(route.projectId);
   if (!plan) {
     fail(new Error('No plan found — pick a TODO plan or enter a path in Add task.'));
+    return;
+  }
+  const existing = activePlanTask(route.projectId, plan);
+  if (existing) {
+    toast(`Already ${existing.status} for ${plan} — not queued again`, 'warn');
     return;
   }
   const prompt = state.draft.prompt.trim() || `Continue implementing the \`${plan}\` plan
@@ -462,6 +481,11 @@ export function wrapUp() {
   const plan = resolvePlanPath(route.projectId);
   if (!plan) {
     fail(new Error('No plan found — pick a TODO plan or enter a path in Add task.'));
+    return;
+  }
+  const existing = activeWrapUpTask(route.projectId, plan);
+  if (existing) {
+    toast(`Wrap-up already ${existing.status} for ${plan}`, 'warn');
     return;
   }
   const prompt = `Wrap it up — finish the ${plan} plan. Complete any remaining items, verify the changes, and commit.`;

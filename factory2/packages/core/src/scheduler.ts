@@ -25,10 +25,20 @@ export interface QueueState {
   waiting: number;
 }
 
-/** Count queued tasks other than `excludeTaskId`; used by fair yielding. */
-export function otherQueuedCount(db: Database, excludeTaskId: string): number {
-  return (db.prepare("SELECT COUNT(*) AS n FROM tasks WHERE status = 'queued' AND id != ?")
-    .get(excludeTaskId) as { n: number }).n;
+/** Count queued tasks other than `excludeTaskId`; used by fair yielding.
+ * Queued tasks for the same plan in the same lane are not rivals: yielding to
+ * an identical task only makes the two trade places (livelock), so they do not
+ * count when `samePlan` is given. */
+export function otherQueuedCount(
+  db: Database,
+  excludeTaskId: string,
+  samePlan?: { projectId: string; planPath: string | null },
+): number {
+  const rows = db.prepare("SELECT project_id, plan_path FROM tasks WHERE status = 'queued' AND id != ?")
+    .all(excludeTaskId) as Array<{ project_id: string; plan_path: string | null }>;
+  if (!samePlan?.planPath) return rows.length;
+  return rows.filter((row) =>
+    !(row.project_id === samePlan.projectId && row.plan_path === samePlan.planPath)).length;
 }
 
 /** A long task yields once it passes `maxRunTimeMs` and another task waits. */
