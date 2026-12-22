@@ -57,8 +57,8 @@
 
 ## Phase 2 — Provider/session resilience
 
-- [ ] **2.1 Single-model warning:** Models page + lane header hint warn when the queue has <2 enabled models ("no fallback model — a provider failure will stall/retry on the same model"). The organ incident ran a 1-model queue.
-- [ ] **2.2 Add-model validation:** on `model.add`, optionally check the identifier against the opencode API list and toast a warning if absent (non-blocking; typos currently fail only at run time).
+- [x] **2.1 Single-model warning:** Models page + lane header hint warn when the queue has <2 enabled models ("no fallback model — a provider failure will stall/retry on the same model"). The organ incident ran a 1-model queue.
+- [x] **2.2 Add-model validation:** on `model.add`, optionally check the identifier against the opencode API list and toast a warning if absent (non-blocking; typos currently fail only at run time).
 - [ ] **2.3 Stopped-run session adoption review:** failed runs no longer adopt sessions (follow-up 5), but user-**stopped** and yielded runs still do. Decide + document intended semantics per dispatch (fresh-stop adopting a partial session is what made the organ retry start from `ses_d62…`); add a test pinning the choice.
 - [ ] **2.4 Fresh-switch accuracy:** audit context-window resolution end-to-end (API → cache → 1M fallback). The organ switch fired at 31.1% of an apparent 1M window; if that's the fallback while the real window is smaller, sessions switch late (or never). Surface window source in the meter tooltip (partially done) and in `plan.continue` (done) — verify with a cache-hit model in tests.
 - [ ] **2.5 Model health in Models rows:** per-model success/failure counts and last-error from existing run data (client-side aggregation over snapshot runs), so a flapping provider/model is visible before it strands a loop.

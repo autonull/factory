@@ -1131,6 +1131,8 @@ export function modelsView() {
           state.draft.newModel = '';
           addInput.value = '';
           toast('Model added', 'success');
+          // Non-blocking validation against opencode API
+          validateModelIdentifier(identifier).catch(() => {});
           render();
         }).catch(fail);
       },
@@ -1387,6 +1389,8 @@ export function modelsView() {
     note = h('p', { class: 'notice' }, icon('💡'), ' No models in the queue yet. Add one below. The first model is the default; failures trigger cooldown and fallback to the next enabled model.');
   } else if (queue.enabled.length === 0) {
     note = h('p', { class: 'notice bad' }, icon('⛔'), ' No model is enabled — queued tasks will wait until you enable one.');
+  } else if (queue.enabled.length < 2) {
+    note = h('p', { class: 'notice warn' }, icon('⚠️'), ' Only one model enabled — a provider failure will stall/retry on the same model. Add a fallback model.');
   } else if (queue.ready.length === 0 && queue.cooling.length > 0) {
     note = h('p', { class: 'notice warn' }, icon('⏳'), ' All enabled models are cooling down — tasks wait until a cooldown expires or you use Retry now.');
   }
@@ -1458,6 +1462,23 @@ async function fetchModelsFromApi(provider) {
   } catch (error) {
     fail(error);
     return [];
+  }
+}
+
+/** Non-blocking validation of a model identifier against the opencode API.
+ * If the identifier is not found in the provider's model list, shows a warning toast. */
+async function validateModelIdentifier(identifier) {
+  try {
+    const slash = identifier.indexOf('/');
+    if (slash <= 0) return;
+    const provider = identifier.slice(0, slash);
+    const models = await fetchModelsFromApi(provider);
+    const found = models.includes(identifier);
+    if (!found) {
+      toast(`⚠️ Model "${identifier}" not found in ${provider}'s opencode API list — may fail at run time`, 'warn');
+    }
+  } catch {
+    // Non-blocking: swallow errors (API unavailable, etc.)
   }
 }
 

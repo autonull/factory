@@ -266,6 +266,23 @@ export function createLaneController(projectId) {
           modelSelect(project),
         ),
         h('span', { class: 'small muted model-hint' }, ...modelHintNode(project)),
+        (() => {
+          const { enabled, ready } = (() => {
+            const m = state.snapshot.models ?? [];
+            const enabled = m.filter((model) => model.enabled);
+            const now = Date.now();
+            const ready = enabled.filter((model) => {
+              if (model.cooldown_until && model.cooldown_until > now) return false;
+              return true;
+            });
+            return { enabled, ready };
+          })();
+          if (enabled.length < 2) {
+            return h('span', { class: 'small muted model-hint warn' },
+              icon('⚠️'), ` ${enabled.length} enabled model${enabled.length === 1 ? '' : 's'} — provider failure stalls on the same model. Add a fallback.`);
+          }
+          return null;
+        })(),
         h('span', { class: 'lane-counts small muted' },
           icon('⏳'), ` ${data.counts.queued} queued · `,
           icon('✅'), ` ${data.counts.done} done · `,
