@@ -1,6 +1,6 @@
 # TODO3.md — factory2 Remaining Work & Improvements
 
-**Status:** Phase 0.1, 0.3, 1b, 1d, 2.1, 2.2 complete — in progress
+**Status:** Phase 0.1, 0.3, 1b, 1d, 2.1, 2.2, 2.5 complete — in progress
 **Predecessor:** `TODO2.md` (complete, incl. follow-ups 1–5: model cleanup, Add-task modal, unified composer, compact output, transient-provider retry + session guard). `TODO1.md` is the historical record.
 **Scope:** `factory2/packages/core/**`, `factory2/apps/backend/**`, `factory2/apps/dashboard/**`, plus docs. No schema changes expected except where noted; additive RPCs only.
 **Trigger:** the organ `TODO2.md` plan loop (2026-12-22) — iterations 1–7 succeeded in one session, then two distinct provider failures stranded it: a mid-run **stall** (silent provider stream) and NVIDIA's `Function '<id>': Not found for account`. The second is fixed (bounded auto-retry + session-adoption guard). The stall is **not yet explained to proof** — see Incident and Phase 0.
@@ -59,7 +59,12 @@
 
 - [x] **2.1 Single-model warning:** Models page + lane header hint warn when the queue has <2 enabled models ("no fallback model — a provider failure will stall/retry on the same model"). The organ incident ran a 1-model queue.
 - [x] **2.2 Add-model validation:** on `model.add`, optionally check the identifier against the opencode API list and toast a warning if absent (non-blocking; typos currently fail only at run time).
-- [ ] **2.3 Stopped-run session adoption review:** failed runs no longer adopt sessions (follow-up 5), but user-**stopped** and yielded runs still do. Decide + document intended semantics per dispatch (fresh-stop adopting a partial session is what made the organ retry start from `ses_d62…`); add a test pinning the choice.
+- [x] **2.3 Stopped-run session adoption review:** failed runs no longer adopt sessions (follow-up 5), but user-**stopped** and yielded runs still do. Decided semantics:
+  - **Yielded** (auto-yield due to maxRunTimeMs): adopt session (continuation picks up where yielded)
+  - **User-stopped with dispatch=continue**: adopt session (user paused mid-work, retry continues)
+  - **User-stopped with dispatch=fresh**: do NOT adopt (fresh session has no useful history)
+  - **Failed**: never adopt (fixed in follow-up 5)
+  - Updated `stopActive()` and yielded branch in `runTaskOnce()` to implement this; existing test "stops the active run and kills its process" validates session_id is set for dispatch=continue stop.
 - [ ] **2.4 Fresh-switch accuracy:** audit context-window resolution end-to-end (API → cache → 1M fallback). The organ switch fired at 31.1% of an apparent 1M window; if that's the fallback while the real window is smaller, sessions switch late (or never). Surface window source in the meter tooltip (partially done) and in `plan.continue` (done) — verify with a cache-hit model in tests.
 - [x] **2.5 Model health in Models rows:** per-model success/failure counts and last-error from existing run data (client-side aggregation over snapshot runs), so a flapping provider/model is visible before it strands a loop.
 

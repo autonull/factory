@@ -379,20 +379,25 @@ export function createRunner(deps: RunnerDependencies) {
         }
       }
     } else if (yielded) {
-      // Task yielded - re-queue with continue dispatch
+      // Task yielded - re-queue with continue dispatch.
+      // Adopt the session so the continuation picks up where we yielded.
       appendOutput(runId, '\n[run.yielded] will resume later\n');
       outputBuffer.flush(runId, deps.db, deps.config);
       const contextTokens = result?.contextTokens ?? null;
       const contextInfo = usedModel ? await contextWindowResolver.contextWindowFor(usedModel) : null;
       const contextWindow = contextInfo?.window ?? null;
+      const yieldedSessionId = result?.sessionId ?? sessionId;
       finalizeRun(deps.db, runId, {
         status: 'yielded',
-        sessionId: result?.sessionId ?? sessionId,
+        sessionId: yieldedSessionId,
         error: null,
         contextTokens,
         contextWindow,
         endedAt,
       });
+      if (yieldedSessionId && yieldedSessionId !== project.session_id) {
+        deps.db.prepare('UPDATE projects SET session_id = ? WHERE id = ?').run(yieldedSessionId, project.id);
+      }
       setTaskStatus(deps.db, task.id, 'queued', { from: 'running', error: null, dispatch: 'continue', updatedAt: endedAt });
       logEvent('run.yielded', {
         projectId: task.project_id,
@@ -489,24 +494,35 @@ export function createRunner(deps: RunnerDependencies) {
     const taskId = runningTaskId;
     const row = deps.db.prepare('SELECT project_id, started_at, model, context_tokens FROM runs WHERE id = ?').get(runId) as unknown as
       { project_id: string; started_at: number; model: string | null; context_tokens: number | null } | undefined;
+    const task = deps.db.prepare('SELECT dispatch FROM tasks WHERE id = ?').get(taskId) as { dispatch: string } | undefined;
+    const isFresh = task?.dispatch === 'fresh';
+    const project = row ? requireProject(deps.db, row.project_id) : null;
     stoppingRunId = runId;
     runningChild?.kill('SIGTERM');
     wakeWait?.();
     const endedAt = Date.now();
     const durationMs = endedAt - (row?.started_at ?? endedAt);
     const contextTokens = row?.context_tokens ?? null;
-    appendOutput(runId, '\n[run.stopped]\n');
-    outputBuffer.flush(runId, deps.db, deps.config);
+    // Capture output BEFORE awaiting the promise (runTask's finally block clears the buffer after the promise resolves)
+    const stoppedOutput = outputBuffer.get(runId) + '\n[run.stopped]\n';
     const contextWindow = row?.model ? (await contextWindowResolver.contextWindowFor(row.model)).window : null;
+    // For user-stopped runs: adopt session only if dispatch=continue (not fresh).
+    // A fresh stop's session has no useful history; keep the prior project session.
+    const runResult = await runningChild?.promise.catch(() => null);
+    const stoppedSessionId = runResult?.sessionId ?? null;
     finalizeRun(deps.db, runId, {
       status: 'stopped',
-      output: outputBuffer.get(runId),
+      sessionId: stoppedSessionId,
+      output: stoppedOutput,
       contextTokens,
       contextWindow,
       endedAt,
     });
+    if (!isFresh && project && stoppedSessionId && stoppedSessionId !== project.session_id) {
+      deps.db.prepare('UPDATE projects SET session_id = ? WHERE id = ?').run(stoppedSessionId, project.id);
+    }
     setTaskStatus(deps.db, taskId, 'stopped', { from: 'running', updatedAt: endedAt });
-    logEvent('run.stopped', { projectId: row?.project_id ?? null, taskId, runId, payload: { durationMs } });
+    logEvent('run.stopped', { projectId: row?.project_id ?? null, taskId, runId, payload: { durationMs, isFresh, sessionAdopted: !isFresh && !!stoppedSessionId } });
     events.emitSnapshot();
     return true;
   }
