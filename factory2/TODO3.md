@@ -1,6 +1,6 @@
 # TODO3.md — factory2 Remaining Work & Improvements
 
-**Status:** Phase 0.1, 0.3, 1b, 1d, 2.1, 2.2, 2.3, 2.4, 2.5 complete — in progress
+**Status:** Phase 0.1, 0.3, 1b, 1d, 2.1, 2.2, 2.3, 2.4, 2.5, 3.1 complete — in progress
 **Predecessor:** `TODO2.md` (complete, incl. follow-ups 1–5: model cleanup, Add-task modal, unified composer, compact output, transient-provider retry + session guard). `TODO1.md` is the historical record.
 **Scope:** `factory2/packages/core/**`, `factory2/apps/backend/**`, `factory2/apps/dashboard/**`, plus docs. No schema changes expected except where noted; additive RPCs only.
 **Trigger:** the organ `TODO2.md` plan loop (2026-12-22) — iterations 1–7 succeeded in one session, then two distinct provider failures stranded it: a mid-run **stall** (silent provider stream) and NVIDIA's `Function '<id>': Not found for account`. The second is fixed (bounded auto-retry + session-adoption guard). The stall is **not yet explained to proof** — see Incident and Phase 0.
@@ -71,7 +71,7 @@
 ## Phase 3 — Plan-loop robustness
 
 - [x] **3.1 Progress without self-report:** loop continuation today depends on the model reporting `Plan progress: N%`, a `<!-- factory:progress: N% -->` marker, or checkbox derivation. Organ's plan uses numbered `(done)` items — none of the derivations match, so only self-report works. **Done:** updated `PROGRESS_REPORT_RULE` in plan.ts to instruct the model to also write `<!-- factory:progress: N% -->` into the plan file. `fileProgress()` already reads this marker via `parsePlanSignals()`. Delta continuation prompt (`buildContinuePrompt`) and base plan prompt (`getPromptForTask`) both include the updated rule.
-- [ ] **3.2 Revisit `progressMissing` semantics:** currently "no report ⇒ assume complete" (loop ends). Safer default when the file still derives remaining work: continue with a warning instead of ending, bounded by 3.3. Needs the derivation from 3.1 first; preserve current behavior for markerless free-form plans.
+- [x] **3.2 Revisit `progressMissing` semantics:** currently "no report ⇒ assume complete" (loop ends). **Done:** when progress is missing but `fileDerivation` has remaining work (`total > 0 && done < total`), continue with warning instead of ending. Preserves current behavior for markerless free-form plans (no derivation → assume complete). Added `assumingComplete` flag to `plan.progressMissing` event payload.
 - [ ] **3.3 Loop budgets:** `FACTORY_MAX_ITERATIONS=0` (unlimited) let organ run 8 sessions/~5h with no guardrail. Add UI visibility (iteration already shown on task rows) plus optional soft budget: warn in Tasks when iteration exceeds a threshold; consider defaulting docs to a non-zero cap. Show per-plan elapsed time / run count totals in the Tasks header.
 - [ ] **3.4 Retry counters in UI:** task rows show iteration; also show auto-retry attempts remaining for provider/stall retries (`providerAutoRetry` event payload exists) so a looping retry is legible in the lane, not just in Log.
 

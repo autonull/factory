@@ -161,15 +161,22 @@ export async function maybeContinue(
   const marker = reported === null ? fileProgress(repoPath, planPath) : null;
   const derivation = fileDerivation(repoPath, planPath);
   const progress = reported ?? marker ?? derivedPercent(derivation);
+  const hasRemainingWork = derivation && derivation.total > 0 && derivation.done < derivation.total;
   if (progress === null) {
+    const assumingComplete = !hasRemainingWork;
+    const note = assumingComplete
+      ? 'no Plan progress report or progress marker; assuming complete'
+      : 'no Plan progress report or progress marker; file derives remaining work — continuing';
     const payload: Record<string, unknown> = {
       planPath,
       iteration,
-      note: 'no Plan progress report or progress marker; assuming complete',
+      note,
+      assumingComplete,
     };
     if (derivation) {
       payload.checked = derivation.done;
       payload.total = derivation.total;
+      payload.remaining = derivation.remaining;
       if (derivation.next) payload.nextItem = derivation.next.text;
     }
     logEvent('plan.progressMissing', {
@@ -179,14 +186,17 @@ export async function maybeContinue(
       level: 'warn',
       payload,
     });
-    return null;
+    if (assumingComplete) return null;
+    // progress is null but file derives remaining work → continue with progress=0
+    // (will be overridden by next iteration's progress detection)
   }
-  if (progress >= 100) {
+  const effectiveProgress = progress ?? (hasRemainingWork ? 0 : 100);
+  if (effectiveProgress >= 100) {
     logEvent('plan.complete', {
       projectId: task.project_id,
       taskId: task.id,
       runId,
-      payload: { planPath, iteration, progress, planProgress: progress },
+      payload: { planPath, iteration, progress: effectiveProgress, planProgress: effectiveProgress },
     });
     return null;
   }
@@ -197,7 +207,7 @@ export async function maybeContinue(
       taskId: task.id,
       runId,
       level: 'warn',
-      payload: { planPath, iteration, progress, maxIterations: deps.config.maxIterations },
+      payload: { planPath, iteration, progress: effectiveProgress, maxIterations: deps.config.maxIterations },
     });
     return null;
   }
@@ -224,7 +234,7 @@ export async function maybeContinue(
     dispatch: fresh ? 'fresh' : 'continue',
     sourcePrompt,
     iteration: nextIteration,
-    progress,
+    progress: effectiveProgress,
     fresh,
     contextTokens,
     contextPercent,
