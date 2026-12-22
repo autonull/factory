@@ -747,6 +747,28 @@ describe('factory2', () => {
     expect(stallSnap.tasks.find((t) => t.id === stall.id)!.error).toMatch(/stall|timeout/);
   }, 30_000);
 
+  it('watchdog fairness: periodic stdout resets stall timer (no false stall)', async () => {
+    // holdthen outputs to stdout every 300ms; stall timeout is 1500ms
+    // Should complete without stall timeout
+    const hold = await client.call<Task>('task.addPrompt', { projectId, prompt: 'holdthen' });
+    const holdSnap = await client.waitFor((s) =>
+      s.tasks.find((t) => t.id === hold.id)?.status === 'done', 20_000);
+    expect(holdSnap.tasks.find((t) => t.id === hold.id)!.error).toBeNull();
+    const holdRuns = await client.call<Run[]>('run.list', { taskId: hold.id });
+    expect(holdRuns[0]!.status).toBe('done');
+  }, 20_000);
+
+  it('watchdog fairness: periodic stderr resets stall timer (no false stall)', async () => {
+    // stderr-hold outputs to stderr every 300ms; stall timeout is 1500ms
+    // Should complete without stall timeout
+    const hold = await client.call<Task>('task.addPrompt', { projectId, prompt: 'stderr-hold' });
+    const holdSnap = await client.waitFor((s) =>
+      s.tasks.find((t) => t.id === hold.id)?.status === 'done', 20_000);
+    expect(holdSnap.tasks.find((t) => t.id === hold.id)!.error).toBeNull();
+    const holdRuns = await client.call<Run[]>('run.list', { taskId: hold.id });
+    expect(holdRuns[0]!.status).toBe('done');
+  }, 20_000);
+
   it('model queue: reorder and disable select the next available model', async () => {
     const before = await client.call<Snapshot>('snapshot.get');
     expect(before.models.map((model) => model.identifier)).toEqual(['fake/model', 'fake/spare']);

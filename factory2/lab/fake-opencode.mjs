@@ -76,6 +76,15 @@ if (prompt.includes('loop-progress') || prompt === 'continue') {
     process.on('SIGTERM', () => {});
     setInterval(() => console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: ' holding' } })), 300);
   }
+} else if (prompt.includes('stderr-hold')) {
+  if (args.includes('-s')) {
+    console.log(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: 'continued after stop' } }));
+    console.log(JSON.stringify({ type: 'step_finish', sessionID, part: { type: 'step-finish', reason: 'stop' } }));
+  } else {
+    console.error(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: 'holding-stderr' } }));
+    process.on('SIGTERM', () => {});
+    setInterval(() => console.error(JSON.stringify({ type: 'text', sessionID, part: { type: 'text', text: ' holding-stderr' } })), 300);
+  }
 } else if (prompt.includes('splitline')) {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const events = [

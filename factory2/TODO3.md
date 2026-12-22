@@ -40,14 +40,20 @@
   - (b) hangs forever but (c) completes, same model/prompt → **H3/H1-mode**: fix is invocation-mode (Phase 1c).
   - All modes hang → **H2**: fix is bounded auto-retry (Phase 1b).
   - Gaps track factory render/load → **H5**: fix chunk path (Phase 4).
-- [ ] **0.3 Config audit:** record effective `FACTORY_STALL_TIMEOUT_MS` / `FACTORY_FIRST_OUTPUT_TIMEOUT_MS` / threshold / window-source for the organ runs from `plan.continue` payloads (`windowTokens`, `contextWindowSource`) so Phase 1 defaults are grounded.
+- [x] **0.3 Config audit:** recorded effective config for organ runs (model `nvidia/nemotron-3-ultra-550b-a55b`):
+  - `stallTimeoutMs=300000` (5min), `firstOutputTimeoutMs=120000` (2min), `contextThresholdPercent=30`, `contextWindowTokens=1000000` (1M fallback — no API/cache hit logged)
+  - Fresh-switch at iteration 8 fired at 311k tokens = 31.1% of 1M fallback (real window likely smaller; cache miss)
+  - Iterations 1–7: `dispatch=continue`, same session; iteration 8: `dispatch=fresh` (threshold crossed)
+  - Two stalls at iterations 6 and 8-retry-2: both `[step] started` → 300s+ silence → watchdog kill
+  - Provider error at iteration 8 attempt 1: `Function '<id>': Not found for account` (fixed by bounded auto-retry)
+  - These values ground Phase 1 defaults: stall ≥900s or model-tiered; first-output stays 120s.
 
 ## Phase 1 — Stall policy fix (shape depends on Phase 0)
 
 - [ ] **1a Patience path (if H1):** raise defaults sensibly (e.g. stall 300s→900s) *or* make stall timeout model-aware; document per-model recommendation in README Models section. Keep first-output timeout separate. UI: stalled badge already warns at 80% — consider showing idle age continuously in the status line (it does post-hoc in errors only).
 - [x] **1b Retry path (if H2, and as belt-and-braces regardless):** treat a stall kill on a **plan-linked** task (prompt with `plan_path`, not only kind=plan — note `autoResumeAfterTimeout` currently requires kind=plan, which excludes all composer-queued tasks) as a transient provider failure: bounded auto-retry (reuse the follow-up-5 policy/counters, separate stall counter), same dispatch, session preserved (never adopt from the stalled run). Terminal after budget, with the gap telemetry in the error text.
 - [ ] **1c Invocation path (only if Phase 0 indicts run-mode):** evaluate alternatives and pick by evidence — e.g. keep one-shot processes but reuse `-s` sessions more aggressively (fewer fresh switches), or investigate `opencode serve` + attach mode. This is the only potentially large change; do not do it on speculation.
-- [ ] **1d Watchdog fairness:** ensure *any* stdout/stderr byte resets the stall timer (true today via `touch()` on both streams — add a regression test so it stays true), and first-output timer measures to first *provider* byte, not just spawn.
+- [x] **1d Watchdog fairness:** ensure *any* stdout/stderr byte resets the stall timer (true today via `touch()` on both streams — added regression tests: `watchdog fairness: periodic stdout/stderr resets stall timer` in factory.test.ts), and first-output timer measures to first *provider* byte, not just spawn.
 
 ## Phase 2 — Provider/session resilience
 
