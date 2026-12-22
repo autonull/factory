@@ -1,0 +1,92 @@
+# TODO3.md — factory2 Remaining Work & Improvements
+
+**Status:** planned — not implemented
+**Predecessor:** `TODO2.md` (complete, incl. follow-ups 1–5: model cleanup, Add-task modal, unified composer, compact output, transient-provider retry + session guard). `TODO1.md` is the historical record.
+**Scope:** `factory2/packages/core/**`, `factory2/apps/backend/**`, `factory2/apps/dashboard/**`, plus docs. No schema changes expected except where noted; additive RPCs only.
+**Trigger:** the organ `TODO2.md` plan loop (2026-12-22) — iterations 1–7 succeeded in one session, then two distinct provider failures stranded it: a mid-run **stall** (silent provider stream) and NVIDIA's `Function '<id>': Not found for account`. The second is fixed (bounded auto-retry + session-adoption guard). The stall is **not yet explained to proof** — see Incident and Phase 0.
+
+## Incident evidence (organ, 2026-12-22, model `nvidia/nvidia/nemotron-3-ultra-550b-a55b`, sole queued model)
+
+- Iterations 1–7 (same session): progress 30→65%, ~10 min–40 min each, all `done`.
+- Iteration 6, attempt 1: `[edit] tests/unit/test_prove.py` succeeded → `[step] started` → **zero bytes for 300s** → factory stall-timeout kill. Manual retry succeeded.
+- Iteration 8 (fresh, after 311k tokens = 31.1% > 30% threshold): provider error `Function '8c5526a6-…': Not found for account 'FipA8j5…'`. Fixed by bounded auto-retry (follow-up 5).
+- Iteration 8 retry 1: `[edit] tests/fixtures/d2_manifest.json` succeeded → `[step] started` → **zero bytes** until the user cancelled at 433s (before the 300s timer would have fired; UI "stalled" badge appears at 80% of stall timeout). Retry 2 (same factory config) progressed normally.
+
+### Hypotheses (ranked, Phase 0 must discriminate)
+
+| # | Hypothesis | For | Against / test |
+|---|---|---|---|
+| H1 | Slow-but-alive generation: in `opencode run --format json` pipe mode, events arrive per completed part/step, so a long generation on a loaded 550B endpoint yields zero bytes for minutes; the 300s watchdog converts it into a failure the TUI (per-token deltas, no watchdog) would survive | Identical signature twice (tool completes → `[step] started` → silence); same setup often succeeds; TUI reportedly never stalls | Needs chunk-timing proof (Phase 0) |
+| H2 | Provider dropped/hung the stream (outage): request accepted, stream never resumes regardless of timeout length | Same provider produced the Function-not-found error hours earlier; free/shared endpoints drop streams | If H2, longer timeout only delays failure; needs auto-retry, not patience |
+| H3 | Per-process function/tool registration lifecycle in one-shot `run` mode (vs persistent TUI server) expires or races under load | Function-not-found error is registration-shaped and factory-only so far | Stalls show no error at all; registration worked for many steps before failure |
+| H4 | A local tool hung (e.g. long bash/test with no output) | Possible in general | Evidence against: preceding tool *completed*; no tool-invocation line after the last `[step] started` in either stall |
+| H5 | Factory event-loop/backpressure block (stdout not drained, synchronous work on chunk path) | Would be factory-only | Audit first: chunk path is split/parse/emit + throttled (200ms) render; `onContext` does an async API lookup per `step_finish` only. Cheap to rule out in code review + Phase 0 logs (process CPU/loop lag) |
+
+**Known factory-vs-CLI differences (facts, from `adapter.ts`):** one-shot `opencode run --format json` process per iteration, stdin ignored, prompt as argv, `-s` only for continue/fork, hard kills at `firstOutputTimeoutMs` (120s) / `stallTimeoutMs` (300s of zero bytes) / `timeoutMs` (1h). The TUI has none of these kills and streams per-token.
+
+## Phase 0 — Instrument before fixing (do this first)
+
+- [ ] **0.1 Chunk-gap telemetry:** adapter logs any inter-chunk gap >10s while a run is live (`gap=<s> since=<event-type> bytes=<n>`), plus existing stall/first-output firings with last event type. Logger only — no output-format change yet. Also record loop-lag/CPU spot checks if trivial (rules H5 in/out).
+- [ ] **0.2 Controlled comparison experiment** (scratch repo, after the live organ run finishes — never against a production lane): the same long-generation prompt (large file write / reasoning-heavy) via (a) factory, (b) direct `opencode run --format json` with timestamped chunk capture (`tee` + timestamps), (c) interactive CLI. Measure: inter-chunk gaps, event granularity during generation, total time. Decision criteria:
+  - Chunk gaps >300s with eventual completion in (b)/(c) → **H1**: fix is patience/policy (Phase 1a), not retry.
+  - (b) hangs forever but (c) completes, same model/prompt → **H3/H1-mode**: fix is invocation-mode (Phase 1c).
+  - All modes hang → **H2**: fix is bounded auto-retry (Phase 1b).
+  - Gaps track factory render/load → **H5**: fix chunk path (Phase 4).
+- [ ] **0.3 Config audit:** record effective `FACTORY_STALL_TIMEOUT_MS` / `FACTORY_FIRST_OUTPUT_TIMEOUT_MS` / threshold / window-source for the organ runs from `plan.continue` payloads (`windowTokens`, `contextWindowSource`) so Phase 1 defaults are grounded.
+
+## Phase 1 — Stall policy fix (shape depends on Phase 0)
+
+- [ ] **1a Patience path (if H1):** raise defaults sensibly (e.g. stall 300s→900s) *or* make stall timeout model-aware; document per-model recommendation in README Models section. Keep first-output timeout separate. UI: stalled badge already warns at 80% — consider showing idle age continuously in the status line (it does post-hoc in errors only).
+- [ ] **1b Retry path (if H2, and as belt-and-braces regardless):** treat a stall kill on a **plan-linked** task (prompt with `plan_path`, not only kind=plan — note `autoResumeAfterTimeout` currently requires kind=plan, which excludes all composer-queued tasks) as a transient provider failure: bounded auto-retry (reuse the follow-up-5 policy/counters, separate stall counter), same dispatch, session preserved (never adopt from the stalled run). Terminal after budget, with the gap telemetry in the error text.
+- [ ] **1c Invocation path (only if Phase 0 indicts run-mode):** evaluate alternatives and pick by evidence — e.g. keep one-shot processes but reuse `-s` sessions more aggressively (fewer fresh switches), or investigate `opencode serve` + attach mode. This is the only potentially large change; do not do it on speculation.
+- [ ] **1d Watchdog fairness:** ensure *any* stdout/stderr byte resets the stall timer (true today via `touch()` on both streams — add a regression test so it stays true), and first-output timer measures to first *provider* byte, not just spawn.
+
+## Phase 2 — Provider/session resilience
+
+- [ ] **2.1 Single-model warning:** Models page + lane header hint warn when the queue has <2 enabled models ("no fallback model — a provider failure will stall/retry on the same model"). The organ incident ran a 1-model queue.
+- [ ] **2.2 Add-model validation:** on `model.add`, optionally check the identifier against the opencode API list and toast a warning if absent (non-blocking; typos currently fail only at run time).
+- [ ] **2.3 Stopped-run session adoption review:** failed runs no longer adopt sessions (follow-up 5), but user-**stopped** and yielded runs still do. Decide + document intended semantics per dispatch (fresh-stop adopting a partial session is what made the organ retry start from `ses_d62…`); add a test pinning the choice.
+- [ ] **2.4 Fresh-switch accuracy:** audit context-window resolution end-to-end (API → cache → 1M fallback). The organ switch fired at 31.1% of an apparent 1M window; if that's the fallback while the real window is smaller, sessions switch late (or never). Surface window source in the meter tooltip (partially done) and in `plan.continue` (done) — verify with a cache-hit model in tests.
+- [ ] **2.5 Model health in Models rows:** per-model success/failure counts and last-error from existing run data (client-side aggregation over snapshot runs), so a flapping provider/model is visible before it strands a loop.
+
+## Phase 3 — Plan-loop robustness
+
+- [ ] **3.1 Progress without self-report:** loop continuation today depends on the model reporting `Plan progress: N%`, a `<!-- factory:progress: N% -->` marker, or checkbox derivation. Organ's plan uses numbered `(done)` items — none of the derivations match, so only self-report works. Options (pick by experiment): teach the canonical plan prompt to maintain the marker line in the plan file; and/or derive progress from `(done)`-style items. Keep `plan.progressMissing` observable either way.
+- [ ] **3.2 Revisit `progressMissing` semantics:** currently "no report ⇒ assume complete" (loop ends). Safer default when the file still derives remaining work: continue with a warning instead of ending, bounded by 3.3. Needs the derivation from 3.1 first; preserve current behavior for markerless free-form plans.
+- [ ] **3.3 Loop budgets:** `FACTORY_MAX_ITERATIONS=0` (unlimited) let organ run 8 sessions/~5h with no guardrail. Add UI visibility (iteration already shown on task rows) plus optional soft budget: warn in Tasks when iteration exceeds a threshold; consider defaulting docs to a non-zero cap. Show per-plan elapsed time / run count totals in the Tasks header.
+- [ ] **3.4 Retry counters in UI:** task rows show iteration; also show auto-retry attempts remaining for provider/stall retries (`providerAutoRetry` event payload exists) so a looping retry is legible in the lane, not just in Log.
+
+## Phase 4 — Output performance & readability (next level)
+
+- [ ] **4.1 Incremental parsing:** adapter output is re-parsed from scratch on every 200ms render. Parse append-only (cache by run + consumed length; only the new suffix, handling partial final lines) with an equivalence test vs full parse. Biggest remaining CPU cost on long runs.
+- [ ] **4.2 Append-only DOM rendering:** reuse entry nodes for unchanged prefix during streaming instead of `replaceChildren` rebuilds (preserve scroll/selection/expanded state by construction). Pairs with 4.1; do together or not at all.
+- [ ] **4.3 Gap markers:** render `[gap 42s]` divider lines in the output when inter-chunk gaps exceed a threshold (from 0.1 telemetry), toggleable with the filter. Turns the next stall into self-evident evidence in the transcript itself.
+- [ ] **4.4 Earlier-entries window:** visible DOM is capped to the newest 250 entries; add a "Show earlier entries" affordance (expands the window backwards) so nothing is reachable only via Copy/Download.
+- [ ] **4.5 Keyboard navigation:** ↑/↓ (or j/k) moves entry selection when the output pane is focused; Enter toggles expand. Mouse-only today.
+- [ ] **4.6 Long-line ergonomics:** tool/system lines truncate (title holds full text). Consider middle-truncation for paths (keep filename visible) if it proves annoying in practice.
+
+## Phase 5 — Verification for this plan
+
+- [ ] **5.1 Unit:** stall/transient policy table tests (error string × kind × dispatch × counters); incremental parser equivalence (random chunk splits); watchdog byte-reset regression (1d).
+- [ ] **5.2 Integration (fake opencode):** silent-then-resume generation (survives with new policy; fails today); forever-hang (bounded retries then terminal fail, session preserved); organ replay: fresh-switch at threshold + transient error + stall in one loop. Keep the existing 72-test suite green.
+- [ ] **5.3 Live-check protocol:** any provider-facing experiment runs in a scratch lane/repo, never against a live plan lane; backend changes wait until no run is active (watch-mode restarts kill in-flight runs).
+
+## Open questions (decide before Phase 1 defaults)
+
+1. Default stall timeout: 900s flat, or model-tiered? (Depends on 0.2 measurements.)
+2. Stall auto-retry: yes/no, and does it share the 2-retry budget with provider errors or its own?
+3. `progressMissing`: keep "assume complete", or continue-when-file-derives-remaining (3.2)?
+4. Loop budget: hard default cap, UI warning only, or status quo (unlimited)?
+
+## Explicitly out of scope / already done (do not redo)
+
+- TODO2 core + follow-ups 1–5 (shell, modal composer, compact output, model clear/preview, transient-provider retry, session guard) — see `TODO2.md`.
+- Backend schema changes; parallel multi-task execution (runner is intentionally serial, concurrency=1); changing the plan-loop prompt contract beyond 3.1's marker instruction.
+
+## Definition of done
+
+- Phase 0 evidence recorded (gap telemetry + comparison experiment) and the chosen Phase 1 path justified by it in this file.
+- A stall like organ's either (a) survives on patience, or (b) auto-retries bounded times and then fails with actionable telemetry — never silently strands a loop mid-plan.
+- Plan-loop progress no longer depends solely on the model remembering one line (3.1/3.2) or any loop is visibly budgeted (3.3).
+- Output stays smooth on multi-MB runs (4.1/4.2) with earlier entries reachable (4.4).
+- `npx tsc --noEmit` clean; `npx vitest run` green (72 baseline + new coverage); README runbook updated with the chosen stall/provider guidance.
