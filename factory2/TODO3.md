@@ -10,7 +10,8 @@
 - Iterations 1–7 (same session): progress 30→65%, ~10 min–40 min each, all `done`.
 - Iteration 6, attempt 1: `[edit] tests/unit/test_prove.py` succeeded → `[step] started` → **zero bytes for 300s** → factory stall-timeout kill. Manual retry succeeded.
 - Iteration 8 (fresh, after 311k tokens = 31.1% > 30% threshold): provider error `Function '8c5526a6-…': Not found for account 'FipA8j5…'`. Fixed by bounded auto-retry (follow-up 5).
-- Iteration 8 retry 1: `[edit] tests/fixtures/d2_manifest.json` succeeded → `[step] started` → **zero bytes** until the user cancelled at 433s (before the 300s timer would have fired; UI "stalled" badge appears at 80% of stall timeout). Retry 2 (same factory config) progressed normally.
+- Iteration 8 retry 1: `[edit] tests/fixtures/d2_manifest.json` succeeded → `[step] started` → **zero bytes** until the user cancelled at 433s (before the 300s timer would have fired; UI "stalled" badge appears at 80% of stall timeout).
+- Iteration 8 retry 2: **stalled again, same signature.** 65 steps / 90KB in the first ~133s (last activity start+133s: a read of the just-created `tools/run_d2_evidence.py`, 6.8KB+ tool output) → `[step] started` → **301s of zero bytes** → watchdog kill at 434s. The abrupt cliff from ~2s/step to silence weakens a pure "steady slow generation" story (H1) but not a single huge queued generation (e.g. writing that evidence module at a few tok/s); H1 vs H2 still needs Phase 0 chunk timing. Also confirmed in prod: the post-fix session gate held — project session stayed `ses_d62f…`, the failed run's `ses_d62ea…` was not adopted.
 
 ### Hypotheses (ranked, Phase 0 must discriminate)
 
