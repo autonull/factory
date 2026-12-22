@@ -18,6 +18,7 @@ export {
   dispatchLabel, taskLabel, shortText, lastLines, filterEvents,
 };
 export { STATUS_ICONS, DISPATCHES };
+export { GAP_MARKER_THRESHOLD_MS, OUTPUT_ENTRIES_MAX } from './constants.js';
 
 const app = document.getElementById('app');
 let shell = null;
@@ -45,6 +46,8 @@ export let state = {
   outputs: new Map(),
   outputLoading: new Set(),
   outputEntries: [],
+  outputParseCache: new Map(), // runId -> { entries, consumedLength, lastGapMs }
+  showEarlierCount: 0, // how many extra entries to show beyond OUTPUT_ENTRIES_MAX
   expandedTools: new Set(),
   selectedEntryIndex: -1,
   outputFilter: '',

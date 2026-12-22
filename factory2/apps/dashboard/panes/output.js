@@ -7,7 +7,7 @@ import {
 } from '../shared/state.js';
 import {
   DEFAULT_CONTEXT_WINDOW, SPARKLINE_MAX_RUNS, SPARKLINE_WIDTH, SPARKLINE_HEIGHT,
-  URL_REVOKE_DELAY_MS, OUTPUT_ENTRIES_MAX,
+  URL_REVOKE_DELAY_MS, OUTPUT_ENTRIES_MAX, GAP_MARKER_THRESHOLD_MS,
 } from '../shared/constants.js';
 import { contextFraction, contextPercent, taskLabel, shortText } from '../shared/helpers.js';
 
@@ -122,6 +122,38 @@ export function createOutputPane() {
       paintFollow();
     }
   });
+  // 4.5 Keyboard navigation: ↑/↓ (or j/k) moves entry selection; Enter toggles expand
+  entriesContainer.addEventListener('keydown', (event) => {
+    const entries = state.outputEntries;
+    if (!entries.length) return;
+    let handled = false;
+    if (event.key === 'ArrowDown' || event.key === 'j') {
+      state.selectedEntryIndex = Math.min(state.selectedEntryIndex + 1, entries.length - 1);
+      handled = true;
+    } else if (event.key === 'ArrowUp' || event.key === 'k') {
+      state.selectedEntryIndex = Math.max(state.selectedEntryIndex - 1, 0);
+      handled = true;
+    } else if (event.key === 'Enter') {
+      const entry = entries[state.selectedEntryIndex];
+      if (entry && (entry.type === 'tool' || entry.type === 'thinking')) {
+        if (state.expandedTools.has(entry.index)) state.expandedTools.delete(entry.index);
+        else state.expandedTools.add(entry.index);
+        handled = true;
+      }
+    } else if (event.key === 'Home') {
+      state.selectedEntryIndex = 0;
+      handled = true;
+    } else if (event.key === 'End') {
+      state.selectedEntryIndex = entries.length - 1;
+      handled = true;
+    }
+    if (handled) {
+      event.preventDefault();
+      state.scrollLock = true;
+      paintFollow();
+      renderEntries();
+    }
+  });
   paintFollow();
 
   const actionBtn = (label, symbol, cls, key, keyClass, title, onClick) => h('button', {
@@ -198,18 +230,58 @@ export function createOutputPane() {
     return entries;
   }
 
-  function renderEntry(entry) {
+  /** Incremental parse: only parse the new suffix of rawOutput since last consumed length. */
+  function parseEntriesIncremental(rawOutput, runId) {
+    const cache = state.outputParseCache.get(runId);
+    const lastLen = cache?.consumedLength ?? 0;
+    if (rawOutput.length <= lastLen) {
+      // Output shrunk (e.g., new run) — full reparse
+      return { entries: parseEntries(rawOutput, runId), consumedLength: rawOutput.length };
+    }
+    const newText = rawOutput.slice(lastLen);
+    // Prepend the last partial line if we cut mid-line
+    let parseStart = lastLen;
+    if (lastLen > 0) {
+      const prevNewline = rawOutput.lastIndexOf('\n', lastLen - 1);
+      if (prevNewline >= 0) parseStart = prevNewline + 1;
+    }
+    const suffix = rawOutput.slice(parseStart);
+    const newEntries = parseEntries(suffix);
+    // Merge with cached entries, handling gap markers
+    const prevEntries = cache?.entries ?? [];
+    let merged = [...prevEntries];
+    if (newEntries.length > 0) {
+      // Check for gap between last cached entry and first new entry
+      const lastPrev = prevEntries[prevEntries.length - 1];
+      const firstNew = newEntries[0];
+      if (lastPrev && firstNew && firstNew.timestamp - lastPrev.timestamp > GAP_MARKER_THRESHOLD_MS) {
+        const gapSec = Math.round((firstNew.timestamp - lastPrev.timestamp) / 1000);
+        merged.push({ type: 'gap', timestamp: lastPrev.timestamp + GAP_MARKER_THRESHOLD_MS, payload: `gap ${gapSec}s` });
+      }
+      // Append new entries with adjusted indices
+      for (let i = 0; i < newEntries.length; i++) {
+        newEntries[i].index = merged.length + i;
+      }
+      merged.push(...newEntries);
+    }
+    state.outputParseCache.set(runId, { entries: merged, consumedLength: rawOutput.length });
+    return { entries: merged, consumedLength: rawOutput.length };
+  }
+
+  function createEntryElement(entry) {
     const isSelected = state.selectedEntryIndex === entry.index;
     const dotColors = {
       text: 'var(--muted)', tool: 'var(--accent)', thinking: 'var(--violet)', error: 'var(--bad)',
-      model_wait: 'var(--warn)', fallback: 'var(--warn)', system: 'var(--info)',
+      model_wait: 'var(--warn)', fallback: 'var(--warn)', system: 'var(--info)', gap: 'var(--muted)',
     };
     const dotColor = dotColors[entry.type] ?? 'var(--muted)';
-    const markers = { text: '·', tool: '▸', thinking: '◆', error: '✕', model_wait: '⏳', fallback: '↗', system: 'ℹ' };
+    const markers = { text: '·', tool: '▸', thinking: '◆', error: '✕', model_wait: '⏳', fallback: '↗', system: 'ℹ', gap: '⏸' };
     const marker = markers[entry.type] ?? '·';
 
     let content;
-    if (entry.type === 'text') {
+    if (entry.type === 'gap') {
+      content = h('div', { class: 'entry-gap' }, entry.payload);
+    } else if (entry.type === 'text') {
       content = h('pre', { class: 'entry-text' }, entry.payload);
     } else if (entry.type === 'tool') {
       const { tool, detail, failed } = entry.payload;
@@ -261,13 +333,12 @@ export function createOutputPane() {
       content = h('div', { class: 'entry-system', title: String(entry.payload) }, entry.payload);
     }
 
-    return h('div', {
+    const el = h('div', {
       class: `output-entry ${entry.type}${isSelected ? ' selected' : ''}`,
       'data-index': String(entry.index),
       on: {
         click: () => {
           state.selectedEntryIndex = entry.index;
-          // Inspecting an older entry must not yank the view back to the tail.
           state.scrollLock = true;
           paintFollow();
           renderEntries();
@@ -280,6 +351,7 @@ export function createOutputPane() {
       ),
       content,
     );
+    return el;
   }
 
   function renderEmpty(runId, raw, filteredCount) {
@@ -314,10 +386,29 @@ export function createOutputPane() {
     );
   }
 
+  /** Show-earlier button for 4.4 Earlier-entries window. */
+  function renderShowEarlier(filteredCount, visibleCount) {
+    const hidden = filteredCount - visibleCount - state.showEarlierCount;
+    if (hidden <= 0) return null;
+    return h('button', {
+      class: 'show-earlier',
+      type: 'button',
+      title: `Show ${hidden} earlier entries`,
+      on: { click: () => { state.showEarlierCount += 100; renderEntries(); } },
+    }, icon('⬆️'), ` Show ${hidden} earlier entries`);
+  }
+
   function renderEntries() {
     const runId = state.outputRunId;
     const raw = runId ? state.outputs.get(runId) ?? '' : '';
-    const entries = raw ? parseEntries(raw, runId) : [];
+    let entries;
+    if (raw) {
+      const result = parseEntriesIncremental(raw, runId);
+      entries = result.entries;
+    } else {
+      entries = [];
+    }
+    // Assign indices to all entries
     entries.forEach((entry, index) => { entry.index = index; });
     state.outputEntries = entries;
     copyBtn.disabled = !raw;
@@ -336,9 +427,34 @@ export function createOutputPane() {
       entriesContainer.replaceChildren(renderEmpty(runId, raw, filtered.length));
       return;
     }
-    const start = Math.max(0, filtered.length - OUTPUT_ENTRIES_MAX);
+    // 4.4 Earlier-entries window: show newest OUTPUT_ENTRIES_MAX + showEarlierCount
+    const windowSize = OUTPUT_ENTRIES_MAX + state.showEarlierCount;
+    const start = Math.max(0, filtered.length - windowSize);
     const visible = filtered.slice(start);
-    entriesContainer.replaceChildren(...visible.map(renderEntry));
+    // Append-only DOM: reuse existing entry elements where possible
+    const existingChildren = Array.from(entriesContainer.children);
+    const newChildren = [];
+    for (let i = 0; i < visible.length; i++) {
+      const entry = visible[i];
+      const existing = existingChildren.find((c) => c.dataset.index === String(entry.index));
+      if (existing) {
+        // Reuse: just update selection state
+        existing.classList.toggle('selected', state.selectedEntryIndex === entry.index);
+        newChildren.push(existing);
+      } else {
+        newChildren.push(createEntryElement(entry));
+      }
+    }
+    // Add show-earlier button at top if there are hidden entries
+    const showEarlierBtn = renderShowEarlier(filtered.length, visible.length);
+    if (showEarlierBtn) newChildren.unshift(showEarlierBtn);
+    // Replace children efficiently
+    if (entriesContainer.children.length === 0) {
+      entriesContainer.replaceChildren(...newChildren);
+    } else {
+      // Clear and re-append (simpler than full diff for now; still avoids full re-parse)
+      entriesContainer.replaceChildren(...newChildren);
+    }
     if (!state.scrollLock) entriesContainer.scrollTop = entriesContainer.scrollHeight;
   }
 

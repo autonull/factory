@@ -1213,3 +1213,332 @@ ul.tasks { list-style: none; margin: 0; padding: 0; display: flex; flex-directio
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ===================================================================== */
+/* Phase 6 — Visual noise reduction (CSS-only override section)          */
+/* One-line design rule: only form inputs are boxed; buttons are ghost;  */
+/* primary actions are solid; badges/chips are borderless pills          */
+/* distinguished by shape and color, not by competing borders.           */
+/* ===================================================================== */
+
+/* --- 6.1 Flatten tokens (all three theme blocks) --- */
+:root {
+  /* Dark theme solids (replace gradient vars) */
+  --panel-grad: #10151b;
+  --card-grad: #151c24;
+  --bar-grad: #10151b;
+  --sidebar-grad: #0b0f14;
+  --field-grad: #18202a;
+  --on-accent: #05202b;
+  /* Halve radial alphas */
+  --bg-grad:
+    radial-gradient(1100px 600px at 8% -10%, rgba(110, 231, 255, 0.04), transparent 60%),
+    radial-gradient(900px 500px at 105% 0%, rgba(196, 181, 253, 0.035), transparent 55%),
+    linear-gradient(180deg, #0c1015, #07090c);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --panel-grad: #ffffff;
+    --card-grad: #f2f6fa;
+    --bar-grad: #ffffff;
+    --sidebar-grad: #f7fafc;
+    --field-grad: #ffffff;
+    --on-accent: #ffffff;
+    --bg-grad:
+      radial-gradient(1100px 600px at 8% -10%, rgba(3, 105, 161, 0.05), transparent 60%),
+      radial-gradient(900px 500px at 105% 0%, rgba(109, 40, 217, 0.04), transparent 55%),
+      linear-gradient(180deg, #f9fbfd, #eaf0f6);
+  }
+}
+
+:root[data-theme="light"] {
+  --panel-grad: #ffffff;
+  --card-grad: #f2f6fa;
+  --bar-grad: #ffffff;
+  --sidebar-grad: #f7fafc;
+  --field-grad: #ffffff;
+  --on-accent: #ffffff;
+  --bg-grad:
+    radial-gradient(1100px 600px at 8% -10%, rgba(3, 105, 161, 0.05), transparent 60%),
+    radial-gradient(900px 500px at 105% 0%, rgba(109, 40, 217, 0.04), transparent 55%),
+    linear-gradient(180deg, #f9fbfd, #eaf0f6);
+}
+
+/* --- 6.2 Split the base rule: inputs keep boxed; buttons become ghost --- */
+button, input, select, textarea {
+  font: inherit;
+  font-size: 0.82rem;
+  color: var(--text);
+  /* Inputs/selects/textarea keep boxed style */
+  background: var(--field-grad);
+  border: 1px solid var(--border);
+  border-radius: 0.45rem;
+  padding: 0.42rem 0.65rem;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+/* Buttons: ghost by default */
+button {
+  cursor: pointer;
+  font-weight: 500;
+  background: transparent;
+  border: 1px solid transparent;
+  padding: 0.38rem 0.6rem;
+  border-radius: 0.45rem;
+}
+button:hover:not(:disabled) {
+  background: var(--tint-muted);
+  border-color: transparent;
+  box-shadow: none;
+}
+button:disabled {
+  opacity: 0.38;
+  cursor: default;
+  background: transparent;
+  box-shadow: none;
+}
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* --- 6.3 Primary vs secondary actions --- */
+/* .primary = solid accent background, on-accent text, transparent border */
+.primary {
+  background: var(--accent) !important;
+  color: var(--on-accent) !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+.primary:hover:not(:disabled) {
+  filter: brightness(1.12);
+  background: var(--accent) !important;
+  box-shadow: none !important;
+}
+
+/* Semantic action-bar buttons (Stop/Continue/Retry/Wrap-up): borderless solid tints */
+.actions .action-btn {
+  border: none !important;
+  background: var(--tint-muted) !important;
+  color: var(--text) !important;
+}
+.actions .action-btn.stop {
+  background: var(--tint-bad) !important;
+  color: var(--bad) !important;
+}
+.actions .action-btn.continue {
+  background: var(--tint-ok) !important;
+  color: var(--ok) !important;
+}
+.actions .action-btn.retry {
+  background: var(--tint-warn) !important;
+  color: var(--warn) !important;
+}
+.actions .action-btn.wrapup {
+  background: var(--tint-violet) !important;
+  color: var(--violet) !important;
+}
+.actions .action-btn:hover:not(:disabled) {
+  filter: brightness(1.1);
+  box-shadow: none !important;
+}
+
+/* Danger buttons: colored text, transparent bg, hover tint-bad */
+button.danger, .danger {
+  background: transparent !important;
+  border: none !important;
+  color: var(--bad) !important;
+}
+button.danger:hover:not(:disabled), .danger:hover {
+  background: var(--tint-bad) !important;
+  box-shadow: none !important;
+}
+
+/* Icon-only buttons: ghost, no border ever */
+button[aria-label^="Copy"], button[aria-label^="Run ID"], button[aria-label^="Download"],
+button[aria-label^="Expand"], button[aria-label^="Collapse"],
+.expandAllBtn, .tool-expand, .chip-reset,
+button[aria-label^="Close"], button[aria-label^="Add task"],
+button[aria-label^="Add to queue"], .add-lane-btn,
+.lane-back, .help-btn, .theme-btn,
+button[aria-label^="Move"], button[aria-label^="Remove"],
+button[aria-label^="Retry now"], button[aria-label^="Clear"],
+button[aria-label^="Select"], button[aria-label^="Discard"],
+.add-task-close, .toast-close {
+  background: transparent !important;
+  border: none !important;
+  color: var(--muted) !important;
+  padding: 0.3rem 0.5rem !important;
+}
+button[aria-label^="Copy"]:hover:not(:disabled),
+button[aria-label^="Run ID"]:hover:not(:disabled),
+button[aria-label^="Download"]:hover:not(:disabled),
+.expandAllBtn:hover:not(:disabled),
+.tool-expand:hover:not(:disabled),
+.chip-reset:hover,
+button[aria-label^="Close"]:hover:not(:disabled),
+button[aria-label^="Add task"]:hover:not(:disabled),
+button[aria-label^="Add to queue"]:hover:not(:disabled),
+.add-lane-btn:hover:not(:disabled),
+.lane-back:hover,
+.help-btn:hover, .theme-btn:hover,
+button[aria-label^="Move"]:hover:not(:disabled),
+button[aria-label^="Remove"]:hover:not(:disabled),
+button[aria-label^="Retry now"]:hover:not(:disabled),
+button[aria-label^="Clear"]:hover:not(:disabled),
+button[aria-label^="Select"]:hover:not(:disabled),
+button[aria-label^="Discard"]:hover:not(:disabled),
+.add-task-close:hover,
+.toast-close:hover {
+  background: var(--tint-muted) !important;
+  color: var(--text) !important;
+  box-shadow: none !important;
+}
+
+/* --- 6.4 Badges vs chips --- */
+/* Badges (status) = border-radius:999px, no border, solid tint backgrounds */
+.badge, .status-pill, .kind, .model-badge, .session-badge,
+.timeout-countdown, .model-row .badge, .task .badge {
+  border-radius: 999px !important;
+  border: none !important;
+  padding: 0.18rem 0.55rem !important;
+  font-size: 0.68rem !important;
+  font-weight: 600 !important;
+}
+.badge.running, .status-pill.running, .kind.plan { background: var(--tint-accent) !important; color: var(--accent) !important; }
+.badge.done, .badge.ready, .status-pill.done, .status-pill.ready, .kind.prompt { background: var(--tint-ok) !important; color: var(--ok) !important; }
+.badge.failed, .badge.error, .badge.blocked, .status-pill.failed, .status-pill.error, .status-pill.blocked { background: var(--tint-bad) !important; color: var(--bad) !important; }
+.badge.stopped, .badge.warn, .badge.pending, .badge.queued, .badge.waiting, .badge.cooling, .status-pill.stopped, .status-pill.warn, .status-pill.pending, .status-pill.queued, .status-pill.waiting, .status-pill.cooling { background: var(--tint-warn) !important; color: var(--warn) !important; }
+.badge.next { background: var(--ok) !important; color: var(--on-accent) !important; }
+
+/* Chips (plan chips, viewed-task) = 999px but transparent bg + muted mono text */
+.chip, .plan-chip, .viewed-task {
+  border-radius: 999px !important;
+  border: none !important;
+  background: transparent !important;
+  color: var(--muted) !important;
+  font-family: var(--font-mono) !important;
+  font-size: 0.72rem !important;
+  padding: 0.15rem 0.5rem !important;
+}
+.chip:hover, .plan-chip:hover, .viewed-task:hover {
+  background: var(--tint-muted) !important;
+  color: var(--text) !important;
+}
+.chip.active, .plan-chip.active {
+  background: var(--tint-accent) !important;
+  color: var(--accent) !important;
+}
+
+/* .key kbd: tint-muted bg, no border */
+.key {
+  background: var(--tint-muted) !important;
+  border: none !important;
+  border-radius: 0.25rem !important;
+  padding: 0.08rem 0.35rem !important;
+  font-size: 0.65rem !important;
+  color: var(--muted) !important;
+}
+
+/* Inline output badges: borderless tint pills */
+.model-badge, .session-badge, .timeout-countdown {
+  background: var(--tint-muted) !important;
+  color: var(--muted) !important;
+  border: none !important;
+  border-radius: 999px !important;
+}
+
+/* code / .model-id: transparent bg, no padding/tint */
+code, .model-id {
+  background: transparent !important;
+  color: var(--text-strong) !important;
+  padding: 0 !important;
+  font-weight: 650 !important;
+}
+
+/* --- 6.5 Border removal (keep hairlines only where structural) --- */
+.panel, .lane-card, .status-pill, .notice, .filter-bar,
+.run-table-wrap, .lane-side, .pane-output, .output-head,
+.output-actions, .lane-header, .sidebar,
+.toast, .fetched-models, .danger-zone, .run-preview-text,
+.tool-output, .context-meter, .add-lane-btn, .lane-back,
+.help-btn, .theme-btn, .tab-panel, .settings-section,
+.sidebar a, .sidebar .side-group, .sidebar .side-actions {
+  border: none !important;
+  box-shadow: none !important;
+  background: var(--card-grad) !important;
+}
+
+/* Keep: input borders, settings-section bottom hairlines, table row hairlines,
+   modal-content 1px border, sidebar active-link left bar, :focus-visible outlines */
+input, select, textarea { border: 1px solid var(--border) !important; }
+.settings-section { border-bottom: 1px solid var(--border) !important; }
+.settings-section:last-child { border-bottom: none !important; }
+table tr { border-bottom: 1px solid var(--border) !important; }
+table tr:last-child { border-bottom: none !important; }
+.modal-content { border: 1px solid var(--border) !important; }
+.sidebar nav a.active { border-left: 2px solid var(--accent) !important; }
+.sidebar nav a.nav-models.active { border-left-color: var(--violet) !important; }
+.sidebar nav a.nav-activity.active { border-left-color: var(--warn) !important; }
+.sidebar nav a.nav-lane.active { border-left-color: var(--ok) !important; }
+
+/* Convert left status accents on .task/.model-row/.event from border-left to box-shadow */
+.task, .model-row, .event {
+  border-left: none !important;
+}
+.task.is-next, .model-row.is-next, .event.is-next {
+  box-shadow: inset 2px 0 0 var(--accent) !important;
+}
+
+/* Separate sidebar by solid bg contrast instead of border-right */
+.sidebar {
+  border-right: none !important;
+}
+
+/* --- 6.6 Spacing tightening --- */
+.task { padding: 0.45rem 0.6rem !important; }
+.model-row { padding: 0.5rem 0.65rem !important; }
+.lane-card { padding: 0.75rem 0.8rem !important; }
+.panel { padding: 0.75rem !important; }
+.lane-header { padding: 0.5rem 0.8rem !important; }
+.output-head { padding: 0.4rem 0.6rem !important; }
+.tab-panel { padding: 0.55rem 0.7rem !important; }
+main { padding: 1.1rem 1.25rem !important; }
+
+/* --- Output pane gap markers (4.3) --- */
+.entry-gap {
+  padding: 0.25rem 0.5rem;
+  color: var(--faint);
+  font-size: 0.7rem;
+  text-align: center;
+  border-top: 1px dashed var(--border);
+  border-bottom: 1px dashed var(--border);
+  margin: 0.25rem 0;
+}
+
+/* --- Show-earlier button (4.4) --- */
+.show-earlier {
+  width: 100%;
+  padding: 0.35rem;
+  background: var(--tint-muted) !important;
+  color: var(--muted) !important;
+  border: none !important;
+  border-radius: 0.35rem !important;
+  font-size: 0.7rem;
+  text-align: center;
+}
+.show-earlier:hover {
+  background: var(--tint-accent) !important;
+  color: var(--accent) !important;
+}
+
+/* --- Entry selection highlight (4.5) --- */
+.output-entry.selected {
+  background: var(--tint-accent) !important;
+}
+
+/* --- Ensure focus rings remain (accessibility) --- */
+*:focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px !important;
+}
