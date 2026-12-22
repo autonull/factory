@@ -160,3 +160,11 @@ Do this first; later work builds directly on it.
 - [x] **F20 Settings de-duplicated:** removed the second model-preference selector from Settings (the lane-header selector is canonical for mid-run switching); Settings now shows a read-only preference summary + hint.
 - [x] **F21 Canonical-path audit:** critical path is register → open lane → compose (one text) → Queue → watch/intervene. Everything else sits off-path: Plan editing and Settings/Log are tabs, model fetch behind `<details>`, lane removal in a danger zone, shortcuts in `?`/palette. No other dual-submit or duplicate-control pairs found (output Continue/Retry/Wrap-up are run interventions, not composers).
 - [x] **F22 Docs/tests/screenshots:** README composer/plan/settings sections updated; headless verification of chip-load → edit → queue (linked plan), preset unlinking, free-form queue, empty-text guard, and Plan-tab open-in-composer.
+
+## Follow-up 4 (2026-12-21): output readability/performance/space
+
+- [x] **F23 Compact log rendering:** entries are now borderless lines (gutter marker/dot only; selection = tint + accent bar) instead of per-entry cards. Tool/thinking rows are single-line inline (summary truncates with full text in `title`, expand button at right, expanded body full-width below).
+- [x] **F24 Collapsible thinking:** thinking blocks default collapsed to a one-line preview (`▶` expands, full text in `title`); Expand-all now covers tools + thinking.
+- [x] **F25 Space savings:** badge/meter row and filter/action row merged into one toolbar row; context meter and sparkline hide entirely until they have data (no placeholder boxes); meter track narrowed; tighter entry padding/gaps; text line-height raised for readability.
+- [x] **F26 Streaming performance:** live output renders are throttled to 200ms (trailing edge) instead of every animation frame — full re-parse + DOM rebuild at 60fps was the jank source. Snapshot updates still render immediately, so run completion is never delayed. Visible entry DOM capped at the newest 250 (was 500).
+- [x] **F27 Click-to-inspect stability:** clicking an older entry now pauses Follow instead of snapping back to the tail on re-render.

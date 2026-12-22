@@ -5,7 +5,7 @@ export const SPARKLINE_WIDTH = 120;
 export const SPARKLINE_HEIGHT = 24;
 export const PREVIEW_LINES = 10;
 export const EVENTS_DISPLAY_LIMIT = 300;
-export const OUTPUT_ENTRIES_MAX = 500;
+export const OUTPUT_ENTRIES_MAX = 250;
 export const TOAST_DEFAULT_DURATION = 3_000;
 
 export const STATUS_ICONS = {

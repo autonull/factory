@@ -384,12 +384,17 @@ Single page with hash routes, served by the Fastify backend (no schema changes; 
     file, and stalled badge. Action controls live in the output action bar
     instead of being duplicated in the header.
   - Left: Output pane, the primary focus. Row 1: status line + `● live` +
-    selected-task chip with `View latest`. Row 2: model/session badges,
-    context meter (with fallback-source handling), timeout countdown,
-    sparkline. Row 3: output filter, expand-all, Following/Paused auto-scroll
-    toggle, font-size, copy, copy run ID, download. Sticky action bar: Stop, Continue, Retry, Wrap-up with key
-    hints. Empty states link directly to Add task. Output entries stay compact
-    and color-coded (text, tool, thinking, error, wait/fallback, system).
+    selected-task chip with `View latest`. One combined toolbar row: model/
+    session badges, context meter (with fallback-source handling; meter and
+    sparkline hide until they have data), timeout countdown, sparkline,
+    output filter, expand-all (tools + thinking), Following/Paused auto-scroll
+    toggle, font-size, copy, copy run ID, download. Sticky action bar: Stop,
+    Continue, Retry, Wrap-up with key hints. Empty states link directly to Add
+    task. Entries render as a compact borderless log (text, tool, thinking —
+    collapsed to a preview until expanded — error, wait/fallback, system),
+    with tool/system lines single-line truncated. Live streaming renders are
+    throttled (200ms) and the visible DOM is capped to the newest 250 entries
+    to keep long runs smooth; clicking an older entry pauses Follow.
   - Right tabbed panel: `📋 Tasks`, `📄 Plan`, `⚙️ Settings`, `📜 Log`. Tabs
     expose counts, use `role=tablist`/`tab`/`tabpanel` with arrow-key
     navigation, and persist the active tab in `factory2.laneTab`.

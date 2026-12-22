@@ -111,7 +111,8 @@ export function toggleTheme() {
 
 let ws;
 let nextId = 1;
-let outputFrame = 0;
+let outputTimer = 0;
+let lastOutputRenderAt = 0;
 const pending = new Map();
 
 export function call(method, params = {}) {
@@ -377,12 +378,20 @@ export function appendOutput(runId, text) {
   state.lane?.notifyOutput(runId);
 }
 
+const OUTPUT_RENDER_MIN_MS = 200;
+
 export function scheduleOutputRender() {
-  if (outputFrame) return;
-  outputFrame = requestAnimationFrame(() => {
-    outputFrame = 0;
+  // Streaming chunks can arrive many times per second; re-parsing/rebuilding
+  // the whole entry DOM every frame wastes CPU and janks scrolling. Render
+  // at most every 200ms (trailing edge included); snapshot-driven lane
+  // updates still render immediately on run completion.
+  if (outputTimer) return;
+  const waitMs = Math.max(0, OUTPUT_RENDER_MIN_MS - (Date.now() - lastOutputRenderAt));
+  outputTimer = setTimeout(() => {
+    outputTimer = 0;
+    lastOutputRenderAt = Date.now();
     state.lane?.renderOutput?.();
-  });
+  }, waitMs);
 }
 
 export function ensureRunOutput(runId) {

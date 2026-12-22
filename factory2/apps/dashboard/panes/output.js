@@ -21,13 +21,12 @@ export function createOutputPane() {
 
   const modelEl = h('span', { id: 'output-model', class: 'model-badge' });
   const sessionEl = h('span', { id: 'output-session', class: 'session-badge' });
-  const meterEl = h('span', { id: 'context-meter', class: 'context-meter', 'aria-label': 'Context usage' });
+  const meterEl = h('span', { id: 'context-meter', class: 'context-meter', 'aria-label': 'Context usage', hidden: true });
   const timeoutEl = h('span', { id: 'output-timeout', class: 'timeout-countdown', 'aria-live': 'polite' });
   const sparklineEl = h('canvas', {
     id: 'output-sparkline', class: 'context-sparkline', width: SPARKLINE_WIDTH, height: SPARKLINE_HEIGHT,
-    'aria-label': 'Context usage trend',
+    'aria-label': 'Context usage trend', hidden: true,
   });
-  const row2 = h('div', { class: 'output-row output-row-2' }, modelEl, sessionEl, meterEl, timeoutEl, sparklineEl);
 
   const filterInput = h('input', {
     type: 'search', placeholder: 'Filter output…', class: 'output-filter', 'aria-label': 'Filter output entries',
@@ -69,12 +68,12 @@ export function createOutputPane() {
   });
   const expandAllGlyph = h('span', { class: 'emoji', 'aria-hidden': 'true' }, '⊞');
   const expandAllBtn = makeButton({
-    label: '', title: 'Expand or collapse all tool output', class: 'output-action',
+    label: '', title: 'Expand or collapse all tool and thinking output', class: 'output-action',
     onClick: () => {
-      const tools = state.outputEntries.filter((entry) => entry.type === 'tool');
-      const allOpen = tools.length > 0 && tools.every((entry) => state.expandedTools.has(entry.index));
+      const collapsibles = state.outputEntries.filter((entry) => entry.type === 'tool' || entry.type === 'thinking');
+      const allOpen = collapsibles.length > 0 && collapsibles.every((entry) => state.expandedTools.has(entry.index));
       if (allOpen) state.expandedTools.clear();
-      else for (const entry of tools) state.expandedTools.add(entry.index);
+      else for (const entry of collapsibles) state.expandedTools.add(entry.index);
       expandAllGlyph.textContent = allOpen ? '⊞' : '⊟';
       renderEntries();
     },
@@ -105,7 +104,10 @@ export function createOutputPane() {
       : 'Auto-scroll paused — click to resume following live output';
   }
 
-  const row3 = h('div', { class: 'output-row output-row-3 output-toolbar' },
+  // One combined toolbar row (badges/meter + filter/actions) saves a full
+  // header row of vertical space versus separate badge and toolbar rows.
+  const row23 = h('div', { class: 'output-row output-row-23 output-toolbar' },
+    modelEl, sessionEl, meterEl, timeoutEl, sparklineEl,
     filterInput, expandAllBtn, followBtn, fontSizeEl, copyBtn, copyRunIdBtn, downloadBtn,
   );
 
@@ -136,7 +138,7 @@ export function createOutputPane() {
   const actions = h('div', { class: 'actions output-actions' }, stopBtn, continueBtn, retryBtn, wrapupBtn);
 
   const el = h('div', { class: 'pane pane-output' },
-    h('div', { class: 'output-head' }, row1, row2, row3),
+    h('div', { class: 'output-head' }, row1, row23),
     entriesContainer,
     actions,
   );
@@ -213,7 +215,7 @@ export function createOutputPane() {
       const { tool, detail, failed } = entry.payload;
       const expanded = state.expandedTools.has(entry.index);
       content = h('div', { class: `entry-tool${failed ? ' failed' : ''}` },
-        h('span', { class: 'tool-summary' }, `[${tool}] ${detail}`),
+        h('span', { class: 'tool-summary', title: `[${tool}] ${detail}` }, `[${tool}] ${detail}`),
         h('button', {
           class: 'tool-expand small',
           type: 'button',
@@ -230,16 +232,33 @@ export function createOutputPane() {
         expanded ? h('pre', { class: 'tool-output' }, detail) : null,
       );
     } else if (entry.type === 'thinking') {
+      const expanded = state.expandedTools.has(entry.index);
+      const preview = String(entry.payload).split('\n').find((line) => line.trim()) ?? '';
       content = h('div', { class: 'entry-thinking' },
+        h('button', {
+          class: 'tool-expand small',
+          type: 'button',
+          'aria-label': expanded ? 'Collapse thinking' : 'Expand thinking',
+          on: {
+            click: (event) => {
+              event.stopPropagation();
+              if (expanded) state.expandedTools.delete(entry.index);
+              else state.expandedTools.add(entry.index);
+              renderEntries();
+            },
+          },
+        }, expanded ? '▼' : '▶'),
         h('span', { class: 'thinking-label' }, 'Thinking…'),
-        h('pre', { class: 'thinking-content' }, entry.payload),
+        expanded
+          ? h('pre', { class: 'thinking-content' }, entry.payload)
+          : h('span', { class: 'thinking-preview', title: String(entry.payload) }, preview),
       );
     } else if (entry.type === 'error') {
       content = h('div', { class: 'entry-error' }, entry.payload);
     } else if (entry.type === 'model_wait' || entry.type === 'fallback') {
       content = h('div', { class: `entry-model-wait ${entry.type}` }, entry.payload);
     } else {
-      content = h('div', { class: 'entry-system' }, entry.payload);
+      content = h('div', { class: 'entry-system', title: String(entry.payload) }, entry.payload);
     }
 
     return h('div', {
@@ -248,6 +267,9 @@ export function createOutputPane() {
       on: {
         click: () => {
           state.selectedEntryIndex = entry.index;
+          // Inspecting an older entry must not yank the view back to the tail.
+          state.scrollLock = true;
+          paintFollow();
           renderEntries();
         },
       },
@@ -302,11 +324,11 @@ export function createOutputPane() {
     downloadBtn.disabled = !raw;
     copyRunIdBtn.disabled = !runId;
     if (state.selectedEntryIndex >= entries.length) state.selectedEntryIndex = entries.length - 1;
-    const tools = entries.filter((entry) => entry.type === 'tool');
-    const allOpen = tools.length > 0 && tools.every((entry) => state.expandedTools.has(entry.index));
-    expandAllBtn.disabled = tools.length === 0;
-    expandAllBtn.title = allOpen ? 'Collapse all tool output' : 'Expand all tool output';
-    expandAllBtn.setAttribute('aria-label', allOpen ? 'Collapse all tool output' : 'Expand all tool output');
+    const collapsibles = entries.filter((entry) => entry.type === 'tool' || entry.type === 'thinking');
+    const allOpen = collapsibles.length > 0 && collapsibles.every((entry) => state.expandedTools.has(entry.index));
+    expandAllBtn.disabled = collapsibles.length === 0;
+    expandAllBtn.title = allOpen ? 'Collapse all tool and thinking output' : 'Expand all tool and thinking output';
+    expandAllBtn.setAttribute('aria-label', allOpen ? 'Collapse all tool and thinking output' : 'Expand all tool and thinking output');
     expandAllGlyph.textContent = allOpen ? '⊟' : '⊞';
     const filter = state.outputFilter?.toLowerCase() ?? '';
     const filtered = entries.filter((entry) => !filter || JSON.stringify(entry.payload).toLowerCase().includes(filter));
@@ -322,10 +344,13 @@ export function createOutputPane() {
 
   function paintMeter(contextTokens, contextWindow, source) {
     if (!contextTokens) {
-      meterEl.replaceChildren(icon('🧠'), h('span', { class: 'meter-detail' }, ' —'));
+      // No data yet: hide entirely instead of reserving space for a placeholder.
+      meterEl.hidden = true;
+      meterEl.replaceChildren();
       meterEl.title = '';
       return;
     }
+    meterEl.hidden = false;
     if (source === 'fallback') {
       meterEl.replaceChildren(
         icon('🧠'),
@@ -377,9 +402,11 @@ export function createOutputPane() {
       .map((run) => contextFraction(run.context_tokens, run.context_window ?? DEFAULT_CONTEXT_WINDOW))
       .filter((value) => value !== null);
     if (data.length < 2) {
+      sparklineEl.hidden = true;
       ctx.clearRect(0, 0, SPARKLINE_WIDTH, SPARKLINE_HEIGHT);
       return;
     }
+    sparklineEl.hidden = false;
     const w = SPARKLINE_WIDTH;
     const height = SPARKLINE_HEIGHT;
     ctx.clearRect(0, 0, w, height);
