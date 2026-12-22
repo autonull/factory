@@ -680,7 +680,7 @@ export function createHotkeysModal() {
     { key: 'C', label: 'Continue Plan (lane)', tone: 'continue', action: continuePlan },
     { key: 'R', label: 'Retry Last (lane)', tone: 'retry', action: retryLast },
     { key: 'W', label: 'Wrap Up (lane)', tone: 'wrap', action: wrapUp },
-    { key: 'A', label: 'Open Add task modal + focus plan field (lane)', tone: 'add', action: () => state.lane?.openAddTask?.() },
+    { key: 'A', label: 'Open Add task modal + focus prompt (lane)', tone: 'add', action: () => state.lane?.openAddTask?.() },
     { key: 'T', label: 'Tasks tab (lane)', tone: 'queue', action: () => state.lane?.setTab('tasks') },
     { key: 'P', label: 'Plan tab (lane)', tone: 'plan', action: () => state.lane?.focusTab('plan') },
     { key: 'S', label: 'Settings tab (lane)', tone: 'models', action: () => state.lane?.setTab('settings') },

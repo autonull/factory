@@ -152,3 +152,11 @@ Do this first; later work builds directly on it.
 - [x] **F15 Activity Export:** filtered events export as JSON, matching the lane Log tab.
 - [x] **F16 Sidebar lane filter:** appears only with >6 lanes, filtering the nav list in place.
 - [x] **F17 Remove "Lanes" branding:** sidebar brand block deleted; only a compact collapse control remains (`B` shortcut and mobile menu unchanged). Lane count still shows on Overview.
+
+## Follow-up 3 (2026-12-21): one canonical composer
+
+- [x] **F18 Unified Queue:** removed the Queue plan / Queue prompt dichotomy. The Add task modal is now the single composer: TODO chips and presets both load editable text into one textarea; a Linked plan field (auto-set by chips and plan presets, cleared by free-form presets) carries the plan-loop association; ONE **Queue task** button submits `task.addPrompt` (edited text + optional planPath + dispatch). Opening the modal focuses the prompt. Backend `task.add` (kind=plan) remains for API/tests.
+- [x] **F19 Plan tab de-duplicated:** replaced its Queue plan button with **Open in Add task**, which loads the selected file into the composer (linked). All queueing flows through F18; editing stays in the Plan tab.
+- [x] **F20 Settings de-duplicated:** removed the second model-preference selector from Settings (the lane-header selector is canonical for mid-run switching); Settings now shows a read-only preference summary + hint.
+- [x] **F21 Canonical-path audit:** critical path is register → open lane → compose (one text) → Queue → watch/intervene. Everything else sits off-path: Plan editing and Settings/Log are tabs, model fetch behind `<details>`, lane removal in a danger zone, shortcuts in `?`/palette. No other dual-submit or duplicate-control pairs found (output Continue/Retry/Wrap-up are run interventions, not composers).
+- [x] **F22 Docs/tests/screenshots:** README composer/plan/settings sections updated; headless verification of chip-load → edit → queue (linked plan), preset unlinking, free-form queue, empty-text guard, and Plan-tab open-in-composer.

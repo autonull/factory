@@ -81,13 +81,14 @@ export function createLaneController(projectId) {
     },
   }, addDialog);
 
-  function openAddTask(opener = null) {
+  function openAddTask(opener = null, { planPath = null } = {}) {
     const active = document.activeElement;
     addOpener = opener ?? (active instanceof HTMLElement && active !== document.body ? active : null);
     enqueuePane.update(activeProjectId, laneData(activeProjectId));
     addOverlay.hidden = false;
     addOpen = true;
-    enqueuePane.focus?.();
+    if (planPath) enqueuePane.loadFromPlan?.(planPath);
+    else enqueuePane.focus?.();
     return true;
   }
 

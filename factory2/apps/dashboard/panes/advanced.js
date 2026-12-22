@@ -1,6 +1,6 @@
 import { h, icon } from '../shared/dom.js';
 import {
-  state, currentProject, call, fail, toast, fillModelSelect, modelHintNode,
+  state, currentProject, call, fail, toast, modelHintNode,
 } from '../shared/state.js';
 
 function seconds(ms) {
@@ -10,17 +10,9 @@ function seconds(ms) {
 export function createAdvancedPane() {
   let currentProjectId = null;
 
-  const select = h('select', {
-    class: 'model-select',
-    'aria-label': 'Lane model preference',
-    title: 'Auto follows the model queue. A specific model is tried first; if it cools down, the next ready model takes over.',
-    on: {
-      change: (event) => {
-        if (!currentProjectId) return;
-        call('project.setModel', { id: currentProjectId, model: event.target.value || null }).catch(fail);
-      },
-    },
-  });
+  // Model preference has one canonical control: the lane header selector
+  // (needed mid-run). Settings only summarizes it — no second selector.
+  const modelSummaryEl = h('p', { class: 'small model-pref-summary' });
   const modelNote = h('span', { class: 'small muted model-hint' });
   const limits = h('div', { class: 'small muted limits' });
   const clearSessionBtn = h('button', {
@@ -61,11 +53,11 @@ export function createAdvancedPane() {
   const el = h('div', { class: 'pane pane-settings stack' },
     h('section', { class: 'settings-section stack tight' },
       h('div', { class: 'side-group' }, icon('🧠'), ' Model preference'),
-      select,
+      modelSummaryEl,
       modelNote,
-      h('a', { class: 'small', href: '#/models' }, icon('⚙️'), ' Manage model queue ', h('kbd', { class: 'key key-models' }, 'M'), ' →'),
       h('p', { class: 'small muted' },
-        'Auto uses the next ready model in the queue. A specific model is tried first; if it fails, it cools down and the next ready model takes over.'),
+        'Change the preference with the model selector in the lane header (above the output). Auto uses the next ready model in the queue; a specific model is tried first, then the queue takes over.'),
+      h('a', { class: 'small', href: '#/models' }, icon('⚙️'), ' Manage model queue ', h('kbd', { class: 'key key-models' }, 'M'), ' →'),
     ),
     h('section', { class: 'settings-section stack tight' },
       h('div', { class: 'side-group' }, icon('🔗'), ' Session'),
@@ -86,14 +78,13 @@ export function createAdvancedPane() {
   return {
     el,
     focus() {
-      select.focus();
+      clearSessionBtn.focus();
     },
     update(projectId) {
       currentProjectId = projectId;
       const project = currentProject(projectId);
       if (!project) return;
-      if (document.activeElement !== select) fillModelSelect(select, project);
-      else select.value = project.model ?? '';
+      modelSummaryEl.replaceChildren(icon('🧠'), ` Preference: ${project.model ?? 'Auto (queue)'}`);
       modelNote.replaceChildren(...modelHintNode(project));
       const l = state.snapshot.limits;
       limits.textContent = l

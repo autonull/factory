@@ -3,6 +3,19 @@ import {
   state, dispatchOptions, call, fail, toast,
 } from '../shared/state.js';
 
+const PROGRESS_RULE = 'End your reply with one line: `Plan progress: <N>%` (estimated percentage of the plan completed so far).';
+
+/** Canonical prompt loaded when a TODO file is picked (mirrors the backend plan prompt). */
+function planPromptText(path) {
+  return [
+    `Complete the plan file ${path} in this repository.`,
+    'Read it first, then implement the next incomplete item as the smallest complete, verified slice.',
+    "Follow the repository's AGENTS.md. Commit logical changes when the slice is complete.",
+    'Update the plan file as you go; mark it complete when nothing remains.',
+    PROGRESS_RULE,
+  ].join(' ');
+}
+
 export function createEnqueuePane({ onQueued } = {}) {
   let currentProjectId = null;
   let feedbackTimer = 0;
@@ -14,19 +27,6 @@ export function createEnqueuePane({ onQueued } = {}) {
   dispatch.value = state.draft.dispatch ?? 'continue';
 
   const planChips = h('div', { class: 'plan-chips', role: 'group', 'aria-label': 'TODO plans' });
-  const planPath = h('input', {
-    'aria-label': 'Plan file path',
-    placeholder: 'TODO12.md (or pick a chip above)',
-    value: state.draft.planPath ?? '',
-    on: {
-      input: (event) => {
-        state.draft.planPath = event.target.value;
-        paintChips();
-        syncPresetForPlan();
-      },
-    },
-  });
-
   const presetSelect = h('select', {
     'aria-label': 'Prompt preset',
     on: {
@@ -38,13 +38,39 @@ export function createEnqueuePane({ onQueued } = {}) {
     },
   });
   const promptText = h('textarea', {
-    'aria-label': 'Prompt',
-    placeholder: 'Ask the model to do something…',
-    rows: 5,
+    'aria-label': 'Task prompt',
+    placeholder: 'Write a prompt, or load one from a TODO file or preset above, then edit it here…',
+    rows: 8,
     value: state.draft.prompt ?? '',
     on: { input: (event) => { state.draft.prompt = event.target.value; } },
   });
+  const linkedPlan = h('input', {
+    'aria-label': 'Linked plan file (optional)',
+    placeholder: 'No linked plan — free-form task',
+    value: state.draft.planPath ?? '',
+    on: {
+      input: (event) => {
+        state.draft.planPath = event.target.value;
+        paintChips();
+      },
+      keydown: (event) => {
+        // Enter here means "load this plan", not "queue whatever is (not) typed".
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          event.stopPropagation();
+          const path = linkedPlan.value.trim();
+          if (path && !promptText.value.trim()) loadPlan(path);
+          else paintChips();
+        }
+      },
+    },
+  });
   const feedback = h('p', { class: 'small muted queue-feedback', role: 'status', 'aria-live': 'polite' });
+  const queueBtn = h('button', {
+    class: 'primary queue-btn',
+    type: 'submit',
+    title: 'Queue this task (Ctrl+Enter)',
+  }, icon('➕'), ' Queue task');
 
   function currentInfo() {
     return state.info?.projectId === currentProjectId ? state.info : null;
@@ -61,23 +87,47 @@ export function createEnqueuePane({ onQueued } = {}) {
     }
   }
 
-  function applyPreset(preset) {
-    if (!preset) return;
-    const plan = state.draft.planPath.trim() || currentInfo()?.todoFiles?.[0] || 'TODO.md';
-    state.draft.prompt = String(preset.template ?? '').replaceAll('{{plan}}', plan);
-    if (promptText.value !== state.draft.prompt) promptText.value = state.draft.prompt;
+  function setPromptText(text) {
+    state.draft.prompt = text;
+    if (promptText.value !== text) promptText.value = text;
   }
 
-  function syncPresetForPlan() {
-    if (!state.draft.presetId) return;
-    const preset = state.presets.find((item) => item.id === state.draft.presetId);
-    if (preset) applyPreset(preset);
+  function setLinkedPlan(path) {
+    state.draft.planPath = path ?? '';
+    if (linkedPlan.value !== (path ?? '')) linkedPlan.value = path ?? '';
+    paintChips();
+  }
+
+  /** Load a TODO file as the task text and link the plan loop to it. */
+  function loadPlan(path) {
+    const file = String(path ?? '').trim();
+    if (!file) return;
+    state.draft.presetId = '';
+    presetSelect.value = '';
+    setLinkedPlan(file);
+    setPromptText(planPromptText(file));
+    setFeedback('');
+  }
+
+  function applyPreset(preset) {
+    if (!preset) return;
+    const firstTodo = currentInfo()?.todoFiles?.[0] ?? null;
+    if (preset.needsPlan) {
+      if (!state.draft.planPath.trim() && firstTodo) setLinkedPlan(firstTodo);
+    } else {
+      // A free-form preset is not plan-bound; unlink so it cannot accidentally
+      // become a plan-loop task for a previously picked TODO file.
+      setLinkedPlan('');
+    }
+    const plan = state.draft.planPath.trim() || firstTodo || 'TODO.md';
+    setPromptText(String(preset.template ?? '').replaceAll('{{plan}}', plan));
+    setFeedback('');
   }
 
   function paintChips() {
     const todoFiles = currentInfo()?.todoFiles ?? [];
     if (!todoFiles.length) {
-      planChips.replaceChildren(h('span', { class: 'small muted' }, 'No TODO files detected in this repo.'));
+      planChips.replaceChildren(h('span', { class: 'small muted' }, 'No TODO files detected — type a prompt or a preset below.'));
       return;
     }
     const activePath = state.draft.planPath.trim();
@@ -85,49 +135,17 @@ export function createEnqueuePane({ onQueued } = {}) {
       class: `chip plan-chip${activePath === file ? ' active' : ''}`,
       type: 'button',
       'aria-pressed': String(activePath === file),
-      title: file,
-      on: {
-        click: () => {
-          state.draft.planPath = file;
-          planPath.value = file;
-          paintChips();
-          syncPresetForPlan();
-          setFeedback('');
-        },
-      },
+      title: `Load ${file} as the task prompt`,
+      on: { click: () => loadPlan(file) },
     }, icon('📝'), ` ${file}`)));
   }
 
-  function submitPlan() {
-    if (!currentProjectId) return;
-    const path = (planPath.value.trim() || state.draft.planPath.trim());
-    if (!path) {
-      setFeedback('Enter a plan path or choose a TODO chip.', 'error');
-      return;
-    }
-    call('task.add', {
-      projectId: currentProjectId,
-      path,
-      dispatch: dispatch.value,
-    }).then(() => {
-      state.draft.planPath = '';
-      planPath.value = '';
-      paintChips();
-      state.notice = '';
-      setFeedback(`Queued plan: ${path}`);
-      toast(`Plan queued: ${path}`, 'success');
-      onQueued?.();
-    }).catch((error) => {
-      setFeedback(error instanceof Error ? error.message : String(error), 'error');
-      fail(error);
-    });
-  }
-
-  function submitPrompt() {
+  function submit() {
     if (!currentProjectId) return;
     const prompt = promptText.value.trim();
     if (!prompt) {
-      setFeedback('Write a prompt before queueing.', 'error');
+      setFeedback('Load a TODO file or preset, or write a prompt first.', 'error');
+      promptText.focus();
       return;
     }
     const planPathValue = state.draft.planPath.trim() || undefined;
@@ -137,13 +155,12 @@ export function createEnqueuePane({ onQueued } = {}) {
       planPath: planPathValue,
       dispatch: dispatch.value,
     }).then(() => {
-      state.draft.prompt = '';
+      setPromptText('');
       state.draft.presetId = '';
-      promptText.value = '';
       presetSelect.value = '';
       state.notice = '';
-      setFeedback(planPathValue ? `Queued prompt for ${planPathValue}` : 'Queued prompt');
-      toast('Prompt queued', 'success');
+      setFeedback(planPathValue ? `Queued task for ${planPathValue}` : 'Queued task');
+      toast(planPathValue ? `Task queued for ${planPathValue}` : 'Task queued', 'success');
       onQueued?.();
     }).catch((error) => {
       setFeedback(error instanceof Error ? error.message : String(error), 'error');
@@ -151,38 +168,35 @@ export function createEnqueuePane({ onQueued } = {}) {
     });
   }
 
-  const planForm = h('form', {
-    class: 'stack tight add-plan',
-    on: { submit: (event) => { event.preventDefault(); submitPlan(); } },
+  const form = h('form', {
+    class: 'stack tight compose-form',
+    on: { submit: (event) => { event.preventDefault(); submit(); } },
   },
-    h('div', { class: 'side-group' }, icon('📝'), ' Plan'),
+    h('div', { class: 'side-group' }, icon('📝'), ' Start from a TODO file'),
     planChips,
-    h('div', { class: 'plan-input-row' }, planPath),
-  );
-
-  const promptForm = h('form', {
-    class: 'stack tight add-prompt',
-    on: { submit: (event) => { event.preventDefault(); submitPrompt(); } },
-  },
-    h('div', { class: 'side-group' }, icon('✨'), ' Preset'),
+    h('div', { class: 'side-group' }, icon('✨'), ' …or load a preset'),
     presetSelect,
-    h('div', { class: 'side-group' }, icon('💬'), ' Prompt'),
+    h('div', { class: 'side-group' }, icon('💬'), ' Task prompt (edit freely)'),
     promptText,
+    h('div', { class: 'linked-plan-row' },
+      h('label', { class: 'small muted', for: 'linked-plan-input' }, icon('🔗'), ' Linked plan (optional)'),
+      linkedPlan,
+      h('span', { class: 'small muted' }, 'Linked plans auto-continue session-by-session until progress reports 100%.'),
+    ),
+    h('div', { class: 'action-row compose-actions' },
+      feedback,
+      queueBtn,
+    ),
   );
-
-  const actionRow = h('div', { class: 'action-row' },
-    h('button', { class: 'primary', type: 'button', on: { click: submitPlan } }, icon('➕'), ' Queue plan'),
-    h('button', { class: 'primary', type: 'button', on: { click: submitPrompt } }, icon('💬'), ' Queue prompt'),
-  );
+  linkedPlan.id = 'linked-plan-input';
 
   const el = h('div', { class: 'pane pane-add' },
-    h('div', { class: 'side-group' }, icon('🔗'), ' Session'),
-    dispatch,
+    h('div', { class: 'row compose-session' },
+      h('span', { class: 'side-group', 'aria-hidden': 'true' }, icon('🔗'), ' Session'),
+      dispatch,
+    ),
     h('p', { class: 'small muted' }, 'Continue keeps the session, fresh starts a new one, fork branches it.'),
-    planForm,
-    promptForm,
-    actionRow,
-    feedback,
+    form,
   );
 
   paintChips();
@@ -190,23 +204,25 @@ export function createEnqueuePane({ onQueued } = {}) {
   return {
     el,
     focus() {
-      planPath.focus();
-      planPath.select?.();
+      promptText.focus();
+    },
+    loadFromPlan(path) {
+      loadPlan(path);
+      promptText.focus();
     },
     update(projectId) {
       currentProjectId = projectId;
       paintChips();
-      const presetOptions = [
+      presetSelect.replaceChildren(
         h('option', { value: '' }, '✨ Preset prompt…'),
         ...state.presets.map((preset) => h('option', { value: preset.id }, `✨ ${preset.name}`)),
-      ];
-      presetSelect.replaceChildren(...presetOptions);
+      );
       presetSelect.value = state.presets.some((preset) => preset.id === state.draft.presetId)
         ? state.draft.presetId
         : '';
       if (state.draft.presetId && !presetSelect.value) state.draft.presetId = '';
       dispatch.value = state.draft.dispatch ?? 'continue';
-      if (planPath.value !== (state.draft.planPath ?? '')) planPath.value = state.draft.planPath ?? '';
+      if (linkedPlan.value !== (state.draft.planPath ?? '')) linkedPlan.value = state.draft.planPath ?? '';
       if (promptText.value !== (state.draft.prompt ?? '')) promptText.value = state.draft.prompt ?? '';
     },
     destroy() {

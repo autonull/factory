@@ -1,5 +1,5 @@
 import { h, icon } from '../shared/dom.js';
-import { state, call, toast, fail, planOptions } from '../shared/state.js';
+import { state, call, toast, planOptions } from '../shared/state.js';
 
 export function createPlanPane() {
   let currentProjectId = null;
@@ -26,12 +26,12 @@ export function createPlanPane() {
     title: 'Save changes to plan file',
     on: { click: () => savePlan() },
   }, icon('💾'), ' Save');
-  const queueBtn = h('button', {
+  const openAddBtn = h('button', {
     class: 'small primary',
     type: 'button',
-    title: 'Queue the selected plan file',
-    on: { click: () => queuePlan() },
-  }, icon('➕'), ' Queue plan');
+    title: 'Open the Add task composer with this plan loaded',
+    on: { click: () => openInAddTask() },
+  }, icon('➕'), ' Open in Add task');
   const statusEl = h('span', { class: 'plan-status small muted', role: 'status', 'aria-live': 'polite' });
   const content = h('textarea', {
     class: 'plan-content',
@@ -40,7 +40,7 @@ export function createPlanPane() {
     placeholder: 'Select a plan file to load its contents…',
   });
   const el = h('div', { class: 'pane pane-plan' },
-    h('div', { class: 'row small plan-toolbar' }, select, reloadBtn, saveBtn, queueBtn),
+    h('div', { class: 'row small plan-toolbar' }, select, reloadBtn, saveBtn, openAddBtn),
     statusEl,
     h('div', { class: 'plan-editor' }, content),
   );
@@ -104,30 +104,18 @@ export function createPlanPane() {
     }
   }
 
-  async function queuePlan() {
-    if (!currentProjectId) return;
+  function openInAddTask() {
     const path = select.value;
     if (!path) {
       setStatus('Pick a plan file first.', true);
       return;
     }
     if (content.value !== original) {
-      setStatus('Save changes first — the runner reads the file on disk.', true);
-      return;
+      setStatus('Unsaved edits in this editor are not included — the composer loads the file from disk.');
     }
-    try {
-      await call('task.add', {
-        projectId: currentProjectId,
-        path,
-        dispatch: state.draft.dispatch ?? 'continue',
-      });
-      setStatus(`Queued ${path}`);
-      toast(`Plan queued: ${path}`, 'success');
-      state.lane?.setTab('tasks');
-    } catch (error) {
-      setStatus(`Error: ${error instanceof Error ? error.message : String(error)}`, true);
-      fail(error);
-    }
+    // All queueing goes through the one composer; it loads this plan's
+    // prompt text (editable) linked to the file.
+    state.lane?.openAddTask?.(null, { planPath: path });
   }
 
   return {

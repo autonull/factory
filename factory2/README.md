@@ -118,7 +118,9 @@ TUI session. The wrapper does the same:
    - Audit / improve UI/UX
 
    Pick one in the lane; `{{plan}}` is replaced with the selected TODO path
-   (or `TODO.md`). Edit the text, then **Queue prompt**.
+   (or `TODO.md`). Edit the text, then **Queue task**. There is one composer:
+   TODO chips and presets both only load editable text into it (plus an
+   optional linked plan), and the single Queue button submits it.
 2. **One persistent session per lane** (like the TUI): `continue` uses
    `-s <project.session_id>`; `fresh` starts a new session; `fork` branches.
    The returned `sessionID` is adopted so the next prompt keeps context.
@@ -321,9 +323,9 @@ overrides the model.
 
 ## Plan loop (auto-continue)
 
-Plan tasks (`Queue plan`) and prompt tasks with a plan path (plan chips, the
-`Continue plan` preset, the Continue button) keep going until the plan reports
-100%:
+Tasks with a linked plan (a TODO chip or plan-linked preset loaded in the
+composer, the Continue button, or the backend `task.add` API) keep going until
+the plan reports 100%:
 
 - Prompts end with the rule `End your reply with one line: Plan progress: <N>%`.
   The adapter also reads `<!-- factory:progress: N% -->` from the plan file.
@@ -351,7 +353,7 @@ Plan tasks (`Queue plan`) and prompt tasks with a plan path (plan chips, the
 ```bash
 cd /home/me/bizagent/factory2 && pnpm run factory
 # 1. Register repo: /home/me/opencode_spacegraph/spacegraphjs
-# 2. Pick a plan from the TODO chips (e.g. TODO12.md) → Queue plan
+# 2. Add task → pick a TODO chip (loads its prompt) → Queue task
 # 3. Watch output stream live; status goes pending → running → done
 ```
 
@@ -392,13 +394,16 @@ Single page with hash routes, served by the Fastify backend (no schema changes; 
     expose counts, use `role=tablist`/`tab`/`tabpanel` with arrow-key
     navigation, and persist the active tab in `factory2.laneTab`.
   - `➕ Add task` is a popup modal (header button or `A`), not a tab, so
-    composing never pushes live output aside. It contains the session dispatch
-    selector with clear labels (continue / fresh / fork; never silently reset
-    by updates), TODO plan chips from `project.info.todoFiles` plus a custom
-    plan path input, preset dropdown, prompt textarea, action row (Queue plan /
-    Queue prompt), and inline + toast queued feedback. Queueing closes the
-    modal back to the output; `Esc`/backdrop/X closes without queueing.
-    `Ctrl/Cmd+Enter` submits the focused form.
+    composing never pushes live output aside. It is the one canonical composer:
+    session dispatch selector (continue / fresh / fork; never silently reset
+    by updates), TODO chips from `project.info.todoFiles` and a preset dropdown
+    that both **load editable text into the single prompt textarea**, an
+    optional Linked plan field (set by chips/plan presets; enables the
+    plan-loop auto-continue), and one **Queue task** button. Queueing closes
+    the modal back to the output; `Esc`/backdrop/X closes without queueing.
+    `Ctrl/Cmd+Enter` submits. There is no separate Queue plan/Queue prompt —
+    every task is a prompt task; plan tasks from the `task.add` API/RPC remain
+    supported backend-side.
   - `📋 Tasks`: running tasks, queued tasks in true execution order (`#1`
     first, priority ascending; drag reorder), then history (done/failed/
     stopped newest first). Each row shows kind/label/status, run count, queue
@@ -407,11 +412,12 @@ Single page with hash routes, served by the Fastify backend (no schema changes; 
     next-action hint, and an expandable run preview. Pause/Resume and Stop all;
     paused state is labelled.
   - `📄 Plan`: TODO file picker, Reload, editable content, Save via
-    `project.readFile` / `project.writeFile`, Queue plan (uses the selected
-    file + Add-task dispatch; blocked while unsaved), and a status/error line.
-  - `⚙️ Settings`: model preference + hint, Clear session (confirmed), limits
-    summary, and a guarded Remove lane (`project.remove`, confirmed, returns
-    to Overview).
+    `project.readFile` / `project.writeFile`, and Open in Add task (loads this
+    file's prompt into the one composer, linked). Editing lives here; queueing
+    lives in the composer — no second queue path. Status/error line included.
+  - `⚙️ Settings`: model preference summary + hint (the one selector is in the
+    lane header), Clear session (confirmed), limits summary, and a guarded
+    Remove lane (`project.remove`, confirmed, returns to Overview).
   - `📜 Log`: lane-scoped events with text + level filters, Clear filters, and
     Export JSON; shares the compact event renderer with Activity.
   - Selecting a task drives the output pane (its running run, else its latest
