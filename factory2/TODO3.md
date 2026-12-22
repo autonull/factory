@@ -1,6 +1,6 @@
 # TODO3.md — factory2 Remaining Work & Improvements
 
-**Status:** planned — not implemented
+**Status:** Phase 0.1, 1b complete — in progress
 **Predecessor:** `TODO2.md` (complete, incl. follow-ups 1–5: model cleanup, Add-task modal, unified composer, compact output, transient-provider retry + session guard). `TODO1.md` is the historical record.
 **Scope:** `factory2/packages/core/**`, `factory2/apps/backend/**`, `factory2/apps/dashboard/**`, plus docs. No schema changes expected except where noted; additive RPCs only.
 **Trigger:** the organ `TODO2.md` plan loop (2026-12-22) — iterations 1–7 succeeded in one session, then two distinct provider failures stranded it: a mid-run **stall** (silent provider stream) and NVIDIA's `Function '<id>': Not found for account`. The second is fixed (bounded auto-retry + session-adoption guard). The stall is **not yet explained to proof** — see Incident and Phase 0.
@@ -34,7 +34,7 @@
 
 ## Phase 0 — Instrument before fixing (do this first)
 
-- [ ] **0.1 Chunk-gap telemetry:** adapter logs any inter-chunk gap >10s while a run is live (`gap=<s> since=<event-type> bytes=<n>`), plus existing stall/first-output firings with last event type. Logger only — no output-format change yet. Also record loop-lag/CPU spot checks if trivial (rules H5 in/out).
+- [x] **0.1 Chunk-gap telemetry:** adapter logs any inter-chunk gap >10s while a run is live (`gap=<s> since=<event-type> bytes=<n>`), plus existing stall/first-output firings with last event type. Logger only — no output-format change yet. Also record loop-lag/CPU spot checks if trivial (rules H5 in/out).
 - [ ] **0.2 Controlled comparison experiment** (scratch repo, after the live organ run finishes — never against a production lane): the same long-generation prompt (large file write / reasoning-heavy) via (a) factory, (b) direct `opencode run --format json` with timestamped chunk capture (`tee` + timestamps), (c) interactive CLI. Measure: inter-chunk gaps, event granularity during generation, total time. Decision criteria:
   - Chunk gaps >300s with eventual completion in (b)/(c) → **H1**: fix is patience/policy (Phase 1a), not retry.
   - (b) hangs forever but (c) completes, same model/prompt → **H3/H1-mode**: fix is invocation-mode (Phase 1c).
@@ -45,7 +45,7 @@
 ## Phase 1 — Stall policy fix (shape depends on Phase 0)
 
 - [ ] **1a Patience path (if H1):** raise defaults sensibly (e.g. stall 300s→900s) *or* make stall timeout model-aware; document per-model recommendation in README Models section. Keep first-output timeout separate. UI: stalled badge already warns at 80% — consider showing idle age continuously in the status line (it does post-hoc in errors only).
-- [ ] **1b Retry path (if H2, and as belt-and-braces regardless):** treat a stall kill on a **plan-linked** task (prompt with `plan_path`, not only kind=plan — note `autoResumeAfterTimeout` currently requires kind=plan, which excludes all composer-queued tasks) as a transient provider failure: bounded auto-retry (reuse the follow-up-5 policy/counters, separate stall counter), same dispatch, session preserved (never adopt from the stalled run). Terminal after budget, with the gap telemetry in the error text.
+- [x] **1b Retry path (if H2, and as belt-and-braces regardless):** treat a stall kill on a **plan-linked** task (prompt with `plan_path`, not only kind=plan — note `autoResumeAfterTimeout` currently requires kind=plan, which excludes all composer-queued tasks) as a transient provider failure: bounded auto-retry (reuse the follow-up-5 policy/counters, separate stall counter), same dispatch, session preserved (never adopt from the stalled run). Terminal after budget, with the gap telemetry in the error text.
 - [ ] **1c Invocation path (only if Phase 0 indicts run-mode):** evaluate alternatives and pick by evidence — e.g. keep one-shot processes but reuse `-s` sessions more aggressively (fewer fresh switches), or investigate `opencode serve` + attach mode. This is the only potentially large change; do not do it on speculation.
 - [ ] **1d Watchdog fairness:** ensure *any* stdout/stderr byte resets the stall timer (true today via `touch()` on both streams — add a regression test so it stays true), and first-output timer measures to first *provider* byte, not just spawn.
 

@@ -26,15 +26,21 @@ import { createDb, addModels, clearAllModels, listModels, addModelRow } from '..
 
 describe('runner timeout recovery', () => {
   const plan = { kind: 'plan' as const, dispatch: 'continue' as const };
+  const planLinkedPrompt = { kind: 'prompt' as const, dispatch: 'continue' as const, plan_path: 'TODO.md' };
 
   it('auto-resumes a plan once after a hard timeout', () => {
     expect(autoResumeAfterTimeout({ timedOut: true }, plan, 1)).toBe(true);
   });
 
-  it('does not auto-resume twice, on a fresh run, on prompt tasks, or after a stall', () => {
+  it('auto-resumes a plan-linked prompt task (has plan_path)', () => {
+    expect(autoResumeAfterTimeout({ timedOut: true }, planLinkedPrompt, 1)).toBe(true);
+    expect(autoResumeAfterTimeout({ timedOut: true }, planLinkedPrompt, 2)).toBe(false);
+  });
+
+  it('does not auto-resume twice, on a fresh run, on standalone prompt tasks, or when not timed out', () => {
     expect(autoResumeAfterTimeout({ timedOut: true }, plan, 2)).toBe(false);
     expect(autoResumeAfterTimeout({ timedOut: true }, { ...plan, dispatch: 'fresh' }, 1)).toBe(false);
-    expect(autoResumeAfterTimeout({ timedOut: true }, { ...plan, kind: 'prompt' }, 1)).toBe(false);
+    expect(autoResumeAfterTimeout({ timedOut: true }, { kind: 'prompt', dispatch: 'continue' }, 1)).toBe(false);
     expect(autoResumeAfterTimeout({ timedOut: false }, plan, 1)).toBe(false);
     expect(autoResumeAfterTimeout(null, plan, 1)).toBe(false);
   });

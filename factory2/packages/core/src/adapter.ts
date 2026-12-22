@@ -5,6 +5,14 @@ import { createLogger } from './logger.js';
 
 const log = createLogger('adapter');
 
+const GAP_LOG_THRESHOLD_MS = 10_000;
+
+function logGap(sinceEvent: string, gapMs: number, _bytes: number) {
+  if (gapMs > GAP_LOG_THRESHOLD_MS) {
+    log.warn({ gapMs: gapMs / 1000, sinceEvent }, '[runOpencode] gap');
+  }
+}
+
 /** Emits only newline-terminated lines; a write may split a line or a code point. */
 export function createLineSplitter(onLine: (line: string) => void) {
   const decoder = new StringDecoder('utf8');
@@ -131,9 +139,17 @@ export function runOpencode(
   let firstByteAt = 0;
   let watchdogError: string | null = null;
   let closed = false;
+  let lastEventAt = startedAt;
+  let lastEventType = 'spawn';
 
-  const touch = () => {
-    lastActivityAt = Date.now();
+  const touch = (eventType?: string) => {
+    const now = Date.now();
+    if (firstByteAt && eventType) {
+      logGap(lastEventType, now - lastEventAt, 0);
+    }
+    lastActivityAt = now;
+    lastEventAt = now;
+    if (eventType) lastEventType = eventType;
     if (!firstByteAt) firstByteAt = lastActivityAt;
   };
 
@@ -174,8 +190,10 @@ export function runOpencode(
       lastText = `${lastText}${text}`.slice(-500);
     };
     if (parsed.type === 'text' && part?.type === 'text' && typeof part.text === 'string') {
+      touch('text');
       emitLine(part.text);
     } else if (parsed.type === 'tool_use' || parsed.type === 'tool') {
+      touch('tool');
       const tool = typeof part?.tool === 'string' ? part.tool : 'tool';
       const state = (part?.state ?? {}) as { status?: unknown; input?: unknown; output?: unknown };
       const input = (state.input ?? {}) as Record<string, unknown>;
@@ -189,19 +207,23 @@ export function runOpencode(
       if (result) text += `${result}\n`;
       emitLine(text);
     } else if (parsed.type === 'error') {
+      touch('error');
       const message = (parsed.error as { message?: unknown } | undefined)?.message;
       if (typeof message === 'string') {
         capturedError = message;
         emitLine(`\n[error] ${message}\n`);
       }
     } else if (parsed.type === 'step_start' || part?.type === 'step-start') {
+      touch('step_start');
       emitLine('\n[step] started\n');
     } else if (
       (parsed.type === 'reasoning' || parsed.type === 'thinking' || part?.type === 'reasoning')
       && typeof part?.text === 'string' && part.text.trim()
     ) {
+      touch('thinking');
       emitLine(`\n[thinking] ${part.text.trim().slice(0, 2000)}\n`);
     } else if (parsed.type === 'step_finish' && part?.type === 'step-finish') {
+      touch('step_finish');
       const tokens = (part.tokens ?? {}) as {
         input?: number; output?: number; reasoning?: number; cache?: { read?: number; write?: number };
       };
@@ -222,14 +244,14 @@ export function runOpencode(
 
   const stdoutLines = createLineSplitter(handleLine);
   child.stdout?.on('data', (chunk: Buffer) => {
-    touch();
+    touch('stdout');
     stdoutLines.write(chunk);
   });
   child.stdout?.on('end', () => stdoutLines.end());
 
   const stderrDecoder = new StringDecoder('utf8');
   child.stderr?.on('data', (chunk: Buffer) => {
-    touch();
+    touch('stderr');
     const text = stderrDecoder.write(chunk);
     lastText = `${lastText}${text}`.slice(-500);
     callbacks.onOutput(text);

@@ -22,11 +22,12 @@ export function shouldReenqueue(outcome: RecoveryOutcome): boolean {
 
 export function autoResumeAfterTimeout(
   result: { timedOut: boolean } | null | undefined,
-  task: Pick<{ kind: string; dispatch: string }, 'kind' | 'dispatch'>,
+  task: { kind: string; dispatch: string; plan_path?: string | null },
   timeoutFailures: number,
 ): boolean {
+  const isPlanLinked = task.kind === 'plan' || Boolean(task.plan_path);
   return Boolean(result?.timedOut)
-    && task.kind === 'plan'
+    && isPlanLinked
     && task.dispatch !== 'fresh'
     && timeoutFailures <= 1;
 }
