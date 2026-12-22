@@ -2,7 +2,8 @@ import { isAbsolute, relative, resolve } from 'node:path';
 import { readHead } from './bytes.js';
 
 export const PROGRESS_REPORT_RULE =
-  'End your reply with one line: `Plan progress: <N>%` (estimated percentage of the plan completed so far).';
+  'End your reply with one line: `Plan progress: <N>%` (estimated percentage of the plan completed so far). ' +
+  'Also update the marker `<!-- factory:progress: N% -->` in the plan file so progress persists across sessions.';
 
 export const COMPLETE_MARKER = '<!-- factory:status: complete -->';
 export const SCHEMA_VERSION_MARKER = '<!-- factory:schema:';

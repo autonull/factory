@@ -61,7 +61,8 @@ describe('delta continuation prompt', () => {
     expect(text).toContain('Branch: main');
     expect(text).toContain('Working tree: 2 changed files');
     expect(text).toContain('Plan progress: <N>%');
-    expect(text.endsWith('Plan progress: <N>%` (estimated percentage of the plan completed so far).')).toBe(true);
+    expect(text).toContain('update the marker `<!-- factory:progress: N% -->`');
+    expect(text.endsWith('Plan progress: <N>%` (estimated percentage of the plan completed so far). Also update the marker `<!-- factory:progress: N% -->` in the plan file so progress persists across sessions.')).toBe(true);
   });
 
   it('omits unknown facts and renders no unresolved tokens', () => {
