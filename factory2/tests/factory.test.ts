@@ -125,6 +125,19 @@ if (prompt.includes('failonce')) {
     process.exit(1);
   }
 }
+const TRANSIENT_PROVIDER_ERROR = "Function '8c5526a6-7ce6-4d65-b5d6-62c72144cf15': Not found for account 'FipA8j5jawFUlKSqYuL6I14HGN8B04oU4ZMCHTE5XvQ'";
+if (prompt.includes('flakyalways')) {
+  console.log(JSON.stringify({ type: 'error', sessionID, error: { message: TRANSIENT_PROVIDER_ERROR } }));
+  process.exit(1);
+}
+if (prompt.includes('flakyprovider')) {
+  const marker = process.env.FAKE_DIR + '/flaky-provider-' + modelArg.replace(/[^a-z0-9]/gi, '_');
+  if (!existsSync(marker)) {
+    writeFileSync(marker, '1');
+    console.log(JSON.stringify({ type: 'error', sessionID, error: { message: TRANSIENT_PROVIDER_ERROR } }));
+    process.exit(1);
+  }
+}
 if (prompt.includes('contextoverflow') && args.includes('-s')) {
   console.log(JSON.stringify({ type: 'error', sessionID, error: { message: 'context length exceeded: input is too long' } }));
   process.exit(1);
@@ -402,6 +415,33 @@ describe('factory2', () => {
     expect(last[last.indexOf('-s') + 1]).toBe('ses_new_1');
     expect(last).not.toContain('--fork');
   });
+
+  it('auto-retries a transient provider failure instead of failing the task', async () => {
+    const task = await client.call<Task>('task.addPrompt', { projectId, prompt: 'flakyprovider please' });
+    const snapshot = await client.waitFor((s) =>
+      s.tasks.find((t) => t.id === task.id)?.status === 'done');
+    expect(snapshot.tasks.find((t) => t.id === task.id)!.error).toBeNull();
+    const runs = await client.call<Run[]>('run.list', { taskId: task.id });
+    expect(runs).toHaveLength(2);
+    expect(runs[1]!.status).toBe('failed');
+    expect(runs[1]!.error).toContain('Not found for account');
+    expect(runs[0]!.status).toBe('done');
+  }, 20_000);
+
+  it('gives up after bounded transient retries and keeps the prior session', async () => {
+    const before = (await client.call<Snapshot>('snapshot.get')).projects.find((p) => p.id === projectId)!.session_id;
+    const task = await client.call<Task>('task.addPrompt', {
+      projectId, prompt: 'flakyalways please', dispatch: 'fresh',
+    });
+    const snapshot = await client.waitFor((s) =>
+      s.tasks.find((t) => t.id === task.id)?.status === 'failed');
+    expect(snapshot.tasks.find((t) => t.id === task.id)!.error).toContain('Not found for account');
+    const runs = await client.call<Run[]>('run.list', { taskId: task.id });
+    expect(runs).toHaveLength(3);
+    expect(runs.every((r) => r.status === 'failed')).toBe(true);
+    const after = snapshot.projects.find((p) => p.id === projectId)!.session_id;
+    expect(after).toBe(before);
+  }, 20_000);
 
   it('fresh dispatch starts a new session (no -s) and continue reuses it', async () => {
     const fresh = await client.call<Task>('task.add', { projectId, path: 'TODO.md', dispatch: 'fresh' });

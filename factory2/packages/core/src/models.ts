@@ -20,6 +20,29 @@ export function isContextOverflowError(message: string): boolean {
     .test(message);
 }
 
+/**
+ * Transient provider-side failures that are worth automatically retrying the
+ * same task (bounded by the caller): rate limits, provider outages, network
+ * resets, and provider registry misses such as NVIDIA's
+ * "Function '<id>': Not found for account '<id>'", which killed an otherwise
+ * healthy plan loop mid-run. Deliberately excludes auth errors, genuine
+ * model-not-found, and coding errors.
+ */
+export function isTransientProviderError(message: string | null | undefined): boolean {
+  if (!message) return false;
+  return /not found for account|function\s+'[^']+'\s*:\s*not found|rate.?limit|too many requests|\b429\b|quota exceeded|overloaded|service unavailable|bad gateway|temporarily unavailable|\b5\d\d\b|econnreset|socket hang up/i
+    .test(message);
+}
+
+/** Auto-retry a transient provider failure while the task has used <2 retries. */
+export function shouldAutoRetryTransientProviderError(
+  message: string | null | undefined,
+  transientFailuresIncludingCurrent: number,
+  maxAutoRetries = 2,
+): boolean {
+  return isTransientProviderError(message) && transientFailuresIncludingCurrent <= maxAutoRetries;
+}
+
 export function classifyError(message: string): FailureKind {
   const value = message.toLowerCase();
   if (/401|403|unauthor|authenticat|api key/.test(value)) return 'auth';

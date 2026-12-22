@@ -13,7 +13,7 @@ import {
 } from './store.js';
 import { type AdapterChild, runOpencode } from './adapter.js';
 import { extractPlanPath, fileDerivation, fileProgress, derivedPercent, reportedProgress, getPromptForTask } from './plan.js';
-import { isContextOverflowError } from './models.js';
+import { isContextOverflowError, isTransientProviderError, shouldAutoRetryTransientProviderError } from './models.js';
 import { pruneHistory } from './retention.js';
 import { capOutput } from './bytes.js';
 import { createLogger } from './logger.js';
@@ -304,6 +304,16 @@ export function createRunner(deps: RunnerDependencies) {
       const timeoutFailures = (deps.db.prepare("SELECT COUNT(*) AS n FROM runs WHERE task_id = ? AND error LIKE 'timeout after %'")
         .get(task.id) as { n: number }).n;
       const timeoutRetry = failed && autoResumeAfterTimeout(result, task, timeoutFailures);
+      // Transient provider failures (e.g. NVIDIA "Function '<id>': Not found
+      // for account") must not strand a plan loop: requeue the same task
+      // (same dispatch) up to 2 auto-retries instead of failing it terminally.
+      let providerRetry = false;
+      if (failed && !overflowRetry && !timeoutRetry) {
+        const rows = deps.db.prepare("SELECT error FROM runs WHERE task_id = ? AND status = 'failed'")
+          .all(task.id) as Array<{ error: string | null }>;
+        const transientFailures = rows.filter((row) => isTransientProviderError(row.error)).length;
+        providerRetry = shouldAutoRetryTransientProviderError(error, transientFailures);
+      }
       let taskStatus: TaskStatus;
       let taskDispatch: Dispatch | undefined;
       if (overflowRetry) {
@@ -312,6 +322,8 @@ export function createRunner(deps: RunnerDependencies) {
       } else if (timeoutRetry) {
         taskStatus = 'queued';
         taskDispatch = 'continue';
+      } else if (providerRetry) {
+        taskStatus = 'queued';
       } else {
         taskStatus = failed ? 'failed' : 'done';
       }
@@ -333,12 +345,21 @@ export function createRunner(deps: RunnerDependencies) {
           ...(contextInfo ? { contextWindowSource: contextInfo.source } : {}),
           ...(planProgress !== null ? { planProgress } : {}),
           ...(timeoutRetry ? { autoResume: true } : {}),
+          ...(providerRetry ? { providerAutoRetry: true } : {}),
         },
       });
-      if (result?.sessionId && result.sessionId !== project.session_id) {
+      // Only adopt a session from a successful run. Adopting a failed fresh
+      // attempt's brand-new session would discard the lane's last good
+      // session (the organ TODO2 iteration-8 failure did exactly this).
+      if (!failed && result?.sessionId && result.sessionId !== project.session_id) {
         deps.db.prepare('UPDATE projects SET session_id = ? WHERE id = ?').run(result.sessionId, project.id);
       }
-      if ((overflowRetry || timeoutRetry) && taskUpdated.changes > 0) {
+      if (providerRetry && taskUpdated.changes > 0) {
+        // The failure was transient/provider-side, not model capacity:
+        // don't make the auto-retry wait out the full cooldown.
+        for (const attemptedModel of attempted) modelRegistry.noteSuccess(attemptedModel);
+      }
+      if ((overflowRetry || timeoutRetry || providerRetry) && taskUpdated.changes > 0) {
         continuationScheduler.scheduleRetry(task.id, task.repo_path);
       }
       if (!failed && result && deps.config.autoContinue) {

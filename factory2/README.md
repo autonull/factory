@@ -339,6 +339,10 @@ the plan reports 100%:
   event. `progress >= 100` → `plan.complete`. Each continuation logs
   `plan.continue` (progress, iteration, fresh, tokens, percent, window).
 - Failed / timed-out / stopped runs end the loop. Retry or Continue resumes it.
+- Transient provider failures (rate limit, 5xx, provider registry misses like
+  NVIDIA's `Function '<id>': Not found for account`) auto-retry the same task
+  up to 2 times (cooldown cleared) before failing it; a failed run never
+  overwrites the lane's last good session.
 - Events: `plan.continue`, `plan.complete`, `plan.progressMissing`,
   `plan.capReached` (only when `FACTORY_MAX_ITERATIONS` > 0).
 - **Continue mode:** `FACTORY_CONTINUE_MODE=plain` (default) sends the literal

@@ -168,3 +168,12 @@ Do this first; later work builds directly on it.
 - [x] **F25 Space savings:** badge/meter row and filter/action row merged into one toolbar row; context meter and sparkline hide entirely until they have data (no placeholder boxes); meter track narrowed; tighter entry padding/gaps; text line-height raised for readability.
 - [x] **F26 Streaming performance:** live output renders are throttled to 200ms (trailing edge) instead of every animation frame — full re-parse + DOM rebuild at 60fps was the jank source. Snapshot updates still render immediately, so run completion is never delayed. Visible entry DOM capped at the newest 250 (was 500).
 - [x] **F27 Click-to-inspect stability:** clicking an older entry now pauses Follow instead of snapping back to the tail on re-render.
+
+## Follow-up 5 (2026-12-22): organ TODO2 iteration-8 failure diagnosis + fix
+
+**What happened (organ lane, plan loop iterations 1–8):** iterations 1–7 ran in one session (`ses_d642…`, progress 30→65%). Iteration 6 first hit a stall timeout (no output 300s mid-step); manual retry succeeded. Iteration 7 finished at 311k context tokens (31.1% of the 1M window > 30% threshold), so iteration 8 correctly switched to `fresh` with the full source prompt. ~7 minutes in, the sole queued model (NVIDIA nemotron-3-ultra) returned `Function '<uuid>': Not found for account '<id>'` and exited non-zero. With a one-model queue there was no fallback model, the task failed terminally, and the loop stranded at 65%.
+
+**Factory defects found and fixed:**
+- [x] **F23 Transient provider auto-retry:** `isTransientProviderError` + bounded policy (≤2 auto-retries) in `models.ts`; runner requeues the same task/dispatch on transient provider failures (rate limit, 5xx, registry misses), clears the attempted models' cooldowns so the retry doesn't wait it out, and tags `run.failed` with `providerAutoRetry`. Auth/model-not-found/coding errors are excluded.
+- [x] **F24 Session adoption gate:** project `session_id` is now adopted only from successful runs. The failed fresh attempt had overwritten the lane session with its partial new session (`ses_d63a…`); live DB reverted to the last good session with a `project.sessionRestored` audit event.
+- [x] **F25 Regression coverage:** unit tests for the classifier/policy; integration tests with a fake transient provider (auto-retry succeeds on 2nd run; exhausted retries keep the prior session). Suite 72/72.

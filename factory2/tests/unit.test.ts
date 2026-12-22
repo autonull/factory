@@ -9,7 +9,10 @@ import { capOutput, headBytes, readHead, tailBytes } from '../packages/core/src/
 import {
   changedFiles, headSha, isRepoRoot, logSinceSha, recentLog, statusPorcelain,
 } from '../packages/core/src/git.js';
-import { classifyError, isContextOverflowError, lookupContextWindowFromCache } from '../packages/core/src/models.js';
+import {
+  classifyError, isContextOverflowError, isTransientProviderError,
+  shouldAutoRetryTransientProviderError, lookupContextWindowFromCache,
+} from '../packages/core/src/models.js';
 import { killProcessGroupByPid, pidAlive, processLooksLikeAgent } from '../packages/core/src/process.js';
 import {
   COMPLETE_MARKER, contentLines, deriveWork, derivedPercent, fileDerivation, fileProgress,
@@ -481,5 +484,33 @@ describe('model queue bulk operations', () => {
     } finally {
       cleanup();
     }
+  });
+});
+
+describe('transient provider error retry policy', () => {
+  const organError = "Function '8c5526a6-7ce6-4d65-b5d6-62c72144cf15': Not found for account 'FipA8j5jawFUlKSqYuL6I14HGN8B04oU4ZMCHTE5XvQ'";
+
+  it('recognizes the organ iteration-8 provider error and other transients', () => {
+    expect(isTransientProviderError(organError)).toBe(true);
+    expect(isTransientProviderError('429 rate limit exceeded')).toBe(true);
+    expect(isTransientProviderError('503 Service Unavailable')).toBe(true);
+    expect(isTransientProviderError('socket hang up')).toBe(true);
+  });
+
+  it('does not retry auth, model-not-found, coding, or empty errors', () => {
+    expect(isTransientProviderError('401 Unauthorized: invalid api key')).toBe(false);
+    expect(isTransientProviderError('model not found: fake/nope')).toBe(false);
+    expect(isTransientProviderError('simulated failure')).toBe(false);
+    expect(isTransientProviderError('context length exceeded: input is too long')).toBe(false);
+    expect(isTransientProviderError('')).toBe(false);
+    expect(isTransientProviderError(null)).toBe(false);
+    expect(isTransientProviderError(undefined)).toBe(false);
+  });
+
+  it('bounds auto-retries to two transient failures including the current one', () => {
+    expect(shouldAutoRetryTransientProviderError(organError, 1)).toBe(true);
+    expect(shouldAutoRetryTransientProviderError(organError, 2)).toBe(true);
+    expect(shouldAutoRetryTransientProviderError(organError, 3)).toBe(false);
+    expect(shouldAutoRetryTransientProviderError('simulated failure', 1)).toBe(false);
   });
 });
