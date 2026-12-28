@@ -1,4 +1,4 @@
-import { h, icon, statusBadge } from './dom.js';
+import { h, icon, statusBadge, attachOverlayKeys } from './dom.js';
 import { fmtDuration } from './helpers.js';
 import {
   state, laneData, displayedRun, ensureInfo, modelSelect, modelHintNode,
@@ -21,33 +21,6 @@ const PANELS = [
   { id: 'log', label: 'Log', icon: '📜', make: createEventsPane, key: 'L', hint: 'lane events' },
 ];
 
-/** Esc closes, backdrop click closes, Tab stays trapped inside the dialog. */
-function attachOverlayKeys(overlay, dialog, onClose) {
-  overlay.addEventListener('click', (event) => {
-    if (event.target === event.currentTarget) onClose();
-  });
-  overlay.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopPropagation();
-      onClose();
-      return;
-    }
-    if (event.key !== 'Tab') return;
-    const focusables = [...dialog.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
-      .filter((el) => el.offsetParent !== null || el === document.activeElement);
-    if (!focusables.length) return;
-    const first = focusables[0];
-    const last = focusables[focusables.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  });
-}
 
 export function createLaneController(projectId) {
   let activeProjectId = projectId;
