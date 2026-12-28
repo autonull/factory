@@ -22,7 +22,9 @@ import {
   openModal, closeModal, modal, createAddLaneModal, createHotkeysModal, createCommandPalette,
 } from './modals.js';
 import { renderEventEntry, renderEventEntries } from './views-activity.js';
-import { modelsView, mainView, render, tick } from './render.js';
+import { mainView, render } from './render.js';
+import { modelsView } from './views-models.js';
+import { tick } from './tick.js';
 
 export { state };
 export { resolvedTheme, applyTheme, toggleTheme };

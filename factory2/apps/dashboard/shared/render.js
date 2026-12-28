@@ -1,6 +1,6 @@
 // Render orchestration: one persistent shell, swapped view content, overlays.
 import { state, laneData } from './state-core.js';
-import { createLaneController, destroyLaneController } from '../panes/lane.js';
+import { createLaneController, destroyLaneController } from './lane.js';
 import { sidebar, ensureShell, parseRoute } from './shell.js';
 import { overviewView } from './views-overview.js';
 import { runsView } from './views-runs.js';

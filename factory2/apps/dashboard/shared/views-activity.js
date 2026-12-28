@@ -1,8 +1,9 @@
 // Activity / event rendering (lane log + Activity page).
 import { state, currentProject } from './state-core.js';
-import { h, icon, statusBadge } from './dom.js';
-import { fmtTime, shortText, fmtDuration, filterEvents } from './helpers.js';
+import { h, icon, statusBadge, fmtTime } from './dom.js';
+import { shortText, fmtDuration, filterEvents } from './helpers.js';
 import { EVENTS_DISPLAY_LIMIT } from './constants.js';
+import { render } from './state.js';
 
 /** One-line human summary of an event payload; raw JSON stays behind the expander. */
 function eventSummary(entry) {
@@ -61,4 +62,38 @@ export function renderEventEntry(entry, { showProject = true } = {}) {
 export function renderEventEntries(entries, emptyMessage = 'No events.', opts = {}) {
   if (!entries.length) return [h('li', { class: 'empty' }, emptyMessage)];
   return entries.slice(0, EVENTS_DISPLAY_LIMIT).map((entry) => renderEventEntry(entry, opts));
+}
+/** Activity page: all lane events with text + level filters. */
+export function activityView() {
+  const filterInput = h('input', {
+    type: 'search',
+    placeholder: 'Filter events…',
+    class: 'event-filter',
+    'aria-label': 'Filter events',
+    value: state.eventFilter ?? '',
+    on: { input: (event) => { state.eventFilter = event.target.value; render(); } },
+  });
+  const levelSelect = h('select', {
+    class: 'event-level-filter',
+    'aria-label': 'Filter by level',
+    on: { change: (event) => { state.eventLevelFilter = event.target.value || ''; render(); } },
+  },
+    h('option', { value: '' }, 'All levels'),
+    h('option', { value: 'info' }, 'ℹ️ Info'),
+    h('option', { value: 'warn' }, '⚠️ Warn'),
+    h('option', { value: 'error' }, '❌ Error'),
+  );
+  levelSelect.value = state.eventLevelFilter ?? '';
+  const entries = filterEvents(state.events, { text: state.eventFilter, level: state.eventLevelFilter });
+  return h('div', { class: 'stack activity-view' },
+    h('header', { class: 'spread page-header' },
+      h('div', { class: 'stack tight' },
+        h('h2', {}, icon('📜'), ' Activity'),
+        h('p', { class: 'muted small' }, `${state.events.length} total events`),
+      ),
+      h('div', { class: 'row small event-toolbar' }, filterInput, levelSelect),
+    ),
+    h('div', { class: 'row small' }, h('span', { class: 'muted small', role: 'status' }, `${entries.length} of ${state.events.length} events`)),
+    h('ul', { class: 'events', 'aria-label': 'Activity events' }, ...renderEventEntries(entries)),
+  );
 }

@@ -13,6 +13,10 @@ import {
   dispatchLabel, taskLabel, shortText, lastLines, filterEvents,
 } from './helpers.js';
 
+// Re-exported so consumers (e.g. modals) can get the render function from
+// the shell module without importing render.js directly.
+export { render } from './render.js';
+
 export function registerLaneForm() {
   return h('button', {
     class: 'add-lane-btn',
@@ -34,7 +38,7 @@ function closeSidebarOnMobile() {
   state.sidebarOpen = false;
   localStorage.setItem('factory2.sidebarOpen', '0');
 }
-function ensureShell() {
+export function ensureShell() {
   if (shell) return shell;
   const sidebarEl = h('aside', { class: 'sidebar', 'aria-label': 'Workspace navigation' });
   const mainEl = h('main', { class: 'view-root', id: 'view-root' });

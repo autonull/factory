@@ -1,6 +1,7 @@
 // Models page: queue management + API fetch preview.
-import { state, listModels, queueSummary, modelSummary } from './state-models.js';
+import { state, listModels, queueSummary, modelSummary, render } from './state.js';
 import { call, fail, toast } from './rpc.js';
+import { buildFetchPreview, fetchModelsFromApi, validateModelIdentifier } from './views-models-fetch.js';
 import { modelAvailability, coolingLeft } from './helpers.js';
 import { h, icon, badgeIcon } from './dom.js';
 
@@ -103,104 +104,6 @@ export async function modelsView() {
     value: state.modelFilter ?? '',
     on: { input: (event) => { state.modelFilter = event.target.value; render(); } },
   });
-  function buildFetchPreview() {
-    const preview = state.modelFetchPreview;
-    if (!preview) return null;
-    const filterInput = h('input', {
-      type: 'search',
-      placeholder: 'Filter fetched models…',
-      'aria-label': 'Filter fetched models',
-      value: preview.filter ?? '',
-      on: { input: (event) => { preview.filter = event.target.value; render(); } },
-    });
-    const needle = (preview.filter ?? '').toLowerCase();
-    const visible = preview.models.filter((id) => !needle || id.toLowerCase().includes(needle));
-    const existing = new Set(models.map((model) => model.identifier));
-    const list = h('ul', { class: 'fetched-models', 'aria-label': `Models available from ${preview.provider}` });
-    const shown = visible.slice(0, 200);
-    list.replaceChildren(...shown.map((identifier) => {
-      const already = existing.has(identifier);
-      return h('li', { class: 'fetched-model' },
-        h('label', { class: 'row', title: already ? 'Already in the queue' : identifier },
-          h('input', {
-            type: 'checkbox',
-            checked: preview.selected.has(identifier),
-            disabled: already,
-            'aria-label': `Queue ${identifier}`,
-            on: {
-              change: (event) => {
-                if (event.target.checked) preview.selected.add(identifier);
-                else preview.selected.delete(identifier);
-                render();
-              },
-            },
-          }),
-          h('span', { class: 'mono small' }, identifier),
-          already ? h('span', { class: 'small muted' }, 'in queue') : null,
-        ),
-      );
-    }));
-    if (!shown.length) {
-      list.replaceChildren(h('li', { class: 'empty' }, 'No fetched models match.'));
-    }
-    const addSelectedBtn = h('button', {
-      class: 'small primary',
-      type: 'button',
-      disabled: preview.selected.size === 0,
-      on: {
-        click: async () => {
-          const selected = [...preview.selected];
-          if (!selected.length) return;
-          addSelectedBtn.disabled = true;
-          addSelectedBtn.textContent = '⏳ Adding…';
-          try {
-            const result = await call('model.addMany', { identifiers: selected });
-            const added = result?.added?.length ?? selected.length;
-            const skipped = result?.skipped?.length ?? 0;
-            state.modelFetchPreview = null;
-            toast(`Added ${added} model(s) from ${preview.provider}${skipped ? ` · ${skipped} skipped (already queued)` : ''}`, 'success');
-          } catch (error) {
-            fail(error);
-          }
-          render();
-        },
-      },
-    }, icon('➕'), ` Add selected (${preview.selected.size})`);
-    return h('div', { class: 'fetched-preview stack tight' },
-      h('p', { class: 'small muted', role: 'status' },
-        `${preview.models.length} models available from ${preview.provider} — nothing added yet. Tick models to queue (providers can return 300+).`),
-      h('div', { class: 'row small fetched-actions' },
-        filterInput,
-        h('button', {
-          class: 'small',
-          type: 'button',
-          on: {
-            click: () => {
-              for (const identifier of visible) {
-                if (!existing.has(identifier)) preview.selected.add(identifier);
-              }
-              render();
-            },
-          },
-        }, 'Select filtered'),
-        h('button', {
-          class: 'small',
-          type: 'button',
-          on: { click: () => { preview.selected.clear(); render(); } },
-        }, 'Clear selection'),
-        addSelectedBtn,
-        h('button', {
-          class: 'small',
-          type: 'button',
-          on: { click: () => { state.modelFetchPreview = null; render(); } },
-        }, icon('✕'), ' Discard preview'),
-      ),
-      visible.length > shown.length
-        ? h('p', { class: 'small muted' }, `Showing ${shown.length} of ${visible.length} matching — refine the filter to see more.`)
-        : null,
-      list,
-    );
-  }
   const rowFor = (model, index) => {
     const availability = modelAvailability(model, now);
     const cooling = availability === 'cooling';
@@ -335,7 +238,7 @@ export async function modelsView() {
       apiForm,
       h('p', { class: 'small muted' },
         'Enter a provider ID (e.g., openai, anthropic, openscale) to preview its models, then tick only the ones to queue. Nothing is added automatically.'),
-      buildFetchPreview(),
+      buildFetchPreview({ models, preview: state.modelFetchPreview, rerender: render }),
     ),
     models.length === 0
       ? null
@@ -365,29 +268,4 @@ export async function modelsView() {
       ),
   );
 }
-async function fetchModelsFromApi(provider) {
-  try {
-    const result = await call('model.fetch', { provider });
-    return result?.models ?? [];
-  } catch (error) {
-    fail(error);
-    return [];
-  }
-}
-/** Non-blocking validation of a model identifier against the opencode API. */
-async function validateModelIdentifier(identifier) {
-  try {
-    const slash = identifier.indexOf('/');
-    if (slash <= 0) return;
-    const provider = identifier.slice(0, slash);
-    const models = await fetchModelsFromApi(provider);
-    const found = models.includes(identifier);
-    if (!found) {
-      toast(`⚠️ Model "${identifier}" not found in ${provider}'s opencode API list — may fail at run time`, 'warn');
-    }
-  } catch {
-    // Non-blocking: swallow errors (API unavailable, etc.)
-  }
-}
-
 
