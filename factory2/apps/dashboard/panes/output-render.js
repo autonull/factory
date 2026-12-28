@@ -5,7 +5,7 @@ import { h, icon } from '../shared/dom.js';
 import { contextFraction, contextPercent, taskLabel, shortText } from '../shared/helpers.js';
 import {
   DEFAULT_CONTEXT_WINDOW, SPARKLINE_MAX_RUNS, SPARKLINE_WIDTH, SPARKLINE_HEIGHT,
-  OUTPUT_ENTRIES_MAX,
+  OUTPUT_ENTRIES_MAX, SPARKLINE_OK_RATIO, SPARKLINE_WARN_RATIO,
 } from '../shared/constants.js';
 import { entryEmoji, TOOL_EMOJI } from './output-parse.js';
 
@@ -259,7 +259,7 @@ export function drawSparkline(runs, sparklineEl) {
     else ctx.lineTo(x, y);
   });
   const lastVal = data[data.length - 1];
-  const color = lastVal < 0.5 ? cssVar('--ok', '#65d6a6') : lastVal < 0.8 ? cssVar('--warn', '#f4c95d') : cssVar('--bad', '#ff7b7b');
+  const color = lastVal < SPARKLINE_OK_RATIO ? cssVar('--ok', '#65d6a6') : lastVal < SPARKLINE_WARN_RATIO ? cssVar('--warn', '#f4c95d') : cssVar('--bad', '#ff7b7b');
   ctx.strokeStyle = color;
   ctx.lineWidth = 2;
   ctx.stroke();

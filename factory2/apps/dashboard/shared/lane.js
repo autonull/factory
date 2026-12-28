@@ -1,4 +1,5 @@
 import { h, icon, statusBadge, attachOverlayKeys } from './dom.js';
+import { STALL_THRESHOLD_RATIO } from './constants.js';
 import { fmtDuration } from './helpers.js';
 import {
   state, laneData, displayedRun, ensureInfo, modelSelect, modelHintNode,
@@ -247,7 +248,7 @@ export function createLaneController(projectId) {
     const stallMs = state.snapshot.limits?.stallMs ?? 0;
     const lastActivity = run ? state.runActivity.get(run.id) ?? run.started_at ?? 0 : 0;
     const idleMs = data.running && run ? Date.now() - lastActivity : 0;
-    const stalled = Boolean(data.running && run && stallMs > 0 && idleMs >= stallMs * 0.8);
+    const stalled = Boolean(data.running && run && stallMs > 0 && idleMs >= stallMs * STALL_THRESHOLD_RATIO);
     const sessionId = project.session_id ?? run?.session_id ?? null;
     panelButtons.clear();
     header.replaceChildren(

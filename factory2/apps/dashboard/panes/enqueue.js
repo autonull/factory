@@ -1,3 +1,4 @@
+import { TOAST_DEFAULT_DURATION } from '../shared/constants.js';
 import { h, icon } from '../shared/dom.js';
 import {
   state, dispatchOptions, call, fail, toast,
@@ -85,7 +86,7 @@ export function createEnqueuePane({ onQueued } = {}) {
     if (message) {
       feedbackTimer = setTimeout(() => {
         if (feedback.textContent === message) feedback.textContent = '';
-      }, 3000);
+      }, TOAST_DEFAULT_DURATION);
     }
   }
 

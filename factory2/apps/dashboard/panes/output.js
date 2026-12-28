@@ -7,6 +7,7 @@ import {
 } from '../shared/state.js';
 import {
   SPARKLINE_WIDTH, SPARKLINE_HEIGHT, URL_REVOKE_DELAY_MS,
+  FONT_SIZE_MIN, FONT_SIZE_MAX, SCROLL_NEAR_BOTTOM_PX,
 } from '../shared/constants.js';
 import { parseEntriesIncremental } from './output-parse.js';
 import {
@@ -33,8 +34,8 @@ export function createOutputPane() {
     on: { input: (event) => { state.outputFilter = event.target.value; renderEntries(); } },
   });
   const fontSizeEl = h('input', {
-    type: 'range', min: '0.7', max: '1.3', step: '0.05', value: String(state.fontSize),
-    'aria-label': 'Output font size', class: 'font-size-slider', title: 'Output font size (0.7–1.3rem)',
+    type: 'range', min: String(FONT_SIZE_MIN), max: String(FONT_SIZE_MAX), step: '0.05', value: String(state.fontSize),
+    'aria-label': 'Output font size', class: 'font-size-slider', title: `Output font size (${FONT_SIZE_MIN}–${FONT_SIZE_MAX}rem)`,
     on: {
       input: (event) => {
         state.fontSize = parseFloat(event.target.value);
@@ -140,7 +141,7 @@ export function createOutputPane() {
     class: 'output-entries', tabIndex: 0, 'aria-label': 'Structured output log',
   });
   entriesContainer.addEventListener('scroll', () => {
-    const nearBottom = entriesContainer.scrollHeight - entriesContainer.scrollTop - entriesContainer.clientHeight <= 32;
+    const nearBottom = entriesContainer.scrollHeight - entriesContainer.scrollTop - entriesContainer.clientHeight <= SCROLL_NEAR_BOTTOM_PX;
     const next = !nearBottom;
     if (next !== state.scrollLock) {
       state.scrollLock = next;

@@ -1,6 +1,7 @@
 // Second tick: cooldown countdowns, elapsed timers, stall badge, timeout.
-import { state } from './state-core.js';
+import { STALL_THRESHOLD_RATIO } from './constants.js';
 import { fmtDuration, coolingLeft } from './helpers.js';
+import { state } from './state-core.js';
 
 export function tick() {
   const now = Date.now();
@@ -28,7 +29,7 @@ export function tick() {
     const stallMs = Number(el.getAttribute('data-stall-ms'));
     if (!last || !stallMs) continue;
     const idle = now - last;
-    const stalled = idle >= stallMs * 0.8;
+    const stalled = idle >= stallMs * STALL_THRESHOLD_RATIO;
     el.hidden = !stalled;
     if (stalled) el.textContent = `⚠️ stalled (${fmtDuration(idle)})`;
   }

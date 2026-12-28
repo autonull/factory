@@ -1,7 +1,10 @@
 // Core state object, theme, domain selectors, and model list.
 // No imports from the leaf modules (rpc, views, modals, shell) — keeps this
 // module acyclic so every other module can import { state } from here.
-import { STATUS_ICONS, DISPATCHES, GAP_MARKER_THRESHOLD_MS, OUTPUT_ENTRIES_MAX } from './constants.js';
+import {
+  STATUS_ICONS, DISPATCHES, GAP_MARKER_THRESHOLD_MS, OUTPUT_ENTRIES_MAX,
+  FONT_SIZE_MIN, FONT_SIZE_MAX,
+} from './constants.js';
 import {
   h, icon, badgeIcon, statusBadge, fmtTime, makeButton, copyToClipboard, downloadBlob,
   focusDescriptor, restoreFocusDescriptor,
@@ -26,7 +29,7 @@ let pendingFocus = null;
 
 function savedFontSize() {
   const value = parseFloat(localStorage.getItem('factory2.fontSize') ?? '');
-  return Number.isFinite(value) && value >= 0.7 && value <= 1.3 ? value : 1.0;
+  return Number.isFinite(value) && value >= FONT_SIZE_MIN && value <= FONT_SIZE_MAX ? value : 1.0;
 }
 
 function initialSidebarOpen() {

@@ -1,7 +1,10 @@
 // WebSocket RPC, toasts, output streaming, and the connection lifecycle.
 // Imports only the live `state` object from state-core — acyclic.
 import { state } from './state-core.js';
-import { EVENTS_ARRAY_LIMIT, OUTPUT_MAX_BYTES, TOAST_DEFAULT_DURATION } from './constants.js';
+import {
+  EVENTS_ARRAY_LIMIT, OUTPUT_MAX_BYTES, TOAST_DEFAULT_DURATION, TOAST_ERROR_DURATION,
+  OUTPUT_RENDER_MIN_MS,
+} from './constants.js';
 import { render, parseRoute } from './shell.js';
 
 let ws;
@@ -22,7 +25,7 @@ export function call(method, params = {}) {
 export function fail(error) {
   const message = error instanceof Error ? error.message : String(error);
   state.notice = message;
-  toast(message, 'error', 5000);
+  toast(message, 'error', TOAST_ERROR_DURATION);
 }
 
 export function toast(message, type = 'info', duration = TOAST_DEFAULT_DURATION) {
@@ -36,7 +39,6 @@ export function toast(message, type = 'info', duration = TOAST_DEFAULT_DURATION)
   }, duration);
 }
 
-const OUTPUT_RENDER_MIN_MS = 200;
 export function appendOutput(runId, text) {
   const next = (state.outputs.get(runId) ?? '') + text;
   state.outputs.set(runId, next.length > OUTPUT_MAX_BYTES ? next.slice(-OUTPUT_MAX_BYTES) : next);
