@@ -2,7 +2,7 @@ import type { TaskRow } from './store.js';
 import type { ProjectRow } from './store.js';
 import type { TaskStatus, Dispatch } from './store.js';
 import type { AdapterChild } from './adapter.js';
-import type { RunnerContext } from './runner.js';
+import type { RunnerContext } from './runner-types.js';
 import { extractPlanPath, fileDerivation, fileProgress, derivedPercent, reportedProgress } from './plan.js';
 import { isContextOverflowError, isTransientProviderError, shouldAutoRetryTransientProviderError } from './models.js';
 import { finalizeRun } from './finalize-run.js';

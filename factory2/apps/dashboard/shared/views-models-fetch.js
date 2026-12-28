@@ -4,6 +4,7 @@
 import { state } from './state.js';
 import { call, fail, toast } from './rpc.js';
 import { h } from './dom.js';
+import { FETCHED_MODELS_LIMIT } from './constants.js';
 
 /** Probe the opencode API for models of a provider; retries once on failure. */
 export async function fetchModelsFromApi(provider) {
@@ -47,7 +48,7 @@ export function buildFetchPreview({ models, preview, rerender }) {
   const visible = preview.models.filter((id) => !needle || id.toLowerCase().includes(needle));
   const existing = new Set(models.map((model) => model.identifier));
   const list = h('ul', { class: 'fetched-models', 'aria-label': `Models available from ${preview.provider}` });
-  const shown = visible.slice(0, 200);
+  const shown = visible.slice(0, FETCHED_MODELS_LIMIT);
   list.replaceChildren(...shown.map((identifier) => {
     const already = existing.has(identifier);
     return h('li', { class: 'fetched-model' },

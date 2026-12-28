@@ -1,7 +1,7 @@
 import type { TaskRow } from './store.js';
 import type { ProjectRow } from './store.js';
 import type { AdapterChild } from './adapter.js';
-import type { RunnerContext } from './runner.js';
+import type { RunnerContext } from './runner-types.js';
 import { createLogger } from './logger.js';
 
 const log = createLogger('run-attempts');

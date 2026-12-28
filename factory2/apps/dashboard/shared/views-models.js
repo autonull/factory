@@ -4,8 +4,8 @@ import { call, fail, toast } from './rpc.js';
 import { buildFetchPreview, fetchModelsFromApi, validateModelIdentifier } from './views-models-fetch.js';
 import { modelAvailability, coolingLeft } from './helpers.js';
 import { h, icon, badgeIcon } from './dom.js';
+import { MODELS_LIST_CAP } from './constants.js';
 
-const CAP = 100;
 export async function modelsView() {
   const queue = queueSummary();
   const models = queue.models;
@@ -195,8 +195,8 @@ export async function modelsView() {
   const indexedRows = models
     .map((model, index) => ({ model, index }))
     .filter(({ model }) => !modelNeedle || model.identifier.toLowerCase().includes(modelNeedle));
-  const capped = !state.modelsShowAll && indexedRows.length > CAP && !modelNeedle;
-  const visibleRows = capped ? indexedRows.slice(0, CAP) : indexedRows;
+  const capped = !state.modelsShowAll && indexedRows.length > MODELS_LIST_CAP && !modelNeedle;
+  const visibleRows = capped ? indexedRows.slice(0, MODELS_LIST_CAP) : indexedRows;
   const rows = visibleRows.map(({ model, index }) => rowFor(model, index));
   let note = null;
   if (models.length === 0) {
@@ -256,7 +256,7 @@ export async function modelsView() {
               on: { click: () => { state.modelsShowAll = true; render(); } },
             }, icon('👁'), ` Show all ${models.length} models`),
           )
-          : state.modelsShowAll && !modelNeedle && models.length > CAP
+          : state.modelsShowAll && !modelNeedle && models.length > MODELS_LIST_CAP
             ? h('div', { class: 'row' },
               h('button', {
                 class: 'small',
