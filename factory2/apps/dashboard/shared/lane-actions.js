@@ -1,7 +1,9 @@
 // Lane-level actions: continue / wrap-up / retry, plus the status line.
-// Imports state + RPC only — acyclic.
+// Imports state, RPC, and shell (parseRoute) — parseRoute is only called at
+// runtime, so the shell/render/lane import cycle stays benign.
 import { state, laneData, displayedRun } from './state-core.js';
 import { call, fail } from './rpc.js';
+import { parseRoute } from './shell.js';
 import {
   fmtDuration, coolingLeft, queueSummaryFromModels, resolvePlanPathFrom, shortText,
 } from './helpers.js';
@@ -9,15 +11,7 @@ import { STATUS_ICONS } from './constants.js';
 import { nextReadyModel } from './state-models.js';
 
 function visibleLane() {
-  const route = (() => {
-    const hash = location.hash.replace(/^#\/?/, '');
-    if (!hash) return { view: 'overview' };
-    if (hash.startsWith('lane/')) return { view: 'lane', projectId: hash.slice(5) };
-    if (hash === 'models') return { view: 'models' };
-    if (hash === 'activity') return { view: 'activity' };
-    if (hash === 'runs') return { view: 'runs' };
-    return { view: 'overview' };
-  })();
+  const route = parseRoute();
   return route.view === 'lane' ? route : null;
 }
 function addPlanPromptTask(projectId, prompt, planPath, dispatch = 'continue') {
