@@ -186,6 +186,6 @@ export function planOptions(todoFiles) {
 export function listModels() {
   return state.snapshot.models ?? [];
 }
-export function queueSummary() {
-  return queueSummaryFromModels(listModels(), Date.now());
+export function queueSummary(now = Date.now()) {
+  return queueSummaryFromModels(listModels(), now);
 }

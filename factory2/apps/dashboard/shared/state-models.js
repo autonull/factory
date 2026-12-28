@@ -1,18 +1,13 @@
 // Model selection, readiness hints, and the lane model picker.
 // Reads the live `state` object; all functions are pure in `state`/`now`.
+import { listModels, queueSummary } from './state-core.js';
 import { state } from './state.js';
 import {
   isCooling, coolingLeft, modelAvailability, contextFraction, contextPercent,
-  dispatchLabel, shortText, queueSummaryFromModels,
+  dispatchLabel, shortText,
 } from './helpers.js';
 import { h, icon } from './dom.js';
 
-export function listModels() {
-  return state.snapshot.models ?? [];
-}
-export function queueSummary(now = Date.now()) {
-  return queueSummaryFromModels(listModels(), now);
-}
 export function modelSummary(project) {
   const { models, ready, cooling, disabled } = queueSummary();
   const now = Date.now();
