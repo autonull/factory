@@ -283,16 +283,21 @@ export function requireModel(db: Db, id: string): ModelRow {
   return toModel(row);
 }
 
+/** Next priority to assign: one above the current maximum (or 0 when empty). */
+function nextModelPriority(db: Db): number {
+  return (db.prepare('SELECT COALESCE(MAX(priority), -1) + 1 AS priority FROM models')
+    .get() as { priority: number }).priority;
+}
+
 export function addModelRow(db: Db, identifier: string): ModelRow {
   const value = identifier.trim();
   if (!value) throw new Error('identifier required');
   if (getModelByIdentifier(db, value)) throw new Error(`already in the model queue: ${value}`);
   const id = newId();
-  const next = db.prepare('SELECT COALESCE(MAX(priority), -1) + 1 AS priority FROM models')
-    .get() as { priority: number };
+  const priority = nextModelPriority(db);
   const now = Date.now();
   db.prepare('INSERT INTO models (id, identifier, enabled, priority, created_at) VALUES (?, ?, 1, ?, ?)')
-    .run(id, value, next.priority, now);
+    .run(id, value, priority, now);
   return requireModel(db, id);
 }
 
@@ -313,9 +318,7 @@ export function addModels(db: Db, identifiers: string[]): { added: string[]; ski
   const insert = db.prepare(
     'INSERT INTO models (id, identifier, enabled, priority, created_at) VALUES (?, ?, 1, ?, ?)',
   );
-  const nextRow = db.prepare('SELECT COALESCE(MAX(priority), -1) + 1 AS priority FROM models')
-    .get() as { priority: number };
-  let priority = nextRow.priority;
+  let priority = nextModelPriority(db);
   const now = Date.now();
   const clean = identifiers.map((value) => String(value ?? '').trim()).filter(Boolean);
   if (!clean.length) throw new Error('identifiers required');

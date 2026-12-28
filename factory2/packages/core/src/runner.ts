@@ -10,6 +10,7 @@ import {
   requireTask,
   newId,
   insertTask,
+  type ProjectRow,
 } from './store.js';
 import { type AdapterChild, runOpencode } from './adapter.js';
 import { extractPlanPath, fileDerivation, fileProgress, derivedPercent, reportedProgress, getPromptForTask } from './plan.js';
@@ -161,6 +162,13 @@ export function createRunner(deps: RunnerDependencies) {
     runningRunId = runId;
     // Pipeline: prepare next queued task while this one runs
     void prepareNextTask();
+    const prompt = await beginRun(task, project, runId, startedAt);
+    const { result, usedModel, sessionId, yielded, lastError, attempted } = await runAttempts(task, project, runId, prompt);
+    await concludeRun(task, project, runId, startedAt, { result, usedModel, sessionId, yielded, lastError, attempted });
+  }
+
+  /** Insert the run row, mark the task running, and emit the start event. */
+  async function beginRun(task: TaskRow & { repo_path: string }, project: ProjectRow, runId: string, startedAt: number): Promise<string> {
     deps.db.prepare("INSERT INTO runs (id, task_id, project_id, status, started_at) VALUES (?, ?, ?, 'running', ?)")
       .run(runId, task.id, task.project_id, startedAt);
     setTaskStatus(deps.db, task.id, 'running', { from: 'queued', error: null, updatedAt: startedAt });
@@ -171,8 +179,16 @@ export function createRunner(deps: RunnerDependencies) {
       payload: { kind: task.kind, plan: task.path, dispatch: task.dispatch, sessionId: project.session_id },
     });
     events.emitSnapshot();
+    return task.kind === 'prompt' ? (task.prompt ?? '') : getPromptForTask(task.path);
+  }
 
-    const prompt = task.kind === 'prompt' ? (task.prompt ?? '') : getPromptForTask(task.path);
+  /** Run the model-selection + execution loop until the run completes, yields, or is stopped. */
+  async function runAttempts(
+    task: TaskRow & { repo_path: string },
+    project: ProjectRow,
+    runId: string,
+    prompt: string,
+  ): Promise<{ result: Awaited<AdapterChild['promise']> | null; usedModel: string | null; sessionId: string | null; yielded: boolean; lastError: string | null; attempted: string[] }> {
     const attempted = new Set<string>();
     const announcedWaits = new Set<string>();
     let sessionId = project.session_id;
@@ -192,7 +208,6 @@ export function createRunner(deps: RunnerDependencies) {
       if (shouldYieldTask(elapsed, deps.config.maxRunTimeMs, otherQueued)) {
         log.info('[yield] task=%s yielding after %dms, %d other queued', task.id, elapsed, otherQueued);
         appendOutput(runId, `\n[yield] yielding after ${Math.round(elapsed / 1000)}s to allow other tasks to run\n`);
-        // Stop the current run
         const target = runningChild;
         target?.kill('SIGTERM');
         setTimeout(() => { target?.kill('SIGKILL'); }, 2_000).unref();
@@ -203,8 +218,8 @@ export function createRunner(deps: RunnerDependencies) {
     }
 
     for (;;) {
-      if (await checkYield()) break;
-      if (stoppingRunId === runId || shuttingDown) break;
+      if (await checkYield()) return { result, usedModel, sessionId, yielded: true, lastError, attempted: [...attempted] };
+      if (stoppingRunId === runId || shuttingDown) return { result, usedModel, sessionId, yielded: false, lastError, attempted: [...attempted] };
       const freshProject = requireProject(deps.db, task.project_id);
       const choice = modelRegistry.nextModel(freshProject.model, attempted);
       if (!choice.model) {
@@ -226,7 +241,7 @@ export function createRunner(deps: RunnerDependencies) {
           continue;
         }
         lastError ??= 'no available model — enable a model in Models';
-        break;
+        return { result, usedModel, sessionId, yielded: false, lastError, attempted: [...attempted] };
       }
       const model = choice.model;
       attempted.add(model);
@@ -255,12 +270,12 @@ export function createRunner(deps: RunnerDependencies) {
       clearInterval(yieldTimer);
       runningChild = null;
       result = attempt;
-      if (stoppingRunId === runId) break;
-      if (yielded) break;
+      if (stoppingRunId === runId) return { result, usedModel, sessionId, yielded: false, lastError, attempted: [...attempted] };
+      if (yielded) return { result, usedModel, sessionId, yielded: true, lastError, attempted: [...attempted] };
       if (!attempt.timedOut && attempt.exitCode === 0) {
         modelRegistry.noteSuccess(model);
         lastError = null;
-        break;
+        return { result, usedModel, sessionId, yielded: false, lastError, attempted: [...attempted] };
       }
       lastError = attempt.error;
       modelRegistry.noteFailure(model);
@@ -278,6 +293,17 @@ export function createRunner(deps: RunnerDependencies) {
         });
       }
     }
+  }
+
+  /** Finalize a completed/yielded/stopped run: status, retries, session adoption, continuation. */
+  async function concludeRun(
+    task: TaskRow & { repo_path: string },
+    project: ProjectRow,
+    runId: string,
+    startedAt: number,
+    outcome: { result: Awaited<AdapterChild['promise']> | null; usedModel: string | null; sessionId: string | null; yielded: boolean; lastError: string | null; attempted: string[] },
+  ): Promise<void> {
+    const { result, usedModel, sessionId, yielded, lastError, attempted } = outcome;
     const stopped = stoppingRunId === runId;
     const endedAt = Date.now();
     if (!stopped && !yielded) {
@@ -406,7 +432,7 @@ export function createRunner(deps: RunnerDependencies) {
         projectId: task.project_id,
         taskId: task.id,
         runId,
-        payload: { elapsedMs: endedAt - runStartedAt, resumed: true, maxRunTimeMs: deps.config.maxRunTimeMs },
+        payload: { elapsedMs: endedAt - startedAt, resumed: true, maxRunTimeMs: deps.config.maxRunTimeMs },
       });
       enqueue({ ...task, status: 'queued', dispatch: 'continue' } as TaskRow & { repo_path: string });
       events.emitSnapshot();
