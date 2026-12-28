@@ -56,7 +56,7 @@ export function createAdvancedPane() {
       modelSummaryEl,
       modelNote,
       h('p', { class: 'small muted' },
-        'Change the preference with the model selector in the lane header (above the output). Auto uses the next ready model in the queue; a specific model is tried first, then the queue takes over.'),
+        'Change it in the lane header. Auto uses the next ready model; a specific model is tried first, then the queue takes over.'),
       h('a', { class: 'small', href: '#/models' }, icon('⚙️'), ' Manage model queue ', h('kbd', { class: 'key key-models' }, 'M'), ' →'),
     ),
     h('section', { class: 'settings-section stack tight' },
@@ -87,14 +87,18 @@ export function createAdvancedPane() {
       modelSummaryEl.replaceChildren(icon('🧠'), ` Preference: ${project.model ?? 'Auto (queue)'}`);
       modelNote.replaceChildren(...modelHintNode(project));
       const l = state.snapshot.limits;
-      limits.textContent = l
-        ? [
-          `timeouts: first output ${seconds(l.firstOutputMs)} · stall ${seconds(l.stallMs)} · total ${seconds(l.totalMs)}`,
-          `plan loop: ${l.autoContinue ? 'on' : 'off'} · report 100% → stop · no report → assume complete + warn`,
-          `fresh session above ${l.contextThresholdPercent ?? '—'}% context (window lookup in opencode, fallback ${l.contextWindowTokens ?? '—'} tokens)`,
-          `continue prompt "${l.continuePrompt ?? ''}" · max iterations ${l.maxIterations === 0 ? 'unlimited' : (l.maxIterations ?? '—')}`,
-        ].join('\n')
-        : 'Limits unavailable.';
+      const kv = (key, value) => h('div', { class: 'kv-row' },
+        h('span', { class: 'kv-key' }, key),
+        h('span', { class: 'kv-value' }, value),
+      );
+      limits.replaceChildren(...(l ? [
+        kv('Timeouts', `first ${seconds(l.firstOutputMs)} · stall ${seconds(l.stallMs)} · total ${seconds(l.totalMs)}`),
+        kv('Plan loop', `${l.autoContinue ? 'on' : 'off'} · 100% → stop · no report → assume complete + warn`),
+        kv('Fresh session', `above ${l.contextThresholdPercent ?? '—'}% context`),
+        kv('Context window', `fallback ${l.contextWindowTokens ?? '—'} tokens`),
+        kv('Continue prompt', `"${l.continuePrompt ?? ''}"`),
+        kv('Max iterations', l.maxIterations === 0 ? 'unlimited' : String(l.maxIterations ?? '—')),
+      ] : [h('span', {}, 'Limits unavailable.')]));
     },
   };
 }

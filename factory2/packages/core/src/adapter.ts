@@ -96,7 +96,9 @@ function errorFromStdout(text: string): string | null {
     try {
       const parsed = JSON.parse(line);
       if (parsed.type === 'error' && parsed.error?.message) return parsed.error.message;
-    } catch {}
+    } catch {
+      // Non-JSON line (e.g. plain text); ignore for error extraction.
+    }
   }
   return null;
 }

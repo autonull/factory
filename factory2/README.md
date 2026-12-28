@@ -77,7 +77,7 @@ Request `{ id, method, params }` → Response `{ id, result }` or `{ id, error }
 | `model.retry` | `{ id }` | `true` (clear cooldown now) |
 | `project.add` | `{ repoPath, name? }` | project |
 | `project.remove` | `{ id }` | `true` |
-| `project.info` | `{ id }` | `{ todoFiles, branch, dirty, head }` |
+| `project.info` | `{ id }` | `{ todoFiles, branch, dirty, head, plan }` (`plan` = first TODO's derived progress: `percent`, `checked`, `total`, `next`) |
 | `project.setModel` | `{ id, model }` | project (`null` = Auto) |
 | `project.clearSession` | `{ id }` | `true` |
 | `task.add` | `{ projectId, path, dispatch? }` | task (plan) |
@@ -366,9 +366,10 @@ cd /home/me/bizagent/factory2 && pnpm run factory
 Single page with hash routes, served by the Fastify backend (no schema changes; the post-TODO2 model cleanup added the additive `model.addMany` / `model.clearAll` RPCs):
 
 - `#/` — Overview: Add-lane CTA in the header and empty state, system status
-  strip (models ready/cooling/disabled, queue waiting, running, failed), and
-  clickable lane cards (status, model summary, queued / failed / runs /
-  session, plan progress when known). Lane status: `running`, `queued`,
+  strip (models pill always; queue/running/failed pills only when non-zero),
+  and clickable lane cards (status, repo path, model summary, non-zero
+  queued/failed plus runs/done counts, a next-action line, plan progress
+  when known). Lane status: `running`, `queued`,
   `waiting` (queued, all enabled models cooling), `blocked` (queued, no model
   enabled), `done`, `failed`, `stopped`, `idle`.
 - `#/models` — Model queue: top-to-bottom priority with rank, enabled toggle,
@@ -381,77 +382,108 @@ Single page with hash routes, served by the Fastify backend (no schema changes; 
   queue (providers can return 300+), then `Add selected` (`model.addMany`).
   Long queues are filtered/capped to 100 rows with `Show all`. Notes when no
   models exist, none is enabled, or all enabled models are cooling.
-- `#lane/<id>` — Lane: full-width header above a responsive two-column body.
+- `#lane/<id>` — Lane: output-first. The workspace sidebar auto-collapses
+  on entering a lane (restored on leaving unless toggled with `B`/`☰` there),
+  and the output stream takes the full body width — there is no permanent
+  side column.
   - Header: Overview link, name, repo path, status badge, branch, session,
-    model selector (`Auto (queue)` or a lane preference) + live model hint,
-    counts (queued/done/failed/stopped), live context %, last tool, current
-    file, and stalled badge. Action controls live in the output action bar
-    instead of being duplicated in the header.
-  - Left: Output pane, the primary focus. Row 1: status line + `● live` +
-    selected-task chip with `View latest`. One combined toolbar row: model/
-    session badges, context meter (with fallback-source handling; meter and
-    sparkline hide until they have data), timeout countdown, sparkline,
-    output filter, expand-all (tools + thinking), Following/Paused auto-scroll
-    toggle, font-size, copy, copy run ID, download. Sticky action bar: Stop,
-    Continue, Retry, Wrap-up with key hints. Empty states link directly to Add
-    task. Entries render as a compact borderless log (text, tool, thinking —
-    collapsed to a preview until expanded — error, wait/fallback, system),
-    with tool/system lines single-line truncated. Live streaming renders are
-    throttled (200ms) and the visible DOM is capped to the newest 250 entries
-    to keep long runs smooth; clicking an older entry pauses Follow.
-  - Right tabbed panel: `📋 Tasks`, `📄 Plan`, `⚙️ Settings`, `📜 Log`. Tabs
-    expose counts, use `role=tablist`/`tab`/`tabpanel` with arrow-key
-    navigation, and persist the active tab in `factory2.laneTab`.
+    plan progress, model selector (`Auto (queue)` or a lane preference),
+    clickable `⏳ N queued` / `❌ N failed` / `⏹️ N stopped` pills (open the
+    Tasks sheet), and the stalled badge. The model hint only renders
+    problems (cooling/disabled/not-in-queue/empty queue/single model);
+    healthy states stay silent. Action controls live in the output action
+    bar instead of being duplicated in the header.
+  - Panels row: `📋 Tasks`, `📄 Plan`, `⚙️ Settings`, `📜 Log` buttons with
+    counts and key hints (`T`/`P`/`S`/`L`). Each opens a right-docked sheet
+    modal over the output (`role=dialog`, focus-trapped, `Esc`/backdrop/X
+    closes, focus returns to the opener); Plan's sheet is wide. The Tasks
+    button turns red with its count when anything needs attention. The last
+    opened panel persists in `factory2.laneTab`.
+  - Output pane, the primary focus — watch the stream, sheets overlay it:
+    Row 1: status line + `● live` + live pulse (`🔧 last tool · 📄 current
+    file · 💬 Ns ago`, refreshed every second) + context meter (with
+    fallback-source handling; meter and sparkline hide until they have data)
+    + timeout countdown + sparkline + selected-task chip with
+    `View latest`. Row 2: output filter, Following/Paused auto-scroll toggle
+    (paused shows `+N new` as entries arrive), expand-all (tools +
+    thinking), Copy, a `⋯` overflow menu (Copy run ID, Download, font-size
+    slider), and an entry/tool count. Sticky action bar: Stop, Continue,
+    Retry, Wrap-up with key hints. Empty states link directly to Add task.
+    Entries render as a compact borderless log with a one-emoji gutter per
+    kind (📖/✏️/🐚/🔍… per tool, 💭 thinking, 🚨 error, 🕒 model wait,
+    🔀 fallback, ▶️/✅/❌/⏹️ run system lines, `·` for plain text) and a
+    matching left kind bar; thinking collapses to a preview until expanded,
+    system lines wrap instead of truncating, and the newest entry flashes
+    while Following. Live streaming renders are throttled (200ms) and the
+    visible DOM is capped to the newest 250 entries to keep long runs
+    smooth; clicking an older entry pauses Follow.
   - `➕ Add task` is a popup modal (header button or `A`), not a tab, so
     composing never pushes live output aside. It is the one canonical composer:
-    session dispatch selector (continue / fresh / fork; never silently reset
-    by updates), TODO chips from `project.info.todoFiles` and a preset dropdown
-    that both **load editable text into the single prompt textarea**, an
-    optional Linked plan field (set by chips/plan presets; enables the
-    plan-loop auto-continue), and one **Queue task** button. Queueing closes
+    TODO chips from `project.info.todoFiles` and a preset dropdown that both
+    **load editable text into the single prompt textarea** (the preset select
+    resets after loading), session dispatch selector (continue / fresh /
+    fork; never silently reset by updates) and the optional Linked plan
+    field (set by chips/plan presets; enables the plan-loop auto-continue)
+    behind a collapsed `Session & plan loop` disclosure that opens itself
+    for plan-linked tasks, and one **Queue task** button. Queueing closes
     the modal back to the output; `Esc`/backdrop/X closes without queueing.
     `Ctrl/Cmd+Enter` submits. There is no separate Queue plan/Queue prompt —
     every task is a prompt task; plan tasks from the `task.add` API/RPC remain
     supported backend-side.
   - `📋 Tasks`: running tasks, queued tasks in true execution order (`#1`
-    first, priority ascending; drag reorder), then history (done/failed/
-    stopped newest first). Each row shows kind/label/status, run count, queue
-    position, plan path and iteration (multi-session plan loops), dispatch
-    selector (disabled while running/done), stop/retry/remove actions, error +
-    next-action hint, and an expandable run preview. Pause/Resume and Stop all;
+    first, priority ascending; drag reorder), then failed/stopped under
+    `Needs attention` (full rows), then done tasks collapsed under
+    `History · N done` as compact one-line rows (plan-loop iterations stay
+    scannable instead of flooding the pane). Full rows show label/status,
+    run count, queue position, plan path and iteration (multi-session plan
+    loops), dispatch selector (disabled while running/done), stop/retry/
+    remove actions, error + next-action hint, and an expandable run
+    preview. Pause/Resume always; Stop all only when tasks are queued;
     paused state is labelled.
   - `📄 Plan`: TODO file picker, Reload, editable content, Save via
     `project.readFile` / `project.writeFile`, and Open in Add task (loads this
     file's prompt into the one composer, linked). Editing lives here; queueing
-    lives in the composer — no second queue path. Status/error line included.
+    lives in the composer — no second queue path. Status/error line included,
+    plus a progress summary (`% · done/total · next item`) derived live from
+    the loaded editor text.
   - `⚙️ Settings`: model preference summary + hint (the one selector is in the
-    lane header), Clear session (confirmed), limits summary, and a guarded
-    Remove lane (`project.remove`, confirmed, returns to Overview).
+    lane header), Clear session (confirmed), limits as key/value rows, and a
+    guarded Remove lane (`project.remove`, confirmed, returns to Overview).
   - `📜 Log`: lane-scoped events with text + level filters, Clear filters, and
-    Export JSON; shares the compact event renderer with Activity.
+    Export JSON; shares the compact event renderer with Activity (one-line
+    payload summary per event, raw JSON behind the row expander, no repeated
+    lane name).
   - Selecting a task drives the output pane (its running run, else its latest
     run, else the lane's running run, else the latest lane run) and shows a
     `Viewing … · View latest` reset chip.
-  - The layout is fixed (no dock/GoldenLayout): output and tabs are separate
-    panes; narrow screens stack the output above the tabs and collapse the
-    sidebar into a drawer. Sidebar state persists in `factory2.sidebarOpen`.
+  - The layout is fixed (no dock/GoldenLayout): the output is the body and
+    panels are sheets over it; on narrow screens the panels row scrolls
+    horizontally on one row, sheets go full-screen, and everything sits
+    under an in-flow `Factory` top bar (menu + `⌘K`). The sidebar becomes a
+    drawer over a scrim that closes on navigation or scrim tap. Sidebar
+    state persists in `factory2.sidebarOpen`.
 - `#/activity` — Activity: project + level filters, text search, immediate
-  population on navigation, live updates on new events, and Export JSON of the
-  filtered list.
+  population on navigation, live updates on new events, one-line event
+  summaries (raw JSON behind the row expander; `info` rows carry no badge),
+  and Export JSON of the filtered list.
 - `#/runs` — Runs: task/run ID search, status/model/date-range filters, lane
   links, task-ID links that jump into the lane at that task's run, polished
   empty states, and a capped-run note. Overview status pills link here too
   (Models, Running → Activity, Failed → Runs filtered to failed).
-- Sidebar: Workspace nav, Lanes, Add lane, Help (`?`), and theme toggle; active
-  links expose `aria-current`. Long lane lists get a filter box. Persisted
-  keys: `factory2.theme`, `factory2.fontSize`, `factory2.sidebarOpen`,
-  `factory2.laneTab`. The command palette (`Ctrl/Cmd+K`) also lists every lane
-  (`Open lane: …`) alongside view/lane actions.
+- Sidebar: Workspace nav, a labelled Lanes section, Add lane, and a footer
+  (Shortcuts `?`, Commands `⌘K`, theme toggle); active links expose
+  `aria-current`. In a lane the sidebar starts collapsed (output-first) and
+  the previous state is restored when leaving, unless toggled there.
+  Long lane lists get a filter box. Persisted keys:
+  `factory2.theme`, `factory2.fontSize`, `factory2.sidebarOpen`,
+  `factory2.laneTab`. The command palette (`Ctrl/Cmd+K`) also lists every
+  lane (`Open lane: …`) alongside view/lane actions; palette rows only show
+  keycaps for shortcuts that really exist.
 
-Hotkeys (lane): `Esc` closes a modal first, then blurs a field, then stops the
-active run; `C` continue-plan; `R` retry last failed/stopped; `W` wrap up; `A`
-opens the Add task modal + focuses the plan field; `T` Tasks; `P` Plan tab + focus editor; `S`
-Settings; `L` Log; `B` toggle sidebar; `M` Models; `Ctrl/Cmd+Enter` submit the
+Hotkeys (lane): `Esc` closes the Add task modal, then a panel sheet, then
+any other modal, then blurs a field, then stops the active run; `C` continue-plan; `R` retry last failed/stopped; `W` wrap up; `A`
+opens the Add task modal + focuses the plan field; `T` Tasks sheet; `P` Plan sheet + focus editor; `S`
+Settings sheet; `L` Log sheet; `B` toggle sidebar; `M` Models; `Ctrl/Cmd+Enter` submit the
 focused form; `Ctrl/Cmd+K` command palette; `N` new lane; `?` shortcuts modal.
 Typing in forms never triggers shortcuts. On other views `M` opens Models;
 `Esc` blurs a field. Nav shows the Models keycap (`M`).
@@ -465,11 +497,11 @@ Typing in forms never triggers shortcuts. On other views `M` opens Models;
 | `R` | 🔄 | amber | retry the last failed/stopped task |
 | `W` | 🏁 | green | wrap up: finish, verify, and commit |
 | `A` | ➕ | green | open Add task and focus the plan field |
-| `T` | 📋 | cyan | show Tasks |
-| `P` | 📄 | cyan | show Plan and focus the editor |
-| `S` | ⚙️ | violet | show Settings |
-| `L` | 📜 | muted | show Log |
-| `B` | ↔️ | muted | toggle sidebar (drawer on narrow screens) |
+| `T` | 📋 | cyan | open Tasks sheet over the output |
+| `P` | 📄 | cyan | open Plan sheet and focus the editor |
+| `S` | ⚙️ | violet | open Settings sheet |
+| `L` | 📜 | muted | open Log sheet |
+| `B` | ↔️ | muted | toggle sidebar (auto-collapsed in lanes; drawer on narrow screens) |
 | `M` | 🧠 | violet | open Models |
 | `Ctrl+Enter` | ➕ | amber | submit the focused form |
 | `Ctrl+K` | ⌘ | muted | open the command palette |
@@ -496,7 +528,9 @@ never the only signal.
   keyboard navigation (↑/↓/j/k, Home/End, Enter to expand).
 - Dark/light themes use shared CSS tokens with reduced-motion support and
   visible focus rings. Gradient washes are halved; structural hairlines only
-  on inputs, table rows, modals, and sidebar active links.
+  on inputs, table rows, modals, and sidebar active links. The light theme
+  additionally restores hairlines on cards/panes/sidebar, because flat
+  near-white fills otherwise merge into the background.
 
 GoldenLayout was removed in TODO2 (2026-12-21); the dashboard ships no
 vendored layout dependency. The post-TODO2 follow-up (same day) moved Add task
@@ -512,14 +546,16 @@ Dark-mode screenshots (headless Chromium, fake CLI) live in `screenshots/`:
 | `models.png` | Models page with the seeded queue |
 | `lane-empty.png` | Lane, fresh (empty output, Add task button) |
 | `lane-add.png` | Lane, Add task modal open over live output |
-| `lane-running.png` | Lane, running (live output, action bar) |
-| `lane-queue.png` | Lane, Tasks tab (paused queue order) |
-| `lane-done.png` | Lane, done (model, output) |
-| `lane-failed.png` | Lane, failed with error + next action |
-| `lane-plan.png` | Lane, Plan tab (editor) |
-| `lane-settings.png` | Lane, Settings tab (model, session, limits, danger zone) |
-| `lane-log.png` | Lane, Log tab (lane events + filters) |
-| `activity.png` | Activity |
-| `mobile-overview.png` | Mobile overview (drawer closed) |
+| `lane-running.png` | Lane, running full-width (live pulse 🔧/📄/💬, context meter, timeout, emoji entries, action bar) |
+| `lane-queue.png` | Lane, Tasks sheet over the full-width output (failed under Needs attention, done history expanded as compact rows) |
+| `lane-done.png` | Lane, done (clean header, panel buttons, history collapsed) |
+| `lane-failed.png` | Lane, failed run viewed full-width with error + next action |
+| `lane-plan.png` | Lane, wide Plan sheet (editor + derived progress summary) over the output |
+| `lane-settings.png` | Lane, Settings sheet (model, session, limits key/values, danger zone) |
+| `lane-log.png` | Lane, Log sheet (summarized lane events + filters) |
+| `activity.png` | Activity (one-line summaries, raw JSON collapsed) |
+| `runs.png` | Runs table with filters |
+| `lane-light.png` | Lane in the light theme (hairline separation restored) |
+| `mobile-overview.png` | Mobile overview (top bar, drawer closed) |
 | `mobile-models.png` | Mobile Models page |
-| `mobile-lane.png` | Mobile lane (stacked output + tabs) |
+| `mobile-lane.png` | Mobile lane (compact header, scrolling panels row, emoji output stream) |

@@ -145,6 +145,32 @@ export function createQueuePane() {
     return actions;
   }
 
+  /** Done tasks: one selectable line. Detail stays one click away in the output pane. */
+  function compactDoneRow(task) {
+    const label = taskLabel(task) || task.kind || 'task';
+    const iteration = task.iteration ?? 1;
+    return h('div', { class: `task compact ${task.id === state.viewTaskId ? 'viewed' : ''}` },
+      h('span', { class: 'status-dot done', 'aria-hidden': 'true' }),
+      h('button', {
+        class: 'task-main compact-main',
+        type: 'button',
+        title: label,
+        on: { click: () => { state.viewTaskId = task.id; render(); } },
+      },
+        h('strong', { title: label }, shortText(label, 90)),
+        task.plan_path ? h('span', { class: 'small muted compact-meta' }, task.plan_path) : null,
+        iteration > 1 ? h('span', { class: 'small muted compact-meta' }, `iter ${iteration}`) : null,
+      ),
+      h('button', {
+        type: 'button',
+        class: 'compact-remove',
+        title: 'Remove this task from the lane',
+        'aria-label': `Remove ${shortText(label, 40)}`,
+        on: { click: () => call('task.remove', { id: task.id }).catch(fail) },
+      }, icon('🗑')),
+    );
+  }
+
   function taskRow(task, taskRuns, queuePos) {
     const label = taskLabel(task) || task.kind || 'task';
     const dispatchLocked = task.status === 'running' || task.status === 'done';
@@ -216,7 +242,9 @@ export function createQueuePane() {
         type: 'button',
         on: { click: () => { state.viewTaskId = task.id; render(); } },
       },
-        h('span', { class: `badge kind ${task.kind}` }, icon(task.kind === 'plan' ? '📋' : '💬'), ` ${task.kind}`),
+        task.kind === 'plan'
+          ? h('span', { class: 'badge kind plan' }, icon('📋'), ' plan')
+          : null,
         h('strong', { title: label }, shortText(label, 120)),
         statusBadge(task.status),
       ),
@@ -232,7 +260,6 @@ export function createQueuePane() {
         // 3.4 Retry counters
         (providerRetryRuns > 0 || autoRetryRuns > 0)
           ? h('span', { class: 'muted' }, icon('🔄'), ` retries: ${providerRetryRuns}p/${autoRetryRuns}s`) : null,
-        h('span', { class: 'muted' }, icon('🔗'), ' session'),
         select,
         ...taskActions(task, label),
       ),
@@ -267,9 +294,13 @@ export function createQueuePane() {
       paintPause();
       const { tasks, queued, history, runs } = data;
       const running = tasks.filter((task) => task.status === 'running');
+      const attention = history.filter((task) => task.status === 'failed' || task.status === 'stopped');
+      const doneHistory = history.filter((task) => task.status === 'done');
       previewRefs.clear();
       const total = running.length + queued.length + history.length;
       empty.hidden = total > 0;
+      toolbar.hidden = total === 0;
+      cancelAllBtn.hidden = queued.length === 0;
       if (total === 0) {
         empty.replaceChildren(
           h('span', { class: 'emoji' }, '📋'),
@@ -292,9 +323,17 @@ export function createQueuePane() {
         nodes.push(h('li', { class: 'task-group', role: 'presentation' }, icon('⏳'), ' Queued (execution order)'));
         for (const task of queued) nodes.push(taskRow(task, runsFor(task), queueOrder.get(task.id)));
       }
-      if (history.length) {
-        nodes.push(h('li', { class: 'task-group', role: 'presentation' }, icon('🕘'), ' History'));
-        for (const task of history) nodes.push(taskRow(task, runsFor(task), null));
+      if (attention.length) {
+        nodes.push(h('li', { class: 'task-group', role: 'presentation' }, icon('⚠️'), ' Needs attention'));
+        for (const task of attention) nodes.push(taskRow(task, runsFor(task), null));
+      }
+      if (doneHistory.length) {
+        nodes.push(h('li', { class: 'task-group history-group', role: 'presentation' },
+          h('details', { class: 'history-details' },
+            h('summary', {}, icon('🕘'), ` History · ${doneHistory.length} done`),
+            h('div', { class: 'compact-list' }, ...doneHistory.map(compactDoneRow)),
+          ),
+        ));
       }
       list.replaceChildren(...nodes);
     },

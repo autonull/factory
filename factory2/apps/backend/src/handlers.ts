@@ -12,6 +12,7 @@ import {
   todoFilesOf, branchOf, headSha, statusPorcelain, validateRepoPath,
 } from '../../../packages/core/src/git.js';
 import { readFile, writeFile } from '../../../packages/core/src/bytes.js';
+import { fileDerivation } from '../../../packages/core/src/plan.js';
 import { resolve } from 'node:path';
 
 const events = createEventLogger({
@@ -157,11 +158,21 @@ export async function handle(method: string, params: Record<string, unknown>): P
     case 'project.info': {
       const project = requireProject(db, text(params.id));
       const status = statusPorcelain(project.repo_path);
+      const todoFiles = todoFilesOf(project.repo_path);
+      const derivation = todoFiles[0] ? fileDerivation(project.repo_path, todoFiles[0]) : null;
       return {
-        todoFiles: todoFilesOf(project.repo_path),
+        todoFiles,
         branch: branchOf(project.repo_path),
         dirty: status === null ? true : status !== '',
         head: headSha(project.repo_path),
+        // First TODO's derived progress; the dashboard renders it in the
+        // lane header / overview card (planContextNode shape).
+        plan: derivation ? {
+          percent: derivation.percent,
+          checked: derivation.done,
+          total: derivation.total,
+          next: derivation.next,
+        } : null,
       };
     }
 

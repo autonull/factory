@@ -19,6 +19,8 @@ function planPromptText(path) {
 export function createEnqueuePane({ onQueued } = {}) {
   let currentProjectId = null;
   let feedbackTimer = 0;
+  let advanced = null;
+  let advancedTouched = false;
 
   const dispatch = h('select', {
     'aria-label': 'Session dispatch',
@@ -40,7 +42,7 @@ export function createEnqueuePane({ onQueued } = {}) {
   const promptText = h('textarea', {
     'aria-label': 'Task prompt',
     placeholder: 'Write a prompt, or load one from a TODO file or preset above, then edit it here…',
-    rows: 8,
+    rows: 6,
     value: state.draft.prompt ?? '',
     on: { input: (event) => { state.draft.prompt = event.target.value; } },
   });
@@ -107,6 +109,7 @@ export function createEnqueuePane({ onQueued } = {}) {
     setLinkedPlan(file);
     setPromptText(planPromptText(file));
     setFeedback('');
+    advanced.open = true;
   }
 
   function applyPreset(preset) {
@@ -122,6 +125,11 @@ export function createEnqueuePane({ onQueued } = {}) {
     const plan = state.draft.planPath.trim() || firstTodo || 'TODO.md';
     setPromptText(String(preset.template ?? '').replaceAll('{{plan}}', plan));
     setFeedback('');
+    // The select is a loader, not a mode: reset it so the prompt text owns
+    // the state. Plan-bound presets reveal the linked-plan field.
+    state.draft.presetId = '';
+    presetSelect.value = '';
+    if (preset.needsPlan) advanced.open = true;
   }
 
   function paintChips() {
@@ -168,21 +176,35 @@ export function createEnqueuePane({ onQueued } = {}) {
     });
   }
 
+  // Session dispatch + linked plan are one-time settings for most tasks;
+  // progressive disclosure keeps the common path to prompt → Queue task.
+  advanced = h('details', { class: 'compose-advanced stack tight' },
+    h('summary', {
+      on: { click: () => { advancedTouched = true; } },
+    }, 'Session & plan loop'),
+    h('div', { class: 'row compose-session' },
+      h('span', { class: 'small muted', 'aria-hidden': 'true' }, 'Session'),
+      dispatch,
+    ),
+    h('p', { class: 'small muted' }, 'Continue keeps the session, fresh starts a new one, fork branches it.'),
+    h('div', { class: 'linked-plan-row' },
+      h('label', { class: 'small muted', for: 'linked-plan-input' }, 'Linked plan (optional)'),
+      linkedPlan,
+      h('span', { class: 'small muted' }, 'Linked plans auto-continue session-by-session until progress reports 100%.'),
+    ),
+  );
+
   const form = h('form', {
     class: 'stack tight compose-form',
     on: { submit: (event) => { event.preventDefault(); submit(); } },
   },
-    h('div', { class: 'side-group' }, icon('📝'), ' Start from a TODO file'),
+    h('div', { class: 'side-group' }, 'Start from a TODO file'),
     planChips,
-    h('div', { class: 'side-group' }, icon('✨'), ' …or load a preset'),
+    h('div', { class: 'side-group' }, '…or load a preset'),
     presetSelect,
-    h('div', { class: 'side-group' }, icon('💬'), ' Task prompt (edit freely)'),
+    h('div', { class: 'side-group' }, 'Task prompt (edit freely)'),
     promptText,
-    h('div', { class: 'linked-plan-row' },
-      h('label', { class: 'small muted', for: 'linked-plan-input' }, icon('🔗'), ' Linked plan (optional)'),
-      linkedPlan,
-      h('span', { class: 'small muted' }, 'Linked plans auto-continue session-by-session until progress reports 100%.'),
-    ),
+    advanced,
     h('div', { class: 'action-row compose-actions' },
       feedback,
       queueBtn,
@@ -190,14 +212,7 @@ export function createEnqueuePane({ onQueued } = {}) {
   );
   linkedPlan.id = 'linked-plan-input';
 
-  const el = h('div', { class: 'pane pane-add' },
-    h('div', { class: 'row compose-session' },
-      h('span', { class: 'side-group', 'aria-hidden': 'true' }, icon('🔗'), ' Session'),
-      dispatch,
-    ),
-    h('p', { class: 'small muted' }, 'Continue keeps the session, fresh starts a new one, fork branches it.'),
-    form,
-  );
+  const el = h('div', { class: 'pane pane-add' }, form);
 
   paintChips();
 
@@ -222,6 +237,9 @@ export function createEnqueuePane({ onQueued } = {}) {
         : '';
       if (state.draft.presetId && !presetSelect.value) state.draft.presetId = '';
       dispatch.value = state.draft.dispatch ?? 'continue';
+      if (!advancedTouched) {
+        advanced.open = Boolean(state.draft.planPath.trim()) || dispatch.value !== 'continue';
+      }
       if (linkedPlan.value !== (state.draft.planPath ?? '')) linkedPlan.value = state.draft.planPath ?? '';
       if (promptText.value !== (state.draft.prompt ?? '')) promptText.value = state.draft.prompt ?? '';
     },

@@ -37,7 +37,7 @@ export function statusBadge(status, extra = '') {
 }
 
 export function fmtTime(ts) {
-  return ts ? new Date(ts).toLocaleTimeString() : '—';
+  return ts ? new Date(ts).toLocaleTimeString([], { hour12: false }) : '—';
 }
 
 export function makeButton({ label, class: cls = '', title, onClick, icon: iconName, disabled, type = 'button' }) {

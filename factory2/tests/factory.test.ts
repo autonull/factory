@@ -149,7 +149,9 @@ if (prompt.includes('with-tool')) {
 const bump = (name) => {
   const file = process.env.FAKE_DIR + '/loop-' + name;
   let n = 0;
-  try { n = Number(readFileSync(file, 'utf8')) || 0; } catch {}
+  try { n = Number(readFileSync(file, 'utf8')) || 0; } catch {
+    // Counter file does not exist yet; start at 0.
+  }
   n += 1;
   writeFileSync(file, String(n));
   return n;

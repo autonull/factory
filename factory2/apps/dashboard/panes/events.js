@@ -66,7 +66,7 @@ export function createEventsPane() {
     const all = laneEntries();
     const filtered = filteredEntries();
     const message = all.length === 0 ? 'No events for this lane yet.' : 'No events match these filters.';
-    listEl.replaceChildren(...renderEventEntries(filtered, message));
+    listEl.replaceChildren(...renderEventEntries(filtered, message, { showProject: false }));
     countEl.textContent = `${filtered.length} of ${all.length} events`;
   }
 

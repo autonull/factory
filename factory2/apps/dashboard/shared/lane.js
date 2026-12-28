@@ -1,5 +1,5 @@
 import { h, icon, statusBadge } from './dom.js';
-import { fmtDuration, contextPercent } from './helpers.js';
+import { fmtDuration } from './helpers.js';
 import {
   state, laneData, displayedRun, ensureInfo, modelSelect, modelHintNode,
   planContextOf, planContextNode,
@@ -11,19 +11,50 @@ import { createPlanPane } from '../panes/plan.js';
 import { createAdvancedPane } from '../panes/advanced.js';
 import { createEventsPane } from '../panes/events.js';
 
-const TABS = [
-  { id: 'tasks', label: 'Tasks', icon: '📋', make: createQueuePane, key: 'T' },
-  { id: 'plan', label: 'Plan', icon: '📄', make: createPlanPane, key: 'P' },
-  { id: 'settings', label: 'Settings', icon: '⚙️', make: createAdvancedPane, key: 'S' },
-  { id: 'log', label: 'Log', icon: '📜', make: createEventsPane, key: 'L' },
+// Lane panels (Tasks/Plan/Settings/Log) live in on-demand sheets over the
+// output stream, never in a permanent column: the stream stays full-width
+// and watchable, and a sheet docks to the right only while it is open.
+const PANELS = [
+  { id: 'tasks', label: 'Tasks', icon: '📋', make: createQueuePane, key: 'T', hint: 'queue, retry, reorder' },
+  { id: 'plan', label: 'Plan', icon: '📄', make: createPlanPane, key: 'P', hint: 'edit the plan file', wide: true },
+  { id: 'settings', label: 'Settings', icon: '⚙️', make: createAdvancedPane, key: 'S', hint: 'model, session, limits' },
+  { id: 'log', label: 'Log', icon: '📜', make: createEventsPane, key: 'L', hint: 'lane events' },
 ];
+
+/** Esc closes, backdrop click closes, Tab stays trapped inside the dialog. */
+function attachOverlayKeys(overlay, dialog, onClose) {
+  overlay.addEventListener('click', (event) => {
+    if (event.target === event.currentTarget) onClose();
+  });
+  overlay.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      onClose();
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    const focusables = [...dialog.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+      .filter((el) => el.offsetParent !== null || el === document.activeElement);
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
+}
 
 export function createLaneController(projectId) {
   let activeProjectId = projectId;
   const panes = new Map();
-  const tabButtons = new Map();
-  const tabCounts = new Map();
-  const panels = new Map();
+  const sheets = new Map(); // panelId -> { overlay, dialog, closeBtn }
+  const panelButtons = new Map(); // panelId -> header button (rebuilt per header render)
+  const panelCounts = new Map();
 
   const header = h('header', { class: 'lane-header' });
   const outputPane = createOutputPane();
@@ -52,34 +83,8 @@ export function createLaneController(projectId) {
     ),
     h('div', { class: 'add-task-body' }, enqueuePane.el),
   );
-  const addOverlay = h('div', {
-    class: 'add-task-overlay',
-    hidden: true,
-    on: {
-      click: (event) => { if (event.target === event.currentTarget) closeAddTask(); },
-      keydown: (event) => {
-        if (event.key === 'Escape') {
-          event.preventDefault();
-          event.stopPropagation();
-          closeAddTask();
-          return;
-        }
-        if (event.key !== 'Tab') return;
-        const focusables = [...addDialog.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
-          .filter((el) => el.offsetParent !== null || el === document.activeElement);
-        if (!focusables.length) return;
-        const first = focusables[0];
-        const last = focusables[focusables.length - 1];
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault();
-          last.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault();
-          first.focus();
-        }
-      },
-    },
-  }, addDialog);
+  const addOverlay = h('div', { class: 'add-task-overlay', hidden: true }, addDialog);
+  attachOverlayKeys(addOverlay, addDialog, () => closeAddTask());
 
   function openAddTask(opener = null, { planPath = null } = {}) {
     const active = document.activeElement;
@@ -104,114 +109,150 @@ export function createLaneController(projectId) {
 
   function isAddOpen() { return addOpen; }
 
-  const tablist = h('div', { class: 'lane-tabs', role: 'tablist', 'aria-label': 'Lane panels' });
-  const tabPanels = h('div', { class: 'tab-panels' });
+  // Sheets: one overlay per panel, only one visible at a time.
+  let openPanelId = null;
+  let panelOpener = null;
+  const sheetOverlays = [];
 
-  for (const def of TABS) {
+  for (const def of PANELS) {
     const pane = def.make();
     pane.el.classList.add(`pane-${def.id}`);
     panes.set(def.id, pane);
 
-    const tabId = `lane-tab-${def.id}`;
-    const panelId = `lane-panel-${def.id}`;
-    const countEl = h('span', { class: 'tab-count', 'aria-hidden': 'true' });
-    tabCounts.set(def.id, countEl);
-    const tab = h('button', {
-      class: 'lane-tab',
+    const titleId = `lane-sheet-title-${def.id}`;
+    const closeBtn = h('button', {
+      class: 'lane-sheet-close',
       type: 'button',
-      role: 'tab',
-      id: tabId,
-      'aria-controls': panelId,
-      'aria-selected': 'false',
+      title: 'Close panel (Esc)',
+      'aria-label': `Close ${def.label} panel`,
+      on: { click: () => closePanel() },
+    }, icon('✕'));
+    const dialog = h('div', {
+      class: `lane-sheet-dialog${def.wide ? ' wide' : ''}`,
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-labelledby': titleId,
       tabIndex: -1,
-      title: `${def.label} (${def.key})`,
-      on: {
-        click: () => setTab(def.id),
-        keydown: (event) => onTabKeydown(event, def.id),
-      },
-    }, icon(def.icon), h('span', { class: 'tab-label' }, def.label), countEl);
-    tabButtons.set(def.id, tab);
-    tablist.appendChild(tab);
-
-    const panel = h('div', {
-      class: 'tab-panel',
-      role: 'tabpanel',
-      id: panelId,
-      'aria-labelledby': tabId,
-      tabIndex: 0,
-      hidden: true,
-    }, pane.el);
-    panels.set(def.id, panel);
-    tabPanels.appendChild(panel);
+    },
+      h('div', { class: 'spread lane-sheet-head' },
+        h('h2', { id: titleId }, icon(def.icon), ` ${def.label} `,
+          h('span', { class: 'small muted lane-sheet-hint' }, def.hint)),
+        h('span', { class: 'lane-sheet-head-actions' },
+          h('kbd', { class: 'key' }, def.key),
+          closeBtn),
+      ),
+      h('div', { class: 'tab-panel lane-sheet-body' }, pane.el),
+    );
+    const overlay = h('div', { class: 'lane-sheet-overlay', hidden: true }, dialog);
+    attachOverlayKeys(overlay, dialog, () => closePanel());
+    sheets.set(def.id, { overlay, dialog, closeBtn });
+    sheetOverlays.push(overlay);
   }
 
-  const side = h('section', { class: 'lane-side', 'aria-label': 'Lane controls' }, tablist, tabPanels);
-  const body = h('div', { class: 'lane-body' }, outputPane.el, side);
-  const el = h('div', { class: 'lane' }, header, body, addOverlay);
+  const body = h('div', { class: 'lane-body' }, outputPane.el);
+  const el = h('div', { class: 'lane' }, header, body, addOverlay, ...sheetOverlays);
 
-  function applyTab() {
-    const valid = TABS.some((def) => def.id === state.laneTab);
-    if (!valid) state.laneTab = 'tasks';
-    for (const def of TABS) {
-      const active = def.id === state.laneTab;
-      const tab = tabButtons.get(def.id);
-      const panel = panels.get(def.id);
-      if (tab) {
-        tab.classList.toggle('active', active);
-        tab.setAttribute('aria-selected', String(active));
-        tab.tabIndex = active ? 0 : -1;
-      }
-      if (panel) panel.hidden = !active;
+  function updatePanelButtons() {
+    for (const def of PANELS) {
+      const btn = panelButtons.get(def.id);
+      if (!btn) continue;
+      const open = openPanelId === def.id;
+      btn.classList.toggle('active', open);
+      btn.setAttribute('aria-expanded', String(open));
     }
   }
 
-  function setTab(tabId) {
-    if (tabId === 'add') { openAddTask(); return; }
-    if (!TABS.some((def) => def.id === tabId)) return;
-    state.laneTab = tabId;
-    localStorage.setItem('factory2.laneTab', tabId);
-    applyTab();
+  function openPanel(panelId, opener = null, { focusPane = false } = {}) {
+    if (!PANELS.some((def) => def.id === panelId)) return false;
+    state.laneTab = panelId;
+    localStorage.setItem('factory2.laneTab', panelId);
+    const active = document.activeElement;
+    panelOpener = opener ?? (active instanceof HTMLElement && active !== document.body ? active : null);
+    for (const def of PANELS) {
+      sheets.get(def.id).overlay.hidden = def.id !== panelId;
+    }
+    openPanelId = panelId;
     const data = laneData(activeProjectId);
-    panes.get(tabId)?.update?.(activeProjectId, data);
-  }
-
-  function focusTab(tabId) {
-    if (tabId === 'add') return openAddTask();
-    if (!TABS.some((def) => def.id === tabId)) return false;
-    setTab(tabId);
-    panes.get(tabId)?.focus?.();
+    panes.get(panelId)?.update?.(activeProjectId, data);
+    updatePanelButtons();
+    updatePanelCounts(data);
+    const sheet = sheets.get(panelId);
+    if (focusPane || panelId === 'tasks' || panelId === 'log' || panelId === 'plan') {
+      // Tasks/Log/Plan land on their primary control; Settings starts on the
+      // dialog so the first Tab does not jump straight to the danger zone.
+      if (panelId === 'settings' && !focusPane) sheet.dialog.focus?.({ preventScroll: true });
+      else panes.get(panelId)?.focus?.();
+    } else {
+      sheet.dialog.focus?.({ preventScroll: true });
+    }
     return true;
   }
 
-  function focusTabButton(tabId) {
-    tabButtons.get(tabId)?.focus?.();
+  function closePanel() {
+    if (!openPanelId) return;
+    const closedId = openPanelId;
+    openPanelId = null;
+    for (const def of PANELS) sheets.get(def.id).overlay.hidden = true;
+    updatePanelButtons();
+    const target = panelOpener;
+    panelOpener = null;
+    if (target?.isConnected) target.focus?.({ preventScroll: true });
+    else el.querySelector(`.lane-panel-btn[data-panel="${closedId}"]`)?.focus?.({ preventScroll: true });
   }
 
-  function onTabKeydown(event, tabId) {
-    const index = TABS.findIndex((def) => def.id === tabId);
-    let nextIndex = null;
-    if (event.key === 'ArrowRight') nextIndex = (index + 1) % TABS.length;
-    else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + TABS.length) % TABS.length;
-    else if (event.key === 'Home') nextIndex = 0;
-    else if (event.key === 'End') nextIndex = TABS.length - 1;
-    if (nextIndex === null) return;
-    event.preventDefault();
-    const nextTab = TABS[nextIndex].id;
-    setTab(nextTab);
-    focusTabButton(nextTab);
+  function isPanelOpen() { return openPanelId !== null; }
+
+  // Compat API used by hotkeys/palette/panes: setTab opens the sheet,
+  // focusTab opens it and focuses the pane's primary control.
+  function setTab(panelId) {
+    if (panelId === 'add') { openAddTask(); return; }
+    openPanel(panelId);
   }
 
-  function updateTabs(data) {
+  function focusTab(panelId) {
+    if (panelId === 'add') return openAddTask();
+    return openPanel(panelId, null, { focusPane: true });
+  }
+
+  function updatePanelCounts(data) {
     const todoCount = state.info?.projectId === activeProjectId ? (state.info.todoFiles?.length ?? 0) : 0;
     const logCount = state.events.filter((entry) => entry.project_id === activeProjectId).length;
-    for (const def of TABS) {
+    const attention = data.counts.failed + data.counts.stopped;
+    for (const def of PANELS) {
       let count = 0;
       if (def.id === 'tasks') count = data.tasks.length;
       else if (def.id === 'plan') count = todoCount;
       else if (def.id === 'log') count = logCount;
-      const el = tabCounts.get(def.id);
-      if (el) el.textContent = count > 0 ? String(count) : '';
+      const countEl = panelCounts.get(def.id);
+      if (countEl) countEl.textContent = count > 0 ? String(count) : '';
+      const btn = panelButtons.get(def.id);
+      if (btn) btn.classList.toggle('has-alert', def.id === 'tasks' && attention > 0);
     }
+  }
+
+  function panelButton(def) {
+    const countEl = h('span', { class: 'tab-count', 'aria-hidden': 'true' });
+    panelCounts.set(def.id, countEl);
+    const btn = h('button', {
+      class: 'lane-panel-btn',
+      type: 'button',
+      'data-panel': def.id,
+      'aria-haspopup': 'dialog',
+      'aria-expanded': 'false',
+      title: `${def.label} (${def.key}) — ${def.hint}`,
+      on: { click: (event) => (openPanelId === def.id ? closePanel() : openPanel(def.id, event.currentTarget)) },
+    }, icon(def.icon), h('span', { class: 'tab-label' }, def.label), countEl, h('kbd', { class: 'key' }, def.key));
+    panelButtons.set(def.id, btn);
+    return btn;
+  }
+
+  function countPill(kind, label, panelId) {
+    return h('button', {
+      class: `chip lane-count-pill lane-count-${kind}`,
+      type: 'button',
+      title: `Open ${label} in Tasks (T)`,
+      on: { click: (event) => openPanel(panelId, event.currentTarget) },
+    }, label);
   }
 
   function updateHeader(data) {
@@ -219,26 +260,26 @@ export function createLaneController(projectId) {
     if (!project) {
       header.replaceChildren(
         h('div', { class: 'lane-header-top' },
-          h('a', { class: 'lane-back', href: '#/' }, icon('⬅️'), ' Overview'),
+          h('a', { class: 'lane-back', href: '#/' }, icon('⬅️'), h('span', { class: 'lane-back-label' }, 'Overview')),
           h('div', { class: 'lane-heading' }, h('h2', {}, icon('📁'), ' Lane not found')),
         ),
         h('p', { class: 'muted small' }, `No lane exists for project "${activeProjectId}".`),
       );
+      panelButtons.clear();
       return;
     }
     const info = state.info?.projectId === activeProjectId ? state.info : null;
     const plan = planContextOf(activeProjectId);
     const run = displayedRun(activeProjectId);
-    const outputMeta = run ? state.outputMeta.get(run.id) ?? {} : {};
-    const pct = contextPercent(run?.context_tokens, run?.context_window);
     const stallMs = state.snapshot.limits?.stallMs ?? 0;
     const lastActivity = run ? state.runActivity.get(run.id) ?? run.started_at ?? 0 : 0;
     const idleMs = data.running && run ? Date.now() - lastActivity : 0;
     const stalled = Boolean(data.running && run && stallMs > 0 && idleMs >= stallMs * 0.8);
     const sessionId = project.session_id ?? run?.session_id ?? null;
+    panelButtons.clear();
     header.replaceChildren(
       h('div', { class: 'lane-header-top' },
-        h('a', { class: 'lane-back', href: '#/', title: 'Back to Overview' }, icon('⬅️'), ' Overview'),
+        h('a', { class: 'lane-back', href: '#/', title: 'Back to Overview' }, icon('⬅️'), h('span', { class: 'lane-back-label' }, 'Overview')),
         h('div', { class: 'lane-heading' },
           h('h2', {}, icon('📁'), ' ', project.name ?? project.id),
           h('span', { class: 'path', title: project.repo_path ?? '' }, project.repo_path ?? ''),
@@ -266,37 +307,14 @@ export function createLaneController(projectId) {
           modelSelect(project),
         ),
         h('span', { class: 'small muted model-hint' }, ...modelHintNode(project)),
-        (() => {
-          const { enabled, ready } = (() => {
-            const m = state.snapshot.models ?? [];
-            const enabled = m.filter((model) => model.enabled);
-            const now = Date.now();
-            const ready = enabled.filter((model) => {
-              if (model.cooldown_until && model.cooldown_until > now) return false;
-              return true;
-            });
-            return { enabled, ready };
-          })();
-          if (enabled.length < 2) {
-            return h('span', { class: 'small muted model-hint warn' },
-              icon('⚠️'), ` ${enabled.length} enabled model${enabled.length === 1 ? '' : 's'} — provider failure stalls on the same model. Add a fallback.`);
-          }
-          return null;
-        })(),
-        h('span', { class: 'lane-counts small muted' },
-          icon('⏳'), ` ${data.counts.queued} queued · `,
-          icon('✅'), ` ${data.counts.done} done · `,
-          icon('❌'), ` ${data.counts.failed} failed · `,
-          icon('⏹️'), ` ${data.counts.stopped} stopped`,
-        ),
-        pct !== null
-          ? h('span', { class: 'small muted context-info' }, icon('🧠'), ` ${pct}% context`)
+        data.counts.queued
+          ? countPill('queued', `⏳ ${data.counts.queued} queued`, 'tasks')
           : null,
-        data.running && outputMeta.lastTool
-          ? h('span', { class: 'small muted tool-info' }, icon('🔧'), ` ${outputMeta.lastTool}`)
+        data.counts.failed
+          ? countPill('failed', `❌ ${data.counts.failed} failed`, 'tasks')
           : null,
-        data.running && outputMeta.currentFile
-          ? h('span', { class: 'small muted file-info', title: outputMeta.currentFile }, icon('📄'), ` ${outputMeta.currentFile.length > 40 ? `${outputMeta.currentFile.slice(0, 39)}…` : outputMeta.currentFile}`)
+        data.counts.stopped
+          ? countPill('stopped', `⏹️ ${data.counts.stopped} stopped`, 'tasks')
           : null,
         data.running && run && stallMs > 0
           ? h('span', {
@@ -308,7 +326,12 @@ export function createLaneController(projectId) {
           }, `⚠️ stalled (${fmtDuration(idleMs)})`)
           : null,
       ),
+      h('nav', { class: 'lane-panels', 'aria-label': 'Lane panels' },
+        ...PANELS.map((def) => panelButton(def)),
+        h('span', { class: 'small muted lane-panels-note' }, 'panels open over the output · Esc closes'),
+      ),
     );
+    updatePanelButtons();
   }
 
   function update() {
@@ -319,29 +342,28 @@ export function createLaneController(projectId) {
     }
     outputPane.update(activeProjectId, data);
     enqueuePane.update(activeProjectId, data);
-    for (const def of TABS) {
-      panes.get(def.id)?.update?.(activeProjectId, data);
-    }
+    // Side panes only render while their sheet is open; opening one updates
+    // it on demand, so hidden panes never steal scroll or focus.
+    if (openPanelId) panes.get(openPanelId)?.update?.(activeProjectId, data);
     updateHeader(data);
-    updateTabs(data);
-    applyTab();
+    updatePanelCounts(data);
   }
 
   function refreshHeader() {
     const data = laneData(activeProjectId);
     updateHeader(data);
-    updateTabs(data);
+    updatePanelCounts(data);
   }
 
   function refreshEvents() {
-    panes.get('log')?.refresh?.();
-    updateTabs(laneData(activeProjectId));
+    if (openPanelId === 'log') panes.get('log')?.refresh?.();
+    updatePanelCounts(laneData(activeProjectId));
   }
 
   function tick() {
     const data = laneData(activeProjectId);
     outputPane.tick?.(activeProjectId, data);
-    panes.get('tasks')?.tick?.(activeProjectId, data);
+    if (openPanelId === 'tasks') panes.get('tasks')?.tick?.(activeProjectId, data);
   }
 
   function notifyOutput(runId) {
@@ -361,18 +383,20 @@ export function createLaneController(projectId) {
     for (const pane of panes.values()) pane.destroy?.();
   }
 
-  applyTab();
-
   return {
     el,
     get projectId() { return activeProjectId; },
     get tab() { return state.laneTab; },
+    get panel() { return openPanelId; },
     panes,
     enqueuePane,
     outputPane,
     update,
     setTab,
     focusTab,
+    openPanel,
+    closePanel,
+    isPanelOpen,
     openAddTask,
     closeAddTask,
     isAddOpen,

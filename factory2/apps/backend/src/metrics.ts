@@ -33,8 +33,10 @@ export function registerMetrics(app: FastifyInstance, db: Database): void {
       cpu: process.cpuUsage(),
     };
     const query = (req.query ?? {}) as { format?: string };
-    const wantsPrometheus = query.format === 'prometheus' || query.format === 'prom'
-      || String(req.headers.accept ?? '').includes('text/plain');
+    const wantsPrometheus =
+      query.format === 'prometheus' ||
+      query.format === 'prom' ||
+      String(req.headers.accept ?? '').includes('text/plain');
     if (!wantsPrometheus) return metrics;
     const gauges: Array<[string, number, string]> = [
       ['factory2_uptime_seconds', metrics.uptime_seconds, 'Process uptime in seconds'],

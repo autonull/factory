@@ -3,31 +3,30 @@ import {
 } from '../shared/dom.js';
 import {
   state, call, fail, toast, continuePlan, retryLast, wrapUp, displayedRun, laneData,
-  ensureRunOutput, statusLineText, render,
+  ensureRunOutput, statusLineText,
 } from '../shared/state.js';
 import {
-  DEFAULT_CONTEXT_WINDOW, SPARKLINE_MAX_RUNS, SPARKLINE_WIDTH, SPARKLINE_HEIGHT,
-  URL_REVOKE_DELAY_MS, OUTPUT_ENTRIES_MAX, GAP_MARKER_THRESHOLD_MS,
+  SPARKLINE_WIDTH, SPARKLINE_HEIGHT, URL_REVOKE_DELAY_MS,
 } from '../shared/constants.js';
-import { contextFraction, contextPercent, taskLabel, shortText } from '../shared/helpers.js';
+import { parseEntriesIncremental } from './output-parse.js';
+import {
+  createEntryElement, renderEmpty, renderShowEarlier, paintMeter, paintTimeout,
+  paintSelectedTask, paintLive, paintPulse, drawSparkline,
+} from './output-render.js';
 
 export function createOutputPane() {
   let currentProjectId = null;
-
   const statusEl = h('span', { id: 'output-status', class: 'output-status', role: 'status', 'aria-live': 'polite' });
   const liveEl = h('span', { id: 'output-live', class: 'output-live', 'aria-live': 'polite' });
+  const pulseEl = h('span', { class: 'output-pulse muted', 'aria-label': 'Latest activity', hidden: true });
+  const entriesEl = h('span', { class: 'output-count muted', hidden: true });
   const taskChip = h('span', { class: 'selected-task-chip' });
-  const row1 = h('div', { class: 'output-row output-row-1' }, statusEl, liveEl, taskChip);
-
-  const modelEl = h('span', { id: 'output-model', class: 'model-badge' });
-  const sessionEl = h('span', { id: 'output-session', class: 'session-badge' });
   const meterEl = h('span', { id: 'context-meter', class: 'context-meter', 'aria-label': 'Context usage', hidden: true });
   const timeoutEl = h('span', { id: 'output-timeout', class: 'timeout-countdown', 'aria-live': 'polite' });
   const sparklineEl = h('canvas', {
     id: 'output-sparkline', class: 'context-sparkline', width: SPARKLINE_WIDTH, height: SPARKLINE_HEIGHT,
     'aria-label': 'Context usage trend', hidden: true,
   });
-
   const filterInput = h('input', {
     type: 'search', placeholder: 'Filter output…', class: 'output-filter', 'aria-label': 'Filter output entries',
     value: state.outputFilter ?? '',
@@ -45,11 +44,13 @@ export function createOutputPane() {
     },
   });
   const copyBtn = makeButton({
-    label: 'Copy', title: 'Copy the full transcript', icon: '📋', class: 'output-action',
+    label: '', title: 'Copy the full transcript', icon: '📋', class: 'output-action copy-btn',
     onClick: () => {
       copyToClipboard(currentText(), () => toast('Transcript copied'), () => toast('Copy failed — clipboard blocked', 'error'));
     },
   });
+  copyBtn.setAttribute('aria-label', 'Copy transcript');
+  copyBtn.appendChild(h('span', { class: 'copy-label' }, 'Copy'));
   const copyRunIdBtn = makeButton({
     label: 'Run ID', title: 'Copy run ID', icon: '🆔', class: 'output-action',
     onClick: () => {
@@ -79,13 +80,10 @@ export function createOutputPane() {
     },
   });
   expandAllBtn.prepend(expandAllGlyph);
-
   const followBtn = h('button', {
-    class: 'output-action follow-btn',
-    type: 'button',
+    class: 'output-action follow-btn', type: 'button',
     title: 'Follow live output (auto-scroll to bottom)',
-    'aria-pressed': 'true',
-    'aria-label': 'Toggle follow live output',
+    'aria-pressed': 'true', 'aria-label': 'Toggle follow live output',
     on: {
       click: () => {
         state.scrollLock = !state.scrollLock;
@@ -94,23 +92,50 @@ export function createOutputPane() {
       },
     },
   });
+  let pausedAtCount = null;
+  let lastRenderedCount = 0;
+  const parseCache = new Map();
   function paintFollow() {
     const following = !state.scrollLock;
-    followBtn.replaceChildren(icon(following ? '📌' : '⏸️'), following ? ' Following' : ' Paused');
+    if (following) pausedAtCount = null;
+    else if (pausedAtCount === null) pausedAtCount = state.outputEntries.length;
+    const newCount = !following && pausedAtCount !== null
+      ? state.outputEntries.length - pausedAtCount
+      : 0;
+    const label = following
+      ? ' Following'
+      : ` Paused${newCount > 0 ? ` · +${newCount} new` : ''}`;
+    followBtn.replaceChildren(icon(following ? '📌' : '⏸️'), h('span', { class: 'follow-label' }, label));
     followBtn.setAttribute('aria-pressed', String(following));
     followBtn.classList.toggle('locked', !following);
     followBtn.title = following
       ? 'Following live output — click to pause auto-scroll and inspect earlier lines'
-      : 'Auto-scroll paused — click to resume following live output';
+      : newCount > 0
+        ? `Auto-scroll paused — ${newCount} new entries arrived. Click to jump to live output`
+        : 'Auto-scroll paused — click to resume following live output';
   }
-
-  // One combined toolbar row (badges/meter + filter/actions) saves a full
-  // header row of vertical space versus separate badge and toolbar rows.
-  const row23 = h('div', { class: 'output-row output-row-23 output-toolbar' },
-    modelEl, sessionEl, meterEl, timeoutEl, sparklineEl,
-    filterInput, expandAllBtn, followBtn, fontSizeEl, copyBtn, copyRunIdBtn, downloadBtn,
+  const row1 = h('div', { class: 'output-row output-row-1' },
+    statusEl, liveEl, pulseEl, meterEl, timeoutEl, sparklineEl, taskChip,
   );
-
+  const moreMenu = h('div', { class: 'output-menu' },
+    copyRunIdBtn,
+    downloadBtn,
+    h('label', { class: 'small muted output-font-row' }, 'Text size ', fontSizeEl),
+  );
+  const moreDetails = h('details', { class: 'output-more' },
+    h('summary', {
+      class: 'output-action output-more-btn',
+      title: 'More output actions',
+      'aria-label': 'More output actions',
+    }, '⋯'),
+    moreMenu,
+  );
+  moreMenu.addEventListener('click', (event) => {
+    if (event.target.closest('button')) moreDetails.removeAttribute('open');
+  });
+  const row23 = h('div', { class: 'output-row output-row-23 output-toolbar' },
+    filterInput, followBtn, expandAllBtn, copyBtn, moreDetails, entriesEl,
+  );
   const entriesContainer = h('div', {
     class: 'output-entries', tabIndex: 0, 'aria-label': 'Structured output log',
   });
@@ -122,7 +147,6 @@ export function createOutputPane() {
       paintFollow();
     }
   });
-  // 4.5 Keyboard navigation: ↑/↓ (or j/k) moves entry selection; Enter toggles expand
   entriesContainer.addEventListener('keydown', (event) => {
     const entries = state.outputEntries;
     if (!entries.length) return;
@@ -155,280 +179,34 @@ export function createOutputPane() {
     }
   });
   paintFollow();
-
   const actionBtn = (label, symbol, cls, key, keyClass, title, onClick) => h('button', {
-    class: `action-btn ${cls}`,
-    type: 'button',
-    title,
-    on: { click: onClick },
+    class: `action-btn ${cls}`, type: 'button', title, on: { click: onClick },
   }, icon(symbol), ` ${label} `, h('kbd', { class: `key ${keyClass}` }, key));
-
   const stopBtn = actionBtn('Stop', '⏹️', 'stop', 'Esc', 'key-stop', 'Stop the active run (Esc)', () => call('task.stop').catch(fail));
   const continueBtn = actionBtn('Continue', '▶️', 'continue', 'C', 'key-continue', 'Queue continue-plan for the current plan (C)', () => continuePlan());
   const retryBtn = actionBtn('Retry', '🔄', 'retry', 'R', 'key-retry', 'Retry the last failed or stopped task (R)', () => retryLast());
   const wrapupBtn = actionBtn('Wrap-up', '🏁', 'wrapup', 'W', 'key-continue', 'Wrap up — finish and commit (W)', () => wrapUp());
   const actions = h('div', { class: 'actions output-actions' }, stopBtn, continueBtn, retryBtn, wrapupBtn);
-
   const el = h('div', { class: 'pane pane-output' },
     h('div', { class: 'output-head' }, row1, row23),
     entriesContainer,
     actions,
   );
-
   function currentText() {
     const runId = state.outputRunId;
     return runId ? state.outputs.get(runId) ?? '' : '';
   }
-
-  function parseEntries(rawOutput, runId = null) {
-    const entries = [];
-    let currentEntry = null;
-    let lastTool = '';
-    let currentFile = '';
-    const lines = rawOutput.split('\n');
-    for (const line of lines) {
-      if (line.trim() === '' && (!currentEntry || currentEntry.type !== 'text')) continue;
-      if (line.startsWith('[thinking]')) {
-        if (currentEntry) entries.push(currentEntry);
-        currentEntry = { type: 'thinking', timestamp: Date.now(), payload: line.slice(10).trim() };
-      } else if (line.startsWith('[error]')) {
-        if (currentEntry) entries.push(currentEntry);
-        currentEntry = { type: 'error', timestamp: Date.now(), payload: line.slice(7).trim() };
-      } else if (line.match(/^\[(edit|read|write|bash|grep|glob|task|list|webfetch|websearch|patch|todo)/)) {
-        if (currentEntry) entries.push(currentEntry);
-        const match = line.match(/^\[(\w+)(?: failed)?\]\s*(.*)/);
-        const tool = match?.[1] ?? 'tool';
-        const detail = match?.[2]?.trim() || '';
-        currentEntry = {
-          type: 'tool',
-          timestamp: Date.now(),
-          payload: { tool, detail, failed: line.includes(' failed') },
-        };
-        lastTool = tool;
-        const fileMatch = detail.match(/^([^\s]+\.[a-z]+)(?:\s|$)/);
-        if (fileMatch) currentFile = fileMatch[1];
-      } else if (line.startsWith('[models]')) {
-        if (currentEntry) entries.push(currentEntry);
-        currentEntry = { type: 'model_wait', timestamp: Date.now(), payload: line.slice(8).trim() };
-      } else if (line.startsWith('[fallback]')) {
-        if (currentEntry) entries.push(currentEntry);
-        currentEntry = { type: 'fallback', timestamp: Date.now(), payload: line.slice(10).trim() };
-      } else if (line.startsWith('[run.started]') || line.startsWith('[run.done]') || line.startsWith('[run.failed]') || line.startsWith('[run.stopped]')) {
-        if (currentEntry) entries.push(currentEntry);
-        currentEntry = { type: 'system', timestamp: Date.now(), payload: line };
-      } else {
-        if (!currentEntry || currentEntry.type !== 'text') {
-          if (currentEntry) entries.push(currentEntry);
-          currentEntry = { type: 'text', timestamp: Date.now(), payload: line };
-        } else {
-          currentEntry.payload += `\n${line}`;
-        }
-      }
-    }
-    if (currentEntry) entries.push(currentEntry);
-    if (runId) state.outputMeta.set(runId, { lastTool, currentFile });
-    return entries;
-  }
-
-  /** Incremental parse: only parse the new suffix of rawOutput since last consumed length. */
-  function parseEntriesIncremental(rawOutput, runId) {
-    const cache = state.outputParseCache.get(runId);
-    const lastLen = cache?.consumedLength ?? 0;
-    if (rawOutput.length <= lastLen) {
-      // Output shrunk (e.g., new run) — full reparse
-      return { entries: parseEntries(rawOutput, runId), consumedLength: rawOutput.length };
-    }
-    const newText = rawOutput.slice(lastLen);
-    // Prepend the last partial line if we cut mid-line
-    let parseStart = lastLen;
-    if (lastLen > 0) {
-      const prevNewline = rawOutput.lastIndexOf('\n', lastLen - 1);
-      if (prevNewline >= 0) parseStart = prevNewline + 1;
-    }
-    const suffix = rawOutput.slice(parseStart);
-    const newEntries = parseEntries(suffix);
-    // Merge with cached entries, handling gap markers
-    const prevEntries = cache?.entries ?? [];
-    let merged = [...prevEntries];
-    if (newEntries.length > 0) {
-      // Check for gap between last cached entry and first new entry
-      const lastPrev = prevEntries[prevEntries.length - 1];
-      const firstNew = newEntries[0];
-      if (lastPrev && firstNew && firstNew.timestamp - lastPrev.timestamp > GAP_MARKER_THRESHOLD_MS) {
-        const gapSec = Math.round((firstNew.timestamp - lastPrev.timestamp) / 1000);
-        merged.push({ type: 'gap', timestamp: lastPrev.timestamp + GAP_MARKER_THRESHOLD_MS, payload: `gap ${gapSec}s` });
-      }
-      // Append new entries with adjusted indices
-      for (let i = 0; i < newEntries.length; i++) {
-        newEntries[i].index = merged.length + i;
-      }
-      merged.push(...newEntries);
-    }
-    state.outputParseCache.set(runId, { entries: merged, consumedLength: rawOutput.length });
-    return { entries: merged, consumedLength: rawOutput.length };
-  }
-
-  function createEntryElement(entry) {
-    const isSelected = state.selectedEntryIndex === entry.index;
-    const dotColors = {
-      text: 'var(--muted)', tool: 'var(--accent)', thinking: 'var(--violet)', error: 'var(--bad)',
-      model_wait: 'var(--warn)', fallback: 'var(--warn)', system: 'var(--info)', gap: 'var(--muted)',
-    };
-    const dotColor = dotColors[entry.type] ?? 'var(--muted)';
-    const markers = { text: '·', tool: '▸', thinking: '◆', error: '✕', model_wait: '⏳', fallback: '↗', system: 'ℹ', gap: '⏸' };
-    const marker = markers[entry.type] ?? '·';
-
-    let content;
-    if (entry.type === 'gap') {
-      content = h('div', { class: 'entry-gap' }, entry.payload);
-    } else if (entry.type === 'text') {
-      content = h('pre', { class: 'entry-text' }, entry.payload);
-    } else if (entry.type === 'tool') {
-      const { tool, detail, failed } = entry.payload;
-      const expanded = state.expandedTools.has(entry.index);
-      // Middle-truncate long paths in detail (keep filename visible)
-      const truncateDetail = (detail) => {
-        const maxLen = 120;
-        if (detail.length <= maxLen) return detail;
-        // Try to find a path-like segment and truncate the middle
-        const pathMatch = detail.match(/(.+\/)([^/]+\.[a-z]+)(.*)/);
-        if (pathMatch) {
-          const [, prefix, filename, suffix] = pathMatch;
-          const available = maxLen - filename.length - 3; // 3 for '…'
-          if (available > 20) {
-            const keepPrefix = Math.floor(available / 2);
-            const keepSuffix = available - keepPrefix;
-            return `${prefix.slice(-keepPrefix)}…${filename}${suffix.slice(0, keepSuffix)}`;
-          }
-        }
-        // Fallback: simple middle truncation
-        const half = Math.floor((maxLen - 1) / 2);
-        return `${detail.slice(0, half)}…${detail.slice(-half)}`;
-      };
-      const displayDetail = truncateDetail(detail);
-      content = h('div', { class: `entry-tool${failed ? ' failed' : ''}` },
-        h('span', { class: 'tool-summary', title: `[${tool}] ${detail}` }, `[${tool}] ${displayDetail}`),
-        h('button', {
-          class: 'tool-expand small',
-          type: 'button',
-          'aria-label': expanded ? 'Collapse tool output' : 'Expand tool output',
-          on: {
-            click: (event) => {
-              event.stopPropagation();
-              if (expanded) state.expandedTools.delete(entry.index);
-              else state.expandedTools.add(entry.index);
-              renderEntries();
-            },
-          },
-        }, expanded ? '▼' : '▶'),
-        expanded ? h('pre', { class: 'tool-output' }, detail) : null,
-      );
-    } else if (entry.type === 'thinking') {
-      const expanded = state.expandedTools.has(entry.index);
-      const preview = String(entry.payload).split('\n').find((line) => line.trim()) ?? '';
-      content = h('div', { class: 'entry-thinking' },
-        h('button', {
-          class: 'tool-expand small',
-          type: 'button',
-          'aria-label': expanded ? 'Collapse thinking' : 'Expand thinking',
-          on: {
-            click: (event) => {
-              event.stopPropagation();
-              if (expanded) state.expandedTools.delete(entry.index);
-              else state.expandedTools.add(entry.index);
-              renderEntries();
-            },
-          },
-        }, expanded ? '▼' : '▶'),
-        h('span', { class: 'thinking-label' }, 'Thinking…'),
-        expanded
-          ? h('pre', { class: 'thinking-content' }, entry.payload)
-          : h('span', { class: 'thinking-preview', title: String(entry.payload) }, preview),
-      );
-    } else if (entry.type === 'error') {
-      content = h('div', { class: 'entry-error' }, entry.payload);
-    } else if (entry.type === 'model_wait' || entry.type === 'fallback') {
-      content = h('div', { class: `entry-model-wait ${entry.type}` }, entry.payload);
-    } else {
-      content = h('div', { class: 'entry-system', title: String(entry.payload) }, entry.payload);
-    }
-
-    const el = h('div', {
-      class: `output-entry ${entry.type}${isSelected ? ' selected' : ''}`,
-      'data-index': String(entry.index),
-      on: {
-        click: () => {
-          state.selectedEntryIndex = entry.index;
-          state.scrollLock = true;
-          paintFollow();
-          renderEntries();
-        },
-      },
-    },
-      h('div', { class: 'entry-gutter' },
-        h('span', { class: 'entry-marker', style: `color: ${dotColor}` }, marker),
-        h('span', { class: 'entry-dot', style: `background: ${dotColor}` }),
-      ),
-      content,
-    );
-    return el;
-  }
-
-  function renderEmpty(runId, raw, filteredCount) {
-    let message;
-    let action = null;
-    if (!runId) {
-      const hasTasks = currentProjectId ? laneData(currentProjectId).tasks.length > 0 : false;
-      message = hasTasks
-        ? 'No run selected — pick a task in Tasks or queue a new one.'
-        : 'No run yet — queue a plan or prompt to get started.';
-      action = h('button', {
-        class: 'small primary',
-        type: 'button',
-        on: { click: () => state.lane?.focusTab('add') },
-      }, icon('➕'), ' Add task');
-    } else if (!raw) {
-      message = state.outputLoading?.has(runId) ? 'Loading output…' : 'No output yet — waiting for the run to start…';
-    } else if (filteredCount === 0) {
-      message = 'No entries match the filter.';
-      action = h('button', {
-        class: 'small',
-        type: 'button',
-        on: { click: () => { state.outputFilter = ''; filterInput.value = ''; renderEntries(); } },
-      }, icon('✕'), ' Clear filter');
-    } else {
-      message = 'No output yet.';
-    }
-    return h('div', { class: 'empty output-empty' },
-      h('span', { class: 'emoji' }, runId ? '💬' : '📭'),
-      h('p', {}, message),
-      action,
-    );
-  }
-
-  /** Show-earlier button for 4.4 Earlier-entries window. */
-  function renderShowEarlier(filteredCount, visibleCount) {
-    const hidden = filteredCount - visibleCount - state.showEarlierCount;
-    if (hidden <= 0) return null;
-    return h('button', {
-      class: 'show-earlier',
-      type: 'button',
-      title: `Show ${hidden} earlier entries`,
-      on: { click: () => { state.showEarlierCount += 100; renderEntries(); } },
-    }, icon('⬆️'), ` Show ${hidden} earlier entries`);
-  }
-
   function renderEntries() {
     const runId = state.outputRunId;
     const raw = runId ? state.outputs.get(runId) ?? '' : '';
     let entries;
     if (raw) {
-      const result = parseEntriesIncremental(raw, runId);
+      const result = parseEntriesIncremental(raw, parseCache.get(runId));
       entries = result.entries;
+      parseCache.set(runId, { entries, consumedLength: raw.length });
     } else {
       entries = [];
     }
-    // Assign indices to all entries
     entries.forEach((entry, index) => { entry.index = index; });
     state.outputEntries = entries;
     copyBtn.disabled = !raw;
@@ -439,217 +217,73 @@ export function createOutputPane() {
     const allOpen = collapsibles.length > 0 && collapsibles.every((entry) => state.expandedTools.has(entry.index));
     expandAllBtn.disabled = collapsibles.length === 0;
     expandAllBtn.title = allOpen ? 'Collapse all tool and thinking output' : 'Expand all tool and thinking output';
-    expandAllBtn.setAttribute('aria-label', allOpen ? 'Collapse all tool and thinking output' : 'Expand all tool and thinking output');
+    expandAllBtn.setAttribute('aria-label', expandAllBtn.title);
     expandAllGlyph.textContent = allOpen ? '⊟' : '⊞';
     const filter = state.outputFilter?.toLowerCase() ?? '';
     const filtered = entries.filter((entry) => !filter || JSON.stringify(entry.payload).toLowerCase().includes(filter));
     if (!filtered.length) {
-      entriesContainer.replaceChildren(renderEmpty(runId, raw, filtered.length));
+      lastRenderedCount = 0;
+      entriesEl.hidden = true;
+      entriesEl.textContent = '';
+      paintPulse(runId, pulseEl);
+      entriesContainer.replaceChildren(renderEmpty(runId, raw, filtered.length, {
+        hasTasks: currentProjectId ? laneData(currentProjectId).tasks.length > 0 : false,
+        onAddTask: () => state.lane?.focusTab?.('add'),
+      }));
       return;
     }
-    // 4.4 Earlier-entries window: show newest OUTPUT_ENTRIES_MAX + showEarlierCount
     const windowSize = OUTPUT_ENTRIES_MAX + state.showEarlierCount;
     const start = Math.max(0, filtered.length - windowSize);
     const visible = filtered.slice(start);
-    // Append-only DOM: reuse existing entry elements where possible
     const existingChildren = Array.from(entriesContainer.children);
     const newChildren = [];
     for (let i = 0; i < visible.length; i++) {
       const entry = visible[i];
       const existing = existingChildren.find((c) => c.dataset.index === String(entry.index));
       if (existing) {
-        // Reuse: just update selection state
         existing.classList.toggle('selected', state.selectedEntryIndex === entry.index);
         newChildren.push(existing);
       } else {
         newChildren.push(createEntryElement(entry));
       }
     }
-    // Add show-earlier button at top if there are hidden entries
     const showEarlierBtn = renderShowEarlier(filtered.length, visible.length);
     if (showEarlierBtn) newChildren.unshift(showEarlierBtn);
-    // Replace children efficiently
-    if (entriesContainer.children.length === 0) {
-      entriesContainer.replaceChildren(...newChildren);
-    } else {
-      // Clear and re-append (simpler than full diff for now; still avoids full re-parse)
-      entriesContainer.replaceChildren(...newChildren);
+    entriesContainer.replaceChildren(...newChildren);
+    const freshIndex = entries.length - 1;
+    if (!state.scrollLock && lastRenderedCount > 0 && entries.length > lastRenderedCount && freshIndex >= 0) {
+      const freshEl = entriesContainer.querySelector(`[data-index="${freshIndex}"]`);
+      if (freshEl) {
+        freshEl.classList.add('entry-fresh');
+        setTimeout(() => freshEl.classList.remove('entry-fresh'), 1400);
+      }
     }
+    lastRenderedCount = entries.length;
+    if (state.scrollLock) paintFollow();
+    const toolCount = entries.filter((entry) => entry.type === 'tool').length;
+    entriesEl.hidden = entries.length === 0;
+    entriesEl.textContent = entries.length
+      ? `🧱 ${entries.length} entries${toolCount ? ` · 🔧 ${toolCount} tools` : ''}`
+      : '';
+    paintPulse(runId, pulseEl);
     if (!state.scrollLock) entriesContainer.scrollTop = entriesContainer.scrollHeight;
   }
-
-  function paintMeter(contextTokens, contextWindow, source) {
-    if (!contextTokens) {
-      // No data yet: hide entirely instead of reserving space for a placeholder.
-      meterEl.hidden = true;
-      meterEl.replaceChildren();
-      meterEl.title = '';
-      return;
-    }
-    meterEl.hidden = false;
-    if (source === 'fallback') {
-      meterEl.replaceChildren(
-        icon('🧠'),
-        h('span', { class: 'meter-detail' }, ` ${(contextTokens / 1000).toFixed(1)}k tokens (window unknown)`),
-      );
-      meterEl.title = 'Context window lookup failed — showing token count only.';
-      return;
-    }
-    if (!contextWindow) {
-      meterEl.replaceChildren(
-        icon('🧠'),
-        h('span', { class: 'meter-detail' }, ` ${(contextTokens / 1000).toFixed(1)}k tokens`),
-      );
-      meterEl.title = 'Context window unavailable.';
-      return;
-    }
-    const percent = contextPercent(contextTokens, contextWindow) ?? 0;
-    const colorClass = percent < 50 ? 'green' : percent < 80 ? 'amber' : 'red';
-    meterEl.replaceChildren(
-      icon('🧠'),
-      h('span', { class: 'meter-track' },
-        h('div', { class: `meter-fill ${colorClass}`, style: `width: ${Math.min(100, percent)}%` }),
-      ),
-      h('span', { class: 'meter-value' }, `${percent}%`),
-      h('span', { class: 'meter-detail' }, `${(contextTokens / 1000).toFixed(1)}k / ${(contextWindow / 1000).toFixed(1)}k`),
-    );
-    meterEl.title = `${contextTokens} / ${contextWindow} tokens`;
-  }
-
   function updateMeter(run) {
-    if (!run) {
-      paintMeter(null, null, null);
-      return;
-    }
-    paintMeter(run.context_tokens, run.context_window, run.context_source);
+    paintMeter(run?.context_tokens ?? null, run?.context_window ?? null, run?.context_source ?? null, meterEl);
   }
-
-  function cssVar(name, fallback) {
-    const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-    return value || fallback;
-  }
-
-  function drawSparkline(runs) {
-    const ctx = sparklineEl.getContext('2d');
-    if (!ctx) return;
-    const data = [...runs]
-      .toSorted((a, b) => (a.started_at ?? 0) - (b.started_at ?? 0))
-      .slice(-SPARKLINE_MAX_RUNS)
-      .map((run) => contextFraction(run.context_tokens, run.context_window ?? DEFAULT_CONTEXT_WINDOW))
-      .filter((value) => value !== null);
-    if (data.length < 2) {
-      sparklineEl.hidden = true;
-      ctx.clearRect(0, 0, SPARKLINE_WIDTH, SPARKLINE_HEIGHT);
-      return;
-    }
-    sparklineEl.hidden = false;
-    const w = SPARKLINE_WIDTH;
-    const height = SPARKLINE_HEIGHT;
-    ctx.clearRect(0, 0, w, height);
-    ctx.beginPath();
-    data.forEach((value, index) => {
-      const x = (index / (data.length - 1)) * w;
-      const y = height - value * height;
-      if (index === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    });
-    const lastVal = data[data.length - 1];
-    const color = lastVal < 0.5
-      ? cssVar('--ok', '#65d6a6')
-      : lastVal < 0.8 ? cssVar('--warn', '#f4c95d') : cssVar('--bad', '#ff7b7b');
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(w - 2, height - lastVal * height, 3, 0, Math.PI * 2);
-    ctx.fillStyle = color;
-    ctx.fill();
-  }
-
-  function paintTimeout(run) {
-    const active = run && run.status === 'running' && run.started_at;
-    if (!active) {
-      timeoutEl.textContent = '';
-      timeoutEl.className = 'timeout-countdown';
-      return;
-    }
-    const timeoutMs = state.snapshot.limits?.totalMs ?? 3_600_000;
-    const remaining = Math.max(0, timeoutMs - (Date.now() - run.started_at));
-    const mins = Math.floor(remaining / 60000);
-    const secs = Math.floor((remaining % 60000) / 1000);
-    timeoutEl.textContent = remaining > 0 ? `⏱ ${mins}:${String(secs).padStart(2, '0')}` : '⏱ 0:00';
-    const tone = remaining < 60_000 ? ' danger' : remaining < 300_000 ? ' warn' : '';
-    timeoutEl.className = `timeout-countdown${tone}`;
-  }
-
-  function paintSelectedTask(tasks) {
-    if (!state.viewTaskId) {
-      taskChip.replaceChildren();
-      return;
-    }
-    const task = tasks.find((item) => item.id === state.viewTaskId);
-    if (!task) {
-      taskChip.replaceChildren();
-      return;
-    }
-    const label = taskLabel(task) || task.kind || 'task';
-    taskChip.replaceChildren(
-      h('span', { class: 'chip viewed-task', title: label },
-        icon(task.kind === 'plan' ? '📋' : '💬'), ` Viewing ${shortText(label, 42)} `,
-        h('button', {
-          class: 'chip-reset',
-          type: 'button',
-          title: 'View the latest lane run instead',
-          'aria-label': 'View latest lane run',
-          on: {
-            click: (event) => {
-              event.stopPropagation();
-              state.viewTaskId = null;
-              render();
-            },
-          },
-        }, 'View latest'),
-      ),
-    );
-  }
-
-  function paintModelAndSession(run, runs) {
-    if (run?.model) {
-      const windowSize = run.context_window ?? DEFAULT_CONTEXT_WINDOW;
-      const modelName = run.model.split('/').pop() ?? run.model;
-      modelEl.textContent = `🤖 ${modelName} • ${(windowSize / 1000).toFixed(0)}k ctx`;
-      modelEl.hidden = false;
-    } else {
-      modelEl.textContent = '';
-      modelEl.hidden = true;
-    }
-    if (run?.session_id) {
-      sessionEl.textContent = `🔗 ${run.session_id.slice(0, 12)}… (${runs.length} runs)`;
-      sessionEl.hidden = false;
-    } else {
-      sessionEl.textContent = '';
-      sessionEl.hidden = true;
-    }
-  }
-
-  function paintLive(running) {
-    liveEl.textContent = running ? '● live' : '';
-  }
-
   return {
     el,
     render: renderEntries,
-    focus() {
-      entriesContainer.focus();
-    },
-    setContext: (contextTokens, contextWindow, source) => paintMeter(contextTokens, contextWindow, source),
+    focus() { entriesContainer.focus(); },
+    setContext: (contextTokens, contextWindow, source) => paintMeter(contextTokens, contextWindow, source, meterEl),
     tick(projectId, data) {
       if (projectId) currentProjectId = projectId;
       const lane = data ?? (currentProjectId ? laneData(currentProjectId) : null);
       const run = currentProjectId ? displayedRun(currentProjectId) : null;
-      paintTimeout(run);
+      paintTimeout(run, timeoutEl);
+      paintPulse(state.outputRunId, pulseEl);
       if (currentProjectId) statusEl.textContent = statusLineText(currentProjectId);
-      if (lane) paintLive(lane.running);
+      if (lane) paintLive(lane.running, liveEl);
     },
     update(projectId, data) {
       currentProjectId = projectId;
@@ -662,18 +296,17 @@ export function createOutputPane() {
         state.selectedEntryIndex = -1;
       }
       state.outputRunId = nextRunId;
-      paintSelectedTask(data.tasks);
-      paintModelAndSession(run, data.runs);
+      paintSelectedTask(data.tasks, taskChip);
       if (run) {
         updateMeter(run);
         ensureRunOutput(run.id);
       } else {
         updateMeter(null);
       }
-      drawSparkline(data.runs);
-      paintTimeout(run);
+      drawSparkline(data.runs, sparklineEl);
+      paintTimeout(run, timeoutEl);
       statusEl.textContent = statusLineText(projectId);
-      paintLive(data.running);
+      paintLive(data.running, liveEl);
       renderEntries();
     },
   };

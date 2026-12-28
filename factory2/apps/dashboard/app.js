@@ -40,6 +40,9 @@ document.addEventListener('keydown', (event) => {
     if (state.lane?.isAddOpen?.()) {
       event.preventDefault();
       state.lane.closeAddTask();
+    } else if (state.lane?.isPanelOpen?.()) {
+      event.preventDefault();
+      state.lane.closePanel();
     } else if (state.modal.type) {
       event.preventDefault();
       closeModal();
