@@ -740,17 +740,19 @@ Each phase is independently shippable and testable. Phases 0–2 deliver the
 first vertical slice: **deterministic flow + probes + report with no LM**.
 
 ### Phase 0 — Scaffold and spike
-- [ ] **0.1** Create `autofactory/` package skeleton (backend, dashboard, core,
+- [x] **0.1** Create `autofactory/` package skeleton (backend, dashboard, core,
   tests, scripts) with TypeScript/tsx/vitest; base config.
-- [ ] **0.2** Implement tiny file-store helpers (atomic JSON write/read,
+- [x] **0.2** Implement tiny file-store helpers (atomic JSON write/read,
   JSONL append, workspace layout) and prove with a temp-dir test.
-- [ ] **0.3** Spike a 3-step no-LM flow (`probe typecheck` → `gate` → `emit`)
+- [x] **0.3** Spike a 3-step no-LM flow (`probe typecheck` → `gate` → `emit`)
   against a toy repo; validate checkpoint/resume layout.
-- [ ] **0.4** Freeze metamodel glossary in `README.md`; record naming (D9).
-- [ ] **0.5** Review the schema/steps against §3.6 guardrails (anything that
-  prescribes means without changing enforcement/evaluation/routing/provenance
-  is cut or moved out of the core).
+- [x] **0.4** Freeze metamodel glossary in `autofactory/README.md`; record naming (D9).
+- [x] **0.5** Review the schema/steps against §3.6 guardrails (core keeps only
+  enforcement/evaluation/routing/provenance fields; means live in flow/plan).
 - Verify: scaffold builds; store and spike tests pass; no LM configured.
+**Status:** complete — `tsc --noEmit` clean; 10/10 vitest tests pass; no LM
+dependency configured. Backend CLI: `init <repo>` + `list`. Next: Phase 1
+metamodel (ControlModel, Grant, Policy/Dial) + authorization.
 
 ### Phase 1 — Metamodel, store, policy
 - [ ] **1.1** `metamodel/schemas.ts`: zod schemas for Project, ControlModel,

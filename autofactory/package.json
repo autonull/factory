@@ -1,0 +1,22 @@
+{
+  "name": "autofactory",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Autofactory (factory3): control metamodel & adjustable-autonomy development",
+  "type": "module",
+  "scripts": {
+    "factory": "tsx apps/backend/src/main.ts",
+    "factory:dev": "tsx watch apps/backend/src/main.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.2"
+  }
+}
