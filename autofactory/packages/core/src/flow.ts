@@ -487,7 +487,9 @@ export async function runFlow(
   // M5.1: snapshot the effective policy onto the run.
   const objective = store.readObjective(pid, oid)
   const autonomy = objective?.autonomy ?? 'L2'
-  run.policy = snapshotPolicy(compileControlModel(`run-${run.id}`, 'run-policy', autonomy))
+  run.policy = snapshotPolicy(
+    compileControlModel(`run-${run.id}`, 'run-policy', autonomy, objective?.autonomyPreset),
+  )
   store.writeFlowRun(pid, oid, run)
 
   const objectiveDir = store.objectiveDir(pid, oid)

@@ -60,6 +60,31 @@ describe('CLI objective prompt', () => {
     expect(missingPlan.stderr).toContain('requires --plan')
   })
 
+  it('persists --autonomy-preset and --routing-mode on the objective', () => {
+    const dataDir = path.join(root, 'autonomy-data')
+    const repo = path.join(root, 'autonomy-repo')
+    fs.mkdirSync(repo, { recursive: true })
+    const env = { AUTOFACTORY_DATA_DIR: dataDir }
+    expect(runCli(['init', repo], env).status).toBe(0)
+    const res = runCli(
+      ['objective', 'autonomy-repo', 'a1', 'Auto', '--plan', 'TODO.md',
+        '--autonomy-preset', 'overnight', '--routing-mode', 'frugal', '--quality-floor', '70'],
+      env,
+    )
+    expect(res.status).toBe(0)
+    const objective = new FileStore(dataDir).readObjective('autonomy-repo', 'a1')
+    expect(objective?.autonomyPreset).toBe('overnight')
+    expect(objective?.routingMode).toBe('frugal')
+    expect(objective?.qualityFloor).toBe(70)
+
+    const bad = runCli(
+      ['objective', 'autonomy-repo', 'a2', 'Bad', '--autonomy-preset', 'nope'],
+      env,
+    )
+    expect(bad.status).toBe(2)
+    expect(bad.stderr).toContain('unknown autonomy preset')
+  })
+
   it('creates and runs a prompt objective with the fake opencode binary', () => {
     const dataDir = path.join(root, 'run-data')
     const repo = path.join(root, 'run-repo')

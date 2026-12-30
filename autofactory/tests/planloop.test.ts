@@ -145,6 +145,32 @@ describe('continuePlanLoop', () => {
     else process.env.AUTOFACTORY_MODEL = savedModel
   })
 
+  it('applies objective autonomyPreset to the run policy', async () => {
+    const dir = path.join(root, 'autonomy-preset')
+    const presetRepo = path.join(dir, 'repo')
+    fs.mkdirSync(presetRepo, { recursive: true })
+    fs.writeFileSync(path.join(presetRepo, 'TODO.md'), '- [x] done\n', 'utf8')
+    const presetStore = new FileStore(path.join(dir, 'data'))
+    presetStore.writeProject(newProject('proj', 'Proj', presetRepo))
+    const objective = newObjective('proj', 'obj', 'Preset', 'Preset test', {
+      planPath: 'TODO.md',
+      autonomy: 'L4',
+      autonomyPreset: 'interactive',
+      acceptance: [{ probe: 'plan.progress', op: 'pass', target: true }],
+    })
+    presetStore.writeObjective('proj', objective)
+    const result = await continuePlanLoop(presetStore, 'proj', 'obj', objective, {
+      planPath: 'TODO.md',
+      binary: FIXTURE,
+      maxIterations: 1,
+    })
+    expect(result.status).toBe('achieved')
+    const policy = presetStore.readFlowRun('proj', 'obj', result.flowRunId)!.policy!
+    expect(policy.dials.rigor.value).toBe(2)
+    expect(policy.dials.oversight.value).toBe(2)
+    expect(policy.gates).toContain('human-approval')
+  })
+
   it('enforces rigor required probes before completion and skips at low rigor', async () => {
     const makeStore = (name: string, typecheckExit: number, testExit: number) => {
       const dir = path.join(root, name)

@@ -83,7 +83,7 @@ async function main(): Promise<void> {
       const [pid, oid, title, ...statementParts] = positionals
       if (!pid || !oid || !title) {
         console.error(
-          'usage: autofactory objective <project> <id> <title> [statement] [--plan <path> | --prompt <text>] [--probe <name>]',
+          'usage: autofactory objective <project> <id> <title> [statement] [--plan <path> | --prompt <text>] [--probe <name>] [--autonomy-preset <name>] [--routing-mode <mode>]',
         )
         process.exit(2)
       }
@@ -128,6 +128,37 @@ async function main(): Promise<void> {
         rawDispatch === 'fresh' || rawDispatch === 'fork' || rawDispatch === 'continue'
           ? rawDispatch
           : undefined
+      const rawAutonomyPreset =
+        typeof flags['autonomy-preset'] === 'string' ? flags['autonomy-preset'] : undefined
+      const autonomyPreset =
+        rawAutonomyPreset === 'interactive' ||
+        rawAutonomyPreset === 'balanced' ||
+        rawAutonomyPreset === 'flow' ||
+        rawAutonomyPreset === 'overnight'
+          ? rawAutonomyPreset
+          : undefined
+      if (rawAutonomyPreset && !autonomyPreset) {
+        console.error(`objective: unknown autonomy preset: ${rawAutonomyPreset}`)
+        process.exit(2)
+      }
+      const rawRoutingMode =
+        typeof flags['routing-mode'] === 'string' ? flags['routing-mode'] : undefined
+      const routingMode =
+        rawRoutingMode === 'priority' ||
+        rawRoutingMode === 'frugal' ||
+        rawRoutingMode === 'balanced' ||
+        rawRoutingMode === 'quality'
+          ? rawRoutingMode
+          : undefined
+      if (rawRoutingMode && !routingMode) {
+        console.error(`objective: unknown routing mode: ${rawRoutingMode}`)
+        process.exit(2)
+      }
+      const qualityFloor =
+        typeof flags['quality-floor'] === 'string' &&
+        Number.isFinite(Number(flags['quality-floor']))
+          ? Number(flags['quality-floor'])
+          : undefined
       const objective = newObjective(pid, oid, title, statementParts.join(' ') || title, {
         ...(effectivePlan ? { planPath: effectivePlan } : {}),
         ...(effectivePrompt ? { prompt: effectivePrompt } : {}),
@@ -135,6 +166,9 @@ async function main(): Promise<void> {
           { probe, op: 'pass' as const, target: true },
         ],
         ...(sessionDispatch ? { sessionDispatch } : {}),
+        ...(autonomyPreset ? { autonomyPreset } : {}),
+        ...(routingMode ? { routingMode } : {}),
+        ...(qualityFloor !== undefined ? { qualityFloor } : {}),
       })
       store.writeObjective(pid, objective)
       console.log(

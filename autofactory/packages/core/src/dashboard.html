@@ -87,6 +87,13 @@
           <option value="typecheck">typecheck</option>
           <option value="test">test</option>
         </select>
+        <select id="obj-autonomy-preset">
+          <option value="">autonomy: level default</option>
+          <option value="interactive">autonomy: interactive</option>
+          <option value="balanced">autonomy: balanced</option>
+          <option value="flow">autonomy: flow</option>
+          <option value="overnight">autonomy: overnight</option>
+        </select>
         <select id="obj-dispatch">
           <option value="continue">session: continue</option>
           <option value="fresh">session: fresh</option>
@@ -105,6 +112,7 @@
         <h2 id="obj-title">Objective</h2>
         <div class="muted" id="obj-sub"></div>
         <div class="muted" id="obj-meta"></div>
+        <div class="muted mono" id="obj-policy"></div>
       </div>
       <div class="row">
         <button onclick="retryObjective()">Retry</button>
@@ -157,7 +165,7 @@ const WS_URL = 'ws://' + location.host + '/ws'
 let socket = null
 let rpcId = 0
 const pending = {}
-const state = { projects: [], objectivesByProject: {}, projectInfo: {}, current: null, events: [], models: [], presets: [], objMeta: {}, liveOutput: '' }
+const state = { projects: [], objectivesByProject: {}, projectInfo: {}, current: null, events: [], models: [], presets: [], policy: null, objMeta: {}, liveOutput: '' }
 
 function toast(text) {
   const el = document.createElement('div')
@@ -225,6 +233,7 @@ function handleResult(method, result) {
   }
   if (method === 'event.list') { state.events = result || []; renderActivity(); return }
   if (method === 'prompt.presets') { state.presets = result || []; populatePresetSelect(); return }
+  if (method === 'policy.effective') { state.policy = result; renderPolicy(); return }
   if (method === 'model.fetch') {
     const sel = document.getElementById('model-fetch-select')
     const ids = result || []
@@ -282,6 +291,7 @@ function refreshCurrent() {
   rpc('run.list', { pid, oid })
   rpc('observation.list', { pid, oid })
   rpc('report.read', { pid, oid })
+  rpc('policy.effective', { pid, oid })
 }
 
 function showView(id) {
@@ -354,6 +364,8 @@ window.openObjective = function (pid, oid) {
   state.current = { pid, oid }
   state.liveOutput = ''
   state.objMeta = {}
+  state.policy = null
+  renderPolicy()
   document.getElementById('live-output').textContent = ''
   const o = (state.objectivesByProject[pid] || []).find(x => x.id === oid)
   state.objMeta.session = o && o.sessionId
@@ -394,6 +406,15 @@ function renderObjectiveMeta() {
   if (m.done !== undefined && m.total !== undefined) parts.push(`plan: ${m.done} / ${m.total}`)
   if (m.next) parts.push(`next: ${escapeHtml(m.next)}`)
   document.getElementById('obj-meta').textContent = parts.join('  ·  ')
+}
+function renderPolicy() {
+  const el = document.getElementById('obj-policy')
+  if (!el) return
+  const p = state.policy
+  if (!p) { el.textContent = ''; return }
+  const grants = Object.entries(p.grants || {}).filter(([, g]) => g && g.enabled).map(([k]) => k)
+  const dials = Object.entries(p.dials || {}).map(([k, d]) => `${k}=${d.value}`)
+  el.textContent = `policy: ${p.level}${p.presetName ? ' / ' + p.presetName : ''} · grants: ${grants.join(', ') || 'none'} · dials: ${dials.join(', ') || 'none'} · gates: ${(p.gates || []).join(', ') || 'none'}`
 }
 function appendLive(text) {
   state.liveOutput = (state.liveOutput + text).slice(-200000)
@@ -526,6 +547,7 @@ document.getElementById('objective-form').onsubmit = (ev) => {
   const prompt = document.getElementById('obj-prompt').value.trim()
   const probe = document.getElementById('obj-probe').value
   const dispatch = document.getElementById('obj-dispatch').value
+  const autonomyPreset = document.getElementById('obj-autonomy-preset').value
   if (!pid || !oid) { toast('project and objective id required'); return }
   if (planPath && prompt) { toast('use either plan path or prompt, not both'); return }
   rpc('task.add', {
@@ -536,6 +558,7 @@ document.getElementById('objective-form').onsubmit = (ev) => {
     ...(planPath ? { planPath } : {}),
     ...(prompt ? { prompt } : {}),
     ...(dispatch ? { sessionDispatch: dispatch } : {}),
+    ...(autonomyPreset ? { autonomyPreset } : {}),
     acceptance: [{ probe, op: 'pass', target: true }],
   })
   ev.target.reset()

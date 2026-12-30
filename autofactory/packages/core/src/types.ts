@@ -108,6 +108,7 @@ export const ObjectiveSchema = z.object({
   prompt: z.string().optional(),
   routingMode: z.enum(['priority', 'frugal', 'balanced', 'quality']).optional(),
   qualityFloor: z.number().min(0).max(100).optional(),
+  autonomyPreset: z.enum(['interactive', 'balanced', 'flow', 'overnight']).optional(),
   sessionId: z.string().optional(),
   sessionDispatch: z.enum(['continue', 'fresh', 'fork']).optional(),
   created: z.string().datetime(),

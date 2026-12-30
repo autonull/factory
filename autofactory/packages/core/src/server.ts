@@ -19,6 +19,7 @@ import { findTodoPlans, parsePlanProgress } from './plan.js'
 import { gitState } from './git.js'
 import { PROMPT_PRESETS } from './prompts.js'
 import { fetchOpencodeModels } from './models.js'
+import { compileControlModel, snapshotPolicy } from './policy.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const DASHBOARD_HTML = path.join(__dirname, 'dashboard.html')
@@ -148,6 +149,26 @@ async function dispatch(
     }
   }
   if (method === 'prompt.presets') return PROMPT_PRESETS
+  if (method === 'policy.effective') {
+    const pid = String(p.pid || '')
+    const oid = String(p.oid || '')
+    const objective = requireObjective(store, pid, oid)
+    const model = compileControlModel(
+      `policy-${oid}`,
+      'effective-policy',
+      objective.autonomy,
+      objective.autonomyPreset,
+    )
+    return {
+      ...snapshotPolicy({
+        grants: model.grants,
+        dials: model.dials,
+        gates: model.gates,
+      }),
+      level: model.level,
+      presetName: objective.autonomyPreset ?? null,
+    }
+  }
   if (method === 'project.list') return store.listProjects()
   if (method === 'project.add') {
     const id = String(p.id || '')
@@ -196,11 +217,37 @@ async function dispatch(
     const planPath = typeof p.planPath === 'string' && p.planPath ? p.planPath : undefined
     const prompt = typeof p.prompt === 'string' && p.prompt ? p.prompt : undefined
     if (planPath && prompt) throw new Error('task.add: use either planPath or prompt, not both')
+    const rawAutonomyPreset =
+      typeof p.autonomyPreset === 'string' ? p.autonomyPreset : undefined
+    const autonomyPreset =
+      rawAutonomyPreset === 'interactive' ||
+      rawAutonomyPreset === 'balanced' ||
+      rawAutonomyPreset === 'flow' ||
+      rawAutonomyPreset === 'overnight'
+        ? rawAutonomyPreset
+        : undefined
+    if (rawAutonomyPreset && !autonomyPreset) {
+      throw new Error(`invalid autonomyPreset: ${rawAutonomyPreset}`)
+    }
+    const rawRoutingMode = typeof p.routingMode === 'string' ? p.routingMode : undefined
+    const routingMode =
+      rawRoutingMode === 'priority' ||
+      rawRoutingMode === 'frugal' ||
+      rawRoutingMode === 'balanced' ||
+      rawRoutingMode === 'quality'
+        ? rawRoutingMode
+        : undefined
+    if (rawRoutingMode && !routingMode) {
+      throw new Error(`invalid routingMode: ${rawRoutingMode}`)
+    }
     const objective = newObjectiveLike(pid, oid, title, statement, {
       planPath,
       prompt,
       acceptance,
       sessionDispatch,
+      autonomyPreset,
+      routingMode,
+      qualityFloor: typeof p.qualityFloor === 'number' ? p.qualityFloor : undefined,
     })
     store.writeObjective(pid, objective)
     runner.enqueue(pid, objective.id)
@@ -399,6 +446,9 @@ function newObjectiveLike(
     prompt?: string
     acceptance: Array<{ probe: string; op: string; target: unknown }>
     sessionDispatch?: 'continue' | 'fresh' | 'fork'
+    autonomyPreset?: 'interactive' | 'balanced' | 'flow' | 'overnight'
+    routingMode?: 'priority' | 'frugal' | 'balanced' | 'quality'
+    qualityFloor?: number
   },
 ) {
   return newObjective(pid, oid, title, statement, {
@@ -406,5 +456,8 @@ function newObjectiveLike(
     ...(input.prompt ? { prompt: input.prompt } : {}),
     acceptance: input.acceptance as never,
     ...(input.sessionDispatch ? { sessionDispatch: input.sessionDispatch } : {}),
+    ...(input.autonomyPreset ? { autonomyPreset: input.autonomyPreset } : {}),
+    ...(input.routingMode ? { routingMode: input.routingMode } : {}),
+    ...(input.qualityFloor !== undefined ? { qualityFloor: input.qualityFloor } : {}),
   })
 }

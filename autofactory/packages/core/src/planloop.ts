@@ -89,7 +89,12 @@ export async function continuePlanLoop(
 
   const flowRunId = `run-${Date.now()}`
   const policy = snapshotPolicy(
-    compileControlModel(`run-${flowRunId}`, 'run-policy', objective.autonomy),
+    compileControlModel(
+      `run-${flowRunId}`,
+      'run-policy',
+      objective.autonomy,
+      objective.autonomyPreset,
+    ),
   )
   const flowRun = {
     ...newFlowRun(oid, 'continue-plan-loop', flowRunId),

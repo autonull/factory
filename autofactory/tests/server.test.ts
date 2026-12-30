@@ -200,6 +200,55 @@ describe('createServer', () => {
     }
   })
 
+  it('task.add persists autonomyPreset and policy.effective returns compiled dials/gates', async () => {
+    const store = new FileStore(path.join(root, 's9'))
+    store.writeProject({
+      id: 'p1', name: 'P1', repoPath: path.join(root, 's9-repo'),
+      created: '2026-01-01T00:00:00.000Z', updated: '2026-01-01T00:00:00.000Z', schemaVersion: 2,
+    })
+    const bus = createBus(store)
+    const server = await createServer(store, bus, { port: 0 })
+    await server.start()
+    try {
+      const addr = (server.app as any).server.address() as { port: number }
+      const socket = new WebSocket(`ws://127.0.0.1:${addr.port}/ws`)
+      await new Promise((resolve) => socket.once('open', resolve))
+
+      socket.send(JSON.stringify({ id: 30, method: 'task.add', params: {
+        pid: 'p1', oid: 'auto-obj', title: 'Auto', planPath: 'TODO.md',
+        autonomyPreset: 'interactive', routingMode: 'quality', qualityFloor: 60,
+        acceptance: [{ probe: 'plan.progress', op: 'pass', target: true }],
+      } }))
+      const r30 = await waitForRpc(socket, 30)
+      const created = r30.result as { autonomyPreset?: string; routingMode?: string; qualityFloor?: number }
+      expect(created.autonomyPreset).toBe('interactive')
+      expect(created.routingMode).toBe('quality')
+      expect(created.qualityFloor).toBe(60)
+
+      socket.send(JSON.stringify({ id: 31, method: 'policy.effective', params: { pid: 'p1', oid: 'auto-obj' } }))
+      const r31 = await waitForRpc(socket, 31)
+      const policy = r31.result as {
+        level: string; presetName: string
+        dials: Record<string, { value: number }>
+        gates: string[]
+      }
+      expect(policy.level).toBe('L2')
+      expect(policy.presetName).toBe('interactive')
+      expect(policy.dials.rigor.value).toBe(2)
+      expect(policy.dials.oversight.value).toBe(2)
+      expect(policy.gates).toContain('human-approval')
+
+      socket.send(JSON.stringify({ id: 32, method: 'task.add', params: {
+        pid: 'p1', oid: 'bad-obj', title: 'Bad', autonomyPreset: 'nope',
+      } }))
+      const r32 = await waitForRpc(socket, 32)
+      expect(r32.error).toBeDefined()
+      socket.close()
+    } finally {
+      await server.stop()
+    }
+  })
+
   it('task.add persists a prompt objective and rejects plan+prompt', async () => {
     const store = new FileStore(path.join(root, 's6'))
     store.writeProject({
