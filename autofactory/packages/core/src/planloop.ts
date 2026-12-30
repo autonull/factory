@@ -48,7 +48,7 @@ import {
 } from './prompts.js'
 import { evaluateAcceptance, objectiveStatus } from './evaluation.js'
 import { writeReport, type PlanProgressSummary, type ProbeSummary } from './reports.js'
-import { gitState } from './git.js'
+import { gitState, gitDiffStat } from './git.js'
 import { captureGuardBaseline, checkGuard, type GuardBaseline } from './guards.js'
 
 export interface ContinuePlanOptions {
@@ -495,15 +495,38 @@ export async function continuePlanLoop(
       return undefined
     }
   })()
+  const sameProbeObservations = lastProbeOutcome
+    ? observations.filter((o) => o.probe === lastProbeOutcome!.name)
+    : []
   const probes: ProbeSummary[] = lastProbeOutcome
     ? [
         {
           probe: lastProbeOutcome.name,
           passed: lastProbeOutcome.passed,
           value: lastProbeOutcome.observation.output,
+          ...(sameProbeObservations.length > 1
+            ? { before: sameProbeObservations[0].output }
+            : {}),
         },
       ]
     : []
+  const usageEntries = store.listUsage(pid, oid)
+  const usage = {
+    tokens: usageEntries.reduce((sum, u) => sum + (u.tokens ?? 0), 0),
+    seconds: usageEntries.reduce((sum, u) => sum + (u.seconds ?? 0), 0),
+    usd: usageEntries.reduce((sum, u) => sum + (u.usd ?? 0), 0),
+    ...(objective.budget.maxTokens !== undefined ? { maxTokens: objective.budget.maxTokens } : {}),
+    ...(objective.budget.maxUsd !== undefined ? { maxUsd: objective.budget.maxUsd } : {}),
+    ...(objective.budget.maxWallclockSec !== undefined
+      ? { maxWallclockSec: objective.budget.maxWallclockSec }
+      : {}),
+  }
+  const artifacts = store.listArtifacts(pid, oid).map((a) => ({
+    kind: a.kind,
+    path: a.path,
+    durable: a.durable,
+    keep: a.keep,
+  }))
   writeReport(objectiveDir, {
     objectiveId: oid,
     status,
@@ -514,6 +537,9 @@ export async function continuePlanLoop(
       : undefined,
     planProgress,
     probes,
+    diffstat: gitDiffStat(repoDir),
+    usage,
+    artifacts,
   })
 
   // record a decision for the outcome

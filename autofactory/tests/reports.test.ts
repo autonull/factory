@@ -44,4 +44,30 @@ describe('writeReport', () => {
     expect(content).toContain('plan.progress: fail')
     expect(content).toContain('verify: pass')
   })
+
+  it('renders probe before/after, diffstat, usage and artifacts', () => {
+    const data: ReportData = {
+      objectiveId: 'obj-3',
+      status: 'achieved',
+      probes: [
+        { probe: 'verify', passed: true, before: { exitCode: 1 }, value: { exitCode: 0 } },
+      ],
+      diffstat: ' 1 file changed, 2 insertions(+)',
+      usage: { tokens: 100, maxTokens: 1000, seconds: 2, usd: 0.01, maxUsd: 1 },
+      artifacts: [
+        { kind: 'log', path: '/tmp/run.log', durable: false, keep: true },
+        { kind: 'screenshot', path: '/repo/artifacts/ui.png', durable: true, keep: false },
+      ],
+    }
+    const content = fs.readFileSync(writeReport(root, data), 'utf8')
+    expect(content).toContain('before: {"exitCode":1}; after: {"exitCode":0}')
+    expect(content).toContain('## Diffstat')
+    expect(content).toContain('1 file changed, 2 insertions(+)')
+    expect(content).toContain('## Usage')
+    expect(content).toContain('tokens: 100 / 1000')
+    expect(content).toContain('usd: 0.01 / 1')
+    expect(content).toContain('## Artifacts')
+    expect(content).toContain('log: /tmp/run.log (scratch)')
+    expect(content).toContain('screenshot: /repo/artifacts/ui.png (durable) [discarded]')
+  })
 })

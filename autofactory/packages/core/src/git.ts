@@ -28,6 +28,10 @@ function git(repoDir: string, args: string[]): string | undefined {
   }
 }
 
+export function gitDiffStat(repoDir: string): string | undefined {
+  return git(repoDir, ['diff', '--stat'])
+}
+
 export function gitState(repoDir: string): GitState {
   const branch = git(repoDir, ['symbolic-ref', '--short', 'HEAD'])
   const head = git(repoDir, ['rev-parse', '--short', 'HEAD'])
