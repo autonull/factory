@@ -3,7 +3,7 @@
 **Status:** follow-up to `TODO5.md`; queue after TODO5's 14 slices complete.
 **Date:** 2026-12-30
 **Target:** `autofactory/` (factory3).
-**Progress:** `<!-- factory:progress: 50% -->` (2/4 slices: D1, D2 done)
+**Progress:** `<!-- factory:progress: 75% -->` (3/4 slices: D1, D2, D3 done)
 
 ---
 
@@ -61,17 +61,16 @@ Observed while factory2 + nemotron built TODO5 M1.1–M5.1 in two sessions:
   - Tests: fake binary emits context error once then succeeds → loop completes
     fresh; model remains enabled (not cooled); a `degrade` Decision is recorded.
 
-- [ ] **D3 — Self-grading guard.**
-  - `guards.ts` (or in `planloop.ts`): capture baseline before the loop:
-    checked and unchecked plan item ids; test files and `it(`/`test(` case
-    counts. After each LM step (and before accepting completion) require:
-    checked items still checked and present; unchecked items not removed
-    (additions allowed); test files not deleted and test-case count >=
-    baseline.
-  - Violation → step failed + `Observation` (measured) + `Decision`
-    (escalate); objective must not become `achieved`.
-  - Tests: unchecking a box, deleting an unchecked item, deleting a test
-    file, shrinking test-count each fail; normal progress passes.
+- [x] **D3 — Self-grading guard.**
+  - `guards.ts` (new): `captureGuardBaseline` (checked/unchecked plan items,
+    test files, test-case counts) and `checkGuard` (violations: unchecking a
+    box, removing an item, deleting a test file, shrinking test count).
+  - `planloop.ts`: captures baseline before the loop; after each LM step runs
+    `checkGuard`; on violation, marks the step failed, records a measured
+    `Observation` and an `escalate` `Decision`, and prevents the objective from
+    becoming `achieved`.
+  - Tests: unchecking a box, deleting an unchecked item, deleting a test file,
+    shrinking test count each fail; normal progress passes.
 
 - [ ] **D4 — Prompt and dashboard verification.**
   - Tests assert the rendered prompt includes `pnpm verify`, both guardrail

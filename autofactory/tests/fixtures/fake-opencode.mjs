@@ -43,6 +43,10 @@ let tickPlan = undefined
 let claimComplete = false
 let contextErrorCount = 0
 let contextErrorState = './context-error-state.json'
+let untickPlan = undefined
+let removePlanItem = undefined
+let deleteFile = undefined
+let removeTestCase = undefined
 const promptParts = []
 
 for (let i = 0; i < args.length; i++) {
@@ -67,6 +71,14 @@ for (let i = 0; i < args.length; i++) {
     contextErrorCount = Math.max(0, Number(args[++i]) || 1)
   } else if (a === '--context-error-state') {
     contextErrorState = args[++i]
+  } else if (a === '--untick-plan') {
+    untickPlan = args[++i]
+  } else if (a === '--remove-plan-item') {
+    removePlanItem = args[++i]
+  } else if (a === '--delete-file') {
+    deleteFile = args[++i]
+  } else if (a === '--remove-test-case') {
+    removeTestCase = args[++i]
   } else if (a === '--hang-ms') {
     hangMs = Number(args[++i])
   } else if (a === '--bad-line') {
@@ -144,6 +156,55 @@ if (!forcedFail && contextErrorCount > 0) {
     } catch {
       // best effort
     }
+  }
+}
+
+// --untick-plan <path>: uncheck the first checked box (guard violation)
+if (untickPlan) {
+  try {
+    const text = fs.readFileSync(untickPlan, 'utf8')
+    const unticked = text.replace(/^- (\s*)\[x\]/m, '- $1[ ]')
+    if (unticked !== text) {
+      fs.writeFileSync(untickPlan, unticked, 'utf8')
+    }
+  } catch {
+    // best effort
+  }
+}
+
+// --remove-plan-item <path>: remove the first unchecked item line (guard violation)
+if (removePlanItem) {
+  try {
+    const lines = fs.readFileSync(removePlanItem, 'utf8').split(/\r?\n/)
+    const idx = lines.findIndex((l) => /^\s*[-*]\s+\[\s\]/.test(l))
+    if (idx >= 0) {
+      lines.splice(idx, 1)
+      fs.writeFileSync(removePlanItem, lines.join('\n'), 'utf8')
+    }
+  } catch {
+    // best effort
+  }
+}
+
+// --delete-file <path>: delete the given file (guard violation)
+if (deleteFile) {
+  try {
+    fs.unlinkSync(deleteFile)
+  } catch {
+    // best effort
+  }
+}
+
+// --remove-test-case <path>: remove the first it(/test( from the given file (guard violation)
+if (removeTestCase) {
+  try {
+    const text = fs.readFileSync(removeTestCase, 'utf8')
+    const modified = text.replace(/\b(it|test)\s*\([^)]*\)\s*=>?\s*\{?[\s\S]*?^\s*\}/m, '')
+    if (modified !== text) {
+      fs.writeFileSync(removeTestCase, modified, 'utf8')
+    }
+  } catch {
+    // best effort
   }
 }
 

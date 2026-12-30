@@ -35,6 +35,7 @@ import {
 import { evaluateAcceptance, objectiveStatus } from './evaluation.js'
 import { writeReport, type PlanProgressSummary, type ProbeSummary } from './reports.js'
 import { gitState } from './git.js'
+import { captureGuardBaseline, checkGuard, type GuardBaseline } from './guards.js'
 
 export interface ContinuePlanOptions {
   planPath: string
@@ -83,6 +84,10 @@ export async function continuePlanLoop(
   const envModel = process.env.AUTOFACTORY_MODEL
   const models = loadModels(store.root)
   const model = resolveModel(models, envModel)
+
+  // D3: capture guard baseline before the loop
+  const baseline = captureGuardBaseline(repoDir, planAbs)
+  let guardViolated = false
 
   let sessionId = objective.sessionId
   let completed = false
@@ -254,6 +259,35 @@ export async function continuePlanLoop(
       break
     }
 
+    // D3: self-grading guard — check plan and test files after each LM step
+    const violations = checkGuard(baseline, repoDir, planAbs)
+    if (violations.length > 0) {
+      guardViolated = true
+      guardViolated = true
+      lmStepRun.status = 'failed' as StepRun['status']
+      lmStepRun.error = violations.map((v) => v.detail).join('; ')
+      lmStepRun.completedAt = now()
+      store.writeStepRun(pid, oid, flowRunId, lmStepRun)
+
+      store.appendObservation(pid, oid, newObservation(
+        flowRunId,
+        'plan.progress',
+        'measured',
+        'guard:plan.progress',
+        { output: { violations, lmOutput }, at: now() },
+      ))
+
+      store.appendDecision(pid, oid, newDecision(
+        flowRunId,
+        'escalate',
+        `self-grading guard violation: ${violations.map((v) => v.detail).join('; ')}`,
+        'agent',
+      ))
+
+      lmError = lmStepRun.error
+      break
+    }
+
     // ---- probe step ----
     const probeStepId = `probe-${i}`
     const probeStepRun = {
@@ -297,7 +331,7 @@ export async function continuePlanLoop(
   // ---- acceptance -> objective status ----
   const observations = store.listObservations(pid, oid)
   const evaluation = evaluateAcceptance(objective.acceptance, observations)
-  const status = objectiveStatus(evaluation)
+  const status = guardViolated ? 'failed' : objectiveStatus(evaluation)
 
   // write report
   const objectiveDir = store.objectiveDir(pid, oid)
