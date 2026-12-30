@@ -12,7 +12,7 @@ On start, any FlowRun left `running` from a previous crash is healed to
 import { FileStore } from './store.js'
 import { continuePlanLoop } from './planloop.js'
 import { runFlow } from './flow.js'
-import { builtinFlow } from './flows.js'
+import { builtinFlow, builtinPromptFlow } from './flows.js'
 import { newObjective, now, type Objective } from './types.js'
 export interface RunnerOptions {
   pollIntervalMs?: number
@@ -141,7 +141,10 @@ export class Runner {
     this.controllers.set(key, controller)
     let resultStatus: 'achieved' | 'failed' = 'failed'
     try {
-      if (objective.planPath) {
+      if (objective.prompt) {
+        const run = await runFlow(this.store, pid, oid, builtinPromptFlow(objective.prompt))
+        resultStatus = run.status === 'completed' ? 'achieved' : 'failed'
+      } else if (objective.planPath) {
         const project = this.store.readProject(pid)
         const repoDir = project?.repoPath ?? pid
         const probe = objective.acceptance[0]?.probe ?? 'plan.progress'

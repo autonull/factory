@@ -190,8 +190,12 @@ async function dispatch(
       rawDispatch === 'fresh' || rawDispatch === 'fork' || rawDispatch === 'continue'
         ? rawDispatch
         : undefined
+    const planPath = typeof p.planPath === 'string' && p.planPath ? p.planPath : undefined
+    const prompt = typeof p.prompt === 'string' && p.prompt ? p.prompt : undefined
+    if (planPath && prompt) throw new Error('task.add: use either planPath or prompt, not both')
     const objective = newObjectiveLike(pid, oid, title, statement, {
-      planPath: typeof p.planPath === 'string' ? p.planPath : undefined,
+      planPath,
+      prompt,
       acceptance,
       sessionDispatch,
     })
@@ -342,12 +346,14 @@ function newObjectiveLike(
   statement: string,
   input: {
     planPath?: string
+    prompt?: string
     acceptance: Array<{ probe: string; op: string; target: unknown }>
     sessionDispatch?: 'continue' | 'fresh' | 'fork'
   },
 ) {
   return newObjective(pid, oid, title, statement, {
-    planPath: input.planPath,
+    ...(input.planPath ? { planPath: input.planPath } : {}),
+    ...(input.prompt ? { prompt: input.prompt } : {}),
     acceptance: input.acceptance as never,
     ...(input.sessionDispatch ? { sessionDispatch: input.sessionDispatch } : {}),
   })

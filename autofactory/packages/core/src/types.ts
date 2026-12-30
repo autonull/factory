@@ -105,6 +105,7 @@ export const ObjectiveSchema = z.object({
   autonomy: z.enum(['L0', 'L1', 'L2', 'L3', 'L4', 'L5']),
   status: z.enum(['draft', 'active', 'blocked', 'awaiting', 'achieved', 'failed', 'abandoned']),
   planPath: z.string().optional(),
+  prompt: z.string().optional(),
   sessionId: z.string().optional(),
   sessionDispatch: z.enum(['continue', 'fresh', 'fork']).optional(),
   created: z.string().datetime(),

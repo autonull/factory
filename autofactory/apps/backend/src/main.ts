@@ -6,7 +6,7 @@ import {
   newObjective,
   newProject,
 } from '../../../packages/core/src/types.js'
-import { builtinFlow } from '../../../packages/core/src/flows.js'
+import { builtinFlow, builtinPromptFlow } from '../../../packages/core/src/flows.js'
 import { runFlow } from '../../../packages/core/src/flow.js'
 import { seedModels } from '../../../packages/core/src/models.js'
 import { continuePlanLoop } from '../../../packages/core/src/planloop.js'
@@ -82,8 +82,14 @@ async function main(): Promise<void> {
       const [pid, oid, title, ...statementParts] = positionals
       if (!pid || !oid || !title) {
         console.error(
-          'usage: autofactory objective <project> <id> <title> [statement] [--plan <path>] [--probe <name>]',
+          'usage: autofactory objective <project> <id> <title> [statement] [--plan <path> | --prompt <text>] [--probe <name>]',
         )
+        process.exit(2)
+      }
+      const planFlag = typeof flags.plan === 'string' ? flags.plan : undefined
+      const promptFlag = typeof flags.prompt === 'string' ? flags.prompt : undefined
+      if (planFlag && promptFlag) {
+        console.error('objective: use either --plan or --prompt, not both')
         process.exit(2)
       }
       const project = store.readProject(pid)
@@ -98,7 +104,8 @@ async function main(): Promise<void> {
           ? rawDispatch
           : undefined
       const objective = newObjective(pid, oid, title, statementParts.join(' ') || title, {
-        planPath: typeof flags.plan === 'string' ? flags.plan : undefined,
+        ...(planFlag ? { planPath: planFlag } : {}),
+        ...(promptFlag ? { prompt: promptFlag } : {}),
         acceptance: [
           { probe, op: 'pass' as const, target: true },
         ],
@@ -106,7 +113,7 @@ async function main(): Promise<void> {
       })
       store.writeObjective(pid, objective)
       console.log(
-        `objective ${oid} created in project ${pid} (plan=${objective.planPath ?? '-'}, probe=${probe}${sessionDispatch ? `, dispatch=${sessionDispatch}` : ''})`,
+        `objective ${oid} created in project ${pid} (plan=${objective.planPath ?? '-'}, prompt=${objective.prompt ? 'yes' : '-'}, probe=${probe}${sessionDispatch ? `, dispatch=${sessionDispatch}` : ''})`,
       )
       break
     }
@@ -133,7 +140,18 @@ async function main(): Promise<void> {
       let runId: string | undefined
       let status: string
 
-      if (objective.planPath) {
+      if (objective.prompt) {
+        const run = await runFlow(store, pid, oid, builtinPromptFlow(objective.prompt))
+        runId = run.id
+        status = run.status
+        const objectiveAfterPrompt = store.readObjective(pid, oid)
+        if (objectiveAfterPrompt) {
+          objectiveAfterPrompt.status = run.status === 'completed' ? 'achieved' : 'failed'
+          objectiveAfterPrompt.updated = new Date().toISOString()
+          store.writeObjective(pid, objectiveAfterPrompt)
+        }
+        console.log(`prompt flow ${run.id} status=${run.status}`)
+      } else if (objective.planPath) {
         // continue-plan-loop: lm -> plan.progress -> repeat
         const probe = objective.acceptance[0]?.probe ?? PLAN_PROGRESS
         const result = await continuePlanLoop(store, pid, oid, objective, {

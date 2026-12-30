@@ -1,0 +1,65 @@
+import { describe, it, expect, afterAll } from 'vitest'
+import * as cp from 'node:child_process'
+import * as fs from 'node:fs'
+import * as path from 'node:path'
+import { tmpdir } from 'node:os'
+import { FileStore } from '../packages/core/src/store.js'
+
+const root = fs.mkdtempSync(path.join(tmpdir(), 'af-cli-'))
+afterAll(() => fs.rmSync(root, { recursive: true, force: true }))
+
+const TSX = path.join(process.cwd(), 'node_modules', '.bin', 'tsx')
+const MAIN = path.join(process.cwd(), 'apps', 'backend', 'src', 'main.ts')
+const FAKE = path.join(process.cwd(), 'tests', 'fixtures', 'fake-opencode.mjs')
+
+function runCli(args: string[], env: Record<string, string>): cp.SpawnSyncReturns<string> {
+  return cp.spawnSync(TSX, [MAIN, ...args], {
+    cwd: process.cwd(),
+    env: { ...process.env, ...env },
+    encoding: 'utf8',
+  })
+}
+
+describe('CLI objective prompt', () => {
+  it('rejects --plan combined with --prompt', () => {
+    const dataDir = path.join(root, 'reject-data')
+    const repo = path.join(root, 'reject-repo')
+    fs.mkdirSync(repo, { recursive: true })
+    const env = { AUTOFACTORY_DATA_DIR: dataDir }
+    expect(runCli(['init', repo], env).status).toBe(0)
+    const res = runCli(
+      ['objective', 'reject-repo', 'o1', 'Both', '--plan', 'TODO.md', '--prompt', 'hi'],
+      env,
+    )
+    expect(res.status).toBe(2)
+    expect(res.stderr).toContain('either --plan or --prompt')
+  })
+
+  it('creates and runs a prompt objective with the fake opencode binary', () => {
+    const dataDir = path.join(root, 'run-data')
+    const repo = path.join(root, 'run-repo')
+    fs.mkdirSync(repo, { recursive: true })
+    const env = {
+      AUTOFACTORY_DATA_DIR: dataDir,
+      AUTOFACTORY_MODEL: 'fake/m',
+      AUTOFACTORY_OPENCODE_BIN: FAKE,
+    }
+    expect(runCli(['init', repo], env).status).toBe(0)
+    const created = runCli(
+      ['objective', 'run-repo', 'prompt-obj', 'Prompt', '--prompt', 'hello', '--probe', 'verify'],
+      env,
+    )
+    expect(created.status).toBe(0)
+    expect(created.stdout).toContain('prompt=yes')
+
+    const ran = runCli(['run', 'run-repo', 'prompt-obj'], env)
+    expect(ran.status).toBe(0)
+    expect(ran.stdout).toContain('prompt flow')
+    expect(ran.stdout).toContain('status=achieved')
+
+    const store = new FileStore(dataDir)
+    const objective = store.readObjective('run-repo', 'prompt-obj')
+    expect(objective?.prompt).toBe('hello')
+    expect(objective?.status).toBe('achieved')
+  }, 30000)
+})

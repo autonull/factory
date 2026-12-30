@@ -64,6 +64,40 @@ describe('Runner', () => {
     expect(healedRun.completedAt).toBeDefined()
   })
 
+  it('runs a prompt objective through the builtin prompt flow', async () => {
+    const store = new FileStore(path.join(root, 'runner-prompt'))
+    const repo = path.join(root, 'runner-prompt-repo')
+    fs.mkdirSync(repo, { recursive: true })
+    store.writeProject(newProject('proj', 'Proj', repo))
+    const objective = newObjective('proj', 'prompt-obj', 'Prompt', 'Do prompt', {
+      prompt: 'explain the repo',
+    })
+    store.writeObjective('proj', objective)
+    const oldBin = process.env.AUTOFACTORY_OPENCODE_BIN
+    const oldModel = process.env.AUTOFACTORY_MODEL
+    process.env.AUTOFACTORY_OPENCODE_BIN = path.join(process.cwd(), 'tests/fixtures/fake-opencode.mjs')
+    process.env.AUTOFACTORY_MODEL = 'fake/m'
+    try {
+      const runner = new Runner(store)
+      const started = runner.start()
+      runner.enqueue('proj', 'prompt-obj')
+      await sleep(300)
+      runner.stop()
+      await started
+      const updated = store.readObjective('proj', 'prompt-obj')!
+      expect(updated.status).toBe('achieved')
+      const runs = store.listFlowRuns('proj', 'prompt-obj')
+      expect(runs).toHaveLength(1)
+      expect(runs[0].flowDefId).toBe('prompt')
+      expect(runs[0].status).toBe('completed')
+    } finally {
+      if (oldBin === undefined) delete process.env.AUTOFACTORY_OPENCODE_BIN
+      else process.env.AUTOFACTORY_OPENCODE_BIN = oldBin
+      if (oldModel === undefined) delete process.env.AUTOFACTORY_MODEL
+      else process.env.AUTOFACTORY_MODEL = oldModel
+    }
+  })
+
   it('reports empty queue and not running initially', () => {
     const store = new FileStore(path.join(root, 'runner3'))
     const runner = new Runner(store)

@@ -39,7 +39,7 @@
   .ev { padding:5px 9px; border-bottom:1px solid #202730; font-size:12px; }
   .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(330px,1fr)); gap:8px; }
   form { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:8px 0; }
-  input, select { background:#0d1117; color:var(--text); border:1px solid var(--line); border-radius:5px; padding:5px 8px; font:inherit; }
+  input, select, textarea { background:#0d1117; color:var(--text); border:1px solid var(--line); border-radius:5px; padding:5px 8px; font:inherit; }
   input.small { width:130px; } input.medium { width:210px; } input.wide { width:320px; }
   .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
   #live-panel { margin-top:8px; }
@@ -79,6 +79,7 @@
         <input id="obj-id" class="small" placeholder="objective id (slug)" required>
         <input id="obj-title" class="medium" placeholder="title" required>
         <input id="obj-plan" class="small" placeholder="plan path (TODO5.md)">
+        <textarea id="obj-prompt" class="wide" rows="2" placeholder="prompt (alternative to plan path)"></textarea>
         <select id="obj-probe">
           <option value="plan.progress">plan.progress</option>
           <option value="verify">verify</option>
@@ -92,7 +93,7 @@
         </select>
         <button class="primary" type="submit">Queue objective</button>
       </form>
-      <div class="muted">With a plan path the runner uses continue-plan-loop; without it, the built-in verify flow.</div>
+      <div class="muted">Plan path uses continue-plan-loop; prompt runs one LM step; otherwise the built-in verify flow.</div>
     </div>
   </div>
 
@@ -345,7 +346,7 @@ function renderObjectiveDetail(info) {
   if (!o) { document.getElementById('obj-sub').textContent = '(objective not found)'; return }
   const probe = o.acceptance && o.acceptance[0] ? o.acceptance[0].probe : '—'
   document.getElementById('obj-sub').innerHTML =
-    `<strong>${escapeHtml(p.id)}</strong> · plan ${escapeHtml(o.planPath || '—')} · probe ${escapeHtml(probe)} · status <span class="badge ${escapeHtml(o.status)}">${escapeHtml(o.status)}</span>`
+    `<strong>${escapeHtml(p.id)}</strong> · ${o.prompt ? 'prompt: ' + escapeHtml(o.prompt.slice(0, 80)) : 'plan ' + escapeHtml(o.planPath || '—')} · probe ${escapeHtml(probe)} · status <span class="badge ${escapeHtml(o.status)}">${escapeHtml(o.status)}</span>`
   state.objMeta.session = o.sessionId || state.objMeta.session
   renderObjectiveMeta()
 }
@@ -465,15 +466,18 @@ document.getElementById('objective-form').onsubmit = (ev) => {
   const oid = document.getElementById('obj-id').value.trim()
   const title = document.getElementById('obj-title').value.trim() || oid
   const planPath = document.getElementById('obj-plan').value.trim()
+  const prompt = document.getElementById('obj-prompt').value.trim()
   const probe = document.getElementById('obj-probe').value
   const dispatch = document.getElementById('obj-dispatch').value
   if (!pid || !oid) { toast('project and objective id required'); return }
+  if (planPath && prompt) { toast('use either plan path or prompt, not both'); return }
   rpc('task.add', {
     pid,
     oid,
     title,
     statement: title,
     ...(planPath ? { planPath } : {}),
+    ...(prompt ? { prompt } : {}),
     ...(dispatch ? { sessionDispatch: dispatch } : {}),
     acceptance: [{ probe, op: 'pass', target: true }],
   })

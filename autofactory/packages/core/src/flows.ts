@@ -60,6 +60,22 @@ export function builtinVerifyFlow(repoDir: string): FlowDef {
   }
 }
 
+export function builtinPromptFlow(prompt: string): FlowDef {
+  return {
+    id: 'prompt',
+    name: 'Prompt',
+    description: 'Run a single free-form prompt through the LM handler.',
+    steps: [
+      {
+        id: 'lm',
+        type: 'lm',
+        name: 'lm prompt',
+        config: { prompt },
+      },
+    ],
+  }
+}
+
 export const BUILTIN_FLOWS: Record<string, (repoDir: string) => FlowDef> = {
   verify: builtinVerifyFlow,
 }

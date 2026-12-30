@@ -151,6 +151,40 @@ describe('createServer', () => {
     }
   })
 
+  it('task.add persists a prompt objective and rejects plan+prompt', async () => {
+    const store = new FileStore(path.join(root, 's6'))
+    store.writeProject({
+      id: 'p1', name: 'P1', repoPath: path.join(root, 's6-repo'),
+      created: '2026-01-01T00:00:00.000Z', updated: '2026-01-01T00:00:00.000Z', schemaVersion: 2,
+    })
+    const bus = createBus(store)
+    const server = await createServer(store, bus, { port: 0 })
+    await server.start()
+    try {
+      const addr = (server.app as any).server.address() as { port: number }
+      const socket = new WebSocket(`ws://127.0.0.1:${addr.port}/ws`)
+      await new Promise((resolve) => socket.once('open', resolve))
+
+      socket.send(JSON.stringify({ id: 10, method: 'task.add', params: {
+        pid: 'p1', oid: 'prompt-obj', title: 'Prompt', prompt: 'hello world',
+        acceptance: [{ probe: 'verify', op: 'pass', target: true }],
+      } }))
+      const r10 = await waitForRpc(socket, 10)
+      expect((r10.result as { prompt?: string }).prompt).toBe('hello world')
+      expect(store.readObjective('p1', 'prompt-obj')?.prompt).toBe('hello world')
+
+      socket.send(JSON.stringify({ id: 11, method: 'task.add', params: {
+        pid: 'p1', oid: 'both', title: 'Both', planPath: 'TODO.md', prompt: 'hi',
+      } }))
+      const r11 = await waitForRpc(socket, 11)
+      expect(r11.error).toBeDefined()
+      expect(store.readObjective('p1', 'both')).toBeUndefined()
+      socket.close()
+    } finally {
+      await server.stop()
+    }
+  })
+
   it('broadcasts bus events to connected WebSocket clients', async () => {
     const store = new FileStore(path.join(root, 's3'))
     const bus = createBus(store)

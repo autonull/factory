@@ -345,7 +345,7 @@ const handlers: Record<
         cwd,
         sessionId,
         fork,
-        binary: config.binary,
+        binary: config.binary ?? process.env.AUTOFACTORY_OPENCODE_BIN,
         extraArgs: config.extraArgs,
         timeoutMs: config.timeoutMs,
         onEvent: (line) => {
