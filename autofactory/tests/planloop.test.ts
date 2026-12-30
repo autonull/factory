@@ -97,6 +97,11 @@ describe('continuePlanLoop', () => {
 
   it('retries with the next model after a failure and succeeds', async () => {
     // two models, first invocation fails, second succeeds
+    // AUTOFACTORY_MODEL is set in this environment; hide it so resolveModel
+    // picks 'm1' from models.json as this fixture intends.
+    const savedModel = process.env.AUTOFACTORY_MODEL
+    delete process.env.AUTOFACTORY_MODEL
+
     const stateFile = path.join(root, 'retry-state.json')
     fs.writeFileSync(stateFile, JSON.stringify({ count: 0 }), 'utf8')
     fs.writeFileSync(
@@ -134,5 +139,9 @@ describe('continuePlanLoop', () => {
 
     const objAfter = store.readObjective('proj', 'obj')!
     expect(objAfter.status).toBe('achieved')
+
+    // restore the environment for other suites
+    if (savedModel === undefined) delete process.env.AUTOFACTORY_MODEL
+    else process.env.AUTOFACTORY_MODEL = savedModel
   })
 })
