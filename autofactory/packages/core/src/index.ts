@@ -133,6 +133,15 @@ export {
   checkContractChange,
 } from './contracts.js'
 export {
+  isVideoArtifact,
+  resolveArtifactPath,
+  registerArtifact,
+  curateArtifact,
+  pruneArtifacts,
+  type RegisterArtifactInput,
+  type RegisteredArtifact,
+} from './artifacts.js'
+export {
   compileControlModel,
   requiredProbesForRigor,
   gatesForOversight,

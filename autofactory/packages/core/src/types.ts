@@ -18,6 +18,10 @@ export const ProjectSchema = z.object({
   controlModelId: z.string().optional(),
   maxAutonomy: z.enum(['L0', 'L1', 'L2', 'L3', 'L4', 'L5']).optional(),
   push: z.boolean().optional(),
+  artifacts: z.object({
+    dir: z.string().optional(),
+    retentionDays: z.number().int().positive().optional(),
+  }).optional(),
   created: z.string().datetime(),
   updated: z.string().datetime(),
   schemaVersion: z.literal(2),
@@ -349,6 +353,9 @@ export const ArtifactSchema = z.object({
   path: z.string(),
   durable: z.boolean().default(false),
   keep: z.boolean().default(true),
+  mime: z.string().optional(),
+  sizeBytes: z.number().optional(),
+  retentionUntil: z.string().datetime().optional(),
   at: z.string().datetime(),
   schemaVersion: z.literal(2),
 })

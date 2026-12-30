@@ -414,6 +414,52 @@ describe('createServer', () => {
     }
   })
 
+  it('artifact RPCs add, list, curate and prune', async () => {
+    const store = new FileStore(path.join(root, 's13'))
+    store.writeProject(newProject('p1', 'P1', path.join(root, 's13-repo')))
+    store.writeObjective('p1', newObjective('p1', 'o1', 'O1', 'one'))
+    const bus = createBus(store)
+    const server = await createServer(store, bus, { port: 0 })
+    await server.start()
+    try {
+      const addr = (server.app as any).server.address() as { port: number }
+      const socket = new WebSocket(`ws://127.0.0.1:${addr.port}/ws`)
+      await new Promise((resolve) => socket.once('open', resolve))
+
+      socket.send(JSON.stringify({ id: 70, method: 'artifact.add', params: {
+        pid: 'p1', oid: 'o1', kind: 'log', fileName: 'run.log', durable: false,
+      } }))
+      const r70 = await waitForRpc(socket, 70)
+      const added = r70.result as { artifact: { id: string; keep: boolean } }
+      expect(added.artifact.keep).toBe(true)
+
+      socket.send(JSON.stringify({ id: 71, method: 'artifact.list', params: { pid: 'p1', oid: 'o1' } }))
+      const r71 = await waitForRpc(socket, 71)
+      expect((r71.result as unknown[]).length).toBe(1)
+
+      socket.send(JSON.stringify({ id: 72, method: 'artifact.curate', params: {
+        pid: 'p1', oid: 'o1', id: added.artifact.id, keep: false,
+      } }))
+      const r72 = await waitForRpc(socket, 72)
+      expect((r72.result as { keep: boolean }).keep).toBe(false)
+
+      socket.send(JSON.stringify({ id: 73, method: 'artifact.prune', params: { pid: 'p1', oid: 'o1' } }))
+      const r73 = await waitForRpc(socket, 73)
+      const pruned = r73.result as { removed: string[]; artifacts: unknown[] }
+      expect(pruned.removed).toEqual([added.artifact.id])
+      expect(pruned.artifacts).toEqual([])
+
+      socket.send(JSON.stringify({ id: 74, method: 'artifact.add', params: {
+        pid: 'p1', oid: 'o1', kind: 'recording', fileName: 'demo.mp4', durable: true,
+      } }))
+      const r74 = await waitForRpc(socket, 74)
+      expect(r74.error).toBeDefined()
+      socket.close()
+    } finally {
+      await server.stop()
+    }
+  })
+
   it('task.add persists a prompt objective and rejects plan+prompt', async () => {
     const store = new FileStore(path.join(root, 's6'))
     store.writeProject({

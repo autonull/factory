@@ -366,6 +366,32 @@ export class FileStore {
     return this.readJsonl(this.artifactsPath(pid, oid), ArtifactSchema)
   }
 
+  updateArtifact(
+    pid: string,
+    oid: string,
+    id: string,
+    patch: Partial<Artifact>,
+  ): Artifact | undefined {
+    const items = this.listArtifacts(pid, oid)
+    const idx = items.findIndex((a) => a.id === id)
+    if (idx < 0) return undefined
+    items[idx] = ArtifactSchema.parse({ ...items[idx], ...patch })
+    this.writeJsonl(this.artifactsPath(pid, oid), items)
+    this.appendEvent({
+      kind: 'artifact.update',
+      project: pid,
+      objective: oid,
+      artifactId: id,
+      keep: items[idx].keep,
+      at: new Date().toISOString(),
+    })
+    return items[idx]
+  }
+
+  replaceArtifacts(pid: string, oid: string, artifacts: Artifact[]): void {
+    this.writeJsonl(this.artifactsPath(pid, oid), artifacts)
+  }
+
   /* ---------- log ---------- */
   private eventListeners: Array<(entry: unknown) => void> = []
 

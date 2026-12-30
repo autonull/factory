@@ -3,7 +3,7 @@
 Short executable plan; see `OC_TODO11.md` for briefing and deferred roadmap.
 One verified slice per commit (`pnpm verify` green, checkbox ticked).
 
-- [ ] V1 artifact registry: metadata, durable vs scratch paths, keep/discard curation, video-never-committed guard, retention (tests)
+- [x] V1 artifact registry: metadata, durable vs scratch paths, keep/discard curation, video-never-committed guard, retention (tests)
 - [ ] V2 report packet improvements: probe before/after, diffstat, budget/usage, artifacts (tests)
 - [ ] V3 feedback lifecycle: review cards/verdicts, implicit signals, feedback into prompt context (tests)
 - [ ] V4 UI artifacts/report rendering and feedback/verdict controls (markers/tests)

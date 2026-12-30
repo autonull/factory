@@ -17,6 +17,7 @@ import { Runner } from './runner.js'
 import { ModelProfileSchema, newFeedback, newObjective, newProject, type ModelProfile, type Objective } from './types.js'
 import { runFlow } from './flow.js'
 import { checkContractChange, clampAutonomy } from './contracts.js'
+import { registerArtifact, curateArtifact, pruneArtifacts } from './artifacts.js'
 import { findTodoPlans, parsePlanProgress } from './plan.js'
 import { gitState } from './git.js'
 import { PROMPT_PRESETS } from './prompts.js'
@@ -307,6 +308,15 @@ async function dispatch(
     const project = newProject(id, name, repoPath)
     if (maxAutonomy) project.maxAutonomy = maxAutonomy
     if (p.push === true) project.push = true
+    if (p.artifacts && typeof p.artifacts === 'object') {
+      const raw = p.artifacts as Record<string, unknown>
+      const artifacts: { dir?: string; retentionDays?: number } = {}
+      if (typeof raw.dir === 'string' && raw.dir) artifacts.dir = raw.dir
+      if (typeof raw.retentionDays === 'number' && raw.retentionDays > 0) {
+        artifacts.retentionDays = raw.retentionDays
+      }
+      project.artifacts = artifacts
+    }
     store.writeProject(project)
     return project
   }
@@ -495,6 +505,47 @@ async function dispatch(
     )
     store.writeJson(store.modelsPath(), reordered)
     return reordered
+  }
+  if (method === 'artifact.list') {
+    const pid = String(p.pid || '')
+    const oid = String(p.oid || '')
+    requireObjective(store, pid, oid)
+    return store.listArtifacts(pid, oid)
+  }
+  if (method === 'artifact.add') {
+    const pid = String(p.pid || '')
+    const oid = String(p.oid || '')
+    requireObjective(store, pid, oid)
+    const kind = String(p.kind || 'log') as 'report' | 'screenshot' | 'recording' | 'log'
+    const fileName = String(p.fileName || p.path || '').trim()
+    if (!fileName) throw new Error('artifact.add needs fileName')
+    return registerArtifact(store, pid, oid, {
+      kind,
+      fileName,
+      durable: p.durable === true,
+      keep: p.keep !== false,
+      flowRunId: typeof p.flowRunId === 'string' ? p.flowRunId : undefined,
+      mime: typeof p.mime === 'string' ? p.mime : undefined,
+      sizeBytes: typeof p.sizeBytes === 'number' ? p.sizeBytes : undefined,
+    })
+  }
+  if (method === 'artifact.curate') {
+    const pid = String(p.pid || '')
+    const oid = String(p.oid || '')
+    const id = String(p.id || '')
+    if (!id) throw new Error('artifact id required')
+    requireObjective(store, pid, oid)
+    if (typeof p.keep !== 'boolean') throw new Error('artifact.curate needs keep boolean')
+    const updated = curateArtifact(store, pid, oid, id, p.keep)
+    if (!updated) throw new Error(`artifact not found: ${id}`)
+    return updated
+  }
+  if (method === 'artifact.prune') {
+    const pid = String(p.pid || '')
+    const oid = String(p.oid || '')
+    requireObjective(store, pid, oid)
+    const removed = pruneArtifacts(store, pid, oid)
+    return { removed, artifacts: store.listArtifacts(pid, oid) }
   }
   if (method === 'observation.list') {
     const pid = String(p.pid || '')
