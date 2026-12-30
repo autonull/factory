@@ -37,6 +37,7 @@ import {
   snapshotPolicy,
   requiredProbesForRigor,
 } from './policy.js'
+import { clampAutonomy } from './contracts.js'
 import { runOpencode, textOf, type OpencodeResult } from './opencode.js'
 import { runProbe, loadProbes, PLAN_PROGRESS } from './probes.js'
 import { parsePlanProgress } from './plan.js'
@@ -93,7 +94,7 @@ export async function continuePlanLoop(
     compileControlModel(
       `run-${flowRunId}`,
       'run-policy',
-      objective.autonomy,
+      clampAutonomy(objective.autonomy, project?.maxAutonomy),
       objective.autonomyPreset,
     ),
   )

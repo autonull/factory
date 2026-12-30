@@ -16,6 +16,7 @@ import { type Bus, type BusEvent } from './events.js'
 import { Runner } from './runner.js'
 import { ModelProfileSchema, newFeedback, newObjective, newProject, type ModelProfile, type Objective } from './types.js'
 import { runFlow } from './flow.js'
+import { checkContractChange, clampAutonomy } from './contracts.js'
 import { findTodoPlans, parsePlanProgress } from './plan.js'
 import { gitState } from './git.js'
 import { PROMPT_PRESETS } from './prompts.js'
@@ -154,10 +155,11 @@ async function dispatch(
     const pid = String(p.pid || '')
     const oid = String(p.oid || '')
     const objective = requireObjective(store, pid, oid)
+    const project = store.readProject(pid)
     const model = compileControlModel(
       `policy-${oid}`,
       'effective-policy',
-      objective.autonomy,
+      clampAutonomy(objective.autonomy, project?.maxAutonomy),
       objective.autonomyPreset,
     )
     return {
@@ -168,6 +170,8 @@ async function dispatch(
       }),
       level: model.level,
       presetName: objective.autonomyPreset ?? null,
+      ceiling: project?.maxAutonomy ?? null,
+      push: project?.push === true,
     }
   }
   if (method === 'proposal.list') {
@@ -197,6 +201,12 @@ async function dispatch(
     const reason = typeof p.reason === 'string' ? p.reason : undefined
     const decidedAt = new Date().toISOString()
     const accept = method === 'proposal.accept'
+    if (accept && prop.actor === 'agent') {
+      const violations = checkContractChange(prop.before ?? {}, prop.after ?? {})
+      if (violations.length > 0) {
+        throw new Error(`proposal weakens contract: ${violations.join('; ')}`)
+      }
+    }
     const updated = store.updateProposal(pid, oid, id, {
       status: accept ? 'accepted' : 'rejected',
       reason,
@@ -280,7 +290,23 @@ async function dispatch(
     if (!id || !repoPath) throw new Error('project.add needs id and repoPath')
     const existing = store.readProject(id)
     if (existing) return existing
+    const rawMaxAutonomy =
+      typeof p.maxAutonomy === 'string' ? p.maxAutonomy : undefined
+    const maxAutonomy =
+      rawMaxAutonomy === 'L0' ||
+      rawMaxAutonomy === 'L1' ||
+      rawMaxAutonomy === 'L2' ||
+      rawMaxAutonomy === 'L3' ||
+      rawMaxAutonomy === 'L4' ||
+      rawMaxAutonomy === 'L5'
+        ? rawMaxAutonomy
+        : undefined
+    if (rawMaxAutonomy && !maxAutonomy) {
+      throw new Error(`invalid maxAutonomy: ${rawMaxAutonomy}`)
+    }
     const project = newProject(id, name, repoPath)
+    if (maxAutonomy) project.maxAutonomy = maxAutonomy
+    if (p.push === true) project.push = true
     store.writeProject(project)
     return project
   }

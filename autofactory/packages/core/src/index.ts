@@ -127,6 +127,12 @@ export {
 } from './planloop.js'
 export { builtinPromptFlow, builtinVerifyFlow, builtinFlow } from './flows.js'
 export {
+  type AutonomyLevel,
+  autonomyRank,
+  clampAutonomy,
+  checkContractChange,
+} from './contracts.js'
+export {
   compileControlModel,
   requiredProbesForRigor,
   gatesForOversight,

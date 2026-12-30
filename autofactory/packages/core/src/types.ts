@@ -16,6 +16,8 @@ export const ProjectSchema = z.object({
   repoPath: z.string().min(1),
   dataDir: z.string().optional(),
   controlModelId: z.string().optional(),
+  maxAutonomy: z.enum(['L0', 'L1', 'L2', 'L3', 'L4', 'L5']).optional(),
+  push: z.boolean().optional(),
   created: z.string().datetime(),
   updated: z.string().datetime(),
   schemaVersion: z.literal(2),

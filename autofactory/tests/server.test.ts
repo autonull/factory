@@ -353,6 +353,67 @@ describe('createServer', () => {
     }
   })
 
+  it('project ceilings clamp effective policy and agent weakening proposals are rejected', async () => {
+    const store = new FileStore(path.join(root, 's12'))
+    const repo = path.join(root, 's12-repo')
+    fs.mkdirSync(repo, { recursive: true })
+    const bus = createBus(store)
+    const server = await createServer(store, bus, { port: 0 })
+    await server.start()
+    try {
+      const addr = (server.app as any).server.address() as { port: number }
+      const socket = new WebSocket(`ws://127.0.0.1:${addr.port}/ws`)
+      await new Promise((resolve) => socket.once('open', resolve))
+
+      socket.send(JSON.stringify({ id: 60, method: 'project.add', params: {
+        id: 'p1', name: 'P1', repoPath: repo, maxAutonomy: 'L1', push: false,
+      } }))
+      const r60 = await waitForRpc(socket, 60)
+      expect((r60.result as { maxAutonomy?: string }).maxAutonomy).toBe('L1')
+      store.writeObjective('p1', newObjective('p1', 'o1', 'O1', 'one', { autonomy: 'L4' }))
+
+      socket.send(JSON.stringify({ id: 61, method: 'policy.effective', params: { pid: 'p1', oid: 'o1' } }))
+      const r61 = await waitForRpc(socket, 61)
+      const policy = r61.result as {
+        level: string; ceiling: string; push: boolean
+        grants: Record<string, { enabled?: boolean }>
+      }
+      expect(policy.level).toBe('L1')
+      expect(policy.ceiling).toBe('L1')
+      expect(policy.push).toBe(false)
+      expect(policy.grants['repo.write']?.enabled).not.toBe(true)
+      expect(policy.grants['git.push']?.enabled).not.toBe(true)
+
+      store.appendProposal('p1', 'o1', newProposal('run-1', 'objective', 'agent', {
+        id: 'prop-weaken',
+        before: {
+          acceptance: [{ probe: 'verify', op: 'pass', target: true }],
+          budget: { maxTokens: 100, onExhaustion: 'stop' },
+          grants: { 'repo.read': { enabled: true } },
+          maxAutonomy: 'L1',
+          push: false,
+        },
+        after: {
+          acceptance: [],
+          budget: { maxTokens: 200, onExhaustion: 'stop' },
+          grants: { 'repo.read': { enabled: true }, 'git.push': { enabled: true } },
+          maxAutonomy: 'L4',
+          push: true,
+        },
+      }))
+      socket.send(JSON.stringify({ id: 62, method: 'proposal.accept', params: {
+        pid: 'p1', oid: 'o1', id: 'prop-weaken',
+      } }))
+      const r62 = await waitForRpc(socket, 62)
+      expect(r62.error).toBeDefined()
+      expect(String(r62.error)).toContain('weakens contract')
+      expect(store.listProposals('p1', 'o1')[0].status).toBe('pending')
+      socket.close()
+    } finally {
+      await server.stop()
+    }
+  })
+
   it('task.add persists a prompt objective and rejects plan+prompt', async () => {
     const store = new FileStore(path.join(root, 's6'))
     store.writeProject({

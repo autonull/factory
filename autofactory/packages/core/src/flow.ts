@@ -21,6 +21,7 @@ import {
 } from './policy.js'
 import { runOpencode, textOf, type OpencodeResult } from './opencode.js'
 import { loadModels, resolveModel } from './models.js'
+import { clampAutonomy } from './contracts.js'
 
 const MAX_TAIL_LINES = 200
 
@@ -537,7 +538,11 @@ export async function runFlow(
 
   // M5.1: snapshot the effective policy onto the run.
   const objective = store.readObjective(pid, oid)
-  const autonomy = objective?.autonomy ?? 'L2'
+  const project = store.readProject(pid)
+  const autonomy = clampAutonomy(
+    objective?.autonomy ?? 'L2',
+    project?.maxAutonomy,
+  )
   run.policy = snapshotPolicy(
     compileControlModel(`run-${run.id}`, 'run-policy', autonomy, objective?.autonomyPreset),
   )

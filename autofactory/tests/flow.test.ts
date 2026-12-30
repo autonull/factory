@@ -139,6 +139,20 @@ describe('flow engine (no LM)', () => {
     expect(fs.existsSync(path.join(store.objectiveDir(pid, oid), 'report.md'))).toBe(true)
   })
 
+  it('clamps the effective policy to the project maxAutonomy ceiling', async () => {
+    const oid = 'ceiling'
+    const project = store.readProject(pid)!
+    store.writeProject({ ...project, maxAutonomy: 'L1' })
+    const objective = newObjective(pid, oid, 'Ceiling', 'clamp', { autonomy: 'L4' })
+    store.writeObjective(pid, objective)
+    const flowDef = newFlowDef('emit-flow', 'Emit', [
+      { id: 'emit', type: 'emit', name: 'emit', config: { path: 'ok.md', content: 'ok' } },
+    ])
+    const run = await runFlow(store, pid, oid, flowDef)
+    expect(run.status).toBe('completed')
+    expect(run.policy?.grants['repo.write']?.enabled).not.toBe(true)
+  })
+
   it('pauses at a human gate and resumes after approval', async () => {
     const oid = 'human-gate'
     const objective = newObjective(pid, oid, 'Human gate', 'Wait for approval')
