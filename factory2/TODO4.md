@@ -914,8 +914,29 @@ are the working positions until a decision is made.
 | D16 | Frugal routing escalation is outcome-driven despite "no outcome-driven reordering" | §6.2 | Settled: Escalation is explicit, not silent preference learning |
 | D17 | Backtrack/branch/subflow: flow-run versions, saved checkpoints, experiment tracking | Phase 7 | Settled: Deferred; cursor-only resume for now |
 | D18 | Report content: real evaluation-based report vs static emit | §7.4 | Settled: Static emit for smoke; real reports in Phase 6 |
+| D19 | Step type system: `StepRun.type` is `z.string()` but `FlowDef.step.type` is an enum (`probe|gate|emit|cmd|lm|human`); plan adds `git|branch|loop|subflow` | Code vs plan, §5.1 | **Fuzzy** — unify type system or keep `StepRun.type` as string; add missing types to both schemas |
+| D20 | `FlowRun.status` missing `'awaiting'` | §3.1, §4.5 | **Fuzzy** — add `'awaiting'` to schema for human-gate waits |
+| D21 | `Project` missing `maxAutonomy`/`push` ceiling fields | §4.1, D12 | **Fuzzy** — fields described in plan but absent from `ProjectSchema` |
+| D22 | `FlowRun.policy` never populated at flow-run start | §3.5 | **Fuzzy** — snapshot policy into `runFlow` |
+| D23 | `authorize()` never called in flow executors | §4.1, D4 | **Fuzzy** — wire into `cmd`/`git`/`lm` handlers; denial → blocked step |
+| D24 | Contract locks not enforced at store layer | §3.5, D15 | **Fuzzy** — `writeObjective` should reject locked-field writes during active runs unless via accepted `Proposal` |
+| D25 | Event format `kind` vs `eventKind` inconsistency | store.ts | **Fuzzy** — `appendProposal`/`appendFeedback`/`appendArtifact` use `eventKind`; unify to `kind` |
+| D26 | No working `git`/`branch`/`loop`/`subflow`/`human` handlers | §5.1, Phase 2 | **Fuzzy** — implement handlers or remove from step-type enum |
+| D27 | `human` handler throws instead of pause/resume | §5.1, D10 | **Fuzzy** — implement Proposal-based pause (`awaiting`) and resume via inbox approval |
+| D28 | Backend missing `status` command | §12.2 | **Fuzzy** — CLI has `init`/`objective`/`run`/`list`; `status` not implemented |
+| D29 | Per-type step config validation | §5.1 | **Fuzzy** — `config` is `z.record(z.string(), z.unknown())`; no per-type validation (e.g. `cmd` needs `command`) |
+| D30 | Resume idempotency for non-idempotent steps (`emit`, `git.commit`) | §5.3 | **Fuzzy** — if a step completes but flow crashes before marking done, resume re-runs it; define safe resume semantics |
+| D31 | Cursor semantics with branch/loop | §5.1, §5.3 | **Fuzzy** — `cursor` is a single step ID; `branch` conditionally jumps and `loop` repeats; a single cursor may not capture execution state |
+| D32 | `FlowRun.variables` flow between steps | §5.3 | **Fuzzy** — how variables are initialized, read, and written across steps; can step N read step N-2 output? |
+| D33 | Probe handler doesn't write `Observation` | §5.2, §7.1 | **Fuzzy** — probe handler produces output but never calls `appendObservation`; who owns Observation emission? |
+| D34 | Budget checking not wired into flow execution | §5.2, §6.2 | **Fuzzy** — spend check before LM steps is described but not implemented in flow.ts |
+| D35 | `deriveStatus` timing and storage | §3.1, D7 | **Fuzzy** — §3.1 says recomputed on every store write but `writeObjective`/`writeFlowRun` don't call it; where and when is it computed? |
+| D36 | `Observation.output` vs `StepRun.output` relationship | §5.2 | **Fuzzy** — probe results go into both; are they duplicated, linked, or does one reference the other? |
+| D37 | `StepRun.kind` vs `type` naming | D18, code | **Fuzzy** — D18 says `StepRun.kind` distinguishes types; field is `type`. Unify naming. |
 
-**Fuzzy decisions (D5, D7, D8, D10, D11, D14, D15):** these are deliberately unresolved and will be clarified through implementation spikes, not upfront speculation. When a fuzzy decision blocks the next module, run a spike, record the decision here, then implement.
+**Fuzzy decisions (D5, D7, D8, D10, D11, D14, D15, D19–D37):** deliberately unresolved; clarify through implementation spikes, not upfront speculation. When a fuzzy decision blocks the next module, run a spike, record the decision here, then implement.
+
+**Plan-vs-code alignment:** D19–D28 are cases where the plan describes something the code doesn't yet reflect. Resolve these during Phase 2 implementation before adding new modules.
 
 Working rule: no new module without a pinned path and a test that proves it;
 enforcement (`authorize()`) before adding more unguarded executors.
