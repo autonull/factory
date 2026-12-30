@@ -134,6 +134,15 @@ export {
   checkContractChange,
 } from './contracts.js'
 export {
+  compareExperimentProbes,
+  recordExperimentDecision,
+  createExperimentWorktree,
+  removeExperimentWorktree,
+  runExperimentProbes,
+  type ExperimentDecision,
+  type WorktreeResult,
+} from './experiments.js'
+export {
   DEFAULT_SUPERVISION_BOUNDS,
   type SupervisionAction,
   type SupervisionPoint,
