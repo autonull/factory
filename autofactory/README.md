@@ -5,14 +5,18 @@ with acceptance criteria, run deterministic + LM flows, verify with probes, and
 watch/intervene from a dashboard. Built from scratch in `autofactory/` (no code,
 schema, RPCs, or tests shared with `factory2`).
 
+**Cutover (TODO8):** autofactory is the active tool. Root `pnpm factory*`
+scripts (`factory`, `factory:serve`, `factory:verify`, ...) point here;
+`factory2/` and `factory-archive/` are reference only.
+
 ## Quick start
 
 ```bash
 cd autofactory
 pnpm verify                                  # tsc --noEmit && vitest run
 pnpm factory init /path/to/repo              # register a project (seeds models.json from AUTOFACTORY_MODEL)
-pnpm factory objective <proj> <id> "<title>" [--plan TODO.md] [--probe verify] [--dispatch continue|fresh|fork]
-pnpm factory run <proj> <id>                 # execute objective (LM loop when --plan set)
+pnpm factory objective <proj> <id> "<title>" [--plan TODO.md | --prompt "..." | --preset <id>] [--probe verify] [--dispatch continue|fresh|fork]
+pnpm factory run <proj> <id>                 # execute objective (prompt step, or LM loop when --plan set)
 pnpm factory status <proj> <id> [--json]
 pnpm factory serve --port 8093               # HTTP + WebSocket dashboard
 ```
@@ -25,24 +29,29 @@ Environment:
 - `AUTOFACTORY_TIMEOUT_MS` — LM child timeout (default 1 800 000 ms; a timeout
   is retried once on the same session without cooling the model).
 - `AUTOFACTORY_PORT` — server port (default 8093, loopback only).
+- `AUTOFACTORY_OPENCODE_BIN` — opencode binary override (used when a flow step
+  does not set `config.binary`; tests use the fake fixture).
 
 ## Dashboard (UI)
 
 `pnpm factory serve` → `http://127.0.0.1:8093`:
 
 - **Projects** — list projects and their objectives; add a project; queue a new
-  objective (id, title, plan path, probe). The runner executes it FIFO.
+  objective (id, title, plan path or prompt/preset, probe). The runner executes
+  it FIFO.
 - **Objective detail** — status, plan/probe, session/model/plan metadata, live
   LM output stream, **Retry** and **Stop** controls, Runs / Observations /
   Report tabs.
 - **Models** — list `data/models.json` (provider, priority, quality, price,
-  cooldown), add a model, enable/disable, remove.
+  cooldown), fetch ids from `opencode models`, add, edit quality/priority,
+  reorder, enable/disable, remove.
 - **Activity** — live event stream (all events appended to `events.jsonl`).
 
 WebSocket RPC at `/ws` (JSON `{id, method, params}`): `snapshot.get`,
 `project.list`, `project.add`, `project.info`, `task.add`, `task.retry`,
 `task.stop`, `task.remove`, `run.list`, `observation.list`, `report.read`,
-`event.list`, `model.list`, `model.add`, `model.setEnabled`, `model.remove`.
+`event.list`, `prompt.presets`, `model.list`, `model.add`, `model.setEnabled`,
+`model.remove`, `model.fetch`, `model.update`, `model.reorder`.
 
 ## Flow engine
 
@@ -57,6 +66,9 @@ WebSocket RPC at `/ws` (JSON `{id, method, params}`): `snapshot.get`,
   after. Guard (`guards.ts`) prevents unchecking items, removing plan items, or
   deleting/shrinking tests. Context-limit errors retry fresh; timeouts retry
   same session.
+- `prompt` (`flows.ts`): single `lm` step with `config.prompt` for prompt
+  objectives; `prompt.presets` provides ported templates (continue-plan,
+  continue-plan-agents, refactor, cleanup, profile, revise-plan, ui-ux).
 - `verify` (`flows.ts`): deterministic typecheck probe → gate → report, no LM.
 
 ## Model catalogue and routing

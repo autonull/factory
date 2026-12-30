@@ -1,5 +1,9 @@
 # Factory v2 — OpenCode Session Wrapper
 
+> **Reference only (TODO8 cutover):** the active tool is
+> `/home/me/bizagent/autofactory`; root `pnpm factory*` scripts point there.
+> This directory is kept for reference and is not the active factory.
+
 **One job:** queue plan files and prompts for a repo, run `opencode run` on them,
 stream the output live, mark done or failed.
 
