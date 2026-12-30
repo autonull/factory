@@ -169,16 +169,19 @@ On a repo with a `TODO*.md` plan:
 
 | Area | v1 decision |
 |---|---|
-| LM runtime | `opencode run --format json --model <m> [-s <id>] [--fork] <prompt>`; sessions per objective |
+| LM runtime | `opencode run --format json --model <m> [-s <id>] [--fork] <prompt>`, cwd = repo; test `--auto` / permissions in S1 |
 | Validation | zod v4; defaults in constructors |
 | File layout | flat `packages/core/src/<module>.ts` |
 | Persistence | files under `data/`; atomic JSON + JSONL; single writer |
 | Step types v1 | `probe`, `lm`, `gate`, `emit`, `cmd`, `loop` |
+| Loop v1 | built-in `continue-plan-loop`: lm → plan-progress probe → repeat until done / `maxIterations` (no generic loop DSL) |
 | Model routing | priority order + cooldown (other modes later) |
+| Model seeding | seed `models.json` from `FACTORY_MODEL`/`FACTORY_FALLBACK_MODELS` (factory2) or `opencode models`; then user edits |
+| Plan progress | parse `TODO*.md` checkboxes: done when no unchecked box remains |
 | Dashboard | minimal: objectives, detail/live output, models, activity |
-| Authorization | wire `authorize()` into `cmd`/`lm` (S7) |
+| Authorization | `cmd` allowlist pre-check; `lm` post-run `git diff` must stay inside `repo.write` scope (opencode permissions are the first line) |
 | Autonomy | grants + effective policy snapshot; no preset switch UI yet |
-| Budget | token/USD/time caps checked before `lm`; simple counter |
+| Budget | token/USD/time caps checked before `lm`; tokens read from opencode JSON `part.tokens` |
 | Dashboard stack | Fastify + WS + Preact/htm (vanilla fallback) |
 | Tests | vitest; fake opencode binary; every module has a test |
 
@@ -193,3 +196,36 @@ On a repo with a `TODO*.md` plan:
 - Update the plan from the code, not the other way around.
 - Reuse factory2 patterns (adapter, process kill, cooldown, recovery) — ideas,
   not code.
+
+---
+
+## 11. Known sharp edges (from simulation; resolve as they bite)
+
+1. **opencode JSON output is assumed, not proven.** JSON line shape, session
+   capture, permissions (`--auto`), and the background server are all
+   validated in S1 against a real run. If it differs, S1 fixes the adapter
+   only — no engine change.
+2. **The flow engine is synchronous today** (`spawnSync`). Live streaming
+   needs async `lm` + an event callback in the handler context. Plan for that
+   in S2; do not add a separate runner that duplicates the engine.
+3. **LM enforcement is post-hoc.** opencode edits files itself; we can only
+   check `git diff` after the step against `repo.write` scope and reject /
+   roll back. Do not promise pre-emptive interception.
+4. **Budget needs tokens.** Tokens come from `part.tokens` in the JSON stream
+   (input/output/reasoning/cache). If absent in a spike, fall back to wallclock
+   budget only and say so.
+5. **Dashboard is a time sink.** One page, vanilla or minimal Preact; no
+   replication of factory2's view files. CLI first; UI after S5 works.
+6. **Don't build a generic loop DSL.** `continue-plan-loop` as a built-in
+   procedure is enough; a general `loop` step waits until a second caller
+   exists.
+7. **Queue semantics:** one objective at a time; retry = rerun same flow and
+   session (`continue`); remove = objective `abandoned`. Define before S5.
+8. **Plan file source of truth:** the objective stores the plan path and a
+   snapshot of the prompt; the repo's `TODO*.md` is what the LM edits.
+9. **Watchdogs from factory2 are valuable:** first-output timeout, stall
+   timeout, stop grace (3 s after `step_finish`). Port the behavior.
+10. **Startup heal + kill child on shutdown** must be in S5, not deferred;
+    without them a crash leaves the queue stuck (TODO4 deferred this and it
+    stayed a known gap).
+
