@@ -47,7 +47,7 @@ Found by manual verification after TODO6 (147 tests were green):
     temp models.json in the test); dashboard HTML contains the Models view
     hooks.
 
-- [ ] **H3 — Integration test: `continue-plan-loop` with named `verify` probe.**
+- [x] **H3 — Integration test: `continue-plan-loop` with named `verify` probe.**
   - Create a temp repo with `package.json` scripts `{ "verify": "node
     verify.mjs" }`, a `verify.mjs` that checks a file/exit code, and a one-item
     `TODO.md`.
