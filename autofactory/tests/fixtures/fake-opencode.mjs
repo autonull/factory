@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+import * as fs from 'node:fs'
+import * as path from 'node:path'
+
 /*
  * tests/fixtures/fake-opencode.mjs
  *
@@ -34,6 +37,8 @@ let fail = false
 let hangMs = undefined
 let badLine = false
 let chunks = 3
+let failCount = 0
+let failState = './fail-state.json'
 const promptParts = []
 
 for (let i = 0; i < args.length; i++) {
@@ -46,6 +51,10 @@ for (let i = 0; i < args.length; i++) {
     fork = true
   } else if (a === '--fail') {
     fail = true
+  } else if (a === '--fail-count') {
+    failCount = Math.max(0, Number(args[++i]) || 0)
+  } else if (a === '--fail-state') {
+    failState = args[++i]
   } else if (a === '--hang-ms') {
     hangMs = Number(args[++i])
   } else if (a === '--bad-line') {
@@ -54,6 +63,34 @@ for (let i = 0; i < args.length; i++) {
     chunks = Math.max(1, Number(args[++i]) || 3)
   } else {
     promptParts.push(a)
+  }
+}
+
+// --fail-count / --fail-state: fail the first `failCount` invocations, then
+// succeed. The count is persisted in --fail-state so retry attempts (separate
+// processes) share it.
+let forcedFail = fail
+if (!forcedFail && failCount > 0) {
+  let count = 0
+  try {
+    count = Number(JSON.parse(fs.readFileSync(failState, 'utf8')).count || 0)
+  } catch {
+    count = 0
+  }
+  if (count < failCount) {
+    forcedFail = true
+    try {
+      fs.mkdirSync(path.dirname(failState) || '.', { recursive: true })
+      fs.writeFileSync(failState, JSON.stringify({ count: count + 1 }), 'utf8')
+    } catch {
+      // best effort
+    }
+  } else {
+    try {
+      fs.writeFileSync(failState, JSON.stringify({ count }), 'utf8')
+    } catch {
+      // best effort
+    }
   }
 }
 
@@ -77,7 +114,7 @@ if (badLine) {
 
 write({ type: 'step_start', timestamp: now(), sessionID: sid, part: { id: 'prt-fake', sessionID: sid, messageID: 'msg-fake', type: 'step-start' } })
 
-if (!fail && !hangMs) {
+if (!forcedFail && !hangMs) {
   const response = `fake-opencode reply to: ${prompt}`
   const step = Math.max(1, Math.ceil(response.length / chunks))
   let tokens = 0
@@ -89,7 +126,7 @@ if (!fail && !hangMs) {
   write({ type: 'done', timestamp: now(), sessionID: sid })
 }
 
-if (fail) {
+if (forcedFail) {
   write({ type: 'error', timestamp: now(), sessionID: sid, error: { type: 'provider.quota', message: 'Add credits to continue, or switch to a free model', status: 402 } })
   process.exit(1)
 }

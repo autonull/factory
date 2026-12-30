@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { FileStore } from '../packages/core/src/store.js'
 import { newProject, newObjective } from '../packages/core/src/types.js'
 import { continuePlanLoop } from '../packages/core/src/planloop.js'
+import { loadModels } from '../packages/core/src/models.js'
 
 const FIXTURE = path.join(process.cwd(), 'tests/fixtures/fake-opencode.mjs')
 const root = fs.mkdtempSync(path.join(tmpdir(), 'af-planloop-'))
@@ -92,5 +93,46 @@ describe('continuePlanLoop', () => {
     const lm = store.readStepRun('proj', 'obj', result.flowRunId, 'lm-1')!
     expect(lm.status).toBe('failed')
     expect(lm.error).toBeDefined()
+  })
+
+  it('retries with the next model after a failure and succeeds', async () => {
+    // two models, first invocation fails, second succeeds
+    const stateFile = path.join(root, 'retry-state.json')
+    fs.writeFileSync(stateFile, JSON.stringify({ count: 0 }), 'utf8')
+    fs.writeFileSync(
+      path.join(root, 'models.json'),
+      JSON.stringify([
+        { id: 'm1', provider: 'p', quality: 90, enabled: true, schemaVersion: 2 },
+        { id: 'm2', provider: 'p', quality: 50, enabled: true, schemaVersion: 2 },
+      ]),
+      'utf8',
+    )
+    const objective = setupObjective('- [x] done\n')
+    const result = await continuePlanLoop(store, 'proj', 'obj', objective, {
+      planPath: 'TODO.md',
+      binary: FIXTURE,
+      extraArgs: ['--fail-count', '1', '--fail-state', stateFile],
+      maxIterations: 1,
+    })
+
+    expect(result.status).toBe('achieved')
+    expect(result.attempt).toBe(2) // m1 failed, m2 succeeded
+
+    const flowRun = store.readFlowRun('proj', 'obj', result.flowRunId)!
+    expect(flowRun.status).toBe('completed')
+    const lm = store.readStepRun('proj', 'obj', result.flowRunId, 'lm-1')!
+    expect(lm.status).toBe('completed')
+    expect(lm.output?.retries).toEqual(['attempt 1: model m1 cooled down'])
+
+    // m1 was cooled and a degrade Decision recorded
+    const models = loadModels(root)
+    expect(models.find((m) => m.id === 'm1')?.cooldownUntil).toBeDefined()
+    const decisions = store.listDecisions('proj', 'obj')
+    const degrade = decisions.filter((d) => d.type === 'degrade' && d.reason.includes('m1'))
+    expect(degrade.length).toBe(1)
+    expect(degrade[0].reason).toContain('cooled down')
+
+    const objAfter = store.readObjective('proj', 'obj')!
+    expect(objAfter.status).toBe('achieved')
   })
 })

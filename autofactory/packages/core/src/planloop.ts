@@ -23,7 +23,7 @@ import {
   newDecision,
   now,
 } from './types.js'
-import { loadModels, resolveModel } from './models.js'
+import { loadModels, resolveModel, nextModel, recordModelFailure } from './models.js'
 import { runOpencode, type OpencodeResult } from './opencode.js'
 import { runProbe, PLAN_PROGRESS } from './probes.js'
 import { parsePlanProgress } from './plan.js'
@@ -36,12 +36,14 @@ export interface ContinuePlanOptions {
   probe?: string
   maxIterations?: number
   binary?: string  // test override for the opencode binary
+  extraArgs?: string[]  // test override (e.g. --fail-count/--fail-state)
 }
 
 export interface ContinuePlanResult {
   status: 'achieved' | 'failed'
   flowRunId: string
   iterations: number
+  attempt: number  // total lm attempts across the final iteration (retries included)
 }
 
 const DEFAULT_MAX_ITERATIONS = 10
@@ -80,6 +82,7 @@ export async function continuePlanLoop(
   let sessionId = objective.sessionId
   let completed = false
   let iterations = 0
+  let totalAttempts = 0
   let lastLmResult: OpencodeResult | undefined
   let lastProbeOutcome: ReturnType<typeof runProbe> | undefined
   let lmError: string | undefined
@@ -95,7 +98,7 @@ export async function continuePlanLoop(
       planText = ''
     }
 
-    // ---- lm step ----
+    // ---- lm step (M2.2 retry: next model on failure, bounded attempts) ----
     const lmStepId = `lm-${i}`
     const lmStepRun = {
       ...newStepRun(flowRunId, lmStepId, 'lm'),
@@ -104,46 +107,78 @@ export async function continuePlanLoop(
     }
     store.writeStepRun(pid, oid, flowRunId, lmStepRun)
 
+    const maxAttempts = 3
+    let currentModel = model
     let result: OpencodeResult
-    try {
-      result = await runOpencode({
-        model: model ?? 'none',
-        prompt: continuePlanPrompt(planText),
-        cwd: repoDir,
-        sessionId,
-        binary,
-      })
-    } catch (err) {
-      result = {
-        sessionID: sessionId ?? '',
-        output: '',
-        tokens: 0,
-        durationMs: 0,
-        exitCode: -1,
-        signal: null,
-        error: {
-          type: 'unknown',
-          message: err instanceof Error ? err.message : String(err),
-        },
-        lines: [],
-        parseErrors: [],
-      }
-    }
-    sessionId = result.sessionID || sessionId
-    lastLmResult = result
-
-    // persist session id on the objective
-    if (result.sessionID) {
+    let attempt = 0
+    const retryNotes: string[] = []
+    for (;;) {
+      attempt++
       try {
-        store.writeObjective(pid, {
-          ...objective,
-          sessionId: result.sessionID,
-          updated: now(),
+        result = await runOpencode({
+          model: currentModel ?? 'none',
+          prompt: continuePlanPrompt(planText),
+          cwd: repoDir,
+          sessionId,
+          binary,
+          extraArgs: options.extraArgs,
         })
-      } catch {
-        // best effort
+      } catch (err) {
+        result = {
+          sessionID: sessionId ?? '',
+          output: '',
+          tokens: 0,
+          durationMs: 0,
+          exitCode: -1,
+          signal: null,
+          error: {
+            type: 'unknown',
+            message: err instanceof Error ? err.message : String(err),
+          },
+          lines: [],
+          parseErrors: [],
+        }
       }
+      sessionId = result.sessionID || sessionId
+      lastLmResult = result
+
+      // persist session id on the objective (best effort)
+      if (result.sessionID) {
+        try {
+          store.writeObjective(pid, {
+            ...objective,
+            sessionId: result.sessionID,
+            updated: now(),
+          })
+        } catch {
+          // best effort
+        }
+      }
+
+      if (!result.error) break // success
+
+      // failure: record fallback, cool the model, try the next model
+      lmError = result.error.message
+      if (currentModel) {
+        recordModelFailure({
+          store,
+          pid,
+          oid,
+          flowRunId,
+          modelId: currentModel,
+          cooldownSec: 60,
+          tokens: result.tokens,
+        })
+        retryNotes.push(`attempt ${attempt}: model ${currentModel} cooled down`)
+      }
+      if (attempt >= maxAttempts) break
+      const allModels = loadModels(store.root)
+      const nxt = nextModel(allModels)
+      if (!nxt) break // no more models available
+      currentModel = nxt.id
     }
+
+    totalAttempts = attempt
 
     const lmOutput = {
       sessionID: result.sessionID,
@@ -153,6 +188,8 @@ export async function continuePlanLoop(
       signal: result.signal,
       output: result.output,
       logBytes: Buffer.byteLength(result.output, 'utf8'),
+      attempt,
+      retries: retryNotes,
     } as Record<string, unknown>
     if (result.error) lmOutput.error = result.error
 
@@ -261,5 +298,5 @@ export async function continuePlanLoop(
     updated: now(),
   })
 
-  return { status, flowRunId, iterations }
+  return { status, flowRunId, iterations, attempt: totalAttempts }
 }

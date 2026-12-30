@@ -4,7 +4,7 @@
 full-vision reference; do not extend it.
 **Date:** 2026-12-30
 **Target:** `autofactory/` (factory3).
-**Progress:** `<!-- factory:progress: 42% -->` (6/14 slices: M1.1–M1.5, M2.1 done)
+**Progress:** `<!-- factory:progress: 50% -->` (7/14 slices: M1.1–M1.5, M2.1, M2.2 done)
 
 ---
 
@@ -157,8 +157,10 @@ Self-host bootstrap may begin here (§12).**
   `applyCooldown`, `saveModels` persist cooldowns to models.json;
   `recordModelFailure` cools the failed model, persists models.json, and appends
   a `degrade` Decision + `Usage` to the objective log.
-- [ ] **M2.2 retries.** Failed/timeout LM step → retry policy (next model /
-  same model), `Decision` row, bounded attempt cap.
+- [x] **M2.2 retries.** planloop's lm step retries on failure (bounded
+  `maxAttempts = 3`), cooling the failed model via the M2.1 router, trying the
+  next enabled not-cooling model, and recording a `degrade` Decision + `Usage`
+  per fallback.
 
 ### M3 — Server, runner, live events
 
