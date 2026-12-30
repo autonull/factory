@@ -10,6 +10,7 @@ import { builtinFlow, builtinPromptFlow } from '../../../packages/core/src/flows
 import { runFlow } from '../../../packages/core/src/flow.js'
 import { seedModels } from '../../../packages/core/src/models.js'
 import { getPreset, renderPreset } from '../../../packages/core/src/prompts.js'
+import { superviseObjective } from '../../../packages/core/src/supervise.js'
 import { continuePlanLoop } from '../../../packages/core/src/planloop.js'
 import { PLAN_PROGRESS } from '../../../packages/core/src/probes.js'
 import { createBus } from '../../../packages/core/src/events.js'
@@ -199,7 +200,17 @@ async function main(): Promise<void> {
       let runId: string | undefined
       let status: string
 
-      if (objective.prompt) {
+      if (flowId === 'supervise') {
+        const result = await superviseObjective(store, pid, oid, objective, {
+          probes: objective.acceptance.map((a) => a.probe),
+          binary: process.env.AUTOFACTORY_OPENCODE_BIN,
+        })
+        runId = result.flowRunId
+        status = result.status
+        console.log(
+          `supervise ${runId} status=${status} replans=${result.replans} baseline=${result.baselinePassed ? 'pass' : 'fail'}`,
+        )
+      } else if (objective.prompt) {
         const run = await runFlow(store, pid, oid, builtinPromptFlow(objective.prompt))
         runId = run.id
         status = run.status

@@ -146,6 +146,9 @@ export {
   decideSupervision,
   decisionTypeForAction,
   recordSupervisionDecision,
+  superviseObjective,
+  type SuperviseOptions,
+  type SuperviseResult,
 } from './supervise.js'
 export {
   buildTrajectorySummary,

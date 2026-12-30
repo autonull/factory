@@ -8,7 +8,22 @@ counts. `recordSupervisionDecision` persists the decision evidence.
 */
 
 import { type FileStore } from './store.js'
-import { newDecision, type Decision } from './types.js'
+import {
+  type Decision,
+  type FlowRun,
+  type Objective,
+  newDecision,
+  newObservation,
+  newFlowRun,
+  now,
+} from './types.js'
+import { runFlow } from './flow.js'
+import { builtinPromptFlow } from './flows.js'
+import { loadProbes, PLAN_PROGRESS, runProbe } from './probes.js'
+import { writeReport, type ProbeSummary } from './reports.js'
+import { compileControlModel, snapshotPolicy } from './policy.js'
+import { clampAutonomy } from './contracts.js'
+import { buildTrajectorySummary, type TrajectorySummary } from './trajectory.js'
 
 export type SupervisionAction =
   | 'continue'
@@ -180,4 +195,144 @@ export function recordSupervisionDecision(
   )
   store.appendDecision(pid, oid, recorded)
   return recorded
+}
+
+export interface SuperviseOptions {
+  probes?: string[]
+  prompt?: string
+  maxReplans?: number
+  binary?: string
+  extraArgs?: string[]
+  timeoutMs?: number
+  signal?: AbortSignal
+}
+
+export interface SuperviseResult {
+  status: 'achieved' | 'failed'
+  flowRunId: string
+  baselinePassed: boolean
+  finalPassed: boolean
+  replans: number
+  summary: TrajectorySummary
+}
+
+export async function superviseObjective(
+  store: FileStore,
+  pid: string,
+  oid: string,
+  objective: Objective,
+  options: SuperviseOptions = {},
+): Promise<SuperviseResult> {
+  const project = store.readProject(pid)
+  const repoDir = project?.repoPath ?? pid
+  const flowRunId = `supervise-${Date.now()}`
+  const policy = snapshotPolicy(
+    compileControlModel(
+      `run-${flowRunId}`,
+      'run-policy',
+      clampAutonomy(objective.autonomy, project?.maxAutonomy),
+      objective.autonomyPreset,
+    ),
+  )
+  const flowRun: FlowRun = {
+    ...newFlowRun(oid, 'supervise', flowRunId),
+    status: 'running',
+    policy,
+    startedAt: now(),
+  }
+  store.writeFlowRun(pid, oid, flowRun)
+
+  const probeNames =
+    options.probes && options.probes.length > 0
+      ? options.probes
+      : objective.acceptance.length > 0
+        ? objective.acceptance.map((a) => a.probe)
+        : [PLAN_PROGRESS]
+  const registry = loadProbes(repoDir)
+  let lastResults: ProbeSummary[] = []
+
+  const evaluateBaseline = (): boolean => {
+    let allPassed = true
+    const results: ProbeSummary[] = []
+    for (const name of probeNames) {
+      const config = name === PLAN_PROGRESS ? undefined : registry[name]
+      const outcome = runProbe(name, config, repoDir)
+      store.appendObservation(
+        pid,
+        oid,
+        newObservation(flowRunId, name, 'measured', `supervise:${name}`, {
+          output: outcome.observation.output,
+          at: now(),
+        }),
+      )
+      results.push({ probe: name, passed: outcome.passed, value: outcome.observation.output })
+      if (!outcome.passed) allPassed = false
+    }
+    lastResults = results
+    return allPassed
+  }
+
+  const baselinePassed = evaluateBaseline()
+  let finalPassed = baselinePassed
+  let replans = 0
+  const prompt = options.prompt ?? objective.prompt
+  const maxReplans = options.maxReplans ?? 1
+
+  if (!baselinePassed && prompt && maxReplans > 0) {
+    store.appendDecision(
+      pid,
+      oid,
+      newDecision(
+        flowRunId,
+        'replan',
+        'supervise baseline failed; running contracted LM replan',
+        'agent',
+        { before: { baselinePassed: false }, after: { prompt } },
+      ),
+    )
+    const lmFlow = builtinPromptFlow(prompt)
+    if (options.binary) lmFlow.steps[0].config.binary = options.binary
+    if (options.extraArgs) lmFlow.steps[0].config.extraArgs = options.extraArgs
+    if (options.timeoutMs) lmFlow.steps[0].config.timeoutMs = options.timeoutMs
+    await runFlow(store, pid, oid, lmFlow)
+    replans++
+    finalPassed = evaluateBaseline()
+  }
+
+  if (!finalPassed) {
+    store.appendDecision(
+      pid,
+      oid,
+      newDecision(
+        flowRunId,
+        'escalate',
+        replans > 0
+          ? 'supervise baseline still failing after replan'
+          : 'supervise baseline failed (no replan prompt)',
+        'agent',
+      ),
+    )
+  }
+
+  const status = finalPassed ? 'achieved' : 'failed'
+  flowRun.status = finalPassed ? 'completed' : 'failed'
+  flowRun.completedAt = now()
+  store.writeFlowRun(pid, oid, flowRun)
+
+  writeReport(store.objectiveDir(pid, oid), {
+    objectiveId: oid,
+    status,
+    probes: lastResults,
+  })
+
+  store.writeObjective(pid, { ...objective, status, updated: now() })
+
+  return {
+    status,
+    flowRunId,
+    baselinePassed,
+    finalPassed,
+    replans,
+    summary: buildTrajectorySummary(store, pid, oid),
+  }
 }
