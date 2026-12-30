@@ -43,7 +43,9 @@ Root workspace shortcuts: `pnpm factory`, `pnpm factory:serve`,
   never durable; report.md includes probes before/after, diffstat, usage and
   artifacts.
 - Hardening: preflight and bounded cleanup; dashboard tabs Projects/Inbox/
-  Activity/Models + objective Runs/Observations/Report/Artifacts/Feedback.
+  Activity/Models + objective Runs/Observations/Report/Decisions/Artifacts/
+  Feedback, live runner/queue status, step statuses/errors/output, trajectory
+  summary, autonomy-level/project-ceiling controls, model context/price edit.
 
 ## Notes for future work
 - All plans keep `pnpm verify` green; never weaken tests or acceptance.
