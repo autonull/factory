@@ -15,7 +15,7 @@ scripts (`factory`, `factory:serve`, `factory:verify`, ...) point here;
 cd autofactory
 pnpm verify                                  # tsc --noEmit && vitest run
 pnpm factory init /path/to/repo              # register a project (seeds models.json from AUTOFACTORY_MODEL)
-pnpm factory objective <proj> <id> "<title>" [--plan TODO.md | --prompt "..." | --preset <id>] [--probe verify] [--dispatch continue|fresh|fork]
+pnpm factory objective <proj> <id> "<title>" [--plan TODO.md | --prompt "..." | --preset <id>] [--probe verify] [--dispatch continue|fresh|fork] [--autonomy-preset interactive|balanced|flow|overnight] [--routing-mode priority|frugal|balanced|quality] [--quality-floor 60]
 pnpm factory run <proj> <id>                 # execute objective (prompt step, or LM loop when --plan set)
 pnpm factory status <proj> <id> [--json]
 pnpm factory serve --port 8093               # HTTP + WebSocket dashboard
@@ -37,11 +37,11 @@ Environment:
 `pnpm factory serve` → `http://127.0.0.1:8093`:
 
 - **Projects** — list projects and their objectives; add a project; queue a new
-  objective (id, title, plan path or prompt/preset, probe). The runner executes
-  it FIFO.
-- **Objective detail** — status, plan/probe, session/model/plan metadata, live
-  LM output stream, **Retry** and **Stop** controls, Runs / Observations /
-  Report tabs.
+  objective (id, title, plan path or prompt/preset, probe, autonomy preset).
+  The runner executes it FIFO.
+- **Objective detail** — status, plan/probe, session/model/plan metadata,
+  effective policy (level/preset/grants/dials/gates), live LM output stream,
+  **Retry** and **Stop** controls, Runs / Observations / Report tabs.
 - **Models** — list `data/models.json` (provider, priority, quality, price,
   cooldown), fetch ids from `opencode models`, add, edit quality/priority,
   reorder, enable/disable, remove.
@@ -50,8 +50,9 @@ Environment:
 WebSocket RPC at `/ws` (JSON `{id, method, params}`): `snapshot.get`,
 `project.list`, `project.add`, `project.info`, `task.add`, `task.retry`,
 `task.stop`, `task.remove`, `run.list`, `observation.list`, `report.read`,
-`event.list`, `prompt.presets`, `model.list`, `model.add`, `model.setEnabled`,
-`model.remove`, `model.fetch`, `model.update`, `model.reorder`.
+`event.list`, `prompt.presets`, `policy.effective`, `model.list`, `model.add`,
+`model.setEnabled`, `model.remove`, `model.fetch`, `model.update`,
+`model.reorder`.
 
 ## Flow engine
 
@@ -65,7 +66,10 @@ WebSocket RPC at `/ws` (JSON `{id, method, params}`): `snapshot.get`,
   iteration 1, delta prompt (`next`, `done/total`, branch, dirty, last verify)
   after. Guard (`guards.ts`) prevents unchecking items, removing plan items, or
   deleting/shrinking tests. Context-limit errors retry fresh; timeouts retry
-  same session.
+  same session. The rigor dial runs configured required probes
+  (`typecheck`/`test`/`lint`) before completion; the oversight dial adds policy
+  gates; crossing 80% of the model context window starts the next iteration in
+  a fresh session (`Decision` degrade).
 - `prompt` (`flows.ts`): single `lm` step with `config.prompt` for prompt
   objectives; `prompt.presets` provides ported templates (continue-plan,
   continue-plan-agents, refactor, cleanup, profile, revise-plan, ui-ux).
@@ -75,15 +79,19 @@ WebSocket RPC at `/ws` (JSON `{id, method, params}`): `snapshot.get`,
 
 `data/models.json` — array of `ModelProfile` (`id`, `provider`, `quality`,
 `price`, `enabled`, `priority`, `contextWindow`, `cooldownUntil`). Routing
-picks the first enabled non-cooling model; an LM failure cools the model and
-records a `Decision`/`Usage`. Model ids are full `provider/model` strings.
+modes: `priority` (current), `frugal` (cheapest above `qualityFloor`),
+`balanced` (quality per price), `quality` (highest quality); filtered by
+enabled/cooldown/context/budget. The mode comes from `objective.routingMode`
+or the `thrift` dial (0→quality, 1→balanced, 2→frugal). An LM failure cools
+the model and records a `Decision`/`Usage`. Model ids are full
+`provider/model` strings.
 
 ## Metamodel
 
 | Entity | Purpose |
 |---|---|
 | `Project` | Repo path; directory `data/projects/<id>/`. |
-| `Objective` | Outcome + acceptance (`{probe, op, target}`) + `planPath` + budget + autonomy + `sessionId`; status `draft/active/blocked/awaiting/achieved/failed/abandoned`. |
+| `Objective` | Outcome + acceptance (`{probe, op, target}`) + `planPath`/`prompt` + `routingMode`/`qualityFloor` + budget + autonomy + `autonomyPreset` + `sessionId`; status `draft/active/blocked/awaiting/achieved/failed/abandoned`. |
 | `FlowDef` / `FlowRun` / `StepRun` | Procedure, one execution, per-step execution record. |
 | `Observation` | Probe result with `evidenceClass` (`measured/observed/…`) + source. |
 | `Decision` | replan/retry/degrade/escalate etc. with reason. |
@@ -124,9 +132,10 @@ autofactory/
 
 `TODO5.md` (factory2 parity + metamodel), `TODO6.md` (loop hardening),
 `TODO7.md` (acceptance + dashboard Models), `TODO8.md` (cutover + prompt
-objectives/presets/model edit) are complete; all checkboxes ticked and
-verified. Self-host runs (`complete-todo7`, `complete-todo8`) reached
-`achieved`. `TODO9.md` (autonomy dials) is next; see `OC_TODO9.md`.
+objectives/presets/model edit), `TODO9.md` (autonomy dials/routing/rigor/
+context threshold) are complete; all checkboxes ticked and verified. Self-host
+runs (`complete-todo7`, `complete-todo8`, `complete-todo9`) reached `achieved`.
+`TODO10.md` (gates/proposals/Inbox) is next; see `OC_TODO10.md`.
 `factory2/TODO4.md` is the full-vision reference.
 
 ## Naming
