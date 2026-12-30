@@ -1,6 +1,7 @@
 # TODO4.md — Autofactory (factory3): Control Metamodel & Adjustable-Autonomy Development
 
-**Status:** draft — §10 decisions resolved 2026-12-29; §14 open decisions added 2026-12-29; phases re-scoped 2026-12-29.
+**Status:** SUPERSEDED by `TODO5.md` for building; retained as full-vision reference. Do not extend this file.
+**Status was:** draft — §10 decisions resolved 2026-12-29; §14 open decisions added 2026-12-29; phases re-scoped 2026-12-29.
 **Date:** 2026-12-29
 **Target:** a **clean reimplementation** in a new top-level `autofactory/` directory (factory3). `factory2/` and `factory-archive/` are reference only: borrow ideas and proven algorithms (opencode JSON-stream adapter, timeout/stop/orphan handling, prompt presets, progress derivation), **not** code, schema, RPCs, or tests. No backwards compatibility, no migrations, no legacy paths.
 **Evidence input:** `factory2` architecture and prompts, `factory-archive` orchestration/prompt notes, workspace evidence-class convention.

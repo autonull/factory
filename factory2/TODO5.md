@@ -1,166 +1,195 @@
-# TODO5.md — Autofactory: Working System
+# TODO5.md — Autofactory: Factory2-Parity Workflow on the Metamodel
 
-**Status:** active plan. **TODO5 supersedes TODO4 for building.**
+**Status:** active plan. **Supersedes TODO4 for building.**
 **Date:** 2026-12-29
-**Target:** `autofactory/` (factory3).
-TODO4 remains the full-vision reference. Do not extend it. Do not add rows to
-its decision table. Build only what is below.
+**Target:** `autofactory/` (factory3). TODO4 stays as full-vision reference;
+do not extend it.
 
 ---
 
-## 1. What TODO4 got wrong
+## 1. Goal
 
-- The plan grew to 936 lines / 37 open decisions before the core loop worked.
-- Forward simulation added decisions faster than code was written.
-- Phases 0–1 shipped the deterministic shell; the differentiator — the **LM
-  ingredient** — never started.
-- Detail for future features (dashboard, dials, contract locks, gate modes)
-  crowded out shipping.
-- Plan-vs-code drift: the plan described fields and behaviours the code never
-  had.
-- "Open decisions" piled up instead of being decided.
+A working system that does **what factory2 does** — register a repo, queue a
+plan or prompt, pick a model from a queue, run `opencode run --format json`,
+stream the output live, record the run, continue/fork sessions, retry, log
+activity, heal after a restart — **but organised around the metamodel**
+(Project / Objective / Flow / Step / Policy / Observation / Decision).
 
-**Therefore, for TODO5:**
-1. This plan stays short. If it needs more, it is wrong.
-2. No deferred-decision table. Decide now or pick a default inline.
-3. Build order = risk order: validate the riskiest unknown first.
-4. Done = a concrete command produces a concrete result.
-5. Update the plan from the code, never the other way around.
+factory2 proves the wrapper is the working core (~4.2K TS lines + dashboard).
+We are not rebuilding a toy CLI. We are keeping that capability and giving it
+the metamodel.
+
+Why the previous swing was wrong: cutting to `probe → lm → report` threw away
+everything factory2 already makes work (models, streaming, sessions, retry,
+recovery, dashboard). The metamodel should layer onto a working wrapper.
 
 ---
 
-## 2. The one thing we are building
+## 2. Parity checklist (what factory2 does)
 
-A CLI that takes a repo and an objective, runs an LM to make the repo pass the
-objective's check, verifies with a probe, and writes a report.
-
-```
-autofactory init <repo>                                   # register project
-autofactory objective <proj> <id> "<statement>" --probe typecheck
-autofactory run <proj> <id>                               # probe -> lm loop -> gate -> report
-autofactory status <proj> <id>                            # status + report path
-```
-
-That is the whole system. Everything else is later.
-
-### The core loop (`fix-to-green`, built-in flow)
-
-1. **probe** baseline check (typecheck / test) → record `Observation`
-2. **lm** step → render prompt with objective + failing output + repo context,
-   call opencode, let the agent edit files
-3. **probe** after
-4. **loop** (bounded, `maxIterations`): repeat 2–3 until the check passes
-5. **gate** pass? → emit report; else fail with last probe output
-
-No-LM mode stays first-class: with no model configured, `run` does the
-deterministic probe and reports; it does not error.
+1. Register a repo
+2. Queue a **plan** (`TODO12.md`) or **prompt** (free text)
+3. Pick the next ready **model** from the ordered queue (enabled, not cooling)
+4. Run `opencode run --model <m> --format json <prompt>` in the repo
+5. Stream the model's text output live to the browser
+6. Record each attempt as a run (`running → done | failed`) with output,
+   session id, pid, error, model, duration
+7. **Session dispatch** per task: `continue` (default), `fresh`, `fork`
+8. Retry a failed task; remove a task
+9. **Model queue**: ordered enabled models, per-model cooldown on failure,
+   wait when all are cooling / none enabled
+10. **Activity**: append-only event log (project → task → run lifecycle)
+11. Project info: detected `TODO*.md` files + git branch
+12. Kill child on shutdown; heal stale `running` rows on startup
 
 ---
 
-## 3. Done definition (v1)
+## 3. What the metamodel adds over factory2
 
-On a toy repo with one failing test:
+1. **Acceptance is verified, not trusted.** An objective carries acceptance
+   criteria (probes); a flow probes before/after and emits a verified report.
+2. **Policy is enforced.** Grants (`repo.write` scope, `cmd.exec` allowlist,
+   `git.push` off) are checked by step executors; default deny.
+3. **Provenance.** Every run snapshots the effective policy; observations
+   carry evidence class and source; decisions are logged.
+4. **Adjustable autonomy.** Raising autonomy = changing grants, not editing
+   prompts.
+5. **Budget.** token/USD/time caps checked before LM steps.
 
-- `autofactory init toy` succeeds and writes `data/projects/toy/project.json`.
-- `autofactory objective toy fix-it "Make the test pass" --probe test` writes
-  the objective.
-- `autofactory run toy fix-it` invokes opencode via the adapter, the agent
-  edits the repo, the test passes, `report.md` is written, exits 0.
-- Running again on an already-passing repo short-circuits after the probe
-  (no LM call).
-- With no model configured, `run` still does probe + report, no LM call.
-- `autofactory status toy fix-it` prints status and the report path.
-
-A test with a fake-opencode covers the whole loop without a real model.
-
----
-
-## 4. Build order (thin slices, risk first)
-
-- [ ] **S1 — opencode adapter spike.** Prove we can call the LM CLI and get
-  structured output back. This is the riskiest unknown; do it first.
-  - Discover the real interface: check `which opencode`, `opencode --help`,
-    `opencode run --help`.
-  - Adapter: spawn, capture output, timeout, kill, extract text + token usage,
-    classify errors (transient vs coding).
-  - Deliverable: `packages/core/src/opencode.ts` + a test against a fake
-    binary on PATH. No flow-engine changes yet.
-
-- [ ] **S2 — `lm` step.** Add `lm` to the step types and handler. Render a
-  prompt from objective + failed probe output; call adapter; write the reply
-  into the step run. Store provenance (model, duration, tokens if available).
-  - No prompt-template catalogue yet; one inline template.
-  - Deliverable: unit test with fake adapter.
-
-- [ ] **S3 — `loop` step.** Bounded loop over a step block until a probe
-  passes or `maxIterations` is hit. Reuse step-run checkpointing.
-  - Deliverable: test where the fake LM "fixes" the repo on iteration 2.
-
-- [ ] **S4 — `fix-to-green` flow + CLI `run`.** Wire probe → loop(lm → probe)
-  → gate → report as a built-in flow. `run` selects it by default.
-  - Verify against the real adapter on a toy repo (S1 validated it).
-
-- [ ] **S5 — `status` command + report.** `status` prints objective status,
-  last probe result, report path. Report is markdown with the probe result and
-  the loop summary.
-
-- [ ] **S6 — stop here.** Run the done-definition checklist. Then decide what
-  is next from evidence, not from a plan.
+These are the "metamodel shit": they sit on top of the factory2 wrapper
+capabilities, not in place of them.
 
 ---
 
-## 5. Decisions (made now; change only if code forces it)
+## 4. Mapping (factory2 → metamodel)
+
+| factory2 | metamodel |
+|---|---|
+| repo registration | `Project` |
+| task (plan or prompt) | `Objective` (statement + acceptance + budget + policy) |
+| plan file / prompt text | `Objective.flowPlan` or built-in flow selection |
+| run / attempt | `FlowRun` / `StepRun` |
+| opencode session | `lm` step + `session` config (`continue|fresh|fork`) |
+| model queue | `models.json` + routing by `thrift` (v1: priority order + cooldown) |
+| event log | `events.jsonl` + `observations.jsonl` + `decisions.jsonl` |
+| — | `Observation` (probe result + evidence class) |
+| — | `Decision` (retry / replan / escalate) |
+
+---
+
+## 5. What carries over from existing `autofactory/` code
+
+Keep, do not rewrite: `store.ts` (atomic JSON + JSONL), `types.ts` (zod
+schemas), `flow.ts` (linear engine with checkpoint/resume: probe/cmd/gate/
+emit), `flows.ts` (`verify`), `policy.ts` (grants, L0–L5 presets, authorize,
+resolvePolicy), CLI `init`/`objective`/`run`/`list`.
+
+Add: `opencode.ts` adapter, `lm` + `loop` handlers, `models.json` + router,
+`runner.ts` (single-threaded queue + live events), backend WS API, dashboard,
+`authorize()` wired into `cmd`/`lm`, startup recovery.
+
+---
+
+## 6. Build order (thin slices, risk first)
+
+- [ ] **S1 — opencode adapter spike.** Ground the contract in the real CLI.
+  - `opencode run --format json --model <m> [-s <session>] [--fork] <prompt>`
+    (v2.7: also `--auto`, `--title`, `--archived`, `-f`).
+  - Stream JSON lines → parse text deltas + sessionID + usage; timeout,
+    kill, exit grace; error classification (transient vs coding).
+  - Deliverable: `packages/core/src/opencode.ts` + test against a fake binary.
+
+- [ ] **S2 — `lm` step + sessions.** Add `lm` to step types and handler.
+  Render prompt from objective + context; call adapter; session dispatch
+  (`continue|fresh|fork`); store provenance (model, session, tokens, duration)
+  on the step run. One inline prompt template (`continue-plan`).
+
+- [ ] **S3 — `loop` step + built-in flows.** Bounded loop (`until`,
+  `maxIterations`, time/budget cap). Built-in flows: `continue-plan-loop`
+  (plan objective → lm loop) and `fix-to-green` (probe → lm loop → probe →
+  gate → report). Objective with a plan file maps to `continue-plan-loop`.
+
+- [ ] **S4 — model catalogue + queue.** `models.json` (enabled, priority,
+  quality, price, context window); `router.ts` v1 = priority order among
+  enabled, not cooling; per-model cooldown on failure; wait when all cooling
+  or none enabled; fallback `from`/`to` recorded.
+
+- [ ] **S5 — runner + live events.** Single-threaded queue: pick next
+  objective/flow, run, record; append `events.jsonl`; WS stream of run
+  events + text output; retry a failed run; remove an objective. Kill child
+  on shutdown; heal stale `running` on startup.
+
+- [ ] **S6 — dashboard (minimal parity).** Objectives list (status),
+  objective detail (live output, session, model, observations, report),
+  Models page (enable/priority/quality/price/cooldown), Activity.
+  Preact + htm over Fastify WS (or vanilla if faster).
+
+- [ ] **S7 — enforcement (metamodel).** `authorize()` in `cmd`/`lm`/`git`
+  executors; `repo.write` scope via picomatch; `cmd.exec` allowlist;
+  `git.push` default off; denial → blocked step + event. Snapshot effective
+  policy into `FlowRun.policy`. Budget check before `lm` step.
+
+- [ ] **S8 — close the loop.** Startup recovery test; toy-repo acceptance:
+  queue plan → LM edits → probe verifies → report; retry; session continue;
+  model cooldown fallback; no-LM verify flow still works.
+
+Ship after each slice; S1–S5 is the working core; S6–S7 make it complete.
+
+---
+
+## 7. Explicitly cut from v1 (build later, not now)
+
+multi-preset control models (`interactive/balanced/flow/overnight`),
+dials compilation beyond `thrift`, proposals and human/async gates,
+`git`/`branch`/`subflow`/`human` step types, artifact curation /
+screenshots / video, feedback intake, trajectory / supervise / worktrees,
+contract locks, project ceilings, log retention, flow-authoring UI.
+
+---
+
+## 8. Done definition (v1)
+
+On a repo with a `TODO*.md` plan:
+
+- Register the repo; the dashboard/TODO list shows the plan.
+- Queue the plan as an objective → flow run starts → opencode streams live →
+  run recorded `done` with session id, model, duration, token usage.
+- Session `continue` keeps context on the next plan task; `fork` starts a
+  branch; `fresh` resets.
+- Model queue: a failed model cools down and the run retries on the next
+  ready model; all-cooling waits.
+- Retry, remove, activity log, and stale-`running` heal on restart work.
+- Probe-based acceptance: a `verify` flow reports green/red with evidence.
+- Enforcement: a `cmd` step outside the allowlist is denied and recorded.
+- A fake-opencode test covers the whole loop; `tsc --noEmit` clean.
+
+---
+
+## 9. Decisions (made; change only if code forces it)
 
 | Area | v1 decision |
 |---|---|
-| LM runtime | `opencode` CLI v2.7: `opencode run [--format json] [--session <id>] [--fork] [--model <p/m>] [--auto] "<message>"`; sessions per objective. S1 confirms JSON output shape. |
+| LM runtime | `opencode run --format json --model <m> [-s <id>] [--fork] <prompt>`; sessions per objective |
+| Validation | zod v4; defaults in constructors |
 | File layout | flat `packages/core/src/<module>.ts` |
-| Validation | zod v4; defaults in constructors (no `.default()` on schemas) |
-| Step types v1 | `probe`, `lm`, `gate`, `emit`, `cmd`, `loop` only |
-| Not in v1 step types | `git`, `branch`, `subflow`, `human` |
-| Human interaction | none in v1 — no waiting gates; CLI only |
-| Authorization | keep `authorize()` helper; do not wire into executors yet |
-| Control models / dials | none in v1 — one implicit policy |
-| Budget | optional wallclock cap at most; token/USD later |
-| Persistence | files under `data/`; atomic JSON + JSONL; single process |
-| Resume | repeat from last completed step; `emit` overwrites; keep simple |
-| Dashboard | none — JSON files, CLI, and a markdown report |
-| Tests | vitest; every module has a test that proves it |
+| Persistence | files under `data/`; atomic JSON + JSONL; single writer |
+| Step types v1 | `probe`, `lm`, `gate`, `emit`, `cmd`, `loop` |
+| Model routing | priority order + cooldown (other modes later) |
+| Dashboard | minimal: objectives, detail/live output, models, activity |
+| Authorization | wire `authorize()` into `cmd`/`lm` (S7) |
+| Autonomy | grants + effective policy snapshot; no preset switch UI yet |
+| Budget | token/USD/time caps checked before `lm`; simple counter |
+| Dashboard stack | Fastify + WS + Preact/htm (vanilla fallback) |
+| Tests | vitest; fake opencode binary; every module has a test |
 
 ---
 
-## 6. Explicitly cut from v1 (do not build yet)
+## 10. Rules of engagement
 
-dashboard, dials compilation, proposals, human gates, async gates,
-control-model presets, artifact curation, screenshots, video, feedback intake,
-trajectory/supervise, branch/worktrees, contract locks, ceilings, startup
-recovery, log retention, models catalogue, router, usage accounting beyond a
-counter, repo-JSON flow loading.
-
-Revisit a cut item only when a real run shows it is needed.
-
----
-
-## 7. What carries over from the existing code
-
-Already working in `autofactory/` (keep, do not rewrite):
-- `store.ts` — atomic JSON + JSONL store, per-objective logs
-- `types.ts` — zod schemas for project/objective/flow/step/observation
-- `flow.ts` — linear flow engine with checkpoint/resume (`probe`, `cmd`,
-  `gate`, `emit`)
-- `flows.ts` — built-in `verify` flow
-- CLI `init` / `objective` / `run` / `list` (extend, keep)
-
-Adds needed: `opencode.ts` (S1), `lm` + `loop` handlers (S2–S3),
-`fix-to-green` flow (S4), `status` command (S5).
-
----
-
-## 8. Rules of engagement
-
-- No new plan document; edit this one.
-- No decision tables. Decide in the code or in §5.
-- A feature is not started until the previous slice's test is green.
-- If something is unclear, spike it in ≤ 1 small file, record the answer in
-  §5, and move on.
-- Ship the loop before polishing anything around it.
+- Plan stays short; edit this file, do not spawn more plan docs.
+- No deferred-decision table; decide in the code or in §9.
+- Risk-first: adapter spike before anything else.
+- Ship each slice with a test; do not start the next until green.
+- Update the plan from the code, not the other way around.
+- Reuse factory2 patterns (adapter, process kill, cooldown, recovery) — ideas,
+  not code.
