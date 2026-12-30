@@ -7,6 +7,8 @@ import { newProject, newObjective } from '../packages/core/src/types.js'
 import { continuePlanLoop } from '../packages/core/src/planloop.js'
 import {
   continuePlanDeltaPrompt,
+  continuePlanPrompt,
+  CONTINUE_PLAN,
   CONTINUE_PLAN_DELTA,
 } from '../packages/core/src/prompts.js'
 
@@ -150,5 +152,20 @@ describe('D1 — delta continue prompt + deterministic-progress test', () => {
     expect(rendered).toContain('only item')
     expect(rendered).toContain('0 of 1')
     expect(rendered).toContain('pass')
+  })
+
+  it('CONTINUE_PLAN rendered prompt includes pnpm verify and both guardrails', () => {
+    const rendered = continuePlanPrompt('- [x] done\n- [ ] next\n')
+    expect(rendered).toContain('pnpm verify')
+    expect(rendered).toContain('Never weaken acceptance criteria')
+    expect(rendered).toContain('do not weaken or delete tests')
+    expect(rendered).toContain('AGENTS.md')
+    expect(rendered).toContain('TODO5.md')
+  })
+
+  it('CONTINUE_PLAN template contains plan variable', () => {
+    expect(CONTINUE_PLAN).toContain('{{plan}}')
+    expect(CONTINUE_PLAN_DELTA).toContain('{{planPath}}')
+    expect(CONTINUE_PLAN_DELTA).not.toContain('{{plan}}')
   })
 })

@@ -3,7 +3,7 @@
 **Status:** follow-up to `TODO5.md`; queue after TODO5's 14 slices complete.
 **Date:** 2026-12-30
 **Target:** `autofactory/` (factory3).
-**Progress:** `<!-- factory:progress: 75% -->` (3/4 slices: D1, D2, D3 done)
+**Progress:** `<!-- factory:progress: 100% -->` (4/4 slices: all slices done)
 
 ---
 
@@ -72,9 +72,11 @@ Observed while factory2 + nemotron built TODO5 M1.1–M5.1 in two sessions:
   - Tests: unchecking a box, deleting an unchecked item, deleting a test file,
     shrinking test count each fail; normal progress passes.
 
-- [ ] **D4 — Prompt and dashboard verification.**
-  - Tests assert the rendered prompt includes `pnpm verify`, both guardrail
-    lines, and the delta variables.
-  - Manual pass with `pnpm factory serve`: `/dashboard` shows projects,
-    objective detail (runs, observations, report, plan progress), models,
-    activity, live event stream; note any gaps found (fix small ones).
+- [x] **D4 — Prompt and dashboard verification.**
+  - Tests assert rendered prompt includes `pnpm verify`, both guardrail lines
+    ("Never weaken acceptance criteria", "do not weaken or delete tests"), and
+    delta variables in CONTINUE_PLAN_DELTA.
+  - Manual pass with `pnpm factory serve`: /health, /projects, /dashboard (HTML),
+    / → /dashboard redirect, WebSocket JSON-RPC (project.list, project.info,
+    run.list, event.list, model.list) all work. Dashboard shows projects,
+    objective detail, events.
