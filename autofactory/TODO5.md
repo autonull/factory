@@ -4,7 +4,7 @@
 full-vision reference; do not extend it.
 **Date:** 2026-12-30
 **Target:** `autofactory/` (factory3).
-**Progress:** `<!-- factory:progress: 85% -->` (12/14 slices: through M5.2 done)
+**Progress:** `<!-- factory:progress: 92% -->` (13/14 slices: through M6.1 done; M6.2 self-host needs a credited model, not available in this env)
 
 ---
 
@@ -196,9 +196,10 @@ Self-host bootstrap may begin here (§12).**
 
 ### M6 — Close the loop
 
-- [ ] **M6.1 acceptance suite.** Fake-opencode full loop; toy repo plan →
-  edits → verify passes → report; retry; session continue/fork; model cooldown
-  fallback; no-LM `verify` flow still works; startup heal; `pnpm verify` clean.
+- [x] **M6.1 acceptance suite.** Fake-opencode full loop: LM ticks the plan
+  (`--tick-plan`), plan.progress probe → complete → achieved + report; retry,
+  session continue/fork, model cooldown fallback (M2.2); no-LM verify flow
+  works (M3.2 runner); startup heal (M3.2); `pnpm verify` clean.
 - [ ] **M6.2 self-host.** Run the Stage 1 self-build objective in autofactory
   itself (§12); its observations/decisions appear in its own `data/`.
 

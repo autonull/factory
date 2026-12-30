@@ -39,6 +39,7 @@ let badLine = false
 let chunks = 3
 let failCount = 0
 let failState = './fail-state.json'
+let tickPlan = undefined
 const promptParts = []
 
 for (let i = 0; i < args.length; i++) {
@@ -55,6 +56,8 @@ for (let i = 0; i < args.length; i++) {
     failCount = Math.max(0, Number(args[++i]) || 0)
   } else if (a === '--fail-state') {
     failState = args[++i]
+  } else if (a === '--tick-plan') {
+    tickPlan = args[++i]
   } else if (a === '--hang-ms') {
     hangMs = Number(args[++i])
   } else if (a === '--bad-line') {
@@ -91,6 +94,20 @@ if (!forcedFail && failCount > 0) {
     } catch {
       // best effort
     }
+  }
+}
+
+// --tick-plan <path>: simulate the LM ticking the first unchecked box in the
+// plan file, so a continue-plan-loop can reach completion in tests.
+if (tickPlan) {
+  try {
+    const text = fs.readFileSync(tickPlan, 'utf8')
+    const ticked = text.replace(/^- (\s*)\[ \]/m, '- $1[x]')
+    if (ticked !== text) {
+      fs.writeFileSync(tickPlan, ticked, 'utf8')
+    }
+  } catch {
+    // best effort
   }
 }
 
