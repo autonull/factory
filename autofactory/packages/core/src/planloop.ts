@@ -27,9 +27,14 @@ import { loadModels, resolveModel, nextModel, recordModelFailure } from './model
 import { runOpencode, type OpencodeResult } from './opencode.js'
 import { runProbe, PLAN_PROGRESS } from './probes.js'
 import { parsePlanProgress } from './plan.js'
-import { continuePlanPrompt } from './prompts.js'
+import {
+  continuePlanPrompt,
+  CONTINUE_PLAN_DELTA,
+  render,
+} from './prompts.js'
 import { evaluateAcceptance, objectiveStatus } from './evaluation.js'
 import { writeReport, type PlanProgressSummary, type ProbeSummary } from './reports.js'
+import { gitState } from './git.js'
 
 export interface ContinuePlanOptions {
   planPath: string
@@ -85,6 +90,7 @@ export async function continuePlanLoop(
   let totalAttempts = 0
   let lastLmResult: OpencodeResult | undefined
   let lastProbeOutcome: ReturnType<typeof runProbe> | undefined
+  let lastVerify: string | undefined
   let lmError: string | undefined
 
   for (let i = 1; i <= maxIterations && !completed; i++) {
@@ -96,6 +102,32 @@ export async function continuePlanLoop(
       planText = fs.readFileSync(planAbs, 'utf8')
     } catch {
       planText = ''
+    }
+
+    // ---- compute progress vars for the delta prompt ----
+    let progress: { done: number; total: number; next?: string; complete: boolean }
+    try {
+      progress = parsePlanProgress(fs.readFileSync(planAbs, 'utf8'))
+    } catch {
+      progress = { done: 0, total: 0, next: undefined, complete: false }
+    }
+    const git = gitState(repoDir)
+    const lastVerifyStr = lastVerify ?? 'none yet'
+
+    // ---- choose prompt: full plan on iteration 1, delta after ----
+    let prompt: string
+    if (i === 1) {
+      prompt = continuePlanPrompt(planText)
+    } else {
+      prompt = render(CONTINUE_PLAN_DELTA, {
+        planPath,
+        next: progress.next ?? '(none)',
+        done: String(progress.done),
+        total: String(progress.total),
+        branch: git.branch ?? 'unknown',
+        dirty: git.dirty ? 'dirty' : 'clean',
+        lastVerify: lastVerifyStr,
+      })
     }
 
     // ---- lm step (M2.2 retry: next model on failure, bounded attempts) ----
@@ -117,7 +149,7 @@ export async function continuePlanLoop(
       try {
         result = await runOpencode({
           model: currentModel ?? 'none',
-          prompt: continuePlanPrompt(planText),
+          prompt,
           cwd: repoDir,
           sessionId,
           binary,
@@ -215,6 +247,7 @@ export async function continuePlanLoop(
 
     const outcome = runProbe(probe, undefined, repoDir)
     lastProbeOutcome = outcome
+    lastVerify = outcome.passed ? 'pass' : 'fail'
 
     const observation = newObservation(
       flowRunId,
@@ -231,7 +264,6 @@ export async function continuePlanLoop(
     store.writeStepRun(pid, oid, flowRunId, probeStepRun)
 
     // ---- re-read plan progress (LM may have ticked boxes) ----
-    let progress: { done: number; total: number; next?: string; complete: boolean }
     try {
       progress = parsePlanProgress(fs.readFileSync(planAbs, 'utf8'))
     } catch {

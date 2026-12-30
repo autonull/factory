@@ -3,6 +3,7 @@
 **Status:** follow-up to `TODO5.md`; queue after TODO5's 14 slices complete.
 **Date:** 2026-12-30
 **Target:** `autofactory/` (factory3).
+**Progress:** `<!-- factory:progress: 25% -->` (1/4 slices: D1 done)
 
 ---
 
@@ -38,14 +39,14 @@ Observed while factory2 + nemotron built TODO5 M1.1–M5.1 in two sessions:
 
 ## 2. Slices (one verified commit each)
 
-- [ ] **D1 — Delta continue prompt + deterministic-progress test.**
-  - `prompts.ts`: add `continue-plan-delta` template with vars `{{planPath}}`,
+- [x] **D1 — Delta continue prompt + deterministic-progress test.**
+  - `prompts.ts`: added `CONTINUE_PLAN_DELTA` template with vars `{{planPath}}`,
     `{{next}}`, `{{done}}`, `{{total}}`, `{{branch}}`, `{{dirty}}`,
-    `{{lastVerify}}`; keep the gate (`pnpm verify`) and the "never weaken
+    `{{lastVerify}}`; kept the gate (`pnpm verify`) and the "never weaken
     tests/acceptance" lines.
-  - `planloop.ts`: compute the vars each iteration from `parsePlanProgress`,
-    git status, and the previous probe result; use the delta prompt after
-    iteration 1 (full plan on first iteration or a pointer to the file).
+  - `planloop.ts`: computes the vars each iteration from `parsePlanProgress`,
+    git status, and the previous probe result; uses the delta prompt after
+    iteration 1 (full plan on first iteration).
   - Tests: rendered prompt contains next/remaining/verify; a fake LM that
     claims completion in its text while checkboxes remain does **not** stop
     the loop; the loop stops only when every checkbox is ticked.

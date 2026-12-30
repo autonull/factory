@@ -86,9 +86,11 @@ export {
 } from './models.js'
 export {
   CONTINUE_PLAN,
+  CONTINUE_PLAN_DELTA,
   PLAN_VAR,
   render,
   continuePlanPrompt,
+  continuePlanDeltaPrompt,
 } from './prompts.js'
 export {
   type AcceptanceCriterion,

@@ -40,6 +40,7 @@ let chunks = 3
 let failCount = 0
 let failState = './fail-state.json'
 let tickPlan = undefined
+let claimComplete = false
 const promptParts = []
 
 for (let i = 0; i < args.length; i++) {
@@ -58,6 +59,8 @@ for (let i = 0; i < args.length; i++) {
     failState = args[++i]
   } else if (a === '--tick-plan') {
     tickPlan = args[++i]
+  } else if (a === '--claim-complete') {
+    claimComplete = true
   } else if (a === '--hang-ms') {
     hangMs = Number(args[++i])
   } else if (a === '--bad-line') {
@@ -132,7 +135,9 @@ if (badLine) {
 write({ type: 'step_start', timestamp: now(), sessionID: sid, part: { id: 'prt-fake', sessionID: sid, messageID: 'msg-fake', type: 'step-start' } })
 
 if (!forcedFail && !hangMs) {
-  const response = `fake-opencode reply to: ${prompt}`
+  const response = claimComplete
+    ? 'Plan complete! All checkboxes are ticked. pnpm verify passes.'
+    : `fake-opencode reply to: ${prompt}`
   const step = Math.max(1, Math.ceil(response.length / chunks))
   let tokens = 0
   for (let i = 0; i < response.length; i += step) {
