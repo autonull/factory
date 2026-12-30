@@ -460,6 +460,40 @@ describe('createServer', () => {
     }
   })
 
+  it('feedback.add records voluntary review verdicts and feedback.list returns them', async () => {
+    const store = new FileStore(path.join(root, 's14'))
+    store.writeProject(newProject('p1', 'P1', path.join(root, 's14-repo')))
+    store.writeObjective('p1', newObjective('p1', 'o1', 'O1', 'one'))
+    const bus = createBus(store)
+    const server = await createServer(store, bus, { port: 0 })
+    await server.start()
+    try {
+      const addr = (server.app as any).server.address() as { port: number }
+      const socket = new WebSocket(`ws://127.0.0.1:${addr.port}/ws`)
+      await new Promise((resolve) => socket.once('open', resolve))
+
+      socket.send(JSON.stringify({ id: 80, method: 'feedback.add', params: {
+        pid: 'p1', oid: 'o1', verdict: 'revise', rating: 3,
+        comment: 'tighten the narrative', target: 'report.md',
+      } }))
+      const r80 = await waitForRpc(socket, 80)
+      const fb = r80.result as { kind: string; source: string; signal: Record<string, unknown> }
+      expect(fb.kind).toBe('voluntary')
+      expect(fb.source).toBe('user:review')
+      expect(fb.signal.verdict).toBe('revise')
+      expect(fb.signal.rating).toBe(3)
+      expect(fb.signal.comment).toBe('tighten the narrative')
+      expect(fb.signal.target).toBe('report.md')
+
+      socket.send(JSON.stringify({ id: 81, method: 'feedback.list', params: { pid: 'p1', oid: 'o1' } }))
+      const r81 = await waitForRpc(socket, 81)
+      expect((r81.result as unknown[]).length).toBe(1)
+      socket.close()
+    } finally {
+      await server.stop()
+    }
+  })
+
   it('task.add persists a prompt objective and rejects plan+prompt', async () => {
     const store = new FileStore(path.join(root, 's6'))
     store.writeProject({

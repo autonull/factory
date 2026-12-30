@@ -547,6 +547,31 @@ async function dispatch(
     const removed = pruneArtifacts(store, pid, oid)
     return { removed, artifacts: store.listArtifacts(pid, oid) }
   }
+  if (method === 'feedback.list') {
+    const pid = String(p.pid || '')
+    const oid = String(p.oid || '')
+    requireObjective(store, pid, oid)
+    return store.listFeedback(pid, oid)
+  }
+  if (method === 'feedback.add') {
+    const pid = String(p.pid || '')
+    const oid = String(p.oid || '')
+    requireObjective(store, pid, oid)
+    const kind = p.kind === 'implicit' ? 'implicit' : 'voluntary'
+    const source =
+      typeof p.source === 'string' && p.source ? p.source : 'user:review'
+    const signal: Record<string, unknown> =
+      p.signal && typeof p.signal === 'object' && !Array.isArray(p.signal)
+        ? { ...(p.signal as Record<string, unknown>) }
+        : {}
+    if (p.verdict !== undefined) signal.verdict = p.verdict
+    if (p.rating !== undefined) signal.rating = p.rating
+    if (p.comment !== undefined) signal.comment = p.comment
+    if (p.target !== undefined) signal.target = p.target
+    const feedback = newFeedback(kind, source, signal)
+    store.appendFeedback(pid, oid, feedback)
+    return feedback
+  }
   if (method === 'observation.list') {
     const pid = String(p.pid || '')
     const oid = String(p.oid || '')

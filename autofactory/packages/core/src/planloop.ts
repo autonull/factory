@@ -45,6 +45,7 @@ import {
   continuePlanPrompt,
   CONTINUE_PLAN_DELTA,
   render,
+  renderFeedbackContext,
 } from './prompts.js'
 import { evaluateAcceptance, objectiveStatus } from './evaluation.js'
 import { writeReport, type PlanProgressSummary, type ProbeSummary } from './reports.js'
@@ -156,10 +157,12 @@ export async function continuePlanLoop(
     const git = gitState(repoDir)
     const lastVerifyStr = lastVerify ?? 'none yet'
 
+    const feedbackContext = renderFeedbackContext(store.listFeedback(pid, oid))
+
     // ---- choose prompt: full plan on iteration 1, delta after ----
     let prompt: string
     if (i === 1) {
-      prompt = continuePlanPrompt(planText, planPath)
+      prompt = continuePlanPrompt(planText, planPath, feedbackContext)
     } else {
       prompt = render(CONTINUE_PLAN_DELTA, {
         planPath,
@@ -169,6 +172,7 @@ export async function continuePlanLoop(
         branch: git.branch ?? 'unknown',
         dirty: git.dirty ? 'dirty' : 'clean',
         lastVerify: lastVerifyStr,
+        feedback: feedbackContext,
       })
     }
 

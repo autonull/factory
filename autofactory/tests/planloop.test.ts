@@ -3,7 +3,7 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { tmpdir } from 'node:os'
 import { FileStore } from '../packages/core/src/store.js'
-import { newProject, newObjective } from '../packages/core/src/types.js'
+import { newProject, newObjective, newFeedback } from '../packages/core/src/types.js'
 import { continuePlanLoop } from '../packages/core/src/planloop.js'
 import { loadModels } from '../packages/core/src/models.js'
 
@@ -143,6 +143,31 @@ describe('continuePlanLoop', () => {
     // restore the environment for other suites
     if (savedModel === undefined) delete process.env.AUTOFACTORY_MODEL
     else process.env.AUTOFACTORY_MODEL = savedModel
+  })
+
+  it('includes feedback context in the continue-plan prompt', async () => {
+    const dir = path.join(root, 'feedback-prompt')
+    const feedbackRepo = path.join(dir, 'repo')
+    fs.mkdirSync(feedbackRepo, { recursive: true })
+    fs.writeFileSync(path.join(feedbackRepo, 'TODO.md'), '- [x] done\n', 'utf8')
+    const feedbackStore = new FileStore(path.join(dir, 'data'))
+    feedbackStore.writeProject(newProject('proj', 'Proj', feedbackRepo))
+    feedbackStore.writeObjective('proj', newObjective('proj', 'obj', 'Feedback', 'fb', {
+      planPath: 'TODO.md',
+      acceptance: [{ probe: 'plan.progress', op: 'pass', target: true }],
+    }))
+    feedbackStore.appendFeedback('proj', 'obj', newFeedback(
+      'voluntary', 'review', { verdict: 'revise', comment: 'keep it tiny' },
+    ))
+    const objective = feedbackStore.readObjective('proj', 'obj')!
+    const result = await continuePlanLoop(feedbackStore, 'proj', 'obj', objective, {
+      planPath: 'TODO.md',
+      binary: FIXTURE,
+      maxIterations: 1,
+    })
+    expect(result.status).toBe('achieved')
+    const lm = feedbackStore.readStepRun('proj', 'obj', result.flowRunId, 'lm-1')!
+    expect(String(lm.output?.output)).toContain('keep it tiny')
   })
 
   it('starts a fresh session when context threshold is exceeded between iterations', async () => {

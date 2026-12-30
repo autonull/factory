@@ -12,6 +12,8 @@ Both keep the gate (`pnpm verify`) and the "never weaken tests/acceptance"
 guardrail lines.
 */
 
+import { type Feedback } from './types.js'
+
 export const CONTINUE_PLAN = `You are an autonomous agent building this repo (autofactory/factory3) slice by slice.
 
 GOVERNING FILES (read them first):
@@ -26,6 +28,9 @@ RULES:
 - Never weaken acceptance criteria or delete tests to make them pass.
 - Commit each slice with a clear message; use a message file for backticks.
 - No push, no external communication.
+
+RECENT FEEDBACK:
+{{feedback}}
 
 PLAN FILE CONTENTS:
 {{plan}}
@@ -46,6 +51,9 @@ PROGRESS:
 - Next item: {{next}}
 - Last verify result: {{lastVerify}}
 - Git: {{branch}}, {{dirty}}
+
+FEEDBACK:
+{{feedback}}
 
 RULES:
 - One slice at a time; do not start the next until pnpm verify passes.
@@ -171,8 +179,20 @@ export function render(template: string, vars: Record<string, string>): string {
   })
 }
 
-export function continuePlanPrompt(plan: string, planPath: string): string {
-  return render(CONTINUE_PLAN, { [PLAN_VAR]: plan, planPath })
+export function renderFeedbackContext(feedback: Feedback[]): string {
+  const recent = feedback.slice(-10)
+  if (recent.length === 0) return 'none'
+  return recent
+    .map((f) => `- ${f.kind}/${f.source}: ${JSON.stringify(f.signal)}`)
+    .join('\n')
+}
+
+export function continuePlanPrompt(
+  plan: string,
+  planPath: string,
+  feedback = 'none',
+): string {
+  return render(CONTINUE_PLAN, { [PLAN_VAR]: plan, planPath, feedback })
 }
 
 export function continuePlanDeltaPrompt(vars: {
@@ -183,6 +203,10 @@ export function continuePlanDeltaPrompt(vars: {
   branch: string
   dirty: string
   lastVerify: string
+  feedback?: string
 }): string {
-  return render(CONTINUE_PLAN_DELTA, vars)
+  return render(CONTINUE_PLAN_DELTA, {
+    ...vars,
+    feedback: vars.feedback ?? 'none',
+  })
 }

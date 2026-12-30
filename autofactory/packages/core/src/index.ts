@@ -103,6 +103,7 @@ export {
   getPreset,
   renderPreset,
   render,
+  renderFeedbackContext,
   continuePlanPrompt,
   continuePlanDeltaPrompt,
 } from './prompts.js'

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   render,
+  renderFeedbackContext,
   continuePlanPrompt,
   CONTINUE_PLAN,
   PLAN_VAR,
@@ -8,6 +9,7 @@ import {
   getPreset,
   renderPreset,
 } from '../packages/core/src/prompts.js'
+import { newFeedback } from '../packages/core/src/types.js'
 
 describe('render', () => {
   it('replaces {{plan}} with the given plan', () => {
@@ -41,7 +43,21 @@ describe('continuePlanPrompt', () => {
   it('CONTINUE_PLAN contains the plan and planPath variables', () => {
     expect(CONTINUE_PLAN).toContain('{{plan}}')
     expect(CONTINUE_PLAN).toContain('{{planPath}}')
+    expect(CONTINUE_PLAN).toContain('{{feedback}}')
     expect(PLAN_VAR).toBe('plan')
+  })
+
+  it('renders feedback context into the continue-plan prompt', () => {
+    const feedback = [
+      newFeedback('voluntary', 'review', { verdict: 'revise', comment: 'smaller' }),
+    ]
+    const context = renderFeedbackContext(feedback)
+    expect(context).toContain('voluntary/review')
+    expect(context).toContain('smaller')
+    expect(renderFeedbackContext([])).toBe('none')
+    const out = continuePlanPrompt('- [ ] next\n', 'TODO.md', context)
+    expect(out).toContain('RECENT FEEDBACK:')
+    expect(out).toContain('smaller')
   })
 })
 
