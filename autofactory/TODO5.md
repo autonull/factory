@@ -4,7 +4,7 @@
 full-vision reference; do not extend it.
 **Date:** 2026-12-30
 **Target:** `autofactory/` (factory3).
-**Progress:** `<!-- factory:progress: 14% -->` (2/14 slices: M1.1, M1.2 done)
+**Progress:** `<!-- factory:progress: 21% -->` (3/14 slices: M1.1, M1.2, M1.3 done)
 
 ---
 
@@ -128,7 +128,7 @@ autofactory serve [--port 8093]
 - [x] **M1.2 `plan.ts` + `git.ts`.** Parse plan checkboxes (`- [ ]` / `- [x]`)
   → done/total/next/complete; detect `TODO*.md` files; git branch/head/dirty.
   Pure, tested; used by `plan.progress` probe and project info.
-- [ ] **M1.3 `probes.ts`.** Probe registry + auto-detect from package.json
+- [x] **M1.3 `probes.ts`.** Probe registry + auto-detect from package.json
   scripts; run named probe → `Observation` (`evidenceClass: measured`, source =
   step/log). Built-ins: `verify`, `typecheck`, `test`, `build`, `lint`,
   `plan.progress`; `factory/project.json` override.

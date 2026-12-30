@@ -53,3 +53,13 @@ export {
   findTodoPlans,
 } from './plan.js'
 export { type GitState, gitState } from './git.js'
+export {
+  type ProbeOutcome,
+  BUILTIN_PROBE_NAMES,
+  type BuiltinProbeName,
+  PLAN_PROGRESS,
+  detectProbes,
+  loadProbeOverrides,
+  loadProbes,
+  runProbe,
+} from './probes.js'
