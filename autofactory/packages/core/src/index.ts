@@ -77,6 +77,8 @@ export {
   loadModels,
   saveModels,
   seedModels,
+  fetchOpencodeModels,
+  type FetchModelsOptions,
   resolveModel,
   nextModel,
   isCooling,

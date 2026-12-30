@@ -143,6 +143,11 @@
       <input id="model-quality" class="small" type="number" min="0" max="100" placeholder="quality 0-100">
       <button class="primary" type="submit">Add model</button>
     </form>
+    <div class="row" style="margin:6px 0">
+      <input id="model-fetch-filter" class="small" placeholder="provider filter (optional)">
+      <button type="button" id="model-fetch" onclick="fetchModels()">Fetch models</button>
+      <select id="model-fetch-select" onchange="document.getElementById('model-id').value=this.value"></select>
+    </div>
     <div id="models-list" class="grid"></div>
   </div>
 </div>
@@ -220,6 +225,14 @@ function handleResult(method, result) {
   }
   if (method === 'event.list') { state.events = result || []; renderActivity(); return }
   if (method === 'prompt.presets') { state.presets = result || []; populatePresetSelect(); return }
+  if (method === 'model.fetch') {
+    const sel = document.getElementById('model-fetch-select')
+    const ids = result || []
+    sel.innerHTML = ids.map(id => `<option value="${escapeHtml(id)}">${escapeHtml(id)}</option>`).join('')
+    if (ids.length) document.getElementById('model-id').value = ids[0]
+    toast('fetched ' + ids.length + ' model(s)')
+    return
+  }
   if (method.startsWith('model.')) {
     if (Array.isArray(result)) state.models = result
     else if (result === null) state.models = []
@@ -448,6 +461,9 @@ function renderModels() {
       <div class="muted mono">price: ${escapeHtml(price)} · cooldown: ${cooling ? escapeHtml(m.cooldownUntil) : '—'}</div>
       <div class="row" style="margin-top:6px">
         <button onclick="toggleModel('${escapeHtml(m.id)}', ${enabled ? 'false' : 'true'})">${enabled ? 'Disable' : 'Enable'}</button>
+        <button onclick="editModel('${escapeHtml(m.id)}')">Edit</button>
+        <button onclick="reorderModel('${escapeHtml(m.id)}', -1)">↑</button>
+        <button onclick="reorderModel('${escapeHtml(m.id)}', 1)">↓</button>
         <button class="danger" onclick="removeModel('${escapeHtml(m.id)}')">Remove</button>
       </div>
     </div>`
@@ -455,6 +471,30 @@ function renderModels() {
 }
 window.toggleModel = (id, enabled) => rpc('model.setEnabled', { id, enabled })
 window.removeModel = (id) => rpc('model.remove', { id })
+window.fetchModels = () => {
+  const provider = document.getElementById('model-fetch-filter').value.trim()
+  rpc('model.fetch', provider ? { provider } : {})
+}
+window.editModel = (id) => {
+  const m = state.models.find(x => x.id === id)
+  if (!m) return
+  const q = prompt('quality (0-100)', m.quality ?? 50)
+  if (q === null) return
+  const pr = prompt('priority (lower first)', m.priority ?? 0)
+  if (pr === null) return
+  const params = { id }
+  if (q.trim() !== '' && Number.isFinite(Number(q))) params.quality = Number(q)
+  if (pr.trim() !== '' && Number.isFinite(Number(pr))) params.priority = Number(pr)
+  rpc('model.update', params)
+}
+window.reorderModel = (id, dir) => {
+  const ids = state.models.map(m => m.id)
+  const i = ids.indexOf(id)
+  const j = i + dir
+  if (i < 0 || j < 0 || j >= ids.length) return
+  ;[ids[i], ids[j]] = [ids[j], ids[i]]
+  rpc('model.reorder', { ids })
+}
 
 document.getElementById('nav-projects').onclick = showProjects
 document.getElementById('nav-activity').onclick = showActivity

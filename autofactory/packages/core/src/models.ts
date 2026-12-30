@@ -17,6 +17,7 @@ record a fallback (`Decision` + `Usage`) so the trajectory shows why a
 different model was tried next.
 */
 
+import * as cp from 'node:child_process'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { FileStore } from './store.js'
@@ -27,6 +28,41 @@ import {
   newUsage,
   now,
 } from './types.js'
+
+export interface FetchModelsOptions {
+  binary?: string
+  provider?: string
+  cwd?: string
+}
+
+/** List `provider/model` ids printed by `opencode models`, optionally filtered. */
+export function fetchOpencodeModels(options: FetchModelsOptions = {}): string[] {
+  const binary =
+    options.binary ?? process.env.AUTOFACTORY_OPENCODE_BIN ?? 'opencode'
+  const result = cp.spawnSync(binary, ['models'], {
+    cwd: options.cwd,
+    encoding: 'utf8',
+  })
+  if (result.error) {
+    throw new Error(`model.fetch: ${result.error.message}`)
+  }
+  if (result.status !== 0) {
+    throw new Error(
+      `model.fetch: ${binary} models exited ${result.status}: ${(result.stderr || '').trim()}`,
+    )
+  }
+  const ids = [...new Set(
+    (result.stdout || '')
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => /^[^\s]+\/[^\s]+$/.test(line)),
+  )]
+  if (options.provider) {
+    const prefix = `${options.provider}/`
+    return ids.filter((id) => id.startsWith(prefix))
+  }
+  return ids
+}
 
 export function loadModels(dataDir: string): ModelProfile[] {
   try {

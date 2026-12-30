@@ -151,6 +151,55 @@ describe('createServer', () => {
     }
   })
 
+  it('model.update, model.reorder and model.fetch work over RPC', async () => {
+    const storeDir = path.join(root, 's8')
+    fs.mkdirSync(storeDir, { recursive: true })
+    fs.writeFileSync(
+      path.join(storeDir, 'models.json'),
+      JSON.stringify([
+        { id: 'p/m1', provider: 'p', quality: 90, priority: 0, enabled: true, schemaVersion: 2 },
+        { id: 'p/m2', provider: 'p', quality: 50, priority: 1, enabled: true, schemaVersion: 2 },
+      ]),
+      'utf8',
+    )
+    const binDir = path.join(root, 's8-bin')
+    fs.mkdirSync(binDir, { recursive: true })
+    const stub = path.join(binDir, 'opencode')
+    fs.writeFileSync(stub, '#!/bin/sh\nprintf "r/alpha\\nr/beta\\ns/gamma\\n"\n', 'utf8')
+    fs.chmodSync(stub, 0o755)
+    const oldPath = process.env.PATH
+    process.env.PATH = binDir + path.delimiter + (oldPath || '')
+    const store = new FileStore(storeDir)
+    const bus = createBus(store)
+    const server = await createServer(store, bus, { port: 0 })
+    await server.start()
+    try {
+      const addr = (server.app as any).server.address() as { port: number }
+      const socket = new WebSocket(`ws://127.0.0.1:${addr.port}/ws`)
+      await new Promise((resolve) => socket.once('open', resolve))
+
+      socket.send(JSON.stringify({ id: 20, method: 'model.fetch', params: { provider: 'r' } }))
+      const r20 = await waitForRpc(socket, 20)
+      expect(r20.result).toEqual(['r/alpha', 'r/beta'])
+
+      socket.send(JSON.stringify({ id: 21, method: 'model.update', params: { id: 'p/m1', quality: 77, contextWindow: 128000 } }))
+      const r21 = await waitForRpc(socket, 21)
+      const updated = (r21.result as Array<{ id: string; quality: number; contextWindow?: number }>).find((m) => m.id === 'p/m1')!
+      expect(updated.quality).toBe(77)
+      expect(updated.contextWindow).toBe(128000)
+
+      socket.send(JSON.stringify({ id: 22, method: 'model.reorder', params: { ids: ['p/m2', 'p/m1'] } }))
+      const r22 = await waitForRpc(socket, 22)
+      const reordered = r22.result as Array<{ id: string; priority: number }>
+      expect(reordered.map((m) => m.id)).toEqual(['p/m2', 'p/m1'])
+      expect(reordered.map((m) => m.priority)).toEqual([0, 1])
+      socket.close()
+    } finally {
+      process.env.PATH = oldPath
+      await server.stop()
+    }
+  })
+
   it('task.add persists a prompt objective and rejects plan+prompt', async () => {
     const store = new FileStore(path.join(root, 's6'))
     store.writeProject({

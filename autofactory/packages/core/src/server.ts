@@ -18,6 +18,7 @@ import { ModelProfileSchema, newObjective, newProject, type ModelProfile, type O
 import { findTodoPlans, parsePlanProgress } from './plan.js'
 import { gitState } from './git.js'
 import { PROMPT_PRESETS } from './prompts.js'
+import { fetchOpencodeModels } from './models.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const DASHBOARD_HTML = path.join(__dirname, 'dashboard.html')
@@ -271,6 +272,53 @@ async function dispatch(
     const models = readModelsArray(store).filter((m) => m.id !== id)
     store.writeJson(store.modelsPath(), models)
     return models
+  }
+  if (method === 'model.fetch') {
+    return fetchOpencodeModels({
+      provider: typeof p.provider === 'string' && p.provider ? p.provider : undefined,
+      binary: typeof p.binary === 'string' && p.binary ? p.binary : undefined,
+    })
+  }
+  if (method === 'model.update') {
+    const id = String(p.id || '')
+    if (!id) throw new Error('model id required')
+    const models = readModelsArray(store)
+    const idx = models.findIndex((m) => m.id === id)
+    if (idx < 0) throw new Error(`model not found: ${id}`)
+    const next: Record<string, unknown> = { ...models[idx] }
+    if (p.provider !== undefined) next.provider = String(p.provider)
+    if (p.quality !== undefined) next.quality = Number(p.quality)
+    if (p.priority !== undefined) next.priority = Number(p.priority)
+    if (p.contextWindow !== undefined) next.contextWindow = Number(p.contextWindow)
+    if (p.price !== undefined) next.price = p.price
+    models[idx] = ModelProfileSchema.parse(next)
+    store.writeJson(store.modelsPath(), models)
+    return models
+  }
+  if (method === 'model.reorder') {
+    if (!Array.isArray(p.ids)) throw new Error('model.reorder needs ids array')
+    const ids = p.ids.map((id) => String(id))
+    const models = readModelsArray(store)
+    const byId = new Map(models.map((m) => [m.id, m]))
+    const ordered: ModelProfile[] = []
+    for (const id of ids) {
+      const found = byId.get(id)
+      if (found) {
+        ordered.push(found)
+        byId.delete(id)
+      }
+    }
+    for (const m of models) {
+      if (byId.has(m.id)) {
+        ordered.push(byId.get(m.id)!)
+        byId.delete(m.id)
+      }
+    }
+    const reordered = ordered.map((m, i) =>
+      ModelProfileSchema.parse({ ...m, priority: i }),
+    )
+    store.writeJson(store.modelsPath(), reordered)
+    return reordered
   }
   if (method === 'observation.list') {
     const pid = String(p.pid || '')

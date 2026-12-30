@@ -5,7 +5,7 @@ One verified slice per commit (`pnpm verify` green, checkbox ticked).
 
 - [x] A1 Prompt objectives + builtin prompt flow (types, flows, runner, CLI, server, UI, tests)
 - [x] A2 Port prompt presets (prompt.presets RPC, --preset, UI; tests)
-- [ ] A3 Model discovery/edit RPCs + Models UI (model.fetch/update/reorder; tests)
+- [x] A3 Model discovery/edit RPCs + Models UI (model.fetch/update/reorder; tests)
 - [ ] A5 Cutover: root scripts -> autofactory, docs, stop factory2 (reference only)
 - [ ] A6 Verification: pnpm verify + UI smoke + self-host TODO8 achieved; update README
 

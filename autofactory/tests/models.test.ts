@@ -14,6 +14,7 @@ import {
   applyCooldown,
   modelEnabled,
   recordModelFailure,
+  fetchOpencodeModels,
   type RecordModelFailureOptions,
 } from '../packages/core/src/models.js'
 import { type ModelProfile } from '../packages/core/src/types.js'
@@ -232,4 +233,25 @@ describe('recordModelFailure', () => {
 function newObjectiveTest(pid: string, oid: string) {
   return newObjective(pid, oid, 't', 's')
 }
+
+describe('fetchOpencodeModels', () => {
+  it('parses provider/model lines from a stub binary and filters by provider', () => {
+    const dir = path.join(root, 'fetch-models')
+    fs.mkdirSync(dir, { recursive: true })
+    const bin = path.join(dir, 'stub-opencode')
+    fs.writeFileSync(
+      bin,
+      '#!/bin/sh\nprintf "p/a\\np/b\\nq/c\\njunk\\n\\np/a\\n"\n',
+      'utf8',
+    )
+    fs.chmodSync(bin, 0o755)
+    expect(fetchOpencodeModels({ binary: bin })).toEqual(['p/a', 'p/b', 'q/c'])
+    expect(fetchOpencodeModels({ binary: bin, provider: 'q' })).toEqual(['q/c'])
+    expect(fetchOpencodeModels({ binary: bin, provider: 'p' })).toEqual(['p/a', 'p/b'])
+  })
+
+  it('throws for a missing binary', () => {
+    expect(() => fetchOpencodeModels({ binary: '/nonexistent/opencode' })).toThrow()
+  })
+})
 
