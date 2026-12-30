@@ -6,7 +6,7 @@ One verified slice per commit (`pnpm verify` green, checkbox ticked).
 - [x] T1 thrift routing modes in models/planloop (priority/frugal/balanced/quality; tests)
 - [x] T2 rigor required probes and oversight gates from dials (tests)
 - [x] T3 autonomy preset selector + effective policy display + objective override (server/UI; tests)
-- [ ] T4 context-threshold auto-fresh (deferred A4) if cheap; else document deferral
+- [x] T4 context-threshold auto-fresh (deferred A4) if cheap; else document deferral
 - [ ] T5 Verification: pnpm verify + UI smoke + self-host TODO9 achieved; update README + OC_TODO10
 
 Notes:

@@ -145,6 +145,51 @@ describe('continuePlanLoop', () => {
     else process.env.AUTOFACTORY_MODEL = savedModel
   })
 
+  it('starts a fresh session when context threshold is exceeded between iterations', async () => {
+    const savedModel = process.env.AUTOFACTORY_MODEL
+    delete process.env.AUTOFACTORY_MODEL
+    const dir = path.join(root, 'context-threshold')
+    const ctxRepo = path.join(dir, 'repo')
+    fs.mkdirSync(ctxRepo, { recursive: true })
+    const planAbs = path.join(ctxRepo, 'TODO.md')
+    fs.writeFileSync(planAbs, '- [ ] one\n- [ ] two\n', 'utf8')
+    const ctxStore = new FileStore(path.join(dir, 'data'))
+    fs.mkdirSync(path.join(dir, 'data'), { recursive: true })
+    fs.writeFileSync(
+      path.join(dir, 'data', 'models.json'),
+      JSON.stringify([
+        { id: 'tiny-context', provider: 'p', quality: 50, contextWindow: 2, enabled: true, priority: 0, schemaVersion: 2 },
+      ]),
+      'utf8',
+    )
+    ctxStore.writeProject(newProject('proj', 'Proj', ctxRepo))
+    const objective = newObjective('proj', 'obj', 'Context', 'Context threshold', {
+      planPath: 'TODO.md',
+      acceptance: [{ probe: 'plan.progress', op: 'pass', target: true }],
+    })
+    ctxStore.writeObjective('proj', objective)
+    try {
+      const result = await continuePlanLoop(ctxStore, 'proj', 'obj', objective, {
+        planPath: 'TODO.md',
+        binary: FIXTURE,
+        extraArgs: ['--tick-plan', planAbs],
+        maxIterations: 3,
+      })
+      expect(result.status).toBe('achieved')
+      expect(result.iterations).toBe(2)
+      const lm1 = ctxStore.readStepRun('proj', 'obj', result.flowRunId, 'lm-1')!
+      const lm2 = ctxStore.readStepRun('proj', 'obj', result.flowRunId, 'lm-2')!
+      expect(lm1.output?.sessionID).toBeDefined()
+      expect(lm2.output?.sessionID).toBeDefined()
+      expect(lm2.output?.sessionID).not.toBe(lm1.output?.sessionID)
+      const decisions = ctxStore.listDecisions('proj', 'obj')
+      expect(decisions.some((d) => d.reason.includes('context threshold'))).toBe(true)
+    } finally {
+      if (savedModel === undefined) delete process.env.AUTOFACTORY_MODEL
+      else process.env.AUTOFACTORY_MODEL = savedModel
+    }
+  })
+
   it('applies objective autonomyPreset to the run policy', async () => {
     const dir = path.join(root, 'autonomy-preset')
     const presetRepo = path.join(dir, 'repo')

@@ -68,6 +68,7 @@ export interface ContinuePlanResult {
 }
 
 const DEFAULT_MAX_ITERATIONS = 10
+const DEFAULT_CONTEXT_THRESHOLD_PERCENT = 80
 
 export async function continuePlanLoop(
   store: FileStore,
@@ -438,6 +439,38 @@ export async function continuePlanLoop(
       completed = allRequiredPassed
     } else {
       requiredProbeFailed = false
+    }
+
+    // A4/T4: switch to a fresh session when a continuation exceeds context threshold.
+    if (!completed && sessionId) {
+      const profile = loadModels(store.root).find((m) => m.id === currentModel)
+      const contextWindow = profile?.contextWindow
+      const tokens = lastLmResult?.tokens ?? 0
+      if (
+        contextWindow !== undefined &&
+        contextWindow > 0 &&
+        tokens >= (contextWindow * DEFAULT_CONTEXT_THRESHOLD_PERCENT) / 100
+      ) {
+        store.appendDecision(
+          pid,
+          oid,
+          newDecision(
+            flowRunId,
+            'degrade',
+            `context threshold ${DEFAULT_CONTEXT_THRESHOLD_PERCENT}% reached on ${currentModel} (${tokens}/${contextWindow} tokens); next iteration fresh`,
+            'agent',
+          ),
+        )
+        sessionId = undefined
+        const refreshed = store.readObjective(pid, oid)
+        if (refreshed) {
+          store.writeObjective(pid, {
+            ...refreshed,
+            sessionId: undefined,
+            updated: now(),
+          })
+        }
+      }
     }
   }
 
