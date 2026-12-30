@@ -101,3 +101,4 @@ export {
 } from './planloop.js'
 export { type Bus, type BusEvent, createBus } from './events.js'
 export { type Server, type ServerOptions, createServer } from './server.js'
+export { Runner, type RunnerOptions, type QueuedObjective, sleep } from './runner.js'

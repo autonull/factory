@@ -4,7 +4,7 @@
 full-vision reference; do not extend it.
 **Date:** 2026-12-30
 **Target:** `autofactory/` (factory3).
-**Progress:** `<!-- factory:progress: 57% -->` (8/14 slices: M1.1–M1.5, M2.1, M2.2, M3.1 done)
+**Progress:** `<!-- factory:progress: 64% -->` (9/14 slices: M1.1–M1.5, M2.1, M2.2, M3.1, M3.2 done)
 
 ---
 
@@ -170,9 +170,10 @@ Self-host bootstrap may begin here (§12).**
   `project.info`, `task.add`, `task.retry`, `task.remove`, `task.stop`,
   `run.list`, `event.list`, `model.list`) with bus-event broadcast to clients;
   `serve` command (127.0.0.1:8093, AUTOFACTORY_PORT).
-- [ ] **M3.2 `runner.ts` queue + recovery.** Single-threaded FIFO of runnable
-  objectives (oldest first); run flow; stream events; retry/remove = objective
-  states; kill child on shutdown; heal stale `running` on startup.
+- [x] **M3.2 `runner.ts` queue + recovery.** Runner class with FIFO queue
+  (oldest first); runs continue-plan-loop (planPath) or built-in verify flow;
+  objective status active -> achieved/failed; heal stale `running` flow runs to
+  `abandoned` on start; stop flag drains no further items.
 
 ### M4 — Minimal dashboard
 
