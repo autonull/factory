@@ -4,6 +4,9 @@ import {
   continuePlanPrompt,
   CONTINUE_PLAN,
   PLAN_VAR,
+  PROMPT_PRESETS,
+  getPreset,
+  renderPreset,
 } from '../packages/core/src/prompts.js'
 
 describe('render', () => {
@@ -39,5 +42,35 @@ describe('continuePlanPrompt', () => {
     expect(CONTINUE_PLAN).toContain('{{plan}}')
     expect(CONTINUE_PLAN).toContain('{{planPath}}')
     expect(PLAN_VAR).toBe('plan')
+  })
+})
+
+describe('prompt presets', () => {
+  it('exposes the ported preset ids with required fields', () => {
+    const ids = PROMPT_PRESETS.map((p) => p.id)
+    expect(ids).toEqual([
+      'continue-plan', 'continue-plan-agents', 'refactor',
+      'cleanup', 'profile', 'revise-plan', 'ui-ux',
+    ])
+    for (const p of PROMPT_PRESETS) {
+      expect(typeof p.name).toBe('string')
+      expect(typeof p.needsPlan).toBe('boolean')
+      expect(typeof p.template).toBe('string')
+    }
+    expect(getPreset('continue-plan')?.needsPlan).toBe(true)
+    expect(getPreset('nope')).toBeUndefined()
+  })
+
+  it('renderPreset substitutes {{plan}} for plan presets', () => {
+    const preset = getPreset('continue-plan')!
+    const out = renderPreset(preset, { plan: 'TODO8.md' })
+    expect(out).toContain('TODO8.md')
+    expect(out).not.toContain('{{plan}}')
+  })
+
+  it('non-plan presets need no plan substitution', () => {
+    const out = renderPreset(getPreset('refactor')!)
+    expect(out).toContain('AGENTS.md')
+    expect(out).not.toContain('{{plan}}')
   })
 })

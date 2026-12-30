@@ -17,6 +17,7 @@ import { Runner } from './runner.js'
 import { ModelProfileSchema, newObjective, newProject, type ModelProfile, type Objective } from './types.js'
 import { findTodoPlans, parsePlanProgress } from './plan.js'
 import { gitState } from './git.js'
+import { PROMPT_PRESETS } from './prompts.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const DASHBOARD_HTML = path.join(__dirname, 'dashboard.html')
@@ -145,6 +146,7 @@ async function dispatch(
       events: readEventsRecent(store, 50),
     }
   }
+  if (method === 'prompt.presets') return PROMPT_PRESETS
   if (method === 'project.list') return store.listProjects()
   if (method === 'project.add') {
     const id = String(p.id || '')

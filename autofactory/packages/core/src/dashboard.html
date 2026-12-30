@@ -79,6 +79,7 @@
         <input id="obj-id" class="small" placeholder="objective id (slug)" required>
         <input id="obj-title" class="medium" placeholder="title" required>
         <input id="obj-plan" class="small" placeholder="plan path (TODO5.md)">
+        <select id="obj-preset"><option value="">preset: none</option></select>
         <textarea id="obj-prompt" class="wide" rows="2" placeholder="prompt (alternative to plan path)"></textarea>
         <select id="obj-probe">
           <option value="plan.progress">plan.progress</option>
@@ -151,7 +152,7 @@ const WS_URL = 'ws://' + location.host + '/ws'
 let socket = null
 let rpcId = 0
 const pending = {}
-const state = { projects: [], objectivesByProject: {}, projectInfo: {}, current: null, events: [], models: [], objMeta: {}, liveOutput: '' }
+const state = { projects: [], objectivesByProject: {}, projectInfo: {}, current: null, events: [], models: [], presets: [], objMeta: {}, liveOutput: '' }
 
 function toast(text) {
   const el = document.createElement('div')
@@ -165,7 +166,7 @@ function connect() {
   socket = new WebSocket(WS_URL)
   socket.onopen = () => {
     STATUS.textContent = '● online'; STATUS.className = 'status online'
-    rpc('project.list'); rpc('event.list', { n: 80 }); rpc('model.list')
+    rpc('project.list'); rpc('event.list', { n: 80 }); rpc('model.list'); rpc('prompt.presets')
   }
   socket.onclose = () => { STATUS.textContent = '● offline'; STATUS.className = 'status offline'; setTimeout(connect, 1500) }
   socket.onerror = () => socket.close()
@@ -218,6 +219,7 @@ function handleResult(method, result) {
     return
   }
   if (method === 'event.list') { state.events = result || []; renderActivity(); return }
+  if (method === 'prompt.presets') { state.presets = result || []; populatePresetSelect(); return }
   if (method.startsWith('model.')) {
     if (Array.isArray(result)) state.models = result
     else if (result === null) state.models = []
@@ -297,6 +299,13 @@ function showViewObjective() {
 
 function escapeHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+}
+function populatePresetSelect() {
+  const sel = document.getElementById('obj-preset')
+  const cur = sel.value
+  sel.innerHTML = '<option value="">preset: none</option>' +
+    state.presets.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join('')
+  if (cur && state.presets.some(p => p.id === cur)) sel.value = cur
 }
 function populateProjectSelect() {
   const sel = document.getElementById('obj-project')
@@ -459,6 +468,14 @@ document.getElementById('project-form').onsubmit = (ev) => {
   if (!id || !repoPath) return
   rpc('project.add', { id, name, repoPath })
   ev.target.reset()
+}
+document.getElementById('obj-preset').onchange = (ev) => {
+  const preset = state.presets.find(p => p.id === ev.target.value)
+  if (!preset) return
+  const planEl = document.getElementById('obj-plan')
+  const planVal = planEl.value.trim()
+  document.getElementById('obj-prompt').value = preset.template.replace(/\{\{plan\}\}/g, planVal || '{{plan}}')
+  if (preset.needsPlan) planEl.value = ''
 }
 document.getElementById('objective-form').onsubmit = (ev) => {
   ev.preventDefault()

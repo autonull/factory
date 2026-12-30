@@ -9,6 +9,7 @@ import {
 import { builtinFlow, builtinPromptFlow } from '../../../packages/core/src/flows.js'
 import { runFlow } from '../../../packages/core/src/flow.js'
 import { seedModels } from '../../../packages/core/src/models.js'
+import { getPreset, renderPreset } from '../../../packages/core/src/prompts.js'
 import { continuePlanLoop } from '../../../packages/core/src/planloop.js'
 import { PLAN_PROGRESS } from '../../../packages/core/src/probes.js'
 import { createBus } from '../../../packages/core/src/events.js'
@@ -88,9 +89,33 @@ async function main(): Promise<void> {
       }
       const planFlag = typeof flags.plan === 'string' ? flags.plan : undefined
       const promptFlag = typeof flags.prompt === 'string' ? flags.prompt : undefined
+      const presetId = typeof flags.preset === 'string' ? flags.preset : undefined
       if (planFlag && promptFlag) {
         console.error('objective: use either --plan or --prompt, not both')
         process.exit(2)
+      }
+      if (promptFlag && presetId) {
+        console.error('objective: use either --prompt or --preset, not both')
+        process.exit(2)
+      }
+      let effectivePlan = planFlag
+      let effectivePrompt = promptFlag
+      if (presetId) {
+        const preset = getPreset(presetId)
+        if (!preset) {
+          console.error(`objective: unknown preset: ${presetId}`)
+          process.exit(2)
+        }
+        if (preset.needsPlan && !planFlag) {
+          console.error(`objective: preset ${presetId} requires --plan`)
+          process.exit(2)
+        }
+        if (!preset.needsPlan && planFlag) {
+          console.error(`objective: preset ${presetId} does not use --plan`)
+          process.exit(2)
+        }
+        effectivePrompt = renderPreset(preset, { plan: planFlag ?? '' })
+        effectivePlan = undefined
       }
       const project = store.readProject(pid)
       if (!project) {
@@ -104,8 +129,8 @@ async function main(): Promise<void> {
           ? rawDispatch
           : undefined
       const objective = newObjective(pid, oid, title, statementParts.join(' ') || title, {
-        ...(planFlag ? { planPath: planFlag } : {}),
-        ...(promptFlag ? { prompt: promptFlag } : {}),
+        ...(effectivePlan ? { planPath: effectivePlan } : {}),
+        ...(effectivePrompt ? { prompt: effectivePrompt } : {}),
         acceptance: [
           { probe, op: 'pass' as const, target: true },
         ],

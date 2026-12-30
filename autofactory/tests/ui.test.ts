@@ -175,7 +175,7 @@ describe('autofactory UI/server integration', () => {
       for (const marker of [
         'Autofactory Dashboard', '/ws', 'id="nav-models"', 'id="view-models"', 'id="models-list"',
         'id="project-form"', 'id="objective-form"', 'id="live-output"', 'id="model-form"',
-        'id="obj-dispatch"', 'id="obj-prompt"', 'removeObjective()',
+        'id="obj-dispatch"', 'id="obj-prompt"', 'id="obj-preset"', 'prompt.presets', 'removeObjective()',
         'project.add', 'task.add', 'task.retry', 'task.stop', 'model.add', 'model.setEnabled', 'lm.delta',
       ]) {
         expect(body).toContain(marker)

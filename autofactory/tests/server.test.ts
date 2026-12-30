@@ -185,6 +185,26 @@ describe('createServer', () => {
     }
   })
 
+  it('prompt.presets lists the preset templates', async () => {
+    const store = new FileStore(path.join(root, 's7'))
+    const bus = createBus(store)
+    const server = await createServer(store, bus, { port: 0 })
+    await server.start()
+    try {
+      const addr = (server.app as any).server.address() as { port: number }
+      const socket = new WebSocket(`ws://127.0.0.1:${addr.port}/ws`)
+      await new Promise((resolve) => socket.once('open', resolve))
+      socket.send(JSON.stringify({ id: 12, method: 'prompt.presets', params: {} }))
+      const r12 = await waitForRpc(socket, 12)
+      const presets = r12.result as Array<{ id: string; needsPlan: boolean; template: string }>
+      expect(presets.map((p) => p.id)).toContain('continue-plan')
+      expect(presets.find((p) => p.id === 'continue-plan')?.needsPlan).toBe(true)
+      socket.close()
+    } finally {
+      await server.stop()
+    }
+  })
+
   it('broadcasts bus events to connected WebSocket clients', async () => {
     const store = new FileStore(path.join(root, 's3'))
     const bus = createBus(store)

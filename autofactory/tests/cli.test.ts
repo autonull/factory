@@ -35,6 +35,31 @@ describe('CLI objective prompt', () => {
     expect(res.stderr).toContain('either --plan or --prompt')
   })
 
+  it('renders --preset into the objective prompt and consumes --plan', () => {
+    const dataDir = path.join(root, 'preset-data')
+    const repo = path.join(root, 'preset-repo')
+    fs.mkdirSync(repo, { recursive: true })
+    const env = { AUTOFACTORY_DATA_DIR: dataDir }
+    expect(runCli(['init', repo], env).status).toBe(0)
+    const res = runCli(
+      ['objective', 'preset-repo', 'p1', 'Preset', '--plan', 'TODO8.md', '--preset', 'continue-plan'],
+      env,
+    )
+    expect(res.status).toBe(0)
+    const store = new FileStore(dataDir)
+    const objective = store.readObjective('preset-repo', 'p1')
+    expect(objective?.planPath).toBeUndefined()
+    expect(objective?.prompt).toContain('TODO8.md')
+    expect(objective?.prompt).not.toContain('{{plan}}')
+
+    const missingPlan = runCli(
+      ['objective', 'preset-repo', 'p2', 'Preset', '--preset', 'continue-plan'],
+      env,
+    )
+    expect(missingPlan.status).toBe(2)
+    expect(missingPlan.stderr).toContain('requires --plan')
+  })
+
   it('creates and runs a prompt objective with the fake opencode binary', () => {
     const dataDir = path.join(root, 'run-data')
     const repo = path.join(root, 'run-repo')
