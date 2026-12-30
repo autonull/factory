@@ -92,14 +92,22 @@ async function main(): Promise<void> {
         process.exit(1)
       }
       const probe = (typeof flags.probe === 'string' ? flags.probe : PLAN_PROGRESS)
+      const rawDispatch = typeof flags.dispatch === 'string' ? flags.dispatch : undefined
+      const sessionDispatch =
+        rawDispatch === 'fresh' || rawDispatch === 'fork' || rawDispatch === 'continue'
+          ? rawDispatch
+          : undefined
       const objective = newObjective(pid, oid, title, statementParts.join(' ') || title, {
         planPath: typeof flags.plan === 'string' ? flags.plan : undefined,
         acceptance: [
           { probe, op: 'pass' as const, target: true },
         ],
+        ...(sessionDispatch ? { sessionDispatch } : {}),
       })
       store.writeObjective(pid, objective)
-      console.log(`objective ${oid} created in project ${pid} (plan=${objective.planPath ?? '-'}, probe=${probe})`)
+      console.log(
+        `objective ${oid} created in project ${pid} (plan=${objective.planPath ?? '-'}, probe=${probe}${sessionDispatch ? `, dispatch=${sessionDispatch}` : ''})`,
+      )
       break
     }
     case 'run': {
@@ -224,6 +232,13 @@ async function main(): Promise<void> {
         process.exit(2)
       }
       const bus = createBus(store)
+      const seeded = seedModels(
+        dataDir,
+        [process.env.AUTOFACTORY_MODEL ?? '', ...(process.env.FACTORY_FALLBACK_MODELS ?? '').split(',')]
+          .map((s) => s.trim())
+          .filter(Boolean),
+      )
+      if (seeded.length > 0) console.log(`seeded models.json with ${seeded.length} model(s)`)
       const server = await createServer(store, bus, { port })
       await server.start()
       console.log(`autofactory serve on http://127.0.0.1:${port} (WS /ws)`)

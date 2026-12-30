@@ -85,6 +85,11 @@
           <option value="typecheck">typecheck</option>
           <option value="test">test</option>
         </select>
+        <select id="obj-dispatch">
+          <option value="continue">session: continue</option>
+          <option value="fresh">session: fresh</option>
+          <option value="fork">session: fork</option>
+        </select>
         <button class="primary" type="submit">Queue objective</button>
       </form>
       <div class="muted">With a plan path the runner uses continue-plan-loop; without it, the built-in verify flow.</div>
@@ -102,6 +107,7 @@
       <div class="row">
         <button onclick="retryObjective()">Retry</button>
         <button class="danger" onclick="stopObjective()">Stop</button>
+        <button class="danger" onclick="removeObjective()">Remove</button>
       </div>
     </div>
     <div id="live-panel">
@@ -144,7 +150,7 @@ const WS_URL = 'ws://' + location.host + '/ws'
 let socket = null
 let rpcId = 0
 const pending = {}
-const state = { projects: [], objectivesByProject: {}, current: null, events: [], models: [], objMeta: {}, liveOutput: '' }
+const state = { projects: [], objectivesByProject: {}, projectInfo: {}, current: null, events: [], models: [], objMeta: {}, liveOutput: '' }
 
 function toast(text) {
   const el = document.createElement('div')
@@ -193,6 +199,7 @@ function handleResult(method, result) {
     if (!result || !result.project) return
     const pid = result.project.id
     state.objectivesByProject[pid] = result.objectives || []
+    state.projectInfo[pid] = { git: result.git, todoFiles: result.todoFiles || [], planProgress: result.planProgress || [] }
     renderProjects()
     populateProjectSelect()
     if (state.current && state.current.pid === pid) renderObjectiveDetail(result)
@@ -231,6 +238,7 @@ function handleEvent(event) {
   state.events.unshift(event)
   if (state.events.length > 500) state.events.length = 500
   if (document.getElementById('view-activity').style.display !== 'none') renderActivity()
+  scheduleProjectsRefresh()
   if (!state.current) return
   const same = event.project === state.current.pid && event.objective === state.current.oid
   if (!same) return
@@ -245,6 +253,11 @@ let refreshTimer = null
 function scheduleRefresh() {
   if (refreshTimer) return
   refreshTimer = setTimeout(() => { refreshTimer = null; refreshCurrent() }, 300)
+}
+let projectsTimer = null
+function scheduleProjectsRefresh() {
+  if (projectsTimer) return
+  projectsTimer = setTimeout(() => { projectsTimer = null; rpc('project.list') }, 800)
 }
 function refreshCurrent() {
   if (!state.current) return
@@ -300,11 +313,16 @@ function renderProjects() {
       : objs.map(o => `<div class="obj" onclick="openObjective('${escapeHtml(p.id)}','${escapeHtml(o.id)}')">
           <span>${escapeHtml(o.title || o.id)} <span class="muted">· ${escapeHtml(o.id)}</span></span>
           <span class="badge ${escapeHtml(o.status)}">${escapeHtml(o.status)}</span></div>`).join('') || '<div class="muted">No objectives yet.</div>'
+    const info = state.projectInfo[p.id]
+    const meta = info
+      ? `branch ${escapeHtml(info.git?.branch || '—')}${info.git?.dirty ? ' · dirty' : ''}${info.todoFiles?.length ? ' · TODO: ' + escapeHtml(info.todoFiles.map(f => f.split('/').pop()).join(', ')) : ''}`
+      : ''
     return `<div class="card">
       <div class="row" style="justify-content:space-between">
         <div><strong>${escapeHtml(p.id)}</strong> <span class="muted">${escapeHtml(p.repoPath)}</span></div>
         <span class="badge">${objs ? objs.length : '…'} objectives</span>
       </div>
+      ${meta ? `<div class="muted mono">${meta}</div>` : ''}
       ${list}
     </div>`
   }).join('')
@@ -367,6 +385,12 @@ function retryObjective() {
 function stopObjective() {
   if (!state.current) return
   rpc('task.stop', { pid: state.current.pid, oid: state.current.oid })
+}
+function removeObjective() {
+  if (!state.current) return
+  if (!confirm('Mark this objective abandoned?')) return
+  rpc('task.remove', { pid: state.current.pid, oid: state.current.oid })
+  showProjects()
 }
 function renderRuns(runs) {
   const el = document.getElementById('tab-runs')
@@ -442,6 +466,7 @@ document.getElementById('objective-form').onsubmit = (ev) => {
   const title = document.getElementById('obj-title').value.trim() || oid
   const planPath = document.getElementById('obj-plan').value.trim()
   const probe = document.getElementById('obj-probe').value
+  const dispatch = document.getElementById('obj-dispatch').value
   if (!pid || !oid) { toast('project and objective id required'); return }
   rpc('task.add', {
     pid,
@@ -449,6 +474,7 @@ document.getElementById('objective-form').onsubmit = (ev) => {
     title,
     statement: title,
     ...(planPath ? { planPath } : {}),
+    ...(dispatch ? { sessionDispatch: dispatch } : {}),
     acceptance: [{ probe, op: 'pass', target: true }],
   })
   ev.target.reset()

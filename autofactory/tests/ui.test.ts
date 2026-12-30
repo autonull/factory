@@ -136,6 +136,34 @@ describe('autofactory UI/server integration', () => {
     expect(store.listUsage('proj', 'obj').length).toBeGreaterThan(0)
   })
 
+  it('stores sessionDispatch and returns TODO/git project info', async () => {
+    const dir = path.join(root, 'ui-meta')
+    const repo = path.join(dir, 'repo')
+    fs.mkdirSync(repo, { recursive: true })
+    fs.writeFileSync(path.join(repo, 'TODO.md'), '- [ ] one\n', 'utf8')
+    const store = new FileStore(path.join(dir, 'data'))
+    store.writeProject(newProject('p1', 'P1', repo))
+    const bus = createBus(store)
+    const server = await createServer(store, bus, { port: 0 })
+    await server.start()
+    try {
+      const addr = (server.app as any).server.address() as { port: number }
+      const client = await connect(addr.port)
+      const info = await client.send(1, 'project.info', { pid: 'p1' })
+      expect((info.result.todoFiles as string[]).length).toBe(1)
+      expect(info.result.git).toBeDefined()
+      const res = await client.send(2, 'task.add', {
+        pid: 'p1', oid: 'dispatch-test', title: 'Dispatch', statement: 'dispatch',
+        sessionDispatch: 'fresh',
+      })
+      expect(res.result.sessionDispatch).toBe('fresh')
+      expect(fs.existsSync(path.join(dir, 'data', 'projects', 'p1', 'objectives', 'dispatch-test', 'objective.json'))).toBe(true)
+      client.socket.close()
+    } finally {
+      await server.stop()
+    }
+  }, 15000)
+
   it('dashboard HTML exposes project/objective/model controls and live output', async () => {
     const store = new FileStore(path.join(root, 'ui-html'))
     const bus = createBus(store)
@@ -147,6 +175,7 @@ describe('autofactory UI/server integration', () => {
       for (const marker of [
         'Autofactory Dashboard', '/ws', 'id="nav-models"', 'id="view-models"', 'id="models-list"',
         'id="project-form"', 'id="objective-form"', 'id="live-output"', 'id="model-form"',
+        'id="obj-dispatch"', 'removeObjective()',
         'project.add', 'task.add', 'task.retry', 'task.stop', 'model.add', 'model.setEnabled', 'lm.delta',
       ]) {
         expect(body).toContain(marker)

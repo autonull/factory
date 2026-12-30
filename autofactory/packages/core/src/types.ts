@@ -106,6 +106,7 @@ export const ObjectiveSchema = z.object({
   status: z.enum(['draft', 'active', 'blocked', 'awaiting', 'achieved', 'failed', 'abandoned']),
   planPath: z.string().optional(),
   sessionId: z.string().optional(),
+  sessionDispatch: z.enum(['continue', 'fresh', 'fork']).optional(),
   created: z.string().datetime(),
   updated: z.string().datetime(),
   schemaVersion: z.literal(2),

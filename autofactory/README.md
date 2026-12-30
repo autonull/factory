@@ -11,7 +11,7 @@ schema, RPCs, or tests shared with `factory2`).
 cd autofactory
 pnpm verify                                  # tsc --noEmit && vitest run
 pnpm factory init /path/to/repo              # register a project (seeds models.json from AUTOFACTORY_MODEL)
-pnpm factory objective <proj> <id> "<title>" [--plan TODO.md] [--probe verify]
+pnpm factory objective <proj> <id> "<title>" [--plan TODO.md] [--probe verify] [--dispatch continue|fresh|fork]
 pnpm factory run <proj> <id>                 # execute objective (LM loop when --plan set)
 pnpm factory status <proj> <id> [--json]
 pnpm factory serve --port 8093               # HTTP + WebSocket dashboard

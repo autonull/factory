@@ -93,6 +93,8 @@ export async function continuePlanLoop(
   let guardViolated = false
 
   let sessionId = objective.sessionId
+  const initialDispatch = objective.sessionDispatch ?? 'continue'
+  let firstCall = true
   let completed = false
   let iterations = 0
   let totalAttempts = 0
@@ -159,7 +161,8 @@ export async function continuePlanLoop(
           model: currentModel ?? 'none',
           prompt,
           cwd: repoDir,
-          sessionId,
+          sessionId: initialDispatch === 'fresh' && firstCall ? undefined : sessionId,
+          fork: initialDispatch === 'fork' && firstCall,
           binary,
           extraArgs: options.extraArgs,
           timeoutMs: options.timeoutMs,
@@ -196,6 +199,7 @@ export async function continuePlanLoop(
         }
       }
       sessionId = result.sessionID || sessionId
+      firstCall = false
       lastLmResult = result
       store.appendUsage(pid, oid, newUsage(flowRunId, currentModel ?? 'none', {
         tokens: result.tokens,

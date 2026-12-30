@@ -15,6 +15,8 @@ import { type FileStore } from './store.js'
 import { type Bus, type BusEvent } from './events.js'
 import { Runner } from './runner.js'
 import { ModelProfileSchema, newObjective, newProject, type ModelProfile, type Objective } from './types.js'
+import { findTodoPlans, parsePlanProgress } from './plan.js'
+import { gitState } from './git.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const DASHBOARD_HTML = path.join(__dirname, 'dashboard.html')
@@ -160,7 +162,15 @@ async function dispatch(
     const project = store.readProject(pid)
     if (!project) throw new Error(`project ${pid} not found`)
     const objectives = store.listObjectives(pid)
-    return { project, objectives }
+    const todoFiles = findTodoPlans(project.repoPath)
+    const planProgress = todoFiles.map((file) => {
+      try {
+        return { path: file, ...parsePlanProgress(fs.readFileSync(file, 'utf8')) }
+      } catch {
+        return { path: file, done: 0, total: 0, complete: false }
+      }
+    })
+    return { project, objectives, todoFiles, planProgress, git: gitState(project.repoPath) }
   }
   if (method === 'task.add') {
     const pid = String(p.pid || '')
@@ -175,9 +185,15 @@ async function dispatch(
       p.acceptance && Array.isArray(p.acceptance)
         ? (p.acceptance as Array<{ probe: string; op: string; target: unknown }>)
         : [{ probe: 'plan.progress', op: 'pass', target: true }]
+    const rawDispatch = typeof p.sessionDispatch === 'string' ? p.sessionDispatch : undefined
+    const sessionDispatch =
+      rawDispatch === 'fresh' || rawDispatch === 'fork' || rawDispatch === 'continue'
+        ? rawDispatch
+        : undefined
     const objective = newObjectiveLike(pid, oid, title, statement, {
       planPath: typeof p.planPath === 'string' ? p.planPath : undefined,
       acceptance,
+      sessionDispatch,
     })
     store.writeObjective(pid, objective)
     runner.enqueue(pid, objective.id)
@@ -324,10 +340,15 @@ function newObjectiveLike(
   oid: string,
   title: string,
   statement: string,
-  input: { planPath?: string; acceptance: Array<{ probe: string; op: string; target: unknown }> },
+  input: {
+    planPath?: string
+    acceptance: Array<{ probe: string; op: string; target: unknown }>
+    sessionDispatch?: 'continue' | 'fresh' | 'fork'
+  },
 ) {
   return newObjective(pid, oid, title, statement, {
     planPath: input.planPath,
     acceptance: input.acceptance as never,
+    ...(input.sessionDispatch ? { sessionDispatch: input.sessionDispatch } : {}),
   })
 }
