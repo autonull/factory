@@ -54,6 +54,7 @@
 <div class="container">
   <div class="nav">
     <button id="nav-projects" class="active">Projects</button>
+    <button id="nav-inbox">Inbox</button>
     <button id="nav-activity">Activity</button>
     <button id="nav-models">Models</button>
   </div>
@@ -137,6 +138,16 @@
     </div>
   </div>
 
+  <div id="view-inbox" style="display:none">
+    <h2>Inbox</h2>
+    <div class="row">
+      <select id="inbox-project" onchange="loadInbox()"></select>
+      <button onclick="loadInbox()">Refresh</button>
+    </div>
+    <div class="muted">Pending and decided proposals, scoped to the selected project.</div>
+    <div id="inbox-list" class="grid"></div>
+  </div>
+
   <div id="view-activity" style="display:none">
     <h2>Activity</h2>
     <div class="activity" id="activity-list"></div>
@@ -166,7 +177,7 @@ const WS_URL = 'ws://' + location.host + '/ws'
 let socket = null
 let rpcId = 0
 const pending = {}
-const state = { projects: [], objectivesByProject: {}, projectInfo: {}, current: null, events: [], models: [], presets: [], policy: null, objMeta: {}, liveOutput: '' }
+const state = { projects: [], objectivesByProject: {}, projectInfo: {}, current: null, events: [], models: [], presets: [], policy: null, inboxPid: '', objMeta: {}, liveOutput: '' }
 
 function toast(text) {
   const el = document.createElement('div')
@@ -206,6 +217,7 @@ function handleResult(method, result) {
   if (method === 'project.list') {
     state.projects = result || []
     populateProjectSelect()
+    populateInboxSelect()
     renderProjects()
     for (const p of state.projects) rpc('project.info', { pid: p.id })
     return
@@ -235,8 +247,15 @@ function handleResult(method, result) {
   if (method === 'gate.resume') {
     toast('gate ' + (result && result.decision ? result.decision : 'updated'))
     if (state.current) refreshCurrent()
+    if (state.inboxPid) loadInbox()
     return
   }
+  if (method === 'proposal.accept' || method === 'proposal.reject') {
+    toast(method + ' ok')
+    if (state.inboxPid) loadInbox()
+    return
+  }
+  if (method === 'proposal.list') { renderInbox(result || []); return }
   if (method === 'event.list') { state.events = result || []; renderActivity(); return }
   if (method === 'prompt.presets') { state.presets = result || []; populatePresetSelect(); return }
   if (method === 'policy.effective') { state.policy = result; renderPolicy(); return }
@@ -301,12 +320,13 @@ function refreshCurrent() {
 }
 
 function showView(id) {
-  for (const v of ['view-projects', 'view-objective', 'view-activity', 'view-models']) {
+  for (const v of ['view-projects', 'view-objective', 'view-inbox', 'view-activity', 'view-models']) {
     document.getElementById(v).style.display = v === id ? '' : 'none'
   }
-  for (const n of ['nav-projects', 'nav-activity', 'nav-models']) {
+  for (const n of ['nav-projects', 'nav-inbox', 'nav-activity', 'nav-models']) {
     document.getElementById(n).classList.toggle('active',
       (id === 'view-projects' && n === 'nav-projects') ||
+      (id === 'view-inbox' && n === 'nav-inbox') ||
       (id === 'view-activity' && n === 'nav-activity') ||
       (id === 'view-models' && n === 'nav-models'))
   }
@@ -314,6 +334,50 @@ function showView(id) {
 function showProjects() { state.current = null; showView('view-projects'); renderProjects() }
 function showActivity() { showView('view-activity'); renderActivity() }
 function showModels() { showView('view-models'); rpc('model.list'); renderModels() }
+function showInbox() {
+  showView('view-inbox')
+  if (!state.projects.length) rpc('project.list')
+  populateInboxSelect()
+  loadInbox()
+}
+function loadInbox() {
+  const pid = document.getElementById('inbox-project').value
+  if (!pid) { document.getElementById('inbox-list').innerHTML = '<div class="muted">No projects.</div>'; return }
+  state.inboxPid = pid
+  rpc('proposal.list', { pid })
+}
+function renderInbox(items) {
+  const el = document.getElementById('inbox-list')
+  if (!items.length) { el.innerHTML = '<div class="muted">No proposals.</div>'; return }
+  el.innerHTML = items.map(p => {
+    const pending = p.status === 'pending'
+    const isGate = !!(p.before && p.before.gate)
+    const body = escapeHtml(JSON.stringify({ before: p.before, after: p.after }, null, 2)).slice(0, 2000)
+    const buttons = pending
+      ? `<button onclick="decideProposal('${escapeHtml(p.objectiveId)}','${escapeHtml(p.id)}',${isGate ? 'true' : 'false'},true)">Accept</button>
+         <button class="danger" onclick="decideProposal('${escapeHtml(p.objectiveId)}','${escapeHtml(p.id)}',${isGate ? 'true' : 'false'},false)">Reject</button>`
+      : ''
+    return `<div class="card">
+      <div class="row" style="justify-content:space-between">
+        <strong>${escapeHtml(p.kind)} · ${escapeHtml(p.id)}</strong>
+        <span class="badge ${escapeHtml(p.status)}">${escapeHtml(p.status)}</span>
+      </div>
+      <div class="muted mono">project ${escapeHtml(state.inboxPid || '')} · objective ${escapeHtml(p.objectiveId || '')} · actor ${escapeHtml(p.actor || '')}${p.reason ? ' · reason: ' + escapeHtml(p.reason) : ''}</div>
+      <pre>${body}</pre>
+      <div class="row">${buttons}</div>
+    </div>`
+  }).join('')
+}
+window.decideProposal = (oid, id, isGate, accept) => {
+  const pid = state.inboxPid || document.getElementById('inbox-project').value
+  const reason = prompt(accept ? 'accept reason (optional)' : 'reject reason', '')
+  if (reason === null) return
+  if (isGate) {
+    rpc('gate.resume', { pid, oid, decision: accept ? 'approve' : 'reject', reason })
+  } else {
+    rpc(accept ? 'proposal.accept' : 'proposal.reject', { pid, oid, id, ...(reason ? { reason } : {}) })
+  }
+}
 function showTab(name, el) {
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'))
   document.querySelectorAll('.tabcontent').forEach(t => t.classList.remove('shown'))
@@ -321,13 +385,19 @@ function showTab(name, el) {
   document.getElementById('tab-' + name).classList.add('shown')
 }
 function showViewObjective() {
-  for (const v of ['view-projects', 'view-objective', 'view-activity', 'view-models']) {
+  for (const v of ['view-projects', 'view-objective', 'view-inbox', 'view-activity', 'view-models']) {
     document.getElementById(v).style.display = v === 'view-objective' ? '' : 'none'
   }
 }
 
 function escapeHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+}
+function populateInboxSelect() {
+  const sel = document.getElementById('inbox-project')
+  const cur = sel.value
+  sel.innerHTML = state.projects.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.id)}</option>`).join('')
+  if (cur && state.projects.some(p => p.id === cur)) sel.value = cur
 }
 function populatePresetSelect() {
   const sel = document.getElementById('obj-preset')
@@ -528,6 +598,7 @@ window.reorderModel = (id, dir) => {
 }
 
 document.getElementById('nav-projects').onclick = showProjects
+document.getElementById('nav-inbox').onclick = showInbox
 document.getElementById('nav-activity').onclick = showActivity
 document.getElementById('nav-models').onclick = showModels
 

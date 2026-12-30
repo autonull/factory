@@ -178,6 +178,7 @@ describe('autofactory UI/server integration', () => {
         'id="obj-dispatch"', 'id="obj-prompt"', 'id="obj-preset"', 'prompt.presets',
         'id="obj-autonomy-preset"', 'id="obj-policy"', 'policy.effective', 'autonomyPreset',
         'id="gate-resume-btn"', 'gate.resume', 'resumeGate()', 'removeObjective()',
+        'id="nav-inbox"', 'id="view-inbox"', 'id="inbox-list"', 'proposal.list', 'proposal.accept', 'proposal.reject', 'decideProposal',
         'project.add', 'task.add', 'task.retry', 'task.stop', 'model.add', 'model.setEnabled', 'lm.delta',
         'id="model-fetch"', 'model.fetch', 'model.update', 'model.reorder', 'editModel', 'reorderModel',
       ]) {
