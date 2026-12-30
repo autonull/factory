@@ -203,6 +203,7 @@ export function runProbe(
     stdout: result.stdout,
     stderr: result.stderr,
     durationMs: result.durationMs,
+    passed,
   }
   return {
     name,

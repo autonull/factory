@@ -58,6 +58,49 @@ describe('evaluateAcceptance', () => {
     const e = evaluateAcceptance([{ probe: 'lint', op: 'contains', target: 'unused' }], obsList)
     expect(e.allPassed).toBe(true)
   })
+
+  it('pass op uses explicit passed=true for a command probe', () => {
+    const obsList = [
+      obs('verify', '2026-01-01T00:00:00Z', { passed: true, exitCode: 0 }),
+    ]
+    const e = evaluateAcceptance([{ probe: 'verify', op: 'pass', target: true }], obsList)
+    expect(e.allPassed).toBe(true)
+    expect(e.criteria[0].value).toBe(true)
+  })
+
+  it('pass op uses explicit passed=false for a failed command probe', () => {
+    const obsList = [
+      obs('verify', '2026-01-01T00:00:00Z', { passed: false, exitCode: 1 }),
+    ]
+    const e = evaluateAcceptance([{ probe: 'verify', op: 'pass', target: true }], obsList)
+    expect(e.allPassed).toBe(false)
+    expect(e.criteria[0].value).toBe(false)
+  })
+
+  it('pass op falls back to exitCode===0 when no passed/complete exists', () => {
+    const obsList = [obs('verify', '2026-01-01T00:00:00Z', { exitCode: 0 })]
+    const e = evaluateAcceptance([{ probe: 'verify', op: 'pass', target: true }], obsList)
+    expect(e.allPassed).toBe(true)
+  })
+
+  it('== op uses exitCode scalar even when passed is present', () => {
+    const obsList = [
+      obs('verify', '2026-01-01T00:00:00Z', { passed: true, exitCode: 0 }),
+    ]
+    const e = evaluateAcceptance([{ probe: 'verify', op: '==', target: 0 }], obsList)
+    expect(e.allPassed).toBe(true)
+    expect(e.criteria[0].value).toBe(0)
+  })
+
+  it('failed probe satisfies neither pass nor ==', () => {
+    const obsList = [
+      obs('verify', '2026-01-01T00:00:00Z', { passed: false, exitCode: 1 }),
+    ]
+    const pass = evaluateAcceptance([{ probe: 'verify', op: 'pass', target: true }], obsList)
+    const eq = evaluateAcceptance([{ probe: 'verify', op: '==', target: 0 }], obsList)
+    expect(pass.allPassed).toBe(false)
+    expect(eq.allPassed).toBe(false)
+  })
 })
 
 describe('objectiveStatus', () => {

@@ -26,7 +26,7 @@ Found by manual verification after TODO6 (147 tests were green):
 
 ## 2. Slices (one verified commit each)
 
-- [ ] **H1 — Acceptance `pass` works for command probes.**
+- [x] **H1 — Acceptance `pass` works for command probes.**
   - `probes.ts`: include `passed: boolean` in the command-probe
     `Observation.output` (add to the existing exitCode/signal/stdout/stderr/
     durationMs object; `plan.progress` may include `passed: complete`).

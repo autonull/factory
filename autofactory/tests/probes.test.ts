@@ -92,6 +92,20 @@ describe('runProbe', () => {
     expect(out.result.exitCode).toBe(1)
   })
 
+  it('command probe observation output includes passed', () => {
+    const out = runProbe('typecheck', { command: ['node', '-e', 'process.exit(0)'] }, root)
+    expect(out.passed).toBe(true)
+    expect(out.result.exitCode).toBe(0)
+    expect(out.observation.output.passed).toBe(true)
+    expect(out.observation.output.exitCode).toBe(0)
+  })
+
+  it('command probe observation output includes passed false on failure', () => {
+    const out = runProbe('test', { command: ['node', '-e', 'process.exit(1)'] }, root)
+    expect(out.observation.output.passed).toBe(false)
+    expect(out.observation.output.exitCode).toBe(1)
+  })
+
   it('executes an auto-detected package.json script probe', () => {
     const dir = path.join(root, 'detected-run')
     fs.mkdirSync(dir, { recursive: true })

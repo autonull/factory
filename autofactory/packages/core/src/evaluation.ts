@@ -38,7 +38,19 @@ export interface Evaluation {
   criteria: CriterionResult[]
 }
 
-function scalarOf(output: Record<string, unknown>): unknown {
+function scalarOf(
+  output: Record<string, unknown>,
+  op: AcceptanceCriterion['op'],
+): unknown {
+  // `pass` compares a boolean: prefer an explicit `passed`/`complete` flag,
+  // falling back to `exitCode === 0` when only a numeric exit code exists.
+  if (op === 'pass') {
+    if (typeof output.passed === 'boolean') return output.passed
+    if (typeof output.complete === 'boolean') return output.complete
+    if (typeof output.exitCode === 'number') return output.exitCode === 0
+    return undefined
+  }
+  // `==`/`!=`/`>`/`<`/`contains` keep the current scalar (exitCode preferred).
   if (typeof output.exitCode === 'number') return output.exitCode
   if (typeof output.complete === 'boolean') return output.complete
   if (output.passed !== undefined) return output.passed === true
@@ -79,7 +91,7 @@ export function evaluateAcceptance(
   const results: CriterionResult[] = []
   for (const c of criteria) {
     const obs = latestObservation(observations, c.probe)
-    const value = obs ? scalarOf(obs.output ?? {}) : undefined
+    const value = obs ? scalarOf(obs.output ?? {}, c.op) : undefined
     const passed = compare(c.op, value, c.target)
     results.push({ probe: c.probe, op: c.op, target: c.target, value, passed, observation: obs?.id })
   }
