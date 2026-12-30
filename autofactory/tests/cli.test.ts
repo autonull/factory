@@ -85,6 +85,23 @@ describe('CLI objective prompt', () => {
     expect(bad.stderr).toContain('unknown autonomy preset')
   })
 
+  it('runs preflight against a repo with a stub binary', () => {
+    const dataDir = path.join(root, 'preflight-data')
+    const repo = path.join(root, 'preflight-repo')
+    fs.mkdirSync(repo, { recursive: true })
+    cp.spawnSync('git', ['init'], { cwd: repo, encoding: 'utf8' })
+    const stub = path.join(root, 'preflight-bin')
+    fs.writeFileSync(stub, '#!/bin/sh\nexit 0\n', 'utf8')
+    fs.chmodSync(stub, 0o755)
+    const res = runCli(['preflight', repo], {
+      AUTOFACTORY_DATA_DIR: dataDir,
+      AUTOFACTORY_OPENCODE_BIN: stub,
+    })
+    expect(res.status).toBe(0)
+    expect(res.stdout).toContain('ok\tgit')
+    expect(res.stdout).toContain('ok\topencode')
+  })
+
   it('creates and runs a prompt objective with the fake opencode binary', () => {
     const dataDir = path.join(root, 'run-data')
     const repo = path.join(root, 'run-repo')

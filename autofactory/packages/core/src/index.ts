@@ -134,6 +134,14 @@ export {
   checkContractChange,
 } from './contracts.js'
 export {
+  runPreflight,
+  isPathInside,
+  isSafeArtifactPath,
+  type PreflightOptions,
+  type PreflightCheck,
+  type PreflightResult,
+} from './preflight.js'
+export {
   compareExperimentProbes,
   recordExperimentDecision,
   createExperimentWorktree,

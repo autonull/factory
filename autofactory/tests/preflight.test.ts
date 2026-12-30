@@ -1,0 +1,83 @@
+import { describe, it, expect, afterAll } from 'vitest'
+import * as cp from 'node:child_process'
+import * as fs from 'node:fs'
+import * as path from 'node:path'
+import { tmpdir } from 'node:os'
+import {
+  runPreflight,
+  isPathInside,
+  isSafeArtifactPath,
+} from '../packages/core/src/preflight.js'
+
+const root = fs.mkdtempSync(path.join(tmpdir(), 'af-preflight-'))
+afterAll(() => fs.rmSync(root, { recursive: true, force: true }))
+
+function makeRepo(name: string): string {
+  const repo = path.join(root, name)
+  fs.mkdirSync(repo, { recursive: true })
+  cp.spawnSync('git', ['init'], { cwd: repo, encoding: 'utf8' })
+  return repo
+}
+
+function makeStub(name: string, exitCode = 0): string {
+  const stub = path.join(root, name)
+  fs.writeFileSync(stub, `#!/bin/sh\nexit ${exitCode}\n`, 'utf8')
+  fs.chmodSync(stub, 0o755)
+  return stub
+}
+
+describe('artifact path guards', () => {
+  it('allows paths inside the repo and rejects escapes', () => {
+    expect(isPathInside('/repo', '/repo/artifacts/a.png')).toBe(true)
+    expect(isPathInside('/repo', '/repo')).toBe(true)
+    expect(isPathInside('/repo', '/other/a.png')).toBe(false)
+    expect(isPathInside('/repo', '/repo/../escape.png')).toBe(false)
+    expect(isSafeArtifactPath('/repo', 'artifacts/out')).toBe(true)
+    expect(isSafeArtifactPath('/repo', '../outside')).toBe(false)
+  })
+})
+
+describe('runPreflight', () => {
+  it('passes with git repo, stub binary, writable data dir and safe artifacts', () => {
+    const repo = makeRepo('good-repo')
+    const stub = makeStub('good-opencode')
+    const result = runPreflight({
+      repoPath: repo,
+      dataDir: path.join(root, 'good-data'),
+      binary: stub,
+      artifactDir: 'artifacts',
+    })
+    expect(result.checks.map((c) => c.name)).toEqual([
+      'git', 'gitRepo', 'opencode', 'dataDirWritable', 'diskSpace', 'artifactPathGuard',
+    ])
+    expect(result.ok).toBe(true)
+  })
+
+  it('fails for a missing opencode binary', () => {
+    const result = runPreflight({
+      dataDir: path.join(root, 'missing-bin-data'),
+      binary: '/nonexistent/opencode',
+    })
+    expect(result.ok).toBe(false)
+    expect(result.checks.find((c) => c.name === 'opencode')?.ok).toBe(false)
+  })
+
+  it('fails when the data dir is not writable', () => {
+    const filePath = path.join(root, 'not-a-dir')
+    fs.writeFileSync(filePath, 'x', 'utf8')
+    const result = runPreflight({ dataDir: filePath, binary: makeStub('ok-bin') })
+    expect(result.checks.find((c) => c.name === 'dataDirWritable')?.ok).toBe(false)
+  })
+
+  it('fails when artifact dir escapes the repo', () => {
+    const repo = makeRepo('escape-repo')
+    const result = runPreflight({
+      repoPath: repo,
+      dataDir: path.join(root, 'escape-data'),
+      binary: makeStub('escape-bin'),
+      artifactDir: '../outside',
+    })
+    expect(result.checks.find((c) => c.name === 'artifactPathGuard')?.ok).toBe(false)
+    expect(result.ok).toBe(false)
+  })
+})

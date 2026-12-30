@@ -11,6 +11,7 @@ import { runFlow } from '../../../packages/core/src/flow.js'
 import { seedModels } from '../../../packages/core/src/models.js'
 import { getPreset, renderPreset } from '../../../packages/core/src/prompts.js'
 import { superviseObjective } from '../../../packages/core/src/supervise.js'
+import { runPreflight } from '../../../packages/core/src/preflight.js'
 import { continuePlanLoop } from '../../../packages/core/src/planloop.js'
 import { PLAN_PROGRESS } from '../../../packages/core/src/probes.js'
 import { createBus } from '../../../packages/core/src/events.js'
@@ -304,6 +305,22 @@ async function main(): Promise<void> {
       for (const project of store.listProjects()) {
         console.log(`${project.id}\t${project.name}\t${project.repoPath}`)
       }
+      break
+    }
+    case 'preflight': {
+      const { positionals, flags } = parseFlags(args)
+      const repoPath = positionals[0]
+      const result = runPreflight({
+        repoPath,
+        dataDir,
+        binary: typeof flags.binary === 'string' ? flags.binary : undefined,
+        artifactDir:
+          typeof flags['artifact-dir'] === 'string' ? flags['artifact-dir'] : undefined,
+      })
+      for (const check of result.checks) {
+        console.log(`${check.ok ? 'ok' : 'FAIL'}\t${check.name}\t${check.detail}`)
+      }
+      if (!result.ok) process.exit(1)
       break
     }
     case 'serve': {
