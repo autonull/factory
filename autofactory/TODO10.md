@@ -7,7 +7,7 @@ One verified slice per commit (`pnpm verify` green, checkbox ticked).
 - [x] U2 proposal store lifecycle: pending/accepted/rejected + accept/reject RPC + actor/reason audit + rejection feedback (tests)
 - [x] U3 per-project Inbox UI (scoped, markers, tests)
 - [x] U4 contract locks/ceilings: project maxAutonomy / push:false / reject weakening agent writes (tests)
-- [ ] U5 Verification: pnpm verify + UI smoke + self-host TODO10 achieved; update README + OC_TODO11
+- [x] U5 Verification: pnpm verify + UI smoke + self-host TODO10 achieved; update README + OC_TODO11
 
 Notes:
 - `Proposal`/`Feedback`/`Artifact` schemas already exist in `types.ts`.

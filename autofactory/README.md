@@ -42,6 +42,8 @@ Environment:
 - **Objective detail** — status, plan/probe, session/model/plan metadata,
   effective policy (level/preset/grants/dials/gates), live LM output stream,
   **Retry** and **Stop** controls, Runs / Observations / Report tabs.
+- **Inbox** — per-project proposals and human gates; accept/reject with
+  reason (gate proposals resume or abandon the paused flow).
 - **Models** — list `data/models.json` (provider, priority, quality, price,
   cooldown), fetch ids from `opencode models`, add, edit quality/priority,
   reorder, enable/disable, remove.
@@ -50,13 +52,18 @@ Environment:
 WebSocket RPC at `/ws` (JSON `{id, method, params}`): `snapshot.get`,
 `project.list`, `project.add`, `project.info`, `task.add`, `task.retry`,
 `task.stop`, `task.remove`, `run.list`, `observation.list`, `report.read`,
-`event.list`, `prompt.presets`, `policy.effective`, `model.list`, `model.add`,
-`model.setEnabled`, `model.remove`, `model.fetch`, `model.update`,
+`event.list`, `prompt.presets`, `policy.effective`, `gate.resume`,
+`proposal.list`, `proposal.accept`, `proposal.reject`, `model.list`,
+`model.add`, `model.setEnabled`, `model.remove`, `model.fetch`, `model.update`,
 `model.reorder`.
 
 ## Flow engine
 
-- Step handlers in `flow.ts`: `probe`, `gate`, `emit`, `cmd`, `lm`.
+- Step handlers in `flow.ts`: `probe`, `gate`, `emit`, `cmd`, `lm`, `human`.
+  The `human` step records a pending gate `Proposal`, pauses the flow and sets
+  the objective `awaiting`; the runner continues other queued objectives.
+  `gate.resume` approves (resumes the stored FlowDef) or rejects (abandons
+  and records feedback).
 - Checkpoint/rewrite `flow-run.json` and `steps/<stepId>.json` per step;
   resume skips completed steps.
 - `continue-plan-loop` (`planloop.ts`): `lm (continue-plan prompt) →
@@ -90,16 +97,19 @@ the model and records a `Decision`/`Usage`. Model ids are full
 
 | Entity | Purpose |
 |---|---|
-| `Project` | Repo path; directory `data/projects/<id>/`. |
+| `Project` | Repo path + ceilings (`maxAutonomy`, `push`); directory `data/projects/<id>/`. |
 | `Objective` | Outcome + acceptance (`{probe, op, target}`) + `planPath`/`prompt` + `routingMode`/`qualityFloor` + budget + autonomy + `autonomyPreset` + `sessionId`; status `draft/active/blocked/awaiting/achieved/failed/abandoned`. |
 | `FlowDef` / `FlowRun` / `StepRun` | Procedure, one execution, per-step execution record. |
 | `Observation` | Probe result with `evidenceClass` (`measured/observed/…`) + source. |
 | `Decision` | replan/retry/degrade/escalate etc. with reason. |
 | `Policy` / `Grant` / `Dial` / `ControlModel` | Capability grants, L0–L5 presets, dials; snapshot stored on `FlowRun.policy`. |
+| `Proposal` | Pending/accepted/rejected flow/grant/budget/dial/objective proposal with actor/reason audit. |
+| `Feedback` | Voluntary/implicit signal (rejections recorded as feedback). |
 | `Usage` | Tokens/seconds per LM step. |
 
 Rules: core fields only when they change enforcement/evaluation/routing/
-provenance; autonomy changes by grants/presets, not schema.
+provenance; autonomy changes by grants/presets, not schema. Agent proposals
+that weaken acceptance/budget/grants/ceilings are rejected (`contracts.ts`).
 
 ## Core layout
 
@@ -124,7 +134,7 @@ autofactory/
     server.ts      Fastify HTTP + WS RPC + dashboard route
     dashboard.html single-file vanilla UI
   apps/backend/src/main.ts   CLI: init, objective, run, status, list, serve
-  tests/                     vitest suites (29 files) + fake-opencode fixture
+  tests/                     vitest suites (30 files) + fake-opencode fixture
   data/                      runtime state (ignored; projects, events, models.json)
 ```
 
@@ -133,9 +143,10 @@ autofactory/
 `TODO5.md` (factory2 parity + metamodel), `TODO6.md` (loop hardening),
 `TODO7.md` (acceptance + dashboard Models), `TODO8.md` (cutover + prompt
 objectives/presets/model edit), `TODO9.md` (autonomy dials/routing/rigor/
-context threshold) are complete; all checkboxes ticked and verified. Self-host
-runs (`complete-todo7`, `complete-todo8`, `complete-todo9`) reached `achieved`.
-`TODO10.md` (gates/proposals/Inbox) is next; see `OC_TODO10.md`.
+context threshold), `TODO10.md` (gates/proposals/Inbox/contracts) are complete;
+all checkboxes ticked and verified. Self-host runs (`complete-todo7`,
+`complete-todo8`, `complete-todo9`, `complete-todo10`) reached `achieved`.
+`TODO11.md` (artifacts/reports/feedback) is next; see `OC_TODO11.md`.
 `factory2/TODO4.md` is the full-vision reference.
 
 ## Naming
