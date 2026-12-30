@@ -7,7 +7,7 @@ One verified slice per commit (`pnpm verify` green, checkbox ticked).
 - [x] A2 Port prompt presets (prompt.presets RPC, --preset, UI; tests)
 - [x] A3 Model discovery/edit RPCs + Models UI (model.fetch/update/reorder; tests)
 - [x] A5 Cutover: root scripts -> autofactory, docs, stop factory2 (reference only)
-- [ ] A6 Verification: pnpm verify + UI smoke + self-host TODO8 achieved; update README
+- [x] A6 Verification: pnpm verify + UI smoke + self-host TODO8 achieved; update README
 
 Notes:
 - A4 (context-threshold auto-fresh) deferred to TODO9: delta prompts and

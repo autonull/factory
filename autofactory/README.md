@@ -116,16 +116,18 @@ autofactory/
     server.ts      Fastify HTTP + WS RPC + dashboard route
     dashboard.html single-file vanilla UI
   apps/backend/src/main.ts   CLI: init, objective, run, status, list, serve
-  tests/                     vitest suites (27 files) + fake-opencode fixture
+  tests/                     vitest suites (29 files) + fake-opencode fixture
   data/                      runtime state (ignored; projects, events, models.json)
 ```
 
 ## Plans
 
 `TODO5.md` (factory2 parity + metamodel), `TODO6.md` (loop hardening),
-`TODO7.md` (acceptance + dashboard Models) are complete; all checkboxes ticked
-and verified. Self-host run (`autofactory run autofactory complete-todo7`)
-reached `achieved`. `factory2/TODO4.md` is the full-vision reference.
+`TODO7.md` (acceptance + dashboard Models), `TODO8.md` (cutover + prompt
+objectives/presets/model edit) are complete; all checkboxes ticked and
+verified. Self-host runs (`complete-todo7`, `complete-todo8`) reached
+`achieved`. `TODO9.md` (autonomy dials) is next; see `OC_TODO9.md`.
+`factory2/TODO4.md` is the full-vision reference.
 
 ## Naming
 
