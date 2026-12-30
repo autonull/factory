@@ -5,8 +5,9 @@ reimplementation — borrows ideas and proven algorithms from `factory2/` and
 `factory-archive/`, but shares no code, schema, RPCs, or tests with them. No
 backwards compatibility, no migrations, no legacy paths.
 
-See `factory2/TODO4.md` for the full plan, vision, invariants, metamodel,
-phases, and usability rules.
+The active plan is **`TODO5.md`** in this directory (build order, parity
+checklist, decisions, self-build bootstrap). `factory2/TODO4.md` is the
+full-vision reference and is superseded for building.
 
 ## Metamodel glossary
 
