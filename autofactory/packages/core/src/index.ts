@@ -63,3 +63,10 @@ export {
   loadProbes,
   runProbe,
 } from './probes.js'
+export { loadModels, resolveModel, modelEnabled } from './models.js'
+export {
+  CONTINUE_PLAN,
+  PLAN_VAR,
+  render,
+  continuePlanPrompt,
+} from './prompts.js'

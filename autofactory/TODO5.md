@@ -4,7 +4,7 @@
 full-vision reference; do not extend it.
 **Date:** 2026-12-30
 **Target:** `autofactory/` (factory3).
-**Progress:** `<!-- factory:progress: 21% -->` (3/14 slices: M1.1, M1.2, M1.3 done)
+**Progress:** `<!-- factory:progress: 28% -->` (4/14 slices: M1.1–M1.4 done)
 
 ---
 
@@ -132,12 +132,13 @@ autofactory serve [--port 8093]
   scripts; run named probe → `Observation` (`evidenceClass: measured`, source =
   step/log). Built-ins: `verify`, `typecheck`, `test`, `build`, `lint`,
   `plan.progress`; `factory/project.json` override.
-- [ ] **M1.4 `lm` step + sessions + prompt.** Extend Objective (`planPath`,
-  `sessionId`), step types (`lm`). `prompts.ts` with one `continue-plan`
-  template (`{{plan}}`; read AGENTS.md, update plan, commit). Async spawn with
-  event callback; bounded output log (`output/<step>.log`) + tail in StepRun;
-  model resolution: `AUTOFACTORY_MODEL` env else first enabled in `models.json`;
-  session dispatch `continue|fresh|fork` using `Objective.sessionId`.
+- [x] **M1.4 `lm` step + sessions + prompt.** Extended Objective with
+  `planPath`/`sessionId`; added the `lm` step handler to flow.ts (async
+  `runOpencode` spawn, `onEvent` streaming, bounded `output/<step>.log` +
+  tail in StepRun, tokens/session recorded); `models.ts` (loadModels +
+  resolveModel: `AUTOFACTORY_MODEL` env else first enabled in `data/models.json`);
+  `prompts.ts` (continue-plan `{{plan}}` template + render); session dispatch
+  `continue|fresh|fork` using `Objective.sessionId`, persisted across runs.
 - [ ] **M1.5 `continue-plan-loop`, acceptance, report, CLI.** Built-in TS
   procedure (no generic loop DSL): lm → `plan.progress` probe → repeat until
   complete or `maxIterations` (each iteration recorded as `lm-1`, `probe-1`, …).

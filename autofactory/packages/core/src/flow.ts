@@ -11,6 +11,10 @@ import {
   newStepRun,
   now,
 } from './types.js'
+import { runOpencode, type OpencodeResult } from './opencode.js'
+import { loadModels, resolveModel } from './models.js'
+
+const MAX_TAIL_LINES = 200
 
 export interface ProbeConfig {
   command: string[]
@@ -211,6 +215,128 @@ const handlers: Record<
 
   human: async () => {
     throw new FlowError('human', 'human step cannot run autonomously')
+  },
+
+  lm: async ({ store, pid, oid, objectiveDir, step, stepRun }) => {
+    const config = step.config as {
+      prompt?: string
+      model?: string
+      sessionId?: string
+      fork?: boolean
+      cwd?: string
+      binary?: string
+      extraArgs?: string[]
+      timeoutMs?: number
+    } ?? {}
+
+    const prompt = typeof config.prompt === 'string' ? config.prompt : ''
+    if (prompt.length === 0) {
+      throw new FlowError(step.id, `lm step ${step.id} has no prompt`)
+    }
+
+    // repo dir: step override, else the registered project repoPath
+    let cwd = config.cwd
+    if (!cwd) {
+      const project = store.readProject(pid)
+      cwd = project?.repoPath ?? pid
+    }
+
+    // model resolution: explicit > AUTOFACTORY_MODEL > first enabled in models.json
+    const envModel = process.env.AUTOFACTORY_MODEL
+    const models = loadModels(store.root)
+    const model = config.model ?? resolveModel(models, envModel)
+    if (!model) {
+      throw new FlowError(
+        step.id,
+        `lm step ${step.id}: no model available (set AUTOFACTORY_MODEL or add an enabled profile to data/models.json)`,
+      )
+    }
+
+    // session dispatch: config > objective.sessionId > fresh; --fork creates new
+    let sessionId = config.sessionId
+    const objective = store.readObjective(pid, oid)
+    if (!sessionId && objective) sessionId = objective.sessionId
+    const fork = !!config.fork
+
+    const logDir = path.join(objectiveDir, 'output')
+    fs.mkdirSync(logDir, { recursive: true })
+    const logPath = path.join(logDir, `${step.id}.log`)
+
+    let result: OpencodeResult
+    try {
+      result = await runOpencode({
+        model,
+        prompt,
+        cwd,
+        sessionId,
+        fork,
+        binary: config.binary,
+        extraArgs: config.extraArgs,
+        timeoutMs: config.timeoutMs,
+        onEvent: (line) => {
+          store.appendEvent({
+            kind: 'lm.delta',
+            project: pid,
+            objective: oid,
+            flowRun: stepRun.flowRunId,
+            step: step.id,
+            type: line.type,
+            sessionID: line.sessionID,
+            at: line.timestamp ? new Date(line.timestamp).toISOString() : now(),
+          })
+        },
+      })
+    } catch (err) {
+      throw new FlowError(
+        step.id,
+        `lm step ${step.id} crashed: ${err instanceof Error ? err.message : String(err)}`,
+      )
+    }
+
+    // bounded output: full text to the log file, tail in the step record
+    fs.writeFileSync(logPath, result.output, 'utf8')
+    const tail = result.output
+      .split(/\r?\n/)
+      .slice(-MAX_TAIL_LINES)
+      .join('\n')
+
+    const output: Record<string, unknown> = {
+      sessionID: result.sessionID,
+      tokens: result.tokens,
+      durationMs: result.durationMs,
+      exitCode: result.exitCode,
+      signal: result.signal,
+      output: tail,
+      logPath,
+      logBytes: Buffer.byteLength(result.output, 'utf8'),
+    }
+    if (result.error) output.error = result.error
+    if (result.parseErrors.length > 0)
+      output.parseErrors = result.parseErrors.slice(0, 10)
+
+    // persist the session id on the objective so continue/fork carry across runs
+    if (result.sessionID) {
+      const updated = objective
+        ? { ...objective, sessionId: result.sessionID, updated: now() }
+        : undefined
+      if (updated) {
+        try {
+          store.writeObjective(pid, updated)
+        } catch {
+          // best-effort session persistence
+        }
+      }
+    }
+
+    stepRun.output = output
+    if (result.error) {
+      throw new FlowError(
+        step.id,
+        `lm step ${step.id} failed: ${result.error.message}`,
+        output,
+      )
+    }
+    return { output }
   },
 }
 
