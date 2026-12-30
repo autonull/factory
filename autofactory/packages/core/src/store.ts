@@ -12,6 +12,20 @@ import {
   ProjectSchema,
   type StepRun,
   StepRunSchema,
+  type ControlModel,
+  ControlModelSchema,
+  type Observation,
+  ObservationSchema,
+  type Decision,
+  DecisionSchema,
+  type Proposal,
+  ProposalSchema,
+  type Artifact,
+  ArtifactSchema,
+  type Feedback,
+  FeedbackSchema,
+  type Usage,
+  UsageSchema,
 } from './types.js'
 
 export class FileStore {
@@ -187,6 +201,135 @@ export class FileStore {
     return fs.readdirSync(dir)
       .filter((f) => f.endsWith('.json'))
       .map((f) => this.readStepRun(pid, oid, rid, f.replace(/\.json$/, ''))!)
+  }
+
+  /* ---------- control models ---------- */
+  controlModelsDir(): string {
+    return path.join(this.dataDir, 'control-models')
+  }
+
+  controlModelPath(id: string): string {
+    return path.join(this.controlModelsDir(), `${id}.json`)
+  }
+
+  writeControlModel(model: ControlModel): void {
+    this.writeJson(this.controlModelPath(model.id), {
+      ...model,
+      updated: new Date().toISOString(),
+    })
+    this.appendEvent({
+      kind: 'control-model.write',
+      controlModel: model.id,
+      level: model.level,
+      at: new Date().toISOString(),
+    })
+  }
+
+  readControlModel(id: string): ControlModel | undefined {
+    return this.readOptional(this.controlModelPath(id), ControlModelSchema, {
+      schemaVersion: 2,
+    })
+  }
+
+  listControlModels(): ControlModel[] {
+    const dir = this.controlModelsDir()
+    if (!fs.existsSync(dir)) return []
+    return fs.readdirSync(dir)
+      .filter((f) => f.endsWith('.json'))
+      .map((f) => this.readControlModel(f.replace(/\.json$/, ''))!)
+  }
+
+  /* ---------- per-objective JSONL logs ---------- */
+  objectiveLogDir(pid: string, oid: string): string {
+    return path.join(this.objectiveDir(pid, oid))
+  }
+
+  observationsPath(pid: string, oid: string): string {
+    return path.join(this.objectiveLogDir(pid, oid), 'observations.jsonl')
+  }
+
+  decisionsPath(pid: string, oid: string): string {
+    return path.join(this.objectiveLogDir(pid, oid), 'decisions.jsonl')
+  }
+
+  proposalsPath(pid: string, oid: string): string {
+    return path.join(this.objectiveLogDir(pid, oid), 'proposals.jsonl')
+  }
+
+  feedbackPath(pid: string, oid: string): string {
+    return path.join(this.objectiveLogDir(pid, oid), 'feedback.jsonl')
+  }
+
+  usagePath(pid: string, oid: string): string {
+    return path.join(this.objectiveLogDir(pid, oid), 'usage.jsonl')
+  }
+
+  artifactsPath(pid: string, oid: string): string {
+    return path.join(this.objectiveLogDir(pid, oid), 'artifacts.jsonl')
+  }
+
+  appendObservation(pid: string, oid: string, obs: Observation): void {
+    this.appendJsonl(this.observationsPath(pid, oid), obs)
+    this.appendEvent({ kind: 'observation', project: pid, objective: oid, at: obs.at })
+  }
+
+  appendDecision(pid: string, oid: string, dec: Decision): void {
+    this.appendJsonl(this.decisionsPath(pid, oid), dec)
+    this.appendEvent({ kind: 'decision', project: pid, objective: oid, type: dec.type, at: dec.at })
+  }
+
+  appendProposal(pid: string, oid: string, prop: Proposal): void {
+    this.appendJsonl(this.proposalsPath(pid, oid), prop)
+    this.appendEvent({ eventKind: 'proposal', project: pid, objective: oid, kind: prop.kind, status: prop.status, at: prop.at })
+  }
+
+  appendFeedback(pid: string, oid: string, fb: Feedback): void {
+    this.appendJsonl(this.feedbackPath(pid, oid), fb)
+    this.appendEvent({ eventKind: 'feedback', project: pid, objective: oid, kind: fb.kind, at: fb.at })
+  }
+
+  appendUsage(pid: string, oid: string, use: Usage): void {
+    this.appendJsonl(this.usagePath(pid, oid), use)
+    this.appendEvent({ kind: 'usage', project: pid, objective: oid, model: use.model, at: use.at })
+  }
+
+  appendArtifact(pid: string, oid: string, art: Artifact): void {
+    this.appendJsonl(this.artifactsPath(pid, oid), art)
+    this.appendEvent({ eventKind: 'artifact', project: pid, objective: oid, kind: art.kind, path: art.path, at: art.at })
+  }
+
+  readJsonl<T>(filePath: string, schema: z.ZodType<T>): T[] {
+    try {
+      const raw = fs.readFileSync(filePath, 'utf8')
+      return raw.split('\n').filter(Boolean).map((line) => schema.parse(JSON.parse(line)))
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') return []
+      throw err
+    }
+  }
+
+  listObservations(pid: string, oid: string): Observation[] {
+    return this.readJsonl(this.observationsPath(pid, oid), ObservationSchema)
+  }
+
+  listDecisions(pid: string, oid: string): Decision[] {
+    return this.readJsonl(this.decisionsPath(pid, oid), DecisionSchema)
+  }
+
+  listProposals(pid: string, oid: string): Proposal[] {
+    return this.readJsonl(this.proposalsPath(pid, oid), ProposalSchema)
+  }
+
+  listFeedback(pid: string, oid: string): Feedback[] {
+    return this.readJsonl(this.feedbackPath(pid, oid), FeedbackSchema)
+  }
+
+  listUsage(pid: string, oid: string): Usage[] {
+    return this.readJsonl(this.usagePath(pid, oid), UsageSchema)
+  }
+
+  listArtifacts(pid: string, oid: string): Artifact[] {
+    return this.readJsonl(this.artifactsPath(pid, oid), ArtifactSchema)
   }
 
   /* ---------- log ---------- */

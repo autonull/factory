@@ -15,6 +15,7 @@ export const ProjectSchema = z.object({
   name: z.string().min(1),
   repoPath: z.string().min(1),
   dataDir: z.string().optional(),
+  controlModelId: z.string().optional(),
   created: z.string().datetime(),
   updated: z.string().datetime(),
   schemaVersion: z.literal(2),
@@ -30,6 +31,62 @@ export const BudgetSchema = z.object({
 export type Budget = z.infer<typeof BudgetSchema>
 
 export const defaultBudget: Budget = { onExhaustion: 'pause' }
+/* ---------- Control model / grants / dials ---------- */
+
+export const Capability = z.enum([
+  'repo.read',
+  'repo.write',
+  'cmd.exec',
+  'git.commit',
+  'git.branch',
+  'git.push',
+  'plan.write',
+  'objective.create',
+  'flow.author',
+  'model.select',
+  'budget.spend',
+  'dial.adjust',
+  'human.request',
+  'artifact.publish',
+])
+export type Capability = z.infer<typeof Capability>
+
+export const GrantSchema = z.object({
+  enabled: z.boolean(),
+  scope: z.record(z.string(), z.unknown()).optional(),
+  bounds: z.record(z.string(), z.unknown()).optional(),
+})
+export type Grant = z.infer<typeof GrantSchema>
+
+export const defaultGrant: Grant = { enabled: false }
+
+export const DialSchema = z.object({
+  value: z.number().int().min(0).max(2),
+  bounds: z.object({ min: z.number(), max: z.number() }),
+  proposeOnly: z.boolean(),
+})
+export type Dial = z.infer<typeof DialSchema>
+
+export const defaultDial: Dial = { value: 0, bounds: { min: 0, max: 2 }, proposeOnly: false }
+
+export const ControlModelSchema = z.object({
+  id: Id,
+  name: z.string().min(1),
+  level: z.enum(['L0', 'L1', 'L2', 'L3', 'L4', 'L5']),
+  grants: z.record(z.string(), GrantSchema),
+  dials: z.record(z.string(), DialSchema),
+  gates: z.array(z.string()),
+  preset: z.boolean().default(true),
+  schemaVersion: z.literal(2),
+})
+export type ControlModel = z.infer<typeof ControlModelSchema>
+
+export const PolicySchema = z.object({
+  grants: z.record(z.string(), GrantSchema),
+  dials: z.record(z.string(), DialSchema),
+  gates: z.array(z.string()),
+})
+export type Policy = z.infer<typeof PolicySchema>
 
 export const ObjectiveSchema = z.object({
   id: Id,
@@ -85,6 +142,7 @@ export const FlowRunSchema = z.object({
   ]),
   cursor: z.string().optional(),
   variables: z.record(z.string(), z.unknown()),
+  policy: PolicySchema.optional(),
   startedAt: z.string().optional(),
   completedAt: z.string().optional(),
   schemaVersion: z.literal(2),
@@ -181,3 +239,246 @@ export function newFlowRun(objectiveId: string, flowDefId: string, id?: string):
 export function newStepRun(flowRunId: string, stepId: string, type: string): StepRun {
   return defaultStepRun(flowRunId, stepId, type)
 }
+
+
+export function defaultControlModel(
+  id: string,
+  name: string,
+  level: ControlModel['level'],
+): ControlModel {
+  return ControlModelSchema.parse({
+    id,
+    name,
+    level,
+    grants: {},
+    dials: {},
+    gates: [],
+    preset: true,
+    schemaVersion,
+  })
+}
+
+export function newControlModel(
+  id: string,
+  name: string,
+  level: ControlModel['level'],
+  input: Partial<ControlModel> = {},
+): ControlModel {
+  return ControlModelSchema.parse({
+    id,
+    name,
+    level,
+    grants: {},
+    dials: {},
+    gates: [],
+    preset: true,
+    schemaVersion,
+    ...input,
+  })
+}
+
+/* ---------- Observation / Decision / Proposal / Artifact / Feedback / Usage ---------- */
+
+export const ObservationSchema = z.object({
+  id: Id,
+  flowRunId: Id.optional(),
+  probe: z.string(),
+  evidenceClass: z.enum([
+    'measured',
+    'observed',
+    'hypothesized',
+    'asserted',
+  ]),
+  source: z.string(),
+  output: z.record(z.string(), z.unknown()).optional(),
+  at: z.string().datetime(),
+  schemaVersion: z.literal(2),
+})
+export type Observation = z.infer<typeof ObservationSchema>
+
+export const DecisionSchema = z.object({
+  id: Id,
+  flowRunId: Id.optional(),
+  type: z.enum([
+    'replan',
+    'retry',
+    'branch',
+    'backtrack',
+    'degrade',
+    'escalate',
+  ]),
+  reason: z.string(),
+  actor: z.enum(['user', 'agent']),
+  before: z.record(z.string(), z.unknown()).optional(),
+  after: z.record(z.string(), z.unknown()).optional(),
+  at: z.string().datetime(),
+  schemaVersion: z.literal(2),
+})
+export type Decision = z.infer<typeof DecisionSchema>
+
+export const ProposalSchema = z.object({
+  id: Id,
+  flowRunId: Id.optional(),
+  kind: z.enum(['grant', 'budget', 'dial', 'flow', 'objective']),
+  before: z.record(z.string(), z.unknown()).optional(),
+  after: z.record(z.string(), z.unknown()).optional(),
+  status: z.enum(['pending', 'accepted', 'rejected']).default('pending'),
+  actor: z.enum(['user', 'agent']),
+  at: z.string().datetime(),
+  schemaVersion: z.literal(2),
+})
+export type Proposal = z.infer<typeof ProposalSchema>
+
+export const ArtifactSchema = z.object({
+  id: Id,
+  flowRunId: Id.optional(),
+  kind: z.enum(['report', 'screenshot', 'recording', 'log']),
+  path: z.string(),
+  durable: z.boolean().default(false),
+  keep: z.boolean().default(true),
+  at: z.string().datetime(),
+  schemaVersion: z.literal(2),
+})
+export type Artifact = z.infer<typeof ArtifactSchema>
+
+export const FeedbackSchema = z.object({
+  id: Id,
+  kind: z.enum(['voluntary', 'implicit']),
+  source: z.string(),
+  signal: z.record(z.string(), z.unknown()),
+  at: z.string().datetime(),
+  schemaVersion: z.literal(2),
+})
+export type Feedback = z.infer<typeof FeedbackSchema>
+
+export const UsageSchema = z.object({
+  id: Id,
+  flowRunId: Id.optional(),
+  model: z.string(),
+  tokens: z.number().optional(),
+  usd: z.number().optional(),
+  seconds: z.number().optional(),
+  unit: z.string().default('tokens'),
+  scope: z.enum(['task', 'objective', 'project']).default('objective'),
+  at: z.string().datetime(),
+  schemaVersion: z.literal(2),
+})
+export type Usage = z.infer<typeof UsageSchema>
+
+export const ModelProfileSchema = z.object({
+  id: Id,
+  provider: z.string(),
+  quality: z.number().min(0).max(100),
+  price: z.record(z.string(), z.number()).optional(),
+  enabled: z.boolean().default(true),
+  priority: z.number().optional(),
+  contextWindow: z.number().optional(),
+  schemaVersion: z.literal(2),
+})
+export type ModelProfile = z.infer<typeof ModelProfileSchema>
+
+export function newObservation(
+  flowRunId: string | undefined,
+  probe: string,
+  evidenceClass: Observation['evidenceClass'],
+  source: string,
+  input: Partial<Observation> = {},
+): Observation {
+  return ObservationSchema.parse({
+    id: `obs-${Date.now()}`,
+    flowRunId,
+    probe,
+    evidenceClass,
+    source,
+    at: now(),
+    schemaVersion,
+    ...input,
+  })
+}
+
+export function newDecision(
+  flowRunId: string | undefined,
+  type: Decision['type'],
+  reason: string,
+  actor: Decision['actor'],
+  input: Partial<Decision> = {},
+): Decision {
+  return DecisionSchema.parse({
+    id: `dec-${Date.now()}`,
+    flowRunId,
+    type,
+    reason,
+    actor,
+    at: now(),
+    schemaVersion,
+    ...input,
+  })
+}
+
+export function newProposal(
+  flowRunId: string | undefined,
+  kind: Proposal['kind'],
+  actor: Proposal['actor'],
+  input: Partial<Proposal> = {},
+): Proposal {
+  return ProposalSchema.parse({
+    id: `prop-${Date.now()}`,
+    flowRunId,
+    kind,
+    actor,
+    status: 'pending',
+    at: now(),
+    schemaVersion,
+    ...input,
+  })
+}
+
+export function newArtifact(
+  flowRunId: string | undefined,
+  kind: Artifact['kind'],
+  path: string,
+  input: Partial<Artifact> = {},
+): Artifact {
+  return ArtifactSchema.parse({
+    id: `art-${Date.now()}`,
+    flowRunId,
+    kind,
+    path,
+    at: now(),
+    schemaVersion,
+    ...input,
+  })
+}
+
+export function newFeedback(
+  kind: Feedback['kind'],
+  source: string,
+  signal: Record<string, unknown>,
+  input: Partial<Feedback> = {},
+): Feedback {
+  return FeedbackSchema.parse({
+    id: `fb-${Date.now()}`,
+    kind,
+    source,
+    signal,
+    at: now(),
+    schemaVersion,
+    ...input,
+  })
+}
+
+export function newUsage(
+  flowRunId: string | undefined,
+  model: string,
+  input: Partial<Usage> = {},
+): Usage {
+  return UsageSchema.parse({
+    id: `use-${Date.now()}`,
+    flowRunId,
+    model,
+    at: now(),
+    schemaVersion,
+    ...input,
+  })
+}
+

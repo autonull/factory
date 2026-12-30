@@ -3,7 +3,17 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { tmpdir } from 'node:os'
 import { FileStore } from '../packages/core/src/store.js'
-import { newProject, newObjective } from '../packages/core/src/types.js'
+import {
+  newProject,
+  newObjective,
+  newControlModel,
+  newObservation,
+  newDecision,
+  newProposal,
+  newArtifact,
+  newFeedback,
+  newUsage,
+} from '../packages/core/src/types.js'
 
 function freshStore() {
   const root = fs.mkdtempSync(path.join(tmpdir(), 'af-store-'))
@@ -112,3 +122,80 @@ describe('FileStore', () => {
     }
   })
 })
+
+describe('FileStore control models', () => {
+  it('writes/reads/lists control models', () => {
+    const { store, cleanup } = freshStore()
+    try {
+      const cm = newControlModel('balanced', 'Balanced', 'L2')
+      store.writeControlModel(cm)
+
+      expect(store.readControlModel('balanced')?.level).toBe('L2')
+      expect(store.listControlModels().map((m) => m.id)).toEqual(['balanced'])
+    } finally {
+      cleanup()
+    }
+  })
+})
+
+describe('FileStore objective JSONL logs', () => {
+  const pid = 'acme-app'
+  const oid = 'obj-1'
+
+  function setup(store: FileStore) {
+    store.writeProject(newProject(pid, 'Acme', '/tmp/r'))
+    store.writeObjective(pid, newObjective(pid, oid, 'Title', 'Statement'))
+  }
+
+  it('append + list observations with evidence class', () => {
+    const { store, cleanup } = freshStore()
+    try {
+      setup(store)
+      const obs = newObservation('run-1', 'typecheck', 'measured', 'run.log')
+      store.appendObservation(pid, oid, obs)
+
+      const list = store.listObservations(pid, oid)
+      expect(list).toHaveLength(1)
+      expect(list[0].probe).toBe('typecheck')
+      expect(list[0].evidenceClass).toBe('measured')
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('append + list decisions, proposals, feedback, usage, artifacts', () => {
+    const { store, cleanup } = freshStore()
+    try {
+      setup(store)
+      store.appendDecision(pid, oid, newDecision('run-1', 'replan', 'failed probe', 'agent'))
+      store.appendProposal(
+        pid,
+        oid,
+        newProposal('run-1', 'grant', 'agent', {
+          after: { 'repo.write': { enabled: true } },
+        }),
+      )
+      store.appendFeedback(pid, oid, newFeedback('voluntary', 'user', { ok: true }))
+      store.appendUsage(pid, oid, newUsage('run-1', 'model-x', { tokens: 100 }))
+      store.appendArtifact(pid, oid, newArtifact('run-1', 'report', 'report.md'))
+
+      expect(store.listDecisions(pid, oid)).toHaveLength(1)
+      expect(store.listProposals(pid, oid)[0].kind).toBe('grant')
+      expect(store.listFeedback(pid, oid)[0].kind).toBe('voluntary')
+      expect(store.listUsage(pid, oid)[0].model).toBe('model-x')
+      expect(store.listArtifacts(pid, oid)[0].kind).toBe('report')
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('readJsonl returns empty for missing log', () => {
+    const { store, cleanup } = freshStore()
+    try {
+      expect(store.listObservations(pid, oid)).toEqual([])
+    } finally {
+      cleanup()
+    }
+  })
+})
+

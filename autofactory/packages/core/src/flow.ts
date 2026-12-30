@@ -19,6 +19,21 @@ export interface ProbeConfig {
   maxBufferBytes?: number
 }
 
+export interface CmdConfig {
+  command: string[]
+  cwd?: string
+  expectExitCode?: number
+  maxBufferBytes?: number
+}
+
+export interface CmdResult {
+  exitCode: number | null
+  signal: string | null
+  stdout: string
+  stderr: string
+  durationMs: number
+}
+
 export interface GateConfig {
   stepIds: string[]
   mode?: 'all-completed' | 'all-passed'
@@ -55,6 +70,32 @@ function asProbeConfig(config: Record<string, unknown>): ProbeConfig {
     cwd: (config.cwd as string) ?? undefined,
     expectExitCode: (config.expectExitCode as number) ?? 0,
     maxBufferBytes: (config.maxBufferBytes as number) ?? 10_000_000,
+  }
+}
+
+function asCmdConfig(config: Record<string, unknown>): CmdConfig {
+  return {
+    command: config.command as string[],
+    cwd: (config.cwd as string) ?? undefined,
+    expectExitCode: (config.expectExitCode as number) ?? undefined,
+    maxBufferBytes: (config.maxBufferBytes as number) ?? 10_000_000,
+  }
+}
+
+function runCmd(config: CmdConfig): CmdResult {
+  const start = Date.now()
+  const [bin, ...args] = config.command
+  const result = cp.spawnSync(bin, args, {
+    cwd: config.cwd,
+    encoding: 'utf8',
+    maxBuffer: config.maxBufferBytes,
+  })
+  return {
+    exitCode: result.status ?? null,
+    signal: result.signal ?? null,
+    stdout: result.stdout ?? '',
+    stderr: result.stderr ?? '',
+    durationMs: Date.now() - start,
   }
 }
 
@@ -116,6 +157,23 @@ const handlers: Record<
     }
     if (result.exitCode !== config.expectExitCode) {
       throw new FlowError(step.id, `probe exited with ${result.exitCode}, expected ${config.expectExitCode}`, output)
+    }
+    return { output }
+  },
+
+  cmd: async ({ step, stepRun }) => {
+    const config = asCmdConfig(step.config)
+    stepRun.input = { command: config.command, cwd: config.cwd, expectExitCode: config.expectExitCode }
+    const result = runCmd(config)
+    const output: Record<string, unknown> = {
+      exitCode: result.exitCode,
+      signal: result.signal,
+      stdout: result.stdout,
+      stderr: result.stderr,
+      durationMs: result.durationMs,
+    }
+    if (config.expectExitCode !== undefined && result.exitCode !== config.expectExitCode) {
+      throw new FlowError(step.id, `cmd exited with ${result.exitCode}, expected ${config.expectExitCode}`, output)
     }
     return { output }
   },
