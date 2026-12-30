@@ -375,6 +375,7 @@ export const ModelProfileSchema = z.object({
   enabled: z.boolean().default(true),
   priority: z.number().optional(),
   contextWindow: z.number().optional(),
+  cooldownUntil: z.string().datetime().optional(),
   schemaVersion: z.literal(2),
 })
 export type ModelProfile = z.infer<typeof ModelProfileSchema>

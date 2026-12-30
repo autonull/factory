@@ -1,15 +1,32 @@
 /*
-models.ts — model profiles and resolution (TODO5 §7/M1.4, extended in M2.1).
+models.ts — model profiles, resolution and the cooldown router
+(TODO5 §7/M1.4, extended in M2.1).
 
-`data/models.json` holds ModelProfile entries (array, priority order). Resolution:
+`data/models.json` holds ModelProfile entries (array, priority order). Each
+entry may carry `cooldownUntil`; while a model is cooling it is skipped by the
+router.
+
+Resolution (M1.4):
   1. AUTOFACTORY_MODEL env (explicit user choice)
   2. first enabled profile in models.json
   3. undefined -> caller must surface a "no model" error
+
+Router (M2.1): pick the first enabled model that is not cooling. On an LM
+failure, set `cooldownUntil` on the failed model, persist models.json, and
+record a fallback (`Decision` + `Usage`) so the trajectory shows why a
+different model was tried next.
 */
 
 import * as fs from 'node:fs'
 import * as path from 'node:path'
-import { ModelProfileSchema, type ModelProfile } from './types.js'
+import { FileStore } from './store.js'
+import {
+  ModelProfileSchema,
+  type ModelProfile,
+  newDecision,
+  newUsage,
+  now,
+} from './types.js'
 
 export function loadModels(dataDir: string): ModelProfile[] {
   try {
@@ -22,6 +39,15 @@ export function loadModels(dataDir: string): ModelProfile[] {
   }
 }
 
+export function saveModels(dataDir: string, models: ModelProfile[]): void {
+  fs.mkdirSync(dataDir, { recursive: true })
+  fs.writeFileSync(
+    path.join(dataDir, 'models.json'),
+    JSON.stringify(models, null, 2) + '\n',
+    'utf8',
+  )
+}
+
 /** Pick the model to run: explicit env choice, else first enabled profile. */
 export function resolveModel(
   models: ModelProfile[],
@@ -31,6 +57,66 @@ export function resolveModel(
   return models.find((m) => m.enabled !== false)?.id
 }
 
+/** Router: first enabled model whose cooldown (if any) has expired. */
+export function nextModel(models: ModelProfile[]): ModelProfile | undefined {
+  const nowMs = Date.now()
+  return models.find((m) => m.enabled !== false && !isCooling(m, nowMs))
+}
+
+export function isCooling(model: ModelProfile, nowMs = Date.now()): boolean {
+  if (!model.cooldownUntil) return false
+  return new Date(model.cooldownUntil).getTime() > nowMs
+}
+
+/** Return a copy of `models` with `modelId` cooled down for `cooldownSec`. */
+export function applyCooldown(
+  models: ModelProfile[],
+  modelId: string,
+  cooldownSec: number,
+): ModelProfile[] {
+  const until = new Date(Date.now() + cooldownSec * 1000).toISOString()
+  return models.map((m) =>
+    m.id === modelId ? { ...m, cooldownUntil: until } : m,
+  )
+}
+
 export function modelEnabled(models: ModelProfile[], id: string): boolean {
   return models.some((m) => m.id === id && m.enabled !== false)
+}
+
+/**
+ * Record an LM failure on `modelId`: cool the model down, persist models.json,
+ * and append a `degrade` Decision plus a `Usage` entry to the objective log.
+ */
+export interface RecordModelFailureOptions {
+  store: FileStore
+  pid: string
+  oid: string
+  flowRunId: string
+  modelId: string
+  cooldownSec: number
+  tokens?: number
+}
+
+export function recordModelFailure(opts: RecordModelFailureOptions): void {
+  const { store, pid, oid, flowRunId, modelId, cooldownSec, tokens } = opts
+  const models = loadModels(store.root)
+  const cooled = applyCooldown(models, modelId, cooldownSec)
+  saveModels(store.root, cooled)
+
+  store.appendDecision(
+    pid,
+    oid,
+    newDecision(flowRunId, 'degrade', `model ${modelId} cooled down for ${cooldownSec}s`, 'agent'),
+  )
+
+  store.appendUsage(
+    pid,
+    oid,
+    newUsage(flowRunId, modelId, {
+      tokens,
+      usd: undefined,
+      seconds: undefined,
+    }),
+  )
 }

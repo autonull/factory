@@ -2,7 +2,19 @@ import { describe, it, expect } from 'vitest'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { tmpdir } from 'node:os'
-import { loadModels, resolveModel, modelEnabled } from '../packages/core/src/models.js'
+import { FileStore } from '../packages/core/src/store.js'
+import { newObjective, newProject } from '../packages/core/src/types.js'
+import {
+  loadModels,
+  saveModels,
+  resolveModel,
+  nextModel,
+  isCooling,
+  applyCooldown,
+  modelEnabled,
+  recordModelFailure,
+  type RecordModelFailureOptions,
+} from '../packages/core/src/models.js'
 import { type ModelProfile } from '../packages/core/src/types.js'
 
 const root = fs.mkdtempSync(path.join(tmpdir(), 'af-models-'))
@@ -70,3 +82,127 @@ describe('modelEnabled', () => {
     expect(modelEnabled(models, 'missing')).toBe(false)
   })
 })
+
+const cooling: ModelProfile = {
+  id: 'cold',
+  provider: 'p',
+  quality: 90,
+  enabled: true,
+  cooldownUntil: new Date(Date.now() + 60_000).toISOString(),
+  schemaVersion: 2,
+}
+const recovered: ModelProfile = {
+  id: 'warm',
+  provider: 'p',
+  quality: 90,
+  enabled: true,
+  cooldownUntil: new Date(Date.now() - 60_000).toISOString(),
+  schemaVersion: 2,
+}
+
+describe('nextModel', () => {
+  it('picks the first enabled model that is not cooling', () => {
+    expect(nextModel([m3, m1, m2])?.id).toBe('m1')
+  })
+
+  it('skips models that are cooling', () => {
+    expect(nextModel([cooling, m1])?.id).toBe('m1')
+    expect(nextModel([cooling])).toBeUndefined()
+  })
+
+  it('skips disabled models even when not cooling', () => {
+    expect(nextModel([m3, m2])?.id).toBe('m2')
+    expect(nextModel([m3])).toBeUndefined()
+  })
+
+  it('is undefined for an empty list', () => {
+    expect(nextModel([])).toBeUndefined()
+  })
+
+  it('picks a model whose cooldown has expired', () => {
+    expect(nextModel([cooling, recovered])?.id).toBe('warm')
+  })
+})
+
+describe('isCooling', () => {
+  it('is true while cooldownUntil is in the future', () => {
+    expect(isCooling(cooling)).toBe(true)
+  })
+
+  it('is false when cooldownUntil is in the past', () => {
+    expect(isCooling(recovered)).toBe(false)
+  })
+
+  it('is false when there is no cooldownUntil', () => {
+    expect(isCooling(m1)).toBe(false)
+  })
+})
+
+describe('applyCooldown', () => {
+  it('sets cooldownUntil on the matching model without mutating the input', () => {
+    const out = applyCooldown([m1, m2], 'm1', 30)
+    expect(out[0].id).toBe('m1')
+    expect(out[0].cooldownUntil).toBeDefined()
+    expect(out[1].cooldownUntil).toBeUndefined()
+    expect(m1.cooldownUntil).toBeUndefined() // input not mutated
+  })
+
+  it('leaves unknown ids untouched', () => {
+    const out = applyCooldown([m1], 'nope', 30)
+    expect(out[0].cooldownUntil).toBeUndefined()
+  })
+})
+
+describe('saveModels / loadModels roundtrip', () => {
+  it('persists cooldownUntil and reloads it', () => {
+    const dir = path.join(root, 'roundtrip')
+    fs.mkdirSync(dir, { recursive: true })
+    saveModels(dir, [cooling])
+    const reloaded = loadModels(dir)
+    expect(reloaded[0].id).toBe('cold')
+    expect(isCooling(reloaded[0])).toBe(true)
+  })
+})
+
+describe('recordModelFailure', () => {
+  it('cools the model, persists models.json, and appends Decision + Usage', () => {
+    const dir = path.join(root, 'failure')
+    fs.mkdirSync(dir, { recursive: true })
+    saveModels(dir, [m1, m2])
+    const localStore = new FileStore(dir)
+    const pid = 'proj'
+    const oid = 'obj'
+    localStore.writeProject(newProject(pid, 'Proj', dir))
+    localStore.writeObjective(pid, newObjectiveTest(pid, oid))
+
+    recordModelFailure({
+      store: localStore,
+      pid,
+      oid,
+      flowRunId: 'run-1',
+      modelId: 'm1',
+      cooldownSec: 60,
+      tokens: 100,
+    })
+
+    const models = loadModels(dir)
+    const m1After = models.find((m) => m.id === 'm1')
+    expect(m1After?.cooldownUntil).toBeDefined()
+    expect(isCooling(m1After!)).toBe(true)
+
+    const decisions = localStore.listDecisions(pid, oid)
+    expect(decisions.length).toBe(1)
+    expect(decisions[0].type).toBe('degrade')
+    expect(decisions[0].reason).toContain('m1')
+
+    const usage = localStore.listUsage(pid, oid)
+    expect(usage.length).toBe(1)
+    expect(usage[0].model).toBe('m1')
+    expect(usage[0].tokens).toBe(100)
+  })
+})
+
+function newObjectiveTest(pid: string, oid: string) {
+  return newObjective(pid, oid, 't', 's')
+}
+

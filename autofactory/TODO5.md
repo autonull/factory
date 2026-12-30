@@ -4,7 +4,7 @@
 full-vision reference; do not extend it.
 **Date:** 2026-12-30
 **Target:** `autofactory/` (factory3).
-**Progress:** `<!-- factory:progress: 35% -->` (5/14 slices: M1.1–M1.5 done)
+**Progress:** `<!-- factory:progress: 42% -->` (6/14 slices: M1.1–M1.5, M2.1 done)
 
 ---
 
@@ -152,10 +152,11 @@ Self-host bootstrap may begin here (§12).**
 
 ### M2 — Model queue and failure resilience
 
-- [ ] **M2.1 `models.ts` + router.** `models.json` from ModelProfile entries
-  (label, pricing, cooldownUntil); seed from `AUTOFACTORY_MODEL` /
-  `opencode models`; pick first enabled not cooling; per-model cooldown on
-  failure; record fallback (`Decision` + `Usage`).
+- [x] **M2.1 `models.ts` + router.** Added `cooldownUntil` to ModelProfile;
+  `nextModel` router picks first enabled not-cooling model; `isCooling`,
+  `applyCooldown`, `saveModels` persist cooldowns to models.json;
+  `recordModelFailure` cools the failed model, persists models.json, and appends
+  a `degrade` Decision + `Usage` to the objective log.
 - [ ] **M2.2 retries.** Failed/timeout LM step → retry policy (next model /
   same model), `Decision` row, bounded attempt cap.
 

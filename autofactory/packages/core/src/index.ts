@@ -63,7 +63,17 @@ export {
   loadProbes,
   runProbe,
 } from './probes.js'
-export { loadModels, resolveModel, modelEnabled } from './models.js'
+export {
+  loadModels,
+  saveModels,
+  resolveModel,
+  nextModel,
+  isCooling,
+  applyCooldown,
+  modelEnabled,
+  recordModelFailure,
+  type RecordModelFailureOptions,
+} from './models.js'
 export {
   CONTINUE_PLAN,
   PLAN_VAR,
