@@ -38,6 +38,27 @@ describe('createServer', () => {
     }
   })
 
+  it('serves the dashboard HTML at /dashboard and redirects /', async () => {
+    const store = new FileStore(path.join(root, 's4'))
+    const bus = createBus(store)
+    const server = await createServer(store, bus, { port: 0 })
+    await server.start()
+    try {
+      const addr = (server.app as any).server.address() as { port: number }
+      const dash = await fetch(`http://127.0.0.1:${addr.port}/dashboard`)
+      expect(dash.status).toBe(200)
+      expect(dash.headers.get('content-type') || '').toContain('text/html')
+      const body = await dash.text()
+      expect(body).toContain('Autofactory Dashboard')
+      expect(body).toContain('/ws')
+
+      const rootRes = await fetch(`http://127.0.0.1:${addr.port}/`, { redirect: 'manual' })
+      expect(rootRes.status).toBe(302)
+    } finally {
+      await server.stop()
+    }
+  })
+
   it('handles JSON-RPC over WebSocket', async () => {
     const store = new FileStore(path.join(root, 's2'))
     const bus = createBus(store)

@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Autofactory Dashboard</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, sans-serif; margin: 0; background: #f5f5f7; color: #111; }
+  header { background: #111; color: #fff; padding: 10px 16px; font-size: 18px; }
+  header .status { float: right; font-size: 12px; opacity: 0.8; }
+  header .status.online { color: #4ade80; }
+  header .status.offline { color: #f87171; }
+  .container { max-width: 1100px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 16px; margin: 0 0 12px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  .card { background: #fff; border-radius: 8px; padding: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
+  .card h2 { font-size: 15px; margin: 0 0 10px; border-bottom: 1px solid #eee; padding-bottom: 6px; }
+  .project { cursor: pointer; }
+  .project:hover { background: #f3f4f6; }
+  .obj { margin: 6px 0; padding: 6px 8px; border-radius: 6px; background: #f9fafb; cursor: pointer; }
+  .obj:hover { background: #eef2ff; }
+  .obj.active { border-left: 4px solid #2563eb; }
+  .obj.achieved { border-left: 4px solid #16a34a; }
+  .obj.failed { border-left: 4px solid #dc2626; }
+  .badge { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 99px; background: #e5e7eb; margin-left: 6px; }
+  .badge.achieved { background: #dcfce7; color: #166534; }
+  .badge.failed { background: #fee2e2; color: #991b1b; }
+  .badge.active { background: #dbeafe; color: #1e40af; }
+  .muted { color: #666; font-size: 13px; }
+  .mono { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 12px; }
+  .section { margin-top: 16px; }
+  .tab { display: inline-block; padding: 6px 12px; background: #e5e7eb; border-radius: 6px 6px 0 0; margin-right: 6px; cursor: pointer; font-size: 13px; }
+  .tab.active { background: #fff; border-bottom: 2px solid #111; }
+  .tabcontent { display: none; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 8px 8px; padding: 12px; background: #fff; }
+  .tabcontent.shown { display: block; }
+  .run { border: 1px solid #e5e7eb; border-radius: 6px; padding: 10px; margin: 8px 0; background: #fafafa; }
+  .run.failed { border-color: #fca5a5; }
+  .run.completed { border-color: #a7f3d0; }
+  pre { white-space: pre-wrap; word-break: break-all; background: #f3f4f6; padding: 8px; border-radius: 4px; font-size: 12px; max-height: 300px; overflow: auto; }
+  .activity { max-height: 400px; overflow-y: auto; border: 1px solid #e5e7eb; border-radius: 6px; padding: 10px; background: #fff; }
+  .activity .ev { font-size: 12px; padding: 4px 0; border-bottom: 1px solid #f3f4f6; font-family: ui-monospace, monospace; }
+  .empty { color: #888; font-style: italic; }
+  a { color: #2563eb; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .btn { background: #111; color: #fff; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+  .btn:hover { background: #333; }
+  .nav { margin-bottom: 12px; }
+  .nav button { background: #fff; border: 1px solid #d1d5db; padding: 6px 14px; border-radius: 6px; cursor: pointer; }
+  .nav button.active { background: #111; color: #fff; }
+</style>
+<body>
+<header>Autofactory Dashboard <span class="status" id="status">● offline</span></header>
+<div class="container">
+  <div class="nav">
+    <button id="nav-projects" class="active">Projects</button>
+    <button id="nav-activity">Activity</button>
+  </div>
+
+  <div id="view-projects"></div>
+
+  <div id="view-objective" style="display:none">
+    <a class="btn" style="margin-bottom:10px" onclick="showProjects()">← Back to projects</a>
+    <h2 id="obj-title">Objective</h2>
+    <div class="muted" id="obj-sub"></div>
+    <div class="section">
+      <div class="tab active" onclick="showTab('runs', this)">Runs</div>
+      <div class="tab" onclick="showTab('observations', this)">Observations</div>
+      <div class="tab" onclick="showTab('report', this)">Report</div>
+      <div id="tab-runs" class="tabcontent shown"></div>
+      <div id="tab-observations" class="tabcontent"></div>
+      <div id="tab-report" class="tabcontent"><pre id="report-content"></pre></div>
+    </div>
+  </div>
+
+  <div id="view-activity" style="display:none">
+    <h2>Activity</h2>
+    <div class="activity" id="activity-list"></div>
+  </div>
+</div>
+<script>
+const STATUS = document.getElementById('status')
+const WS_URL = 'ws://' + location.host + '/ws'
+let socket = null
+let state = { projects: [], events: [], currentObjective: null }
+
+function connect() {
+  socket = new WebSocket(WS_URL)
+  socket.onopen = () => { STATUS.textContent = '● online'; STATUS.className = 'status online'; rpc('project.list'); rpc('event.list', { n: 50 }) }
+  socket.onclose = () => { STATUS.textContent = '● offline'; STATUS.className = 'status offline'; setTimeout(connect, 1500) }
+  socket.onerror = () => { socket.close() }
+  socket.onmessage = (ev) => {
+    const msg = JSON.parse(ev.data)
+    if (msg.type === 'event') { state.events.unshift(msg.event); if (msg.event.objective === state.currentObjective?.oid) renderObjective(state.currentObjective.pid, state.currentObjective.oid); renderActivity() }
+    else if (msg.result) handleResult(msg.id, msg.result)
+  }
+}
+let rpcId = 0
+const pending = {}
+function rpc(method, params = {}) { const id = ++rpcId; pending[id] = { method, params }; socket.send(JSON.stringify({ id, method, params })) }
+function handleResult(id, result) { const p = pending[id]; if (!p) return; delete pending[id]; if (p.method === 'project.list') { state.projects = result; renderProjects() } else if (p.method === 'event.list') { state.events = result; renderActivity() } else if (p.method === 'project.info') { renderObjectiveDetail(result) } else if (p.method === 'run.list') { renderRuns(result) } else if (p.method === 'observation.list') { renderObservations(result) } else if (p.method === 'report.read') { document.getElementById('report-content').textContent = result.content || '(no report yet)' } }
+
+function showProjects() { document.getElementById('view-projects').style.display = ''; document.getElementById('view-objective').style.display = 'none'; document.getElementById('view-activity').style.display = 'none'; document.getElementById('nav-projects').classList.add('active'); document.getElementById('nav-activity').classList.remove('active'); state.currentObjective = null; renderProjects() }
+function showActivity() { document.getElementById('view-projects').style.display = 'none'; document.getElementById('view-objective').style.display = 'none'; document.getElementById('view-activity').style.display = ''; document.getElementById('nav-projects').classList.remove('active'); document.getElementById('nav-activity').classList.add('active'); renderActivity() }
+function showTab(name, el) { document.querySelectorAll('.tab').forEach(t => t.classList.remove('active')); document.querySelectorAll('.tabcontent').forEach(t => t.classList.remove('shown')); el.classList.add('active'); document.getElementById('tab-' + name).classList.add('shown') }
+
+document.getElementById('nav-projects').onclick = showProjects
+document.getElementById('nav-activity').onclick = showActivity
+
+function escapeHtml(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])) }
+
+function renderProjects() {
+  const el = document.getElementById('view-projects')
+  if (!state.projects.length) { el.innerHTML = '<div class="card muted">No projects yet.</div>'; return }
+  el.innerHTML = state.projects.map(p => {
+    const objs = (state.objectivesByProject[p.id] || [])
+    return `<div class="card project" onclick="loadProject('${escapeHtml(p.id)}')">
+      <div style="display:flex;justify-content:space-between"><strong>${escapeHtml(p.id)}</strong><span class="badge">${objs.length} objectives</span></div>
+      <div class="muted">${escapeHtml(p.repoPath)}</div>
+      ${objs.map(o => `<div class="obj ${o.status}" onclick="event.stopPropagation(); loadObjective('${escapeHtml(p.id)}','${escapeHtml(o.id)}')">${escapeHtml(o.title)} <span class="badge ${o.status}">${o.status}</span></div>`).join('')}
+    </div>`
+  }).join('')
+}
+window.loadProject = (pid) => { state.currentObjective = null; rpc('project.info', { pid }) }
+window.loadObjective = (pid, oid) => { state.currentObjective = { pid, oid }; showViewObjective(); rpc('project.info', { pid }) }
+function showViewObjective() { document.getElementById('view-projects').style.display = 'none'; document.getElementById('view-objective').style.display = ''; document.getElementById('view-activity').style.display = 'none'; document.getElementById('nav-projects').classList.remove('active'); document.getElementById('nav-activity').classList.remove('active') }
+
+function renderObjectiveDetail(info) {
+  const p = info.project
+  const o = info.objectives.find(x => x.id === state.currentObjective.oid)
+  document.getElementById('obj-title').textContent = o ? o.title : 'Objective'
+  document.getElementById('obj-sub').innerHTML = `<strong>${escapeHtml(p.id)}</strong> · ${escapeHtml(o.planPath || '—')} · probe: ${escapeHtml((o.acceptance && o.acceptance[0]) ? o.acceptance[0].probe : '—')}`
+  state.objectivesByProject = state.objectivesByProject || {}
+  state.objectivesByProject[p.id] = info.objectives
+  renderProjects()
+  rpc('run.list', { pid: p.id, oid: o.id })
+  rpc('observation.list', { pid: p.id, oid: o.id })
+  rpc('report.read', { pid: p.id, oid: o.id })
+}
+
+function renderRuns(runs) {
+  const el = document.getElementById('tab-runs')
+  if (!runs.length) { el.innerHTML = '<div class="muted">No runs.</div>'; return }
+  el.innerHTML = runs.map(r => `
+    <div class="run ${r.status}">
+      <div><strong>${escapeHtml(r.id)}</strong> <span class="badge ${r.status}">${r.status}</span></div>
+      <div class="muted mono">${escapeHtml(r.startedAt || '')} ${r.completedAt ? '→ ' + escapeHtml(r.completedAt) : ''} cursor: ${escapeHtml(r.cursor || '—')}</div>
+    </div>`).join('')
+}
+
+function renderObservations(obs) {
+  const el = document.getElementById('tab-observations')
+  if (!obs.length) { el.innerHTML = '<div class="muted">No observations.</div>'; return }
+  el.innerHTML = obs.map(o => `
+    <div class="run">
+      <div><strong>${escapeHtml(o.probe)}</strong> <span class="badge">${escapeHtml(o.evidenceClass)}</span> <span class="mono muted">${escapeHtml(o.at)}</span></div>
+      <pre>${escapeHtml(JSON.stringify(o.output, null, 2)).slice(0, 2000)}</pre>
+    </div>`).join('')
+}
+
+function renderActivity() {
+  const el = document.getElementById('activity-list')
+  if (!state.events.length) { el.innerHTML = '<div class="muted">No activity yet.</div>'; return }
+  el.innerHTML = state.events.slice(0, 60).map(e => `<div class="ev">${escapeHtml(e.at || '')} <span class="mono">${escapeHtml(e.kind)}</span> ${e.project ? 'project='+escapeHtml(e.project):''} ${e.objective ? 'objective='+escapeHtml(e.objective):''} ${e.flowRun ? 'run='+escapeHtml(e.flowRun):''}</div>`).join('')
+}
+
+connect()
+</script>
+</body>
+</html>

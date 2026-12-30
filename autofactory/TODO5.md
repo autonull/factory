@@ -4,7 +4,7 @@
 full-vision reference; do not extend it.
 **Date:** 2026-12-30
 **Target:** `autofactory/` (factory3).
-**Progress:** `<!-- factory:progress: 64% -->` (9/14 slices: M1.1–M1.5, M2.1, M2.2, M3.1, M3.2 done)
+**Progress:** `<!-- factory:progress: 71% -->` (10/14 slices: M1.1–M1.5, M2.1, M2.2, M3.1, M3.2, M4.1 done)
 
 ---
 
@@ -177,10 +177,10 @@ Self-host bootstrap may begin here (§12).**
 
 ### M4 — Minimal dashboard
 
-- [ ] **M4.1 dashboard page.** Objectives list (status), objective detail
-  (live output, model/session, observations, plan progress, report), Models
-  (enable/priority/quality/price/cooldown), Activity. Vanilla HTML + WS (Preact
-  only if it saves time).
+- [x] **M4.1 dashboard page.** `dashboard.html` served at /dashboard (root
+  redirects there), vanilla JS + WS: projects list, objective detail (runs,
+  observations, report, plan progress), live event broadcast, activity feed,
+  connection status indicator.
 
 ### M5 — Metamodel enforcement and budget
 

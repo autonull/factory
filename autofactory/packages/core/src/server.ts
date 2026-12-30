@@ -7,11 +7,16 @@ Starts on 127.0.0.1:8093 (AUTOFACTORY_PORT), loopback only.
 */
 
 import * as fs from 'node:fs'
+import * as path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import Fastify from 'fastify'
 import fastifyWs from '@fastify/websocket'
 import { type FileStore } from './store.js'
 import { type Bus, type BusEvent } from './events.js'
 import { newObjective, newProject, type Objective } from './types.js'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const DASHBOARD_HTML = path.join(__dirname, 'dashboard.html')
 
 export interface ServerOptions {
   port?: number
@@ -38,6 +43,17 @@ export async function createServer(
   // ---------- HTTP ----------
   app.get('/health', async () => ({ ok: true }))
   app.get('/projects', async () => store.listProjects())
+  app.get('/dashboard', async (_req, reply) => {
+    try {
+      const html = fs.readFileSync(DASHBOARD_HTML, 'utf8')
+      reply.type('text/html').send(html)
+    } catch {
+      reply.code(500).send({ error: 'dashboard not found' })
+    }
+  })
+  app.get('/', async (_req, reply) => {
+    reply.code(302).headers({ location: '/dashboard' }).send()
+  })
 
   // ---------- WebSocket RPC + event stream ----------
   const clients = new Set<any>()
@@ -202,6 +218,21 @@ async function dispatch(
   }
   if (method === 'model.list') {
     return readJsonOptional(store, 'models.json')
+  }
+  if (method === 'observation.list') {
+    const pid = String(p.pid || '')
+    const oid = String(p.oid || '')
+    return store.listObservations(pid, oid)
+  }
+  if (method === 'report.read') {
+    const pid = String(p.pid || '')
+    const oid = String(p.oid || '')
+    const reportPath = path.join(store.objectiveDir(pid, oid), 'report.md')
+    try {
+      return { content: fs.readFileSync(reportPath, 'utf8') }
+    } catch {
+      return { content: '' }
+    }
   }
   throw new Error(`unknown method: ${method}`)
 }
