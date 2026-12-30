@@ -138,4 +138,39 @@ describe('flow engine (no LM)', () => {
     expect(store.readStepRun(pid, oid, 'run-resume', 'emit')?.status).toBe('completed')
     expect(fs.existsSync(path.join(store.objectiveDir(pid, oid), 'report.md'))).toBe(true)
   })
+
+  it('pauses at a human gate and resumes after approval', async () => {
+    const oid = 'human-gate'
+    const objective = newObjective(pid, oid, 'Human gate', 'Wait for approval')
+    store.writeObjective(pid, objective)
+    const flowDef = newFlowDef('human-flow', 'Human flow', [
+      { id: 'approve', type: 'human', name: 'approve', config: { prompt: 'Approve?' } },
+      { id: 'emit', type: 'emit', name: 'emit', config: { path: 'gate.md', content: 'approved' } },
+    ])
+
+    const paused = await runFlow(store, pid, oid, flowDef)
+    expect(paused.status).toBe('paused')
+    expect(store.readObjective(pid, oid)?.status).toBe('awaiting')
+    const proposals = store.listProposals(pid, oid)
+    expect(proposals).toHaveLength(1)
+    expect(proposals[0].status).toBe('pending')
+    expect(proposals[0].kind).toBe('flow')
+    expect(proposals[0].before?.gate).toBe(true)
+    expect(proposals[0].before?.stepId).toBe('approve')
+
+    const decidedAt = new Date().toISOString()
+    store.updateProposal(pid, oid, proposals[0].id, {
+      status: 'accepted',
+      decidedBy: 'user',
+      decidedAt,
+      reason: 'ok',
+    })
+    store.writeObjective(pid, { ...store.readObjective(pid, oid)!, status: 'active' })
+    const final = await runFlow(store, pid, oid, flowDef, paused.id)
+    expect(final.status).toBe('completed')
+    expect(store.readStepRun(pid, oid, paused.id, 'approve')?.status).toBe('completed')
+    expect(store.readStepRun(pid, oid, paused.id, 'approve')?.output?.approved).toBe(true)
+    expect(store.readStepRun(pid, oid, paused.id, 'emit')?.status).toBe('completed')
+    expect(fs.existsSync(path.join(store.objectiveDir(pid, oid), 'gate.md'))).toBe(true)
+  })
 })

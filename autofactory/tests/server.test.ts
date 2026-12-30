@@ -6,6 +6,8 @@ import WebSocket from 'ws'
 import { FileStore } from '../packages/core/src/store.js'
 import { createBus } from '../packages/core/src/events.js'
 import { createServer } from '../packages/core/src/server.js'
+import { newFlowDef, newObjective, newProject } from '../packages/core/src/types.js'
+import { runFlow } from '../packages/core/src/flow.js'
 
 const root = fs.mkdtempSync(path.join(tmpdir(), 'af-server-'))
 afterAll(() => fs.rmSync(root, { recursive: true, force: true }))
@@ -243,6 +245,44 @@ describe('createServer', () => {
       } }))
       const r32 = await waitForRpc(socket, 32)
       expect(r32.error).toBeDefined()
+      socket.close()
+    } finally {
+      await server.stop()
+    }
+  })
+
+  it('gate.resume approves a paused human step and completes the flow', async () => {
+    const storeDir = path.join(root, 's10')
+    const repo = path.join(root, 's10-repo')
+    fs.mkdirSync(repo, { recursive: true })
+    const store = new FileStore(storeDir)
+    store.writeProject(newProject('p1', 'P1', repo))
+    store.writeObjective('p1', newObjective('p1', 'o1', 'Gate', 'Gate test'))
+    const flowDef = newFlowDef('human-flow', 'Human flow', [
+      { id: 'approve', type: 'human', name: 'approve', config: { prompt: 'Approve?' } },
+      { id: 'emit', type: 'emit', name: 'emit', config: { path: 'gate.md', content: 'approved' } },
+    ])
+    const paused = await runFlow(store, 'p1', 'o1', flowDef)
+    expect(paused.status).toBe('paused')
+    const bus = createBus(store)
+    const server = await createServer(store, bus, { port: 0 })
+    await server.start()
+    try {
+      const addr = (server.app as any).server.address() as { port: number }
+      const socket = new WebSocket(`ws://127.0.0.1:${addr.port}/ws`)
+      await new Promise((resolve) => socket.once('open', resolve))
+
+      socket.send(JSON.stringify({ id: 40, method: 'gate.resume', params: {
+        pid: 'p1', oid: 'o1', decision: 'approve', reason: 'looks good',
+      } }))
+      const r40 = await waitForRpc(socket, 40)
+      const result = r40.result as { status: string; proposal: { status: string; decidedBy: string; reason: string } }
+      expect(result.status).toBe('achieved')
+      expect(result.proposal.status).toBe('accepted')
+      expect(result.proposal.decidedBy).toBe('user')
+      expect(result.proposal.reason).toBe('looks good')
+      expect(store.readObjective('p1', 'o1')?.status).toBe('achieved')
+      expect(fs.existsSync(path.join(store.objectiveDir('p1', 'o1'), 'gate.md'))).toBe(true)
       socket.close()
     } finally {
       await server.stop()

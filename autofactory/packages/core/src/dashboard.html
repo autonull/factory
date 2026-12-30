@@ -115,6 +115,7 @@
         <div class="muted mono" id="obj-policy"></div>
       </div>
       <div class="row">
+        <button id="gate-resume-btn" onclick="resumeGate()">Resume gate</button>
         <button onclick="retryObjective()">Retry</button>
         <button class="danger" onclick="stopObjective()">Stop</button>
         <button class="danger" onclick="removeObjective()">Remove</button>
@@ -228,6 +229,11 @@ function handleResult(method, result) {
   }
   if (method === 'task.retry' || method === 'task.stop' || method === 'task.remove') {
     toast(method + ' ok')
+    if (state.current) refreshCurrent()
+    return
+  }
+  if (method === 'gate.resume') {
+    toast('gate ' + (result && result.decision ? result.decision : 'updated'))
     if (state.current) refreshCurrent()
     return
   }
@@ -421,6 +427,10 @@ function appendLive(text) {
   const el = document.getElementById('live-output')
   el.textContent = state.liveOutput
   el.scrollTop = el.scrollHeight
+}
+window.resumeGate = () => {
+  if (!state.current) return
+  rpc('gate.resume', { pid: state.current.pid, oid: state.current.oid, decision: 'approve' })
 }
 function retryObjective() {
   if (!state.current) return

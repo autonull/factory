@@ -104,6 +104,18 @@ export class FileStore {
     fs.appendFileSync(filePath, JSON.stringify(entry) + '\n', 'utf8')
   }
 
+  private writeJsonl(filePath: string, entries: unknown[]): void {
+    const dir = path.dirname(filePath)
+    fs.mkdirSync(dir, { recursive: true })
+    const tmp = path.join(dir, `.${path.basename(filePath)}.${process.pid}.${Date.now()}.tmp`)
+    fs.writeFileSync(
+      tmp,
+      entries.map((e) => JSON.stringify(e)).join('\n') + (entries.length ? '\n' : ''),
+      'utf8',
+    )
+    fs.renameSync(tmp, filePath)
+  }
+
   /* ---------- project ---------- */
   writeProject(project: Project): void {
     this.writeJson(this.projectPath(project.id), { ...project, updated: new Date().toISOString() })
@@ -318,6 +330,28 @@ export class FileStore {
 
   listProposals(pid: string, oid: string): Proposal[] {
     return this.readJsonl(this.proposalsPath(pid, oid), ProposalSchema)
+  }
+
+  updateProposal(
+    pid: string,
+    oid: string,
+    id: string,
+    patch: Partial<Proposal>,
+  ): Proposal | undefined {
+    const items = this.listProposals(pid, oid)
+    const idx = items.findIndex((p) => p.id === id)
+    if (idx < 0) return undefined
+    items[idx] = ProposalSchema.parse({ ...items[idx], ...patch })
+    this.writeJsonl(this.proposalsPath(pid, oid), items)
+    this.appendEvent({
+      kind: 'proposal.update',
+      project: pid,
+      objective: oid,
+      proposalId: id,
+      status: items[idx].status,
+      at: new Date().toISOString(),
+    })
+    return items[idx]
   }
 
   listFeedback(pid: string, oid: string): Feedback[] {

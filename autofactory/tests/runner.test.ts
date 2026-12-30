@@ -3,7 +3,7 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { tmpdir } from 'node:os'
 import { FileStore } from '../packages/core/src/store.js'
-import { newFlowRun, newProject, newObjective } from '../packages/core/src/types.js'
+import { newFlowDef, newFlowRun, newProject, newObjective } from '../packages/core/src/types.js'
 import { Runner, sleep } from '../packages/core/src/runner.js'
 
 const root = fs.mkdtempSync(path.join(tmpdir(), 'af-runner-'))
@@ -96,6 +96,31 @@ describe('Runner', () => {
       if (oldModel === undefined) delete process.env.AUTOFACTORY_MODEL
       else process.env.AUTOFACTORY_MODEL = oldModel
     }
+  })
+
+  it('pauses an awaiting gate objective and continues with the next queued objective', async () => {
+    const store = new FileStore(path.join(root, 'runner-gate'))
+    const repo = makeValidRepo(path.join(root, 'runner-gate'))
+    store.writeProject(newProject('proj', 'Proj', repo))
+    store.writeObjective('proj', newObjective('proj', 'gate-obj', 'Gate', 'Wait for approval'))
+    store.writeObjective('proj', newObjective('proj', 'verify-obj', 'Verify', 'Typecheck must pass'))
+
+    const humanFlow = newFlowDef('human-flow', 'Human flow', [
+      { id: 'approve', type: 'human', name: 'approve', config: { prompt: 'Approve?' } },
+    ])
+    const runner = new Runner(store, { flowDefs: { 'gate-obj': humanFlow } })
+    const started = runner.start()
+    runner.enqueue('proj', 'gate-obj')
+    runner.enqueue('proj', 'verify-obj')
+    await sleep(1200)
+    runner.stop()
+    await started
+
+    expect(store.readObjective('proj', 'gate-obj')?.status).toBe('awaiting')
+    expect(store.readObjective('proj', 'verify-obj')?.status).toBe('achieved')
+    const proposals = store.listProposals('proj', 'gate-obj')
+    expect(proposals).toHaveLength(1)
+    expect(proposals[0].status).toBe('pending')
   })
 
   it('reports empty queue and not running initially', () => {

@@ -149,6 +149,7 @@ export const FlowRunSchema = z.object({
   ]),
   cursor: z.string().optional(),
   variables: z.record(z.string(), z.unknown()),
+  flowDef: FlowDefSchema.optional(),
   policy: PolicySchema.optional(),
   startedAt: z.string().optional(),
   completedAt: z.string().optional(),
@@ -331,6 +332,9 @@ export const ProposalSchema = z.object({
   after: z.record(z.string(), z.unknown()).optional(),
   status: z.enum(['pending', 'accepted', 'rejected']).default('pending'),
   actor: z.enum(['user', 'agent']),
+  reason: z.string().optional(),
+  decidedBy: z.enum(['user', 'agent']).optional(),
+  decidedAt: z.string().datetime().optional(),
   at: z.string().datetime(),
   schemaVersion: z.literal(2),
 })

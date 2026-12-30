@@ -3,7 +3,7 @@
 Short executable plan; see `OC_TODO10.md` for briefing and deferred roadmap.
 One verified slice per commit (`pnpm verify` green, checkbox ticked).
 
-- [ ] U1 human/async gate step: pause objective/flow awaiting, pending item, resume RPC/UI, runner continues other objectives (tests)
+- [x] U1 human/async gate step: pause objective/flow awaiting, pending item, resume RPC/UI, runner continues other objectives (tests)
 - [ ] U2 proposal store lifecycle: pending/accepted/rejected + accept/reject RPC + actor/reason audit + rejection feedback (tests)
 - [ ] U3 per-project Inbox UI (scoped, markers, tests)
 - [ ] U4 contract locks/ceilings: project maxAutonomy / push:false / reject weakening agent writes (tests)

@@ -176,7 +176,8 @@ describe('autofactory UI/server integration', () => {
         'Autofactory Dashboard', '/ws', 'id="nav-models"', 'id="view-models"', 'id="models-list"',
         'id="project-form"', 'id="objective-form"', 'id="live-output"', 'id="model-form"',
         'id="obj-dispatch"', 'id="obj-prompt"', 'id="obj-preset"', 'prompt.presets',
-        'id="obj-autonomy-preset"', 'id="obj-policy"', 'policy.effective', 'autonomyPreset', 'removeObjective()',
+        'id="obj-autonomy-preset"', 'id="obj-policy"', 'policy.effective', 'autonomyPreset',
+        'id="gate-resume-btn"', 'gate.resume', 'resumeGate()', 'removeObjective()',
         'project.add', 'task.add', 'task.retry', 'task.stop', 'model.add', 'model.setEnabled', 'lm.delta',
         'id="model-fetch"', 'model.fetch', 'model.update', 'model.reorder', 'editModel', 'reorderModel',
       ]) {

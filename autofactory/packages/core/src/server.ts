@@ -14,7 +14,8 @@ import fastifyWs from '@fastify/websocket'
 import { type FileStore } from './store.js'
 import { type Bus, type BusEvent } from './events.js'
 import { Runner } from './runner.js'
-import { ModelProfileSchema, newObjective, newProject, type ModelProfile, type Objective } from './types.js'
+import { ModelProfileSchema, newFeedback, newObjective, newProject, type ModelProfile, type Objective } from './types.js'
+import { runFlow } from './flow.js'
 import { findTodoPlans, parsePlanProgress } from './plan.js'
 import { gitState } from './git.js'
 import { PROMPT_PRESETS } from './prompts.js'
@@ -168,6 +169,65 @@ async function dispatch(
       level: model.level,
       presetName: objective.autonomyPreset ?? null,
     }
+  }
+  if (method === 'gate.resume') {
+    const pid = String(p.pid || '')
+    const oid = String(p.oid || '')
+    const objective = requireObjective(store, pid, oid)
+    const flowRunId = typeof p.flowRunId === 'string' ? p.flowRunId : undefined
+    const runs = store.listFlowRuns(pid, oid).sort((a, b) =>
+      (b.startedAt ?? '').localeCompare(a.startedAt ?? ''),
+    )
+    const run = flowRunId
+      ? store.readFlowRun(pid, oid, flowRunId)
+      : runs.find((r) => r.status === 'paused') ?? runs[0]
+    if (!run) throw new Error(`flow run not found for ${oid}`)
+    const prop = store
+      .listProposals(pid, oid)
+      .find((pr) => pr.flowRunId === run.id && pr.kind === 'flow' && pr.status === 'pending')
+    if (!prop) throw new Error(`no pending gate proposal for run ${run.id}`)
+    const decision = p.decision === 'reject' ? 'reject' : 'approve'
+    const reason = typeof p.reason === 'string' ? p.reason : undefined
+    const decidedAt = new Date().toISOString()
+    const decided = store.updateProposal(pid, oid, prop.id, {
+      status: decision === 'reject' ? 'rejected' : 'accepted',
+      reason,
+      decidedBy: 'user',
+      decidedAt,
+    })
+    if (decision === 'reject') {
+      run.status = 'abandoned'
+      run.completedAt = decidedAt
+      store.writeFlowRun(pid, oid, run)
+      store.appendFeedback(pid, oid, newFeedback(
+        'voluntary',
+        'gate:reject',
+        { proposalId: prop.id, flowRunId: run.id, reason: reason ?? '' },
+      ))
+      const current = store.readObjective(pid, oid)
+      if (current) {
+        store.writeObjective(pid, { ...current, status: 'abandoned', updated: decidedAt })
+      }
+      return { ok: true, decision: 'reject', proposal: decided }
+    }
+    if (!run.flowDef) throw new Error(`flow run ${run.id} has no stored flow definition`)
+    store.writeObjective(pid, { ...objective, status: 'active', updated: decidedAt })
+    const resumed = await runFlow(store, pid, oid, run.flowDef, run.id)
+    const finalStatus =
+      resumed.status === 'completed'
+        ? 'achieved'
+        : resumed.status === 'paused'
+          ? 'awaiting'
+          : 'failed'
+    const current = store.readObjective(pid, oid)
+    if (current) {
+      store.writeObjective(pid, {
+        ...current,
+        status: finalStatus,
+        updated: new Date().toISOString(),
+      })
+    }
+    return { ok: true, decision: 'approve', status: finalStatus, proposal: decided, flowRun: resumed }
   }
   if (method === 'project.list') return store.listProjects()
   if (method === 'project.add') {

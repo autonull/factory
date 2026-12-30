@@ -11,6 +11,7 @@ import {
   newFlowRun,
   newStepRun,
   newUsage,
+  newProposal,
   now,
 } from './types.js'
 import {
@@ -269,8 +270,47 @@ const handlers: Record<
     return { output: { path: target, bytes: Buffer.byteLength(config.content, 'utf8') } }
   },
 
-  human: async () => {
-    throw new FlowError('human', 'human step cannot run autonomously')
+  human: async ({ store, pid, oid, step, flowRun }) => {
+    const config = (step.config ?? {}) as { prompt?: string; title?: string }
+    const proposals = store.listProposals(pid, oid).filter(
+      (p) => p.flowRunId === flowRun.id && p.kind === 'flow' && p.before?.stepId === step.id,
+    )
+    const accepted = proposals.find((p) => p.status === 'accepted')
+    if (accepted) {
+      return {
+        output: { approved: true, proposalId: accepted.id, reason: accepted.reason },
+      }
+    }
+    let pending = proposals.find((p) => p.status === 'pending')
+    if (!pending) {
+      pending = newProposal(flowRun.id, 'flow', 'agent', {
+        status: 'pending',
+        before: {
+          gate: true,
+          stepId: step.id,
+          stepName: step.name ?? step.id,
+          prompt: typeof config.prompt === 'string' ? config.prompt : '',
+          title: typeof config.title === 'string' ? config.title : undefined,
+        },
+        after: { action: 'approve-human-step' },
+      })
+      store.appendProposal(pid, oid, pending)
+    }
+    const objective = store.readObjective(pid, oid)
+    if (objective) {
+      store.writeObjective(pid, {
+        ...objective,
+        status: 'awaiting',
+        updated: now(),
+      })
+    }
+    flowRun.status = 'paused'
+    flowRun.completedAt = now()
+    store.writeFlowRun(pid, oid, flowRun)
+    throw new FlowError(step.id, `human gate awaiting: ${pending.id}`, {
+      awaiting: true,
+      proposalId: pending.id,
+    })
   },
 
   lm: async ({ store, pid, oid, objectiveDir, step, stepRun, flowRun }) => {
@@ -457,6 +497,7 @@ export async function runFlow(
     const existing = store.readFlowRun(pid, oid, runId)
     if (existing && existing.status !== 'completed' && existing.status !== 'failed') {
       run = existing
+      run.flowDef = flowDef
       const prior = store.listStepRuns(pid, oid, run.id)
       for (const sr of prior) stepRunsById.set(sr.stepId, sr)
       startIdx = flowDef.steps.findIndex((step: FlowDef['steps'][number]) => {
@@ -473,11 +514,21 @@ export async function runFlow(
     } else if (existing) {
       return existing
     } else {
-      run = { ...newFlowRun(oid, flowDef.id, runId), status: 'running', startedAt: now() }
+      run = {
+        ...newFlowRun(oid, flowDef.id, runId),
+        status: 'running',
+        startedAt: now(),
+        flowDef,
+      }
       store.writeFlowRun(pid, oid, run)
     }
   } else {
-    run = { ...newFlowRun(oid, flowDef.id), status: 'running', startedAt: now() }
+    run = {
+      ...newFlowRun(oid, flowDef.id),
+      status: 'running',
+      startedAt: now(),
+      flowDef,
+    }
     store.writeFlowRun(pid, oid, run)
   }
 
@@ -536,11 +587,11 @@ export async function runFlow(
         stepRun.output = { ...(stepRun.output ?? {}), ...err.output }
       }
       store.writeStepRun(pid, oid, run.id, stepRun)
-      if (err instanceof FlowError && err.output?.paused) {
-        // run.status was already set to 'paused' by the step (budget pause)
+      if (err instanceof FlowError && (err.output?.paused || err.output?.awaiting)) {
+        // run.status was already set to 'paused' by the step (budget/human gate)
         store.writeFlowRun(pid, oid, run)
         store.appendEvent({
-          kind: 'flow-run.paused',
+          kind: err.output?.awaiting ? 'flow-run.awaiting' : 'flow-run.paused',
           project: pid,
           objective: oid,
           flowRun: run.id,

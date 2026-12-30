@@ -13,9 +13,10 @@ import { FileStore } from './store.js'
 import { continuePlanLoop } from './planloop.js'
 import { runFlow } from './flow.js'
 import { builtinFlow, builtinPromptFlow } from './flows.js'
-import { newObjective, now, type Objective } from './types.js'
+import { newObjective, now, type FlowDef, type Objective } from './types.js'
 export interface RunnerOptions {
   pollIntervalMs?: number
+  flowDefs?: Record<string, FlowDef>
 }
 export interface QueuedObjective {
   pid: string
@@ -26,6 +27,7 @@ const keyOf = (pid: string, oid: string): string => `${pid}/${oid}`
 export class Runner {
   private readonly store: FileStore
   private readonly pollIntervalMs: number
+  private readonly flowDefs: Record<string, FlowDef>
   private readonly queue: QueuedObjective[] = []
   private readonly controllers = new Map<string, AbortController>()
   private readonly cancelled = new Set<string>()
@@ -36,6 +38,7 @@ export class Runner {
   constructor(store: FileStore, options: RunnerOptions = {}) {
     this.store = store
     this.pollIntervalMs = options.pollIntervalMs ?? 500
+    this.flowDefs = options.flowDefs ?? {}
   }
   enqueue(pid: string, oid: string): void {
     const key = keyOf(pid, oid)
@@ -139,7 +142,7 @@ export class Runner {
     this.store.writeObjective(pid, objective)
     const controller = new AbortController()
     this.controllers.set(key, controller)
-    let resultStatus: 'achieved' | 'failed' = 'failed'
+    let resultStatus: Objective['status'] = 'failed'
     try {
       if (objective.prompt) {
         const run = await runFlow(this.store, pid, oid, builtinPromptFlow(objective.prompt))
@@ -158,9 +161,16 @@ export class Runner {
       } else {
         const project = this.store.readProject(pid)
         if (!project) throw new Error(`project ${pid} not found`)
-        const flowDef = builtinFlow('verify', project.repoPath)
+        const flowDef = this.flowDefs[oid] ?? builtinFlow('verify', project.repoPath)
         const run = await runFlow(this.store, pid, oid, flowDef)
-        resultStatus = run.status === 'completed' ? 'achieved' : 'failed'
+        if (run.status === 'completed') {
+          resultStatus = 'achieved'
+        } else if (run.status === 'paused') {
+          const current = this.store.readObjective(pid, oid)
+          resultStatus = current?.status === 'blocked' ? 'blocked' : 'awaiting'
+        } else {
+          resultStatus = 'failed'
+        }
       }
     } catch {
       resultStatus = 'failed'
