@@ -134,6 +134,20 @@ export {
   checkContractChange,
 } from './contracts.js'
 export {
+  DEFAULT_SUPERVISION_BOUNDS,
+  type SupervisionAction,
+  type SupervisionPoint,
+  type SupervisionBounds,
+  type SupervisionInput,
+  type SupervisionCounts,
+  type SupervisionDecision,
+  detectNoProgress,
+  detectRepeatFailure,
+  decideSupervision,
+  decisionTypeForAction,
+  recordSupervisionDecision,
+} from './supervise.js'
+export {
   buildTrajectorySummary,
   type TrajectorySummary,
   type TrajectoryRunSummary,
