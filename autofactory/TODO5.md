@@ -4,7 +4,7 @@
 full-vision reference; do not extend it.
 **Date:** 2026-12-30
 **Target:** `autofactory/` (factory3).
-**Progress:** `<!-- factory:progress: 50% -->` (7/14 slices: M1.1–M1.5, M2.1, M2.2 done)
+**Progress:** `<!-- factory:progress: 57% -->` (8/14 slices: M1.1–M1.5, M2.1, M2.2, M3.1 done)
 
 ---
 
@@ -164,10 +164,12 @@ Self-host bootstrap may begin here (§12).**
 
 ### M3 — Server, runner, live events
 
-- [ ] **M3.1 `events.ts` + `server.ts`.** In-process event bus mirrored to
-  `events.jsonl`; Fastify + WS on 127.0.0.1:8093; `serve` command; RPCs:
-  `snapshot.get`, `project.add`, `project.info`, `task.add`, `task.retry`,
-  `task.remove`, `task.stop`, `model.*`, `run.list`, `event.list`.
+- [x] **M3.1 `events.ts` + `server.ts`.** Event bus (`createBus`) mirrored to
+  events.jsonl with local subscribers + `listRecent`; Fastify HTTP (/health,
+  /projects) + WebSocket JSON-RPC at /ws (`snapshot.get`, `project.add`,
+  `project.info`, `task.add`, `task.retry`, `task.remove`, `task.stop`,
+  `run.list`, `event.list`, `model.list`) with bus-event broadcast to clients;
+  `serve` command (127.0.0.1:8093, AUTOFACTORY_PORT).
 - [ ] **M3.2 `runner.ts` queue + recovery.** Single-threaded FIFO of runnable
   objectives (oldest first); run flow; stream events; retry/remove = objective
   states; kill child on shutdown; heal stale `running` on startup.

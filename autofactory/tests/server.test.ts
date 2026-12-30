@@ -1,0 +1,99 @@
+import { describe, it, expect, afterAll } from 'vitest'
+import * as fs from 'node:fs'
+import * as path from 'node:path'
+import { tmpdir } from 'node:os'
+import WebSocket from 'ws'
+import { FileStore } from '../packages/core/src/store.js'
+import { createBus } from '../packages/core/src/events.js'
+import { createServer } from '../packages/core/src/server.js'
+
+const root = fs.mkdtempSync(path.join(tmpdir(), 'af-server-'))
+afterAll(() => fs.rmSync(root, { recursive: true, force: true }))
+
+function waitForMessage(socket: WebSocket): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    socket.once('message', (data) => {
+      try { resolve(JSON.parse(String(data))) } catch (err) { reject(err) }
+    })
+    socket.once('error', reject)
+  })
+}
+
+describe('createServer', () => {
+  it('serves HTTP /health and /projects', async () => {
+    const store = new FileStore(path.join(root, 's1'))
+    const bus = createBus(store)
+    const server = await createServer(store, bus, { port: 0 })
+    await server.start()
+    try {
+      const addr = (server.app as any).server.address() as { port: number }
+      const res = await fetch(`http://127.0.0.1:${addr.port}/health`)
+      expect(res.status).toBe(200)
+      expect(await res.json()).toEqual({ ok: true })
+
+      const res2 = await fetch(`http://127.0.0.1:${addr.port}/projects`)
+      expect(await res2.json()).toEqual([])
+    } finally {
+      await server.stop()
+    }
+  })
+
+  it('handles JSON-RPC over WebSocket', async () => {
+    const store = new FileStore(path.join(root, 's2'))
+    const bus = createBus(store)
+    const server = await createServer(store, bus, { port: 0 })
+    await server.start()
+    try {
+      const addr = (server.app as any).server.address() as { port: number }
+      const socket = new WebSocket(`ws://127.0.0.1:${addr.port}/ws`)
+      await new Promise((resolve) => socket.once('open', resolve))
+
+      // project.add
+      socket.send(JSON.stringify({ id: 1, method: 'project.add', params: { id: 'p1', name: 'P1', repoPath: '/tmp/p1' } }))
+      const r1 = (await waitForMessage(socket)) as { id: unknown; result?: unknown; error?: unknown }
+      expect(r1.id).toBe(1)
+      expect((r1.result as { id: string }).id).toBe('p1')
+
+      // project.list
+      socket.send(JSON.stringify({ id: 2, method: 'project.list', params: {} }))
+      const r2 = (await waitForMessage(socket)) as { result?: unknown }
+      expect((r2.result as unknown[]).length).toBe(1)
+
+      // project.info
+      socket.send(JSON.stringify({ id: 3, method: 'project.info', params: { pid: 'p1' } }))
+      const r3 = (await waitForMessage(socket)) as { result?: unknown }
+      expect((r3.result as { project: { id: string } }).project.id).toBe('p1')
+
+      // unknown method -> error
+      socket.send(JSON.stringify({ id: 4, method: 'no.such.method', params: {} }))
+      const r4 = (await waitForMessage(socket)) as { error?: unknown }
+      expect(r4.error).toBeDefined()
+
+      socket.close()
+    } finally {
+      await server.stop()
+    }
+  })
+
+  it('broadcasts bus events to connected WebSocket clients', async () => {
+    const store = new FileStore(path.join(root, 's3'))
+    const bus = createBus(store)
+    const server = await createServer(store, bus, { port: 0 })
+    await server.start()
+    try {
+      const addr = (server.app as any).server.address() as { port: number }
+      const socket = new WebSocket(`ws://127.0.0.1:${addr.port}/ws`)
+      await new Promise((resolve) => socket.once('open', resolve))
+
+      bus.emit({ kind: 'project.write', project: 'p1', at: 'now' })
+
+      const msg = (await waitForMessage(socket)) as { type?: string; event?: unknown }
+      expect(msg.type).toBe('event')
+      expect((msg.event as { kind: string }).kind).toBe('project.write')
+
+      socket.close()
+    } finally {
+      await server.stop()
+    }
+  })
+})

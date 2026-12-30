@@ -10,6 +10,8 @@ import { builtinFlow } from '../../../packages/core/src/flows.js'
 import { runFlow } from '../../../packages/core/src/flow.js'
 import { continuePlanLoop } from '../../../packages/core/src/planloop.js'
 import { PLAN_PROGRESS } from '../../../packages/core/src/probes.js'
+import { createBus } from '../../../packages/core/src/events.js'
+import { createServer } from '../../../packages/core/src/server.js'
 
 const dataDir = process.env.AUTOFACTORY_DATA_DIR ?? path.join(process.cwd(), 'data')
 const store = new FileStore(dataDir)
@@ -190,11 +192,37 @@ async function main(): Promise<void> {
       }
       break
     }
+    case 'serve': {
+      const { positionals, flags } = parseFlags(args)
+      if (positionals.length > 0) {
+        console.error('usage: autofactory serve [--port <port>]')
+        process.exit(2)
+      }
+      const port = Number(
+        typeof flags.port === 'string' ? flags.port : process.env.AUTOFACTORY_PORT ?? 8093,
+      )
+      if (!Number.isFinite(port)) {
+        console.error('serve: invalid port')
+        process.exit(2)
+      }
+      const bus = createBus(store)
+      const server = await createServer(store, bus, { port })
+      await server.start()
+      console.log(`autofactory serve on http://127.0.0.1:${port} (WS /ws)`)
+      await new Promise<void>((resolve) => {
+        const onSignal = (): void => resolve()
+        process.once('SIGTERM', onSignal)
+        process.once('SIGINT', onSignal)
+      })
+      await server.stop()
+      console.log('autofactory serve stopped')
+      break
+    }
     default: {
       console.log('autofactory (factory3) — control metamodel backend')
       console.log('')
       console.log(
-        'usage: autofactory init <repo-path> | objective <project> <id> <title> [statement] [--plan <path>] [--probe <name>] | run <project> <objective> [flow-id] | status <project> <objective> [--json] | list',
+        'usage: autofactory init <repo-path> | objective <project> <id> <title> [statement] [--plan <path>] [--probe <name>] | run <project> <objective> [flow-id] | status <project> <objective> [--json] | list | serve [--port <port>]',
       )
       process.exit(0)
     }

@@ -99,3 +99,5 @@ export {
   type ContinuePlanResult,
   continuePlanLoop,
 } from './planloop.js'
+export { type Bus, type BusEvent, createBus } from './events.js'
+export { type Server, type ServerOptions, createServer } from './server.js'
