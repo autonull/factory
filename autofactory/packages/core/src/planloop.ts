@@ -32,7 +32,11 @@ import {
   selectModel,
   resolveRoutingMode,
 } from './models.js'
-import { compileControlModel, snapshotPolicy } from './policy.js'
+import {
+  compileControlModel,
+  snapshotPolicy,
+  requiredProbesForRigor,
+} from './policy.js'
 import { runOpencode, textOf, type OpencodeResult } from './opencode.js'
 import { runProbe, loadProbes, PLAN_PROGRESS } from './probes.js'
 import { parsePlanProgress } from './plan.js'
@@ -122,6 +126,7 @@ export async function continuePlanLoop(
   let lastProbeOutcome: ReturnType<typeof runProbe> | undefined
   let lastVerify: string | undefined
   let lmError: string | undefined
+  let requiredProbeFailed = false
 
   for (let i = 1; i <= maxIterations && !completed; i++) {
     iterations = i
@@ -390,7 +395,45 @@ export async function continuePlanLoop(
     } catch {
       progress = { done: 0, total: 0, next: undefined, complete: false }
     }
-    completed = progress.complete
+    if (progress.complete) {
+      const required = requiredProbesForRigor(policy.dials?.rigor?.value)
+      const registry = loadProbes(repoDir)
+      let allRequiredPassed = true
+      for (const name of required) {
+        const cfg = registry[name]
+        if (!cfg) continue
+        const reqOutcome = runProbe(name, cfg, repoDir)
+        store.appendObservation(
+          pid,
+          oid,
+          newObservation(flowRunId, name, 'measured', `step:required:${name}`, {
+            output: reqOutcome.observation.output,
+            at: now(),
+          }),
+        )
+        store.appendEvent({
+          kind: 'probe.required',
+          project: pid,
+          objective: oid,
+          flowRun: flowRunId,
+          step: name,
+          passed: reqOutcome.passed,
+          at: now(),
+        })
+        if (!reqOutcome.passed) {
+          allRequiredPassed = false
+          store.appendDecision(
+            pid,
+            oid,
+            newDecision(flowRunId, 'retry', `required probe ${name} failed (rigor)`, 'agent'),
+          )
+        }
+      }
+      requiredProbeFailed = !allRequiredPassed
+      completed = allRequiredPassed
+    } else {
+      requiredProbeFailed = false
+    }
   }
 
   flowRun.status = completed ? 'completed' : 'failed'
@@ -400,7 +443,8 @@ export async function continuePlanLoop(
   // ---- acceptance -> objective status ----
   const observations = store.listObservations(pid, oid)
   const evaluation = evaluateAcceptance(objective.acceptance, observations)
-  const status = guardViolated ? 'failed' : objectiveStatus(evaluation)
+  const status =
+    guardViolated || requiredProbeFailed ? 'failed' : objectiveStatus(evaluation)
 
   // write report
   const objectiveDir = store.objectiveDir(pid, oid)

@@ -137,6 +137,20 @@ function toDials(
   return dials
 }
 
+export function requiredProbesForRigor(rigor: number | undefined): string[] {
+  if (rigor === undefined) return []
+  if (rigor >= 2) return ['typecheck', 'test', 'lint']
+  if (rigor === 1) return ['typecheck', 'test']
+  return []
+}
+
+export function gatesForOversight(oversight: number | undefined): string[] {
+  if (oversight === undefined) return []
+  if (oversight >= 2) return ['human-approval']
+  if (oversight === 1) return ['review-required']
+  return []
+}
+
 export function compileControlModel(
   id: string,
   name: string,
@@ -151,10 +165,16 @@ export function compileControlModel(
       dials[name] = { ...dials[name], value }
     }
   }
+  const gates = [
+    ...new Set([
+      ...(levelGates[level] ?? []),
+      ...gatesForOversight(dials.oversight?.value),
+    ]),
+  ]
   return newControlModel(id, name, level, {
     grants,
     dials,
-    gates: levelGates[level],
+    gates,
   })
 }
 

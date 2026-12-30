@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import {
   compileControlModel,
+  requiredProbesForRigor,
+  gatesForOversight,
   PRESETS,
   authorize,
   resolvePolicy,
@@ -38,6 +40,21 @@ describe('compileControlModel', () => {
     expect(base.dials.oversight.value).toBe(1)
     expect(ov.dials.rigor.value).toBe(2)
     expect(ov.dials.thrift.value).toBe(0)
+  })
+
+  it('maps rigor to required probes and oversight to gates', () => {
+    expect(requiredProbesForRigor(0)).toEqual([])
+    expect(requiredProbesForRigor(1)).toEqual(['typecheck', 'test'])
+    expect(requiredProbesForRigor(2)).toEqual(['typecheck', 'test', 'lint'])
+    expect(gatesForOversight(0)).toEqual([])
+    expect(gatesForOversight(1)).toEqual(['review-required'])
+    expect(gatesForOversight(2)).toEqual(['human-approval'])
+
+    const interactive = compileControlModel('cm', 'm', 'L2', 'interactive')
+    expect(interactive.gates).toContain('human-approval')
+    const flow = compileControlModel('cm', 'm', 'L2', 'flow')
+    expect(flow.gates).not.toContain('human-approval')
+    expect(flow.gates).not.toContain('review-required')
   })
 })
 

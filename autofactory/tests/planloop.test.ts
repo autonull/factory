@@ -145,6 +145,60 @@ describe('continuePlanLoop', () => {
     else process.env.AUTOFACTORY_MODEL = savedModel
   })
 
+  it('enforces rigor required probes before completion and skips at low rigor', async () => {
+    const makeStore = (name: string, typecheckExit: number, testExit: number) => {
+      const dir = path.join(root, name)
+      const r = path.join(dir, 'repo')
+      fs.mkdirSync(path.join(r, 'factory'), { recursive: true })
+      fs.writeFileSync(
+        path.join(r, 'factory', 'project.json'),
+        JSON.stringify({
+          probes: {
+            typecheck: ['node', '-e', `process.exit(${typecheckExit})`],
+            test: ['node', '-e', `process.exit(${testExit})`],
+          },
+        }),
+        'utf8',
+      )
+      fs.writeFileSync(path.join(r, 'TODO.md'), '- [x] done\n', 'utf8')
+      const s = new FileStore(path.join(dir, 'data'))
+      s.writeProject(newProject('proj', 'Proj', r))
+      return s
+    }
+    const run = (s: FileStore, oid: string, autonomy: 'L2' | 'L4') => {
+      const objective = newObjective('proj', oid, 'Rigor', 'Rigor test', {
+        planPath: 'TODO.md',
+        autonomy,
+        acceptance: [{ probe: 'plan.progress', op: 'pass', target: true }],
+      })
+      s.writeObjective('proj', objective)
+      return continuePlanLoop(s, 'proj', oid, objective, {
+        planPath: 'TODO.md',
+        binary: FIXTURE,
+        maxIterations: 1,
+      })
+    }
+
+    const passStore = makeStore('rigor-pass', 0, 0)
+    const passResult = await run(passStore, 'obj', 'L2')
+    expect(passResult.status).toBe('achieved')
+    const passProbes = passStore.listObservations('proj', 'obj').map((o) => o.probe)
+    expect(passProbes).toContain('typecheck')
+    expect(passProbes).toContain('test')
+    expect(passStore.readFlowRun('proj', 'obj', passResult.flowRunId)!.policy?.dials?.rigor?.value).toBe(1)
+
+    const failStore = makeStore('rigor-fail', 0, 1)
+    const failResult = await run(failStore, 'obj', 'L2')
+    expect(failResult.status).toBe('failed')
+    expect(failStore.listObservations('proj', 'obj').some((o) => o.probe === 'test')).toBe(true)
+
+    const lowStore = makeStore('rigor-low', 0, 1)
+    const lowResult = await run(lowStore, 'obj', 'L4')
+    expect(lowResult.status).toBe('achieved')
+    const lowProbes = lowStore.listObservations('proj', 'obj').map((o) => o.probe)
+    expect(lowProbes).not.toContain('test')
+  })
+
   it('routes models by thrift mode and objective override', async () => {
     const savedModel = process.env.AUTOFACTORY_MODEL
     delete process.env.AUTOFACTORY_MODEL
