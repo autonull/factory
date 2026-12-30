@@ -7,8 +7,10 @@ import {
   type FlowDef,
   type FlowRun,
   type StepRun,
+  type Usage,
   newFlowRun,
   newStepRun,
+  newUsage,
   now,
 } from './types.js'
 import {
@@ -137,6 +139,29 @@ function runProbe(config: ProbeConfig): ProbeResult {
     stderr: result.stderr ?? '',
     durationMs: Date.now() - start,
   }
+}
+
+export function usageSoFar(store: FileStore, pid: string, oid: string): { tokens: number; seconds: number } {
+  let tokens = 0
+  let seconds = 0
+  for (const u of store.listUsage(pid, oid)) {
+    if (typeof u.tokens === 'number') tokens += u.tokens
+    if (typeof u.seconds === 'number') seconds += u.seconds
+  }
+  return { tokens, seconds }
+}
+
+/** Returns an exhaustion message if the budget is already spent, else undefined. */
+export function budgetMessage(
+  budget: { maxUsd?: number; maxTokens?: number; maxWallclockSec?: number; onExhaustion?: string } | undefined,
+  used: { tokens: number; seconds: number },
+): string | undefined {
+  if (!budget) return undefined
+  if (budget.maxTokens !== undefined && used.tokens >= budget.maxTokens)
+    return `token budget exhausted (${used.tokens} >= ${budget.maxTokens})`
+  if (budget.maxWallclockSec !== undefined && used.seconds >= budget.maxWallclockSec)
+    return `wallclock budget exhausted (${used.seconds}s >= ${budget.maxWallclockSec}s)`
+  return undefined
 }
 
 // Files changed in the working tree (unstaged), relative to cwd.
@@ -285,9 +310,28 @@ const handlers: Record<
 
     // session dispatch: config > objective.sessionId > fresh; --fork creates new
     let sessionId = config.sessionId
-    const objective = store.readObjective(pid, oid)
+    const objective = store.readObjective(pid, oid)!
     if (!sessionId && objective) sessionId = objective.sessionId
     const fork = !!config.fork
+
+    // M5.2: budget check before spending LM tokens/time.
+    const used = usageSoFar(store, pid, oid)
+    const exhausted = budgetMessage(objective?.budget, used)
+    if (exhausted) {
+      const onEx = objective?.budget?.onExhaustion ?? 'pause'
+      if (onEx === 'pause') {
+        flowRun.status = 'paused'
+        flowRun.completedAt = now()
+        store.writeFlowRun(pid, oid, flowRun)
+        try {
+          store.writeObjective(pid, { ...objective, status: 'blocked', updated: now() })
+        } catch {
+          // best effort
+        }
+        throw new FlowError(step.id, `lm paused: ${exhausted}`, { paused: true, reason: exhausted })
+      }
+      throw new FlowError(step.id, `lm blocked: ${exhausted}`, { blocked: true, reason: exhausted })
+    }
 
     const logDir = path.join(objectiveDir, 'output')
     fs.mkdirSync(logDir, { recursive: true })
@@ -317,6 +361,12 @@ const handlers: Record<
           })
         },
       })
+    sessionId = result.sessionID || sessionId
+    // M5.2: record usage from part.tokens and wallclock duration.
+    store.appendUsage(pid, oid, newUsage(flowRun.id, model, {
+      tokens: result.tokens,
+      seconds: result.durationMs,
+    }))
     } catch (err) {
       throw new FlowError(
         step.id,
@@ -482,6 +532,20 @@ export async function runFlow(
         stepRun.output = { ...(stepRun.output ?? {}), ...err.output }
       }
       store.writeStepRun(pid, oid, run.id, stepRun)
+      if (err instanceof FlowError && err.output?.paused) {
+        // run.status was already set to 'paused' by the step (budget pause)
+        store.writeFlowRun(pid, oid, run)
+        store.appendEvent({
+          kind: 'flow-run.paused',
+          project: pid,
+          objective: oid,
+          flowRun: run.id,
+          step: step.id,
+          error: stepRun.error,
+          at: now(),
+        })
+        return run
+      }
       run.status = 'failed'
       store.writeFlowRun(pid, oid, run)
       store.appendEvent({

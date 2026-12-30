@@ -4,7 +4,7 @@
 full-vision reference; do not extend it.
 **Date:** 2026-12-30
 **Target:** `autofactory/` (factory3).
-**Progress:** `<!-- factory:progress: 78% -->` (11/14 slices: through M5.1 done)
+**Progress:** `<!-- factory:progress: 85% -->` (12/14 slices: through M5.2 done)
 
 ---
 
@@ -189,8 +189,10 @@ Self-host bootstrap may begin here (§12).**
   enforces `cmd.exec` allowlist via `authorize` (denial → blocked step +
   event); `lm` handler checks post-run `git diff` stays within `repo.write`
   scope; `git.push` off by default in every preset.
-- [ ] **M5.2 budget.** Token/time caps checked before `lm`; usage from
-  `part.tokens`; exhaustion → pause/fail per budget policy.
+- [x] **M5.2 budget.** lm handler checks budget (maxTokens / maxWallclockSec)
+  against accumulated usage before spending; appends Usage (tokens from
+  part.tokens + wallclock) after each step; exhaustion pauses (objective
+  blocked, run paused) or fails per onExhaustion.
 
 ### M6 — Close the loop
 

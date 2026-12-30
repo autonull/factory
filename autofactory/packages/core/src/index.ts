@@ -38,7 +38,17 @@ export {
   defaultGrant,
   defaultDial,
 } from './types.js'
-export { runFlow, type ProbeConfig, type GateConfig, type EmitConfig, type ProbeResult, type CmdConfig, type CmdResult } from './flow.js'
+export {
+  runFlow,
+  type ProbeConfig,
+  type GateConfig,
+  type EmitConfig,
+  type ProbeResult,
+  type CmdConfig,
+  type CmdResult,
+  usageSoFar,
+  budgetMessage,
+} from './flow.js'
 export {
   runOpencode,
   type RunOpencodeOptions,
