@@ -24,7 +24,15 @@ import {
   newUsage,
   now,
 } from './types.js'
-import { loadModels, resolveModel, nextModel, recordModelFailure } from './models.js'
+import {
+  loadModels,
+  resolveModel,
+  nextModel,
+  recordModelFailure,
+  selectModel,
+  resolveRoutingMode,
+} from './models.js'
+import { compileControlModel, snapshotPolicy } from './policy.js'
 import { runOpencode, textOf, type OpencodeResult } from './opencode.js'
 import { runProbe, loadProbes, PLAN_PROGRESS } from './probes.js'
 import { parsePlanProgress } from './plan.js'
@@ -76,17 +84,29 @@ export async function continuePlanLoop(
   const planAbs = path.resolve(repoDir, planPath)
 
   const flowRunId = `run-${Date.now()}`
+  const policy = snapshotPolicy(
+    compileControlModel(`run-${flowRunId}`, 'run-policy', objective.autonomy),
+  )
   const flowRun = {
     ...newFlowRun(oid, 'continue-plan-loop', flowRunId),
     status: 'running' as FlowRun['status'],
+    policy,
     startedAt: now(),
   }
   store.writeFlowRun(pid, oid, flowRun)
 
-  // model resolution: explicit > AUTOFACTORY_MODEL > first enabled in models.json
+  // model resolution: explicit env > thrift routing mode (objective override or dial)
   const envModel = process.env.AUTOFACTORY_MODEL
   const models = loadModels(store.root)
-  const model = resolveModel(models, envModel)
+  const routingMode = resolveRoutingMode(policy, objective.routingMode)
+  const routingOptions = {
+    mode: routingMode,
+    qualityFloor: objective.qualityFloor,
+  }
+  const model =
+    envModel && envModel.length > 0
+      ? envModel
+      : selectModel(models, routingOptions)?.id ?? resolveModel(models)
 
   // D3: capture guard baseline before the loop
   const baseline = captureGuardBaseline(repoDir, planAbs)
@@ -276,7 +296,7 @@ export async function continuePlanLoop(
       }
       if (attempt >= maxAttempts) break
       const allModels = loadModels(store.root)
-      const nxt = nextModel(allModels)
+      const nxt = selectModel(allModels, routingOptions) ?? nextModel(allModels)
       if (!nxt) break // no more models available
       currentModel = nxt.id
     }

@@ -3,7 +3,7 @@
 Short executable plan; see `OC_TODO9.md` for briefing and deferred roadmap.
 One verified slice per commit (`pnpm verify` green, checkbox ticked).
 
-- [ ] T1 thrift routing modes in models/planloop (priority/frugal/balanced/quality; tests)
+- [x] T1 thrift routing modes in models/planloop (priority/frugal/balanced/quality; tests)
 - [ ] T2 rigor required probes and oversight gates from dials (tests)
 - [ ] T3 autonomy preset selector + effective policy display + objective override (server/UI; tests)
 - [ ] T4 context-threshold auto-fresh (deferred A4) if cheap; else document deferral

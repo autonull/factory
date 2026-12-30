@@ -24,6 +24,7 @@ import { FileStore } from './store.js'
 import {
   ModelProfileSchema,
   type ModelProfile,
+  type Policy,
   newDecision,
   newUsage,
   now,
@@ -130,6 +131,131 @@ export function nextModel(models: ModelProfile[]): ModelProfile | undefined {
 export function isCooling(model: ModelProfile, nowMs = Date.now()): boolean {
   if (!model.cooldownUntil) return false
   return new Date(model.cooldownUntil).getTime() > nowMs
+}
+
+/* ---------- thrift routing modes ---------- */
+
+export type RoutingMode = 'priority' | 'frugal' | 'balanced' | 'quality'
+
+export interface ModelRoutingOptions {
+  mode?: RoutingMode
+  qualityFloor?: number
+  maxUsd?: number
+  estimatedTokens?: number
+  requiredContext?: number
+  nowMs?: number
+}
+
+export function resolveRoutingMode(
+  policy: Policy | undefined,
+  override?: RoutingMode,
+): RoutingMode {
+  if (override) return override
+  const thrift = policy?.dials?.thrift?.value
+  if (thrift === 0) return 'quality'
+  if (thrift === 2) return 'frugal'
+  if (thrift === 1) return 'balanced'
+  return 'priority'
+}
+
+/** Average numeric price unit from `ModelProfile.price` (e.g. USD/1M tokens). */
+export function modelPriceValue(model: ModelProfile): number | undefined {
+  const price = model.price
+  if (!price) return undefined
+  const nums = Object.values(price).filter(
+    (v): v is number => typeof v === 'number' && Number.isFinite(v),
+  )
+  if (nums.length === 0) return undefined
+  return nums.reduce((sum, v) => sum + v, 0) / nums.length
+}
+
+export function estimateModelCostUsd(
+  model: ModelProfile,
+  tokens: number,
+): number | undefined {
+  const unit = modelPriceValue(model)
+  if (unit === undefined) return undefined
+  return (tokens / 1_000_000) * unit
+}
+
+function priorityOrder(models: ModelProfile[], a: ModelProfile, b: ModelProfile): number {
+  const pa = a.priority ?? Infinity
+  const pb = b.priority ?? Infinity
+  if (pa !== pb) return pa - pb
+  return models.indexOf(a) - models.indexOf(b)
+}
+
+function satisfiesLimits(
+  model: ModelProfile,
+  options: ModelRoutingOptions,
+  nowMs: number,
+): boolean {
+  if (model.enabled === false) return false
+  if (isCooling(model, nowMs)) return false
+  if (options.requiredContext !== undefined) {
+    if (model.contextWindow === undefined || model.contextWindow < options.requiredContext) {
+      return false
+    }
+  }
+  if (
+    options.maxUsd !== undefined &&
+    options.estimatedTokens !== undefined
+  ) {
+    const cost = estimateModelCostUsd(model, options.estimatedTokens)
+    if (cost !== undefined && cost > options.maxUsd) return false
+  }
+  return true
+}
+
+/**
+ * Select a model under a thrift routing mode.
+ *  - priority: lowest priority number (current behaviour)
+ *  - frugal: cheapest above qualityFloor (or all if none meet the floor)
+ *  - balanced: highest quality per price unit
+ *  - quality: highest quality
+ * Unknown prices fall back to priority order for balanced/frugal.
+ */
+export function selectModel(
+  models: ModelProfile[],
+  options: ModelRoutingOptions = {},
+): ModelProfile | undefined {
+  const mode = options.mode ?? 'priority'
+  const nowMs = options.nowMs ?? Date.now()
+  const candidates = models.filter((m) => satisfiesLimits(m, options, nowMs))
+  if (candidates.length === 0) return undefined
+  const byPriority = [...candidates].sort((a, b) => priorityOrder(models, a, b))
+  if (mode === 'priority') return byPriority[0]
+  if (mode === 'quality') {
+    return [...candidates].sort(
+      (a, b) => b.quality - a.quality || priorityOrder(models, a, b),
+    )[0]
+  }
+  if (mode === 'frugal') {
+    const floor = options.qualityFloor ?? 0
+    const above = candidates.filter((m) => m.quality >= floor)
+    const pool = above.length > 0 ? above : candidates
+    const priced = pool
+      .map((m) => ({ m, price: modelPriceValue(m) }))
+      .filter((x): x is { m: ModelProfile; price: number } => x.price !== undefined)
+    if (priced.length === 0) return byPriority[0]
+    return priced.sort(
+      (a, b) =>
+        a.price - b.price ||
+        b.m.quality - a.m.quality ||
+        priorityOrder(models, a.m, b.m),
+    )[0].m
+  }
+  const priced = candidates
+    .map((m) => ({ m, price: modelPriceValue(m) }))
+    .filter((x): x is { m: ModelProfile; price: number } =>
+      x.price !== undefined && x.price > 0,
+    )
+  if (priced.length === 0) return byPriority[0]
+  return priced.sort(
+    (a, b) =>
+      b.m.quality / b.price - a.m.quality / a.price ||
+      priorityOrder(models, a.m, b.m),
+  )[0].m
 }
 
 /** Return a copy of `models` with `modelId` cooled down for `cooldownSec`. */

@@ -15,6 +15,9 @@ import {
   modelEnabled,
   recordModelFailure,
   fetchOpencodeModels,
+  selectModel,
+  resolveRoutingMode,
+  estimateModelCostUsd,
   type RecordModelFailureOptions,
 } from '../packages/core/src/models.js'
 import { type ModelProfile } from '../packages/core/src/types.js'
@@ -233,6 +236,65 @@ describe('recordModelFailure', () => {
 function newObjectiveTest(pid: string, oid: string) {
   return newObjective(pid, oid, 't', 's')
 }
+
+describe('selectModel routing modes', () => {
+  const expensive: ModelProfile = {
+    id: 'expensive', provider: 'p', quality: 90,
+    price: { input: 12, output: 12 }, priority: 0, enabled: true, schemaVersion: 2,
+  }
+  const mid: ModelProfile = {
+    id: 'mid', provider: 'p', quality: 80,
+    price: { input: 1, output: 1 }, priority: 1, enabled: true, schemaVersion: 2,
+  }
+  const cheap: ModelProfile = {
+    id: 'cheap', provider: 'p', quality: 30,
+    price: { input: 0.5, output: 0.5 }, priority: 2, enabled: true, schemaVersion: 2,
+  }
+  const models = [expensive, mid, cheap]
+
+  it('priority picks the lowest priority number', () => {
+    expect(selectModel(models, { mode: 'priority' })?.id).toBe('expensive')
+  })
+
+  it('quality picks the highest quality', () => {
+    expect(selectModel(models, { mode: 'quality' })?.id).toBe('expensive')
+  })
+
+  it('frugal picks the cheapest above the quality floor', () => {
+    expect(selectModel(models, { mode: 'frugal', qualityFloor: 70 })?.id).toBe('mid')
+    expect(selectModel(models, { mode: 'frugal', qualityFloor: 0 })?.id).toBe('cheap')
+  })
+
+  it('balanced picks the best quality per price', () => {
+    // cheap 30/0.5=60, mid 80/1=80, expensive 90/12=7.5 -> mid
+    expect(selectModel(models, { mode: 'balanced' })?.id).toBe('mid')
+  })
+
+  it('filters disabled, cooling, context and budget candidates', () => {
+    const disabled = { ...expensive, enabled: false }
+    const cooling = { ...mid, cooldownUntil: '2099-01-01T00:00:00.000Z' }
+    const small = { ...cheap, id: 'small', contextWindow: 1000 }
+    const big = { ...mid, id: 'big', contextWindow: 200000 }
+    expect(selectModel([disabled, cooling], { mode: 'quality' })).toBeUndefined()
+    expect(selectModel([small, big], { mode: 'quality', requiredContext: 10000 })?.id).toBe('big')
+    expect(estimateModelCostUsd(expensive, 1_000_000)).toBe(12)
+    expect(
+      selectModel([expensive, mid], { mode: 'frugal', maxUsd: 1, estimatedTokens: 1_000_000 })?.id,
+    ).toBe('mid')
+  })
+
+  it('resolveRoutingMode maps thrift dial and objective override', () => {
+    const mk = (thrift: number) => ({
+      grants: {}, gates: [],
+      dials: { thrift: { value: thrift, bounds: { min: 0, max: 2 }, proposeOnly: false } },
+    })
+    expect(resolveRoutingMode(mk(0))).toBe('quality')
+    expect(resolveRoutingMode(mk(1))).toBe('balanced')
+    expect(resolveRoutingMode(mk(2))).toBe('frugal')
+    expect(resolveRoutingMode(undefined)).toBe('priority')
+    expect(resolveRoutingMode(mk(0), 'priority')).toBe('priority')
+  })
+})
 
 describe('fetchOpencodeModels', () => {
   it('parses provider/model lines from a stub binary and filters by provider', () => {

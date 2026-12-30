@@ -144,4 +144,46 @@ describe('continuePlanLoop', () => {
     if (savedModel === undefined) delete process.env.AUTOFACTORY_MODEL
     else process.env.AUTOFACTORY_MODEL = savedModel
   })
+
+  it('routes models by thrift mode and objective override', async () => {
+    const savedModel = process.env.AUTOFACTORY_MODEL
+    delete process.env.AUTOFACTORY_MODEL
+    const dir = path.join(root, 'routing')
+    const routingRepo = path.join(dir, 'repo')
+    fs.mkdirSync(routingRepo, { recursive: true })
+    fs.writeFileSync(path.join(routingRepo, 'TODO.md'), '- [x] done\n', 'utf8')
+    const routingStore = new FileStore(path.join(dir, 'data'))
+    fs.mkdirSync(path.join(dir, 'data'), { recursive: true })
+    fs.writeFileSync(
+      path.join(dir, 'data', 'models.json'),
+      JSON.stringify([
+        { id: 'expensive', provider: 'p', quality: 90, price: { input: 10, output: 10 }, priority: 0, enabled: true, schemaVersion: 2 },
+        { id: 'cheap', provider: 'p', quality: 40, price: { input: 1, output: 1 }, priority: 1, enabled: true, schemaVersion: 2 },
+      ]),
+      'utf8',
+    )
+    routingStore.writeProject(newProject('proj', 'Proj', routingRepo))
+    const objective = newObjective('proj', 'obj', 'Routing', 'Pick cheap', {
+      planPath: 'TODO.md',
+      routingMode: 'frugal',
+      qualityFloor: 30,
+      acceptance: [{ probe: 'plan.progress', op: 'pass', target: true }],
+    })
+    routingStore.writeObjective('proj', objective)
+    try {
+      const result = await continuePlanLoop(routingStore, 'proj', 'obj', objective, {
+        planPath: 'TODO.md',
+        binary: FIXTURE,
+        maxIterations: 1,
+      })
+      expect(result.status).toBe('achieved')
+      const usage = routingStore.listUsage('proj', 'obj')
+      expect(usage[0].model).toBe('cheap')
+      const run = routingStore.readFlowRun('proj', 'obj', result.flowRunId)!
+      expect(run.policy?.dials?.thrift?.value).toBe(1)
+    } finally {
+      if (savedModel === undefined) delete process.env.AUTOFACTORY_MODEL
+      else process.env.AUTOFACTORY_MODEL = savedModel
+    }
+  })
 })
