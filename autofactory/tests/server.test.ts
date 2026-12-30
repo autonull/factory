@@ -51,6 +51,11 @@ describe('createServer', () => {
       const body = await dash.text()
       expect(body).toContain('Autofactory Dashboard')
       expect(body).toContain('/ws')
+      // Models view hooks
+      expect(body).toContain('id="nav-models"')
+      expect(body).toContain('id="view-models"')
+      expect(body).toContain('id="models-list"')
+      expect(body).toContain('model.list')
 
       const rootRes = await fetch(`http://127.0.0.1:${addr.port}/`, { redirect: 'manual' })
       expect(rootRes.status).toBe(302)
@@ -89,6 +94,40 @@ describe('createServer', () => {
       socket.send(JSON.stringify({ id: 4, method: 'no.such.method', params: {} }))
       const r4 = (await waitForMessage(socket)) as { error?: unknown }
       expect(r4.error).toBeDefined()
+
+      socket.close()
+    } finally {
+      await server.stop()
+    }
+  })
+
+  it('model.list returns models.json entries from the store data dir', async () => {
+    const storeDir = path.join(root, 's5')
+    fs.mkdirSync(storeDir, { recursive: true })
+    fs.writeFileSync(
+      path.join(storeDir, 'models.json'),
+      JSON.stringify([
+        { id: 'm1', provider: 'p', quality: 90, priority: 1, enabled: true, price: { input: 1, output: 2 }, schemaVersion: 2 },
+        { id: 'm2', provider: 'p', quality: 50, priority: 2, enabled: false, cooldownUntil: '2099-01-01T00:00:00Z', schemaVersion: 2 },
+      ]),
+      'utf8',
+    )
+    const store = new FileStore(storeDir)
+    const bus = createBus(store)
+    const server = await createServer(store, bus, { port: 0 })
+    await server.start()
+    try {
+      const addr = (server.app as any).server.address() as { port: number }
+      const socket = new WebSocket(`ws://127.0.0.1:${addr.port}/ws`)
+      await new Promise((resolve) => socket.once('open', resolve))
+
+      socket.send(JSON.stringify({ id: 7, method: 'model.list', params: {} }))
+      const r7 = (await waitForMessage(socket)) as { result?: unknown }
+      const models = r7.result as Array<{ id: string; enabled?: boolean; priority?: number }>
+      expect(models.map((m) => m.id)).toEqual(['m1', 'm2'])
+      const m1 = models.find((m) => m.id === 'm1')!
+      expect(m1.enabled).toBe(true)
+      expect(m1.priority).toBe(1)
 
       socket.close()
     } finally {

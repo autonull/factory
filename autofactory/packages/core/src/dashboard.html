@@ -54,6 +54,7 @@
   <div class="nav">
     <button id="nav-projects" class="active">Projects</button>
     <button id="nav-activity">Activity</button>
+    <button id="nav-models">Models</button>
   </div>
 
   <div id="view-projects"></div>
@@ -62,6 +63,7 @@
     <a class="btn" style="margin-bottom:10px" onclick="showProjects()">← Back to projects</a>
     <h2 id="obj-title">Objective</h2>
     <div class="muted" id="obj-sub"></div>
+    <div class="muted" id="obj-meta"></div>
     <div class="section">
       <div class="tab active" onclick="showTab('runs', this)">Runs</div>
       <div class="tab" onclick="showTab('observations', this)">Observations</div>
@@ -76,16 +78,23 @@
     <h2>Activity</h2>
     <div class="activity" id="activity-list"></div>
   </div>
+
+  <div id="view-models" style="display:none">
+    <a class="btn" style="margin-bottom:10px" onclick="showProjects()">← Back to projects</a>
+    <h2>Models</h2>
+    <div class="muted" id="models-sub">Loaded via the model.list RPC</div>
+    <div id="models-list" class="grid"></div>
+  </div>
 </div>
 <script>
 const STATUS = document.getElementById('status')
 const WS_URL = 'ws://' + location.host + '/ws'
 let socket = null
-let state = { projects: [], events: [], currentObjective: null }
+let state = { projects: [], events: [], currentObjective: null, models: [], objMeta: null }
 
 function connect() {
   socket = new WebSocket(WS_URL)
-  socket.onopen = () => { STATUS.textContent = '● online'; STATUS.className = 'status online'; rpc('project.list'); rpc('event.list', { n: 50 }) }
+  socket.onopen = () => { STATUS.textContent = '● online'; STATUS.className = 'status online'; rpc('project.list'); rpc('event.list', { n: 50 }); rpc('model.list') }
   socket.onclose = () => { STATUS.textContent = '● offline'; STATUS.className = 'status offline'; setTimeout(connect, 1500) }
   socket.onerror = () => { socket.close() }
   socket.onmessage = (ev) => {
@@ -97,14 +106,57 @@ function connect() {
 let rpcId = 0
 const pending = {}
 function rpc(method, params = {}) { const id = ++rpcId; pending[id] = { method, params }; socket.send(JSON.stringify({ id, method, params })) }
-function handleResult(id, result) { const p = pending[id]; if (!p) return; delete pending[id]; if (p.method === 'project.list') { state.projects = result; renderProjects() } else if (p.method === 'event.list') { state.events = result; renderActivity() } else if (p.method === 'project.info') { renderObjectiveDetail(result) } else if (p.method === 'run.list') { renderRuns(result) } else if (p.method === 'observation.list') { renderObservations(result) } else if (p.method === 'report.read') { document.getElementById('report-content').textContent = result.content || '(no report yet)' } }
+function handleResult(id, result) {
+  const p = pending[id]
+  if (!p) return
+  delete pending[id]
+  if (p.method === 'project.list') { state.projects = result; renderProjects() }
+  else if (p.method === 'event.list') { state.events = result; renderActivity() }
+  else if (p.method === 'project.info') { renderObjectiveDetail(result) }
+  else if (p.method === 'run.list') { renderRuns(result) }
+  else if (p.method === 'observation.list') { renderObservations(result) }
+  else if (p.method === 'report.read') {
+    document.getElementById('report-content').textContent = result.content || '(no report yet)'
+    state.objMeta = { ...(state.objMeta || {}), ...parseObjectiveMeta(result.content) }
+    renderObjectiveMeta()
+  }
+  else if (p.method === 'model.list') { state.models = result || []; renderModels() }
+}
+
+function parseObjectiveMeta(content) {
+  const text = content || ''
+  const modelMatch = text.match(/^Model: (.+)$/m)
+  const sessionMatch = text.match(/^Session: (.+)$/m)
+  const doneMatch = text.match(/- done:\s*(\d+)\s*\/\s*(\d+)/)
+  const nextMatch = text.match(/- next:\s*(.+)$/m)
+  return {
+    model: modelMatch ? modelMatch[1] : undefined,
+    session: sessionMatch ? sessionMatch[1] : undefined,
+    done: doneMatch ? Number(doneMatch[1]) : undefined,
+    total: doneMatch ? Number(doneMatch[2]) : undefined,
+    next: nextMatch ? nextMatch[1].trim() : undefined,
+  }
+}
+
+function renderObjectiveMeta() {
+  const el = document.getElementById('obj-meta')
+  const m = state.objMeta || {}
+  const parts = []
+  if (m.model !== undefined) parts.push(`model: ${escapeHtml(m.model)}`)
+  if (m.session !== undefined) parts.push(`session: ${escapeHtml(m.session)}`)
+  if (m.done !== undefined && m.total !== undefined) parts.push(`plan: ${m.done} / ${m.total}`)
+  if (m.next !== undefined) parts.push(`next: ${escapeHtml(m.next)}`)
+  el.textContent = parts.length ? parts.join('  ·  ') : ''
+}
 
 function showProjects() { document.getElementById('view-projects').style.display = ''; document.getElementById('view-objective').style.display = 'none'; document.getElementById('view-activity').style.display = 'none'; document.getElementById('nav-projects').classList.add('active'); document.getElementById('nav-activity').classList.remove('active'); state.currentObjective = null; renderProjects() }
-function showActivity() { document.getElementById('view-projects').style.display = 'none'; document.getElementById('view-objective').style.display = 'none'; document.getElementById('view-activity').style.display = ''; document.getElementById('nav-projects').classList.remove('active'); document.getElementById('nav-activity').classList.add('active'); renderActivity() }
+function showActivity() { document.getElementById('view-projects').style.display = 'none'; document.getElementById('view-objective').style.display = 'none'; document.getElementById('view-activity').style.display = ''; document.getElementById('nav-projects').classList.remove('active'); document.getElementById('nav-activity').classList.add('active'); document.getElementById('nav-models').classList.remove('active'); state.currentObjective = null; renderActivity() }
+function showModels() { document.getElementById('view-projects').style.display = 'none'; document.getElementById('view-objective').style.display = 'none'; document.getElementById('view-activity').style.display = 'none'; document.getElementById('view-models').style.display = ''; document.getElementById('nav-projects').classList.remove('active'); document.getElementById('nav-activity').classList.remove('active'); document.getElementById('nav-models').classList.add('active'); state.currentObjective = null; rpc('model.list'); renderModels() }
 function showTab(name, el) { document.querySelectorAll('.tab').forEach(t => t.classList.remove('active')); document.querySelectorAll('.tabcontent').forEach(t => t.classList.remove('shown')); el.classList.add('active'); document.getElementById('tab-' + name).classList.add('shown') }
 
 document.getElementById('nav-projects').onclick = showProjects
 document.getElementById('nav-activity').onclick = showActivity
+document.getElementById('nav-models').onclick = showModels
 
 function escapeHtml(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])) }
 
@@ -131,6 +183,10 @@ function renderObjectiveDetail(info) {
   document.getElementById('obj-sub').innerHTML = `<strong>${escapeHtml(p.id)}</strong> · ${escapeHtml(o.planPath || '—')} · probe: ${escapeHtml((o.acceptance && o.acceptance[0]) ? o.acceptance[0].probe : '—')}`
   state.objectivesByProject = state.objectivesByProject || {}
   state.objectivesByProject[p.id] = info.objectives
+  // seed meta from the objective (session) before the report arrives
+  state.objMeta = state.objMeta || {}
+  if (o) state.objMeta.session = o.sessionId || state.objMeta.session
+  renderObjectiveMeta()
   renderProjects()
   rpc('run.list', { pid: p.id, oid: o.id })
   rpc('observation.list', { pid: p.id, oid: o.id })
@@ -161,6 +217,21 @@ function renderActivity() {
   const el = document.getElementById('activity-list')
   if (!state.events.length) { el.innerHTML = '<div class="muted">No activity yet.</div>'; return }
   el.innerHTML = state.events.slice(0, 60).map(e => `<div class="ev">${escapeHtml(e.at || '')} <span class="mono">${escapeHtml(e.kind)}</span> ${e.project ? 'project='+escapeHtml(e.project):''} ${e.objective ? 'objective='+escapeHtml(e.objective):''} ${e.flowRun ? 'run='+escapeHtml(e.flowRun):''}</div>`).join('')
+}
+
+function renderModels() {
+  const el = document.getElementById('models-list')
+  if (!state.models.length) { el.innerHTML = '<div class="muted">No models.</div>'; return }
+  el.innerHTML = state.models.map(m => {
+    const enabled = m.enabled !== false
+    const price = m.price && typeof m.price === 'object' ? JSON.stringify(m.price) : '—'
+    const cooldown = m.cooldownUntil ? new Date(m.cooldownUntil) > new Date() ? 'cooling' : '—' : '—'
+    return `<div class="card">
+      <div style="display:flex;justify-content:space-between"><strong>${escapeHtml(m.id)}</strong><span class="badge ${enabled ? 'active' : ''}">${enabled ? 'enabled' : 'disabled'}</span></div>
+      <div class="muted">provider: ${escapeHtml(m.provider || '')} · priority: ${m.priority ?? '—'} · quality: ${m.quality ?? '—'}</div>
+      <div class="muted mono">price: ${escapeHtml(price)} · cooldown: ${escapeHtml(cooldown)}</div>
+    </div>`
+  }).join('')
 }
 
 connect()

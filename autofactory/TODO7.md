@@ -37,7 +37,7 @@ Found by manual verification after TODO6 (147 tests were green):
     both `{op:"pass", target:true}` and `{op:"==", target:0}`; a failed probe
     satisfies neither; `plan.progress` acceptance still works.
 
-- [ ] **H2 — Dashboard Models view + objective metadata.**
+- [x] **H2 — Dashboard Models view + objective metadata.**
   - `dashboard.html`: add a Models nav/view loaded via the `model.list` RPC
     (show identifier, enabled, priority, quality, price, cooldown); show the
     objective's model and session on the objective detail, and plan progress

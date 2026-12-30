@@ -251,7 +251,8 @@ function requireObjective(
 
 function readJsonOptional(store: FileStore, file: string): unknown {
   try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'))
+    const filePath = path.isAbsolute(file) ? file : path.join(store.dataDir, file)
+    return JSON.parse(fs.readFileSync(filePath, 'utf8'))
   } catch {
     return null
   }
