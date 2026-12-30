@@ -46,3 +46,10 @@ export {
   type OpencodeError,
   type OpencodeLine,
 } from './opencode.js'
+export {
+  type PlanProgress,
+  parsePlanProgress,
+  readPlanProgress,
+  findTodoPlans,
+} from './plan.js'
+export { type GitState, gitState } from './git.js'

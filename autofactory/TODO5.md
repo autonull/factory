@@ -4,7 +4,7 @@
 full-vision reference; do not extend it.
 **Date:** 2026-12-30
 **Target:** `autofactory/` (factory3).
-**Progress:** `<!-- factory:progress: 7% -->` (1/14 slices: M1.1 done)
+**Progress:** `<!-- factory:progress: 14% -->` (2/14 slices: M1.1, M1.2 done)
 
 ---
 
@@ -125,7 +125,7 @@ autofactory serve [--port 8093]
   stop grace, error classification. Tested against `tests/fixtures/fake-opencode.mjs`;
   real contract recorded in the module header (real CLI flag is `--session`,
   not `-s` as the TODO shorthand said).
-- [ ] **M1.2 `plan.ts` + `git.ts`.** Parse plan checkboxes (`- [ ]` / `- [x]`)
+- [x] **M1.2 `plan.ts` + `git.ts`.** Parse plan checkboxes (`- [ ]` / `- [x]`)
   → done/total/next/complete; detect `TODO*.md` files; git branch/head/dirty.
   Pure, tested; used by `plan.progress` probe and project info.
 - [ ] **M1.3 `probes.ts`.** Probe registry + auto-detect from package.json
