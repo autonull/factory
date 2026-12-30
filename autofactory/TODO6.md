@@ -1,0 +1,80 @@
+# TODO6.md — Autofactory: Hardening the Plan Loop (from self-build observations)
+
+**Status:** follow-up to `TODO5.md`; queue after TODO5's 14 slices complete.
+**Date:** 2026-12-30
+**Target:** `autofactory/` (factory3).
+
+---
+
+## 1. Why this exists
+
+Observed while factory2 + nemotron built TODO5 M1.1–M5.1 in two sessions:
+6 slices, 27→118 tests, every commit verified, ~30 min, one model.
+
+- **Deterministic checkboxes worked; self-reported progress did not.** At the
+  end of run 1 the model reported `Plan progress: 7` while M1.1–M1.3 (3/14,
+  21%) were committed. factory2's `continuation.ts` prefers reported progress
+  over checkbox-derived (`reported ?? marker ?? derived`) — a wrong "100%"
+  could stop the loop early. Autofactory's `planloop.ts` **already** derives
+  progress only from `plan.progress` checkboxes; keep that as the sole loop
+  condition and lock it with a test.
+- **Bare `continue` leans on session memory.** factory2 sends the same full
+  plan and a bare `continue` each iteration. The model bridged the gap by
+  re-reading files, but context grows (82k → 152k tokens). Delta prompt
+  (next slice, remaining, branch/dirty, last verify) is cheaper and survives
+  fresh restarts.
+- **No context-limit recovery.** Window came from the API (1M); a real limit
+  error currently fails/cools the model. A context error should reset the
+  session and retry from plan state.
+- **The model writes its own tests.** `pnpm verify` green is necessary, not
+  sufficient. Prompt rules are the only guard today ("never weaken tests or
+  acceptance"). Add a mechanical guard.
+- **Gate and guardrails belong in the prompt itself** (they now are in
+  `prompts.ts`); add regression tests so they stay there.
+- **M4.1 dashboard** landed as one slice (`dashboard.html` + `/dashboard`
+  route + route test). Do a short manual usability pass; do not rebuild it.
+
+---
+
+## 2. Slices (one verified commit each)
+
+- [ ] **D1 — Delta continue prompt + deterministic-progress test.**
+  - `prompts.ts`: add `continue-plan-delta` template with vars `{{planPath}}`,
+    `{{next}}`, `{{done}}`, `{{total}}`, `{{branch}}`, `{{dirty}}`,
+    `{{lastVerify}}`; keep the gate (`pnpm verify`) and the "never weaken
+    tests/acceptance" lines.
+  - `planloop.ts`: compute the vars each iteration from `parsePlanProgress`,
+    git status, and the previous probe result; use the delta prompt after
+    iteration 1 (full plan on first iteration or a pointer to the file).
+  - Tests: rendered prompt contains next/remaining/verify; a fake LM that
+    claims completion in its text while checkboxes remain does **not** stop
+    the loop; the loop stops only when every checkbox is ticked.
+
+- [ ] **D2 — Context-limit recovery.**
+  - `opencode.ts`: classify context-limit errors (`context`, `too many
+    tokens`, `context_length_exceeded`, `maximum context`, `prompt is too
+    long`) as a `context` error type.
+  - `planloop.ts`: on `context`, clear the session id (fresh dispatch) and
+    retry that iteration once with the delta prompt; record a `Decision`
+    (degrade/replan); do not cool the model.
+  - Tests: fake binary emits a context error once then succeeds → loop
+    completes fresh; model remains enabled (not cooled).
+
+- [ ] **D3 — Self-grading guard.**
+  - `guards.ts` (or in `planloop.ts`): capture baseline before the loop:
+    checked and unchecked plan item ids; test files and `it(`/`test(` case
+    counts. After each LM step (and before accepting completion) require:
+    checked items still checked and present; unchecked items not removed
+    (additions allowed); test files not deleted and test-case count >=
+    baseline.
+  - Violation → step failed + `Observation` (measured) + `Decision`
+    (escalate); objective must not become `achieved`.
+  - Tests: unchecking a box, deleting an unchecked item, deleting a test
+    file, shrinking test-count each fail; normal progress passes.
+
+- [ ] **D4 — Prompt and dashboard verification.**
+  - Tests assert the rendered prompt includes `pnpm verify`, both guardrail
+    lines, and the delta variables.
+  - Manual pass with `pnpm factory serve`: `/dashboard` shows projects,
+    objective detail (runs, observations, report, plan progress), models,
+    activity, live event stream; note any gaps found (fix small ones).
