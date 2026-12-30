@@ -170,6 +170,49 @@ async function dispatch(
       presetName: objective.autonomyPreset ?? null,
     }
   }
+  if (method === 'proposal.list') {
+    const pid = String(p.pid || '')
+    if (!store.readProject(pid)) throw new Error(`project ${pid} not found`)
+    const oid = typeof p.oid === 'string' && p.oid ? p.oid : undefined
+    const objectiveIds = oid
+      ? [oid]
+      : store.listObjectives(pid).map((o) => o.id)
+    const out: Array<Record<string, unknown>> = []
+    for (const objId of objectiveIds) {
+      for (const prop of store.listProposals(pid, objId)) {
+        out.push({ ...prop, objectiveId: objId })
+      }
+    }
+    return out.sort((a, b) => String(b.at).localeCompare(String(a.at)))
+  }
+  if (method === 'proposal.accept' || method === 'proposal.reject') {
+    const pid = String(p.pid || '')
+    const oid = String(p.oid || '')
+    const id = String(p.id || '')
+    if (!id) throw new Error('proposal id required')
+    requireObjective(store, pid, oid)
+    const prop = store.listProposals(pid, oid).find((pr) => pr.id === id)
+    if (!prop) throw new Error(`proposal not found: ${id}`)
+    if (prop.status !== 'pending') throw new Error(`proposal already ${prop.status}: ${id}`)
+    const reason = typeof p.reason === 'string' ? p.reason : undefined
+    const decidedAt = new Date().toISOString()
+    const accept = method === 'proposal.accept'
+    const updated = store.updateProposal(pid, oid, id, {
+      status: accept ? 'accepted' : 'rejected',
+      reason,
+      decidedBy: 'user',
+      decidedAt,
+    })
+    if (!accept) {
+      store.appendFeedback(pid, oid, newFeedback(
+        'voluntary',
+        'proposal:reject',
+        { proposalId: id, kind: prop.kind, reason: reason ?? '' },
+        { at: decidedAt },
+      ))
+    }
+    return updated
+  }
   if (method === 'gate.resume') {
     const pid = String(p.pid || '')
     const oid = String(p.oid || '')

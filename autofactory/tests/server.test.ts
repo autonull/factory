@@ -6,7 +6,7 @@ import WebSocket from 'ws'
 import { FileStore } from '../packages/core/src/store.js'
 import { createBus } from '../packages/core/src/events.js'
 import { createServer } from '../packages/core/src/server.js'
-import { newFlowDef, newObjective, newProject } from '../packages/core/src/types.js'
+import { newFlowDef, newObjective, newProject, newProposal } from '../packages/core/src/types.js'
 import { runFlow } from '../packages/core/src/flow.js'
 
 const root = fs.mkdtempSync(path.join(tmpdir(), 'af-server-'))
@@ -283,6 +283,70 @@ describe('createServer', () => {
       expect(result.proposal.reason).toBe('looks good')
       expect(store.readObjective('p1', 'o1')?.status).toBe('achieved')
       expect(fs.existsSync(path.join(store.objectiveDir('p1', 'o1'), 'gate.md'))).toBe(true)
+      socket.close()
+    } finally {
+      await server.stop()
+    }
+  })
+
+  it('proposal.list scopes per project and accept/reject records audit + feedback', async () => {
+    const store = new FileStore(path.join(root, 's11'))
+    store.writeProject(newProject('p1', 'P1', path.join(root, 's11-repo')))
+    store.writeObjective('p1', newObjective('p1', 'o1', 'O1', 'one'))
+    store.writeObjective('p1', newObjective('p1', 'o2', 'O2', 'two'))
+    const propA = newProposal('run-a', 'dial', 'agent', {
+      id: 'prop-a', before: { rigor: 1 }, after: { rigor: 2 },
+    })
+    const propB = newProposal('run-b', 'grant', 'agent', {
+      id: 'prop-b', before: {}, after: { 'repo.write': { enabled: true } },
+    })
+    store.appendProposal('p1', 'o1', propA)
+    store.appendProposal('p1', 'o2', propB)
+
+    const bus = createBus(store)
+    const server = await createServer(store, bus, { port: 0 })
+    await server.start()
+    try {
+      const addr = (server.app as any).server.address() as { port: number }
+      const socket = new WebSocket(`ws://127.0.0.1:${addr.port}/ws`)
+      await new Promise((resolve) => socket.once('open', resolve))
+
+      socket.send(JSON.stringify({ id: 50, method: 'proposal.list', params: { pid: 'p1' } }))
+      const r50 = await waitForRpc(socket, 50)
+      const all = r50.result as Array<{ id: string; objectiveId: string }>
+      expect(all.map((x) => x.id).sort()).toEqual(['prop-a', 'prop-b'])
+      expect(all.find((x) => x.id === 'prop-a')?.objectiveId).toBe('o1')
+
+      socket.send(JSON.stringify({ id: 51, method: 'proposal.list', params: { pid: 'p1', oid: 'o2' } }))
+      const r51 = await waitForRpc(socket, 51)
+      expect((r51.result as Array<{ id: string }>).map((x) => x.id)).toEqual(['prop-b'])
+
+      socket.send(JSON.stringify({ id: 52, method: 'proposal.accept', params: {
+        pid: 'p1', oid: 'o1', id: 'prop-a', reason: 'try it',
+      } }))
+      const r52 = await waitForRpc(socket, 52)
+      const accepted = r52.result as { status: string; decidedBy: string; reason: string; decidedAt: string }
+      expect(accepted.status).toBe('accepted')
+      expect(accepted.decidedBy).toBe('user')
+      expect(accepted.reason).toBe('try it')
+      expect(accepted.decidedAt).toBeDefined()
+
+      socket.send(JSON.stringify({ id: 53, method: 'proposal.reject', params: {
+        pid: 'p1', oid: 'o2', id: 'prop-b', reason: 'too broad',
+      } }))
+      const r53 = await waitForRpc(socket, 53)
+      expect((r53.result as { status: string }).status).toBe('rejected')
+      const feedback = store.listFeedback('p1', 'o2')
+      expect(feedback).toHaveLength(1)
+      expect(feedback[0].source).toBe('proposal:reject')
+      expect(feedback[0].signal.proposalId).toBe('prop-b')
+      expect(feedback[0].signal.reason).toBe('too broad')
+
+      socket.send(JSON.stringify({ id: 54, method: 'proposal.accept', params: {
+        pid: 'p1', oid: 'o1', id: 'prop-a',
+      } }))
+      const r54 = await waitForRpc(socket, 54)
+      expect(r54.error).toBeDefined()
       socket.close()
     } finally {
       await server.stop()
