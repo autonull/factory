@@ -364,13 +364,14 @@ function handleEvent(event) {
   state.events.unshift(event)
   if (state.events.length > 500) state.events.length = 500
   if (document.getElementById('view-activity').style.display !== 'none') renderActivity()
-  scheduleProjectsRefresh()
+  const isDelta = event.kind === 'lm.delta'
+  if (!isDelta) scheduleProjectsRefresh()
   if (!state.current) return
   const same = event.project === state.current.pid && event.objective === state.current.oid
   if (!same) return
-  if (event.kind === 'lm.delta' && typeof event.text === 'string') {
+  if (isDelta && typeof event.text === 'string') {
     appendLive(event.text)
-  } else {
+  } else if (!isDelta) {
     scheduleRefresh()
   }
 }
@@ -528,7 +529,7 @@ function populateProjectSelect() {
 }
 function renderProjects() {
   const el = document.getElementById('projects-list')
-  if (!state.projects.length) { el.innerHTML = '<div class="card muted">No projects yet. Add one below.</div>'; return }
+  if (!state.projects.length) { el.innerHTML = '<div class="card muted">No projects yet. Add one above.</div>'; return }
   el.innerHTML = state.projects.map(p => {
     const objs = state.objectivesByProject[p.id]
     const rank = s => s === 'awaiting' ? 0 : s === 'failed' ? 1 : s === 'active' ? 2 : s === 'draft' ? 3 : s === 'achieved' ? 4 : 5
@@ -715,10 +716,16 @@ function renderRuns(runs) {
       .filter(s => s.error)
       .map(s => `<div class="muted mono">${escapeHtml(s.stepId)}: ${escapeHtml(s.error)}</div>`)
       .join('')
+    const outputs = (steps || []).map(s => {
+      const out = s.output && (s.output.output ?? s.output.stdout ?? (s.error ? s.output : undefined))
+      const text = out === undefined ? '' : (typeof out === 'string' ? out : JSON.stringify(out))
+      if (!text) return ''
+      return `<details><summary class="muted">${escapeHtml(s.stepId)} output</summary><pre>${escapeHtml(text.slice(0, 4000))}</pre></details>`
+    }).join('')
     return `<div class="card">
       <div><strong>${escapeHtml(r.id)}</strong> <span class="badge ${escapeHtml(r.status)}">${escapeHtml(r.status)}</span> <span class="muted">· ${escapeHtml(r.flowDefId || '')}</span></div>
       <div class="muted mono">${escapeHtml(r.startedAt || '')}${r.completedAt ? ' → ' + escapeHtml(r.completedAt) : ''} · cursor: ${escapeHtml(r.cursor || '—')}</div>
-      ${stepLine}${errors}
+      ${stepLine}${errors}${outputs}
     </div>`
   }).join('')
 }
