@@ -1,5 +1,9 @@
 # Factory v1 Archive
 
+> **Reference only (TODO13 archive):** the active tool is
+> `/home/me/bizagent/autofactory`; root `pnpm factory*` scripts point there.
+> This archive is kept for reference and is not the active factory.
+
 Extracted from `factory/` (deleted) for potential future use. Contains production-grade modules for a complex OpenCode orchestration system.
 
 ## Contents

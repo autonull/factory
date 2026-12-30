@@ -18,6 +18,8 @@ pnpm factory init /path/to/repo              # register a project (seeds models.
 pnpm factory objective <proj> <id> "<title>" [--plan TODO.md | --prompt "..." | --preset <id>] [--probe verify] [--dispatch continue|fresh|fork] [--autonomy-preset interactive|balanced|flow|overnight] [--routing-mode priority|frugal|balanced|quality] [--quality-floor 60]
 pnpm factory run <proj> <id> [flow-id]       # execute objective; flow-id supervise runs deterministic baseline (+ optional replan)
 pnpm factory status <proj> <id> [--json]
+pnpm factory preflight <repo>                # git/opencode/data dir/disk/artifact-path checks
+pnpm factory cleanup [proj] [--keep-runs N] [--keep-logs N]  # bounded retention cleanup
 pnpm factory serve --port 8093               # HTTP + WebSocket dashboard
 ```
 
@@ -56,7 +58,7 @@ WebSocket RPC at `/ws` (JSON `{id, method, params}`): `snapshot.get`,
 `event.list`, `prompt.presets`, `policy.effective`, `gate.resume`,
 `proposal.list`, `proposal.accept`, `proposal.reject`, `artifact.list`,
 `artifact.add`, `artifact.curate`, `artifact.prune`, `feedback.list`,
-`feedback.add`, `trajectory.get`, `model.list`, `model.add`,
+`feedback.add`, `trajectory.get`, `cleanup.run`, `model.list`, `model.add`,
 `model.setEnabled`, `model.remove`, `model.fetch`, `model.update`,
 `model.reorder`.
 
@@ -116,6 +118,17 @@ the model and records a `Decision`/`Usage`. Model ids are full
 - Feedback (`feedback.add`/`list`) records review verdicts/ratings/comments
   and implicit signals; recent feedback is rendered into continue-plan prompts.
 
+## Hardening & archive
+
+- `preflight` (`preflight.ts`, CLI `preflight`) checks git, optional repo git
+  state, opencode binary, writable data dir, free disk space, and artifact path
+  guards (durable paths inside the repo).
+- `cleanup` (`retention.ts`, CLI/RPC `cleanup.run`) prunes old flow run dirs,
+  output logs and stale scratch files with bounded keep counts; active
+  objectives are skipped and durable artifacts plus JSONL audit logs are kept.
+- `factory2/` and `factory-archive/` are reference only; autofactory is the
+  single active tool and root `pnpm factory*` scripts point here.
+
 ## Metamodel
 
 | Entity | Purpose |
@@ -159,11 +172,13 @@ autofactory/
     trajectory.ts  objective trajectory summary builder
     supervise.ts   detectors, bounded supervision rules, supervise procedure
     experiments.ts worktree experiments + probe comparison decisions
+    preflight.ts   git/opencode/data dir/disk/artifact path checks
+    retention.ts   bounded cleanup of old runs, logs and scratch files
     runner.ts      FIFO runner, cancellation/abort, startup heal
     server.ts      Fastify HTTP + WS RPC + dashboard route
     dashboard.html single-file vanilla UI
   apps/backend/src/main.ts   CLI: init, objective, run, status, list, serve
-  tests/                     vitest suites (34 files) + fake-opencode fixture
+  tests/                     vitest suites (36 files) + fake-opencode fixture
   data/                      runtime state (ignored; projects, events, models.json)
 ```
 
