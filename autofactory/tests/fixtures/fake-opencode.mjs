@@ -1,0 +1,102 @@
+#!/usr/bin/env node
+/*
+ * tests/fixtures/fake-opencode.mjs
+ *
+ * Stand-in for the `opencode` binary while no credited model is available in
+ * this environment. Mimics `opencode run --format json` NDJSON output so
+ * packages/core/src/opencode.ts can be tested without an LM call.
+ *
+ * Flags:
+ *   --format json    accepted, ignored
+ *   --model <m>      accepted, ignored
+ *   --session <id> | -s <id>   session to continue (must start with "ses",
+ *                             like the real CLI, or it errors)
+ *   --fork           create a new session
+ *   --fail           emit an error line and exit 1 (provider error)
+ *   --hang-ms <n>    never exit (for timeout tests)
+ *   --bad-line       emit one invalid JSON line first (parse-error test)
+ *   --chunks <n>     split the response into this many text deltas (default 3)
+ *
+ * Positional args: the prompt.
+ *
+ * Emitted lines:
+ *   {"type":"step_start","timestamp":N,"sessionID":"ses-fake-...","part":{"type":"step-start"}}
+ *   {"type":"text","timestamp":N,"sessionID":"...","part":{"type":"text","text":"chunk","tokens":n}}
+ *   {"type":"done","timestamp":N,"sessionID":"..."}
+ *   {"type":"error","timestamp":N,"sessionID":"...","error":{"type":"provider.quota","message":"..."}}
+ */
+
+const args = process.argv.slice(2)
+
+let sessionId = undefined
+let fork = false
+let fail = false
+let hangMs = undefined
+let badLine = false
+let chunks = 3
+const promptParts = []
+
+for (let i = 0; i < args.length; i++) {
+  const a = args[i]
+  if (a === '--format' || a === '--model') {
+    i++ // consume value
+  } else if (a === '--session' || a === '-s') {
+    sessionId = args[++i]
+  } else if (a === '--fork') {
+    fork = true
+  } else if (a === '--fail') {
+    fail = true
+  } else if (a === '--hang-ms') {
+    hangMs = Number(args[++i])
+  } else if (a === '--bad-line') {
+    badLine = true
+  } else if (a === '--chunks') {
+    chunks = Math.max(1, Number(args[++i]) || 3)
+  } else {
+    promptParts.push(a)
+  }
+}
+
+// mimic the real CLI: the `run` subcommand is dispatched before flag parsing
+if (promptParts[0] === 'run') promptParts.shift()
+const prompt = promptParts.join(' ')
+const now = () => Date.now()
+
+const write = (obj) => process.stdout.write(JSON.stringify(obj) + '\n')
+
+if (sessionId && !/^ses/.test(sessionId)) {
+  write({ type: 'error', timestamp: now(), sessionID: '', error: { type: 'unknown', message: 'Expected a string starting with "ses"' } })
+  process.exit(1)
+}
+
+const sid = sessionId ?? `ses-fake-${Math.random().toString(16).slice(2)}`
+
+if (badLine) {
+  process.stdout.write('not json at all\n')
+}
+
+write({ type: 'step_start', timestamp: now(), sessionID: sid, part: { id: 'prt-fake', sessionID: sid, messageID: 'msg-fake', type: 'step-start' } })
+
+if (!fail && !hangMs) {
+  const response = `fake-opencode reply to: ${prompt}`
+  const step = Math.max(1, Math.ceil(response.length / chunks))
+  let tokens = 0
+  for (let i = 0; i < response.length; i += step) {
+    const chunk = response.slice(i, i + step)
+    tokens += Math.max(1, Math.floor(chunk.length / 4))
+    write({ type: 'text', timestamp: now(), sessionID: sid, part: { type: 'text', text: chunk, tokens: Math.max(1, Math.floor(chunk.length / 4)) } })
+  }
+  write({ type: 'done', timestamp: now(), sessionID: sid })
+}
+
+if (fail) {
+  write({ type: 'error', timestamp: now(), sessionID: sid, error: { type: 'provider.quota', message: 'Add credits to continue, or switch to a free model', status: 402 } })
+  process.exit(1)
+}
+
+if (hangMs) {
+  // never exit on purpose; the timer keeps the event loop alive
+  setTimeout(() => {}, hangMs)
+} else {
+  process.exit(0)
+}

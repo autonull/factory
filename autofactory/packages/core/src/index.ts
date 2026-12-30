@@ -39,3 +39,10 @@ export {
   defaultDial,
 } from './types.js'
 export { runFlow, type ProbeConfig, type GateConfig, type EmitConfig, type ProbeResult, type CmdConfig, type CmdResult } from './flow.js'
+export {
+  runOpencode,
+  type RunOpencodeOptions,
+  type OpencodeResult,
+  type OpencodeError,
+  type OpencodeLine,
+} from './opencode.js'

@@ -4,6 +4,7 @@
 full-vision reference; do not extend it.
 **Date:** 2026-12-30
 **Target:** `autofactory/` (factory3).
+**Progress:** `<!-- factory:progress: 7% -->` (1/14 slices: M1.1 done)
 
 ---
 
@@ -118,11 +119,12 @@ autofactory serve [--port 8093]
 
 ### M1 — First real LM loop from the CLI (usable end-to-end)
 
-- [ ] **M1.1 `opencode.ts` adapter + contract spike.** Real `opencode run
-  --format json --model <m> [-s <id>] [--fork] <prompt>` in repo cwd; parse
-  JSON lines → text deltas, `sessionID`, `part.tokens`; timeouts, kill, stop
-  grace, error classification. Test against `tests/fixtures/fake-opencode.mjs`.
-  Record the real contract in the module header.
+- [x] **M1.1 `opencode.ts` adapter + contract spike.** Real `opencode run
+  --format json --model <m> [--session <id> | --fork] <prompt>` in repo cwd;
+  parse JSON lines → text deltas, `sessionID`, `part.tokens`; timeouts, kill,
+  stop grace, error classification. Tested against `tests/fixtures/fake-opencode.mjs`;
+  real contract recorded in the module header (real CLI flag is `--session`,
+  not `-s` as the TODO shorthand said).
 - [ ] **M1.2 `plan.ts` + `git.ts`.** Parse plan checkboxes (`- [ ]` / `- [x]`)
   → done/total/next/complete; detect `TODO*.md` files; git branch/head/dirty.
   Pure, tested; used by `plan.progress` probe and project info.
