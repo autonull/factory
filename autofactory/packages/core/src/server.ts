@@ -13,7 +13,8 @@ import Fastify from 'fastify'
 import fastifyWs from '@fastify/websocket'
 import { type FileStore } from './store.js'
 import { type Bus, type BusEvent } from './events.js'
-import { newObjective, newProject, type Objective } from './types.js'
+import { Runner } from './runner.js'
+import { ModelProfileSchema, newObjective, newProject, type ModelProfile, type Objective } from './types.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const DASHBOARD_HTML = path.join(__dirname, 'dashboard.html')
@@ -25,6 +26,7 @@ export interface ServerOptions {
 
 export interface Server {
   app: ReturnType<typeof Fastify>
+  runner: Runner
   start: () => Promise<void>
   stop: () => Promise<void>
 }
@@ -36,6 +38,7 @@ export async function createServer(
 ): Promise<Server> {
   const port = options.port ?? Number(process.env.AUTOFACTORY_PORT ?? 8093)
   const host = options.host ?? '127.0.0.1'
+  const runner = new Runner(store)
 
   const app = Fastify({ logger: false })
   await app.register(fastifyWs)
@@ -83,7 +86,7 @@ export async function createServer(
         socket.send(JSON.stringify({ id: null, error: 'invalid json' }))
         return
       }
-      void handleRpc(socket, store, bus, msg)
+      void handleRpc(socket, store, bus, runner, msg)
     })
   })
 
@@ -91,23 +94,27 @@ export async function createServer(
 
   async function start(): Promise<void> {
     await app.listen({ port, host })
+    void runner.start()
   }
   async function stop(): Promise<void> {
+    runner.stop()
+    await runner.waitForStop()
     await app.close()
   }
 
-  return { app, start, stop }
+  return { app, runner, start, stop }
 }
 
 async function handleRpc(
   socket: { send: (payload: string) => void },
   store: FileStore,
   bus: Bus,
+  runner: Runner,
   msg: { id?: unknown; method?: string; params?: unknown },
 ): Promise<void> {
   const id = msg.id ?? null
   try {
-    const result = await dispatch(store, bus, msg.method ?? '', msg.params ?? {})
+    const result = await dispatch(store, bus, runner, msg.method ?? '', msg.params ?? {})
     socket.send(JSON.stringify({ id, result }))
   } catch (err) {
     socket.send(
@@ -122,6 +129,7 @@ async function handleRpc(
 async function dispatch(
   store: FileStore,
   bus: Bus,
+  runner: Runner,
   method: string,
   params: unknown,
 ): Promise<unknown> {
@@ -161,6 +169,8 @@ async function dispatch(
     const statement = String(p.statement || title)
     const project = store.readProject(pid)
     if (!project) throw new Error(`project ${pid} not found`)
+    if (!oid) throw new Error('objective id required')
+    if (store.readObjective(pid, oid)) throw new Error(`objective already exists: ${oid}`)
     const acceptance =
       p.acceptance && Array.isArray(p.acceptance)
         ? (p.acceptance as Array<{ probe: string; op: string; target: unknown }>)
@@ -170,6 +180,7 @@ async function dispatch(
       acceptance,
     })
     store.writeObjective(pid, objective)
+    runner.enqueue(pid, objective.id)
     return objective
   }
   if (method === 'task.retry') {
@@ -177,34 +188,19 @@ async function dispatch(
     const oid = String(p.oid || '')
     const objective = requireObjective(store, pid, oid)
     objective.status = 'active'
+    objective.updated = new Date().toISOString()
     store.writeObjective(pid, objective)
+    runner.enqueue(pid, oid)
     return { ok: true, objectiveId: oid }
   }
-  if (method === 'task.remove') {
+  if (method === 'task.remove' || method === 'task.stop') {
     const pid = String(p.pid || '')
     const oid = String(p.oid || '')
-    requireObjective(store, pid, oid)
-    // v1: mark latest run abandoned; removal of the objective is a CLI concern
-    const runs = store.listFlowRuns(pid, oid)
-    const latest = runs[runs.length - 1]
-    if (latest && latest.status === 'running') {
-      latest.status = 'abandoned'
-      latest.completedAt = new Date().toISOString()
-      store.writeFlowRun(pid, oid, latest)
-    }
-    return { ok: true, objectiveId: oid }
-  }
-  if (method === 'task.stop') {
-    const pid = String(p.pid || '')
-    const oid = String(p.oid || '')
-    requireObjective(store, pid, oid)
-    const runs = store.listFlowRuns(pid, oid)
-    const latest = runs[runs.length - 1]
-    if (latest && latest.status === 'running') {
-      latest.status = 'abandoned'
-      latest.completedAt = new Date().toISOString()
-      store.writeFlowRun(pid, oid, latest)
-    }
+    const objective = requireObjective(store, pid, oid)
+    runner.cancel(pid, oid)
+    objective.status = 'abandoned'
+    objective.updated = new Date().toISOString()
+    store.writeObjective(pid, objective)
     return { ok: true, objectiveId: oid }
   }
   if (method === 'run.list') {
@@ -218,6 +214,41 @@ async function dispatch(
   }
   if (method === 'model.list') {
     return readJsonOptional(store, 'models.json')
+  }
+  if (method === 'model.add') {
+    const id = String(p.id || p.identifier || '').trim()
+    if (!id) throw new Error('model id required')
+    const models = readModelsArray(store)
+    if (models.some((m) => m.id === id)) throw new Error(`model already exists: ${id}`)
+    const profile = ModelProfileSchema.parse({
+      id,
+      provider: String(p.provider || id.split('/')[0] || 'unknown'),
+      quality: typeof p.quality === 'number' ? p.quality : 50,
+      enabled: p.enabled !== false,
+      priority: typeof p.priority === 'number' ? p.priority : models.length,
+      schemaVersion: 2,
+    })
+    models.push(profile)
+    store.writeJson(store.modelsPath(), models)
+    return models
+  }
+  if (method === 'model.setEnabled') {
+    const id = String(p.id || '')
+    if (!id) throw new Error('model id required')
+    if (typeof p.enabled !== 'boolean') throw new Error('enabled must be true or false')
+    const models = readModelsArray(store)
+    const found = models.find((m) => m.id === id)
+    if (!found) throw new Error(`model not found: ${id}`)
+    found.enabled = p.enabled
+    store.writeJson(store.modelsPath(), models)
+    return models
+  }
+  if (method === 'model.remove') {
+    const id = String(p.id || '')
+    if (!id) throw new Error('model id required')
+    const models = readModelsArray(store).filter((m) => m.id !== id)
+    store.writeJson(store.modelsPath(), models)
+    return models
   }
   if (method === 'observation.list') {
     const pid = String(p.pid || '')
@@ -256,6 +287,16 @@ function readJsonOptional(store: FileStore, file: string): unknown {
   } catch {
     return null
   }
+}
+function readModelsArray(store: FileStore): ModelProfile[] {
+  const raw = readJsonOptional(store, 'models.json')
+  if (!Array.isArray(raw)) return []
+  const out: ModelProfile[] = []
+  for (const item of raw) {
+    const parsed = ModelProfileSchema.safeParse(item)
+    if (parsed.success) out.push(parsed.data)
+  }
+  return out
 }
 
 function readEventsRecent(store: FileStore, n: number): unknown[] {

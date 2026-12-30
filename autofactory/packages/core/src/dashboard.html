@@ -1,55 +1,56 @@
 <!doctype html>
 <html lang="en">
+<head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Autofactory Dashboard</title>
 <style>
+  :root { color-scheme: dark; --bg:#111418; --card:#181d24; --line:#2a323d; --text:#e6edf3; --muted:#8b98a5; --accent:#7aa2f7; --ok:#3fb950; --bad:#f85149; --warn:#d29922; }
   * { box-sizing: border-box; }
-  body { font-family: system-ui, -apple-system, sans-serif; margin: 0; background: #f5f5f7; color: #111; }
-  header { background: #111; color: #fff; padding: 10px 16px; font-size: 18px; }
-  header .status { float: right; font-size: 12px; opacity: 0.8; }
-  header .status.online { color: #4ade80; }
-  header .status.offline { color: #f87171; }
-  .container { max-width: 1100px; margin: 0 auto; padding: 16px; }
-  h1 { font-size: 16px; margin: 0 0 12px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
-  .card { background: #fff; border-radius: 8px; padding: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
-  .card h2 { font-size: 15px; margin: 0 0 10px; border-bottom: 1px solid #eee; padding-bottom: 6px; }
-  .project { cursor: pointer; }
-  .project:hover { background: #f3f4f6; }
-  .obj { margin: 6px 0; padding: 6px 8px; border-radius: 6px; background: #f9fafb; cursor: pointer; }
-  .obj:hover { background: #eef2ff; }
-  .obj.active { border-left: 4px solid #2563eb; }
-  .obj.achieved { border-left: 4px solid #16a34a; }
-  .obj.failed { border-left: 4px solid #dc2626; }
-  .badge { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 99px; background: #e5e7eb; margin-left: 6px; }
-  .badge.achieved { background: #dcfce7; color: #166534; }
-  .badge.failed { background: #fee2e2; color: #991b1b; }
-  .badge.active { background: #dbeafe; color: #1e40af; }
-  .muted { color: #666; font-size: 13px; }
-  .mono { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 12px; }
-  .section { margin-top: 16px; }
-  .tab { display: inline-block; padding: 6px 12px; background: #e5e7eb; border-radius: 6px 6px 0 0; margin-right: 6px; cursor: pointer; font-size: 13px; }
-  .tab.active { background: #fff; border-bottom: 2px solid #111; }
-  .tabcontent { display: none; border: 1px solid #e5e7eb; border-top: none; border-radius: 0 0 8px 8px; padding: 12px; background: #fff; }
-  .tabcontent.shown { display: block; }
-  .run { border: 1px solid #e5e7eb; border-radius: 6px; padding: 10px; margin: 8px 0; background: #fafafa; }
-  .run.failed { border-color: #fca5a5; }
-  .run.completed { border-color: #a7f3d0; }
-  pre { white-space: pre-wrap; word-break: break-all; background: #f3f4f6; padding: 8px; border-radius: 4px; font-size: 12px; max-height: 300px; overflow: auto; }
-  .activity { max-height: 400px; overflow-y: auto; border: 1px solid #e5e7eb; border-radius: 6px; padding: 10px; background: #fff; }
-  .activity .ev { font-size: 12px; padding: 4px 0; border-bottom: 1px solid #f3f4f6; font-family: ui-monospace, monospace; }
-  .empty { color: #888; font-style: italic; }
-  a { color: #2563eb; text-decoration: none; }
-  a:hover { text-decoration: underline; }
-  .btn { background: #111; color: #fff; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 13px; }
-  .btn:hover { background: #333; }
-  .nav { margin-bottom: 12px; }
-  .nav button { background: #fff; border: 1px solid #d1d5db; padding: 6px 14px; border-radius: 6px; cursor: pointer; }
-  .nav button.active { background: #111; color: #fff; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  header { padding:12px 18px; border-bottom:1px solid var(--line); display:flex; gap:12px; align-items:center; font-weight:700; }
+  .status { font-size:12px; font-weight:400; }
+  .status.online { color:var(--ok); } .status.offline { color:var(--bad); }
+  .container { max-width:1100px; margin:0 auto; padding:16px; }
+  .nav { display:flex; gap:8px; margin-bottom:14px; }
+  button, .btn { background:#222a35; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 12px; cursor:pointer; font:inherit; text-decoration:none; display:inline-block; }
+  button:hover, .btn:hover { border-color:var(--accent); }
+  button.primary { background:#1d3a66; border-color:var(--accent); }
+  button.danger { border-color:#7a2b2b; }
+  .nav button.active { background:#1d3a66; border-color:var(--accent); }
+  .section { margin-bottom:18px; }
+  h2 { font-size:15px; margin:10px 0 8px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-bottom:8px; }
+  .project { cursor:pointer; }
+  .muted { color:var(--muted); font-size:12px; }
+  .mono { font-family:ui-monospace, monospace; }
+  .badge { display:inline-block; padding:1px 7px; border-radius:999px; background:#26303d; font-size:11px; }
+  .badge.achieved, .badge.completed, .badge.done { background:#12351f; color:var(--ok); }
+  .badge.failed { background:#3a1616; color:var(--bad); }
+  .badge.running, .badge.active { background:#12305a; color:var(--accent); }
+  .badge.awaiting, .badge.paused { background:#3a2f10; color:var(--warn); }
+  .obj { padding:5px 7px; margin-top:5px; border-radius:5px; background:#131820; border:1px solid transparent; display:flex; justify-content:space-between; gap:8px; align-items:center; }
+  .obj:hover { border-color:var(--line); }
+  .tabs { display:flex; gap:6px; border-bottom:1px solid var(--line); margin-bottom:8px; }
+  .tab { cursor:pointer; padding:6px 10px; border-bottom:2px solid transparent; color:var(--muted); }
+  .tab.active { color:var(--text); border-bottom-color:var(--accent); }
+  .tabcontent { display:none; } .tabcontent.shown { display:block; }
+  pre { white-space:pre-wrap; word-break:break-word; background:#0c0f13; border:1px solid var(--line); border-radius:6px; padding:8px; max-height:340px; overflow:auto; margin:6px 0; }
+  .activity { max-height:66vh; overflow:auto; border:1px solid var(--line); border-radius:8px; }
+  .ev { padding:5px 9px; border-bottom:1px solid #202730; font-size:12px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(330px,1fr)); gap:8px; }
+  form { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:8px 0; }
+  input, select { background:#0d1117; color:var(--text); border:1px solid var(--line); border-radius:5px; padding:5px 8px; font:inherit; }
+  input.small { width:130px; } input.medium { width:210px; } input.wide { width:320px; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  #live-panel { margin-top:8px; }
+  #toast { position:fixed; right:14px; bottom:14px; display:flex; flex-direction:column; gap:6px; z-index:10; }
+  .toast { background:#2a1717; border:1px solid #7a2b2b; padding:7px 11px; border-radius:6px; font-size:12px; max-width:420px; }
+  .objective-head { display:flex; justify-content:space-between; gap:10px; align-items:flex-start; flex-wrap:wrap; }
 </style>
+</head>
 <body>
-<header>Autofactory Dashboard <span class="status" id="status">● offline</span></header>
+<header>Autofactory Dashboard <span class="status offline" id="status">● offline</span></header>
+<div id="toast"></div>
 <div class="container">
   <div class="nav">
     <button id="nav-projects" class="active">Projects</button>
@@ -57,17 +58,62 @@
     <button id="nav-models">Models</button>
   </div>
 
-  <div id="view-projects"></div>
+  <div id="view-projects">
+    <div class="section">
+      <h2>Projects</h2>
+      <div id="projects-list"></div>
+      <details>
+        <summary class="muted" style="cursor:pointer">+ Add project</summary>
+        <form id="project-form">
+          <input id="proj-id" class="small" placeholder="project-id (slug)" required>
+          <input id="proj-name" class="small" placeholder="name (optional)">
+          <input id="proj-repo" class="wide" placeholder="repo path" required>
+          <button class="primary" type="submit">Add project</button>
+        </form>
+      </details>
+    </div>
+    <div class="section">
+      <h2>New objective</h2>
+      <form id="objective-form">
+        <select id="obj-project" required></select>
+        <input id="obj-id" class="small" placeholder="objective id (slug)" required>
+        <input id="obj-title" class="medium" placeholder="title" required>
+        <input id="obj-plan" class="small" placeholder="plan path (TODO5.md)">
+        <select id="obj-probe">
+          <option value="plan.progress">plan.progress</option>
+          <option value="verify">verify</option>
+          <option value="typecheck">typecheck</option>
+          <option value="test">test</option>
+        </select>
+        <button class="primary" type="submit">Queue objective</button>
+      </form>
+      <div class="muted">With a plan path the runner uses continue-plan-loop; without it, the built-in verify flow.</div>
+    </div>
+  </div>
 
   <div id="view-objective" style="display:none">
     <a class="btn" style="margin-bottom:10px" onclick="showProjects()">← Back to projects</a>
-    <h2 id="obj-title">Objective</h2>
-    <div class="muted" id="obj-sub"></div>
-    <div class="muted" id="obj-meta"></div>
+    <div class="objective-head">
+      <div>
+        <h2 id="obj-title">Objective</h2>
+        <div class="muted" id="obj-sub"></div>
+        <div class="muted" id="obj-meta"></div>
+      </div>
+      <div class="row">
+        <button onclick="retryObjective()">Retry</button>
+        <button class="danger" onclick="stopObjective()">Stop</button>
+      </div>
+    </div>
+    <div id="live-panel">
+      <div class="muted">Live output</div>
+      <pre id="live-output"></pre>
+    </div>
     <div class="section">
-      <div class="tab active" onclick="showTab('runs', this)">Runs</div>
-      <div class="tab" onclick="showTab('observations', this)">Observations</div>
-      <div class="tab" onclick="showTab('report', this)">Report</div>
+      <div class="tabs">
+        <div class="tab active" data-tab="runs" onclick="showTab('runs', this)">Runs</div>
+        <div class="tab" data-tab="observations" onclick="showTab('observations', this)">Observations</div>
+        <div class="tab" data-tab="report" onclick="showTab('report', this)">Report</div>
+      </div>
       <div id="tab-runs" class="tabcontent shown"></div>
       <div id="tab-observations" class="tabcontent"></div>
       <div id="tab-report" class="tabcontent"><pre id="report-content"></pre></div>
@@ -82,7 +128,13 @@
   <div id="view-models" style="display:none">
     <a class="btn" style="margin-bottom:10px" onclick="showProjects()">← Back to projects</a>
     <h2>Models</h2>
-    <div class="muted" id="models-sub">Loaded via the model.list RPC</div>
+    <div class="muted" id="models-sub">Model queue (data/models.json)</div>
+    <form id="model-form">
+      <input id="model-id" class="wide" placeholder="provider/model-id" required>
+      <input id="model-provider" class="small" placeholder="provider (optional)">
+      <input id="model-quality" class="small" type="number" min="0" max="100" placeholder="quality 0-100">
+      <button class="primary" type="submit">Add model</button>
+    </form>
     <div id="models-list" class="grid"></div>
   </div>
 </div>
@@ -90,148 +142,330 @@
 const STATUS = document.getElementById('status')
 const WS_URL = 'ws://' + location.host + '/ws'
 let socket = null
-let state = { projects: [], events: [], currentObjective: null, models: [], objMeta: null }
+let rpcId = 0
+const pending = {}
+const state = { projects: [], objectivesByProject: {}, current: null, events: [], models: [], objMeta: {}, liveOutput: '' }
+
+function toast(text) {
+  const el = document.createElement('div')
+  el.className = 'toast'
+  el.textContent = String(text)
+  document.getElementById('toast').appendChild(el)
+  setTimeout(() => el.remove(), 6000)
+}
 
 function connect() {
   socket = new WebSocket(WS_URL)
-  socket.onopen = () => { STATUS.textContent = '● online'; STATUS.className = 'status online'; rpc('project.list'); rpc('event.list', { n: 50 }); rpc('model.list') }
+  socket.onopen = () => {
+    STATUS.textContent = '● online'; STATUS.className = 'status online'
+    rpc('project.list'); rpc('event.list', { n: 80 }); rpc('model.list')
+  }
   socket.onclose = () => { STATUS.textContent = '● offline'; STATUS.className = 'status offline'; setTimeout(connect, 1500) }
-  socket.onerror = () => { socket.close() }
+  socket.onerror = () => socket.close()
   socket.onmessage = (ev) => {
-    const msg = JSON.parse(ev.data)
-    if (msg.type === 'event') { state.events.unshift(msg.event); if (msg.event.objective === state.currentObjective?.oid) renderObjective(state.currentObjective.pid, state.currentObjective.oid); renderActivity() }
-    else if (msg.result) handleResult(msg.id, msg.result)
+    let msg
+    try { msg = JSON.parse(ev.data) } catch { return }
+    if (msg.type === 'event') { handleEvent(msg.event); return }
+    if (msg.id in pending) {
+      const p = pending[msg.id]; delete pending[msg.id]
+      if (msg.error) { toast(p.method + ': ' + msg.error); return }
+      handleResult(p.method, msg.result)
+    }
   }
 }
-let rpcId = 0
-const pending = {}
-function rpc(method, params = {}) { const id = ++rpcId; pending[id] = { method, params }; socket.send(JSON.stringify({ id, method, params })) }
-function handleResult(id, result) {
-  const p = pending[id]
-  if (!p) return
-  delete pending[id]
-  if (p.method === 'project.list') { state.projects = result; renderProjects() }
-  else if (p.method === 'event.list') { state.events = result; renderActivity() }
-  else if (p.method === 'project.info') { renderObjectiveDetail(result) }
-  else if (p.method === 'run.list') { renderRuns(result) }
-  else if (p.method === 'observation.list') { renderObservations(result) }
-  else if (p.method === 'report.read') {
-    document.getElementById('report-content').textContent = result.content || '(no report yet)'
-    state.objMeta = { ...(state.objMeta || {}), ...parseObjectiveMeta(result.content) }
-    renderObjectiveMeta()
-  }
-  else if (p.method === 'model.list') { state.models = result || []; renderModels() }
+function rpc(method, params = {}) {
+  if (!socket || socket.readyState !== 1) { toast('not connected'); return }
+  const id = ++rpcId
+  pending[id] = { method, params }
+  socket.send(JSON.stringify({ id, method, params }))
 }
 
+function handleResult(method, result) {
+  if (method === 'project.list') {
+    state.projects = result || []
+    populateProjectSelect()
+    renderProjects()
+    for (const p of state.projects) rpc('project.info', { pid: p.id })
+    return
+  }
+  if (method === 'project.add') { toast('project added'); rpc('project.list'); return }
+  if (method === 'project.info') {
+    if (!result || !result.project) return
+    const pid = result.project.id
+    state.objectivesByProject[pid] = result.objectives || []
+    renderProjects()
+    populateProjectSelect()
+    if (state.current && state.current.pid === pid) renderObjectiveDetail(result)
+    return
+  }
+  if (method === 'task.add') {
+    toast('queued objective ' + (result && result.id ? result.id : ''))
+    rpc('project.list')
+    if (result && result.projectId && result.id) openObjective(result.projectId, result.id)
+    return
+  }
+  if (method === 'task.retry' || method === 'task.stop' || method === 'task.remove') {
+    toast(method + ' ok')
+    if (state.current) refreshCurrent()
+    return
+  }
+  if (method === 'event.list') { state.events = result || []; renderActivity(); return }
+  if (method.startsWith('model.')) {
+    if (Array.isArray(result)) state.models = result
+    else if (result === null) state.models = []
+    renderModels()
+    return
+  }
+  if (method === 'run.list') { renderRuns(result || []); return }
+  if (method === 'observation.list') { renderObservations(result || []); return }
+  if (method === 'report.read') {
+    const content = (result && result.content) || ''
+    document.getElementById('report-content').textContent = content || '(no report yet)'
+    state.objMeta = { ...state.objMeta, ...parseObjectiveMeta(content) }
+    renderObjectiveMeta()
+    return
+  }
+}
+
+function handleEvent(event) {
+  state.events.unshift(event)
+  if (state.events.length > 500) state.events.length = 500
+  if (document.getElementById('view-activity').style.display !== 'none') renderActivity()
+  if (!state.current) return
+  const same = event.project === state.current.pid && event.objective === state.current.oid
+  if (!same) return
+  if (event.kind === 'lm.delta' && typeof event.text === 'string') {
+    appendLive(event.text)
+  } else {
+    scheduleRefresh()
+  }
+}
+
+let refreshTimer = null
+function scheduleRefresh() {
+  if (refreshTimer) return
+  refreshTimer = setTimeout(() => { refreshTimer = null; refreshCurrent() }, 300)
+}
+function refreshCurrent() {
+  if (!state.current) return
+  const { pid, oid } = state.current
+  rpc('project.info', { pid })
+  rpc('run.list', { pid, oid })
+  rpc('observation.list', { pid, oid })
+  rpc('report.read', { pid, oid })
+}
+
+function showView(id) {
+  for (const v of ['view-projects', 'view-objective', 'view-activity', 'view-models']) {
+    document.getElementById(v).style.display = v === id ? '' : 'none'
+  }
+  for (const n of ['nav-projects', 'nav-activity', 'nav-models']) {
+    document.getElementById(n).classList.toggle('active',
+      (id === 'view-projects' && n === 'nav-projects') ||
+      (id === 'view-activity' && n === 'nav-activity') ||
+      (id === 'view-models' && n === 'nav-models'))
+  }
+}
+function showProjects() { state.current = null; showView('view-projects'); renderProjects() }
+function showActivity() { showView('view-activity'); renderActivity() }
+function showModels() { showView('view-models'); rpc('model.list'); renderModels() }
+function showTab(name, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'))
+  document.querySelectorAll('.tabcontent').forEach(t => t.classList.remove('shown'))
+  el.classList.add('active')
+  document.getElementById('tab-' + name).classList.add('shown')
+}
+function showViewObjective() {
+  for (const v of ['view-projects', 'view-objective', 'view-activity', 'view-models']) {
+    document.getElementById(v).style.display = v === 'view-objective' ? '' : 'none'
+  }
+}
+
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+}
+function populateProjectSelect() {
+  const sel = document.getElementById('obj-project')
+  const cur = sel.value
+  sel.innerHTML = state.projects.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.id)}</option>`).join('')
+  if (cur && state.projects.some(p => p.id === cur)) sel.value = cur
+}
+function renderProjects() {
+  const el = document.getElementById('projects-list')
+  if (!state.projects.length) { el.innerHTML = '<div class="card muted">No projects yet. Add one below.</div>'; return }
+  el.innerHTML = state.projects.map(p => {
+    const objs = state.objectivesByProject[p.id]
+    const list = objs === undefined
+      ? '<div class="muted">loading objectives…</div>'
+      : objs.map(o => `<div class="obj" onclick="openObjective('${escapeHtml(p.id)}','${escapeHtml(o.id)}')">
+          <span>${escapeHtml(o.title || o.id)} <span class="muted">· ${escapeHtml(o.id)}</span></span>
+          <span class="badge ${escapeHtml(o.status)}">${escapeHtml(o.status)}</span></div>`).join('') || '<div class="muted">No objectives yet.</div>'
+    return `<div class="card">
+      <div class="row" style="justify-content:space-between">
+        <div><strong>${escapeHtml(p.id)}</strong> <span class="muted">${escapeHtml(p.repoPath)}</span></div>
+        <span class="badge">${objs ? objs.length : '…'} objectives</span>
+      </div>
+      ${list}
+    </div>`
+  }).join('')
+}
+window.openObjective = function (pid, oid) {
+  state.current = { pid, oid }
+  state.liveOutput = ''
+  state.objMeta = {}
+  document.getElementById('live-output').textContent = ''
+  const o = (state.objectivesByProject[pid] || []).find(x => x.id === oid)
+  state.objMeta.session = o && o.sessionId
+  showViewObjective()
+  refreshCurrent()
+}
+window.showProjects = showProjects
+function renderObjectiveDetail(info) {
+  const p = info.project
+  const o = (info.objectives || []).find(x => x.id === state.current.oid)
+  document.getElementById('obj-title').textContent = o ? (o.title || o.id) : state.current.oid
+  if (!o) { document.getElementById('obj-sub').textContent = '(objective not found)'; return }
+  const probe = o.acceptance && o.acceptance[0] ? o.acceptance[0].probe : '—'
+  document.getElementById('obj-sub').innerHTML =
+    `<strong>${escapeHtml(p.id)}</strong> · plan ${escapeHtml(o.planPath || '—')} · probe ${escapeHtml(probe)} · status <span class="badge ${escapeHtml(o.status)}">${escapeHtml(o.status)}</span>`
+  state.objMeta.session = o.sessionId || state.objMeta.session
+  renderObjectiveMeta()
+}
 function parseObjectiveMeta(content) {
   const text = content || ''
-  const modelMatch = text.match(/^Model: (.+)$/m)
-  const sessionMatch = text.match(/^Session: (.+)$/m)
-  const doneMatch = text.match(/- done:\s*(\d+)\s*\/\s*(\d+)/)
-  const nextMatch = text.match(/- next:\s*(.+)$/m)
+  const model = text.match(/^Model: (.+)$/m)
+  const session = text.match(/^Session: (.+)$/m)
+  const done = text.match(/- done:\s*(\d+)\s*\/\s*(\d+)/)
+  const next = text.match(/- next:\s*(.+)$/m)
   return {
-    model: modelMatch ? modelMatch[1] : undefined,
-    session: sessionMatch ? sessionMatch[1] : undefined,
-    done: doneMatch ? Number(doneMatch[1]) : undefined,
-    total: doneMatch ? Number(doneMatch[2]) : undefined,
-    next: nextMatch ? nextMatch[1].trim() : undefined,
+    model: model ? model[1] : undefined,
+    session: session ? session[1] : undefined,
+    done: done ? Number(done[1]) : undefined,
+    total: done ? Number(done[2]) : undefined,
+    next: next ? next[1].trim() : undefined,
   }
 }
-
 function renderObjectiveMeta() {
-  const el = document.getElementById('obj-meta')
   const m = state.objMeta || {}
   const parts = []
-  if (m.model !== undefined) parts.push(`model: ${escapeHtml(m.model)}`)
-  if (m.session !== undefined) parts.push(`session: ${escapeHtml(m.session)}`)
+  if (m.model) parts.push(`model: ${escapeHtml(m.model)}`)
+  if (m.session) parts.push(`session: ${escapeHtml(m.session)}`)
   if (m.done !== undefined && m.total !== undefined) parts.push(`plan: ${m.done} / ${m.total}`)
-  if (m.next !== undefined) parts.push(`next: ${escapeHtml(m.next)}`)
-  el.textContent = parts.length ? parts.join('  ·  ') : ''
+  if (m.next) parts.push(`next: ${escapeHtml(m.next)}`)
+  document.getElementById('obj-meta').textContent = parts.join('  ·  ')
 }
-
-function showProjects() { document.getElementById('view-projects').style.display = ''; document.getElementById('view-objective').style.display = 'none'; document.getElementById('view-activity').style.display = 'none'; document.getElementById('nav-projects').classList.add('active'); document.getElementById('nav-activity').classList.remove('active'); state.currentObjective = null; renderProjects() }
-function showActivity() { document.getElementById('view-projects').style.display = 'none'; document.getElementById('view-objective').style.display = 'none'; document.getElementById('view-activity').style.display = ''; document.getElementById('nav-projects').classList.remove('active'); document.getElementById('nav-activity').classList.add('active'); document.getElementById('nav-models').classList.remove('active'); state.currentObjective = null; renderActivity() }
-function showModels() { document.getElementById('view-projects').style.display = 'none'; document.getElementById('view-objective').style.display = 'none'; document.getElementById('view-activity').style.display = 'none'; document.getElementById('view-models').style.display = ''; document.getElementById('nav-projects').classList.remove('active'); document.getElementById('nav-activity').classList.remove('active'); document.getElementById('nav-models').classList.add('active'); state.currentObjective = null; rpc('model.list'); renderModels() }
-function showTab(name, el) { document.querySelectorAll('.tab').forEach(t => t.classList.remove('active')); document.querySelectorAll('.tabcontent').forEach(t => t.classList.remove('shown')); el.classList.add('active'); document.getElementById('tab-' + name).classList.add('shown') }
+function appendLive(text) {
+  state.liveOutput = (state.liveOutput + text).slice(-200000)
+  const el = document.getElementById('live-output')
+  el.textContent = state.liveOutput
+  el.scrollTop = el.scrollHeight
+}
+function retryObjective() {
+  if (!state.current) return
+  rpc('task.retry', { pid: state.current.pid, oid: state.current.oid })
+}
+function stopObjective() {
+  if (!state.current) return
+  rpc('task.stop', { pid: state.current.pid, oid: state.current.oid })
+}
+function renderRuns(runs) {
+  const el = document.getElementById('tab-runs')
+  if (!runs.length) { el.innerHTML = '<div class="muted">No runs.</div>'; return }
+  el.innerHTML = runs.map(r => `<div class="card">
+    <div><strong>${escapeHtml(r.id)}</strong> <span class="badge ${escapeHtml(r.status)}">${escapeHtml(r.status)}</span></div>
+    <div class="muted mono">${escapeHtml(r.startedAt || '')}${r.completedAt ? ' → ' + escapeHtml(r.completedAt) : ''} · cursor: ${escapeHtml(r.cursor || '—')}</div>
+  </div>`).join('')
+}
+function renderObservations(obs) {
+  const el = document.getElementById('tab-observations')
+  if (!obs.length) { el.innerHTML = '<div class="muted">No observations.</div>'; return }
+  el.innerHTML = obs.map(o => `<div class="card">
+    <div><strong>${escapeHtml(o.probe)}</strong> <span class="badge">${escapeHtml(o.evidenceClass)}</span> <span class="mono muted">${escapeHtml(o.at)}</span></div>
+    <pre>${escapeHtml(JSON.stringify(o.output, null, 2)).slice(0, 4000)}</pre>
+  </div>`).join('')
+}
+function renderActivity() {
+  const el = document.getElementById('activity-list')
+  if (!state.events.length) { el.innerHTML = '<div class="muted">No activity yet.</div>'; return }
+  el.innerHTML = state.events.slice(0, 200).map(e => {
+    const bits = [e.kind]
+    if (e.project) bits.push('project=' + e.project)
+    if (e.objective) bits.push('objective=' + e.objective)
+    if (e.flowRun) bits.push('run=' + e.flowRun)
+    if (e.step) bits.push('step=' + e.step)
+    if (e.status) bits.push('status=' + e.status)
+    if (e.text) bits.push(JSON.stringify(String(e.text).slice(0, 80)))
+    return `<div class="ev"><span class="muted">${escapeHtml(e.at || '')}</span> <span class="mono">${escapeHtml(bits.join(' '))}</span></div>`
+  }).join('')
+}
+function renderModels() {
+  const el = document.getElementById('models-list')
+  if (!state.models.length) { el.innerHTML = '<div class="card muted">No models. Add one above.</div>'; return }
+  el.innerHTML = state.models.map(m => {
+    const enabled = m.enabled !== false
+    const price = m.price && typeof m.price === 'object' ? JSON.stringify(m.price) : '—'
+    const cooling = m.cooldownUntil && new Date(m.cooldownUntil) > new Date()
+    return `<div class="card">
+      <div class="row" style="justify-content:space-between">
+        <strong>${escapeHtml(m.id)}</strong>
+        <span class="badge ${enabled ? 'active' : ''}">${enabled ? 'enabled' : 'disabled'}</span>
+      </div>
+      <div class="muted">provider: ${escapeHtml(m.provider || '')} · priority: ${m.priority ?? '—'} · quality: ${m.quality ?? '—'}</div>
+      <div class="muted mono">price: ${escapeHtml(price)} · cooldown: ${cooling ? escapeHtml(m.cooldownUntil) : '—'}</div>
+      <div class="row" style="margin-top:6px">
+        <button onclick="toggleModel('${escapeHtml(m.id)}', ${enabled ? 'false' : 'true'})">${enabled ? 'Disable' : 'Enable'}</button>
+        <button class="danger" onclick="removeModel('${escapeHtml(m.id)}')">Remove</button>
+      </div>
+    </div>`
+  }).join('')
+}
+window.toggleModel = (id, enabled) => rpc('model.setEnabled', { id, enabled })
+window.removeModel = (id) => rpc('model.remove', { id })
 
 document.getElementById('nav-projects').onclick = showProjects
 document.getElementById('nav-activity').onclick = showActivity
 document.getElementById('nav-models').onclick = showModels
 
-function escapeHtml(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])) }
-
-function renderProjects() {
-  const el = document.getElementById('view-projects')
-  if (!state.projects.length) { el.innerHTML = '<div class="card muted">No projects yet.</div>'; return }
-  el.innerHTML = state.projects.map(p => {
-    const objs = (state.objectivesByProject[p.id] || [])
-    return `<div class="card project" onclick="loadProject('${escapeHtml(p.id)}')">
-      <div style="display:flex;justify-content:space-between"><strong>${escapeHtml(p.id)}</strong><span class="badge">${objs.length} objectives</span></div>
-      <div class="muted">${escapeHtml(p.repoPath)}</div>
-      ${objs.map(o => `<div class="obj ${o.status}" onclick="event.stopPropagation(); loadObjective('${escapeHtml(p.id)}','${escapeHtml(o.id)}')">${escapeHtml(o.title)} <span class="badge ${o.status}">${o.status}</span></div>`).join('')}
-    </div>`
-  }).join('')
+document.getElementById('project-form').onsubmit = (ev) => {
+  ev.preventDefault()
+  const id = document.getElementById('proj-id').value.trim()
+  const name = document.getElementById('proj-name').value.trim() || id
+  const repoPath = document.getElementById('proj-repo').value.trim()
+  if (!id || !repoPath) return
+  rpc('project.add', { id, name, repoPath })
+  ev.target.reset()
 }
-window.loadProject = (pid) => { state.currentObjective = null; rpc('project.info', { pid }) }
-window.loadObjective = (pid, oid) => { state.currentObjective = { pid, oid }; showViewObjective(); rpc('project.info', { pid }) }
-function showViewObjective() { document.getElementById('view-projects').style.display = 'none'; document.getElementById('view-objective').style.display = ''; document.getElementById('view-activity').style.display = 'none'; document.getElementById('nav-projects').classList.remove('active'); document.getElementById('nav-activity').classList.remove('active') }
-
-function renderObjectiveDetail(info) {
-  const p = info.project
-  const o = info.objectives.find(x => x.id === state.currentObjective.oid)
-  document.getElementById('obj-title').textContent = o ? o.title : 'Objective'
-  document.getElementById('obj-sub').innerHTML = `<strong>${escapeHtml(p.id)}</strong> · ${escapeHtml(o.planPath || '—')} · probe: ${escapeHtml((o.acceptance && o.acceptance[0]) ? o.acceptance[0].probe : '—')}`
-  state.objectivesByProject = state.objectivesByProject || {}
-  state.objectivesByProject[p.id] = info.objectives
-  // seed meta from the objective (session) before the report arrives
-  state.objMeta = state.objMeta || {}
-  if (o) state.objMeta.session = o.sessionId || state.objMeta.session
-  renderObjectiveMeta()
-  renderProjects()
-  rpc('run.list', { pid: p.id, oid: o.id })
-  rpc('observation.list', { pid: p.id, oid: o.id })
-  rpc('report.read', { pid: p.id, oid: o.id })
+document.getElementById('objective-form').onsubmit = (ev) => {
+  ev.preventDefault()
+  const pid = document.getElementById('obj-project').value
+  const oid = document.getElementById('obj-id').value.trim()
+  const title = document.getElementById('obj-title').value.trim() || oid
+  const planPath = document.getElementById('obj-plan').value.trim()
+  const probe = document.getElementById('obj-probe').value
+  if (!pid || !oid) { toast('project and objective id required'); return }
+  rpc('task.add', {
+    pid,
+    oid,
+    title,
+    statement: title,
+    ...(planPath ? { planPath } : {}),
+    acceptance: [{ probe, op: 'pass', target: true }],
+  })
+  ev.target.reset()
+  populateProjectSelect()
 }
-
-function renderRuns(runs) {
-  const el = document.getElementById('tab-runs')
-  if (!runs.length) { el.innerHTML = '<div class="muted">No runs.</div>'; return }
-  el.innerHTML = runs.map(r => `
-    <div class="run ${r.status}">
-      <div><strong>${escapeHtml(r.id)}</strong> <span class="badge ${r.status}">${r.status}</span></div>
-      <div class="muted mono">${escapeHtml(r.startedAt || '')} ${r.completedAt ? '→ ' + escapeHtml(r.completedAt) : ''} cursor: ${escapeHtml(r.cursor || '—')}</div>
-    </div>`).join('')
-}
-
-function renderObservations(obs) {
-  const el = document.getElementById('tab-observations')
-  if (!obs.length) { el.innerHTML = '<div class="muted">No observations.</div>'; return }
-  el.innerHTML = obs.map(o => `
-    <div class="run">
-      <div><strong>${escapeHtml(o.probe)}</strong> <span class="badge">${escapeHtml(o.evidenceClass)}</span> <span class="mono muted">${escapeHtml(o.at)}</span></div>
-      <pre>${escapeHtml(JSON.stringify(o.output, null, 2)).slice(0, 2000)}</pre>
-    </div>`).join('')
-}
-
-function renderActivity() {
-  const el = document.getElementById('activity-list')
-  if (!state.events.length) { el.innerHTML = '<div class="muted">No activity yet.</div>'; return }
-  el.innerHTML = state.events.slice(0, 60).map(e => `<div class="ev">${escapeHtml(e.at || '')} <span class="mono">${escapeHtml(e.kind)}</span> ${e.project ? 'project='+escapeHtml(e.project):''} ${e.objective ? 'objective='+escapeHtml(e.objective):''} ${e.flowRun ? 'run='+escapeHtml(e.flowRun):''}</div>`).join('')
-}
-
-function renderModels() {
-  const el = document.getElementById('models-list')
-  if (!state.models.length) { el.innerHTML = '<div class="muted">No models.</div>'; return }
-  el.innerHTML = state.models.map(m => {
-    const enabled = m.enabled !== false
-    const price = m.price && typeof m.price === 'object' ? JSON.stringify(m.price) : '—'
-    const cooldown = m.cooldownUntil ? new Date(m.cooldownUntil) > new Date() ? 'cooling' : '—' : '—'
-    return `<div class="card">
-      <div style="display:flex;justify-content:space-between"><strong>${escapeHtml(m.id)}</strong><span class="badge ${enabled ? 'active' : ''}">${enabled ? 'enabled' : 'disabled'}</span></div>
-      <div class="muted">provider: ${escapeHtml(m.provider || '')} · priority: ${m.priority ?? '—'} · quality: ${m.quality ?? '—'}</div>
-      <div class="muted mono">price: ${escapeHtml(price)} · cooldown: ${escapeHtml(cooldown)}</div>
-    </div>`
-  }).join('')
+document.getElementById('model-form').onsubmit = (ev) => {
+  ev.preventDefault()
+  const id = document.getElementById('model-id').value.trim()
+  const provider = document.getElementById('model-provider').value.trim()
+  const q = document.getElementById('model-quality').value
+  if (!id) return
+  rpc('model.add', {
+    id,
+    ...(provider ? { provider } : {}),
+    ...(q !== '' && Number.isFinite(Number(q)) ? { quality: Number(q) } : {}),
+  })
+  ev.target.reset()
 }
 
 connect()

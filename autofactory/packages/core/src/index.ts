@@ -76,6 +76,7 @@ export {
 export {
   loadModels,
   saveModels,
+  seedModels,
   resolveModel,
   nextModel,
   isCooling,

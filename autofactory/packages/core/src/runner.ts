@@ -1,66 +1,82 @@
 /*
 runner.ts — single-threaded FIFO runner + recovery (TODO5 §7/M3.2).
-
 Owns a queue of runnable objectives (oldest first) and runs them one at a
 time: continue-plan-loop when the objective has a planPath, otherwise the
-built-in verify flow. Objective status moves active -> achieved/failed based
-on the flow result. `retry` re-enqueues an objective (new FlowRun, same
-session); `remove` marks it abandoned.
-
+built-in verify flow. Objective status moves active -> achieved/failed
+based on the flow result. `retry` re-enqueues an objective (new FlowRun, same
+session); `cancel` aborts the in-flight LM child (AbortSignal) and marks the
+objective abandoned. `stop` aborts any current work and ends the loop.
 On start, any FlowRun left `running` from a previous crash is healed to
-`abandoned` so the queue cannot stay stuck. `stop` finishes the in-flight
-objective then drains no further queue items (the runner does not kill an
-in-flight LM process mid-step in v1; that is the opencode process boundary).
+`abandoned` so the queue cannot stay stuck.
 */
-
 import { FileStore } from './store.js'
 import { continuePlanLoop } from './planloop.js'
 import { runFlow } from './flow.js'
 import { builtinFlow } from './flows.js'
 import { newObjective, now, type Objective } from './types.js'
-
 export interface RunnerOptions {
   pollIntervalMs?: number
 }
-
 export interface QueuedObjective {
   pid: string
   oid: string
 }
+const keyOf = (pid: string, oid: string): string => `${pid}/${oid}`
 
 export class Runner {
   private readonly store: FileStore
   private readonly pollIntervalMs: number
   private readonly queue: QueuedObjective[] = []
+  private readonly controllers = new Map<string, AbortController>()
+  private readonly cancelled = new Set<string>()
+  private readonly stopWaiters: Array<() => void> = []
   private stopped = false
   private running = false
   private current: QueuedObjective | null = null
-
   constructor(store: FileStore, options: RunnerOptions = {}) {
     this.store = store
     this.pollIntervalMs = options.pollIntervalMs ?? 500
   }
-
   enqueue(pid: string, oid: string): void {
+    const key = keyOf(pid, oid)
+    this.cancelled.delete(key)
+    if (this.current && keyOf(this.current.pid, this.current.oid) === key) return
+    if (this.queue.some((q) => keyOf(q.pid, q.oid) === key)) return
     this.queue.push({ pid, oid })
   }
-
   getCurrent(): QueuedObjective | null {
     return this.current
   }
-
   getQueue(): QueuedObjective[] {
     return [...this.queue]
   }
-
   isRunning(): boolean {
     return this.running
   }
-
+  /** Cancel an objective: abort its LM child and mark it abandoned. */
+  cancel(pid: string, oid: string): void {
+    const key = keyOf(pid, oid)
+    this.cancelled.add(key)
+    const idx = this.queue.findIndex((q) => keyOf(q.pid, q.oid) === key)
+    if (idx >= 0) this.queue.splice(idx, 1)
+    const controller = this.controllers.get(key)
+    if (controller) controller.abort()
+    this.store.appendEvent({
+      kind: 'objective.cancelled',
+      project: pid,
+      objective: oid,
+      at: now(),
+    })
+  }
   stop(): void {
     this.stopped = true
+    if (this.current) this.cancelled.add(keyOf(this.current.pid, this.current.oid))
+    for (const controller of this.controllers.values()) controller.abort()
   }
-
+  async waitForStop(): Promise<void> {
+    if (!this.running) return
+    await new Promise<void>((resolve) => this.stopWaiters.push(resolve))
+  }
   /** Heal stale `running` flow runs left by a previous crash. */
   async heal(): Promise<number> {
     let healed = 0
@@ -85,38 +101,44 @@ export class Runner {
     }
     return healed
   }
-
   async start(): Promise<void> {
     if (this.running) return
     this.running = true
     this.stopped = false
     await this.heal()
-
-    while (!this.stopped) {
-      const next = this.queue.shift()
-      if (!next) {
-        await this.sleep(this.pollIntervalMs)
-        continue
+    try {
+      while (!this.stopped) {
+        const next = this.queue.shift()
+        if (!next) {
+          await this.sleep(this.pollIntervalMs)
+          continue
+        }
+        await this.runObjective(next.pid, next.oid)
       }
-      await this.runObjective(next.pid, next.oid)
+    } finally {
+      this.running = false
+      this.current = null
+      for (const resolve of this.stopWaiters.splice(0)) resolve()
     }
-
-    this.running = false
-    this.current = null
   }
-
   private async runObjective(pid: string, oid: string): Promise<void> {
+    const key = keyOf(pid, oid)
+    if (this.cancelled.has(key)) {
+      this.cancelled.delete(key)
+      this.markAbandoned(pid, oid)
+      return
+    }
     this.current = { pid, oid }
     const objective = this.store.readObjective(pid, oid)
     if (!objective) {
       this.current = null
       return
     }
-
     objective.status = 'active'
     objective.updated = now()
     this.store.writeObjective(pid, objective)
-
+    const controller = new AbortController()
+    this.controllers.set(key, controller)
     let resultStatus: 'achieved' | 'failed' = 'failed'
     try {
       if (objective.planPath) {
@@ -127,6 +149,7 @@ export class Runner {
           planPath: objective.planPath,
           probe,
           maxIterations: 10,
+          signal: controller.signal,
         })
         resultStatus = result.status
       } else {
@@ -139,22 +162,33 @@ export class Runner {
     } catch {
       resultStatus = 'failed'
     }
-
-    const updated = this.store.readObjective(pid, oid)
-    if (updated) {
-      updated.status = resultStatus
-      updated.updated = now()
-      this.store.writeObjective(pid, updated)
+    this.controllers.delete(key)
+    const wasCancelled = this.cancelled.has(key)
+    this.cancelled.delete(key)
+    if (wasCancelled) {
+      this.markAbandoned(pid, oid)
+    } else {
+      const updated = this.store.readObjective(pid, oid)
+      if (updated) {
+        updated.status = resultStatus
+        updated.updated = now()
+        this.store.writeObjective(pid, updated)
+      }
     }
-
     this.current = null
   }
-
+  private markAbandoned(pid: string, oid: string): void {
+    const objective = this.store.readObjective(pid, oid)
+    if (objective) {
+      objective.status = 'abandoned'
+      objective.updated = now()
+      this.store.writeObjective(pid, objective)
+    }
+  }
   private sleep(ms: number): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, ms))
   }
 }
-
 export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }

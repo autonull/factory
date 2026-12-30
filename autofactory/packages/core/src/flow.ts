@@ -18,7 +18,7 @@ import {
   snapshotPolicy,
   authorize,
 } from './policy.js'
-import { runOpencode, type OpencodeResult } from './opencode.js'
+import { runOpencode, textOf, type OpencodeResult } from './opencode.js'
 import { loadModels, resolveModel } from './models.js'
 
 const MAX_TAIL_LINES = 200
@@ -349,6 +349,7 @@ const handlers: Record<
         extraArgs: config.extraArgs,
         timeoutMs: config.timeoutMs,
         onEvent: (line) => {
+          const text = textOf(line)
           store.appendEvent({
             kind: 'lm.delta',
             project: pid,
@@ -357,6 +358,7 @@ const handlers: Record<
             step: step.id,
             type: line.type,
             sessionID: line.sessionID,
+            ...(text !== undefined ? { text } : {}),
             at: line.timestamp ? new Date(line.timestamp).toISOString() : now(),
           })
         },

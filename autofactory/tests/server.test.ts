@@ -18,6 +18,22 @@ function waitForMessage(socket: WebSocket): Promise<unknown> {
     socket.once('error', reject)
   })
 }
+function waitForRpc(socket: WebSocket, id: number): Promise<{ id?: unknown; result?: unknown; error?: unknown }> {
+  return new Promise((resolve, reject) => {
+    const onMessage = (data: unknown): void => {
+      try {
+        const msg = JSON.parse(String(data)) as { id?: unknown; result?: unknown; error?: unknown }
+        if (msg.id !== id) return
+        socket.off('message', onMessage)
+        resolve(msg)
+      } catch {
+        // ignore non-json / event frames
+      }
+    }
+    socket.on('message', onMessage)
+    socket.once('error', reject)
+  })
+}
 
 describe('createServer', () => {
   it('serves HTTP /health and /projects', async () => {
@@ -76,23 +92,23 @@ describe('createServer', () => {
 
       // project.add
       socket.send(JSON.stringify({ id: 1, method: 'project.add', params: { id: 'p1', name: 'P1', repoPath: '/tmp/p1' } }))
-      const r1 = (await waitForMessage(socket)) as { id: unknown; result?: unknown; error?: unknown }
+      const r1 = await waitForRpc(socket, 1)
       expect(r1.id).toBe(1)
       expect((r1.result as { id: string }).id).toBe('p1')
 
       // project.list
       socket.send(JSON.stringify({ id: 2, method: 'project.list', params: {} }))
-      const r2 = (await waitForMessage(socket)) as { result?: unknown }
+      const r2 = await waitForRpc(socket, 2)
       expect((r2.result as unknown[]).length).toBe(1)
 
       // project.info
       socket.send(JSON.stringify({ id: 3, method: 'project.info', params: { pid: 'p1' } }))
-      const r3 = (await waitForMessage(socket)) as { result?: unknown }
+      const r3 = await waitForRpc(socket, 3)
       expect((r3.result as { project: { id: string } }).project.id).toBe('p1')
 
       // unknown method -> error
       socket.send(JSON.stringify({ id: 4, method: 'no.such.method', params: {} }))
-      const r4 = (await waitForMessage(socket)) as { error?: unknown }
+      const r4 = await waitForRpc(socket, 4)
       expect(r4.error).toBeDefined()
 
       socket.close()
@@ -122,7 +138,7 @@ describe('createServer', () => {
       await new Promise((resolve) => socket.once('open', resolve))
 
       socket.send(JSON.stringify({ id: 7, method: 'model.list', params: {} }))
-      const r7 = (await waitForMessage(socket)) as { result?: unknown }
+      const r7 = await waitForRpc(socket, 7)
       const models = r7.result as Array<{ id: string; enabled?: boolean; priority?: number }>
       expect(models.map((m) => m.id)).toEqual(['m1', 'm2'])
       const m1 = models.find((m) => m.id === 'm1')!

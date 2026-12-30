@@ -21,10 +21,11 @@ import {
   newStepRun,
   newObservation,
   newDecision,
+  newUsage,
   now,
 } from './types.js'
 import { loadModels, resolveModel, nextModel, recordModelFailure } from './models.js'
-import { runOpencode, type OpencodeResult } from './opencode.js'
+import { runOpencode, textOf, type OpencodeResult } from './opencode.js'
 import { runProbe, loadProbes, PLAN_PROGRESS } from './probes.js'
 import { parsePlanProgress } from './plan.js'
 import {
@@ -42,6 +43,7 @@ export interface ContinuePlanOptions {
   probe?: string
   maxIterations?: number
   timeoutMs?: number
+  signal?: AbortSignal
   binary?: string  // test override for the opencode binary
   extraArgs?: string[]  // test override (e.g. --fail-count/--fail-state)
 }
@@ -161,6 +163,21 @@ export async function continuePlanLoop(
           binary,
           extraArgs: options.extraArgs,
           timeoutMs: options.timeoutMs,
+          signal: options.signal,
+          onEvent: (line) => {
+            const text = textOf(line)
+            store.appendEvent({
+              kind: 'lm.delta',
+              project: pid,
+              objective: oid,
+              flowRun: flowRunId,
+              step: lmStepId,
+              type: line.type,
+              sessionID: line.sessionID,
+              ...(text !== undefined ? { text } : {}),
+              at: line.timestamp ? new Date(line.timestamp).toISOString() : now(),
+            })
+          },
         })
       } catch (err) {
         result = {
@@ -180,6 +197,10 @@ export async function continuePlanLoop(
       }
       sessionId = result.sessionID || sessionId
       lastLmResult = result
+      store.appendUsage(pid, oid, newUsage(flowRunId, currentModel ?? 'none', {
+        tokens: result.tokens,
+        seconds: result.durationMs,
+      }))
 
       // persist session id on the objective (best effort)
       if (result.sessionID) {
@@ -194,6 +215,10 @@ export async function continuePlanLoop(
         }
       }
 
+      if (options.signal?.aborted) {
+        lmError = 'cancelled'
+        break
+      }
       if (!result.error) break // success
 
       lmError = result.error.message

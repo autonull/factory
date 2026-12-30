@@ -333,8 +333,25 @@ export class FileStore {
   }
 
   /* ---------- log ---------- */
+  private eventListeners: Array<(entry: unknown) => void> = []
+
+  /** Subscribe to events appended anywhere through this store. */
+  onEvent(listener: (entry: unknown) => void): () => void {
+    this.eventListeners.push(listener)
+    return () => {
+      this.eventListeners = this.eventListeners.filter((l) => l !== listener)
+    }
+  }
+
   appendEvent(entry: unknown): void {
     this.appendJsonl(this.eventsPath(), entry)
+    for (const listener of this.eventListeners) {
+      try {
+        listener(entry)
+      } catch {
+        // listener failures must not break the writer
+      }
+    }
   }
 
   /* ---------- internals ---------- */

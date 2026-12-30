@@ -8,6 +8,7 @@ import {
 } from '../../../packages/core/src/types.js'
 import { builtinFlow } from '../../../packages/core/src/flows.js'
 import { runFlow } from '../../../packages/core/src/flow.js'
+import { seedModels } from '../../../packages/core/src/models.js'
 import { continuePlanLoop } from '../../../packages/core/src/planloop.js'
 import { PLAN_PROGRESS } from '../../../packages/core/src/probes.js'
 import { createBus } from '../../../packages/core/src/events.js'
@@ -62,7 +63,18 @@ async function main(): Promise<void> {
       const id = slugify(repoPath)
       const project = newProject(id, id, path.resolve(repoPath))
       store.writeProject(project)
+      const envModels = [
+        process.env.AUTOFACTORY_MODEL ?? '',
+        ...(process.env.FACTORY_FALLBACK_MODELS ?? '').split(','),
+      ]
+      const seeded = seedModels(
+        dataDir,
+        envModels.map((s) => s.trim()).filter(Boolean),
+      )
       console.log(`initialized project ${id} (${project.repoPath})`)
+      if (seeded.length > 0) {
+        console.log(`seeded models.json with ${seeded.length} model(s)`)
+      }
       break
     }
     case 'objective': {
@@ -131,6 +143,12 @@ async function main(): Promise<void> {
         const run = await runFlow(store, pid, oid, flowDef)
         runId = run.id
         status = run.status
+        const objectiveAfterFlow = store.readObjective(pid, oid)
+        if (objectiveAfterFlow) {
+          objectiveAfterFlow.status = run.status === 'completed' ? 'achieved' : 'failed'
+          objectiveAfterFlow.updated = new Date().toISOString()
+          store.writeObjective(pid, objectiveAfterFlow)
+        }
         console.log(`flow ${run.id} status=${run.status}`)
         if (run.status === 'completed') {
           console.log('report: data/projects/' + pid + '/objectives/' + oid + '/report.md')

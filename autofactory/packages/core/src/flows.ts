@@ -4,10 +4,18 @@ import * as path from 'node:path'
 import { type FlowDef } from './types.js'
 
 export function tscCommand(repoDir: string): string[] {
-  const tsc = path.join(repoDir, 'node_modules', '.bin', 'tsc')
   const hasTsconfig = fs.existsSync(path.join(repoDir, 'tsconfig.json'))
-  if (hasTsconfig && fs.existsSync(tsc)) {
-    return ['node', tsc, '--noEmit']
+  if (hasTsconfig) {
+    // Prefer the JS entrypoint; node_modules/.bin/tsc is a shell shim and
+    // cannot be executed with `node`.
+    const tscJs = path.join(repoDir, 'node_modules', 'typescript', 'lib', 'tsc.js')
+    if (fs.existsSync(tscJs)) {
+      return ['node', tscJs, '--noEmit']
+    }
+    const tscBin = path.join(repoDir, 'node_modules', '.bin', 'tsc')
+    if (fs.existsSync(tscBin)) {
+      return [tscBin, '--noEmit']
+    }
   }
   let globalTsc: string | undefined
   try {

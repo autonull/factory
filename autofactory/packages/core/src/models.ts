@@ -48,6 +48,34 @@ export function saveModels(dataDir: string, models: ModelProfile[]): void {
   )
 }
 
+/**
+ * Seed models.json on first init from env identifiers (AUTOFACTORY_MODEL /
+ * FACTORY_FALLBACK_MODELS). Existing models.json is never overwritten.
+ */
+export function seedModels(dataDir: string, identifiers: string[]): ModelProfile[] {
+  const existing = loadModels(dataDir)
+  if (existing.length > 0) return existing
+  const seen = new Set<string>()
+  const models: ModelProfile[] = []
+  for (const raw of identifiers) {
+    const id = raw.trim()
+    if (!id || seen.has(id)) continue
+    seen.add(id)
+    models.push(
+      ModelProfileSchema.parse({
+        id,
+        provider: id.split('/')[0] || 'unknown',
+        quality: 80,
+        enabled: true,
+        priority: models.length,
+        schemaVersion: 2,
+      }),
+    )
+  }
+  if (models.length > 0) saveModels(dataDir, models)
+  return models
+}
+
 /** Pick the model to run: explicit env choice, else first enabled profile. */
 export function resolveModel(
   models: ModelProfile[],

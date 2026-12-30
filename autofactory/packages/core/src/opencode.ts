@@ -78,7 +78,7 @@ const DEFAULT_TIMEOUT_MS =
   Number.isFinite(ENV_TIMEOUT_MS) && ENV_TIMEOUT_MS > 0 ? ENV_TIMEOUT_MS : 1_800_000
 const DEFAULT_STOP_GRACE_MS = 3_000
 
-function textOf(line: OpencodeLine): string | undefined {
+export function textOf(line: OpencodeLine): string | undefined {
   const part = line.part as Record<string, unknown> | undefined
   if (part) {
     if (typeof part.text === 'string') return part.text

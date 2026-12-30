@@ -7,6 +7,7 @@ import { newObjective, newProject } from '../packages/core/src/types.js'
 import {
   loadModels,
   saveModels,
+  seedModels,
   resolveModel,
   nextModel,
   isCooling,
@@ -67,6 +68,15 @@ describe('loadModels', () => {
     const models = loadModels(dir)
     expect(models).toHaveLength(1)
     expect(models[0].id).toBe('nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b')
+  })
+
+  it('seedModels seeds from identifiers once and never overwrites existing', () => {
+    const dir = path.join(root, 'seed-models')
+    fs.mkdirSync(dir, { recursive: true })
+    const seeded = seedModels(dir, ['p/m-1', 'p/m-1', '', 'p/m-2'])
+    expect(seeded.map((m) => m.id)).toEqual(['p/m-1', 'p/m-2'])
+    const again = seedModels(dir, ['p/other'])
+    expect(again.map((m) => m.id)).toEqual(['p/m-1', 'p/m-2'])
   })
 })
 

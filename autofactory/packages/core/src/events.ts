@@ -45,9 +45,12 @@ export function createBus(store: FileStore): Bus {
   const emitter = new EventEmitter()
   emitter.setMaxListeners(50)
 
+  // Mirror every event appended through the store (members, runner, flows)
+  // onto the bus, not only explicit bus.emit calls.
+  store.onEvent((entry) => emitter.emit('event', entry as BusEvent))
+
   const emit = (event: BusEvent): void => {
     store.appendEvent(event)
-    emitter.emit('event', event)
   }
 
   const on = (listener: (event: BusEvent) => void): (() => void) => {

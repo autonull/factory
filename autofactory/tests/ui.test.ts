@@ -1,0 +1,158 @@
+import { describe, it, expect, afterAll } from 'vitest'
+import * as fs from 'node:fs'
+import * as path from 'node:path'
+import { tmpdir } from 'node:os'
+import WebSocket from 'ws'
+import { FileStore } from '../packages/core/src/store.js'
+import { createBus } from '../packages/core/src/events.js'
+import { createServer } from '../packages/core/src/server.js'
+import { newObjective, newProject } from '../packages/core/src/types.js'
+import { continuePlanLoop } from '../packages/core/src/planloop.js'
+
+const root = fs.mkdtempSync(path.join(tmpdir(), 'af-ui-'))
+const FIXTURE = path.join(process.cwd(), 'tests/fixtures/fake-opencode.mjs')
+afterAll(() => fs.rmSync(root, { recursive: true, force: true }))
+
+interface RpcClient {
+  socket: WebSocket
+  events: Array<Record<string, unknown>>
+  send: (id: number, method: string, params?: Record<string, unknown>) => Promise<any>
+}
+
+async function connect(port: number): Promise<RpcClient> {
+  const socket = new WebSocket(`ws://127.0.0.1:${port}/ws`)
+  await new Promise<void>((resolve, reject) => {
+    socket.once('open', () => resolve())
+    socket.once('error', reject)
+  })
+  const pending = new Map<number, (msg: any) => void>()
+  const events: Array<Record<string, unknown>> = []
+  socket.on('message', (raw) => {
+    const msg = JSON.parse(String(raw))
+    if (msg.type === 'event') { events.push(msg.event); return }
+    const resolve = pending.get(msg.id)
+    if (resolve) { pending.delete(msg.id); resolve(msg) }
+  })
+  const send = (id: number, method: string, params: Record<string, unknown> = {}) =>
+    new Promise<any>((resolve) => {
+      pending.set(id, resolve)
+      socket.send(JSON.stringify({ id, method, params }))
+    })
+  return { socket, events, send }
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((r) => setTimeout(r, ms))
+}
+
+async function waitFor(check: () => boolean, ms = 6000): Promise<void> {
+  const deadline = Date.now() + ms
+  while (Date.now() < deadline) {
+    if (check()) return
+    await sleep(50)
+  }
+  throw new Error('timed out waiting for condition')
+}
+
+describe('autofactory UI/server integration', () => {
+  it('model RPCs add, toggle and remove models in models.json', async () => {
+    const store = new FileStore(path.join(root, 'ui-models'))
+    const bus = createBus(store)
+    const server = await createServer(store, bus, { port: 0 })
+    await server.start()
+    try {
+      const addr = (server.app as any).server.address() as { port: number }
+      const client = await connect(addr.port)
+      const added = await client.send(1, 'model.add', { id: 'p1/model-a', provider: 'p1', quality: 70 })
+      expect((added.result as Array<{ id: string }>)[0].id).toBe('p1/model-a')
+      let onDisk = JSON.parse(fs.readFileSync(path.join(root, 'ui-models', 'models.json'), 'utf8'))
+      expect(onDisk[0].id).toBe('p1/model-a')
+      expect(onDisk[0].enabled).toBe(true)
+      const toggled = await client.send(2, 'model.setEnabled', { id: 'p1/model-a', enabled: false })
+      expect((toggled.result as Array<{ enabled: boolean }>)[0].enabled).toBe(false)
+      const removed = await client.send(3, 'model.remove', { id: 'p1/model-a' })
+      expect(removed.result).toEqual([])
+      onDisk = JSON.parse(fs.readFileSync(path.join(root, 'ui-models', 'models.json'), 'utf8'))
+      expect(onDisk).toEqual([])
+      client.socket.close()
+    } finally {
+      await server.stop()
+    }
+  }, 15000)
+
+  it('task.add enqueues via the server runner and streams events', async () => {
+    const dir = path.join(root, 'ui-runner')
+    const dataDir = path.join(dir, 'data')
+    const repo = path.join(dir, 'repo')
+    fs.mkdirSync(path.join(repo, 'src'), { recursive: true })
+    fs.writeFileSync(path.join(repo, 'tsconfig.json'), JSON.stringify({ compilerOptions: { strict: true }, include: ['src'] }), 'utf8')
+    fs.writeFileSync(path.join(repo, 'src', 'index.ts'), 'export const x = 1\n', 'utf8')
+    const store = new FileStore(dataDir)
+    store.writeProject(newProject('p1', 'P1', repo))
+    const bus = createBus(store)
+    const server = await createServer(store, bus, { port: 0 })
+    await server.start()
+    try {
+      const addr = (server.app as any).server.address() as { port: number }
+      const client = await connect(addr.port)
+      const res = await client.send(1, 'task.add', { pid: 'p1', oid: 'verify-it', title: 'Verify it', statement: 'verify' })
+      expect((res.result as { id: string }).id).toBe('verify-it')
+      await waitFor(() => store.readObjective('p1', 'verify-it')?.status === 'achieved')
+      expect(store.listFlowRuns('p1', 'verify-it').length).toBe(1)
+      await waitFor(() => client.events.length > 0)
+      expect(client.events.some((e) => typeof e.kind === 'string')).toBe(true)
+      client.socket.close()
+    } finally {
+      await server.stop()
+    }
+  }, 20000)
+
+  it('planloop emits lm.delta events with text and records usage', async () => {
+    const dataDir = path.join(root, 'ui-stream')
+    const repo = path.join(root, 'ui-stream-repo')
+    fs.mkdirSync(repo, { recursive: true })
+    const planPath = path.join(repo, 'TODO.md')
+    fs.writeFileSync(planPath, '- [ ] implement the thing\n', 'utf8')
+    const store = new FileStore(dataDir)
+    store.writeProject(newProject('proj', 'Obj', repo))
+    const objective = newObjective('proj', 'obj', 'Stream test', 'Stream', {
+      planPath: 'TODO.md',
+      acceptance: [{ probe: 'plan.progress', op: 'pass', target: true }],
+    })
+    store.writeObjective('proj', objective)
+    const events: Array<Record<string, unknown>> = []
+    store.onEvent((e) => events.push(e as Record<string, unknown>))
+    const result = await continuePlanLoop(store, 'proj', 'obj', objective, {
+      planPath: 'TODO.md',
+      probe: 'plan.progress',
+      binary: FIXTURE,
+      extraArgs: ['--tick-plan', planPath],
+      maxIterations: 3,
+    })
+    expect(result.status).toBe('achieved')
+    const deltas = events.filter((e) => e.kind === 'lm.delta')
+    expect(deltas.length).toBeGreaterThan(0)
+    expect(deltas.some((e) => typeof e.text === 'string' && e.text.length > 0)).toBe(true)
+    expect(store.listUsage('proj', 'obj').length).toBeGreaterThan(0)
+  })
+
+  it('dashboard HTML exposes project/objective/model controls and live output', async () => {
+    const store = new FileStore(path.join(root, 'ui-html'))
+    const bus = createBus(store)
+    const server = await createServer(store, bus, { port: 0 })
+    await server.start()
+    try {
+      const addr = (server.app as any).server.address() as { port: number }
+      const body = await (await fetch(`http://127.0.0.1:${addr.port}/dashboard`)).text()
+      for (const marker of [
+        'Autofactory Dashboard', '/ws', 'id="nav-models"', 'id="view-models"', 'id="models-list"',
+        'id="project-form"', 'id="objective-form"', 'id="live-output"', 'id="model-form"',
+        'project.add', 'task.add', 'task.retry', 'task.stop', 'model.add', 'model.setEnabled', 'lm.delta',
+      ]) {
+        expect(body).toContain(marker)
+      }
+    } finally {
+      await server.stop()
+    }
+  }, 15000)
+})
