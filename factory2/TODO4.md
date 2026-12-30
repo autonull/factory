@@ -894,26 +894,28 @@ These are unknowns intentionally left unresolved. Do not block implementation
 on them; decide each when the corresponding code is written. Defaults below
 are the working positions until a decision is made.
 
-| # | Decision | Where it surfaces | Default until decided |
+| # | Decision | Where it surfaces | Status / default until clarified |
 |---|---|---|---|
-| D1 | Phase scope: is each bullet individually trackable, or is the phase "Verify" line the done-criteria? | All phase checklists | "Verify" line is done |
-| D2 | File layout: nested or flat? | Every new module | Flat `packages/core/src/<module>.ts` |
-| D3 | Zod v4 has no instance `.default()`. Constructor-placed defaults or rework schemas? | All zod schemas | Constructor-placed defaults |
-| D4 | `authorize()` exists but must be wired into executors. Enforce now or ship unenforced first? | Flow executors | Enforce now (cmd/git) |
-| D5 | Startup recovery (`running → interrupted`), JSONL retention/cap, orphan recovery: defer to Phase 8 or required before smoke is solid? | Store + engine | Deferred to Phase 8 |
-| D6 | Per-phase "complete" definition: machine-checkable checklist or free-form? | Every phase | "Verify" line + test count |
-| D7 | Derived `Objective.status`: who computes it, when, from what inputs? | Status derivation | Manually set until `deriveStatus` is implemented |
-| D8 | Probe criteria: what field does `op`/`target` compare against? Expression language for gate `when`? | Acceptance + gates | `exitCode == 0` comparison; no expression language yet |
-| D9 | Async gate + single-threaded: contradiction resolved how? | §4.5 vs §13 | `async` = non-blocking wait in event loop (not parallel) |
-| D10 | Human step: pause/resume/approval API mechanism | `human` step | Creates `Proposal`, pauses flow (`awaiting`), resumes on inbox approval |
-| D11 | Opcode adapter: what CLI/interface contract? | Phase 3 | `opencode run --format json <session> "<prompt>"` JSON lines |
-| D12 | `maxAutonomy`/`push` ceiling fields on Project schema | Project config | Not yet in schema; no ceiling enforcement |
-| D13 | `emit` scratch vs durable; curation flow | Artifacts | Writes to objective dir (scratch); durable keep/discard deferred |
-| D14 | Dashboard/UI scope and stack | §9 | CLI is the interface; UI deferred to Phase 6 |
-| D15 | Contract locks: run-time immutability mechanism for acceptance/budget/grants during a run | §3.5 | Store rejects writes to locked fields unless via accepted `Proposal` |
-| D16 | Frugal routing escalation is outcome-driven despite "no outcome-driven reordering" | §6.2 | Escalation is explicit, not silent preference learning |
-| D17 | Backtrack/branch/subflow: flow-run versions, saved checkpoints, experiment tracking | Phase 7 | Deferred; cursor-only resume for now |
-| D18 | Report content: real evaluation-based report vs static emit | §7.4 | Static emit for smoke; real reports in Phase 6 |
+| D1 | Phase scope: is each bullet individually trackable, or is the phase "Verify" line the done-criteria? | All phase checklists | Settled: "Verify" line is done |
+| D2 | File layout: nested or flat? | Every new module | Settled: Flat `packages/core/src/<module>.ts` |
+| D3 | Zod v4 has no instance `.default()`. Constructor-placed defaults or rework schemas? | All zod schemas | Settled: Constructor-placed defaults |
+| D4 | `authorize()` exists but must be wired into executors. Enforce now or ship unenforced first? | Flow executors | Settled: Enforce now (cmd/git) |
+| D5 | Startup recovery (`running → interrupted`), JSONL retention/cap, orphan recovery: timing and behavior | Store + engine | **Fuzzy** — clarify through Phase 2 implementation spike; deferred to Phase 8 for full solution |
+| D6 | Per-phase "complete" definition: machine-checkable checklist or free-form? | Every phase | Settled: "Verify" line + test count |
+| D7 | Derived `Objective.status`: who computes it, when, from what inputs? | Status derivation | **Fuzzy** — manually set until `deriveStatus` is implemented in Phase 6 |
+| D8 | Probe criteria: what field does `op`/`target` compare against? Expression language for gate `when`? | Acceptance + gates | **Fuzzy** — `exitCode == 0` comparison for now; expression language TBD in Phase 6 |
+| D9 | Async gate + single-threaded: contradiction resolved how? | §4.5 vs §13 | Settled: `async` = non-blocking wait in event loop (not parallel) |
+| D10 | Human step: pause/resume/approval API mechanism | `human` step | **Fuzzy** — creates `Proposal`, pauses flow (`awaiting`), resumes on inbox approval; API shape TBD in Phase 4 |
+| D11 | Opcode adapter: what CLI/interface contract? | Phase 3 | **Fuzzy** — `opencode run --format json <session> "<prompt>"` JSON lines is a guess; validate via spike |
+| D12 | `maxAutonomy`/`push` ceiling fields on Project schema | Project config | Settled: fields added to schema; enforcement TBD |
+| D13 | `emit` scratch vs durable; curation flow | Artifacts | Settled: writes to objective dir (scratch); durable keep/discard deferred |
+| D14 | Dashboard/UI scope and stack | §9 | **Fuzzy** — CLI is the interface; UI stack (Preact/htm vs vanilla) TBD in Phase 6 |
+| D15 | Contract locks: run-time immutability mechanism for acceptance/budget/grants during a run | §3.5 | **Fuzzy** — store rejects writes to locked fields unless via accepted `Proposal`; enforcement granularity TBD in Phase 4 |
+| D16 | Frugal routing escalation is outcome-driven despite "no outcome-driven reordering" | §6.2 | Settled: Escalation is explicit, not silent preference learning |
+| D17 | Backtrack/branch/subflow: flow-run versions, saved checkpoints, experiment tracking | Phase 7 | Settled: Deferred; cursor-only resume for now |
+| D18 | Report content: real evaluation-based report vs static emit | §7.4 | Settled: Static emit for smoke; real reports in Phase 6 |
+
+**Fuzzy decisions (D5, D7, D8, D10, D11, D14, D15):** these are deliberately unresolved and will be clarified through implementation spikes, not upfront speculation. When a fuzzy decision blocks the next module, run a spike, record the decision here, then implement.
 
 Working rule: no new module without a pinned path and a test that proves it;
 enforcement (`authorize()`) before adding more unguarded executors.
