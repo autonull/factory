@@ -56,6 +56,9 @@ export function readPlanProgress(planPath: string): PlanProgress {
 /* ---------- TODO*.md detection ---------- */
 
 const TODO_PLAN = /^TODO.*\.md$/
+// OpenCode handoff notes (`TODO8.oc.md`) are context for an assistant, not
+// factory plans; they must not be parsed or counted in plan.progress.
+const OC_NOTE = /\.oc\.md$/i
 
 export function findTodoPlans(repoDir: string): string[] {
   let names: string[]
@@ -65,7 +68,7 @@ export function findTodoPlans(repoDir: string): string[] {
     return []
   }
   return names
-    .filter((n) => TODO_PLAN.test(n))
+    .filter((n) => TODO_PLAN.test(n) && !OC_NOTE.test(n))
     .sort()
     .map((n) => path.join(repoDir, n))
 }
