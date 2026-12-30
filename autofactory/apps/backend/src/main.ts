@@ -12,6 +12,7 @@ import { seedModels } from '../../../packages/core/src/models.js'
 import { getPreset, renderPreset } from '../../../packages/core/src/prompts.js'
 import { superviseObjective } from '../../../packages/core/src/supervise.js'
 import { runPreflight } from '../../../packages/core/src/preflight.js'
+import { cleanupAll, cleanupObjective, cleanupProject } from '../../../packages/core/src/retention.js'
 import { continuePlanLoop } from '../../../packages/core/src/planloop.js'
 import { PLAN_PROGRESS } from '../../../packages/core/src/probes.js'
 import { createBus } from '../../../packages/core/src/events.js'
@@ -321,6 +322,33 @@ async function main(): Promise<void> {
         console.log(`${check.ok ? 'ok' : 'FAIL'}\t${check.name}\t${check.detail}`)
       }
       if (!result.ok) process.exit(1)
+      break
+    }
+    case 'cleanup': {
+      const { positionals, flags } = parseFlags(args)
+      const pid = positionals[0]
+      const oid = positionals[1]
+      const keepRuns =
+        typeof flags['keep-runs'] === 'string' && Number.isFinite(Number(flags['keep-runs']))
+          ? Number(flags['keep-runs'])
+          : undefined
+      const keepLogs =
+        typeof flags['keep-logs'] === 'string' && Number.isFinite(Number(flags['keep-logs']))
+          ? Number(flags['keep-logs'])
+          : undefined
+      const keepScratchDays =
+        typeof flags['keep-scratch-days'] === 'string' &&
+        Number.isFinite(Number(flags['keep-scratch-days']))
+          ? Number(flags['keep-scratch-days'])
+          : undefined
+      const options = { keepRuns, keepLogs, keepScratchDays }
+      const result =
+        pid && oid
+          ? cleanupObjective(store, pid, oid, options)
+          : pid
+            ? cleanupProject(store, pid, options)
+            : cleanupAll(store, options)
+      console.log(JSON.stringify(result, null, 2))
       break
     }
     case 'serve': {

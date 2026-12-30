@@ -6,7 +6,7 @@ import WebSocket from 'ws'
 import { FileStore } from '../packages/core/src/store.js'
 import { createBus } from '../packages/core/src/events.js'
 import { createServer } from '../packages/core/src/server.js'
-import { newFlowDef, newObjective, newProject, newProposal } from '../packages/core/src/types.js'
+import { newFlowDef, newFlowRun, newObjective, newProject, newProposal } from '../packages/core/src/types.js'
 import { runFlow } from '../packages/core/src/flow.js'
 
 const root = fs.mkdtempSync(path.join(tmpdir(), 'af-server-'))
@@ -488,6 +488,37 @@ describe('createServer', () => {
       socket.send(JSON.stringify({ id: 81, method: 'feedback.list', params: { pid: 'p1', oid: 'o1' } }))
       const r81 = await waitForRpc(socket, 81)
       expect((r81.result as unknown[]).length).toBe(1)
+      socket.close()
+    } finally {
+      await server.stop()
+    }
+  })
+
+  it('cleanup.run prunes old flow runs for an objective', async () => {
+    const store = new FileStore(path.join(root, 's16'))
+    store.writeProject(newProject('p1', 'P1', path.join(root, 's16-repo')))
+    store.writeObjective('p1', newObjective('p1', 'o1', 'O1', 'one', { status: 'achieved' }))
+    for (let i = 1; i <= 3; i++) {
+      store.writeFlowRun('p1', 'o1', {
+        ...newFlowRun('o1', 'verify', `run-${i}`),
+        status: 'completed' as const,
+        startedAt: `2026-01-0${i}T00:00:00.000Z`,
+      })
+    }
+    const bus = createBus(store)
+    const server = await createServer(store, bus, { port: 0 })
+    await server.start()
+    try {
+      const addr = (server.app as any).server.address() as { port: number }
+      const socket = new WebSocket(`ws://127.0.0.1:${addr.port}/ws`)
+      await new Promise((resolve) => socket.once('open', resolve))
+      socket.send(JSON.stringify({ id: 91, method: 'cleanup.run', params: {
+        pid: 'p1', oid: 'o1', keepRuns: 1,
+      } }))
+      const r91 = await waitForRpc(socket, 91)
+      const result = r91.result as { removedRuns: string[] }
+      expect(result.removedRuns.sort()).toEqual(['run-1', 'run-2'])
+      expect(store.listFlowRuns('p1', 'o1').map((r) => r.id)).toEqual(['run-3'])
       socket.close()
     } finally {
       await server.stop()

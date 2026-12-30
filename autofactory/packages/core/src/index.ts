@@ -134,6 +134,13 @@ export {
   checkContractChange,
 } from './contracts.js'
 export {
+  cleanupObjective,
+  cleanupProject,
+  cleanupAll,
+  type CleanupOptions,
+  type CleanupResult,
+} from './retention.js'
+export {
   runPreflight,
   isPathInside,
   isSafeArtifactPath,

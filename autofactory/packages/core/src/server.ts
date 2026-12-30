@@ -19,6 +19,7 @@ import { runFlow } from './flow.js'
 import { checkContractChange, clampAutonomy } from './contracts.js'
 import { registerArtifact, curateArtifact, pruneArtifacts } from './artifacts.js'
 import { buildTrajectorySummary } from './trajectory.js'
+import { cleanupAll, cleanupObjective, cleanupProject } from './retention.js'
 import { findTodoPlans, parsePlanProgress } from './plan.js'
 import { gitState } from './git.js'
 import { PROMPT_PRESETS } from './prompts.js'
@@ -547,6 +548,25 @@ async function dispatch(
     requireObjective(store, pid, oid)
     const removed = pruneArtifacts(store, pid, oid)
     return { removed, artifacts: store.listArtifacts(pid, oid) }
+  }
+  if (method === 'cleanup.run') {
+    const options = {
+      keepRuns: typeof p.keepRuns === 'number' ? p.keepRuns : undefined,
+      keepLogs: typeof p.keepLogs === 'number' ? p.keepLogs : undefined,
+      keepScratchDays:
+        typeof p.keepScratchDays === 'number' ? p.keepScratchDays : undefined,
+    }
+    const pid = typeof p.pid === 'string' && p.pid ? p.pid : undefined
+    const oid = typeof p.oid === 'string' && p.oid ? p.oid : undefined
+    if (pid && oid) {
+      requireObjective(store, pid, oid)
+      return cleanupObjective(store, pid, oid, options)
+    }
+    if (pid) {
+      if (!store.readProject(pid)) throw new Error(`project ${pid} not found`)
+      return cleanupProject(store, pid, options)
+    }
+    return cleanupAll(store, options)
   }
   if (method === 'trajectory.get') {
     const pid = String(p.pid || '')
