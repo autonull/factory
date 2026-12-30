@@ -41,7 +41,8 @@ Environment:
   The runner executes it FIFO.
 - **Objective detail** — status, plan/probe, session/model/plan metadata,
   effective policy (level/preset/grants/dials/gates), live LM output stream,
-  **Retry** and **Stop** controls, Runs / Observations / Report tabs.
+  **Retry** and **Stop** controls, Runs / Observations / Report / Artifacts /
+  Feedback tabs.
 - **Inbox** — per-project proposals and human gates; accept/reject with
   reason (gate proposals resume or abandon the paused flow).
 - **Models** — list `data/models.json` (provider, priority, quality, price,
@@ -53,9 +54,10 @@ WebSocket RPC at `/ws` (JSON `{id, method, params}`): `snapshot.get`,
 `project.list`, `project.add`, `project.info`, `task.add`, `task.retry`,
 `task.stop`, `task.remove`, `run.list`, `observation.list`, `report.read`,
 `event.list`, `prompt.presets`, `policy.effective`, `gate.resume`,
-`proposal.list`, `proposal.accept`, `proposal.reject`, `model.list`,
-`model.add`, `model.setEnabled`, `model.remove`, `model.fetch`, `model.update`,
-`model.reorder`.
+`proposal.list`, `proposal.accept`, `proposal.reject`, `artifact.list`,
+`artifact.add`, `artifact.curate`, `artifact.prune`, `feedback.list`,
+`feedback.add`, `model.list`, `model.add`, `model.setEnabled`, `model.remove`,
+`model.fetch`, `model.update`, `model.reorder`.
 
 ## Flow engine
 
@@ -93,6 +95,17 @@ or the `thrift` dial (0→quality, 1→balanced, 2→frugal). An LM failure cool
 the model and records a `Decision`/`Usage`. Model ids are full
 `provider/model` strings.
 
+## Artifacts, reports, feedback
+
+- Artifacts (`artifacts.ts`): durable paths under project `artifacts.dir`
+  (default `artifacts/` in the repo), scratch under the objective's
+  `scratch/`; `keep` curation, `artifact.prune` retention, and video
+  recordings are never durable (never committed).
+- `report.md` includes plan progress, probe before/after, diffstat, usage vs
+  budget, and artifact references.
+- Feedback (`feedback.add`/`list`) records review verdicts/ratings/comments
+  and implicit signals; recent feedback is rendered into continue-plan prompts.
+
 ## Metamodel
 
 | Entity | Purpose |
@@ -104,7 +117,8 @@ the model and records a `Decision`/`Usage`. Model ids are full
 | `Decision` | replan/retry/degrade/escalate etc. with reason. |
 | `Policy` / `Grant` / `Dial` / `ControlModel` | Capability grants, L0–L5 presets, dials; snapshot stored on `FlowRun.policy`. |
 | `Proposal` | Pending/accepted/rejected flow/grant/budget/dial/objective proposal with actor/reason audit. |
-| `Feedback` | Voluntary/implicit signal (rejections recorded as feedback). |
+| `Artifact` | Report/screenshot/recording/log metadata (durable vs scratch, keep, retention). |
+| `Feedback` | Voluntary/implicit signal (verdict/rating/comment; rejections recorded as feedback; included in plan-loop prompts). |
 | `Usage` | Tokens/seconds per LM step. |
 
 Rules: core fields only when they change enforcement/evaluation/routing/
@@ -129,12 +143,14 @@ autofactory/
     planloop.ts    continue-plan-loop procedure (LM + plan.progress loop)
     guards.ts      self-grading guard baseline/check (plan + tests)
     evaluation.ts  acceptance evaluation from observations
-    reports.ts     report.md writer
+    contracts.ts   autonomy ceilings + contract-lock checks
+    artifacts.ts   artifact registry, durable/scratch paths, curation, retention
+    reports.ts     report.md writer (probes, diffstat, usage, artifacts)
     runner.ts      FIFO runner, cancellation/abort, startup heal
     server.ts      Fastify HTTP + WS RPC + dashboard route
     dashboard.html single-file vanilla UI
   apps/backend/src/main.ts   CLI: init, objective, run, status, list, serve
-  tests/                     vitest suites (30 files) + fake-opencode fixture
+  tests/                     vitest suites (31 files) + fake-opencode fixture
   data/                      runtime state (ignored; projects, events, models.json)
 ```
 
@@ -146,7 +162,9 @@ objectives/presets/model edit), `TODO9.md` (autonomy dials/routing/rigor/
 context threshold), `TODO10.md` (gates/proposals/Inbox/contracts) are complete;
 all checkboxes ticked and verified. Self-host runs (`complete-todo7`,
 `complete-todo8`, `complete-todo9`, `complete-todo10`) reached `achieved`.
-`TODO11.md` (artifacts/reports/feedback) is next; see `OC_TODO11.md`.
+`TODO11.md` (artifacts/reports/feedback) is complete; all checkboxes ticked and
+verified. Self-host runs (`complete-todo7` ... `complete-todo11`) reached
+`achieved`. `TODO12.md` (trajectory/supervise) is next; see `OC_TODO12.md`.
 `factory2/TODO4.md` is the full-vision reference.
 
 ## Naming
