@@ -7,13 +7,10 @@ different project (the grant workspace) — ignore its commands and layout here.
 ## What we are building
 
 See the **plan file named in your task** (e.g. `TODO5.md`, `TODO6.md`,
-`TODO7.md`, `TODO8.md`) and `README.md` (overview). Goal: factory2-parity
-workflow on the metamodel. Work top to bottom in the given plan file: implement
-the **next unchecked slice** as the smallest complete, verified change, tick
-its checkbox, commit.
-
-`TODO*.oc.md` files are OpenCode handoff briefings, not factory plans — never
-tick or edit their boxes; `findTodoPlans` ignores them.
+`TODO7.md`) and `README.md` (overview). Goal: factory2-parity workflow on the
+metamodel. Work top to bottom in the given plan file: implement the **next
+unchecked slice** as the smallest complete, verified change, tick its checkbox,
+commit.
 
 ## Commands (run from `autofactory/`)
 

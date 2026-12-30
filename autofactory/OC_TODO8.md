@@ -1,15 +1,16 @@
-# TODO8.oc.md — OpenCode handoff: cut over to Autofactory
+# OC_TODO8.md — OpenCode handoff: cut over to Autofactory
 
 **Status:** handoff briefing. Read this first, then work in
 `/home/me/bizagent/autofactory`.
 **Date:** 2026-12-30.
 
-> **Why this file is separate from `TODO8.md`:** `.oc.md` is the briefing and
-> context for a fresh OpenCode session (including the deferred roadmap). It is
-> **not** a factory plan; `plan.ts findTodoPlans` ignores `*.oc.md`. `TODO8.md`
-> is the short, executable checkbox plan in this repo that autofactory's
-> `continue-plan-loop` consumes. Create/update `TODO8.md`, run it, and tick
-> slices as they are verified.
+> **Why this file is separate from `TODO8.md`:** `OC_TODO8.md` is the briefing
+> and context for a fresh OpenCode session (including the deferred roadmap).
+> It is **not** a factory plan; `plan.ts findTodoPlans` matches `TODO*.md`, so
+> the `OC_` prefix keeps it out of the factory loop. `TODO8.md` is the short,
+> executable checkbox plan in this repo that autofactory's `continue-plan-loop`
+> consumes. Create/update `TODO8.md`, run it, and tick slices as they are
+> verified.
 
 ---
 
@@ -64,7 +65,7 @@ All core in `packages/core/src/` (flat modules):
 | `events.ts` | in-process bus wired to `store.onEvent` (feeds WS) |
 | `flow.ts` | flow engine handlers: `probe`, `cmd`, `gate`, `emit`, `lm`; policy snapshot/`authorize()` enforcement; budget check |
 | `flows.ts` | built-in `verify` flow; `tscCommand` |
-| `plan.ts` | TODO checkbox parsing/progress; `findTodoPlans` (ignores `*.oc.md`) |
+| `plan.ts` | TODO checkbox parsing/progress; `findTodoPlans` (`TODO*.md`) |
 | `probes.ts` | probe registry; auto-detect package.json scripts (`pnpm run <name>`), `plan.progress` |
 | `prompts.ts` | `continue-plan` + `continue-plan-delta` templates |
 | `opencode.ts` | `opencode run --format json` adapter: stream, session, tokens, timeout, error classification (`context` etc.) |
@@ -197,7 +198,7 @@ Gaps remaining before declaring factory2 retired:
   (check actual root scripts before editing; keep unrelated ones such as
   `verify`/`report` for the grant workspace intact).
 - Update `autofactory/README.md`/`AGENTS.md` with the cutover note
-  (`TODO*.oc.md` are handoff notes ignored by scanners; factory2 is reference).
+  (factory2 is reference only).
 - Stop the legacy factory2 server on 8092 once no tasks are queued/running;
   leave `factory2/` and `factory-archive/` on disk as reference (do not delete
   until TODO8 is verified).
@@ -209,7 +210,7 @@ Gaps remaining before declaring factory2 retired:
   project.info/run.list/observation.list/report.read/model.list); self-host run
   of TODO8 (objective + `continue-plan-loop` or checklists) ends `achieved`.
 - Update `README.md` and this handoff/generate the next
-  `TODO9.oc.md` from the roadmap below.
+  `OC_TODO9.md` from the roadmap below.
 
 **Draft `TODO8.md` checkbox list** (create in `autofactory/`, keep the checkbox
 grammar exactly `- [ ] text` with a space after `]`):
@@ -226,7 +227,7 @@ grammar exactly `- [ ] text` with a space after `]`):
 
 ## 5. Deferred roadmap (after TODO8 is green)
 
-Create `TODO9.oc.md` + `TODO9.md` etc., using the same short-plan loop. Order
+Create `OC_TODO9.md` + `TODO9.md` etc., using the same short-plan loop. Order
 by value; do not batch phases into one giant plan.
 
 ### TODO9 — Autonomy that bites (P1)
@@ -296,5 +297,5 @@ already covers.
 - Root scripts point at autofactory; factory2 server stopped and documented as
   reference-only; `autofactory/README.md` up to date; self-host objective for
   TODO8 reached `achieved`.
-- Update this file (or write `TODO9.oc.md`) with what remains from §5 before
+- Update this file (or write `OC_TODO9.md`) with what remains from §5 before
   ending the session.

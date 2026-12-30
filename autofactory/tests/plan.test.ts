@@ -79,7 +79,6 @@ describe('findTodoPlans', () => {
     fs.writeFileSync(path.join(root, 'TODO1.md'), '', 'utf8')
     fs.writeFileSync(path.join(root, 'README.md'), '', 'utf8')
     fs.writeFileSync(path.join(root, 'notes.todo.md'), '', 'utf8')
-    fs.writeFileSync(path.join(root, 'TODO8.oc.md'), 'handoff note', 'utf8')
     const sub = path.join(root, 'sub')
     fs.mkdirSync(sub)
     fs.writeFileSync(path.join(sub, 'TODO.md'), '', 'utf8')
