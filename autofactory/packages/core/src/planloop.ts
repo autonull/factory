@@ -41,6 +41,7 @@ export interface ContinuePlanOptions {
   planPath: string
   probe?: string
   maxIterations?: number
+  timeoutMs?: number
   binary?: string  // test override for the opencode binary
   extraArgs?: string[]  // test override (e.g. --fail-count/--fail-state)
 }
@@ -159,6 +160,7 @@ export async function continuePlanLoop(
           sessionId,
           binary,
           extraArgs: options.extraArgs,
+          timeoutMs: options.timeoutMs,
         })
       } catch (err) {
         result = {
@@ -211,6 +213,23 @@ export async function continuePlanLoop(
         )
         if (attempt >= 2) break // only one retry for context errors
         continue // retry same model with fresh session
+      }
+
+      // Timeout: retry same model + session once (the LM may resume its work);
+      // do not cool the model for a slow run.
+      if (result.error.type === 'timeout') {
+        store.appendDecision(
+          pid,
+          oid,
+          newDecision(
+            flowRunId,
+            'retry',
+            `lm timeout on ${currentModel ?? 'unknown'}: ${lmError}`,
+            'agent',
+          ),
+        )
+        if (attempt >= 2) break
+        continue
       }
 
       // Non-context failure: cool model, try next model

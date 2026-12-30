@@ -73,7 +73,9 @@ export interface RunOpencodeOptions {
 }
 
 const DEFAULT_BINARY = 'opencode'
-const DEFAULT_TIMEOUT_MS = 300_000
+const ENV_TIMEOUT_MS = Number(process.env.AUTOFACTORY_TIMEOUT_MS)
+const DEFAULT_TIMEOUT_MS =
+  Number.isFinite(ENV_TIMEOUT_MS) && ENV_TIMEOUT_MS > 0 ? ENV_TIMEOUT_MS : 1_800_000
 const DEFAULT_STOP_GRACE_MS = 3_000
 
 function textOf(line: OpencodeLine): string | undefined {
