@@ -3,7 +3,7 @@
 **Status:** follow-up to `TODO5.md`; queue after TODO5's 14 slices complete.
 **Date:** 2026-12-30
 **Target:** `autofactory/` (factory3).
-**Progress:** `<!-- factory:progress: 25% -->` (1/4 slices: D1 done)
+**Progress:** `<!-- factory:progress: 50% -->` (2/4 slices: D1, D2 done)
 
 ---
 
@@ -51,15 +51,15 @@ Observed while factory2 + nemotron built TODO5 M1.1–M5.1 in two sessions:
     claims completion in its text while checkboxes remain does **not** stop
     the loop; the loop stops only when every checkbox is ticked.
 
-- [ ] **D2 — Context-limit recovery.**
-  - `opencode.ts`: classify context-limit errors (`context`, `too many
-    tokens`, `context_length_exceeded`, `maximum context`, `prompt is too
-    long`) as a `context` error type.
-  - `planloop.ts`: on `context`, clear the session id (fresh dispatch) and
-    retry that iteration once with the delta prompt; record a `Decision`
-    (degrade/replan); do not cool the model.
-  - Tests: fake binary emits a context error once then succeeds → loop
-    completes fresh; model remains enabled (not cooled).
+- [x] **D2 — Context-limit recovery.**
+  - `opencode.ts`: added `context` error type; classifies context-limit errors
+    (`context`, `too many tokens`, `context_length_exceeded`, `maximum context`,
+    `prompt is too long`) via `classifyError`.
+  - `planloop.ts`: on `context` error, clears session id (fresh dispatch),
+    retries once with the delta prompt, records a `degrade` Decision, does not
+    cool the model.
+  - Tests: fake binary emits context error once then succeeds → loop completes
+    fresh; model remains enabled (not cooled); a `degrade` Decision is recorded.
 
 - [ ] **D3 — Self-grading guard.**
   - `guards.ts` (or in `planloop.ts`): capture baseline before the loop:

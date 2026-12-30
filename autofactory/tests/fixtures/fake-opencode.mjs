@@ -41,6 +41,8 @@ let failCount = 0
 let failState = './fail-state.json'
 let tickPlan = undefined
 let claimComplete = false
+let contextErrorCount = 0
+let contextErrorState = './context-error-state.json'
 const promptParts = []
 
 for (let i = 0; i < args.length; i++) {
@@ -61,6 +63,10 @@ for (let i = 0; i < args.length; i++) {
     tickPlan = args[++i]
   } else if (a === '--claim-complete') {
     claimComplete = true
+  } else if (a === '--context-error') {
+    contextErrorCount = Math.max(0, Number(args[++i]) || 1)
+  } else if (a === '--context-error-state') {
+    contextErrorState = args[++i]
   } else if (a === '--hang-ms') {
     hangMs = Number(args[++i])
   } else if (a === '--bad-line') {
@@ -114,6 +120,33 @@ if (tickPlan) {
   }
 }
 
+// --context-error / --context-error-state: fail the first `contextErrorCount`
+// invocations with a context-limit error, then succeed.
+let forcedContextError = false
+if (!forcedFail && contextErrorCount > 0) {
+  let count = 0
+  try {
+    count = Number(JSON.parse(fs.readFileSync(contextErrorState, 'utf8')).count || 0)
+  } catch {
+    count = 0
+  }
+  if (count < contextErrorCount) {
+    forcedContextError = true
+    try {
+      fs.mkdirSync(path.dirname(contextErrorState) || '.', { recursive: true })
+      fs.writeFileSync(contextErrorState, JSON.stringify({ count: count + 1 }), 'utf8')
+    } catch {
+      // best effort
+    }
+  } else {
+    try {
+      fs.writeFileSync(contextErrorState, JSON.stringify({ count }), 'utf8')
+    } catch {
+      // best effort
+    }
+  }
+}
+
 // mimic the real CLI: the `run` subcommand is dispatched before flag parsing
 if (promptParts[0] === 'run') promptParts.shift()
 const prompt = promptParts.join(' ')
@@ -150,6 +183,11 @@ if (!forcedFail && !hangMs) {
 
 if (forcedFail) {
   write({ type: 'error', timestamp: now(), sessionID: sid, error: { type: 'provider.quota', message: 'Add credits to continue, or switch to a free model', status: 402 } })
+  process.exit(1)
+}
+
+if (forcedContextError) {
+  write({ type: 'error', timestamp: now(), sessionID: sid, error: { type: 'context_length_exceeded', message: 'maximum context length exceeded', status: 400 } })
   process.exit(1)
 }
 

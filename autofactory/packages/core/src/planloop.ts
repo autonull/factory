@@ -189,8 +189,26 @@ export async function continuePlanLoop(
 
       if (!result.error) break // success
 
-      // failure: record fallback, cool the model, try the next model
       lmError = result.error.message
+
+      // D2: context-limit recovery — fresh dispatch, retry once, don't cool model
+      if (result.error.type === 'context') {
+        sessionId = undefined // clear session for fresh dispatch on retry
+        store.appendDecision(
+          pid,
+          oid,
+          newDecision(
+            flowRunId,
+            'degrade',
+            `context-limit error on ${currentModel ?? 'unknown'}: ${lmError}`,
+            'agent',
+          ),
+        )
+        if (attempt >= 2) break // only one retry for context errors
+        continue // retry same model with fresh session
+      }
+
+      // Non-context failure: cool model, try next model
       if (currentModel) {
         recordModelFailure({
           store,

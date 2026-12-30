@@ -40,7 +40,7 @@ export interface OpencodeLine {
 }
 
 export interface OpencodeError {
-  type: 'not-found' | 'timeout' | 'killed' | 'parse' | 'provider' | 'unknown'
+  type: 'not-found' | 'timeout' | 'killed' | 'parse' | 'provider' | 'context' | 'unknown'
   message: string
   raw?: unknown
 }
@@ -106,6 +106,19 @@ function errorMessage(errLine: OpencodeLine, exitCode: number | null): string {
   return 'provider error'
 }
 
+const CONTEXT_LIMIT_PATTERNS = [
+  /context/i,
+  /too many tokens/i,
+  /context_length_exceeded/i,
+  /maximum context/i,
+  /prompt is too long/i,
+]
+
+function classifyError(message: string): OpencodeError['type'] {
+  if (CONTEXT_LIMIT_PATTERNS.some((re) => re.test(message))) return 'context'
+  return 'provider'
+}
+
 export function runOpencode(options: RunOpencodeOptions): Promise<OpencodeResult> {
   return new Promise((resolve) => {
     const {
@@ -166,7 +179,7 @@ export function runOpencode(options: RunOpencodeOptions): Promise<OpencodeResult
         } else if (exitCode && exitCode !== 0) {
           const errLine = result.lines.find((l) => l.type === 'error')
           result.error = {
-            type: 'provider',
+            type: errLine ? classifyError(errorMessage(errLine, exitCode)) : 'provider',
             message: errLine ? errorMessage(errLine, exitCode) : `opencode exited with ${exitCode}`,
             raw: errLine?.error ?? { exitCode },
           }
