@@ -131,10 +131,29 @@
         <div class="tab active" data-tab="runs" onclick="showTab('runs', this)">Runs</div>
         <div class="tab" data-tab="observations" onclick="showTab('observations', this)">Observations</div>
         <div class="tab" data-tab="report" onclick="showTab('report', this)">Report</div>
+        <div class="tab" data-tab="artifacts" onclick="showTab('artifacts', this)">Artifacts</div>
+        <div class="tab" data-tab="feedback" onclick="showTab('feedback', this)">Feedback</div>
       </div>
       <div id="tab-runs" class="tabcontent shown"></div>
       <div id="tab-observations" class="tabcontent"></div>
       <div id="tab-report" class="tabcontent"><pre id="report-content"></pre></div>
+      <div id="tab-artifacts" class="tabcontent">
+        <div class="row"><button onclick="pruneArtifactsUI()">Prune artifacts</button></div>
+        <div id="artifacts-list" class="grid"></div>
+      </div>
+      <div id="tab-feedback" class="tabcontent">
+        <form id="feedback-form">
+          <select id="feedback-verdict">
+            <option value="accept">verdict: accept</option>
+            <option value="revise">verdict: revise</option>
+            <option value="reject">verdict: reject</option>
+          </select>
+          <input id="feedback-rating" class="small" type="number" min="1" max="5" placeholder="rating 1-5">
+          <input id="feedback-comment" class="medium" placeholder="comment">
+          <button class="primary" type="submit">Add feedback</button>
+        </form>
+        <div id="feedback-list" class="grid"></div>
+      </div>
     </div>
   </div>
 
@@ -277,9 +296,21 @@ function handleResult(method, result) {
   if (method === 'observation.list') { renderObservations(result || []); return }
   if (method === 'report.read') {
     const content = (result && result.content) || ''
-    document.getElementById('report-content').textContent = content || '(no report yet)'
+    renderReport(content)
     state.objMeta = { ...state.objMeta, ...parseObjectiveMeta(content) }
     renderObjectiveMeta()
+    return
+  }
+  if (method === 'artifact.list') { renderArtifacts(result || []); return }
+  if (method === 'artifact.curate' || method === 'artifact.prune') {
+    toast(method + ' ok')
+    if (state.current) rpc('artifact.list', { pid: state.current.pid, oid: state.current.oid })
+    return
+  }
+  if (method === 'feedback.list') { renderFeedback(result || []); return }
+  if (method === 'feedback.add') {
+    toast('feedback added')
+    if (state.current) rpc('feedback.list', { pid: state.current.pid, oid: state.current.oid })
     return
   }
 }
@@ -317,6 +348,8 @@ function refreshCurrent() {
   rpc('observation.list', { pid, oid })
   rpc('report.read', { pid, oid })
   rpc('policy.effective', { pid, oid })
+  rpc('artifact.list', { pid, oid })
+  rpc('feedback.list', { pid, oid })
 }
 
 function showView(id) {
@@ -516,6 +549,63 @@ function removeObjective() {
   rpc('task.remove', { pid: state.current.pid, oid: state.current.oid })
   showProjects()
 }
+function renderReport(content) {
+  const el = document.getElementById('report-content')
+  if (!content) { el.textContent = '(no report yet)'; return }
+  el.innerHTML = content.split('\n').map(line => {
+    if (line.startsWith('## ')) return `<strong>${escapeHtml(line.slice(3))}</strong>`
+    if (line.startsWith('# ')) return `<strong>${escapeHtml(line.slice(2))}</strong>`
+    return escapeHtml(line)
+  }).join('\n')
+}
+function renderArtifacts(items) {
+  const el = document.getElementById('artifacts-list')
+  if (!items.length) { el.innerHTML = '<div class="muted">No artifacts.</div>'; return }
+  el.innerHTML = items.map(a => {
+    const keep = a.keep !== false
+    const meta = a.durable ? 'durable' : 'scratch'
+    const extra = [
+      a.mime ? 'mime: ' + a.mime : '',
+      a.sizeBytes !== undefined ? 'size: ' + a.sizeBytes : '',
+      a.retentionUntil ? 'retention: ' + a.retentionUntil : '',
+    ].filter(Boolean).join(' · ')
+    return `<div class="card">
+      <div class="row" style="justify-content:space-between">
+        <strong>${escapeHtml(a.kind)} · ${escapeHtml(a.id)}</strong>
+        <span class="badge ${keep ? 'active' : ''}">${keep ? 'keep' : 'discarded'}</span>
+      </div>
+      <div class="muted mono">${escapeHtml(a.path)} (${meta})</div>
+      ${extra ? `<div class="muted">${escapeHtml(extra)}</div>` : ''}
+      <div class="row" style="margin-top:6px">
+        <button onclick="curateArtifactUI('${escapeHtml(a.id)}', ${keep ? 'false' : 'true'})">${keep ? 'Discard' : 'Keep'}</button>
+      </div>
+    </div>`
+  }).join('')
+}
+function renderFeedback(items) {
+  const el = document.getElementById('feedback-list')
+  if (!items.length) { el.innerHTML = '<div class="muted">No feedback.</div>'; return }
+  el.innerHTML = items.map(f => {
+    const s = f.signal || {}
+    const bits = []
+    if (s.verdict) bits.push('verdict: ' + s.verdict)
+    if (s.rating !== undefined) bits.push('rating: ' + s.rating)
+    if (s.comment) bits.push('comment: ' + s.comment)
+    if (s.target) bits.push('target: ' + s.target)
+    return `<div class="card">
+      <div><strong>${escapeHtml(f.kind)}</strong> <span class="muted">${escapeHtml(f.source)}</span> <span class="muted mono">${escapeHtml(f.at || '')}</span></div>
+      <div class="muted">${escapeHtml(bits.join(' · ') || JSON.stringify(s))}</div>
+    </div>`
+  }).join('')
+}
+window.curateArtifactUI = (id, keep) => {
+  if (!state.current) return
+  rpc('artifact.curate', { pid: state.current.pid, oid: state.current.oid, id, keep })
+}
+window.pruneArtifactsUI = () => {
+  if (!state.current) return
+  rpc('artifact.prune', { pid: state.current.pid, oid: state.current.oid })
+}
 function renderRuns(runs) {
   const el = document.getElementById('tab-runs')
   if (!runs.length) { el.innerHTML = '<div class="muted">No runs.</div>'; return }
@@ -644,6 +734,21 @@ document.getElementById('objective-form').onsubmit = (ev) => {
   })
   ev.target.reset()
   populateProjectSelect()
+}
+document.getElementById('feedback-form').onsubmit = (ev) => {
+  ev.preventDefault()
+  if (!state.current) return
+  const verdict = document.getElementById('feedback-verdict').value
+  const ratingRaw = document.getElementById('feedback-rating').value
+  const comment = document.getElementById('feedback-comment').value.trim()
+  rpc('feedback.add', {
+    pid: state.current.pid,
+    oid: state.current.oid,
+    verdict,
+    ...(ratingRaw !== '' && Number.isFinite(Number(ratingRaw)) ? { rating: Number(ratingRaw) } : {}),
+    ...(comment ? { comment } : {}),
+  })
+  ev.target.reset()
 }
 document.getElementById('model-form').onsubmit = (ev) => {
   ev.preventDefault()
