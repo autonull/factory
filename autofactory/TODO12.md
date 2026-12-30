@@ -7,7 +7,7 @@ One verified slice per commit (`pnpm verify` green, checkbox ticked).
 - [x] W2 no-progress and repeat-failure detectors + bounded retry/replan/backtrack/degrade rules (tests)
 - [x] W3 supervise flow: deterministic baseline + optional contracted LM replan (tests)
 - [x] W4 branch/worktree experiments: isolation, probe comparison, keep/discard decision evidence (tests) or document deferral
-- [ ] W5 Verification: pnpm verify + UI smoke + self-host TODO12 achieved; update README + OC_TODO13
+- [x] W5 Verification: pnpm verify + UI smoke + self-host TODO12 achieved; update README + OC_TODO13
 
 Notes:
 - Keep single-threaded and bounded; observations/decisions/usage are already

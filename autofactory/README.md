@@ -16,7 +16,7 @@ cd autofactory
 pnpm verify                                  # tsc --noEmit && vitest run
 pnpm factory init /path/to/repo              # register a project (seeds models.json from AUTOFACTORY_MODEL)
 pnpm factory objective <proj> <id> "<title>" [--plan TODO.md | --prompt "..." | --preset <id>] [--probe verify] [--dispatch continue|fresh|fork] [--autonomy-preset interactive|balanced|flow|overnight] [--routing-mode priority|frugal|balanced|quality] [--quality-floor 60]
-pnpm factory run <proj> <id>                 # execute objective (prompt step, or LM loop when --plan set)
+pnpm factory run <proj> <id> [flow-id]       # execute objective; flow-id supervise runs deterministic baseline (+ optional replan)
 pnpm factory status <proj> <id> [--json]
 pnpm factory serve --port 8093               # HTTP + WebSocket dashboard
 ```
@@ -56,8 +56,9 @@ WebSocket RPC at `/ws` (JSON `{id, method, params}`): `snapshot.get`,
 `event.list`, `prompt.presets`, `policy.effective`, `gate.resume`,
 `proposal.list`, `proposal.accept`, `proposal.reject`, `artifact.list`,
 `artifact.add`, `artifact.curate`, `artifact.prune`, `feedback.list`,
-`feedback.add`, `model.list`, `model.add`, `model.setEnabled`, `model.remove`,
-`model.fetch`, `model.update`, `model.reorder`.
+`feedback.add`, `trajectory.get`, `model.list`, `model.add`,
+`model.setEnabled`, `model.remove`, `model.fetch`, `model.update`,
+`model.reorder`.
 
 ## Flow engine
 
@@ -82,6 +83,15 @@ WebSocket RPC at `/ws` (JSON `{id, method, params}`): `snapshot.get`,
 - `prompt` (`flows.ts`): single `lm` step with `config.prompt` for prompt
   objectives; `prompt.presets` provides ported templates (continue-plan,
   continue-plan-agents, refactor, cleanup, profile, revise-plan, ui-ux).
+- `supervise` (`supervise.ts`): deterministic baseline probes; optional one
+  contracted LM replan when the baseline fails and a prompt is provided;
+  records replan/escalate decisions and writes `report.md` (`run <proj> <id>
+  supervise`). `trajectory.ts` aggregates runs/steps/observations/decisions/
+  usage/proposals/artifacts/feedback (`trajectory.get`); `supervise.ts`
+  provides no-progress/repeat-failure detectors with bounded
+  retry→replan→backtrack→degrade→stop rules; `experiments.ts` creates isolated
+  git worktrees, compares probe results and records keep/discard `branch`
+  decisions.
 - `verify` (`flows.ts`): deterministic typecheck probe → gate → report, no LM.
 
 ## Model catalogue and routing
@@ -146,11 +156,14 @@ autofactory/
     contracts.ts   autonomy ceilings + contract-lock checks
     artifacts.ts   artifact registry, durable/scratch paths, curation, retention
     reports.ts     report.md writer (probes, diffstat, usage, artifacts)
+    trajectory.ts  objective trajectory summary builder
+    supervise.ts   detectors, bounded supervision rules, supervise procedure
+    experiments.ts worktree experiments + probe comparison decisions
     runner.ts      FIFO runner, cancellation/abort, startup heal
     server.ts      Fastify HTTP + WS RPC + dashboard route
     dashboard.html single-file vanilla UI
   apps/backend/src/main.ts   CLI: init, objective, run, status, list, serve
-  tests/                     vitest suites (31 files) + fake-opencode fixture
+  tests/                     vitest suites (34 files) + fake-opencode fixture
   data/                      runtime state (ignored; projects, events, models.json)
 ```
 
@@ -162,9 +175,10 @@ objectives/presets/model edit), `TODO9.md` (autonomy dials/routing/rigor/
 context threshold), `TODO10.md` (gates/proposals/Inbox/contracts) are complete;
 all checkboxes ticked and verified. Self-host runs (`complete-todo7`,
 `complete-todo8`, `complete-todo9`, `complete-todo10`) reached `achieved`.
-`TODO11.md` (artifacts/reports/feedback) is complete; all checkboxes ticked and
-verified. Self-host runs (`complete-todo7` ... `complete-todo11`) reached
-`achieved`. `TODO12.md` (trajectory/supervise) is next; see `OC_TODO12.md`.
+`TODO11.md` (artifacts/reports/feedback), `TODO12.md` (trajectory/supervise)
+are complete; all checkboxes ticked and verified. Self-host runs
+(`complete-todo7` ... `complete-todo12`) reached `achieved`. `TODO13.md`
+(hardening & archive) is the final roadmap phase; see `OC_TODO13.md`.
 `factory2/TODO4.md` is the full-vision reference.
 
 ## Naming
