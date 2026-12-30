@@ -368,7 +368,8 @@ export const UsageSchema = z.object({
 export type Usage = z.infer<typeof UsageSchema>
 
 export const ModelProfileSchema = z.object({
-  id: Id,
+  // Model ids are provider/model identifiers (slashes, dots, colons), not kebab slugs.
+  id: z.string().min(1),
   provider: z.string(),
   quality: z.number().min(0).max(100),
   price: z.record(z.string(), z.number()).optional(),

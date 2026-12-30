@@ -51,6 +51,23 @@ describe('loadModels', () => {
     fs.writeFileSync(path.join(dir, 'models.json'), '{}', 'utf8')
     expect(loadModels(dir)).toEqual([])
   })
+
+  it('accepts provider/model ids with slashes and dots', () => {
+    const dir = path.join(root, 'provider-model-ids')
+    fs.mkdirSync(dir, { recursive: true })
+    saveModels(dir, [
+      {
+        id: 'nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b',
+        provider: 'nvidia',
+        quality: 80,
+        enabled: true,
+        schemaVersion: 2,
+      },
+    ])
+    const models = loadModels(dir)
+    expect(models).toHaveLength(1)
+    expect(models[0].id).toBe('nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b')
+  })
 })
 
 describe('resolveModel', () => {
