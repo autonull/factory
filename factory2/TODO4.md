@@ -1001,3 +1001,20 @@ No flow JSON, pricing, dials, grants, or custom models are required to start.
 - Deferred from §12.3: custom named control-model files, bounded auto-apply
   of proposals/dials, per-role model quality, generalized compute/resource
   drivers, A/B model-trial forking, flow authoring UI, extra gate modes.
+
+## 14. Open design decisions (cross individually when reached)
+
+These are unknowns intentionally left unresolved. Do not block implementation
+on them; decide each when the corresponding code is written.
+
+| # | Decision | Where it surfaces | Default until decided |
+|---|---|---|---|
+| D1 | Phase scope: is each bullet individually trackable, or is the phase "Verify" line the done-criteria? | All phase checklists | Phase bullets are summaries; "Verify" line is done |
+| D2 | File layout: nested `packages/core/src/flows/engine.ts` etc., or flat `packages/core/src/<module>.ts`? | Every new module | Flat `packages/core/src/<module>.ts` |
+| D3 | Zod v4 has no instance `.default()`. Accept constructor-placed defaults (`defaultBudget`, `defaultDial`) or rework schemas? | All zod schemas | Constructor-placed defaults |
+| D4 | `authorize()` exists but `flow.ts` never calls it. Enforce grants on `cmd`/`git`/budget now (Phase 4.1) or ship unenforced steps first? | Flow executors | Unenforced until Phase 4 |
+| D5 | Startup recovery (`running → interrupted`), JSONL log retention/cap, orphan process recovery: truly deferrable to Phase 8, or required before "default-path smoke" is solid? | Store + engine | Deferred to Phase 8 |
+| D6 | Per-phase "complete" definition: machine-checkable checklist (tsc clean, test count, CLI exit code) or free-form? | Every phase | Free-form until a phase stalls |
+
+Working rule: no new module without a pinned path and a test that proves it;
+enforcement (`authorize()`) before adding more unguarded executors.
