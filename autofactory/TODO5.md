@@ -4,7 +4,7 @@
 full-vision reference; do not extend it.
 **Date:** 2026-12-30
 **Target:** `autofactory/` (factory3).
-**Progress:** `<!-- factory:progress: 28% -->` (4/14 slices: M1.1–M1.4 done)
+**Progress:** `<!-- factory:progress: 35% -->` (5/14 slices: M1.1–M1.5 done)
 
 ---
 
@@ -139,13 +139,13 @@ autofactory serve [--port 8093]
   resolveModel: `AUTOFACTORY_MODEL` env else first enabled in `data/models.json`);
   `prompts.ts` (continue-plan `{{plan}}` template + render); session dispatch
   `continue|fresh|fork` using `Objective.sessionId`, persisted across runs.
-- [ ] **M1.5 `continue-plan-loop`, acceptance, report, CLI.** Built-in TS
+- [x] **M1.5 `continue-plan-loop`, acceptance, report, CLI.** Built-in TS
   procedure (no generic loop DSL): lm → `plan.progress` probe → repeat until
   complete or `maxIterations` (each iteration recorded as `lm-1`, `probe-1`, …).
   `evaluation.ts` evaluates acceptance criteria from observations → objective
-  status (`achieved` / `failed`). `reports.ts` writes `report.md` (status,
-  probes, model, session, duration, plan progress). CLI: `objective` flags
-  (`--plan`, `--probe`), `run` selects flow, `status [--json]`.
+  status (`achieved` / `failed`). `reports.ts` writes `report.md`. CLI:
+  `objective --plan/--probe`, `run` selects flow (continue-plan-loop when
+  planPath, else built-in verify), `status [--json]`.
 
 **After M1 the system is usable from the CLI and can run this repo's own plan.
 Self-host bootstrap may begin here (§12).**

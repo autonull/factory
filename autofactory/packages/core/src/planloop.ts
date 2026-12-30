@@ -1,0 +1,265 @@
+/*
+planloop.ts — `continue-plan-loop` built-in procedure (TODO5 §7/M1.5).
+
+No generic loop DSL: this is a straight TS procedure that repeats
+  lm (continue-plan prompt) -> plan.progress probe
+until the plan is complete or maxIterations is reached. Each iteration is
+recorded as step runs `lm-1`, `probe-1`, ... on a single FlowRun, and an
+Observation is appended for every probe. At the end, acceptance is evaluated
+and the objective status is set to `achieved` / `failed`, then report.md is
+written.
+*/
+
+import * as fs from 'node:fs'
+import * as path from 'node:path'
+import { FileStore } from './store.js'
+import {
+  type Objective,
+  type FlowRun,
+  type StepRun,
+  newFlowRun,
+  newStepRun,
+  newObservation,
+  newDecision,
+  now,
+} from './types.js'
+import { loadModels, resolveModel } from './models.js'
+import { runOpencode, type OpencodeResult } from './opencode.js'
+import { runProbe, PLAN_PROGRESS } from './probes.js'
+import { parsePlanProgress } from './plan.js'
+import { continuePlanPrompt } from './prompts.js'
+import { evaluateAcceptance, objectiveStatus } from './evaluation.js'
+import { writeReport, type PlanProgressSummary, type ProbeSummary } from './reports.js'
+
+export interface ContinuePlanOptions {
+  planPath: string
+  probe?: string
+  maxIterations?: number
+  binary?: string  // test override for the opencode binary
+}
+
+export interface ContinuePlanResult {
+  status: 'achieved' | 'failed'
+  flowRunId: string
+  iterations: number
+}
+
+const DEFAULT_MAX_ITERATIONS = 10
+
+export async function continuePlanLoop(
+  store: FileStore,
+  pid: string,
+  oid: string,
+  objective: Objective,
+  options: ContinuePlanOptions,
+): Promise<ContinuePlanResult> {
+  const {
+    planPath,
+    probe = PLAN_PROGRESS,
+    maxIterations = DEFAULT_MAX_ITERATIONS,
+    binary,
+  } = options
+
+  const project = store.readProject(pid)
+  const repoDir = project?.repoPath ?? pid
+  const planAbs = path.resolve(repoDir, planPath)
+
+  const flowRunId = `run-${Date.now()}`
+  const flowRun = {
+    ...newFlowRun(oid, 'continue-plan-loop', flowRunId),
+    status: 'running' as FlowRun['status'],
+    startedAt: now(),
+  }
+  store.writeFlowRun(pid, oid, flowRun)
+
+  // model resolution: explicit > AUTOFACTORY_MODEL > first enabled in models.json
+  const envModel = process.env.AUTOFACTORY_MODEL
+  const models = loadModels(store.root)
+  const model = resolveModel(models, envModel)
+
+  let sessionId = objective.sessionId
+  let completed = false
+  let iterations = 0
+  let lastLmResult: OpencodeResult | undefined
+  let lastProbeOutcome: ReturnType<typeof runProbe> | undefined
+  let lmError: string | undefined
+
+  for (let i = 1; i <= maxIterations && !completed; i++) {
+    iterations = i
+
+    // ---- read current plan (the LM may have edited it) ----
+    let planText = ''
+    try {
+      planText = fs.readFileSync(planAbs, 'utf8')
+    } catch {
+      planText = ''
+    }
+
+    // ---- lm step ----
+    const lmStepId = `lm-${i}`
+    const lmStepRun = {
+      ...newStepRun(flowRunId, lmStepId, 'lm'),
+      status: 'running' as StepRun['status'],
+      startedAt: now(),
+    }
+    store.writeStepRun(pid, oid, flowRunId, lmStepRun)
+
+    let result: OpencodeResult
+    try {
+      result = await runOpencode({
+        model: model ?? 'none',
+        prompt: continuePlanPrompt(planText),
+        cwd: repoDir,
+        sessionId,
+        binary,
+      })
+    } catch (err) {
+      result = {
+        sessionID: sessionId ?? '',
+        output: '',
+        tokens: 0,
+        durationMs: 0,
+        exitCode: -1,
+        signal: null,
+        error: {
+          type: 'unknown',
+          message: err instanceof Error ? err.message : String(err),
+        },
+        lines: [],
+        parseErrors: [],
+      }
+    }
+    sessionId = result.sessionID || sessionId
+    lastLmResult = result
+
+    // persist session id on the objective
+    if (result.sessionID) {
+      try {
+        store.writeObjective(pid, {
+          ...objective,
+          sessionId: result.sessionID,
+          updated: now(),
+        })
+      } catch {
+        // best effort
+      }
+    }
+
+    const lmOutput = {
+      sessionID: result.sessionID,
+      tokens: result.tokens,
+      durationMs: result.durationMs,
+      exitCode: result.exitCode,
+      signal: result.signal,
+      output: result.output,
+      logBytes: Buffer.byteLength(result.output, 'utf8'),
+    } as Record<string, unknown>
+    if (result.error) lmOutput.error = result.error
+
+    lmStepRun.status = (result.error ? 'failed' : 'completed') as StepRun['status']
+    lmStepRun.output = lmOutput
+    lmStepRun.completedAt = now()
+    if (result.error) lmStepRun.error = result.error.message
+    store.writeStepRun(pid, oid, flowRunId, lmStepRun)
+
+    if (result.error) {
+      lmError = result.error.message
+      break
+    }
+
+    // ---- probe step ----
+    const probeStepId = `probe-${i}`
+    const probeStepRun = {
+      ...newStepRun(flowRunId, probeStepId, 'probe'),
+      status: 'running' as StepRun['status'],
+      startedAt: now(),
+    }
+    store.writeStepRun(pid, oid, flowRunId, probeStepRun)
+
+    const outcome = runProbe(probe, undefined, repoDir)
+    lastProbeOutcome = outcome
+
+    const observation = newObservation(
+      flowRunId,
+      probe,
+      'measured',
+      `step:${probe}`,
+      { output: outcome.observation.output, at: now() },
+    )
+    store.appendObservation(pid, oid, observation)
+
+    probeStepRun.status = (outcome.passed ? 'completed' : 'failed') as StepRun['status']
+    probeStepRun.output = outcome.result as unknown as Record<string, unknown>
+    probeStepRun.completedAt = now()
+    store.writeStepRun(pid, oid, flowRunId, probeStepRun)
+
+    // ---- re-read plan progress (LM may have ticked boxes) ----
+    let progress: { done: number; total: number; next?: string; complete: boolean }
+    try {
+      progress = parsePlanProgress(fs.readFileSync(planAbs, 'utf8'))
+    } catch {
+      progress = { done: 0, total: 0, next: undefined, complete: false }
+    }
+    completed = progress.complete
+  }
+
+  flowRun.status = completed ? 'completed' : 'failed'
+  flowRun.completedAt = now()
+  store.writeFlowRun(pid, oid, flowRun)
+
+  // ---- acceptance -> objective status ----
+  const observations = store.listObservations(pid, oid)
+  const evaluation = evaluateAcceptance(objective.acceptance, observations)
+  const status = objectiveStatus(evaluation)
+
+  // write report
+  const objectiveDir = store.objectiveDir(pid, oid)
+  const planProgress: PlanProgressSummary | undefined = (() => {
+    try {
+      const p = parsePlanProgress(fs.readFileSync(planAbs, 'utf8'))
+      return { done: p.done, total: p.total, next: p.next, complete: p.complete }
+    } catch {
+      return undefined
+    }
+  })()
+  const probes: ProbeSummary[] = lastProbeOutcome
+    ? [
+        {
+          probe: lastProbeOutcome.name,
+          passed: lastProbeOutcome.passed,
+          value: lastProbeOutcome.observation.output,
+        },
+      ]
+    : []
+  writeReport(objectiveDir, {
+    objectiveId: oid,
+    status,
+    model,
+    session: sessionId,
+    durationMs: flowRun.completedAt && flowRun.startedAt
+      ? Date.parse(flowRun.completedAt) - Date.parse(flowRun.startedAt)
+      : undefined,
+    planProgress,
+    probes,
+  })
+
+  // record a decision for the outcome
+  store.appendDecision(pid, oid, {
+    ...newDecision(
+      flowRunId,
+      status === 'achieved' ? 'replan' : 'retry',
+      `continue-plan-loop finished ${status} after ${iterations} iteration(s)` +
+        (lmError ? ` (lm error: ${lmError})` : ''),
+      'agent',
+    ),
+  })
+
+  store.writeObjective(pid, {
+    ...objective,
+    sessionId,
+    status,
+    updated: now(),
+  })
+
+  return { status, flowRunId, iterations }
+}

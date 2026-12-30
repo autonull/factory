@@ -1,13 +1,15 @@
 #!/usr/bin/env tsx
 import * as path from 'node:path'
 
-import { FileStore } from '../../../packages/core/src/store.ts'
+import { FileStore } from '../../../packages/core/src/store.js'
 import {
   newObjective,
   newProject,
 } from '../../../packages/core/src/types.js'
 import { builtinFlow } from '../../../packages/core/src/flows.js'
 import { runFlow } from '../../../packages/core/src/flow.js'
+import { continuePlanLoop } from '../../../packages/core/src/planloop.js'
+import { PLAN_PROGRESS } from '../../../packages/core/src/probes.js'
 
 const dataDir = process.env.AUTOFACTORY_DATA_DIR ?? path.join(process.cwd(), 'data')
 const store = new FileStore(dataDir)
@@ -20,6 +22,31 @@ function slugify(s: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '') || 'project'
+}
+
+/** Split args into positionals and --flags (supports --flag value and --flag=value). */
+function parseFlags(
+  args: string[],
+): { positionals: string[]; flags: Record<string, string | true> } {
+  const positionals: string[] = []
+  const flags: Record<string, string | true> = {}
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]
+    if (a.startsWith('--')) {
+      const eq = a.indexOf('=')
+      const name = a.slice(2, eq >= 0 ? eq : a.length)
+      if (eq >= 0) {
+        flags[name] = a.slice(eq + 1)
+      } else if (i + 1 < args.length && !args[i + 1].startsWith('-')) {
+        flags[name] = args[++i]
+      } else {
+        flags[name] = true
+      }
+    } else {
+      positionals.push(a)
+    }
+  }
+  return { positionals, flags }
 }
 
 async function main(): Promise<void> {
@@ -37,9 +64,12 @@ async function main(): Promise<void> {
       break
     }
     case 'objective': {
-      const [pid, oid, title, ...rest] = args
+      const { positionals, flags } = parseFlags(args)
+      const [pid, oid, title, ...statementParts] = positionals
       if (!pid || !oid || !title) {
-        console.error('usage: autofactory objective <project> <id> <title> [statement]')
+        console.error(
+          'usage: autofactory objective <project> <id> <title> [statement] [--plan <path>] [--probe <name>]',
+        )
         process.exit(2)
       }
       const project = store.readProject(pid)
@@ -47,9 +77,15 @@ async function main(): Promise<void> {
         console.error(`project ${pid} not found`)
         process.exit(1)
       }
-      const objective = newObjective(pid, oid, title, rest.join(' ') || title)
+      const probe = (typeof flags.probe === 'string' ? flags.probe : PLAN_PROGRESS)
+      const objective = newObjective(pid, oid, title, statementParts.join(' ') || title, {
+        planPath: typeof flags.plan === 'string' ? flags.plan : undefined,
+        acceptance: [
+          { probe, op: 'pass' as const, target: true },
+        ],
+      })
       store.writeObjective(pid, objective)
-      console.log(`objective ${oid} created in project ${pid}`)
+      console.log(`objective ${oid} created in project ${pid} (plan=${objective.planPath ?? '-'}, probe=${probe})`)
       break
     }
     case 'run': {
@@ -71,11 +107,80 @@ async function main(): Promise<void> {
       objective.status = 'active'
       store.writeObjective(pid, objective)
 
-      const flowDef = builtinFlow(flowId, project.repoPath)
-      const run = await runFlow(store, pid, oid, flowDef)
-      console.log(`flow ${run.id} status=${run.status}`)
-      if (run.status === 'completed') {
-        console.log('report: data/projects/' + pid + '/objectives/' + oid + '/report.md')
+      const start = Date.now()
+      let runId: string | undefined
+      let status: string
+
+      if (objective.planPath) {
+        // continue-plan-loop: lm -> plan.progress -> repeat
+        const probe = objective.acceptance[0]?.probe ?? PLAN_PROGRESS
+        const result = await continuePlanLoop(store, pid, oid, objective, {
+          planPath: objective.planPath,
+          probe,
+          maxIterations: 10,
+        })
+        runId = result.flowRunId
+        status = result.status
+        console.log(
+          `continue-plan-loop ${runId} status=${status} iterations=${result.iterations}`,
+        )
+      } else {
+        const flowDef = builtinFlow(flowId, project.repoPath)
+        const run = await runFlow(store, pid, oid, flowDef)
+        runId = run.id
+        status = run.status
+        console.log(`flow ${run.id} status=${run.status}`)
+        if (run.status === 'completed') {
+          console.log('report: data/projects/' + pid + '/objectives/' + oid + '/report.md')
+        }
+      }
+
+      const objectiveAfter = store.readObjective(pid, oid)
+      console.log(`objective ${oid} status=${objectiveAfter?.status}`)
+      console.log(`elapsed=${Date.now() - start} ms`)
+      break
+    }
+    case 'status': {
+      const { positionals, flags } = parseFlags(args)
+      const [pid, oid] = positionals
+      if (!pid || !oid) {
+        console.error('usage: autofactory status <project> <objective> [--json]')
+        process.exit(2)
+      }
+      const project = store.readProject(pid)
+      if (!project) {
+        console.error(`project ${pid} not found`)
+        process.exit(1)
+      }
+      const objective = store.readObjective(pid, oid)
+      if (!objective) {
+        console.error(`objective ${oid} not found`)
+        process.exit(1)
+      }
+      const flowRuns = store.listFlowRuns(pid, oid).sort(
+        (a, b) => (b.startedAt ?? '').localeCompare(a.startedAt ?? ''),
+      )
+      const latest = flowRuns[0]
+      const data = {
+        project,
+        objective,
+        latestRun: latest
+          ? {
+              id: latest.id,
+              status: latest.status,
+              startedAt: latest.startedAt,
+              completedAt: latest.completedAt,
+              cursor: latest.cursor,
+            }
+          : null,
+        flowRuns: flowRuns.map((r) => ({ id: r.id, status: r.status })),
+      }
+      if (flags.json) {
+        console.log(JSON.stringify(data, null, 2))
+      } else {
+        console.log(`project ${pid} (${project.repoPath})`)
+        console.log(`objective ${oid}: status=${objective.status} plan=${objective.planPath ?? '-'}`)
+        console.log(`latest run: ${latest?.id ?? '-'} status=${latest?.status ?? '-'}`)
       }
       break
     }
@@ -88,7 +193,9 @@ async function main(): Promise<void> {
     default: {
       console.log('autofactory (factory3) — control metamodel backend')
       console.log('')
-      console.log('usage: autofactory init <repo-path> | objective <project> <id> <title> [statement] | run <project> <objective> [flow-id] | list')
+      console.log(
+        'usage: autofactory init <repo-path> | objective <project> <id> <title> [statement] [--plan <path>] [--probe <name>] | run <project> <objective> [flow-id] | status <project> <objective> [--json] | list',
+      )
       process.exit(0)
     }
   }

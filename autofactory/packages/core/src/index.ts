@@ -70,3 +70,22 @@ export {
   render,
   continuePlanPrompt,
 } from './prompts.js'
+export {
+  type AcceptanceCriterion,
+  type CriterionResult,
+  type Evaluation,
+  evaluateAcceptance,
+  objectiveStatus,
+  latestObservation,
+} from './evaluation.js'
+export {
+  type ReportData,
+  type PlanProgressSummary,
+  type ProbeSummary,
+  writeReport,
+} from './reports.js'
+export {
+  type ContinuePlanOptions,
+  type ContinuePlanResult,
+  continuePlanLoop,
+} from './planloop.js'
