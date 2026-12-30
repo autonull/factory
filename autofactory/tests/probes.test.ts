@@ -37,8 +37,8 @@ describe('detectProbes', () => {
     )
     const probes = detectProbes(dir)
     expect(Object.keys(probes).sort()).toEqual(['lint', 'test', 'typecheck', 'verify'])
-    expect(probes.verify.command).toEqual(['pnpm', 'tsc --noEmit'])
-    expect(probes.test.command).toEqual(['pnpm', 'vitest run'])
+    expect(probes.verify.command).toEqual(['pnpm', 'run', 'verify'])
+    expect(probes.test.command).toEqual(['pnpm', 'run', 'test'])
     expect(probes.lint.cwd).toBe(dir)
     expect(probes.verify.expectExitCode).toBe(0)
   })
@@ -90,6 +90,19 @@ describe('runProbe', () => {
     const out = runProbe('test', { command: ['node', '-e', 'process.exit(1)'] }, root)
     expect(out.passed).toBe(false)
     expect(out.result.exitCode).toBe(1)
+  })
+
+  it('executes an auto-detected package.json script probe', () => {
+    const dir = path.join(root, 'detected-run')
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({ scripts: { verify: 'node -e "process.exit(0)"' } }),
+      'utf8',
+    )
+    const out = runProbe('verify', loadProbes(dir).verify, dir)
+    expect(out.passed).toBe(true)
+    expect(out.result.exitCode).toBe(0)
   })
 
   it('reports passed false when no config exists', () => {

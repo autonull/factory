@@ -155,16 +155,18 @@ describe('D1 — delta continue prompt + deterministic-progress test', () => {
   })
 
   it('CONTINUE_PLAN rendered prompt includes pnpm verify and both guardrails', () => {
-    const rendered = continuePlanPrompt('- [x] done\n- [ ] next\n')
+    const rendered = continuePlanPrompt('- [x] done\n- [ ] next\n', 'TODO.md')
     expect(rendered).toContain('pnpm verify')
     expect(rendered).toContain('Never weaken acceptance criteria')
     expect(rendered).toContain('do not weaken or delete tests')
     expect(rendered).toContain('AGENTS.md')
-    expect(rendered).toContain('TODO5.md')
+    expect(rendered).toContain('TODO.md')
+    expect(rendered).not.toContain('TODO5.md')
   })
 
-  it('CONTINUE_PLAN template contains plan variable', () => {
+  it('CONTINUE_PLAN template contains plan and planPath variables', () => {
     expect(CONTINUE_PLAN).toContain('{{plan}}')
+    expect(CONTINUE_PLAN).toContain('{{planPath}}')
     expect(CONTINUE_PLAN_DELTA).toContain('{{planPath}}')
     expect(CONTINUE_PLAN_DELTA).not.toContain('{{plan}}')
   })

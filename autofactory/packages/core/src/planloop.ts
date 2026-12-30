@@ -25,7 +25,7 @@ import {
 } from './types.js'
 import { loadModels, resolveModel, nextModel, recordModelFailure } from './models.js'
 import { runOpencode, type OpencodeResult } from './opencode.js'
-import { runProbe, PLAN_PROGRESS } from './probes.js'
+import { runProbe, loadProbes, PLAN_PROGRESS } from './probes.js'
 import { parsePlanProgress } from './plan.js'
 import {
   continuePlanPrompt,
@@ -122,7 +122,7 @@ export async function continuePlanLoop(
     // ---- choose prompt: full plan on iteration 1, delta after ----
     let prompt: string
     if (i === 1) {
-      prompt = continuePlanPrompt(planText)
+      prompt = continuePlanPrompt(planText, planPath)
     } else {
       prompt = render(CONTINUE_PLAN_DELTA, {
         planPath,
@@ -297,7 +297,8 @@ export async function continuePlanLoop(
     }
     store.writeStepRun(pid, oid, flowRunId, probeStepRun)
 
-    const outcome = runProbe(probe, undefined, repoDir)
+    const probeConfig = probe === PLAN_PROGRESS ? undefined : loadProbes(repoDir)[probe]
+    const outcome = runProbe(probe, probeConfig, repoDir)
     lastProbeOutcome = outcome
     lastVerify = outcome.passed ? 'pass' : 'fail'
 

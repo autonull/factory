@@ -16,7 +16,7 @@ export const CONTINUE_PLAN = `You are an autonomous agent building this repo (au
 
 GOVERNING FILES (read them first):
 - AGENTS.md — commands, rules, and the definition of done for each slice.
-- TODO5.md — the plan; implement the next unchecked slice, tick its checkbox,
+- {{planPath}} — the plan; implement the next unchecked slice, tick its checkbox,
   run \`pnpm verify\` (tsc + vitest must exit 0), then commit one logical change.
 - The plan file below ({{plan}}).
 
@@ -30,17 +30,16 @@ RULES:
 PLAN FILE CONTENTS:
 {{plan}}
 
-TASK: Implement the next unchecked TODO5 slice. When pnpm verify is green,
-tick its checkbox in TODO5.md and commit.
+TASK: Implement the next unchecked {{planPath}} slice. When pnpm verify is green,
+tick its checkbox in {{planPath}} and commit.
 `
 
 export const CONTINUE_PLAN_DELTA = `You are an autonomous agent building this repo (autofactory/factory3) slice by slice.
 
 GOVERNING FILES (read them first):
 - AGENTS.md — commands, rules, and the definition of done for each slice.
-- TODO5.md — the plan; implement the next unchecked slice, tick its checkbox,
+- {{planPath}} — the plan; implement the next unchecked slice, tick its checkbox,
   run \`pnpm verify\` (tsc + vitest must exit 0), then commit one logical change.
-- Plan file: {{planPath}}
 
 PROGRESS:
 - {{done}} of {{total}} checkboxes complete
@@ -69,8 +68,8 @@ export function render(template: string, vars: Record<string, string>): string {
   })
 }
 
-export function continuePlanPrompt(plan: string): string {
-  return render(CONTINUE_PLAN, { [PLAN_VAR]: plan })
+export function continuePlanPrompt(plan: string, planPath: string): string {
+  return render(CONTINUE_PLAN, { [PLAN_VAR]: plan, planPath })
 }
 
 export function continuePlanDeltaPrompt(vars: {

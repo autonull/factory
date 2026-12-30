@@ -74,7 +74,7 @@ export function detectProbes(repoDir: string): Record<string, ProbeConfig> {
   for (const name of BUILTIN_PROBE_NAMES) {
     const script = scripts[name]
     if (typeof script === 'string' && script.length > 0) {
-      out[name] = { command: ['pnpm', script], cwd: repoDir, expectExitCode: 0 }
+      out[name] = { command: ['pnpm', 'run', name], cwd: repoDir, expectExitCode: 0 }
     }
   }
   return out

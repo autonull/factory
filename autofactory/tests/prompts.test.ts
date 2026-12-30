@@ -26,16 +26,18 @@ describe('render', () => {
 
 describe('continuePlanPrompt', () => {
   it('inserts the plan and references AGENTS.md / verify', () => {
-    const out = continuePlanPrompt('- [x] done\n- [ ] next\n')
+    const out = continuePlanPrompt('- [x] done\n- [ ] next\n', 'TODO.md')
     expect(out).toContain('- [x] done')
     expect(out).toContain('- [ ] next')
     expect(out).toContain('AGENTS.md')
-    expect(out).toContain('TODO5.md')
+    expect(out).toContain('TODO.md')
+    expect(out).not.toContain('TODO5.md')
     expect(out).toContain('pnpm verify')
   })
 
-  it('CONTINUE_PLAN contains the plan variable', () => {
+  it('CONTINUE_PLAN contains the plan and planPath variables', () => {
     expect(CONTINUE_PLAN).toContain('{{plan}}')
+    expect(CONTINUE_PLAN).toContain('{{planPath}}')
     expect(PLAN_VAR).toBe('plan')
   })
 })
