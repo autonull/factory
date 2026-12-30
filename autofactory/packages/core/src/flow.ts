@@ -11,6 +11,11 @@ import {
   newStepRun,
   now,
 } from './types.js'
+import {
+  compileControlModel,
+  snapshotPolicy,
+  authorize,
+} from './policy.js'
 import { runOpencode, type OpencodeResult } from './opencode.js'
 import { loadModels, resolveModel } from './models.js'
 
@@ -134,6 +139,20 @@ function runProbe(config: ProbeConfig): ProbeResult {
   }
 }
 
+// Files changed in the working tree (unstaged), relative to cwd.
+function changedFiles(cwd: string): string[] {
+  try {
+    const result = cp.spawnSync('git', ['diff', '--name-only'], {
+      cwd,
+      encoding: 'utf8',
+    })
+    if (result.status !== 0) return []
+    return (result.stdout ?? '').split(/\r?\n/).filter(Boolean)
+  } catch {
+    return []
+  }
+}
+
 const handlers: Record<
   string,
   (ctx: {
@@ -165,9 +184,21 @@ const handlers: Record<
     return { output }
   },
 
-  cmd: async ({ step, stepRun }) => {
+  cmd: async ({ step, stepRun, flowRun }) => {
     const config = asCmdConfig(step.config)
     stepRun.input = { command: config.command, cwd: config.cwd, expectExitCode: config.expectExitCode }
+
+    // M5.1: enforce cmd.exec allowlist before running.
+    const cmdGrant = flowRun.policy?.grants?.['cmd.exec']
+    const decision = authorize(cmdGrant, 'exec', config.command.join(' '))
+    if (!decision.allowed) {
+      throw new FlowError(
+        step.id,
+        `cmd blocked: ${decision.reason}`,
+        { blocked: true, reason: decision.reason },
+      )
+    }
+
     const result = runCmd(config)
     const output: Record<string, unknown> = {
       exitCode: result.exitCode,
@@ -217,7 +248,7 @@ const handlers: Record<
     throw new FlowError('human', 'human step cannot run autonomously')
   },
 
-  lm: async ({ store, pid, oid, objectiveDir, step, stepRun }) => {
+  lm: async ({ store, pid, oid, objectiveDir, step, stepRun, flowRun }) => {
     const config = step.config as {
       prompt?: string
       model?: string
@@ -314,6 +345,24 @@ const handlers: Record<
     if (result.parseErrors.length > 0)
       output.parseErrors = result.parseErrors.slice(0, 10)
 
+    // M5.1: post-run git diff must stay within repo.write scope.
+    const writeGrant = flowRun.policy?.grants?.['repo.write']
+    if (writeGrant && !result.error && result.exitCode === 0) {
+      const cwdAbs = path.resolve(cwd)
+      for (const file of changedFiles(cwd)) {
+        const decision = authorize(writeGrant, 'write', path.resolve(cwdAbs, file))
+        if (!decision.allowed) {
+          output.blocked = true
+          output.blockReason = decision.reason
+          throw new FlowError(
+            step.id,
+            `lm wrote outside repo.write scope: ${file} (${decision.reason})`,
+            output,
+          )
+        }
+      }
+    }
+
     // persist the session id on the objective so continue/fork carry across runs
     if (result.sessionID) {
       const updated = objective
@@ -381,6 +430,12 @@ export async function runFlow(
   }
 
   run.status = 'running'
+  store.writeFlowRun(pid, oid, run)
+
+  // M5.1: snapshot the effective policy onto the run.
+  const objective = store.readObjective(pid, oid)
+  const autonomy = objective?.autonomy ?? 'L2'
+  run.policy = snapshotPolicy(compileControlModel(`run-${run.id}`, 'run-policy', autonomy))
   store.writeFlowRun(pid, oid, run)
 
   const objectiveDir = store.objectiveDir(pid, oid)

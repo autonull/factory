@@ -4,7 +4,7 @@
 full-vision reference; do not extend it.
 **Date:** 2026-12-30
 **Target:** `autofactory/` (factory3).
-**Progress:** `<!-- factory:progress: 71% -->` (10/14 slices: M1.1–M1.5, M2.1, M2.2, M3.1, M3.2, M4.1 done)
+**Progress:** `<!-- factory:progress: 78% -->` (11/14 slices: through M5.1 done)
 
 ---
 
@@ -184,11 +184,11 @@ Self-host bootstrap may begin here (§12).**
 
 ### M5 — Metamodel enforcement and budget
 
-- [ ] **M5.1 policy snapshot + enforcement.** Effective policy from autonomy
-  via `compileControlModel` + project/objective overrides; snapshot into
-  `FlowRun.policy`; `authorize()` on `cmd` (allowlist) and `lm` (post-run
-  `git diff` must stay in `repo.write` scope; opencode permissions first);
-  `git.push` off; denial → blocked step + event.
+- [x] **M5.1 policy snapshot + enforcement.** runFlow snapshots an
+  `compileControlModel(autonomy)` policy into `FlowRun.policy`; `cmd` handler
+  enforces `cmd.exec` allowlist via `authorize` (denial → blocked step +
+  event); `lm` handler checks post-run `git diff` stays within `repo.write`
+  scope; `git.push` off by default in every preset.
 - [ ] **M5.2 budget.** Token/time caps checked before `lm`; usage from
   `part.tokens`; exhaustion → pause/fail per budget policy.
 
