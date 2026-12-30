@@ -6,9 +6,11 @@ different project (the grant workspace) — ignore its commands and layout here.
 
 ## What we are building
 
-See **`TODO5.md`** (the plan) and `README.md` (overview). Goal: factory2-parity
-workflow on the metamodel. Work top to bottom: implement the **next unchecked
-slice** as the smallest complete, verified change, tick its checkbox, commit.
+See the **plan file named in your task** (e.g. `TODO5.md`, `TODO6.md`,
+`TODO7.md`) and `README.md` (overview). Goal: factory2-parity workflow on the
+metamodel. Work top to bottom in the given plan file: implement the **next
+unchecked slice** as the smallest complete, verified change, tick its checkbox,
+commit.
 
 ## Commands (run from `autofactory/`)
 
@@ -40,5 +42,5 @@ slice** as the smallest complete, verified change, tick its checkbox, commit.
 ## Definition of done for a slice
 
 1. `pnpm verify` exits 0.
-2. The slice's checkbox in `TODO5.md` is ticked `[x]`.
+2. The slice's checkbox in the given plan file is ticked `[x]`.
 3. A commit contains the change.
