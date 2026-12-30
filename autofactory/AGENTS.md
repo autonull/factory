@@ -6,10 +6,10 @@ different project (the grant workspace) — ignore its commands and layout here.
 
 ## What we are building
 
-See the **plan file named in your task** (e.g. `TODO5.md`, `TODO6.md`,
-`TODO7.md`, `TODO8.md`) and `README.md` (overview). Goal: factory2-parity
-workflow on the metamodel. **Cutover complete (TODO8):** autofactory is the
-active tool; root `pnpm factory*` scripts point here; `factory2/` and
+See the **plan file named in your task** (e.g. `TODO13.md`) and `README.md`
+(overview) / `HANDOFF.md` (final state). Goal: factory2-parity workflow on the
+metamodel. **Roadmap TODO5–TODO13 complete:** autofactory is the single active
+tool; root `pnpm factory*` scripts point here; `factory2/` and
 `factory-archive/` are reference only. Work top to bottom in the given plan file: implement the **next
 unchecked slice** as the smallest complete, verified change, tick its checkbox,
 commit.

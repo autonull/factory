@@ -190,11 +190,11 @@ objectives/presets/model edit), `TODO9.md` (autonomy dials/routing/rigor/
 context threshold), `TODO10.md` (gates/proposals/Inbox/contracts) are complete;
 all checkboxes ticked and verified. Self-host runs (`complete-todo7`,
 `complete-todo8`, `complete-todo9`, `complete-todo10`) reached `achieved`.
-`TODO11.md` (artifacts/reports/feedback), `TODO12.md` (trajectory/supervise)
-are complete; all checkboxes ticked and verified. Self-host runs
-(`complete-todo7` ... `complete-todo12`) reached `achieved`. `TODO13.md`
-(hardening & archive) is the final roadmap phase; see `OC_TODO13.md`.
-`factory2/TODO4.md` is the full-vision reference.
+`TODO11.md` (artifacts/reports/feedback), `TODO12.md` (trajectory/supervise),
+`TODO13.md` (hardening & archive) are complete; the full roadmap TODO5–TODO13
+is ticked and verified. Self-host runs (`complete-todo7` ... `complete-todo13`)
+reached `achieved`. See `HANDOFF.md` for the final handoff and
+`factory2/TODO4.md` for the full-vision reference.
 
 ## Naming
 
