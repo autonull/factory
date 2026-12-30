@@ -494,6 +494,29 @@ describe('createServer', () => {
     }
   })
 
+  it('trajectory.get returns the aggregated objective summary', async () => {
+    const store = new FileStore(path.join(root, 's15'))
+    store.writeProject(newProject('p1', 'P1', path.join(root, 's15-repo')))
+    store.writeObjective('p1', newObjective('p1', 'o1', 'O1', 'one'))
+    const bus = createBus(store)
+    const server = await createServer(store, bus, { port: 0 })
+    await server.start()
+    try {
+      const addr = (server.app as any).server.address() as { port: number }
+      const socket = new WebSocket(`ws://127.0.0.1:${addr.port}/ws`)
+      await new Promise((resolve) => socket.once('open', resolve))
+      socket.send(JSON.stringify({ id: 90, method: 'trajectory.get', params: { pid: 'p1', oid: 'o1' } }))
+      const r90 = await waitForRpc(socket, 90)
+      const summary = r90.result as { objectiveId: string; runs: unknown[]; decisions: { total: number } }
+      expect(summary.objectiveId).toBe('o1')
+      expect(summary.runs).toEqual([])
+      expect(summary.decisions.total).toBe(0)
+      socket.close()
+    } finally {
+      await server.stop()
+    }
+  })
+
   it('task.add persists a prompt objective and rejects plan+prompt', async () => {
     const store = new FileStore(path.join(root, 's6'))
     store.writeProject({

@@ -18,6 +18,7 @@ import { ModelProfileSchema, newFeedback, newObjective, newProject, type ModelPr
 import { runFlow } from './flow.js'
 import { checkContractChange, clampAutonomy } from './contracts.js'
 import { registerArtifact, curateArtifact, pruneArtifacts } from './artifacts.js'
+import { buildTrajectorySummary } from './trajectory.js'
 import { findTodoPlans, parsePlanProgress } from './plan.js'
 import { gitState } from './git.js'
 import { PROMPT_PRESETS } from './prompts.js'
@@ -546,6 +547,12 @@ async function dispatch(
     requireObjective(store, pid, oid)
     const removed = pruneArtifacts(store, pid, oid)
     return { removed, artifacts: store.listArtifacts(pid, oid) }
+  }
+  if (method === 'trajectory.get') {
+    const pid = String(p.pid || '')
+    const oid = String(p.oid || '')
+    requireObjective(store, pid, oid)
+    return buildTrajectorySummary(store, pid, oid)
   }
   if (method === 'feedback.list') {
     const pid = String(p.pid || '')

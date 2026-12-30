@@ -134,6 +134,12 @@ export {
   checkContractChange,
 } from './contracts.js'
 export {
+  buildTrajectorySummary,
+  type TrajectorySummary,
+  type TrajectoryRunSummary,
+  type TrajectoryStepCounts,
+} from './trajectory.js'
+export {
   isVideoArtifact,
   resolveArtifactPath,
   registerArtifact,
