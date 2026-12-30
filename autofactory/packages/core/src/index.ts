@@ -62,7 +62,7 @@ export {
   readPlanProgress,
   findTodoPlans,
 } from './plan.js'
-export { type GitState, gitState, gitDiffStat } from './git.js'
+export { type GitState, gitState, gitDiffStat, gitChangedFiles } from './git.js'
 export {
   type ProbeOutcome,
   BUILTIN_PROBE_NAMES,

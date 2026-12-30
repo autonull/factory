@@ -3,7 +3,7 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { tmpdir } from 'node:os'
 import * as cp from 'node:child_process'
-import { gitState, type GitState } from '../packages/core/src/git.js'
+import { gitState, gitChangedFiles, type GitState } from '../packages/core/src/git.js'
 
 function git(repoDir: string, ...args: string[]): void {
   const r = cp.spawnSync('git', args, { cwd: repoDir, encoding: 'utf8' })
@@ -42,6 +42,14 @@ describe('gitState', () => {
     fs.writeFileSync(path.join(repo, 'b.txt'), 'world\n', 'utf8')
     const s = gitState(repo)
     expect(s.dirty).toBe(true)
+  })
+
+  it('lists tracked modifications and untracked files', () => {
+    const repo = makeGitRepo(path.join(root, 'repo-c'))
+    fs.writeFileSync(path.join(repo, 'a.txt'), 'changed\n', 'utf8')
+    fs.writeFileSync(path.join(repo, 'untracked.txt'), 'new\n', 'utf8')
+    const changed = gitChangedFiles(repo).sort()
+    expect(changed).toEqual(['a.txt', 'untracked.txt'])
   })
 
   it('reports nothing for a non-git directory without throwing', () => {

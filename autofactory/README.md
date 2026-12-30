@@ -15,7 +15,7 @@ scripts (`factory`, `factory:serve`, `factory:verify`, ...) point here;
 cd autofactory
 pnpm verify                                  # tsc --noEmit && vitest run
 pnpm factory init /path/to/repo              # register a project (seeds models.json from AUTOFACTORY_MODEL)
-pnpm factory objective <proj> <id> "<title>" [--plan TODO.md | --prompt "..." | --preset <id>] [--probe verify] [--dispatch continue|fresh|fork] [--autonomy-preset interactive|balanced|flow|overnight] [--routing-mode priority|frugal|balanced|quality] [--quality-floor 60]
+pnpm factory objective <proj> <id> "<title>" [--plan TODO.md | --prompt "..." | --preset <id>] [--probe verify] [--dispatch continue|fresh|fork] [--autonomy L0..L5] [--autonomy-preset interactive|balanced|flow|overnight] [--routing-mode priority|frugal|balanced|quality] [--quality-floor 60]
 pnpm factory run <proj> <id> [flow-id]       # execute objective; flow-id supervise runs deterministic baseline (+ optional replan)
 pnpm factory status <proj> <id> [--json]
 pnpm factory preflight <repo>                # git/opencode/data dir/disk/artifact-path checks
@@ -41,10 +41,13 @@ Environment:
 - **Projects** — list projects and their objectives; add a project; queue a new
   objective (id, title, plan path or prompt/preset, probe, autonomy preset).
   The runner executes it FIFO.
-- **Objective detail** — status, plan/probe, session/model/plan metadata,
-  effective policy (level/preset/grants/dials/gates), live LM output stream,
-  **Retry** and **Stop** controls, Runs / Observations / Report / Artifacts /
-  Feedback tabs.
+- **Objective detail** — status, plan/probe/autonomy, session/model/plan
+  metadata, effective policy, trajectory summary (attempts/usage/decisions),
+  live LM output stream, **Approve gate / Retry / Stop / Remove** controls,
+  Runs (with step statuses/errors) / Observations / Report / Decisions /
+  Artifacts / Feedback tabs.
+- **Runner** — header shows live current objective and queue; projects sort
+  awaiting/failed objectives first.
 - **Inbox** — per-project proposals and human gates; accept/reject with
   reason (gate proposals resume or abandon the paused flow).
 - **Models** — list `data/models.json` (provider, priority, quality, price,
@@ -58,9 +61,9 @@ WebSocket RPC at `/ws` (JSON `{id, method, params}`): `snapshot.get`,
 `event.list`, `prompt.presets`, `policy.effective`, `gate.resume`,
 `proposal.list`, `proposal.accept`, `proposal.reject`, `artifact.list`,
 `artifact.add`, `artifact.curate`, `artifact.prune`, `feedback.list`,
-`feedback.add`, `trajectory.get`, `cleanup.run`, `model.list`, `model.add`,
-`model.setEnabled`, `model.remove`, `model.fetch`, `model.update`,
-`model.reorder`.
+`feedback.add`, `trajectory.get`, `runner.status`, `step.list`, `cleanup.run`,
+`model.list`, `model.add`, `model.setEnabled`, `model.remove`, `model.fetch`,
+`model.update`, `model.reorder`.
 
 ## Flow engine
 

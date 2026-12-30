@@ -68,11 +68,12 @@ describe('CLI objective prompt', () => {
     expect(runCli(['init', repo], env).status).toBe(0)
     const res = runCli(
       ['objective', 'autonomy-repo', 'a1', 'Auto', '--plan', 'TODO.md',
-        '--autonomy-preset', 'overnight', '--routing-mode', 'frugal', '--quality-floor', '70'],
+        '--autonomy', 'L4', '--autonomy-preset', 'overnight', '--routing-mode', 'frugal', '--quality-floor', '70'],
       env,
     )
     expect(res.status).toBe(0)
     const objective = new FileStore(dataDir).readObjective('autonomy-repo', 'a1')
+    expect(objective?.autonomy).toBe('L4')
     expect(objective?.autonomyPreset).toBe('overnight')
     expect(objective?.routingMode).toBe('frugal')
     expect(objective?.qualityFloor).toBe(70)
@@ -83,6 +84,13 @@ describe('CLI objective prompt', () => {
     )
     expect(bad.status).toBe(2)
     expect(bad.stderr).toContain('unknown autonomy preset')
+
+    const badLevel = runCli(
+      ['objective', 'autonomy-repo', 'a3', 'Bad', '--autonomy', 'L9'],
+      env,
+    )
+    expect(badLevel.status).toBe(2)
+    expect(badLevel.stderr).toContain('unknown autonomy level')
   })
 
   it('runs preflight against a repo with a stub binary', () => {

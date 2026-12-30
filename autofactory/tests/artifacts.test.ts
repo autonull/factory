@@ -55,6 +55,16 @@ describe('artifact registry', () => {
     expect(store.listArtifacts('proj', 'obj')).toHaveLength(1)
   })
 
+  it('rejects durable and scratch path traversal escapes', () => {
+    const { store } = setup('escape', { dir: 'artifacts' })
+    expect(() => registerArtifact(store, 'proj', 'obj', {
+      kind: 'log', fileName: '../outside.log', durable: true,
+    })).toThrow(/escapes/)
+    expect(() => registerArtifact(store, 'proj', 'obj', {
+      kind: 'log', fileName: '../../outside.log', durable: false,
+    })).toThrow(/escapes/)
+  })
+
   it('never allows durable video artifacts', () => {
     const { store } = setup('video')
     expect(isVideoArtifact('recording', 'clip.mp4')).toBe(true)

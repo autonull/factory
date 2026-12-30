@@ -49,7 +49,7 @@
 </style>
 </head>
 <body>
-<header>Autofactory Dashboard <span class="status offline" id="status">● offline</span></header>
+<header>Autofactory Dashboard <span class="status offline" id="status">● offline</span> <span class="muted" id="runner-status">runner: …</span></header>
 <div id="toast"></div>
 <div class="container">
   <div class="nav">
@@ -69,6 +69,14 @@
           <input id="proj-id" class="small" placeholder="project-id (slug)" required>
           <input id="proj-name" class="small" placeholder="name (optional)">
           <input id="proj-repo" class="wide" placeholder="repo path" required>
+          <select id="proj-max-autonomy">
+            <option value="">ceiling: none</option>
+            <option value="L1">ceiling: L1</option>
+            <option value="L2">ceiling: L2</option>
+            <option value="L3">ceiling: L3</option>
+            <option value="L4">ceiling: L4</option>
+            <option value="L5">ceiling: L5</option>
+          </select>
           <button class="primary" type="submit">Add project</button>
         </form>
       </details>
@@ -87,6 +95,15 @@
           <option value="verify">verify</option>
           <option value="typecheck">typecheck</option>
           <option value="test">test</option>
+        </select>
+        <select id="obj-autonomy">
+          <option value="">level: L2 default</option>
+          <option value="L0">level: L0</option>
+          <option value="L1">level: L1</option>
+          <option value="L2">level: L2</option>
+          <option value="L3">level: L3</option>
+          <option value="L4">level: L4</option>
+          <option value="L5">level: L5</option>
         </select>
         <select id="obj-autonomy-preset">
           <option value="">autonomy: level default</option>
@@ -114,9 +131,10 @@
         <div class="muted" id="obj-sub"></div>
         <div class="muted" id="obj-meta"></div>
         <div class="muted mono" id="obj-policy"></div>
+        <div class="muted mono" id="obj-trajectory"></div>
       </div>
       <div class="row">
-        <button id="gate-resume-btn" onclick="resumeGate()">Resume gate</button>
+        <button id="gate-resume-btn" style="display:none" onclick="resumeGate()">Approve gate</button>
         <button onclick="retryObjective()">Retry</button>
         <button class="danger" onclick="stopObjective()">Stop</button>
         <button class="danger" onclick="removeObjective()">Remove</button>
@@ -131,12 +149,14 @@
         <div class="tab active" data-tab="runs" onclick="showTab('runs', this)">Runs</div>
         <div class="tab" data-tab="observations" onclick="showTab('observations', this)">Observations</div>
         <div class="tab" data-tab="report" onclick="showTab('report', this)">Report</div>
+        <div class="tab" data-tab="decisions" onclick="showTab('decisions', this)">Decisions</div>
         <div class="tab" data-tab="artifacts" onclick="showTab('artifacts', this)">Artifacts</div>
         <div class="tab" data-tab="feedback" onclick="showTab('feedback', this)">Feedback</div>
       </div>
       <div id="tab-runs" class="tabcontent shown"></div>
       <div id="tab-observations" class="tabcontent"></div>
       <div id="tab-report" class="tabcontent"><pre id="report-content"></pre></div>
+      <div id="tab-decisions" class="tabcontent"><div id="decisions-list"></div></div>
       <div id="tab-artifacts" class="tabcontent">
         <div class="row"><button onclick="pruneArtifactsUI()">Prune artifacts</button></div>
         <div id="artifacts-list" class="grid"></div>
@@ -180,6 +200,8 @@
       <input id="model-id" class="wide" placeholder="provider/model-id" required>
       <input id="model-provider" class="small" placeholder="provider (optional)">
       <input id="model-quality" class="small" type="number" min="0" max="100" placeholder="quality 0-100">
+      <input id="model-context" class="small" type="number" placeholder="context tokens">
+      <input id="model-price" class="small" placeholder='price JSON ({"input":1})'>
       <button class="primary" type="submit">Add model</button>
     </form>
     <div class="row" style="margin:6px 0">
@@ -196,7 +218,7 @@ const WS_URL = 'ws://' + location.host + '/ws'
 let socket = null
 let rpcId = 0
 const pending = {}
-const state = { projects: [], objectivesByProject: {}, projectInfo: {}, current: null, events: [], models: [], presets: [], policy: null, inboxPid: '', objMeta: {}, liveOutput: '' }
+const state = { projects: [], objectivesByProject: {}, projectInfo: {}, current: null, events: [], models: [], presets: [], policy: null, trajectory: null, stepsByRun: {}, lastRuns: [], inboxPid: '', objMeta: {}, liveOutput: '' }
 
 function toast(text) {
   const el = document.createElement('div')
@@ -210,7 +232,10 @@ function connect() {
   socket = new WebSocket(WS_URL)
   socket.onopen = () => {
     STATUS.textContent = '● online'; STATUS.className = 'status online'
-    rpc('project.list'); rpc('event.list', { n: 80 }); rpc('model.list'); rpc('prompt.presets')
+    rpc('project.list'); rpc('event.list', { n: 80 }); rpc('model.list'); rpc('prompt.presets'); rpc('runner.status')
+    if (!window.__runnerPoll) {
+      window.__runnerPoll = setInterval(() => { if (socket && socket.readyState === 1) rpc('runner.status') }, 3000)
+    }
   }
   socket.onclose = () => { STATUS.textContent = '● offline'; STATUS.className = 'status offline'; setTimeout(connect, 1500) }
   socket.onerror = () => socket.close()
@@ -221,7 +246,7 @@ function connect() {
     if (msg.id in pending) {
       const p = pending[msg.id]; delete pending[msg.id]
       if (msg.error) { toast(p.method + ': ' + msg.error); return }
-      handleResult(p.method, msg.result)
+      handleResult(p.method, msg.result, p.params)
     }
   }
 }
@@ -232,7 +257,7 @@ function rpc(method, params = {}) {
   socket.send(JSON.stringify({ id, method, params }))
 }
 
-function handleResult(method, result) {
+function handleResult(method, result, params = {}) {
   if (method === 'project.list') {
     state.projects = result || []
     populateProjectSelect()
@@ -254,15 +279,17 @@ function handleResult(method, result) {
   }
   if (method === 'task.add') {
     toast('queued objective ' + (result && result.id ? result.id : ''))
-    rpc('project.list')
+    rpc('project.list'); rpc('runner.status')
     if (result && result.projectId && result.id) openObjective(result.projectId, result.id)
     return
   }
   if (method === 'task.retry' || method === 'task.stop' || method === 'task.remove') {
     toast(method + ' ok')
+    rpc('runner.status')
     if (state.current) refreshCurrent()
     return
   }
+  if (method === 'runner.status') { renderRunnerStatus(result); return }
   if (method === 'gate.resume') {
     toast('gate ' + (result && result.decision ? result.decision : 'updated'))
     if (state.current) refreshCurrent()
@@ -292,7 +319,25 @@ function handleResult(method, result) {
     renderModels()
     return
   }
-  if (method === 'run.list') { renderRuns(result || []); return }
+  if (method === 'run.list') {
+    const runs = (result || []).slice().sort((a, b) => String(b.startedAt || b.id).localeCompare(String(a.startedAt || a.id)))
+    state.lastRuns = runs
+    renderRuns(runs)
+    if (state.current) {
+      for (const run of runs.slice(0, 6)) {
+        rpc('step.list', { pid: state.current.pid, oid: state.current.oid, runId: run.id })
+      }
+    }
+    return
+  }
+  if (method === 'step.list') {
+    if (params.runId) {
+      state.stepsByRun[params.runId] = result || []
+      if (state.current) renderRuns(state.lastRuns || [])
+    }
+    return
+  }
+  if (method === 'trajectory.get') { state.trajectory = result; renderTrajectory(); return }
   if (method === 'observation.list') { renderObservations(result || []); return }
   if (method === 'report.read') {
     const content = (result && result.content) || ''
@@ -348,8 +393,44 @@ function refreshCurrent() {
   rpc('observation.list', { pid, oid })
   rpc('report.read', { pid, oid })
   rpc('policy.effective', { pid, oid })
+  rpc('trajectory.get', { pid, oid })
   rpc('artifact.list', { pid, oid })
   rpc('feedback.list', { pid, oid })
+}
+function renderRunnerStatus(s) {
+  const el = document.getElementById('runner-status')
+  if (!el) return
+  if (!s) { el.textContent = 'runner: …'; return }
+  const cur = s.current ? `${s.current.pid}/${s.current.oid}` : 'idle'
+  const queue = (s.queue || []).map(q => `${q.pid}/${q.oid}`)
+  el.textContent = `runner: ${s.running ? 'online' : 'offline'} · current: ${cur} · queued: ${queue.length}${queue.length ? ' (' + queue.join(', ') + ')' : ''}`
+}
+function renderTrajectory() {
+  const el = document.getElementById('obj-trajectory')
+  if (!el) return
+  const t = state.trajectory
+  if (!t) { el.textContent = ''; return }
+  const u = t.usage || {}
+  const parts = [
+    `attempts: ${t.attempts}`,
+    `decisions: ${t.decisions?.total ?? 0}`,
+    `usage: ${u.tokens ?? 0} tok / ${Math.round((u.seconds ?? 0) * 10) / 10}s`,
+    `proposals pending: ${t.proposals?.pending ?? 0}`,
+    `artifacts: ${t.artifacts?.total ?? 0}`,
+    `feedback: ${t.feedback?.total ?? 0}`,
+  ]
+  el.textContent = parts.join('  ·  ')
+  renderDecisions()
+}
+function renderDecisions() {
+  const el = document.getElementById('decisions-list')
+  if (!el) return
+  const recent = (state.trajectory && state.trajectory.decisions && state.trajectory.decisions.recent) || []
+  if (!recent.length) { el.innerHTML = '<div class="muted">No decisions yet.</div>'; return }
+  el.innerHTML = recent.map(d => `<div class="card">
+    <div><strong>${escapeHtml(d.type)}</strong> <span class="muted mono">${escapeHtml(d.at || '')}</span> <span class="muted">· ${escapeHtml(d.actor || '')}</span></div>
+    <div class="muted">${escapeHtml(d.reason || '')}</div>
+  </div>`).join('')
 }
 
 function showView(id) {
@@ -450,9 +531,12 @@ function renderProjects() {
   if (!state.projects.length) { el.innerHTML = '<div class="card muted">No projects yet. Add one below.</div>'; return }
   el.innerHTML = state.projects.map(p => {
     const objs = state.objectivesByProject[p.id]
-    const list = objs === undefined
+    const rank = s => s === 'awaiting' ? 0 : s === 'failed' ? 1 : s === 'active' ? 2 : s === 'draft' ? 3 : s === 'achieved' ? 4 : 5
+    const sortedObjs = objs === undefined ? undefined : objs.slice().sort((a, b) =>
+      rank(a.status) - rank(b.status) || String(b.updated || '').localeCompare(String(a.updated || '')))
+    const list = sortedObjs === undefined
       ? '<div class="muted">loading objectives…</div>'
-      : objs.map(o => `<div class="obj" onclick="openObjective('${escapeHtml(p.id)}','${escapeHtml(o.id)}')">
+      : sortedObjs.map(o => `<div class="obj" onclick="openObjective('${escapeHtml(p.id)}','${escapeHtml(o.id)}')">
           <span>${escapeHtml(o.title || o.id)} <span class="muted">· ${escapeHtml(o.id)}</span></span>
           <span class="badge ${escapeHtml(o.status)}">${escapeHtml(o.status)}</span></div>`).join('') || '<div class="muted">No objectives yet.</div>'
     const info = state.projectInfo[p.id]
@@ -474,12 +558,21 @@ window.openObjective = function (pid, oid) {
   state.liveOutput = ''
   state.objMeta = {}
   state.policy = null
+  state.trajectory = null
+  state.stepsByRun = {}
+  state.lastRuns = []
   renderPolicy()
+  renderTrajectory()
+  resetTabs()
   document.getElementById('live-output').textContent = ''
   const o = (state.objectivesByProject[pid] || []).find(x => x.id === oid)
   state.objMeta.session = o && o.sessionId
   showViewObjective()
   refreshCurrent()
+}
+function resetTabs() {
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === 'runs'))
+  document.querySelectorAll('.tabcontent').forEach(t => t.classList.toggle('shown', t.id === 'tab-runs'))
 }
 window.showProjects = showProjects
 function renderObjectiveDetail(info) {
@@ -489,8 +582,10 @@ function renderObjectiveDetail(info) {
   if (!o) { document.getElementById('obj-sub').textContent = '(objective not found)'; return }
   const probe = o.acceptance && o.acceptance[0] ? o.acceptance[0].probe : '—'
   document.getElementById('obj-sub').innerHTML =
-    `<strong>${escapeHtml(p.id)}</strong> · ${o.prompt ? 'prompt: ' + escapeHtml(o.prompt.slice(0, 80)) : 'plan ' + escapeHtml(o.planPath || '—')} · probe ${escapeHtml(probe)} · status <span class="badge ${escapeHtml(o.status)}">${escapeHtml(o.status)}</span>`
+    `<strong>${escapeHtml(p.id)}</strong> · ${o.prompt ? 'prompt: ' + escapeHtml(o.prompt.slice(0, 80)) : 'plan ' + escapeHtml(o.planPath || '—')} · probe ${escapeHtml(probe)} · autonomy ${escapeHtml(o.autonomy || 'L2')}${o.autonomyPreset ? '/' + escapeHtml(o.autonomyPreset) : ''} · status <span class="badge ${escapeHtml(o.status)}">${escapeHtml(o.status)}</span>`
   state.objMeta.session = o.sessionId || state.objMeta.session
+  const gateBtn = document.getElementById('gate-resume-btn')
+  if (gateBtn) gateBtn.style.display = o.status === 'awaiting' ? '' : 'none'
   renderObjectiveMeta()
 }
 function parseObjectiveMeta(content) {
@@ -609,10 +704,23 @@ window.pruneArtifactsUI = () => {
 function renderRuns(runs) {
   const el = document.getElementById('tab-runs')
   if (!runs.length) { el.innerHTML = '<div class="muted">No runs.</div>'; return }
-  el.innerHTML = runs.map(r => `<div class="card">
-    <div><strong>${escapeHtml(r.id)}</strong> <span class="badge ${escapeHtml(r.status)}">${escapeHtml(r.status)}</span></div>
-    <div class="muted mono">${escapeHtml(r.startedAt || '')}${r.completedAt ? ' → ' + escapeHtml(r.completedAt) : ''} · cursor: ${escapeHtml(r.cursor || '—')}</div>
-  </div>`).join('')
+  el.innerHTML = runs.map(r => {
+    const steps = state.stepsByRun[r.id]
+    const stepLine = steps === undefined
+      ? '<div class="muted">loading steps…</div>'
+      : steps.length === 0
+        ? ''
+        : `<div class="row" style="margin-top:4px">${steps.map(s => `<span class="badge ${escapeHtml(s.status)}">${escapeHtml(s.stepId)}: ${escapeHtml(s.status)}</span>`).join(' ')}</div>`
+    const errors = (steps || [])
+      .filter(s => s.error)
+      .map(s => `<div class="muted mono">${escapeHtml(s.stepId)}: ${escapeHtml(s.error)}</div>`)
+      .join('')
+    return `<div class="card">
+      <div><strong>${escapeHtml(r.id)}</strong> <span class="badge ${escapeHtml(r.status)}">${escapeHtml(r.status)}</span> <span class="muted">· ${escapeHtml(r.flowDefId || '')}</span></div>
+      <div class="muted mono">${escapeHtml(r.startedAt || '')}${r.completedAt ? ' → ' + escapeHtml(r.completedAt) : ''} · cursor: ${escapeHtml(r.cursor || '—')}</div>
+      ${stepLine}${errors}
+    </div>`
+  }).join('')
 }
 function renderObservations(obs) {
   const el = document.getElementById('tab-observations')
@@ -648,7 +756,7 @@ function renderModels() {
         <strong>${escapeHtml(m.id)}</strong>
         <span class="badge ${enabled ? 'active' : ''}">${enabled ? 'enabled' : 'disabled'}</span>
       </div>
-      <div class="muted">provider: ${escapeHtml(m.provider || '')} · priority: ${m.priority ?? '—'} · quality: ${m.quality ?? '—'}</div>
+      <div class="muted">provider: ${escapeHtml(m.provider || '')} · priority: ${m.priority ?? '—'} · quality: ${m.quality ?? '—'}${m.contextWindow ? ' · context: ' + m.contextWindow : ''}</div>
       <div class="muted mono">price: ${escapeHtml(price)} · cooldown: ${cooling ? escapeHtml(m.cooldownUntil) : '—'}</div>
       <div class="row" style="margin-top:6px">
         <button onclick="toggleModel('${escapeHtml(m.id)}', ${enabled ? 'false' : 'true'})">${enabled ? 'Disable' : 'Enable'}</button>
@@ -664,6 +772,7 @@ window.toggleModel = (id, enabled) => rpc('model.setEnabled', { id, enabled })
 window.removeModel = (id) => rpc('model.remove', { id })
 window.fetchModels = () => {
   const provider = document.getElementById('model-fetch-filter').value.trim()
+  toast('fetching models…')
   rpc('model.fetch', provider ? { provider } : {})
 }
 window.editModel = (id) => {
@@ -673,9 +782,17 @@ window.editModel = (id) => {
   if (q === null) return
   const pr = prompt('priority (lower first)', m.priority ?? 0)
   if (pr === null) return
+  const cw = prompt('context window tokens (blank = none)', m.contextWindow ?? '')
+  if (cw === null) return
+  const priceRaw = prompt('price JSON (blank = none)', m.price ? JSON.stringify(m.price) : '')
+  if (priceRaw === null) return
   const params = { id }
   if (q.trim() !== '' && Number.isFinite(Number(q))) params.quality = Number(q)
   if (pr.trim() !== '' && Number.isFinite(Number(pr))) params.priority = Number(pr)
+  if (cw.trim() !== '' && Number.isFinite(Number(cw))) params.contextWindow = Number(cw)
+  if (priceRaw.trim() !== '') {
+    try { params.price = JSON.parse(priceRaw) } catch { toast('invalid price JSON'); return }
+  }
   rpc('model.update', params)
 }
 window.reorderModel = (id, dir) => {
@@ -697,8 +814,9 @@ document.getElementById('project-form').onsubmit = (ev) => {
   const id = document.getElementById('proj-id').value.trim()
   const name = document.getElementById('proj-name').value.trim() || id
   const repoPath = document.getElementById('proj-repo').value.trim()
+  const maxAutonomy = document.getElementById('proj-max-autonomy').value
   if (!id || !repoPath) return
-  rpc('project.add', { id, name, repoPath })
+  rpc('project.add', { id, name, repoPath, ...(maxAutonomy ? { maxAutonomy } : {}) })
   ev.target.reset()
 }
 document.getElementById('obj-preset').onchange = (ev) => {
@@ -718,6 +836,7 @@ document.getElementById('objective-form').onsubmit = (ev) => {
   const prompt = document.getElementById('obj-prompt').value.trim()
   const probe = document.getElementById('obj-probe').value
   const dispatch = document.getElementById('obj-dispatch').value
+  const autonomy = document.getElementById('obj-autonomy').value
   const autonomyPreset = document.getElementById('obj-autonomy-preset').value
   if (!pid || !oid) { toast('project and objective id required'); return }
   if (planPath && prompt) { toast('use either plan path or prompt, not both'); return }
@@ -729,6 +848,7 @@ document.getElementById('objective-form').onsubmit = (ev) => {
     ...(planPath ? { planPath } : {}),
     ...(prompt ? { prompt } : {}),
     ...(dispatch ? { sessionDispatch: dispatch } : {}),
+    ...(autonomy ? { autonomy } : {}),
     ...(autonomyPreset ? { autonomyPreset } : {}),
     acceptance: [{ probe, op: 'pass', target: true }],
   })
@@ -755,11 +875,19 @@ document.getElementById('model-form').onsubmit = (ev) => {
   const id = document.getElementById('model-id').value.trim()
   const provider = document.getElementById('model-provider').value.trim()
   const q = document.getElementById('model-quality').value
+  const cw = document.getElementById('model-context').value
+  const priceRaw = document.getElementById('model-price').value.trim()
   if (!id) return
+  let price
+  if (priceRaw !== '') {
+    try { price = JSON.parse(priceRaw) } catch { toast('invalid price JSON'); return }
+  }
   rpc('model.add', {
     id,
     ...(provider ? { provider } : {}),
     ...(q !== '' && Number.isFinite(Number(q)) ? { quality: Number(q) } : {}),
+    ...(cw !== '' && Number.isFinite(Number(cw)) ? { contextWindow: Number(cw) } : {}),
+    ...(price ? { price } : {}),
   })
   ev.target.reset()
 }

@@ -21,6 +21,7 @@ import { runFlow } from './flow.js'
 import { builtinPromptFlow } from './flows.js'
 import { loadProbes, PLAN_PROGRESS, runProbe } from './probes.js'
 import { writeReport, type ProbeSummary } from './reports.js'
+import { gitDiffStat } from './git.js'
 import { compileControlModel, snapshotPolicy } from './policy.js'
 import { clampAutonomy } from './contracts.js'
 import { buildTrajectorySummary, type TrajectorySummary } from './trajectory.js'
@@ -319,10 +320,30 @@ export async function superviseObjective(
   flowRun.completedAt = now()
   store.writeFlowRun(pid, oid, flowRun)
 
+  const usageEntries = store.listUsage(pid, oid)
+  const usage = {
+    tokens: usageEntries.reduce((sum, u) => sum + (u.tokens ?? 0), 0),
+    seconds: usageEntries.reduce((sum, u) => sum + (u.seconds ?? 0), 0),
+    usd: usageEntries.reduce((sum, u) => sum + (u.usd ?? 0), 0),
+    ...(objective.budget.maxTokens !== undefined ? { maxTokens: objective.budget.maxTokens } : {}),
+    ...(objective.budget.maxUsd !== undefined ? { maxUsd: objective.budget.maxUsd } : {}),
+    ...(objective.budget.maxWallclockSec !== undefined
+      ? { maxWallclockSec: objective.budget.maxWallclockSec }
+      : {}),
+  }
+  const artifacts = store.listArtifacts(pid, oid).map((a) => ({
+    kind: a.kind,
+    path: a.path,
+    durable: a.durable,
+    keep: a.keep,
+  }))
   writeReport(store.objectiveDir(pid, oid), {
     objectiveId: oid,
     status,
     probes: lastResults,
+    diffstat: gitDiffStat(repoDir),
+    usage,
+    artifacts,
   })
 
   store.writeObjective(pid, { ...objective, status, updated: now() })

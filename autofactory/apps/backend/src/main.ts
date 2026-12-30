@@ -162,6 +162,20 @@ async function main(): Promise<void> {
         Number.isFinite(Number(flags['quality-floor']))
           ? Number(flags['quality-floor'])
           : undefined
+      const rawAutonomy = typeof flags.autonomy === 'string' ? flags.autonomy : undefined
+      const autonomy =
+        rawAutonomy === 'L0' ||
+        rawAutonomy === 'L1' ||
+        rawAutonomy === 'L2' ||
+        rawAutonomy === 'L3' ||
+        rawAutonomy === 'L4' ||
+        rawAutonomy === 'L5'
+          ? rawAutonomy
+          : undefined
+      if (rawAutonomy && !autonomy) {
+        console.error(`objective: unknown autonomy level: ${rawAutonomy}`)
+        process.exit(2)
+      }
       const objective = newObjective(pid, oid, title, statementParts.join(' ') || title, {
         ...(effectivePlan ? { planPath: effectivePlan } : {}),
         ...(effectivePrompt ? { prompt: effectivePrompt } : {}),
@@ -169,6 +183,7 @@ async function main(): Promise<void> {
           { probe, op: 'pass' as const, target: true },
         ],
         ...(sessionDispatch ? { sessionDispatch } : {}),
+        ...(autonomy ? { autonomy } : {}),
         ...(autonomyPreset ? { autonomyPreset } : {}),
         ...(routingMode ? { routingMode } : {}),
         ...(qualityFloor !== undefined ? { qualityFloor } : {}),
@@ -388,7 +403,7 @@ async function main(): Promise<void> {
       console.log('autofactory (factory3) — control metamodel backend')
       console.log('')
       console.log(
-        'usage: autofactory init <repo-path> | objective <project> <id> <title> [statement] [--plan <path>] [--probe <name>] | run <project> <objective> [flow-id] | status <project> <objective> [--json] | list | serve [--port <port>]',
+        'usage: autofactory init <repo-path> | objective <project> <id> <title> [statement] [--plan <path> | --prompt <text> | --preset <id>] [--probe <name>] [--autonomy L0..L5] [--autonomy-preset <name>] [--routing-mode <mode>] | run <project> <objective> [verify|prompt|supervise] | status <project> <objective> [--json] | list | preflight [repo] | cleanup [project] [objective] | serve [--port <port>]',
       )
       process.exit(0)
     }

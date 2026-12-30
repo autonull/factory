@@ -14,7 +14,7 @@ import fastifyWs from '@fastify/websocket'
 import { type FileStore } from './store.js'
 import { type Bus, type BusEvent } from './events.js'
 import { Runner } from './runner.js'
-import { ModelProfileSchema, newFeedback, newObjective, newProject, type ModelProfile, type Objective } from './types.js'
+import { ModelProfileSchema, newFeedback, newObjective, newProject, type ModelProfile, type Objective, type Proposal } from './types.js'
 import { runFlow } from './flow.js'
 import { checkContractChange, clampAutonomy } from './contracts.js'
 import { registerArtifact, curateArtifact, pruneArtifacts } from './artifacts.js'
@@ -204,6 +204,16 @@ async function dispatch(
     const reason = typeof p.reason === 'string' ? p.reason : undefined
     const decidedAt = new Date().toISOString()
     const accept = method === 'proposal.accept'
+    if (prop.kind === 'flow' && prop.before?.gate) {
+      return await decideGate(
+        store,
+        pid,
+        oid,
+        prop,
+        accept ? 'approve' : 'reject',
+        reason,
+      )
+    }
     if (accept && prop.actor === 'agent') {
       const violations = checkContractChange(prop.before ?? {}, prop.after ?? {})
       if (violations.length > 0) {
@@ -229,7 +239,7 @@ async function dispatch(
   if (method === 'gate.resume') {
     const pid = String(p.pid || '')
     const oid = String(p.oid || '')
-    const objective = requireObjective(store, pid, oid)
+    requireObjective(store, pid, oid)
     const flowRunId = typeof p.flowRunId === 'string' ? p.flowRunId : undefined
     const runs = store.listFlowRuns(pid, oid).sort((a, b) =>
       (b.startedAt ?? '').localeCompare(a.startedAt ?? ''),
@@ -242,48 +252,29 @@ async function dispatch(
       .listProposals(pid, oid)
       .find((pr) => pr.flowRunId === run.id && pr.kind === 'flow' && pr.status === 'pending')
     if (!prop) throw new Error(`no pending gate proposal for run ${run.id}`)
-    const decision = p.decision === 'reject' ? 'reject' : 'approve'
-    const reason = typeof p.reason === 'string' ? p.reason : undefined
-    const decidedAt = new Date().toISOString()
-    const decided = store.updateProposal(pid, oid, prop.id, {
-      status: decision === 'reject' ? 'rejected' : 'accepted',
-      reason,
-      decidedBy: 'user',
-      decidedAt,
-    })
-    if (decision === 'reject') {
-      run.status = 'abandoned'
-      run.completedAt = decidedAt
-      store.writeFlowRun(pid, oid, run)
-      store.appendFeedback(pid, oid, newFeedback(
-        'voluntary',
-        'gate:reject',
-        { proposalId: prop.id, flowRunId: run.id, reason: reason ?? '' },
-      ))
-      const current = store.readObjective(pid, oid)
-      if (current) {
-        store.writeObjective(pid, { ...current, status: 'abandoned', updated: decidedAt })
-      }
-      return { ok: true, decision: 'reject', proposal: decided }
+    return await decideGate(
+      store,
+      pid,
+      oid,
+      prop,
+      p.decision === 'reject' ? 'reject' : 'approve',
+      typeof p.reason === 'string' ? p.reason : undefined,
+    )
+  }
+  if (method === 'runner.status') {
+    return {
+      running: runner.isRunning(),
+      current: runner.getCurrent(),
+      queue: runner.getQueue(),
     }
-    if (!run.flowDef) throw new Error(`flow run ${run.id} has no stored flow definition`)
-    store.writeObjective(pid, { ...objective, status: 'active', updated: decidedAt })
-    const resumed = await runFlow(store, pid, oid, run.flowDef, run.id)
-    const finalStatus =
-      resumed.status === 'completed'
-        ? 'achieved'
-        : resumed.status === 'paused'
-          ? 'awaiting'
-          : 'failed'
-    const current = store.readObjective(pid, oid)
-    if (current) {
-      store.writeObjective(pid, {
-        ...current,
-        status: finalStatus,
-        updated: new Date().toISOString(),
-      })
-    }
-    return { ok: true, decision: 'approve', status: finalStatus, proposal: decided, flowRun: resumed }
+  }
+  if (method === 'step.list') {
+    const pid = String(p.pid || '')
+    const oid = String(p.oid || '')
+    const runId = String(p.runId || '')
+    if (!runId) throw new Error('step.list needs runId')
+    requireObjective(store, pid, oid)
+    return store.listStepRuns(pid, oid, runId)
   }
   if (method === 'project.list') return store.listProjects()
   if (method === 'project.add') {
@@ -381,12 +372,26 @@ async function dispatch(
     if (rawRoutingMode && !routingMode) {
       throw new Error(`invalid routingMode: ${rawRoutingMode}`)
     }
+    const rawAutonomy = typeof p.autonomy === 'string' ? p.autonomy : undefined
+    const autonomy =
+      rawAutonomy === 'L0' ||
+      rawAutonomy === 'L1' ||
+      rawAutonomy === 'L2' ||
+      rawAutonomy === 'L3' ||
+      rawAutonomy === 'L4' ||
+      rawAutonomy === 'L5'
+        ? rawAutonomy
+        : undefined
+    if (rawAutonomy && !autonomy) {
+      throw new Error(`invalid autonomy level: ${rawAutonomy}`)
+    }
     const objective = newObjectiveLike(pid, oid, title, statement, {
       planPath,
       prompt,
       acceptance,
       sessionDispatch,
       autonomyPreset,
+      autonomy,
       routingMode,
       qualityFloor: typeof p.qualityFloor === 'number' ? p.qualityFloor : undefined,
     })
@@ -437,6 +442,10 @@ async function dispatch(
       quality: typeof p.quality === 'number' ? p.quality : 50,
       enabled: p.enabled !== false,
       priority: typeof p.priority === 'number' ? p.priority : models.length,
+      ...(typeof p.contextWindow === 'number' ? { contextWindow: p.contextWindow } : {}),
+      ...(p.price && typeof p.price === 'object' && !Array.isArray(p.price)
+        ? { price: p.price as Record<string, number> }
+        : {}),
       schemaVersion: 2,
     })
     models.push(profile)
@@ -617,6 +626,58 @@ async function dispatch(
   throw new Error(`unknown method: ${method}`)
 }
 
+async function decideGate(
+  store: FileStore,
+  pid: string,
+  oid: string,
+  prop: Proposal,
+  decision: 'approve' | 'reject',
+  reason?: string,
+): Promise<Record<string, unknown>> {
+  const objective = requireObjective(store, pid, oid)
+  const run = prop.flowRunId
+    ? store.readFlowRun(pid, oid, prop.flowRunId)
+    : undefined
+  if (!run) throw new Error(`flow run not found for proposal ${prop.id}`)
+  const decidedAt = new Date().toISOString()
+  const decided = store.updateProposal(pid, oid, prop.id, {
+    status: decision === 'reject' ? 'rejected' : 'accepted',
+    reason,
+    decidedBy: 'user',
+    decidedAt,
+  })
+  if (decision === 'reject') {
+    run.status = 'abandoned'
+    run.completedAt = decidedAt
+    store.writeFlowRun(pid, oid, run)
+    store.appendFeedback(pid, oid, newFeedback(
+      'voluntary',
+      'gate:reject',
+      { proposalId: prop.id, flowRunId: run.id, reason: reason ?? '' },
+    ))
+    store.writeObjective(pid, { ...objective, status: 'abandoned', updated: decidedAt })
+    return { ok: true, decision: 'reject', proposal: decided }
+  }
+  if (!run.flowDef) throw new Error(`flow run ${run.id} has no stored flow definition`)
+  store.writeObjective(pid, { ...objective, status: 'active', updated: decidedAt })
+  const resumed = await runFlow(store, pid, oid, run.flowDef, run.id)
+  const finalStatus =
+    resumed.status === 'completed'
+      ? 'achieved'
+      : resumed.status === 'paused'
+        ? 'awaiting'
+        : 'failed'
+  const current = store.readObjective(pid, oid)
+  if (current) {
+    store.writeObjective(pid, {
+      ...current,
+      status: finalStatus,
+      updated: new Date().toISOString(),
+    })
+  }
+  return { ok: true, decision: 'approve', status: finalStatus, proposal: decided, flowRun: resumed }
+}
+
 function requireObjective(
   store: FileStore,
   pid: string,
@@ -679,6 +740,7 @@ function newObjectiveLike(
     acceptance: Array<{ probe: string; op: string; target: unknown }>
     sessionDispatch?: 'continue' | 'fresh' | 'fork'
     autonomyPreset?: 'interactive' | 'balanced' | 'flow' | 'overnight'
+    autonomy?: 'L0' | 'L1' | 'L2' | 'L3' | 'L4' | 'L5'
     routingMode?: 'priority' | 'frugal' | 'balanced' | 'quality'
     qualityFloor?: number
   },
@@ -689,6 +751,7 @@ function newObjectiveLike(
     acceptance: input.acceptance as never,
     ...(input.sessionDispatch ? { sessionDispatch: input.sessionDispatch } : {}),
     ...(input.autonomyPreset ? { autonomyPreset: input.autonomyPreset } : {}),
+    ...(input.autonomy ? { autonomy: input.autonomy } : {}),
     ...(input.routingMode ? { routingMode: input.routingMode } : {}),
     ...(input.qualityFloor !== undefined ? { qualityFloor: input.qualityFloor } : {}),
   })

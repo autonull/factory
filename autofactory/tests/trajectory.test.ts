@@ -51,6 +51,7 @@ describe('buildTrajectorySummary', () => {
     expect(summary.observations.byProbe['plan.progress']).toBe(2)
     expect(summary.observations.latestByProbe['plan.progress']).toEqual({ complete: false })
     expect(summary.decisions.byType.replan).toBe(1)
+    expect(summary.decisions.recent[0].reason).toBe('try again')
     expect(summary.usage).toEqual({ tokens: 150, seconds: 3, usd: 1 })
     expect(summary.proposals).toEqual({ total: 1, pending: 1, accepted: 0, rejected: 0 })
     expect(summary.artifacts).toEqual({ total: 2, durable: 1, scratch: 1 })

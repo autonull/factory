@@ -22,6 +22,7 @@ import {
 import { runOpencode, textOf, type OpencodeResult } from './opencode.js'
 import { loadModels, resolveModel } from './models.js'
 import { clampAutonomy } from './contracts.js'
+import { gitChangedFiles } from './git.js'
 
 const MAX_TAIL_LINES = 200
 
@@ -166,15 +167,10 @@ export function budgetMessage(
   return undefined
 }
 
-// Files changed in the working tree (unstaged), relative to cwd.
+// Files changed in the working tree (unstaged + untracked), relative to cwd.
 function changedFiles(cwd: string): string[] {
   try {
-    const result = cp.spawnSync('git', ['diff', '--name-only'], {
-      cwd,
-      encoding: 'utf8',
-    })
-    if (result.status !== 0) return []
-    return (result.stdout ?? '').split(/\r?\n/).filter(Boolean)
+    return gitChangedFiles(cwd)
   } catch {
     return []
   }

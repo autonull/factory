@@ -182,6 +182,8 @@ describe('autofactory UI/server integration', () => {
         'id="tab-artifacts"', 'id="artifacts-list"', 'id="tab-feedback"', 'id="feedback-list"', 'id="feedback-form"',
         'artifact.list', 'artifact.curate', 'artifact.prune', 'feedback.list', 'feedback.add',
         'renderReport', 'curateArtifactUI', 'pruneArtifactsUI',
+        'id="runner-status"', 'runner.status', 'id="tab-decisions"', 'id="decisions-list"',
+        'step.list', 'trajectory.get', 'id="obj-trajectory"', 'id="obj-autonomy"', 'id="proj-max-autonomy"',
         'project.add', 'task.add', 'task.retry', 'task.stop', 'model.add', 'model.setEnabled', 'lm.delta',
         'id="model-fetch"', 'model.fetch', 'model.update', 'model.reorder', 'editModel', 'reorderModel',
       ]) {

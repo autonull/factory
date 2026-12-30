@@ -32,6 +32,23 @@ export function gitDiffStat(repoDir: string): string | undefined {
   return git(repoDir, ['diff', '--stat'])
 }
 
+/** Changed files in the working tree: tracked diffs plus untracked files. */
+export function gitChangedFiles(repoDir: string): string[] {
+  const out = new Set<string>()
+  for (const args of [
+    ['diff', '--name-only'],
+    ['ls-files', '--others', '--exclude-standard'],
+  ]) {
+    const result = cp.spawnSync('git', args, { cwd: repoDir, encoding: 'utf8' })
+    if (result.status !== 0) continue
+    for (const line of (result.stdout ?? '').split(/\r?\n/)) {
+      const file = line.trim()
+      if (file) out.add(file)
+    }
+  }
+  return [...out]
+}
+
 export function gitState(repoDir: string): GitState {
   const branch = git(repoDir, ['symbolic-ref', '--short', 'HEAD'])
   const head = git(repoDir, ['rev-parse', '--short', 'HEAD'])

@@ -218,11 +218,12 @@ describe('createServer', () => {
 
       socket.send(JSON.stringify({ id: 30, method: 'task.add', params: {
         pid: 'p1', oid: 'auto-obj', title: 'Auto', planPath: 'TODO.md',
-        autonomyPreset: 'interactive', routingMode: 'quality', qualityFloor: 60,
+        autonomy: 'L4', autonomyPreset: 'interactive', routingMode: 'quality', qualityFloor: 60,
         acceptance: [{ probe: 'plan.progress', op: 'pass', target: true }],
       } }))
       const r30 = await waitForRpc(socket, 30)
-      const created = r30.result as { autonomyPreset?: string; routingMode?: string; qualityFloor?: number }
+      const created = r30.result as { autonomy?: string; autonomyPreset?: string; routingMode?: string; qualityFloor?: number }
+      expect(created.autonomy).toBe('L4')
       expect(created.autonomyPreset).toBe('interactive')
       expect(created.routingMode).toBe('quality')
       expect(created.qualityFloor).toBe(60)
@@ -234,7 +235,7 @@ describe('createServer', () => {
         dials: Record<string, { value: number }>
         gates: string[]
       }
-      expect(policy.level).toBe('L2')
+      expect(policy.level).toBe('L4')
       expect(policy.presetName).toBe('interactive')
       expect(policy.dials.rigor.value).toBe(2)
       expect(policy.dials.oversight.value).toBe(2)
@@ -245,6 +246,110 @@ describe('createServer', () => {
       } }))
       const r32 = await waitForRpc(socket, 32)
       expect(r32.error).toBeDefined()
+      socket.close()
+    } finally {
+      await server.stop()
+    }
+  })
+
+  it('runner.status and step.list expose queue state and per-step results', async () => {
+    const store = new FileStore(path.join(root, 's17'))
+    store.writeProject(newProject('p1', 'P1', path.join(root, 's17-repo')))
+    store.writeObjective('p1', newObjective('p1', 'o1', 'O1', 'one'))
+    const run = { ...newFlowRun('o1', 'verify', 'run-1'), status: 'completed' as const, startedAt: '2026-01-01T00:00:00.000Z' }
+    store.writeFlowRun('p1', 'o1', run)
+    store.writeStepRun('p1', 'o1', 'run-1', {
+      id: 'run-1-typecheck', flowRunId: 'run-1', stepId: 'typecheck', type: 'probe',
+      status: 'completed', schemaVersion: 2,
+    })
+    const bus = createBus(store)
+    const server = await createServer(store, bus, { port: 0 })
+    await server.start()
+    try {
+      const addr = (server.app as any).server.address() as { port: number }
+      const socket = new WebSocket(`ws://127.0.0.1:${addr.port}/ws`)
+      await new Promise((resolve) => socket.once('open', resolve))
+
+      socket.send(JSON.stringify({ id: 100, method: 'runner.status', params: {} }))
+      const r100 = await waitForRpc(socket, 100)
+      const status = r100.result as { running: boolean; current: unknown; queue: unknown[] }
+      expect(typeof status.running).toBe('boolean')
+      expect(status.queue).toEqual([])
+
+      socket.send(JSON.stringify({ id: 101, method: 'step.list', params: { pid: 'p1', oid: 'o1', runId: 'run-1' } }))
+      const r101 = await waitForRpc(socket, 101)
+      const steps = r101.result as Array<{ stepId: string; status: string }>
+      expect(steps.map((s) => s.stepId)).toEqual(['typecheck'])
+      expect(steps[0].status).toBe('completed')
+      socket.close()
+    } finally {
+      await server.stop()
+    }
+  })
+
+  it('proposal.accept/reject on a gate proposal resumes or abandons the flow', async () => {
+    const store = new FileStore(path.join(root, 's18'))
+    const repo = path.join(root, 's18-repo')
+    fs.mkdirSync(repo, { recursive: true })
+    store.writeProject(newProject('p1', 'P1', repo))
+    store.writeObjective('p1', newObjective('p1', 'o1', 'Gate accept', 'one'))
+    store.writeObjective('p1', newObjective('p1', 'o2', 'Gate reject', 'two'))
+    const flowDef = newFlowDef('human-flow', 'Human flow', [
+      { id: 'approve', type: 'human', name: 'approve', config: { prompt: 'Approve?' } },
+      { id: 'emit', type: 'emit', name: 'emit', config: { path: 'gate.md', content: 'approved' } },
+    ])
+    await runFlow(store, 'p1', 'o1', flowDef)
+    await runFlow(store, 'p1', 'o2', flowDef)
+    const prop1 = store.listProposals('p1', 'o1')[0]
+    const prop2 = store.listProposals('p1', 'o2')[0]
+    const bus = createBus(store)
+    const server = await createServer(store, bus, { port: 0 })
+    await server.start()
+    try {
+      const addr = (server.app as any).server.address() as { port: number }
+      const socket = new WebSocket(`ws://127.0.0.1:${addr.port}/ws`)
+      await new Promise((resolve) => socket.once('open', resolve))
+
+      socket.send(JSON.stringify({ id: 110, method: 'proposal.accept', params: {
+        pid: 'p1', oid: 'o1', id: prop1.id, reason: 'go',
+      } }))
+      const r110 = await waitForRpc(socket, 110)
+      const accepted = r110.result as { decision: string; status: string }
+      expect(accepted.decision).toBe('approve')
+      expect(accepted.status).toBe('achieved')
+      expect(store.readObjective('p1', 'o1')?.status).toBe('achieved')
+      expect(fs.existsSync(path.join(store.objectiveDir('p1', 'o1'), 'gate.md'))).toBe(true)
+
+      socket.send(JSON.stringify({ id: 111, method: 'proposal.reject', params: {
+        pid: 'p1', oid: 'o2', id: prop2.id, reason: 'no',
+      } }))
+      const r111 = await waitForRpc(socket, 111)
+      const rejected = r111.result as { decision: string }
+      expect(rejected.decision).toBe('reject')
+      expect(store.readObjective('p1', 'o2')?.status).toBe('abandoned')
+      expect(store.listFeedback('p1', 'o2').some((f) => f.source === 'gate:reject')).toBe(true)
+      socket.close()
+    } finally {
+      await server.stop()
+    }
+  })
+
+  it('model.add accepts contextWindow and price metadata', async () => {
+    const store = new FileStore(path.join(root, 's19'))
+    const bus = createBus(store)
+    const server = await createServer(store, bus, { port: 0 })
+    await server.start()
+    try {
+      const addr = (server.app as any).server.address() as { port: number }
+      const socket = new WebSocket(`ws://127.0.0.1:${addr.port}/ws`)
+      await new Promise((resolve) => socket.once('open', resolve))
+      socket.send(JSON.stringify({ id: 120, method: 'model.add', params: {
+        id: 'p/m', provider: 'p', quality: 70, contextWindow: 128000, price: { input: 1, output: 2 },
+      } }))
+      const r120 = await waitForRpc(socket, 120)
+      const models = r120.result as Array<{ id: string; contextWindow?: number; price?: Record<string, number> }>
+      expect(models[0].contextWindow).toBe(128000)
+      expect(models[0].price).toEqual({ input: 1, output: 2 })
       socket.close()
     } finally {
       await server.stop()

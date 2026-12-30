@@ -10,6 +10,7 @@ and retention uses the project's `artifacts.retentionDays`.
 import * as path from 'node:path'
 import { type FileStore } from './store.js'
 import { newArtifact, type Artifact, type Project } from './types.js'
+import { isPathInside } from './preflight.js'
 
 const VIDEO_EXTENSIONS = new Set(['.mp4', '.mov', '.webm', '.mkv', '.avi', '.m4v'])
 
@@ -68,6 +69,14 @@ export function registerArtifact(
     input.fileName,
     durable,
   )
+  const baseDir = durable
+    ? path.join(project.repoPath, project.artifacts?.dir ?? 'artifacts')
+    : path.join(store.objectiveDir(pid, oid), 'scratch')
+  if (!isPathInside(baseDir, absolutePath)) {
+    throw new Error(
+      `artifact path escapes ${durable ? 'durable artifact dir' : 'objective scratch dir'}: ${input.fileName}`,
+    )
+  }
   const retentionDays = project.artifacts?.retentionDays
   const retentionUntil =
     retentionDays && retentionDays > 0

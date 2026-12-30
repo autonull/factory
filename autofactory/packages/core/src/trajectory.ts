@@ -43,6 +43,7 @@ export interface TrajectorySummary {
   decisions: {
     total: number
     byType: Record<string, number>
+    recent: Array<{ type: string; reason: string; actor: string; at: string }>
   }
   usage: {
     tokens: number
@@ -138,7 +139,16 @@ export function buildTrajectorySummary(
       byProbe: observationsByProbe,
       latestByProbe,
     },
-    decisions: { total: decisions.length, byType: decisionsByType },
+    decisions: {
+      total: decisions.length,
+      byType: decisionsByType,
+      recent: decisions.slice(-10).reverse().map((d) => ({
+        type: d.type,
+        reason: d.reason,
+        actor: d.actor,
+        at: d.at,
+      })),
+    },
     usage,
     proposals: {
       total: proposals.length,
