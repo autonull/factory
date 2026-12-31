@@ -432,6 +432,33 @@
       <button onclick="loadInbox()">Refresh</button>
     </div>
     <div class="muted">Pending and decided proposals, scoped to the selected project.</div>
+    <details class="card" id="proposal-new-details" style="margin:12px 0">
+      <summary>+ New proposal</summary>
+      <form id="proposal-form" class="form-grid">
+        <label class="field"><span>Objective</span>
+          <select id="proposal-objective" aria-label="Proposal objective" required></select>
+        </label>
+        <label class="field"><span>Kind</span>
+          <select id="proposal-kind" aria-label="Proposal kind">
+            <option value="dial">dial</option>
+            <option value="grant">grant</option>
+            <option value="budget">budget</option>
+            <option value="flow">flow</option>
+            <option value="objective">objective</option>
+          </select>
+        </label>
+        <label class="field span-2"><span>Reason (optional)</span>
+          <input id="proposal-reason" placeholder="why this change is proposed" aria-label="Proposal reason">
+        </label>
+        <label class="field"><span>Before JSON (optional)</span>
+          <textarea id="proposal-before" rows="2" placeholder='{"rigor":1}' aria-label="Proposal before JSON"></textarea>
+        </label>
+        <label class="field"><span>After JSON (optional)</span>
+          <textarea id="proposal-after" rows="2" placeholder='{"rigor":2}' aria-label="Proposal after JSON"></textarea>
+        </label>
+        <div class="form-actions"><button class="primary" type="submit">Add proposal</button></div>
+      </form>
+    </details>
     <div id="inbox-list" class="grid"></div>
   </div>
 
@@ -574,6 +601,7 @@ function handleResult(method, result, params = {}) {
     state.projectInfo[pid] = { git: result.git, todoFiles: result.todoFiles || [], planProgress: result.planProgress || [] }
     renderProjects()
     populateProjectSelect()
+    if (state.inboxPid === pid) populateProposalObjectiveSelect()
     if (state.current && state.current.pid === pid) renderObjectiveDetail(result)
     return
   }
@@ -593,6 +621,11 @@ function handleResult(method, result, params = {}) {
   if (method === 'gate.resume') {
     toast('gate ' + (result && result.decision ? result.decision : 'updated'))
     if (state.current) refreshCurrent()
+    if (state.inboxPid) loadInbox()
+    return
+  }
+  if (method === 'proposal.add') {
+    toast('proposal added')
     if (state.inboxPid) loadInbox()
     return
   }
@@ -798,11 +831,53 @@ function showInbox() {
   populateInboxSelect()
   loadInbox()
 }
+function populateProposalObjectiveSelect() {
+  const sel = document.getElementById('proposal-objective')
+  if (!sel) return
+  const pid = document.getElementById('inbox-project').value
+  const cur = sel.value
+  const objs = state.objectivesByProject[pid] || []
+  sel.innerHTML = objs.map(o =>
+    `<option value="${escapeHtml(o.id)}">${escapeHtml(o.title || o.id)} · ${escapeHtml(o.id)}</option>`).join('')
+  if (cur && objs.some(o => o.id === cur)) sel.value = cur
+  else if (sel.options.length) sel.value = sel.options[0].value
+}
 function loadInbox() {
   const pid = document.getElementById('inbox-project').value
   if (!pid) { document.getElementById('inbox-list').innerHTML = '<div class="muted">No projects.</div>'; return }
   state.inboxPid = pid
+  populateProposalObjectiveSelect()
   rpc('proposal.list', { pid })
+}
+window.submitProposal = (ev) => {
+  ev.preventDefault()
+  const pid = state.inboxPid || document.getElementById('inbox-project').value
+  const oid = document.getElementById('proposal-objective').value
+  const kind = document.getElementById('proposal-kind').value
+  const reason = document.getElementById('proposal-reason').value.trim()
+  const beforeRaw = document.getElementById('proposal-before').value.trim()
+  const afterRaw = document.getElementById('proposal-after').value.trim()
+  if (!pid || !oid) { toast('project and objective required'); return }
+  let before
+  let after
+  try {
+    if (beforeRaw) before = JSON.parse(beforeRaw)
+    if (afterRaw) after = JSON.parse(afterRaw)
+  } catch { toast('before/after must be valid JSON'); return }
+  if (before !== undefined && (typeof before !== 'object' || before === null || Array.isArray(before))) {
+    toast('before must be a JSON object'); return
+  }
+  if (after !== undefined && (typeof after !== 'object' || after === null || Array.isArray(after))) {
+    toast('after must be a JSON object'); return
+  }
+  rpc('proposal.add', {
+    pid, oid, kind,
+    ...(reason ? { reason } : {}),
+    ...(before ? { before } : {}),
+    ...(after ? { after } : {}),
+  })
+  ev.target.reset()
+  populateProposalObjectiveSelect()
 }
 function renderInbox(items) {
   const el = document.getElementById('inbox-list')
@@ -1582,6 +1657,7 @@ document.getElementById('objective-form').onsubmit = (ev) => {
   ev.target.reset()
   populateProjectSelect()
 }
+document.getElementById('proposal-form').onsubmit = (ev) => window.submitProposal(ev)
 document.getElementById('feedback-form').onsubmit = (ev) => {
   ev.preventDefault()
   if (!state.current) return

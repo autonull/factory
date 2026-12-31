@@ -126,8 +126,10 @@ pnpm factory run autofactory todo15 supervise
   actions; project/objective filters persist in `localStorage` with a Clear
   control; keyboard shortcuts (`/` search, `n` new objective, `g` then
   `p/i/a/m` navigation) with a header hint and input-focus guard.
+- **U7 implemented** from §8: `proposal.add` RPC (pending user proposals with
+  validated kind and optional before/after objects) plus an Inbox
+  new-proposal form with objective picker and JSON validation.
 - **Still open (candidate TODO16 slices):** objective archive/delete UI and
-  proposal-creation UI for non-gate proposals; timeline/calendar view of
-  upcoming deadlines. Saved filters, report export, and keyboard shortcuts
-  from §8 are now done.
+  timeline/calendar view of upcoming deadlines. Saved filters, report export,
+  keyboard shortcuts, and proposal-creation UI from §8 are now done.
 - `pnpm verify` green; marker tests cover the new controls and script parse.

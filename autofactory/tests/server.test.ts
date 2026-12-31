@@ -491,6 +491,50 @@ describe('createServer', () => {
     }
   })
 
+  it('proposal.add creates a pending user proposal and validates kind', async () => {
+    const store = new FileStore(path.join(root, 's11b'))
+    store.writeProject(newProject('p1', 'P1', path.join(root, 's11b-repo')))
+    store.writeObjective('p1', newObjective('p1', 'o1', 'O1', 'one'))
+    const bus = createBus(store)
+    const server = await createServer(store, bus, { port: 0 })
+    await server.start()
+    try {
+      const addr = (server.app as any).server.address() as { port: number }
+      const socket = new WebSocket(`ws://127.0.0.1:${addr.port}/ws`)
+      await new Promise((resolve) => socket.once('open', resolve))
+
+      socket.send(JSON.stringify({ id: 55, method: 'proposal.add', params: {
+        pid: 'p1', oid: 'o1', kind: 'dial', reason: 'raise rigor',
+        before: { rigor: 1 }, after: { rigor: 2 },
+      } }))
+      const r55 = await waitForRpc(socket, 55)
+      const prop = r55.result as { id: string; kind: string; actor: string; status: string; reason: string }
+      expect(prop.kind).toBe('dial')
+      expect(prop.actor).toBe('user')
+      expect(prop.status).toBe('pending')
+      expect(prop.reason).toBe('raise rigor')
+      const stored = store.listProposals('p1', 'o1')
+      expect(stored).toHaveLength(1)
+      expect(stored[0].before).toEqual({ rigor: 1 })
+      expect(stored[0].after).toEqual({ rigor: 2 })
+
+      socket.send(JSON.stringify({ id: 56, method: 'proposal.add', params: {
+        pid: 'p1', oid: 'o1', kind: 'bogus',
+      } }))
+      const r56 = await waitForRpc(socket, 56)
+      expect(r56.error).toBeDefined()
+
+      socket.send(JSON.stringify({ id: 57, method: 'proposal.accept', params: {
+        pid: 'p1', oid: 'o1', id: prop.id, reason: 'ok',
+      } }))
+      const r57 = await waitForRpc(socket, 57)
+      expect((r57.result as { status: string }).status).toBe('accepted')
+      socket.close()
+    } finally {
+      await server.stop()
+    }
+  })
+
   it('project ceilings clamp effective policy and agent weakening proposals are rejected', async () => {
     const store = new FileStore(path.join(root, 's12'))
     const repo = path.join(root, 's12-repo')

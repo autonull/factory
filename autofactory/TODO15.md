@@ -9,6 +9,7 @@ One verified slice per commit (`pnpm verify` green, checkbox ticked).
 - [x] U4 models + form ergonomics: labeled wide-field model add form, responsive inline model editor with save feedback; consistent labels/hints for project/health/objective forms (tests)
 - [x] U5 verification + docs: headless desktop/mobile screenshot smoke, UI smoke, README updates, self-host TODO15 achieved
 - [x] U6 follow-up UX: report copy/download, persisted project/objective filters with clear action, and keyboard shortcuts (`/` search, `n` new objective, `g` then `p/i/a/m` navigate) with hint (tests)
+- [x] U7 proposal creation UI: `proposal.add` RPC for pending user proposals (validated kind, before/after objects) and Inbox new-proposal form with objective picker and JSON validation (tests)
 
 Notes:
 - Keep RPC names stable; keep dashboard marker tests and script-syntax test green.

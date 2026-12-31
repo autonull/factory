@@ -14,7 +14,7 @@ import fastifyWs from '@fastify/websocket'
 import { type FileStore } from './store.js'
 import { type Bus, type BusEvent } from './events.js'
 import { Runner } from './runner.js'
-import { ModelProfileSchema, newFeedback, newObjective, newProject, type ModelProfile, type Objective, type Proposal } from './types.js'
+import { ModelProfileSchema, newFeedback, newObjective, newProject, newProposal, type ModelProfile, type Objective, type Proposal } from './types.js'
 import { runFlow } from './flow.js'
 import { checkContractChange, clampAutonomy } from './contracts.js'
 import { registerArtifact, curateArtifact, pruneArtifacts } from './artifacts.js'
@@ -192,6 +192,30 @@ async function dispatch(
       }
     }
     return out.sort((a, b) => String(b.at).localeCompare(String(a.at)))
+  }
+  if (method === 'proposal.add') {
+    const pid = String(p.pid || '')
+    const oid = String(p.oid || '')
+    if (!pid || !oid) throw new Error('proposal.add: pid and oid required')
+    requireObjective(store, pid, oid)
+    const kind = String(p.kind || '')
+    if (!['grant', 'budget', 'dial', 'flow', 'objective'].includes(kind)) {
+      throw new Error(`proposal.add: invalid kind: ${kind}`)
+    }
+    const actor = p.actor === 'agent' ? 'agent' : 'user'
+    const before = p.before && typeof p.before === 'object' && !Array.isArray(p.before)
+      ? (p.before as Record<string, unknown>)
+      : undefined
+    const after = p.after && typeof p.after === 'object' && !Array.isArray(p.after)
+      ? (p.after as Record<string, unknown>)
+      : undefined
+    const prop = newProposal(undefined, kind as Proposal['kind'], actor, {
+      ...(typeof p.reason === 'string' && p.reason ? { reason: p.reason } : {}),
+      ...(before ? { before } : {}),
+      ...(after ? { after } : {}),
+    })
+    store.appendProposal(pid, oid, prop)
+    return prop
   }
   if (method === 'proposal.accept' || method === 'proposal.reject') {
     const pid = String(p.pid || '')

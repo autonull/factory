@@ -66,7 +66,8 @@ Environment:
   banner; success actions still use transient toasts.
 - **Layout** — responsive single-column mobile stacking, labeled accessible
   form fields, and clear dark-theme hierarchy with mono styling for data.
-- **Inbox** — per-project proposals and human gates; accept/reject with
+- **Inbox** — per-project proposals and human gates; create a pending
+  non-gate proposal (objective, kind, reason, before/after JSON) and accept/reject with
   reason (gate proposals resume or abandon the paused flow).
 - **Models** — list `data/models.json` (provider, cooldown), fetch ids from
   `opencode models`, add with labeled fields, inline edit
@@ -79,7 +80,7 @@ WebSocket RPC at `/ws` (JSON `{id, method, params}`): `snapshot.get`,
 `preflight.get`, `task.add`, `task.retry`,
 `task.stop`, `task.remove`, `run.list`, `observation.list`, `report.read`,
 `event.list`, `prompt.presets`, `policy.effective`, `gate.resume`,
-`proposal.list`, `proposal.accept`, `proposal.reject`, `artifact.list`,
+`proposal.list`, `proposal.add`, `proposal.accept`, `proposal.reject`, `artifact.list`,
 `artifact.add`, `artifact.curate`, `artifact.prune`, `feedback.list`,
 `feedback.add`, `trajectory.get`, `runner.status`, `step.list`, `cleanup.run`,
 `model.list`, `model.add`, `model.setEnabled`, `model.remove`, `model.fetch`,

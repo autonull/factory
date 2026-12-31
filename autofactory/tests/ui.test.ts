@@ -210,6 +210,9 @@ describe('autofactory UI/server integration', () => {
         'id="report-copy"', 'id="report-download"', 'copyReport', 'downloadReport', 'reportContent',
         'id="objective-filter-clear"', 'FILTER_KEY', 'localStorage', 'shortcut-hint',
         'chordPrefix', 'initDashboardControls',
+        'proposal.add', 'id="proposal-form"', 'id="proposal-objective"', 'id="proposal-kind"',
+        'id="proposal-reason"', 'id="proposal-before"', 'id="proposal-after"',
+        'submitProposal', 'populateProposalObjectiveSelect',
       ]) {
         expect(body).toContain(marker)
       }
