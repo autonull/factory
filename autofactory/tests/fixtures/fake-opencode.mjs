@@ -39,7 +39,7 @@ let badLine = false
 let chunks = 3
 let failCount = 0
 let failState = './fail-state.json'
-let tickPlan = undefined
+let tickPlans = []
 let claimComplete = false
 let contextErrorCount = 0
 let contextErrorState = './context-error-state.json'
@@ -68,7 +68,7 @@ for (let i = 0; i < args.length; i++) {
   } else if (a === '--fail-state') {
     failState = args[++i]
   } else if (a === '--tick-plan') {
-    tickPlan = args[++i]
+    tickPlans.push(args[++i])
   } else if (a === '--claim-complete') {
     claimComplete = true
   } else if (a === '--context-error') {
@@ -132,7 +132,8 @@ if (!forcedFail && failCount > 0) {
 
 // --tick-plan <path>: simulate the LM ticking the first unchecked box in the
 // plan file, so a continue-plan-loop can reach completion in tests.
-if (tickPlan) {
+// Multiple --tick-plan flags are supported; each ticks its respective file.
+for (const tickPlan of tickPlans) {
   try {
     const text = fs.readFileSync(tickPlan, 'utf8')
     const ticked = text.replace(/^- (\s*)\[ \]/m, '- $1[x]')
