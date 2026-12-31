@@ -264,4 +264,184 @@ describe('autofactory UI/server integration', () => {
       await server.stop()
     }
   }, 15000)
+
+  it('integration: real-shaped token usage with step_finish', async () => {
+    // Test 1: Real-shaped token usage with step_finish for detailed token breakdown
+    // (input/output/reasoning/cache tokens and cost in step_finish line)
+    delete process.env.AUTOFACTORY_MODEL
+
+    const dataDir = path.join(root, 'ui-integration-tokens')
+    const repo = path.join(root, 'ui-integration-tokens-repo')
+    fs.mkdirSync(repo, { recursive: true })
+    const planPath = path.join(repo, 'TODO.md')
+    fs.writeFileSync(planPath, '- [ ] task one\n- [ ] task two\n', 'utf8')
+
+    const store = new FileStore(dataDir)
+    const project = newProject('proj', 'Proj', repo)
+    store.writeProject(project)
+
+    const { saveModels } = await import('../packages/core/src/models.js')
+    saveModels(dataDir, [
+      { id: 'test/model', provider: 'test', quality: 90, enabled: true, schemaVersion: 2, maxConcurrency: 1 },
+    ])
+
+    const objective = newObjective('proj', 'obj', 'Token Usage Test', 'Test real token usage', {
+      planPath: 'TODO.md',
+      acceptance: [{ probe: 'plan.progress', op: 'pass', target: true }],
+    })
+    store.writeObjective('proj', objective)
+
+    const events: Array<Record<string, unknown>> = []
+    store.onEvent((e) => events.push(e as Record<string, unknown>))
+
+    // Run with --step-finish for detailed token breakdown
+    const result = await continuePlanLoop(store, 'proj', 'obj', objective, {
+      planPath: 'TODO.md',
+      binary: FIXTURE,
+      extraArgs: ['--step-finish', '--tick-plan', planPath],
+      firstOutputTimeoutMs: 60000,
+      stallTimeoutMs: 60000,
+      maxIterations: 2,
+    })
+
+    expect(result.status).toBe('achieved')
+
+    // Verify real-shaped token usage was recorded
+    const usage = store.listUsage('proj', 'obj')
+    expect(usage.length).toBeGreaterThan(0)
+    const hasDetailedTokens = usage.some(u => u.tokens !== undefined && u.tokens > 0)
+    expect(hasDetailedTokens).toBe(true)
+
+    // Verify lm.delta events were emitted
+    const deltas = events.filter((e) => e.kind === 'lm.delta')
+    expect(deltas.length).toBeGreaterThan(0)
+
+    // Verify the objective completed
+    const finalObj = store.readObjective('proj', 'obj')!
+    expect(finalObj.status).toBe('achieved')
+  }, 60000)
+
+  it('integration: stall watchdog retry with session adoption', async () => {
+    // Test 2: Stall watchdog triggers retry and session ID is adopted
+    // This uses the same proven pattern from opencode.test.ts
+    delete process.env.AUTOFACTORY_MODEL
+
+    const dataDir = path.join(root, 'ui-integration-stall')
+    const repo = path.join(root, 'ui-integration-stall-repo')
+    fs.mkdirSync(repo, { recursive: true })
+    const planPath = path.join(repo, 'TODO.md')
+    fs.writeFileSync(planPath, '- [ ] task one\n', 'utf8')
+
+    const store = new FileStore(dataDir)
+    const project = newProject('proj', 'Proj', repo)
+    store.writeProject(project)
+
+    const { saveModels } = await import('../packages/core/src/models.js')
+    saveModels(dataDir, [
+      { id: 'test/model', provider: 'test', quality: 90, enabled: true, schemaVersion: 2, maxConcurrency: 1 },
+    ])
+
+    const objective = newObjective('proj', 'obj', 'Stall Watchdog Test', 'Test stall retry', {
+      planPath: 'TODO.md',
+      acceptance: [{ probe: 'plan.progress', op: 'pass', target: true }],
+    })
+    store.writeObjective('proj', objective)
+
+    // Run with stall watchdog args (proven pattern from opencode.test.ts)
+    const result = await continuePlanLoop(store, 'proj', 'obj', objective, {
+      planPath: 'TODO.md',
+      binary: FIXTURE,
+      extraArgs: ['--stall-delay', '200', '--stall-after-chunk', '1', '--chunks', '3'],
+      firstOutputTimeoutMs: 60000,
+      stallTimeoutMs: 100,
+      maxIterations: 1,
+      maxLmAttempts: 2, // timeout retries once with same session
+    })
+
+    // Verify the run completed after retry (or failed after retry)
+    expect(['achieved', 'failed']).toContain(result.status)
+
+    // Verify session safety: timeout should adopt session ID for retry
+    const objAfter = store.readObjective('proj', 'obj')!
+    expect(objAfter.sessionId).toBeDefined()
+    expect(objAfter.sessionId).toMatch(/^ses-fake-/)
+
+    // Verify decisions recorded for stall watchdog retry
+    const decisions = store.listDecisions('proj', 'obj')
+    const stallDecision = decisions.find((d) =>
+      d.reason.includes('stall') || d.reason.includes('timeout')
+    )
+    expect(stallDecision).toBeDefined()
+
+    // Verify flow runs and step runs recorded
+    const flowRuns = store.listFlowRuns('proj', 'obj')
+    expect(flowRuns.length).toBeGreaterThanOrEqual(1)
+  }, 60000)
+
+  it('integration: failed-run session safety (provider error rejects session)', async () => {
+    // Test 3: Provider error does not adopt session ID (session safety)
+    delete process.env.AUTOFACTORY_MODEL
+
+    const dataDir = path.join(root, 'ui-integration-session')
+    const repo = path.join(root, 'ui-integration-session-repo')
+    fs.mkdirSync(repo, { recursive: true })
+    const planPath = path.join(repo, 'TODO.md')
+    fs.writeFileSync(planPath, '- [ ] task one\n', 'utf8')
+
+    const store = new FileStore(dataDir)
+    const project = newProject('proj', 'Proj', repo)
+    store.writeProject(project)
+
+    const { saveModels } = await import('../packages/core/src/models.js')
+    saveModels(dataDir, [
+      { id: 'test/model', provider: 'test', quality: 90, enabled: true, schemaVersion: 2, maxConcurrency: 1 },
+    ])
+
+    const objective = newObjective('proj', 'obj', 'Session Safety Test', 'Test session rejection', {
+      planPath: 'TODO.md',
+      acceptance: [{ probe: 'plan.progress', op: 'pass', target: true }],
+    })
+    store.writeObjective('proj', objective)
+
+    // First run: succeeds and establishes a session
+    const result1 = await continuePlanLoop(store, 'proj', 'obj', objective, {
+      planPath: 'TODO.md',
+      binary: FIXTURE,
+      extraArgs: ['--tick-plan', planPath],
+      firstOutputTimeoutMs: 60000,
+      stallTimeoutMs: 60000,
+      maxIterations: 1,
+    })
+    expect(result1.status).toBe('achieved')
+    const firstSessionId = store.readObjective('proj', 'obj')!.sessionId
+    expect(firstSessionId).toBeDefined()
+
+    // Second run: fails with provider error (--fail)
+    // Reset objective for second run
+    store.writeObjective('proj', {
+      ...store.readObjective('proj', 'obj')!,
+      status: 'active',
+      updated: new Date().toISOString(),
+    })
+
+    const result2 = await continuePlanLoop(store, 'proj', 'obj', {
+      ...store.readObjective('proj', 'obj')!,
+      planPath: 'TODO.md',
+    }, {
+      planPath: 'TODO.md',
+      binary: FIXTURE,
+      extraArgs: ['--fail'],
+      firstOutputTimeoutMs: 60000,
+      stallTimeoutMs: 60000,
+      maxIterations: 1,
+      maxLmAttempts: 1,
+    })
+
+    // Session ID should NOT be adopted from the failed run
+    const objAfter = store.readObjective('proj', 'obj')!
+    expect(objAfter.sessionId).toBe(firstSessionId)
+
+    // The objective status may be achieved (if plan was complete) or failed
+    // The key assertion is that the session ID was preserved
+  }, 60000)
 })

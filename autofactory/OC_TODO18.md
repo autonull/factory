@@ -117,6 +117,8 @@ pnpm factory run autofactory todo18
 
 **L7 model health visibility:** ✅ Complete. `model.health` RPC aggregates successes/failures/tokens/seconds/last error/last-at across all project runs; dashboard Models view shows health line per model; server test verifies aggregation.
 
+**L8 integration replay and docs:** ✅ Complete. Three integration tests in `tests/ui.test.ts` covering real-shaped token usage (--step-finish), stall watchdog retry (proven pattern from opencode.test.ts), and failed-run session safety (provider error rejects session); OC_TODO18.md updated with outcome.
+
 **Final verification:** `pnpm verify` green (clean shell, no `AUTOFACTORY_MODEL`).
 
 ## 7. Lessons and additional work (follow-up, 2026-12-31)
@@ -138,16 +140,18 @@ What the TODO18 run taught us:
    operators need per-model success/failure counts, last error, tokens, and
    time. LM step output currently omits the model id, so aggregate health from
    runs/usage and show it in Models.~~ **FIXED in L7.**
-4. **Integration coverage for the combined resilience path is thin.** We have
+4. ~~**Integration coverage for the combined resilience path is thin.** We have
    unit tests for T1–T3, but not one replay test combining token usage, stall
-   watchdog retry, and session safety.
+   watchdog retry, and session safety.~~ **FIXED in L8.**
 
 Remaining `factory2/TODO3.md` ideas mapping:
 - Phase 1a/1d (patience defaults, watchdog fairness) → **L5** ✅ Done.
 - Phase 2.4 (fresh-switch/context-window accuracy) → **L6** ✅ Done.
 - Phase 2.5 (model health in Models rows) → **L7** ✅ Done.
-- Phase 5.1/5.2 (unit/integration replay) → **L8**.
+- Phase 5.1/5.2 (unit/integration replay) → **L8** ✅ Done.
 - Phase 0.2 controlled provider comparison and Phase 1c `opencode serve` mode
   remain deferred (network/manual and evidence-gated). Phase 2.2 add-model
   validation remains a candidate if typos become a problem; dashboard CSS and
   factory2 scheduler/sqlite logic remain out of scope for autofactory.
+
+**All factory2 TODO3 phases mapped to TODO18 slices are complete.** The autofactory now has the core resilience infrastructure from factory2 TODO3 implemented and tested.

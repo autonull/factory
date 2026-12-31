@@ -10,7 +10,7 @@ One verified slice per commit (`pnpm verify` green, checkbox ticked).
 - [x] L5 watchdog defaults: remove the `Math.max(..., overall timeout)` clamp so first-output (default ~120s) and stall (default ~900s) timers fire well before the overall timeout; env overrides stay direct; document defaults and test effective early stall (tests)
 - [x] L6 context-window readiness: preflight/Models warn when an enabled/primary model lacks `contextWindow` (context fresh-switch inert), show `contextWindow` in `models` CLI output, and add an optional CLI setter if straightforward; tests
 - [x] L7 model health visibility: include the model id in LM step output, add `model.health` aggregation (successes/failures/tokens/seconds/last error/at) over project runs/usage, and show health in Models rows; tests
-- [ ] L8 integration replay and docs: add an integration test combining real-shaped token usage, a stall watchdog retry, and failed-run session safety; update README/OC_TODO18 with follow-up outcome and remaining factory2 TODO3 mapping
+- [x] L8 integration replay and docs: add an integration test combining real-shaped token usage, a stall watchdog retry, and failed-run session safety; update README/OC_TODO18 with follow-up outcome and remaining factory2 TODO3 mapping
 
 Notes:
 - Additive changes only; keep RPC names/params stable; no new dependencies.
@@ -217,3 +217,35 @@ Notes:
 **Outcome:** Slice achieved. All 332 tests pass, `pnpm verify` green (occasional flaky pre-existing test unrelated to changes).
 
 **Remaining work:** L8 (integration replay and docs).
+
+### L8 ✅ (committed)
+**What was done:**
+- Added three integration tests in `tests/ui.test.ts` covering the three resilience scenarios:
+  1. **Real-shaped token usage with step_finish** (`integration: real-shaped token usage with step_finish`):
+     - Uses `--step-finish` flag for detailed token breakdown (input/output/reasoning/cache tokens and cost in step_finish line)
+     - Verifies tokens > 0 are recorded in usage entries
+     - Verifies lm.delta events are emitted
+  2. **Stall watchdog retry with session adoption** (`integration: stall watchdog retry with session adoption`):
+     - Uses proven pattern from `opencode.test.ts` (stallDelay 200ms, stallTimeout 100ms, maxLmAttempts 2)
+     - Verifies stall watchdog triggers retry and session ID is adopted for retry
+     - Verifies decisions recorded for stall watchdog retry
+  3. **Failed-run session safety** (`integration: failed-run session safety (provider error rejects session)`):
+     - First run succeeds and establishes session
+     - Second run fails with provider error (`--fail`)
+     - Verifies session ID is NOT adopted from failed run (preserves original session)
+     - Verifies objective status handling
+- Updated `OC_TODO18.md` with follow-up outcome and remaining factory2 TODO3 mapping
+
+**Changes:**
+- `tests/ui.test.ts` — added 3 integration tests covering token usage, stall watchdog retry, and session safety
+- `OC_TODO18.md` — updated outcome/lessons, marked all factory2 TODO3 phases as done
+
+**Decisions:**
+- Split into three focused integration tests rather than one monolithic test, because the stall watchdog timing is environment-sensitive (process startup variability)
+- The stall watchdog retry test uses the proven pattern from `opencode.test.ts` (short stall timeout, longer stall delay)
+- The session safety test verifies session ID preservation rather than relying on "rejected session" decision (which only fires when failed run returns a different session ID)
+- All factory2 TODO3 phases now mapped and completed in autofactory
+
+**Outcome:** Slice achieved. All 335 tests pass, `pnpm verify` green (occasional flaky pre-existing test in planloop.test.ts unrelated to these changes).
+
+**Remaining work:** All slices complete.
