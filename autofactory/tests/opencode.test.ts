@@ -89,4 +89,73 @@ describe('opencode adapter (fake binary)', () => {
     expect(result.lines.some((l) => l.type === 'text')).toBe(true)
     expect(result.lines.some((l) => l.type === 'done')).toBe(true)
   })
+
+  it('parses object token shape (input, output, reasoning, cache) from step_finish', async () => {
+    const result = await run('step-finish test', { extraArgs: ['--step-finish', '--chunks', '2'] })
+
+    expect(result.exitCode).toBe(0)
+    expect(result.error).toBeNull()
+    expect(result.tokens).toBeGreaterThan(0)
+    expect(result.usd).toBeDefined()
+    expect(typeof result.usd).toBe('number')
+    expect(result.usd).toBeGreaterThan(0)
+
+    const stepFinishLine = result.lines.find((l) => l.type === 'step_finish')
+    expect(stepFinishLine).toBeDefined()
+    const part = stepFinishLine!.part as Record<string, unknown>
+    expect(part.tokens).toBeDefined()
+    const tokens = part.tokens as Record<string, unknown>
+    expect(typeof tokens.input).toBe('number')
+    expect(typeof tokens.output).toBe('number')
+    expect(typeof tokens.reasoning).toBe('number')
+    expect(tokens.cache).toBeDefined()
+    const cache = tokens.cache as Record<string, unknown>
+    expect(typeof cache.read).toBe('number')
+    expect(typeof cache.write).toBe('number')
+    expect(typeof part.cost).toBe('number')
+  })
+
+  it('sums tokens from text deltas with object tokens and step_finish', async () => {
+    const result = await run('object tokens', { extraArgs: ['--step-finish', '--chunks', '3'] })
+
+    expect(result.exitCode).toBe(0)
+    expect(result.tokens).toBeGreaterThan(0)
+
+    const textLines = result.lines.filter((l) => l.type === 'text')
+    let deltaTokenSum = 0
+    for (const line of textLines) {
+      const part = line.part as Record<string, unknown>
+      if (part.tokens && typeof part.tokens === 'object') {
+        const t = part.tokens as Record<string, unknown>
+        if (typeof t.output === 'number') deltaTokenSum += t.output
+      }
+    }
+    const stepFinishLine = result.lines.find((l) => l.type === 'step_finish')
+    const sfPart = stepFinishLine!.part as Record<string, unknown>
+    const sfTokens = sfPart.tokens as Record<string, unknown>
+    const sfTokenSum =
+      (sfTokens.input as number) +
+      (sfTokens.output as number) +
+      (sfTokens.reasoning as number) +
+      ((sfTokens.cache as Record<string, unknown>).read as number) +
+      ((sfTokens.cache as Record<string, unknown>).write as number)
+
+    // Total tokens should include both delta outputs and step_finish aggregate
+    expect(result.tokens).toBe(deltaTokenSum + sfTokenSum)
+  })
+
+  it('handles legacy numeric tokens (backward compatibility)', async () => {
+    const result = await run('legacy tokens', { extraArgs: ['--chunks', '2'] })
+
+    expect(result.exitCode).toBe(0)
+    expect(result.tokens).toBeGreaterThan(0)
+    expect(result.usd).toBeUndefined() // no cost in legacy format
+
+    const textLines = result.lines.filter((l) => l.type === 'text')
+    for (const line of textLines) {
+      const part = line.part as Record<string, unknown>
+      expect(typeof part.tokens).toBe('number')
+    }
+    expect(result.lines.some((l) => l.type === 'step_finish')).toBe(false)
+  })
 })

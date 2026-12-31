@@ -423,6 +423,7 @@ const handlers: Record<
     // M5.2: record usage from part.tokens and wallclock duration.
     store.appendUsage(pid, oid, newUsage(flowRun.id, model, {
       tokens: result.tokens,
+      usd: result.usd,
       seconds: result.durationMs,
     }))
     } catch (err) {

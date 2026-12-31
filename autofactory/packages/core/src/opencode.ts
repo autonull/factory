@@ -49,6 +49,7 @@ export interface OpencodeResult {
   sessionID: string
   output: string
   tokens: number
+  usd: number | undefined
   durationMs: number
   exitCode: number | null
   signal: string | null
@@ -89,6 +90,26 @@ export function textOf(line: OpencodeLine): string | undefined {
   return undefined
 }
 
+interface TokenObject {
+  input?: number
+  output?: number
+  reasoning?: number
+  cache?: { read?: number; write?: number }
+}
+
+function sumTokenObject(obj: TokenObject | undefined): number {
+  if (!obj || typeof obj !== 'object') return 0
+  let sum = 0
+  if (typeof obj.input === 'number') sum += obj.input
+  if (typeof obj.output === 'number') sum += obj.output
+  if (typeof obj.reasoning === 'number') sum += obj.reasoning
+  if (obj.cache && typeof obj.cache === 'object') {
+    if (typeof obj.cache.read === 'number') sum += obj.cache.read
+    if (typeof obj.cache.write === 'number') sum += obj.cache.write
+  }
+  return sum
+}
+
 function tokensOf(line: OpencodeLine): number {
   const part = line.part as Record<string, unknown> | undefined
   let n: unknown = undefined
@@ -96,9 +117,21 @@ function tokensOf(line: OpencodeLine): number {
     n = part.tokens ?? part.tokenCount
   }
   if (typeof n === 'number') return n
+  if (n && typeof n === 'object') return sumTokenObject(n as TokenObject)
   const top = (line as unknown as { tokens?: unknown }).tokens
   if (typeof top === 'number') return top
+  if (top && typeof top === 'object') return sumTokenObject(top as TokenObject)
   return 0
+}
+
+function costOf(line: OpencodeLine): number | undefined {
+  const part = line.part as Record<string, unknown> | undefined
+  if (!part) return undefined
+  const c = part.cost
+  if (typeof c === 'number' && Number.isFinite(c)) return c
+  const top = (line as unknown as { cost?: unknown }).cost
+  if (typeof top === 'number' && Number.isFinite(top)) return top
+  return undefined
 }
 
 function errorMessage(errLine: OpencodeLine, exitCode: number | null): string {
@@ -151,6 +184,7 @@ export function runOpencode(options: RunOpencodeOptions): Promise<OpencodeResult
       sessionID: '',
       output: '',
       tokens: 0,
+      usd: undefined,
       durationMs: 0,
       exitCode: null,
       signal: null,
@@ -237,6 +271,8 @@ export function runOpencode(options: RunOpencodeOptions): Promise<OpencodeResult
         const t = textOf(parsed)
         if (t) result.output += t
         result.tokens += tokensOf(parsed)
+        const c = costOf(parsed)
+        if (c !== undefined) result.usd = (result.usd ?? 0) + c
       }
     })
     stderr.on('data', () => {
@@ -269,6 +305,8 @@ export function runOpencode(options: RunOpencodeOptions): Promise<OpencodeResult
           const t = textOf(parsed)
           if (t) result.output += t
           result.tokens += tokensOf(parsed)
+          const c = costOf(parsed)
+          if (c !== undefined) result.usd = (result.usd ?? 0) + c
         } catch {
           // ignore trailing non-JSON
         }

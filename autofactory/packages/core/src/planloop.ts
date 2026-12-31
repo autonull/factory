@@ -306,6 +306,7 @@ export async function continuePlanLoop(
           sessionID: sessionId ?? '',
           output: '',
           tokens: 0,
+          usd: undefined,
           durationMs: 0,
           exitCode: -1,
           signal: null,
@@ -322,6 +323,7 @@ export async function continuePlanLoop(
       lastLmResult = result
       store.appendUsage(pid, oid, newUsage(flowRunId, currentModel ?? 'none', {
         tokens: result.tokens,
+        usd: result.usd,
         seconds: result.durationMs,
       }))
 

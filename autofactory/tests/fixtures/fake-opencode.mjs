@@ -47,6 +47,7 @@ let untickPlan = undefined
 let removePlanItem = undefined
 let deleteFile = undefined
 let removeTestCase = undefined
+let stepFinish = false
 const promptParts = []
 
 for (let i = 0; i < args.length; i++) {
@@ -85,6 +86,8 @@ for (let i = 0; i < args.length; i++) {
     badLine = true
   } else if (a === '--chunks') {
     chunks = Math.max(1, Number(args[++i]) || 3)
+  } else if (a === '--step-finish') {
+    stepFinish = true
   } else {
     promptParts.push(a)
   }
@@ -233,11 +236,60 @@ if (!forcedFail && !hangMs) {
     ? 'Plan complete! All checkboxes are ticked. pnpm verify passes.'
     : `fake-opencode reply to: ${prompt}`
   const step = Math.max(1, Math.ceil(response.length / chunks))
-  let tokens = 0
+  let totalInput = 0
+  let totalOutput = 0
+  let totalReasoning = 0
+  let totalCacheRead = 0
+  let totalCacheWrite = 0
   for (let i = 0; i < response.length; i += step) {
     const chunk = response.slice(i, i + step)
-    tokens += Math.max(1, Math.floor(chunk.length / 4))
-    write({ type: 'text', timestamp: now(), sessionID: sid, part: { type: 'text', text: chunk, tokens: Math.max(1, Math.floor(chunk.length / 4)) } })
+    const chunkTokens = Math.max(1, Math.floor(chunk.length / 4))
+    totalOutput += chunkTokens
+    if (stepFinish) {
+      // Emit text delta with object tokens (new format)
+      write({
+        type: 'text',
+        timestamp: now(),
+        sessionID: sid,
+        part: {
+          type: 'text',
+          text: chunk,
+          tokens: {
+            input: 0,
+            output: chunkTokens,
+            reasoning: 0,
+            cache: { read: 0, write: 0 },
+          },
+        },
+      })
+    } else {
+      // Legacy numeric tokens
+      write({ type: 'text', timestamp: now(), sessionID: sid, part: { type: 'text', text: chunk, tokens: chunkTokens } })
+    }
+  }
+  if (stepFinish) {
+    // Emit step_finish with aggregate token object and cost
+    totalInput = Math.floor(response.length / 4)
+    totalReasoning = Math.floor(response.length / 8)
+    totalCacheRead = Math.floor(response.length / 16)
+    totalCacheWrite = Math.floor(response.length / 32)
+    const totalTokens = totalInput + totalOutput + totalReasoning + totalCacheRead + totalCacheWrite
+    const costUsd = (totalTokens / 1_000_000) * 0.5 // mock $0.50 per 1M tokens
+    write({
+      type: 'step_finish',
+      timestamp: now(),
+      sessionID: sid,
+      part: {
+        type: 'step-finish',
+        tokens: {
+          input: totalInput,
+          output: totalOutput,
+          reasoning: totalReasoning,
+          cache: { read: totalCacheRead, write: totalCacheWrite },
+        },
+        cost: costUsd,
+      },
+    })
   }
   write({ type: 'done', timestamp: now(), sessionID: sid })
 }
