@@ -291,6 +291,7 @@ async function dispatch(
       running: runner.isRunning(),
       current: runner.getCurrent(),
       queue: runner.getQueue(),
+      lanes: runner.getLanes(),
     }
   }
   if (method === 'step.list') {
@@ -582,6 +583,10 @@ async function dispatch(
   if (method === 'model.list') {
     return readJsonOptional(store, 'models.json')
   }
+  if (method === 'model.slotStatus') {
+    const { getSlotPoolStatus } = await import('./models.js')
+    return getSlotPoolStatus(store.root)
+  }
   if (method === 'model.add') {
     const id = String(p.id || p.identifier || '').trim()
     if (!id) throw new Error('model id required')
@@ -593,6 +598,7 @@ async function dispatch(
       quality: typeof p.quality === 'number' ? p.quality : 50,
       enabled: p.enabled !== false,
       priority: typeof p.priority === 'number' ? p.priority : models.length,
+      maxConcurrency: typeof p.maxConcurrency === 'number' && p.maxConcurrency > 0 ? p.maxConcurrency : 1,
       ...(typeof p.contextWindow === 'number' ? { contextWindow: p.contextWindow } : {}),
       ...(p.price && typeof p.price === 'object' && !Array.isArray(p.price)
         ? { price: p.price as Record<string, number> }
@@ -663,6 +669,11 @@ async function dispatch(
     if (p.price !== undefined) {
       if (p.price === null || p.price === '') delete next.price
       else next.price = p.price
+    }
+    if (p.maxConcurrency !== undefined) {
+      const mc = Number(p.maxConcurrency)
+      if (!Number.isFinite(mc) || mc <= 0) throw new Error('invalid maxConcurrency')
+      next.maxConcurrency = mc
     }
     models[idx] = ModelProfileSchema.parse(next)
     store.writeJson(store.modelsPath(), models)

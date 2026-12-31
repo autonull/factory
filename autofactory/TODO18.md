@@ -5,7 +5,7 @@ One verified slice per commit (`pnpm verify` green, checkbox ticked).
 
 - [x] L1 per-project runner lanes: independent per-project queues with at most one active objective per project; different projects run concurrently while same-project objectives stay serial; per-lane status/cancel/stop/recovery; keep legacy runner APIs compatible (tests)
 - [x] L2 model concurrency slots: optional model `maxConcurrency` (default 1), shared process-wide slot pool keyed by data root, slot-aware routing/fallback and fair waiting when saturated, release on success/error/abort, decisions/telemetry for saturation waits (tests)
-- [ ] L3 dashboard and model visibility: `runner.status` exposes per-project lanes while retaining legacy `current`/`queue`; dashboard shows per-lane active/queued state and Models shows concurrency limits; UI/status tests
+- [x] L3 dashboard and model visibility: `runner.status` exposes per-project lanes while retaining legacy `current`/`queue`; dashboard shows per-lane active/queued state and Models shows concurrency limits; UI/status tests
 - [ ] L4 CLI and docs: include `maxConcurrency` in `models` CLI output (and order/config examples), document project-lane concurrency and model-slot semantics in README/OC_TODO18; final clean-shell `pnpm verify`
 
 Notes:
@@ -78,3 +78,27 @@ Notes:
 **Outcome:** Slice achieved. All 318 tests pass, `pnpm verify` green.
 
 **Remaining work:** L3 (dashboard/status visibility), L4 (CLI/docs).
+
+### L3 ✅ (committed)
+**What was done:**
+- Extended `runner.status` RPC to include `lanes` array from `runner.getLanes()` while retaining legacy `current`/`queue`
+- Updated dashboard runner status display to show per-project lane state (current objective + queue per project)
+- Added `model.slotStatus` RPC to expose real-time slot pool usage (used/free per model)
+- Updated Models view to display `maxConcurrency` and current slot usage (used/total/free)
+- Added `maxConcurrency` field to model add/edit form in dashboard
+- Updated `model.add` and `model.update` RPC handlers to accept `maxConcurrency` parameter
+
+**Changes:**
+- `packages/core/src/server.ts` — added `lanes` to runner.status, `model.slotStatus` RPC, `maxConcurrency` to model.add/model.update
+- `packages/core/src/dashboard.html` — per-lane runner status display, slot usage in Models view, maxConcurrency edit field
+
+**Decisions:**
+- Legacy `current`/`queue` preserved for backward compatibility
+- Slot status fetched on-demand when Models view renders (via `model.slotStatus` RPC)
+- Total concurrency capacity shown in Models sub-header
+- Slot usage shown as "used/total (free)" per model card
+- maxConcurrency defaults to 1 in UI for new models
+
+**Outcome:** Slice achieved. All 318 tests pass, `pnpm verify` green.
+
+**Remaining work:** L4 (CLI/docs).

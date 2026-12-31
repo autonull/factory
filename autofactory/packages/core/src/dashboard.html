@@ -710,6 +710,11 @@ function handleResult(method, result, params = {}) {
     return
   }
   if (method.startsWith('model.')) {
+    if (method === 'model.slotStatus') {
+      state.modelSlots = result || []
+      renderModels()
+      return
+    }
     if (Array.isArray(result)) state.models = result
     else if (result === null) state.models = []
     const modelMessages = {
@@ -810,7 +815,17 @@ function renderRunnerStatus(s) {
   if (!s) { el.textContent = 'runner: …'; return }
   const cur = s.current ? `${s.current.pid}/${s.current.oid}` : 'idle'
   const queue = (s.queue || []).map(q => `${q.pid}/${q.oid}`)
-  el.textContent = `runner: ${s.running ? 'online' : 'offline'} · current: ${cur} · queued: ${queue.length}${queue.length ? ' (' + queue.join(', ') + ')' : ''}`
+  let text = `runner: ${s.running ? 'online' : 'offline'} · current: ${cur} · queued: ${queue.length}${queue.length ? ' (' + queue.join(', ') + ')' : ''}`
+  // Show per-project lanes if available
+  if (s.lanes && s.lanes.length > 0) {
+    const laneStrs = s.lanes.map(l => {
+      const q = l.queue.map(q => q.oid).join(',')
+      const c = l.current ? l.current.oid : 'idle'
+      return `${l.pid}: current=${c}${q ? ' queue=[' + q + ']' : ''}`
+    }).join(' · ')
+    text += ` · lanes: ${laneStrs}`
+  }
+  el.textContent = text
 }
 function renderTrajectory() {
   const el = document.getElementById('obj-trajectory')
@@ -1745,16 +1760,28 @@ function renderModels() {
   if (nonCoolingEnabled < 2) {
     subText += ` ⚠️ only ${nonCoolingEnabled} enabled non-cooling model(s); no fallback available`
   }
+  // Show total concurrency capacity
+  const totalSlots = state.models
+    .filter(m => m.enabled !== false && (!m.cooldownUntil || new Date(m.cooldownUntil) <= new Date()))
+    .reduce((sum, m) => sum + (m.maxConcurrency ?? 1), 0)
+  subText += ` · total slots: ${totalSlots}`
   if (sub) sub.textContent = subText
+  // Fetch slot status for real-time usage
+  rpc('model.slotStatus')
   el.innerHTML = state.models.map(m => {
     const enabled = m.enabled !== false
     const cooling = m.cooldownUntil && new Date(m.cooldownUntil) > new Date()
+    const maxConcurrency = m.maxConcurrency ?? 1
+    // Find slot usage for this model
+    const slotInfo = state.modelSlots?.find(s => s.modelId === m.id)
+    const used = slotInfo?.used ?? 0
+    const free = slotInfo?.free ?? maxConcurrency
     return `<div class="card model-card" data-id="${escapeHtml(m.id)}">
       <div class="row" style="justify-content:space-between">
         <strong class="mono">${escapeHtml(m.id)}</strong>
         <span class="badge ${enabled ? 'active' : ''}">${enabled ? 'enabled' : 'disabled'}</span>
       </div>
-      <div class="muted">provider: ${escapeHtml(m.provider || '')} · cooldown: ${cooling ? escapeHtml(m.cooldownUntil) : '—'}</div>
+      <div class="muted">provider: ${escapeHtml(m.provider || '')} · cooldown: ${cooling ? escapeHtml(m.cooldownUntil) : '—'} · maxConcurrency: ${maxConcurrency} · slots: ${used}/${maxConcurrency} (${free} free)</div>
       <div class="model-edit-grid">
         <label class="field"><span>Quality</span>
           <input class="model-quality" type="number" min="0" max="100" placeholder="50" value="${escapeHtml(m.quality ?? '')}">
@@ -1764,6 +1791,9 @@ function renderModels() {
         </label>
         <label class="field"><span>Context window</span>
           <input class="model-context-window" type="number" placeholder="none" value="${escapeHtml(m.contextWindow ?? '')}">
+        </label>
+        <label class="field"><span>Max Concurrency</span>
+          <input class="model-max-concurrency" type="number" min="1" placeholder="1" value="${escapeHtml(maxConcurrency)}">
         </label>
         <label class="field"><span>Price JSON</span>
           <input class="model-price-json" placeholder="none" value="${escapeHtml(m.price ? JSON.stringify(m.price) : '')}">
@@ -1799,6 +1829,7 @@ window.editModel = (btn) => {
   const q = card.querySelector('.model-quality').value.trim()
   const pr = card.querySelector('.model-priority').value.trim()
   const cw = card.querySelector('.model-context-window').value.trim()
+  const mc = card.querySelector('.model-max-concurrency').value.trim()
   const priceRaw = card.querySelector('.model-price-json').value.trim()
   const enabled = card.querySelector('.model-enabled').checked
   const params = { id, enabled }
@@ -1806,6 +1837,7 @@ window.editModel = (btn) => {
   if (pr !== '' && Number.isFinite(Number(pr))) params.priority = Number(pr)
   if (cw !== '' && Number.isFinite(Number(cw))) params.contextWindow = Number(cw)
   else params.contextWindow = null
+  if (mc !== '' && Number.isFinite(Number(mc)) && Number(mc) > 0) params.maxConcurrency = Number(mc)
   if (priceRaw === '') {
     params.price = null
   } else {
