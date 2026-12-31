@@ -1,4 +1,5 @@
 import { describe, it, expect, afterAll } from 'vitest'
+import * as cp from 'node:child_process'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { tmpdir } from 'node:os'
@@ -195,6 +196,23 @@ describe('createServer', () => {
       const reordered = r22.result as Array<{ id: string; priority: number }>
       expect(reordered.map((m) => m.id)).toEqual(['p/m2', 'p/m1'])
       expect(reordered.map((m) => m.priority)).toEqual([0, 1])
+
+      socket.send(JSON.stringify({ id: 23, method: 'model.update', params: {
+        id: 'p/m1', enabled: false, contextWindow: null, price: { input: 2 },
+      } }))
+      const r23 = await waitForRpc(socket, 23)
+      const edited = (r23.result as Array<{ id: string; enabled: boolean; contextWindow?: number; price?: Record<string, number> }>).find((m) => m.id === 'p/m1')!
+      expect(edited.enabled).toBe(false)
+      expect(edited.contextWindow).toBeUndefined()
+      expect(edited.price).toEqual({ input: 2 })
+
+      socket.send(JSON.stringify({ id: 24, method: 'model.update', params: { id: 'p/m1', quality: 200 } }))
+      const r24 = await waitForRpc(socket, 24)
+      expect(r24.error).toBeDefined()
+
+      socket.send(JSON.stringify({ id: 25, method: 'model.update', params: { id: 'p/m1', contextWindow: 0 } }))
+      const r25 = await waitForRpc(socket, 25)
+      expect(r25.error).toBeDefined()
       socket.close()
     } finally {
       process.env.PATH = oldPath
@@ -716,6 +734,104 @@ describe('createServer', () => {
       const presets = r12.result as Array<{ id: string; needsPlan: boolean; template: string }>
       expect(presets.map((p) => p.id)).toContain('continue-plan')
       expect(presets.find((p) => p.id === 'continue-plan')?.needsPlan).toBe(true)
+      socket.close()
+    } finally {
+      await server.stop()
+    }
+  })
+
+  it('project.update validates and persists project settings', async () => {
+    const store = new FileStore(path.join(root, 's21'))
+    const repo = path.join(root, 's21-repo')
+    fs.mkdirSync(repo, { recursive: true })
+    store.writeProject(newProject('p1', 'Original', repo))
+    const bus = createBus(store)
+    const server = await createServer(store, bus, { port: 0 })
+    await server.start()
+    try {
+      const addr = (server.app as any).server.address() as { port: number }
+      const socket = new WebSocket(`ws://127.0.0.1:${addr.port}/ws`)
+      await new Promise((resolve) => socket.once('open', resolve))
+
+      const newRepo = path.join(root, 's21-repo-renamed')
+      socket.send(JSON.stringify({ id: 400, method: 'project.update', params: {
+        pid: 'p1', name: 'Renamed', repoPath: newRepo, maxAutonomy: 'L4', push: true,
+        artifacts: { dir: 'artifacts', retentionDays: 7 },
+      } }))
+      const r400 = await waitForRpc(socket, 400)
+      expect(r400.error).toBeUndefined()
+      const updated = r400.result as { name: string; repoPath: string; maxAutonomy?: string; push?: boolean; artifacts?: { dir?: string; retentionDays?: number } }
+      expect(updated.name).toBe('Renamed')
+      expect(updated.repoPath).toBe(newRepo)
+      expect(updated.maxAutonomy).toBe('L4')
+      expect(updated.push).toBe(true)
+      expect(updated.artifacts).toEqual({ dir: 'artifacts', retentionDays: 7 })
+      const persisted = store.readProject('p1')!
+      expect(persisted.name).toBe('Renamed')
+      expect(persisted.artifacts?.retentionDays).toBe(7)
+
+      socket.send(JSON.stringify({ id: 401, method: 'project.update', params: {
+        pid: 'p1', maxAutonomy: null, artifacts: {},
+      } }))
+      const r401 = await waitForRpc(socket, 401)
+      expect(r401.error).toBeUndefined()
+      const cleared = store.readProject('p1')!
+      expect(cleared.maxAutonomy).toBeUndefined()
+      expect(cleared.artifacts).toBeUndefined()
+
+      for (const [id, params] of [
+        [402, { pid: 'p1', maxAutonomy: 'L9' }],
+        [403, { pid: 'p1', artifacts: { retentionDays: 0 } }],
+        [404, { pid: 'p1', push: 'yes' }],
+        [405, { pid: 'p1', name: '' }],
+        [406, { pid: 'missing', name: 'Nope' }],
+      ] as const) {
+        socket.send(JSON.stringify({ id, method: 'project.update', params }))
+        const res = await waitForRpc(socket, id)
+        expect(res.error).toBeDefined()
+      }
+      socket.close()
+    } finally {
+      await server.stop()
+    }
+  })
+
+  it('preflight.get returns checks and rejects artifact paths escaping the repo', async () => {
+    const store = new FileStore(path.join(root, 's22'))
+    const repo = path.join(root, 's22-repo')
+    fs.mkdirSync(repo, { recursive: true })
+    cp.spawnSync('git', ['init'], { cwd: repo, encoding: 'utf8' })
+    const stub = path.join(root, 's22-opencode')
+    fs.writeFileSync(stub, '#!/bin/sh\nexit 0\n', 'utf8')
+    fs.chmodSync(stub, 0o755)
+    const project = newProject('p1', 'P1', repo)
+    store.writeProject(project)
+    const escaping = newProject('p2', 'P2', repo)
+    escaping.artifacts = { dir: '../outside' }
+    store.writeProject(escaping)
+    const bus = createBus(store)
+    const server = await createServer(store, bus, { port: 0 })
+    await server.start()
+    try {
+      const addr = (server.app as any).server.address() as { port: number }
+      const socket = new WebSocket(`ws://127.0.0.1:${addr.port}/ws`)
+      await new Promise((resolve) => socket.once('open', resolve))
+
+      socket.send(JSON.stringify({ id: 410, method: 'preflight.get', params: { pid: 'p1', binary: stub } }))
+      const r410 = await waitForRpc(socket, 410)
+      const result = r410.result as { ok: boolean; checks: Array<{ name: string; ok: boolean; detail: string }> }
+      expect(result.ok).toBe(true)
+      expect(result.checks.map((c) => c.name)).toContain('gitRepo')
+      expect(result.checks.find((c) => c.name === 'opencode')?.ok).toBe(true)
+      expect(result.checks.find((c) => c.name === 'dataDirWritable')?.ok).toBe(true)
+
+      socket.send(JSON.stringify({ id: 411, method: 'preflight.get', params: { pid: 'p2', binary: stub } }))
+      const r411 = await waitForRpc(socket, 411)
+      const bad = r411.result as { ok: boolean; checks: Array<{ name: string; ok: boolean; detail: string }> }
+      expect(bad.ok).toBe(false)
+      const guard = bad.checks.find((c) => c.name === 'artifactPathGuard')!
+      expect(guard.ok).toBe(false)
+      expect(guard.detail).toContain('escapes repo')
       socket.close()
     } finally {
       await server.stop()

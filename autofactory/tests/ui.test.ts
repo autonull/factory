@@ -1,6 +1,7 @@
 import { describe, it, expect, afterAll } from 'vitest'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
+import * as vm from 'node:vm'
 import { tmpdir } from 'node:os'
 import WebSocket from 'ws'
 import { FileStore } from '../packages/core/src/store.js'
@@ -187,9 +188,35 @@ describe('autofactory UI/server integration', () => {
         'project.add', 'task.add', 'task.retry', 'task.stop', 'model.add', 'model.setEnabled', 'lm.delta',
         'id="model-fetch"', 'model.fetch', 'model.update', 'model.reorder', 'editModel', 'reorderModel',
         'id="obj-max-iterations"', 'id="obj-max-attempts"', 'maxIterations', 'maxAttempts',
+        'project.update', 'id="project-settings-form"', 'id="settings-project"', 'id="settings-name"',
+        'id="settings-repo"', 'id="settings-max-autonomy"', 'id="settings-push"',
+        'id="settings-artifacts-dir"', 'id="settings-artifacts-retention"', 'loadProjectSettings',
+        'preflight.get', 'id="health-project"', 'id="health-check"', 'id="health-result"',
+        'checkHealth', 'renderHealth', 'escapeHtml(c.detail)',
+        'id="error-banner"', 'id="error-banner-text"', 'dismissError', 'showError', 'hideConnectionError',
+        'updateHash', 'applyHash', 'applyHashOnce', 'location.hash', 'history.replaceState', 'hashchange',
+        'model-quality', 'model-priority', 'model-context-window', 'model-price-json', 'model-enabled',
       ]) {
         expect(body).toContain(marker)
       }
+      expect(body).not.toContain("prompt('quality")
+      expect(body).not.toContain("prompt('priority")
+    } finally {
+      await server.stop()
+    }
+  }, 15000)
+
+  it('dashboard inline script parses without syntax errors', async () => {
+    const store = new FileStore(path.join(root, 'ui-script'))
+    const bus = createBus(store)
+    const server = await createServer(store, bus, { port: 0 })
+    await server.start()
+    try {
+      const addr = (server.app as any).server.address() as { port: number }
+      const body = await (await fetch(`http://127.0.0.1:${addr.port}/dashboard`)).text()
+      const match = body.match(/<script>([\s\S]*?)<\/script>/)
+      expect(match).not.toBeNull()
+      expect(() => new vm.Script(match![1])).not.toThrow()
     } finally {
       await server.stop()
     }

@@ -7,7 +7,7 @@ One verified slice per commit (`pnpm verify` green, checkbox ticked).
 - [x] P2 crash recovery + graceful stop: Runner recovers draft/active objectives on start; stop leaves active resumable; cancel still abandons (tests)
 - [x] P3 provider cooldown recovery: non-ready models wait bounded/abortable then retry; configurable cooldown for tests; Decision evidence (tests)
 - [x] P4 runner auto-retry failed plan objectives up to maxAttempts with bounded backoff/Decision; never retry cancelled/awaiting/exhausted (tests)
-- [ ] P5 project.update + preflight.get RPCs + dashboard settings/health; inline model editor; URL hash deep links + persistent error banner (tests)
+- [x] P5 project.update + preflight.get RPCs + dashboard settings/health; inline model editor; URL hash deep links + persistent error banner (tests)
 - [ ] P6 Transition verification: unattended fake-opencode e2e (plan tick + transient failure + restart recovery), UI smoke, self-host TODO14 achieved, README updates
 
 Notes:

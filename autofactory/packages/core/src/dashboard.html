@@ -45,6 +45,8 @@
   #live-panel { margin-top:8px; }
   #toast { position:fixed; right:14px; bottom:14px; display:flex; flex-direction:column; gap:6px; z-index:10; }
   .toast { background:#2a1717; border:1px solid #7a2b2b; padding:7px 11px; border-radius:6px; font-size:12px; max-width:420px; }
+  .banner { display:flex; gap:10px; align-items:center; justify-content:space-between; background:#3a1616; border:1px solid #7a2b2b; color:#ffd7d5; padding:8px 12px; border-radius:6px; margin-bottom:12px; font-size:12px; }
+  label { display:inline-flex; gap:5px; align-items:center; }
   .objective-head { display:flex; justify-content:space-between; gap:10px; align-items:flex-start; flex-wrap:wrap; }
 </style>
 </head>
@@ -52,6 +54,10 @@
 <header>Autofactory Dashboard <span class="status offline" id="status">● offline</span> <span class="muted" id="runner-status">runner: …</span></header>
 <div id="toast"></div>
 <div class="container">
+  <div id="error-banner" class="banner" style="display:none">
+    <span id="error-banner-text"></span>
+    <button type="button" onclick="dismissError()">Dismiss</button>
+  </div>
   <div class="nav">
     <button id="nav-projects" class="active">Projects</button>
     <button id="nav-inbox">Inbox</button>
@@ -80,6 +86,36 @@
           <button class="primary" type="submit">Add project</button>
         </form>
       </details>
+    </div>
+    <div class="section">
+      <h2>Project settings</h2>
+      <select id="settings-project" onchange="loadProjectSettings()"></select>
+      <form id="project-settings-form">
+        <input id="settings-name" class="medium" placeholder="name">
+        <input id="settings-repo" class="wide" placeholder="repo path">
+        <select id="settings-max-autonomy">
+          <option value="">ceiling: none</option>
+          <option value="L0">ceiling: L0</option>
+          <option value="L1">ceiling: L1</option>
+          <option value="L2">ceiling: L2</option>
+          <option value="L3">ceiling: L3</option>
+          <option value="L4">ceiling: L4</option>
+          <option value="L5">ceiling: L5</option>
+        </select>
+        <label class="muted"><input id="settings-push" type="checkbox"> push allowed</label>
+        <input id="settings-artifacts-dir" class="medium" placeholder="artifacts dir">
+        <input id="settings-artifacts-retention" class="small" type="number" min="1" placeholder="retention days">
+        <button class="primary" type="submit">Save project</button>
+      </form>
+      <div class="muted">Updates project.update settings with server-side validation.</div>
+    </div>
+    <div class="section">
+      <h2>Project health</h2>
+      <div class="row">
+        <select id="health-project"></select>
+        <button id="health-check" type="button" onclick="checkHealth()">Run preflight</button>
+      </div>
+      <div id="health-result" class="grid"></div>
     </div>
     <div class="section">
       <h2>New objective</h2>
@@ -221,6 +257,10 @@ let socket = null
 let rpcId = 0
 const pending = {}
 const state = { projects: [], objectivesByProject: {}, projectInfo: {}, current: null, events: [], models: [], presets: [], policy: null, trajectory: null, stepsByRun: {}, lastRuns: [], inboxPid: '', objMeta: {}, liveOutput: '' }
+let currentView = 'view-projects'
+let activeTab = 'runs'
+let initialHashApplied = false
+let settingsInitialized = false
 
 function toast(text) {
   const el = document.createElement('div')
@@ -229,17 +269,34 @@ function toast(text) {
   document.getElementById('toast').appendChild(el)
   setTimeout(() => el.remove(), 6000)
 }
+function showError(text) {
+  const banner = document.getElementById('error-banner')
+  const label = document.getElementById('error-banner-text')
+  if (!banner || !label) return
+  label.textContent = String(text)
+  banner.style.display = 'flex'
+}
+function dismissError() {
+  const banner = document.getElementById('error-banner')
+  if (banner) banner.style.display = 'none'
+}
+function hideConnectionError() {
+  const label = document.getElementById('error-banner-text')
+  if (label && label.textContent.startsWith('connection offline')) dismissError()
+}
 
 function connect() {
   socket = new WebSocket(WS_URL)
   socket.onopen = () => {
     STATUS.textContent = '● online'; STATUS.className = 'status online'
+    hideConnectionError()
     rpc('project.list'); rpc('event.list', { n: 80 }); rpc('model.list'); rpc('prompt.presets'); rpc('runner.status')
+    applyHashOnce()
     if (!window.__runnerPoll) {
       window.__runnerPoll = setInterval(() => { if (socket && socket.readyState === 1) rpc('runner.status') }, 3000)
     }
   }
-  socket.onclose = () => { STATUS.textContent = '● offline'; STATUS.className = 'status offline'; setTimeout(connect, 1500) }
+  socket.onclose = () => { STATUS.textContent = '● offline'; STATUS.className = 'status offline'; showError('connection offline — reconnecting…'); setTimeout(connect, 1500) }
   socket.onerror = () => socket.close()
   socket.onmessage = (ev) => {
     let msg
@@ -247,13 +304,13 @@ function connect() {
     if (msg.type === 'event') { handleEvent(msg.event); return }
     if (msg.id in pending) {
       const p = pending[msg.id]; delete pending[msg.id]
-      if (msg.error) { toast(p.method + ': ' + msg.error); return }
+      if (msg.error) { showError(p.method + ': ' + msg.error); return }
       handleResult(p.method, msg.result, p.params)
     }
   }
 }
 function rpc(method, params = {}) {
-  if (!socket || socket.readyState !== 1) { toast('not connected'); return }
+  if (!socket || socket.readyState !== 1) { showError('not connected'); return }
   const id = ++rpcId
   pending[id] = { method, params }
   socket.send(JSON.stringify({ id, method, params }))
@@ -264,11 +321,28 @@ function handleResult(method, result, params = {}) {
     state.projects = result || []
     populateProjectSelect()
     populateInboxSelect()
+    populateSettingsSelect()
+    populateHealthSelect()
     renderProjects()
     for (const p of state.projects) rpc('project.info', { pid: p.id })
     return
   }
   if (method === 'project.add') { toast('project added'); rpc('project.list'); return }
+  if (method === 'project.update') {
+    if (result && result.id) {
+      state.projects = state.projects.map(p => p.id === result.id ? result : p)
+      renderProjects()
+      populateProjectSelect()
+      populateInboxSelect()
+      populateSettingsSelect()
+      populateHealthSelect()
+      const sel = document.getElementById('settings-project')
+      if (sel && sel.value === result.id) loadProjectSettings(result)
+    }
+    toast('project updated')
+    return
+  }
+  if (method === 'preflight.get') { renderHealth(result); return }
   if (method === 'project.info') {
     if (!result || !result.project) return
     const pid = result.project.id
@@ -437,6 +511,7 @@ function renderDecisions() {
 }
 
 function showView(id) {
+  currentView = id
   for (const v of ['view-projects', 'view-objective', 'view-inbox', 'view-activity', 'view-models']) {
     document.getElementById(v).style.display = v === id ? '' : 'none'
   }
@@ -448,11 +523,42 @@ function showView(id) {
       (id === 'view-models' && n === 'nav-models'))
   }
 }
-function showProjects() { state.current = null; showView('view-projects'); renderProjects() }
-function showActivity() { showView('view-activity'); renderActivity() }
-function showModels() { showView('view-models'); rpc('model.list'); renderModels() }
+function updateHash() {
+  let hash = '#/projects'
+  if (currentView === 'view-objective' && state.current) {
+    hash = '#/p/' + encodeURIComponent(state.current.pid) + '/o/' + encodeURIComponent(state.current.oid) + '/' + encodeURIComponent(activeTab || 'runs')
+  } else if (currentView === 'view-models') hash = '#/models'
+  else if (currentView === 'view-inbox') hash = '#/inbox'
+  else if (currentView === 'view-activity') hash = '#/activity'
+  if (location.hash !== hash) history.replaceState(null, '', hash)
+}
+function applyHash() {
+  const raw = location.hash.replace(/^#/, '')
+  if (!raw || raw === '/' || raw === '/projects') { showProjects(); return }
+  if (raw === '/models') { showModels(); return }
+  if (raw === '/inbox') { showInbox(); return }
+  if (raw === '/activity') { showActivity(); return }
+  const m = raw.match(/^\/p\/([^/]+)(?:\/o\/([^/]+)(?:\/([^/]+))?)?/)
+  if (m) {
+    const pid = decodeURIComponent(m[1])
+    const oid = m[2] ? decodeURIComponent(m[2]) : ''
+    const tab = m[3] ? decodeURIComponent(m[3]) : ''
+    if (oid) openObjective(pid, oid, tab || 'runs')
+    else { showProjects(); const h = document.getElementById('health-project'); if (h) h.value = pid }
+  }
+}
+function applyHashOnce() {
+  if (initialHashApplied) return
+  initialHashApplied = true
+  applyHash()
+}
+window.addEventListener('hashchange', applyHash)
+function showProjects() { state.current = null; showView('view-projects'); updateHash(); renderProjects() }
+function showActivity() { showView('view-activity'); updateHash(); renderActivity() }
+function showModels() { showView('view-models'); updateHash(); rpc('model.list'); renderModels() }
 function showInbox() {
   showView('view-inbox')
+  updateHash()
   if (!state.projects.length) rpc('project.list')
   populateInboxSelect()
   loadInbox()
@@ -498,10 +604,15 @@ window.decideProposal = (oid, id, isGate, accept) => {
 function showTab(name, el) {
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'))
   document.querySelectorAll('.tabcontent').forEach(t => t.classList.remove('shown'))
-  el.classList.add('active')
-  document.getElementById('tab-' + name).classList.add('shown')
+  const target = el || document.querySelector('.tab[data-tab="' + name + '"]')
+  if (target) target.classList.add('active')
+  const content = document.getElementById('tab-' + name)
+  if (content) content.classList.add('shown')
+  activeTab = name
+  if (currentView === 'view-objective') updateHash()
 }
 function showViewObjective() {
+  currentView = 'view-objective'
   for (const v of ['view-projects', 'view-objective', 'view-inbox', 'view-activity', 'view-models']) {
     document.getElementById(v).style.display = v === 'view-objective' ? '' : 'none'
   }
@@ -529,6 +640,60 @@ function populateProjectSelect() {
   sel.innerHTML = state.projects.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.id)}</option>`).join('')
   if (cur && state.projects.some(p => p.id === cur)) sel.value = cur
 }
+function populateSettingsSelect() {
+  const sel = document.getElementById('settings-project')
+  if (!sel) return
+  const cur = sel.value
+  sel.innerHTML = state.projects.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.id)}</option>`).join('')
+  if (cur && state.projects.some(p => p.id === cur)) sel.value = cur
+  else if (sel.options.length) sel.value = sel.options[0].value
+  if (!settingsInitialized && sel.value) {
+    settingsInitialized = true
+    loadProjectSettings()
+  }
+}
+function populateHealthSelect() {
+  const sel = document.getElementById('health-project')
+  if (!sel) return
+  const cur = sel.value
+  sel.innerHTML = state.projects.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.id)}</option>`).join('')
+  if (cur && state.projects.some(p => p.id === cur)) sel.value = cur
+}
+function loadProjectSettings(projectArg) {
+  const pid = projectArg ? projectArg.id : document.getElementById('settings-project').value
+  const p = projectArg || state.projects.find(x => x.id === pid)
+  const nameEl = document.getElementById('settings-name')
+  if (!p || !nameEl) return
+  nameEl.value = p.name || ''
+  document.getElementById('settings-repo').value = p.repoPath || ''
+  document.getElementById('settings-max-autonomy').value = p.maxAutonomy || ''
+  document.getElementById('settings-push').checked = p.push === true
+  document.getElementById('settings-artifacts-dir').value = (p.artifacts && p.artifacts.dir) || ''
+  document.getElementById('settings-artifacts-retention').value = (p.artifacts && p.artifacts.retentionDays) || ''
+}
+function checkHealth() {
+  const pid = document.getElementById('health-project').value
+  if (!pid) { showError('select a project for preflight'); return }
+  rpc('preflight.get', { pid })
+}
+function renderHealth(result) {
+  const el = document.getElementById('health-result')
+  if (!el) return
+  if (!result || !Array.isArray(result.checks)) {
+    el.innerHTML = '<div class="muted">No preflight result.</div>'
+    return
+  }
+  el.innerHTML = `<div class="card"><div><strong>preflight</strong> <span class="badge ${result.ok ? 'achieved' : 'failed'}">${result.ok ? 'ok' : 'fail'}</span></div></div>` +
+    result.checks.map(c => `<div class="card">
+      <div class="row" style="justify-content:space-between">
+        <strong>${escapeHtml(c.name)}</strong>
+        <span class="badge ${c.ok ? 'achieved' : 'failed'}">${c.ok ? 'ok' : 'fail'}</span>
+      </div>
+      <div class="muted mono">${escapeHtml(c.detail)}</div>
+    </div>`).join('')
+}
+window.loadProjectSettings = loadProjectSettings
+window.checkHealth = checkHealth
 function renderProjects() {
   const el = document.getElementById('projects-list')
   if (!state.projects.length) { el.innerHTML = '<div class="card muted">No projects yet. Add one above.</div>'; return }
@@ -556,7 +721,7 @@ function renderProjects() {
     </div>`
   }).join('')
 }
-window.openObjective = function (pid, oid) {
+window.openObjective = function (pid, oid, tab) {
   state.current = { pid, oid }
   state.liveOutput = ''
   state.objMeta = {}
@@ -572,8 +737,11 @@ window.openObjective = function (pid, oid) {
   state.objMeta.session = o && o.sessionId
   showViewObjective()
   refreshCurrent()
+  if (tab) showTab(tab)
+  else updateHash()
 }
 function resetTabs() {
+  activeTab = 'runs'
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === 'runs'))
   document.querySelectorAll('.tabcontent').forEach(t => t.classList.toggle('shown', t.id === 'tab-runs'))
 }
@@ -760,7 +928,7 @@ function renderModels() {
     const enabled = m.enabled !== false
     const price = m.price && typeof m.price === 'object' ? JSON.stringify(m.price) : '—'
     const cooling = m.cooldownUntil && new Date(m.cooldownUntil) > new Date()
-    return `<div class="card">
+    return `<div class="card model-card" data-id="${escapeHtml(m.id)}">
       <div class="row" style="justify-content:space-between">
         <strong>${escapeHtml(m.id)}</strong>
         <span class="badge ${enabled ? 'active' : ''}">${enabled ? 'enabled' : 'disabled'}</span>
@@ -768,8 +936,15 @@ function renderModels() {
       <div class="muted">provider: ${escapeHtml(m.provider || '')} · priority: ${m.priority ?? '—'} · quality: ${m.quality ?? '—'}${m.contextWindow ? ' · context: ' + m.contextWindow : ''}</div>
       <div class="muted mono">price: ${escapeHtml(price)} · cooldown: ${cooling ? escapeHtml(m.cooldownUntil) : '—'}</div>
       <div class="row" style="margin-top:6px">
+        <input class="model-quality small" type="number" min="0" max="100" placeholder="quality" value="${escapeHtml(m.quality ?? '')}">
+        <input class="model-priority small" type="number" placeholder="priority" value="${escapeHtml(m.priority ?? '')}">
+        <input class="model-context-window small" type="number" placeholder="context tokens" value="${escapeHtml(m.contextWindow ?? '')}">
+        <input class="model-price-json medium" placeholder='price JSON' value="${escapeHtml(m.price ? JSON.stringify(m.price) : '')}">
+        <label class="muted"><input class="model-enabled" type="checkbox" ${enabled ? 'checked' : ''}> enabled</label>
+        <button onclick="editModel(this)">Save</button>
+      </div>
+      <div class="row" style="margin-top:6px">
         <button onclick="toggleModel('${escapeHtml(m.id)}', ${enabled ? 'false' : 'true'})">${enabled ? 'Disable' : 'Enable'}</button>
-        <button onclick="editModel('${escapeHtml(m.id)}')">Edit</button>
         <button onclick="reorderModel('${escapeHtml(m.id)}', -1)">↑</button>
         <button onclick="reorderModel('${escapeHtml(m.id)}', 1)">↓</button>
         <button class="danger" onclick="removeModel('${escapeHtml(m.id)}')">Remove</button>
@@ -784,23 +959,31 @@ window.fetchModels = () => {
   toast('fetching models…')
   rpc('model.fetch', provider ? { provider } : {})
 }
-window.editModel = (id) => {
-  const m = state.models.find(x => x.id === id)
-  if (!m) return
-  const q = prompt('quality (0-100)', m.quality ?? 50)
-  if (q === null) return
-  const pr = prompt('priority (lower first)', m.priority ?? 0)
-  if (pr === null) return
-  const cw = prompt('context window tokens (blank = none)', m.contextWindow ?? '')
-  if (cw === null) return
-  const priceRaw = prompt('price JSON (blank = none)', m.price ? JSON.stringify(m.price) : '')
-  if (priceRaw === null) return
-  const params = { id }
-  if (q.trim() !== '' && Number.isFinite(Number(q))) params.quality = Number(q)
-  if (pr.trim() !== '' && Number.isFinite(Number(pr))) params.priority = Number(pr)
-  if (cw.trim() !== '' && Number.isFinite(Number(cw))) params.contextWindow = Number(cw)
-  if (priceRaw.trim() !== '') {
-    try { params.price = JSON.parse(priceRaw) } catch { toast('invalid price JSON'); return }
+window.editModel = (btn) => {
+  const card = btn && btn.closest ? btn.closest('.model-card') : null
+  if (!card) return
+  const id = card.getAttribute('data-id')
+  if (!id) return
+  const q = card.querySelector('.model-quality').value.trim()
+  const pr = card.querySelector('.model-priority').value.trim()
+  const cw = card.querySelector('.model-context-window').value.trim()
+  const priceRaw = card.querySelector('.model-price-json').value.trim()
+  const enabled = card.querySelector('.model-enabled').checked
+  const params = { id, enabled }
+  if (q !== '' && Number.isFinite(Number(q))) params.quality = Number(q)
+  if (pr !== '' && Number.isFinite(Number(pr))) params.priority = Number(pr)
+  if (cw !== '' && Number.isFinite(Number(cw))) params.contextWindow = Number(cw)
+  else params.contextWindow = null
+  if (priceRaw === '') {
+    params.price = null
+  } else {
+    let parsed
+    try { parsed = JSON.parse(priceRaw) } catch { showError('invalid price JSON'); return }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      showError('price must be a JSON object')
+      return
+    }
+    params.price = parsed
   }
   rpc('model.update', params)
 }
@@ -827,6 +1010,31 @@ document.getElementById('project-form').onsubmit = (ev) => {
   if (!id || !repoPath) return
   rpc('project.add', { id, name, repoPath, ...(maxAutonomy ? { maxAutonomy } : {}) })
   ev.target.reset()
+}
+document.getElementById('project-settings-form').onsubmit = (ev) => {
+  ev.preventDefault()
+  const pid = document.getElementById('settings-project').value
+  if (!pid) { showError('select a project to update'); return }
+  const name = document.getElementById('settings-name').value.trim()
+  const repoPath = document.getElementById('settings-repo').value.trim()
+  const maxAutonomy = document.getElementById('settings-max-autonomy').value
+  const push = document.getElementById('settings-push').checked
+  const dir = document.getElementById('settings-artifacts-dir').value.trim()
+  const retentionRaw = document.getElementById('settings-artifacts-retention').value.trim()
+  const params = { pid }
+  if (name) params.name = name
+  if (repoPath) params.repoPath = repoPath
+  params.maxAutonomy = maxAutonomy || null
+  params.push = push
+  const artifacts = {}
+  if (dir) artifacts.dir = dir
+  if (retentionRaw !== '') {
+    const n = Number(retentionRaw)
+    if (!Number.isInteger(n) || n <= 0) { showError('retentionDays must be a positive integer'); return }
+    artifacts.retentionDays = n
+  }
+  params.artifacts = artifacts
+  rpc('project.update', params)
 }
 document.getElementById('obj-preset').onchange = (ev) => {
   const preset = state.presets.find(p => p.id === ev.target.value)

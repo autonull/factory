@@ -25,6 +25,7 @@ import { gitState } from './git.js'
 import { PROMPT_PRESETS } from './prompts.js'
 import { fetchOpencodeModels } from './models.js'
 import { compileControlModel, snapshotPolicy } from './policy.js'
+import { runPreflight } from './preflight.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const DASHBOARD_HTML = path.join(__dirname, 'dashboard.html')
@@ -313,6 +314,83 @@ async function dispatch(
     store.writeProject(project)
     return project
   }
+  if (method === 'project.update') {
+    const pid = String(p.pid || '')
+    if (!pid) throw new Error('project.update needs pid')
+    const project = store.readProject(pid)
+    if (!project) throw new Error(`project ${pid} not found`)
+    if (p.name !== undefined) {
+      if (typeof p.name !== 'string' || !p.name.trim()) {
+        throw new Error('project.update: name must be a non-empty string')
+      }
+      project.name = p.name.trim()
+    }
+    if (p.repoPath !== undefined) {
+      if (typeof p.repoPath !== 'string' || !p.repoPath.trim()) {
+        throw new Error('project.update: repoPath must be a non-empty string')
+      }
+      project.repoPath = p.repoPath.trim()
+    }
+    if (p.maxAutonomy !== undefined) {
+      if (p.maxAutonomy === null || p.maxAutonomy === '') {
+        delete project.maxAutonomy
+      } else if (
+        p.maxAutonomy === 'L0' ||
+        p.maxAutonomy === 'L1' ||
+        p.maxAutonomy === 'L2' ||
+        p.maxAutonomy === 'L3' ||
+        p.maxAutonomy === 'L4' ||
+        p.maxAutonomy === 'L5'
+      ) {
+        project.maxAutonomy = p.maxAutonomy
+      } else {
+        throw new Error(`invalid maxAutonomy: ${String(p.maxAutonomy)}`)
+      }
+    }
+    if (p.push !== undefined) {
+      if (typeof p.push !== 'boolean') {
+        throw new Error('project.update: push must be true or false')
+      }
+      project.push = p.push
+    }
+    if (p.artifacts !== undefined) {
+      if (p.artifacts === null || p.artifacts === '') {
+        delete project.artifacts
+      } else if (typeof p.artifacts === 'object' && !Array.isArray(p.artifacts)) {
+        const raw = p.artifacts as Record<string, unknown>
+        const artifacts: { dir?: string; retentionDays?: number } = {}
+        if (raw.dir !== undefined && raw.dir !== null && raw.dir !== '') {
+          if (typeof raw.dir !== 'string' || !raw.dir.trim()) {
+            throw new Error('project.update: artifacts.dir must be a non-empty string')
+          }
+          artifacts.dir = raw.dir.trim()
+        }
+        if (
+          raw.retentionDays !== undefined &&
+          raw.retentionDays !== null &&
+          raw.retentionDays !== ''
+        ) {
+          const n =
+            typeof raw.retentionDays === 'number'
+              ? raw.retentionDays
+              : Number(raw.retentionDays)
+          if (!Number.isInteger(n) || n <= 0) {
+            throw new Error('project.update: artifacts.retentionDays must be a positive integer')
+          }
+          artifacts.retentionDays = n
+        }
+        if (artifacts.dir !== undefined || artifacts.retentionDays !== undefined) {
+          project.artifacts = artifacts
+        } else {
+          delete project.artifacts
+        }
+      } else {
+        throw new Error('project.update: artifacts must be an object')
+      }
+    }
+    store.writeProject(project)
+    return store.readProject(pid) ?? project
+  }
   if (method === 'project.info') {
     const pid = String(p.pid || '')
     const project = store.readProject(pid)
@@ -327,6 +405,24 @@ async function dispatch(
       }
     })
     return { project, objectives, todoFiles, planProgress, git: gitState(project.repoPath) }
+  }
+  if (method === 'preflight.get') {
+    const pid = typeof p.pid === 'string' && p.pid ? p.pid : undefined
+    let repoPath = typeof p.repoPath === 'string' && p.repoPath ? p.repoPath : undefined
+    let artifactDir =
+      typeof p.artifactDir === 'string' && p.artifactDir ? p.artifactDir : undefined
+    if (pid) {
+      const project = store.readProject(pid)
+      if (!project) throw new Error(`project ${pid} not found`)
+      repoPath = repoPath ?? project.repoPath
+      artifactDir = artifactDir ?? project.artifacts?.dir
+    }
+    return runPreflight({
+      repoPath,
+      dataDir: store.root,
+      artifactDir,
+      binary: typeof p.binary === 'string' && p.binary ? p.binary : undefined,
+    })
   }
   if (method === 'task.add') {
     const pid = String(p.pid || '')
@@ -496,10 +592,29 @@ async function dispatch(
     if (idx < 0) throw new Error(`model not found: ${id}`)
     const next: Record<string, unknown> = { ...models[idx] }
     if (p.provider !== undefined) next.provider = String(p.provider)
-    if (p.quality !== undefined) next.quality = Number(p.quality)
+    if (p.quality !== undefined) {
+      const q = Number(p.quality)
+      if (!Number.isFinite(q) || q < 0 || q > 100) throw new Error('invalid quality')
+      next.quality = q
+    }
     if (p.priority !== undefined) next.priority = Number(p.priority)
-    if (p.contextWindow !== undefined) next.contextWindow = Number(p.contextWindow)
-    if (p.price !== undefined) next.price = p.price
+    if (p.enabled !== undefined) {
+      if (typeof p.enabled !== 'boolean') throw new Error('enabled must be true or false')
+      next.enabled = p.enabled
+    }
+    if (p.contextWindow !== undefined) {
+      if (p.contextWindow === null || p.contextWindow === '') {
+        delete next.contextWindow
+      } else {
+        const cw = Number(p.contextWindow)
+        if (!Number.isFinite(cw) || cw <= 0) throw new Error('invalid contextWindow')
+        next.contextWindow = cw
+      }
+    }
+    if (p.price !== undefined) {
+      if (p.price === null || p.price === '') delete next.price
+      else next.price = p.price
+    }
     models[idx] = ModelProfileSchema.parse(next)
     store.writeJson(store.modelsPath(), models)
     return models
