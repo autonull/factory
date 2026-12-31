@@ -179,3 +179,22 @@ Repeat the same process used to create this file:
 4. Keep using numbered `OC_TODO*.md` handoffs rather than `HANDOFF.md`.
 5. Only declare the transition complete when the transition done criteria in
    §6 are backed by tests and an unattended end-to-end run.
+
+## 10. Post-TODO14 transition audit (2026-12-31)
+
+Re-walked the user workflow after slicing P1–P6:
+
+- Queue plan objective via `task.add`/CLI/dashboard; runner drives loop; a
+  transient provider error is recovered by bounded cooldown wait/retry (P3),
+  and a failed plan run auto-retries within `maxAttempts` with decisions (P4).
+- Graceful server stop leaves the objective `active`; restart heals stale
+  running flow runs and recovers draft/active objectives (P2). Explicit
+  cancel/remove still abandons.
+- Human gates still pause without auto-retry; proposals/decisions remain
+  auditable; dashboard shows runner/queue/step/decision/health state.
+- `tests/transition.test.ts` covers unattended completion across one transient
+  failure and one restart; `pnpm verify` passes (38 files / 264 tests).
+- Self-host `autofactory/todo14` reached `achieved` via `supervise` baseline.
+
+No remaining manual babysitting blocker was found for the §6 done criteria;
+no `TODO15`/`OC_TODO15` was created. Future ideas remain in §8.

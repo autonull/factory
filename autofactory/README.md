@@ -15,7 +15,7 @@ scripts (`factory`, `factory:serve`, `factory:verify`, ...) point here;
 cd autofactory
 pnpm verify                                  # tsc --noEmit && vitest run
 pnpm factory init /path/to/repo              # register a project (seeds models.json from AUTOFACTORY_MODEL)
-pnpm factory objective <proj> <id> "<title>" [--plan TODO.md | --prompt "..." | --preset <id>] [--probe verify] [--dispatch continue|fresh|fork] [--autonomy L0..L5] [--autonomy-preset interactive|balanced|flow|overnight] [--routing-mode priority|frugal|balanced|quality] [--quality-floor 60]
+pnpm factory objective <proj> <id> "<title>" [--plan TODO.md | --prompt "..." | --preset <id>] [--probe verify] [--dispatch continue|fresh|fork] [--autonomy L0..L5] [--autonomy-preset interactive|balanced|flow|overnight] [--routing-mode priority|frugal|balanced|quality] [--quality-floor 60] [--max-iterations 10] [--max-attempts 1]
 pnpm factory run <proj> <id> [flow-id]       # execute objective; flow-id supervise runs deterministic baseline (+ optional replan)
 pnpm factory status <proj> <id> [--json]
 pnpm factory preflight <repo>                # git/opencode/data dir/disk/artifact-path checks
@@ -33,30 +33,42 @@ Environment:
 - `AUTOFACTORY_PORT` — server port (default 8093, loopback only).
 - `AUTOFACTORY_OPENCODE_BIN` — opencode binary override (used when a flow step
   does not set `config.binary`; tests use the fake fixture).
+- `AUTOFACTORY_RETRY_DELAY_MS` — bounded delay before auto-retrying a failed
+  plan objective (default 1000 ms; backoff scales with attempt number).
+- `AUTOFACTORY_COOLDOWN_SEC`, `AUTOFACTORY_LM_MAX_ATTEMPTS`,
+  `AUTOFACTORY_COOLDOWN_WAIT_MAX_MS` — per-iteration LM retry/cooldown bounds
+  (defaults 60 s, 3 attempts, 65 s wait).
 
 ## Dashboard (UI)
 
 `pnpm factory serve` → `http://127.0.0.1:8093`:
 
 - **Projects** — list projects and their objectives; add a project; queue a new
-  objective (id, title, plan path or prompt/preset, probe, autonomy preset).
-  The runner executes it FIFO.
+  objective (id, title, plan path or prompt/preset, probe, autonomy preset,
+  max iterations/attempts); project settings (name, repoPath, ceiling, push,
+  artifacts dir/retention); project health via preflight. The runner executes
+  objectives FIFO and recovers unfinished draft/active objectives on restart.
 - **Objective detail** — status, plan/probe/autonomy, session/model/plan
   metadata, effective policy, trajectory summary (attempts/usage/decisions),
   live LM output stream, **Approve gate / Retry / Stop / Remove** controls,
   Runs (with step statuses/errors) / Observations / Report / Decisions /
-  Artifacts / Feedback tabs.
+  Artifacts / Feedback tabs. URL hash deep links preserve project/objective/tab
+  on reload.
 - **Runner** — header shows live current objective and queue; projects sort
-  awaiting/failed objectives first.
+  awaiting/failed objectives first; graceful stop keeps the active objective
+  resumable; failed plan objectives auto-retry within `maxAttempts`.
+- **Errors** — connection/RPC failures appear in a persistent dismissible
+  banner; success actions still use transient toasts.
 - **Inbox** — per-project proposals and human gates; accept/reject with
   reason (gate proposals resume or abandon the paused flow).
 - **Models** — list `data/models.json` (provider, priority, quality, price,
-  cooldown), fetch ids from `opencode models`, add, edit quality/priority,
-  reorder, enable/disable, remove.
+  cooldown), fetch ids from `opencode models`, add, inline edit
+  quality/priority/context/price/enabled, reorder, toggle, remove.
 - **Activity** — live event stream (all events appended to `events.jsonl`).
 
 WebSocket RPC at `/ws` (JSON `{id, method, params}`): `snapshot.get`,
-`project.list`, `project.add`, `project.info`, `task.add`, `task.retry`,
+`project.list`, `project.add`, `project.update`, `project.info`,
+`preflight.get`, `task.add`, `task.retry`,
 `task.stop`, `task.remove`, `run.list`, `observation.list`, `report.read`,
 `event.list`, `prompt.presets`, `policy.effective`, `gate.resume`,
 `proposal.list`, `proposal.accept`, `proposal.reject`, `artifact.list`,
@@ -81,8 +93,9 @@ WebSocket RPC at `/ws` (JSON `{id, method, params}`): `snapshot.get`,
   iteration 1, delta prompt (`next`, `done/total`, branch, dirty, last verify)
   after. Guard (`guards.ts`) prevents unchecking items, removing plan items, or
   deleting/shrinking tests. Context-limit errors retry fresh; timeouts retry
-  same session. The rigor dial runs configured required probes
-  (`typecheck`/`test`/`lint`) before completion; the oversight dial adds policy
+  same session; a failed model cools for a bounded, abortable wait and retries
+  within the attempt bound with retry/degrade decisions. The rigor dial runs
+  configured required probes (`typecheck`/`test`/`lint`) before completion; the oversight dial adds policy
   gates; crossing 80% of the model context window starts the next iteration in
   a fresh session (`Decision` degrade).
 - `prompt` (`flows.ts`): single `lm` step with `config.prompt` for prompt
@@ -177,11 +190,11 @@ autofactory/
     experiments.ts worktree experiments + probe comparison decisions
     preflight.ts   git/opencode/data dir/disk/artifact path checks
     retention.ts   bounded cleanup of old runs, logs and scratch files
-    runner.ts      FIFO runner, cancellation/abort, startup heal
+    runner.ts      FIFO runner, recovery, graceful stop, auto-retry
     server.ts      Fastify HTTP + WS RPC + dashboard route
     dashboard.html single-file vanilla UI
   apps/backend/src/main.ts   CLI: init, objective, run, status, list, serve
-  tests/                     vitest suites (36 files) + fake-opencode fixture
+  tests/                     vitest suites (38 files) + fake-opencode fixture
   data/                      runtime state (ignored; projects, events, models.json)
 ```
 
@@ -194,11 +207,12 @@ context threshold), `TODO10.md` (gates/proposals/Inbox/contracts) are complete;
 all checkboxes ticked and verified. Self-host runs (`complete-todo7`,
 `complete-todo8`, `complete-todo9`, `complete-todo10`) reached `achieved`.
 `TODO11.md` (artifacts/reports/feedback), `TODO12.md` (trajectory/supervise),
-`TODO13.md` (hardening & archive) are complete; the full roadmap TODO5–TODO13
-is ticked and verified. Self-host runs (`complete-todo7` ... `complete-todo13`)
-reached `achieved`. `HANDOFF.md` snapshots that milestone; the next round is
-`OC_TODO14.md` + `TODO14.md` (unattended plan transition + daily-driver
-polish). `factory2/TODO4.md` is the full-vision reference.
+`TODO13.md` (hardening & archive), `TODO14.md` (unattended plan transition +
+daily-driver polish) are complete; the full roadmap TODO5–TODO14 is ticked
+and verified. Self-host runs (`complete-todo7` ... `complete-todo13`, plus
+`todo14`) reached `achieved`. `HANDOFF.md` snapshots the TODO13 milestone;
+numbered `OC_TODO*.md` handoffs carry later rounds. `factory2/TODO4.md` is the
+full-vision reference.
 
 ## Naming
 
