@@ -3,7 +3,9 @@ import {
   render,
   renderFeedbackContext,
   continuePlanPrompt,
+  continuePlanDeltaPrompt,
   CONTINUE_PLAN,
+  CONTINUE_PLAN_DELTA,
   PLAN_VAR,
   PROMPT_PRESETS,
   getPreset,
@@ -58,6 +60,48 @@ describe('continuePlanPrompt', () => {
     const out = continuePlanPrompt('- [ ] next\n', 'TODO.md', context)
     expect(out).toContain('RECENT FEEDBACK:')
     expect(out).toContain('smaller')
+  })
+
+  it('CONTINUE_PLAN includes HANDOFF NOTES section with required fields', () => {
+    expect(CONTINUE_PLAN).toContain('HANDOFF NOTES (required)')
+    expect(CONTINUE_PLAN).toContain('Progress notes')
+    expect(CONTINUE_PLAN).toContain('Outcome')
+    expect(CONTINUE_PLAN).toContain('Remaining work')
+    expect(CONTINUE_PLAN).toContain('{{planPath}}')
+  })
+
+  it('CONTINUE_PLAN_DELTA includes HANDOFF NOTES section with required fields', () => {
+    expect(CONTINUE_PLAN_DELTA).toContain('HANDOFF NOTES (required)')
+    expect(CONTINUE_PLAN_DELTA).toContain('Progress notes')
+    expect(CONTINUE_PLAN_DELTA).toContain('Outcome')
+    expect(CONTINUE_PLAN_DELTA).toContain('Remaining work')
+    expect(CONTINUE_PLAN_DELTA).toContain('{{planPath}}')
+  })
+
+  it('continuePlanPrompt output includes HANDOFF NOTES', () => {
+    const out = continuePlanPrompt('- [ ] next\n', 'TODO16.md')
+    expect(out).toContain('HANDOFF NOTES (required)')
+    expect(out).toContain('Progress notes')
+    expect(out).toContain('Outcome')
+    expect(out).toContain('Remaining work')
+    expect(out).toContain('TODO16.md')
+  })
+
+  it('continuePlanDeltaPrompt output includes HANDOFF NOTES', () => {
+    const out = continuePlanDeltaPrompt({
+      planPath: 'TODO16.md',
+      next: 'S6 models CLI ordering',
+      done: '4',
+      total: '7',
+      branch: 'main',
+      dirty: 'clean',
+      lastVerify: 'pass',
+    })
+    expect(out).toContain('HANDOFF NOTES (required)')
+    expect(out).toContain('Progress notes')
+    expect(out).toContain('Outcome')
+    expect(out).toContain('Remaining work')
+    expect(out).toContain('TODO16.md')
   })
 })
 

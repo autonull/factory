@@ -37,6 +37,13 @@ PLAN FILE CONTENTS:
 
 TASK: Implement the next unchecked {{planPath}} slice. When pnpm verify is green,
 tick its checkbox in {{planPath}} and commit.
+
+HANDOFF NOTES (required):
+- After completing the slice, update {{planPath}} with:
+  - Progress notes: what was done, what changed, any decisions made
+  - Outcome: whether the slice was achieved, any issues encountered
+  - Remaining work: what still needs to be done for subsequent slices
+- This enables clean continuation in fresh sessions and preserves context.
 `
 
 export const CONTINUE_PLAN_DELTA = `You are an autonomous agent building this repo (autofactory/factory3) slice by slice.
@@ -65,6 +72,13 @@ RULES:
 TASK: Implement the next unchecked slice: {{next}}. Do not claim completion
 unless every checkbox is ticked in {{planPath}}. When pnpm verify is green,
 tick its checkbox in {{planPath}} and commit.
+
+HANDOFF NOTES (required):
+- After completing the slice, update {{planPath}} with:
+  - Progress notes: what was done, what changed, any decisions made
+  - Outcome: whether the slice was achieved, any issues encountered
+  - Remaining work: what still needs to be done for subsequent slices
+- This enables clean continuation in fresh sessions and preserves context.
 `
 
 export const PLAN_VAR = 'plan'
