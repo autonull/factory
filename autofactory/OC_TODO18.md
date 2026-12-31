@@ -1,0 +1,102 @@
+# OC_TODO18.md — OpenCode handoff: per-project lanes and model concurrency
+
+**Status:** handoff briefing. Read this first, then work in
+`/home/me/bizagent/autofactory`.
+**Date:** 2026-12-31.
+
+> `OC_TODO18.md` is briefing/context, not a factory plan. `TODO18.md` is the
+> short executable checkbox plan consumed by `continue-plan-loop`. Tick slices
+> there as verified.
+
+## 1. Mission
+
+Let each project progress independently (its own inbox/queue) while keeping a
+project serial internally. Concurrency across projects is limited by shared
+model capacity: if the model pool has only one usable, uncontended slot, two
+projects are effectively serial without losing queue position.
+
+## 2. Current state (facts)
+
+- `pnpm verify` green: 38 files / 311 tests after TODO17.
+- `packages/core/src/runner.ts` is one global serial FIFO: `queue: QueuedObjective[]`,
+  single `current`, one `start()` loop awaiting `runObjective`; `runner.status`
+  returns `{running, current, queue}`.
+- `packages/core/src/server.ts` calls `runner.enqueue/cancel/start/stop` and
+  serves `runner.status`.
+- `packages/core/src/planloop.ts` and `flow.ts` call `runOpencode` directly;
+  model selection is per run via `loadModels` / `resolveUsableModel` /
+  `selectModel`, with no notion of slots or concurrency limits.
+- `packages/core/src/types.ts` `ModelProfileSchema` has `id`, `provider`,
+  `quality`, `price`, `enabled`, `priority`, `contextWindow`, `cooldownUntil`.
+- Dashboard runner header renders `runner.status`; Models view lists profiles.
+- `data/models.json`: #1 Ultra, #2 Super (priority 0/1, enabled).
+
+## 3. Scope → slices
+
+- **L1 per-project runner lanes** (`runner.ts`, `tests/runner.test.ts`):
+  - Replace the single global queue/current with per-project lanes
+    (`Map<pid, {queue, current}>`); a project runs at most one objective at a
+    time, different projects start concurrently.
+  - `start()` schedules any project lane that is idle and has work; waits while
+    lanes run; `stop()` aborts all lanes and still resolves `waitForStop()`;
+    `cancel(pid, oid)` only affects that objective/lane; retries re-enqueue in
+    the same lane; `recover()` restores all lanes.
+  - Keep `enqueue`, `cancel`, `stop`, `getCurrent`, `getQueue`, `isRunning`,
+    `waitForStop`, `heal`, `recover` backward compatible. `getCurrent()` can
+    return one active objective (e.g. first lane current) for legacy callers;
+    add `getLanes()` returning `{pid, current, queue}[]`.
+  - Tests: two projects run concurrently (use fake opencode fixture with slow
+    timing or a blocking script); two objectives in one project remain serial;
+    cancelling one lane leaves the other running; recovery fills each lane.
+- **L2 model concurrency slots** (`models.ts`/new flat module, `planloop.ts`,
+  `flow.ts`, tests):
+  - Add optional `maxConcurrency` (positive int; default 1) to
+    `ModelProfileSchema`.
+  - Add a shared slot pool keyed by store data root so all project lanes in a
+    process share capacity. Acquire a slot for the chosen model around each
+    `runOpencode` call and always release in `finally` (success/error/abort/
+    timeout).
+  - Slot-aware routing: prefer the configured/preferred usable model if it has
+    free capacity; otherwise fall back to the next enabled, non-cooling model
+    with a free slot; if all usable models are saturated, wait in FIFO order
+    until a slot frees (abortable). Keep existing priority/routing/cooldown
+    behavior when slots are available. Record a decision when routing around a
+    saturated preferred model; avoid spammy decisions while merely waiting.
+  - Fail cleanly if no usable model exists (existing actionable error).
+  - Tests: two objectives in different projects with one model and
+    `maxConcurrency: 1` do not overlap LM execution; with `maxConcurrency: 2`
+    (or two models each capacity 1) they overlap; slots release on failure;
+    same-project serial order remains.
+- **L3 dashboard/status visibility** (`server.ts`, `dashboard.html`, tests):
+  - `runner.status` returns `lanes` (per-project current/queue) in addition to
+    legacy `current`/`queue`; header/status shows per-lane state (e.g.
+    `runner: online · lanes P1: current/queued · ...`).
+  - Models view/LIST shows each profile's `maxConcurrency` (default 1) and
+    model list JSON preserves it; update model add/update RPC to accept
+    `maxConcurrency` (additive) if straightforward.
+  - UI marker tests updated; keep existing tests green.
+- **L4 CLI/docs/verification** (`main.ts`, `README.md`, `OC_TODO18.md`):
+  - `pnpm factory models` prints a `maxConcurrency` column (and docs example
+    showing `maxConcurrency` in `models.json`).
+  - Document: per-project lanes are concurrent; same project is serial;
+    effective parallelism is bounded by total model slots; add a decision
+    example. Record outcome/verification in `OC_TODO18.md`.
+  - Final clean-shell `pnpm verify` (no `AUTOFACTORY_MODEL` env).
+
+## 4. Commands
+
+```bash
+cd /home/me/bizagent/autofactory
+pnpm verify
+pnpm factory models
+unset AUTOFACTORY_MODEL
+pnpm factory objective autofactory todo18 "TODO18 project lanes and model concurrency" --plan TODO18.md --probe verify --max-iterations 8
+pnpm factory run autofactory todo18
+```
+
+## 5. Non-goals
+
+- No multi-objective parallelism inside one project.
+- No cross-process distributed slot coordination (single server/CLI process).
+- No new dependencies; additive schema/RPC changes only.
+- No external communication/pushes; stay inside `autofactory/`.
