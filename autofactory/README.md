@@ -44,7 +44,9 @@ Environment:
 `pnpm factory serve` → `http://127.0.0.1:8093`:
 
 - **Projects** — portfolio summary stats, search/filter by project/objective
-  and status; project cards with Settings/Health shortcuts; add a project;
+  and status (persisted in `localStorage` with Clear); keyboard shortcuts
+  (`/` search, `n` new objective, `g` then `p/i/a/m` navigate); project cards
+  with Settings/Health shortcuts; add a project;
   queue a new objective (id, title, plan path or prompt/preset, probe,
   autonomy preset, max iterations/attempts); collapsible project settings
   (name, repoPath, ceiling, push, artifacts dir/retention) and project health
@@ -55,8 +57,8 @@ Environment:
   progress bar; session/model metadata, effective policy, trajectory summary
   (attempts/usage/decisions), live LM output stream with follow/copy/clear
   controls, **Approve gate / Retry / Stop / Remove** controls, Runs (with step
-  statuses/errors/counts) / Observations / Report / Decisions / Artifacts /
-  Feedback tabs. URL hash deep links preserve project/objective/tab on reload.
+  statuses/errors/counts) / Observations / Report (copy / download `.md`) /
+  Decisions / Artifacts / Feedback tabs. URL hash deep links preserve project/objective/tab on reload.
 - **Runner** — header shows live current objective and queue; projects sort
   awaiting/failed objectives first; graceful stop keeps the active objective
   resumable; failed plan objectives auto-retry within `maxAttempts`.

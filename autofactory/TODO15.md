@@ -8,6 +8,7 @@ One verified slice per commit (`pnpm verify` green, checkbox ticked).
 - [x] U3 objective detail clarity: reliable title/meta including maxIterations/maxAttempts/routing/budget; plan progress bar; live-output copy/clear/follow controls; clearer run/step/decision cards (tests)
 - [x] U4 models + form ergonomics: labeled wide-field model add form, responsive inline model editor with save feedback; consistent labels/hints for project/health/objective forms (tests)
 - [x] U5 verification + docs: headless desktop/mobile screenshot smoke, UI smoke, README updates, self-host TODO15 achieved
+- [x] U6 follow-up UX: report copy/download, persisted project/objective filters with clear action, and keyboard shortcuts (`/` search, `n` new objective, `g` then `p/i/a/m` navigate) with hint (tests)
 
 Notes:
 - Keep RPC names stable; keep dashboard marker tests and script-syntax test green.

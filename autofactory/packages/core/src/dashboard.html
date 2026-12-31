@@ -29,6 +29,7 @@
   }
   .brand { font-size:15px; font-weight:700; letter-spacing:.2px; }
   .header-status { display:flex; gap:12px; align-items:center; margin-left:auto; flex-wrap:wrap; }
+  .shortcut-hint { font-size:11px; white-space:nowrap; opacity:.8; }
   .status { font-size:12px; font-weight:600; }
   .status.online { color:var(--ok); } .status.offline { color:var(--bad); }
   .container { max-width:1180px; margin:0 auto; padding:20px; }
@@ -148,6 +149,7 @@
   @media (max-width: 760px) {
     header { padding:10px 14px; }
     .header-status { width:100%; margin-left:0; }
+    .shortcut-hint { display:none; }
     .container { padding:14px 12px; }
     .grid { grid-template-columns:1fr; }
     .objective-head { flex-direction:column; }
@@ -168,6 +170,7 @@
     <span class="status offline" id="status" aria-live="polite">● offline</span>
     <span class="muted mono" id="runner-status">runner: …</span>
   </div>
+  <span class="shortcut-hint muted" title="Keyboard shortcuts: / search · n new objective · g then p/i/a/m navigate">/ search · n new · g p/i/a/m</span>
 </header>
 <div id="toast" aria-live="polite"></div>
 <div class="container">
@@ -199,6 +202,7 @@
             <option value="failed">failed</option>
             <option value="abandoned">abandoned</option>
           </select>
+          <button type="button" id="objective-filter-clear" title="Clear saved filters">Clear</button>
         </div>
       </div>
       <div id="projects-list"></div>
@@ -393,7 +397,13 @@
       </div>
       <div id="tab-runs" class="tabcontent shown"></div>
       <div id="tab-observations" class="tabcontent"></div>
-      <div id="tab-report" class="tabcontent"><pre id="report-content"></pre></div>
+      <div id="tab-report" class="tabcontent">
+        <div class="row" style="margin-bottom:8px">
+          <button type="button" id="report-copy">Copy report</button>
+          <button type="button" id="report-download">Download .md</button>
+        </div>
+        <pre id="report-content"></pre>
+      </div>
       <div id="tab-decisions" class="tabcontent"><div id="decisions-list"></div></div>
       <div id="tab-artifacts" class="tabcontent">
         <div class="row"><button onclick="pruneArtifactsUI()">Prune artifacts</button></div>
@@ -470,7 +480,7 @@ const WS_URL = 'ws://' + location.host + '/ws'
 let socket = null
 let rpcId = 0
 const pending = {}
-const state = { projects: [], objectivesByProject: {}, projectInfo: {}, current: null, currentObjective: null, events: [], models: [], presets: [], policy: null, trajectory: null, stepsByRun: {}, lastRuns: [], inboxPid: '', objMeta: {}, liveOutput: '' }
+const state = { projects: [], objectivesByProject: {}, projectInfo: {}, current: null, currentObjective: null, events: [], models: [], presets: [], policy: null, trajectory: null, stepsByRun: {}, lastRuns: [], inboxPid: '', objMeta: {}, liveOutput: '', reportContent: '' }
 let currentView = 'view-projects'
 let activeTab = 'runs'
 let initialHashApplied = false
@@ -1060,6 +1070,7 @@ function renderProjects() {
 window.openObjective = function (pid, oid, tab) {
   state.current = { pid, oid }
   state.liveOutput = ''
+  state.reportContent = ''
   state.objMeta = {}
   state.policy = null
   state.trajectory = null
@@ -1262,12 +1273,47 @@ function removeObjective() {
 }
 function renderReport(content) {
   const el = document.getElementById('report-content')
+  state.reportContent = content || ''
   if (!content) { el.textContent = '(no report yet)'; return }
   el.innerHTML = content.split('\n').map(line => {
     if (line.startsWith('## ')) return `<strong>${escapeHtml(line.slice(3))}</strong>`
     if (line.startsWith('# ')) return `<strong>${escapeHtml(line.slice(2))}</strong>`
     return escapeHtml(line)
   }).join('\n')
+}
+window.copyReport = async () => {
+  if (!state.reportContent) { toast('no report to copy'); return }
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(state.reportContent)
+    } else {
+      const ta = document.createElement('textarea')
+      ta.value = state.reportContent
+      ta.style.position = 'fixed'
+      ta.style.opacity = '0'
+      document.body.appendChild(ta)
+      ta.select()
+      if (!document.execCommand('copy')) throw new Error('copy rejected')
+      ta.remove()
+    }
+    toast('report copied')
+  } catch (err) {
+    showError('copy failed: ' + (err && err.message ? err.message : String(err)))
+  }
+}
+window.downloadReport = () => {
+  if (!state.reportContent) { toast('no report to download'); return }
+  const oid = state.current ? state.current.oid : 'report'
+  const blob = new Blob([state.reportContent], { type: 'text/markdown;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = 'report-' + oid + '.md'
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  toast('report downloaded')
 }
 function renderArtifacts(items) {
   const el = document.getElementById('artifacts-list')
@@ -1573,6 +1619,84 @@ document.getElementById('model-form').onsubmit = (ev) => {
   ev.target.reset()
 }
 
+const FILTER_KEY = 'autofactory.filters.v1'
+function loadSavedFilters() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(FILTER_KEY) || '{}')
+    const q = document.getElementById('objective-filter')
+    const s = document.getElementById('objective-status-filter')
+    if (q && typeof saved.q === 'string') q.value = saved.q
+    if (s && typeof saved.status === 'string' && Array.from(s.options).some(o => o.value === saved.status)) s.value = saved.status
+  } catch {}
+}
+function saveFilters() {
+  try {
+    const q = document.getElementById('objective-filter')
+    const s = document.getElementById('objective-status-filter')
+    localStorage.setItem(FILTER_KEY, JSON.stringify({ q: q ? q.value : '', status: s ? s.value : '' }))
+  } catch {}
+}
+function initDashboardControls() {
+  loadSavedFilters()
+  const filterEl = document.getElementById('objective-filter')
+  const statusEl = document.getElementById('objective-status-filter')
+  if (filterEl) filterEl.addEventListener('input', saveFilters)
+  if (statusEl) statusEl.addEventListener('change', saveFilters)
+  const clearBtn = document.getElementById('objective-filter-clear')
+  if (clearBtn) clearBtn.onclick = () => {
+    if (filterEl) filterEl.value = ''
+    if (statusEl) statusEl.value = ''
+    saveFilters()
+    renderProjects()
+  }
+  const reportCopy = document.getElementById('report-copy')
+  if (reportCopy) reportCopy.onclick = () => window.copyReport()
+  const reportDownload = document.getElementById('report-download')
+  if (reportDownload) reportDownload.onclick = () => window.downloadReport()
+
+  let chordPrefix = ''
+  let chordTimer = null
+  const isTyping = (t) => {
+    if (!t) return false
+    const tag = (t.tagName || '').toUpperCase()
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || t.isContentEditable === true
+  }
+  window.addEventListener('keydown', (ev) => {
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return
+    if (isTyping(ev.target)) {
+      if (ev.key === 'Escape' && ev.target && typeof ev.target.blur === 'function') ev.target.blur()
+      return
+    }
+    if (chordPrefix === 'g') {
+      chordPrefix = ''
+      clearTimeout(chordTimer)
+      const k = ev.key.toLowerCase()
+      if (k === 'p') { ev.preventDefault(); showProjects(); return }
+      if (k === 'i') { ev.preventDefault(); showInbox(); return }
+      if (k === 'a') { ev.preventDefault(); showActivity(); return }
+      if (k === 'm') { ev.preventDefault(); showModels(); return }
+    }
+    if (ev.key === 'g') {
+      chordPrefix = 'g'
+      chordTimer = setTimeout(() => { chordPrefix = '' }, 1200)
+      return
+    }
+    if (ev.key === '/') {
+      ev.preventDefault()
+      if (currentView !== 'view-projects') showProjects()
+      const q = document.getElementById('objective-filter')
+      if (q) { q.focus(); if (q.select) q.select() }
+      return
+    }
+    if (ev.key.toLowerCase() === 'n') {
+      ev.preventDefault()
+      if (currentView !== 'view-projects') showProjects()
+      const oid = document.getElementById('obj-id')
+      if (oid) { oid.scrollIntoView({ block: 'center' }); oid.focus() }
+    }
+  })
+}
+initDashboardControls()
 connect()
 </script>
 </body>

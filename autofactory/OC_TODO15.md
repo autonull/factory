@@ -119,3 +119,15 @@ pnpm factory run autofactory todo15 supervise
   inline model editor substantially improved.
 - `pnpm factory serve` smoke passed (`/health` 200, `/dashboard` 200).
 - Self-host `autofactory/todo15` reached `achieved` via `supervise` baseline.
+
+## 10. Follow-up round after U5 (2026-12-31)
+
+- **U6 implemented** from §8: Report tab has Copy report / Download `.md`
+  actions; project/objective filters persist in `localStorage` with a Clear
+  control; keyboard shortcuts (`/` search, `n` new objective, `g` then
+  `p/i/a/m` navigation) with a header hint and input-focus guard.
+- **Still open (candidate TODO16 slices):** objective archive/delete UI and
+  proposal-creation UI for non-gate proposals; timeline/calendar view of
+  upcoming deadlines. Saved filters, report export, and keyboard shortcuts
+  from §8 are now done.
+- `pnpm verify` green; marker tests cover the new controls and script parse.

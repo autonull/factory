@@ -207,6 +207,9 @@ describe('autofactory UI/server integration', () => {
         'copyLiveOutput', 'clearLiveOutput', 'updateLivePanel', 'max iterations:', 'max attempts:',
         'progress-fill', 'currentObjective', 'class="form-grid"', 'class="model-edit-grid"',
         'class="check-field"', "'model.update': 'model saved'", 'Provider filter', 'Fetched model',
+        'id="report-copy"', 'id="report-download"', 'copyReport', 'downloadReport', 'reportContent',
+        'id="objective-filter-clear"', 'FILTER_KEY', 'localStorage', 'shortcut-hint',
+        'chordPrefix', 'initDashboardControls',
       ]) {
         expect(body).toContain(marker)
       }
