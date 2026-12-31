@@ -90,3 +90,25 @@ AUTOFACTORY_MODEL=openrouter/deepseek/deepseek-v4.1-flash-1214 \
 - Self-host command shape: `pnpm factory objective ... --plan TODO16.md` then
   `AUTOFACTORY_MODEL=<model> pnpm factory run autofactory todo16` (or serve
   and queue from the dashboard).
+
+## 7. Lessons and additional work (follow-up, 2026-12-31)
+
+What the first self-host run taught us:
+
+1. **Probe environment leakage**: the nested `pnpm verify` passed only because
+   the runner exported `AUTOFACTORY_MODEL`; a clean shell exposed 20 failures.
+   Fix: test setup seeds a fake model, and probes should not inherit
+   `AUTOFACTORY_MODEL` (S4).
+2. **Plan-loop handoff quality**: the loop ticked checkboxes and committed, but
+   did not record progress/outcome notes in the plan/handoff on its own;
+   prompts should require that (S5).
+3. **Model ordering was manual**: runtime `data/models.json` had to be edited
+   by hand to choose priority #1/#2; add `models --order` (S6).
+4. **Self-host docs**: document clean-shell verification and model selection
+   ordering (S7).
+
+Follow-up runtime preference for the next self-host run:
+- #1: `nvidia/nvidia/nemotron-3-ultra-550b-a55b` (nvidia nemotron ultra)
+- #2: `kilo/nvidia/nemotron-3.5-super-vl:free` (current nemotron super)
+Use model-priority selection (no `AUTOFACTORY_MODEL` override) so S2 fallback
+can move from #1 to #2 if #1 cools or becomes unusable.
