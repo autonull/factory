@@ -587,6 +587,9 @@ async function dispatch(
     const { getSlotPoolStatus } = await import('./models.js')
     return getSlotPoolStatus(store.root)
   }
+  if (method === 'model.health') {
+    return getModelHealth(store)
+  }
   if (method === 'model.add') {
     const id = String(p.id || p.identifier || '').trim()
     if (!id) throw new Error('model id required')
@@ -914,6 +917,89 @@ function readEventsRecent(store: FileStore, n: number): unknown[] {
   } catch {
     return []
   }
+}
+
+/** Aggregate model health across all project runs. */
+function getModelHealth(store: FileStore): Array<{
+  modelId: string
+  successes: number
+  failures: number
+  totalTokens: number
+  totalSeconds: number
+  lastError: string | null
+  lastAt: string | null
+}> {
+  const health = new Map<string, {
+    successes: number
+    failures: number
+    totalTokens: number
+    totalSeconds: number
+    lastError: string | null
+    lastAt: string | null
+  }>()
+
+  const projects = store.listProjects()
+  for (const project of projects) {
+    const objectives = store.listObjectives(project.id)
+    for (const objective of objectives) {
+      // Aggregate from usage entries
+      const usageEntries = store.listUsage(project.id, objective.id)
+      for (const use of usageEntries) {
+        const modelId = use.model
+        const entry = health.get(modelId) ?? {
+          successes: 0,
+          failures: 0,
+          totalTokens: 0,
+          totalSeconds: 0,
+          lastError: null,
+          lastAt: null,
+        }
+        entry.totalTokens += use.tokens ?? 0
+        entry.totalSeconds += use.seconds ?? 0
+        if (use.at && (!entry.lastAt || use.at > entry.lastAt)) {
+          entry.lastAt = use.at
+        }
+        health.set(modelId, entry)
+      }
+
+      // Aggregate from step runs (for success/failure and errors)
+      const flowRuns = store.listFlowRuns(project.id, objective.id)
+      for (const flowRun of flowRuns) {
+        const stepRuns = store.listStepRuns(project.id, objective.id, flowRun.id)
+        for (const stepRun of stepRuns) {
+          if (stepRun.type === 'lm') {
+            const modelId = stepRun.output?.model as string | undefined
+            if (!modelId) continue
+            const entry = health.get(modelId) ?? {
+              successes: 0,
+              failures: 0,
+              totalTokens: 0,
+              totalSeconds: 0,
+              lastError: null,
+              lastAt: null,
+            }
+            if (stepRun.status === 'completed') {
+              entry.successes++
+            } else if (stepRun.status === 'failed') {
+              entry.failures++
+              if (stepRun.error) {
+                entry.lastError = stepRun.error
+              }
+            }
+            if (stepRun.completedAt && (!entry.lastAt || stepRun.completedAt > entry.lastAt)) {
+              entry.lastAt = stepRun.completedAt
+            }
+            health.set(modelId, entry)
+          }
+        }
+      }
+    }
+  }
+
+  return Array.from(health.entries()).map(([modelId, h]) => ({
+    modelId,
+    ...h,
+  }))
 }
 
 function newObjectiveLike(

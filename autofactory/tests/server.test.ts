@@ -7,7 +7,7 @@ import WebSocket from 'ws'
 import { FileStore } from '../packages/core/src/store.js'
 import { createBus } from '../packages/core/src/events.js'
 import { createServer } from '../packages/core/src/server.js'
-import { newFlowDef, newFlowRun, newObjective, newProject, newProposal } from '../packages/core/src/types.js'
+import { newFlowDef, newFlowRun, newObjective, newProject, newProposal, now, newUsage, newStepRun, defaultBudget } from '../packages/core/src/types.js'
 import { runFlow } from '../packages/core/src/flow.js'
 
 const root = fs.mkdtempSync(path.join(tmpdir(), 'af-server-'))
@@ -147,6 +147,85 @@ describe('createServer', () => {
       const m1 = models.find((m) => m.id === 'm1')!
       expect(m1.enabled).toBe(true)
       expect(m1.priority).toBe(1)
+
+      socket.close()
+    } finally {
+      await server.stop()
+    }
+  })
+
+  it('model.health aggregates usage and step runs across projects', async () => {
+    const storeDir = path.join(root, 's-health')
+    fs.mkdirSync(storeDir, { recursive: true })
+    fs.writeFileSync(
+      path.join(storeDir, 'models.json'),
+      JSON.stringify([
+        { id: 'p/m1', provider: 'p', quality: 90, enabled: true, schemaVersion: 2 },
+        { id: 'p/m2', provider: 'p', quality: 50, enabled: true, schemaVersion: 2 },
+      ]),
+      'utf8',
+    )
+    const store = new FileStore(storeDir)
+    const project = newProject('proj', 'Proj', '/tmp/repo')
+    store.writeProject(project)
+    const objective = newObjective('proj', 'obj', 'Obj', 'Do it', { budget: defaultBudget })
+    store.writeObjective('proj', objective)
+
+    // Add usage entries
+    store.appendUsage('proj', 'obj', newUsage('run-1', 'p/m1', { tokens: 1000, usd: 0.01, seconds: 5000 }))
+    store.appendUsage('proj', 'obj', newUsage('run-1', 'p/m1', { tokens: 2000, usd: 0.02, seconds: 10000 }))
+    store.appendUsage('proj', 'obj', newUsage('run-2', 'p/m2', { tokens: 500, usd: 0.005, seconds: 3000 }))
+
+    // Add flow runs and step runs
+    const flowRun1 = newFlowRun('obj', 'test-flow', 'run-1')
+    store.writeFlowRun('proj', 'obj', flowRun1)
+    const stepRun1 = newStepRun('run-1', 'lm-1', 'lm')
+    stepRun1.status = 'completed'
+    stepRun1.completedAt = now()
+    stepRun1.output = { model: 'p/m1' }
+    store.writeStepRun('proj', 'obj', 'run-1', stepRun1)
+    const stepRun2 = newStepRun('run-1', 'lm-2', 'lm')
+    stepRun2.status = 'failed'
+    stepRun2.error = 'timeout'
+    stepRun2.completedAt = now()
+    stepRun2.output = { model: 'p/m1' }
+    store.writeStepRun('proj', 'obj', 'run-1', stepRun2)
+
+    const flowRun2 = newFlowRun('obj', 'test-flow', 'run-2')
+    store.writeFlowRun('proj', 'obj', flowRun2)
+    const stepRun3 = newStepRun('run-2', 'lm-1', 'lm')
+    stepRun3.status = 'completed'
+    stepRun3.completedAt = now()
+    stepRun3.output = { model: 'p/m2' }
+    store.writeStepRun('proj', 'obj', 'run-2', stepRun3)
+
+    const bus = createBus(store)
+    const server = await createServer(store, bus, { port: 0 })
+    await server.start()
+    try {
+      const addr = (server.app as any).server.address() as { port: number }
+      const socket = new WebSocket(`ws://127.0.0.1:${addr.port}/ws`)
+      await new Promise((resolve) => socket.once('open', resolve))
+
+      socket.send(JSON.stringify({ id: 10, method: 'model.health', params: {} }))
+      const r10 = await waitForRpc(socket, 10)
+      const health = r10.result as Array<{ modelId: string; successes: number; failures: number; totalTokens: number; totalSeconds: number; lastError: string | null; lastAt: string | null }>
+
+      expect(health.length).toBe(2)
+      const m1 = health.find((h) => h.modelId === 'p/m1')!
+      expect(m1.successes).toBe(1)
+      expect(m1.failures).toBe(1)
+      expect(m1.totalTokens).toBe(3000)
+      expect(m1.totalSeconds).toBe(15000)
+      expect(m1.lastError).toBe('timeout')
+      expect(m1.lastAt).toBeDefined()
+
+      const m2 = health.find((h) => h.modelId === 'p/m2')!
+      expect(m2.successes).toBe(1)
+      expect(m2.failures).toBe(0)
+      expect(m2.totalTokens).toBe(500)
+      expect(m2.totalSeconds).toBe(3000)
+      expect(m2.lastError).toBeNull()
 
       socket.close()
     } finally {

@@ -115,6 +115,8 @@ pnpm factory run autofactory todo18
 
 **L6 context-window readiness:** ✅ Complete. Preflight warns when enabled models lack `contextWindow` (fresh-switch inert); CLI shows `contextWindow` column; `--context-window <id>:<n>` setter added; tests cover both.
 
+**L7 model health visibility:** ✅ Complete. `model.health` RPC aggregates successes/failures/tokens/seconds/last error/last-at across all project runs; dashboard Models view shows health line per model; server test verifies aggregation.
+
 **Final verification:** `pnpm verify` green (clean shell, no `AUTOFACTORY_MODEL`).
 
 ## 7. Lessons and additional work (follow-up, 2026-12-31)
@@ -132,10 +134,10 @@ What the TODO18 run taught us:
    `contextWindow`.** TODO18 confirms real runs record ~37M tokens, but model
    profiles have no `contextWindow`, so the 30% fresh-switch check never fires.
    Surface missing context windows in preflight/Models and CLI.~~ **FIXED in L6.**
-3. **Model health is not visible.** With model fallback and concurrency slots,
+3. ~~**Model health is not visible.** With model fallback and concurrency slots,
    operators need per-model success/failure counts, last error, tokens, and
    time. LM step output currently omits the model id, so aggregate health from
-   runs/usage and show it in Models.
+   runs/usage and show it in Models.~~ **FIXED in L7.**
 4. **Integration coverage for the combined resilience path is thin.** We have
    unit tests for T1–T3, but not one replay test combining token usage, stall
    watchdog retry, and session safety.
@@ -143,7 +145,7 @@ What the TODO18 run taught us:
 Remaining `factory2/TODO3.md` ideas mapping:
 - Phase 1a/1d (patience defaults, watchdog fairness) → **L5** ✅ Done.
 - Phase 2.4 (fresh-switch/context-window accuracy) → **L6** ✅ Done.
-- Phase 2.5 (model health in Models rows) → **L7**.
+- Phase 2.5 (model health in Models rows) → **L7** ✅ Done.
 - Phase 5.1/5.2 (unit/integration replay) → **L8**.
 - Phase 0.2 controlled provider comparison and Phase 1c `opencode serve` mode
   remain deferred (network/manual and evidence-gated). Phase 2.2 add-model

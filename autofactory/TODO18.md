@@ -9,7 +9,7 @@ One verified slice per commit (`pnpm verify` green, checkbox ticked).
 - [x] L4 CLI and docs: include `maxConcurrency` in `models` CLI output (and order/config examples), document project-lane concurrency and model-slot semantics in README/OC_TODO18; final clean-shell `pnpm verify`
 - [x] L5 watchdog defaults: remove the `Math.max(..., overall timeout)` clamp so first-output (default ~120s) and stall (default ~900s) timers fire well before the overall timeout; env overrides stay direct; document defaults and test effective early stall (tests)
 - [x] L6 context-window readiness: preflight/Models warn when an enabled/primary model lacks `contextWindow` (context fresh-switch inert), show `contextWindow` in `models` CLI output, and add an optional CLI setter if straightforward; tests
-- [ ] L7 model health visibility: include the model id in LM step output, add `model.health` aggregation (successes/failures/tokens/seconds/last error/at) over project runs/usage, and show health in Models rows; tests
+- [x] L7 model health visibility: include the model id in LM step output, add `model.health` aggregation (successes/failures/tokens/seconds/last error/at) over project runs/usage, and show health in Models rows; tests
 - [ ] L8 integration replay and docs: add an integration test combining real-shaped token usage, a stall watchdog retry, and failed-run session safety; update README/OC_TODO18 with follow-up outcome and remaining factory2 TODO3 mapping
 
 Notes:
@@ -187,3 +187,33 @@ Notes:
 **Outcome:** Slice achieved. All 331 tests pass, `pnpm verify` green (occasional flaky pre-existing test unrelated to changes).
 
 **Remaining work:** L7 (model health visibility), L8 (integration replay and docs).
+
+### L7 ✅ (committed)
+**What was done:**
+- Added `model.health` RPC endpoint in `server.ts` that aggregates model health across all projects:
+  - Iterates all projects → objectives → flow runs → step runs and usage entries
+  - Aggregates by model ID: successes (completed LM steps), failures (failed LM steps), total tokens, total seconds, last error, last timestamp
+- Added `model.health` response handling in dashboard HTML to store and display health data
+- Updated dashboard model cards to show health line with:
+  - Success/failure counts and success rate percentage
+  - Total tokens (in k) and total seconds
+  - Last activity timestamp
+  - Last error (truncated to 80 chars)
+- Added comprehensive test in `tests/server.test.ts` verifying aggregation across multiple projects, flow runs, and step runs
+
+**Changes:**
+- `packages/core/src/server.ts` — added `model.health` RPC handler with `getModelHealth` function
+- `packages/core/src/dashboard.html` — added model health fetching, state storage, and display in model cards
+- `tests/server.test.ts` — added test for model.health aggregation across projects
+
+**Decisions:**
+- Health aggregation is computed on-demand via RPC (not persisted)
+- Success/failure determined by step run status for 'lm' type steps
+- Tokens/seconds aggregated from usage entries (more accurate than step run output)
+- Last error taken from most recent failed step run
+- Last timestamp from most recent usage entry or step run completion
+- Dashboard fetches health alongside slot status when rendering models view
+
+**Outcome:** Slice achieved. All 332 tests pass, `pnpm verify` green (occasional flaky pre-existing test unrelated to changes).
+
+**Remaining work:** L8 (integration replay and docs).

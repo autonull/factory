@@ -715,6 +715,11 @@ function handleResult(method, result, params = {}) {
       renderModels()
       return
     }
+    if (method === 'model.health') {
+      state.modelHealth = result || []
+      renderModels()
+      return
+    }
     if (Array.isArray(result)) state.models = result
     else if (result === null) state.models = []
     const modelMessages = {
@@ -1768,6 +1773,8 @@ function renderModels() {
   if (sub) sub.textContent = subText
   // Fetch slot status for real-time usage
   rpc('model.slotStatus')
+  // Fetch model health
+  rpc('model.health')
   el.innerHTML = state.models.map(m => {
     const enabled = m.enabled !== false
     const cooling = m.cooldownUntil && new Date(m.cooldownUntil) > new Date()
@@ -1776,12 +1783,25 @@ function renderModels() {
     const slotInfo = state.modelSlots?.find(s => s.modelId === m.id)
     const used = slotInfo?.used ?? 0
     const free = slotInfo?.free ?? maxConcurrency
+    // Find health info for this model
+    const healthInfo = state.modelHealth?.find(h => h.modelId === m.id)
+    const successes = healthInfo?.successes ?? 0
+    const failures = healthInfo?.failures ?? 0
+    const totalTokens = healthInfo?.totalTokens ?? 0
+    const totalSeconds = healthInfo?.totalSeconds ?? 0
+    const lastError = healthInfo?.lastError
+    const lastAt = healthInfo?.lastAt
+    const successRate = successes + failures > 0 ? Math.round((successes / (successes + failures)) * 100) : 0
+    const healthLine = successes + failures > 0
+      ? `<div class="muted health-line">health: ${successes}✓ ${failures}✗ (${successRate}%) · ${(totalTokens / 1000).toFixed(1)}k tokens · ${(totalSeconds / 1000).toFixed(1)}s · last: ${lastAt ? new Date(lastAt).toLocaleTimeString() : '—'}${lastError ? ' · err: ' + escapeHtml(lastError.slice(0, 80)) : ''}</div>`
+      : ''
     return `<div class="card model-card" data-id="${escapeHtml(m.id)}">
       <div class="row" style="justify-content:space-between">
         <strong class="mono">${escapeHtml(m.id)}</strong>
         <span class="badge ${enabled ? 'active' : ''}">${enabled ? 'enabled' : 'disabled'}</span>
       </div>
       <div class="muted">provider: ${escapeHtml(m.provider || '')} · cooldown: ${cooling ? escapeHtml(m.cooldownUntil) : '—'} · maxConcurrency: ${maxConcurrency} · slots: ${used}/${maxConcurrency} (${free} free)</div>
+      ${healthLine}
       <div class="model-edit-grid">
         <label class="field"><span>Quality</span>
           <input class="model-quality" type="number" min="0" max="100" placeholder="50" value="${escapeHtml(m.quality ?? '')}">
