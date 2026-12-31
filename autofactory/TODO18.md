@@ -16,3 +16,30 @@ Notes:
   effective cross-project parallelism is bounded by available model slots
   (`sum(maxConcurrency)` of enabled, non-cooling models; default 1 each).
 - Models are prioritized Ultra (#1) then Super (#2); no `AUTOFACTORY_MODEL` override needed.
+
+## Progress Notes
+
+### L1 ✅ (committed 2d1670b)
+**What was done:**
+- Replaced single global queue with per-project lanes (`Map<pid, {queue, current}>`)
+- Each project runs at most one objective at a time; different projects run concurrently
+- Legacy APIs (`getCurrent`, `getQueue`, `enqueue`, `cancel`, `stop`, `waitForStop`, `heal`, `recover`) remain fully compatible
+- Added new `getLanes()` method returning per-project lane state
+- Modified `start()` loop to schedule any idle lane with work; `stop()` aborts all lanes
+- `cancel(pid, oid)` only affects that objective's lane; retries re-enqueue in same lane
+- `recover()` restores all lanes from disk
+
+**Changes:**
+- `packages/core/src/runner.ts` — core lane implementation
+- `tests/fixtures/fake-opencode.mjs` — support multiple `--tick-plan` flags for concurrent testing
+- `tests/runner.test.ts` — added 7 new tests covering concurrent projects, serial same-project, lane cancellation, lane recovery, legacy API compatibility
+
+**Decisions:**
+- `getCurrent()` returns first lane's current objective for legacy compatibility
+- `getQueue()` returns all queued objectives across lanes (order not guaranteed across lanes)
+- Map iteration order determines lane processing order; no explicit priority between lanes
+- Retry logic unchanged per-lane; uses existing bounded exponential backoff
+
+**Outcome:** Slice achieved. All 318 tests pass, `pnpm verify` green.
+
+**Remaining work:** L2 (model concurrency slots), L3 (dashboard/status visibility), L4 (CLI/docs).
