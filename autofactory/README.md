@@ -197,8 +197,8 @@ all checkboxes ticked and verified. Self-host runs (`complete-todo7`,
 `TODO13.md` (hardening & archive) are complete; the full roadmap TODO5–TODO13
 is ticked and verified. Self-host runs (`complete-todo7` ... `complete-todo13`)
 reached `achieved`. `HANDOFF.md` snapshots that milestone; the next round is
-`OC_TODO14.md` + `TODO14.md` (daily-driver polish). `factory2/TODO4.md` is the
-full-vision reference.
+`OC_TODO14.md` + `TODO14.md` (unattended plan transition + daily-driver
+polish). `factory2/TODO4.md` is the full-vision reference.
 
 ## Naming
 

@@ -1,4 +1,4 @@
-# OC_TODO14.md — OpenCode handoff: daily-driver polish & configuration
+# OC_TODO14.md — OpenCode handoff: unattended plan completion + daily-driver polish
 
 **Status:** handoff briefing. Read this first, then work in
 `/home/me/bizagent/autofactory`.
@@ -12,45 +12,53 @@
 
 ## 1. Mission
 
-Roadmap `TODO5`–`TODO13` is complete, and a usability/robustness review was
-committed (`58dca04`, `238583e`). Next: finish the remaining **daily-driver
-polish** so autofactory is pleasant and trustworthy to use directly.
+Roadmap `TODO5`–`TODO13` is complete and a usability/robustness review was
+committed (`58dca04`, `238583e`). The next milestone is **transition readiness:
+autofactory should automatically iterate a plan to completion without an
+OpenCode operator babysitting it with repeated "Continue" messages**, plus the
+remaining daily-driver UI polish.
+
 Use only model `nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b`.
 
 ## 2. Current state (facts)
 
-- Repo: `/home/me/bizagent/autofactory` (git branch `main`).
-- Gate: `pnpm verify` = `tsc --noEmit && vitest run` (green, 37 files, 249 tests).
-- Completed plans: `TODO5.md` … `TODO13.md` all checkboxes ticked. Self-host
-  objectives `complete-todo7` … `complete-todo13` reached `achieved`.
-- Root `/home/me/bizagent/package.json` `factory*` scripts point to this repo;
-  `factory2/` and `factory-archive/` are reference only.
-- Recent review improvements already in place:
-  - live runner/queue status (`runner.status`, dashboard header)
-  - objective trajectory summary + Decisions tab (`trajectory.get`)
-  - Runs tab step statuses/errors/collapsible output (`step.list`)
-  - project ceiling and objective autonomy-level selectors
-  - model add/edit contextWindow/price metadata
-  - gate proposals delegate approve/reject via `proposal.accept/reject`
-  - artifact path traversal guards; untracked files in repo.write scope;
-    supervisor reports include usage/diffstat/artifacts
-  - LM streaming avoids project-list refresh churn
+- Repo: `/home/me/bizagent/autofactory` (branch `main`); `pnpm verify` green
+  at 37 files / 249 tests.
+- Completed plans: `TODO5.md` … `TODO13.md`, all ticked; self-host objectives
+  `complete-todo7` … `complete-todo13` reached `achieved`.
+- Root `pnpm factory*` scripts point here; `factory2/` and `factory-archive/`
+  are reference only.
+- Recent review work already present: live `runner.status`/queue header,
+  `trajectory.get` + Decisions tab, Runs step statuses/errors/output,
+  autonomy-level/project-ceiling controls, model context/price metadata,
+  gate `proposal.accept/reject` delegation, artifact path guards, untracked
+  files in repo.write scope, supervisor report usage/diffstat/artifacts.
 
-### Known remaining gaps to close in TODO14
+## 3. Why transition is not ready yet (must fix before relying on autofactory)
 
-1. **Project settings cannot be edited after creation.** `project.add` accepts
-   `maxAutonomy`, `push`, and `artifacts`, but there is no `project.update`
-   RPC or UI for editing name/repoPath/ceilings/artifact settings.
-2. **Preflight is CLI-only.** `preflight.ts` and `pnpm factory preflight`
-   exist, but the dashboard cannot show project health. Add an RPC and panel.
-3. **Model edit uses browser `prompt()` dialogs.** Functional but clunky;
-   replace with inline controls for quality/priority/context/price.
-4. **Dashboard loses place on reload.** No URL/deep-link state for
-   project/objective/tab; connection loss shows only a small status dot and
-   transient toasts.
-5. Final verification/handoff for this polish round.
+1. **Runner queue is in memory only.** A server restart loses queued/draft
+   objectives; a crashed active objective is left stuck/abandoned after heal.
+   `Runner.start` cannot recover `draft`/`active` objectives automatically.
+2. **Graceful server stop abandons the current objective.** `Runner.stop`
+   marks the running objective cancelled → abandoned, instead of leaving it
+   resumable on next start. Only explicit user cancel should abandon.
+3. **Loop bounds are hardcoded.** `continuePlanLoop` maxIterations=10 is
+   hardcoded in runner and CLI; long plans need per-objective `maxIterations`
+   and `maxAttempts` auto-retry bounds.
+4. **Transient LM/provider failures stall a plan.** On an LM failure the model
+   is cooled 60s; with one configured model `nextModel` is undefined and the
+   loop fails immediately. It must wait (bounded) for cooldown and retry, with
+   Decision evidence, instead of needing a human Retry.
+5. **Failed plan objectives are not re-queued.** A plan hitting transient
+   failure or iteration bounds stops until a human clicks Retry. Add bounded
+   automatic re-queue (`maxAttempts`), never retrying user-cancelled/abandoned
+   or awaiting-gate objectives.
+6. **UI configuration/health gaps:** no `project.update`/project settings UI,
+   no dashboard preflight health panel, model edit uses `prompt()` dialogs,
+   and the dashboard loses project/objective/tab state on reload and shows
+   only transient toasts for RPC/connection errors.
 
-## 3. Ground rules
+## 4. Ground rules
 
 Follow `autofactory/AGENTS.md`:
 
@@ -60,66 +68,91 @@ Follow `autofactory/AGENTS.md`:
 - flat modules; zod v4 defaults in constructors (no `.default()` on schemas);
 - commit message via file + `git commit -F` when backticks appear;
 - stay inside `autofactory/`; no push, no external communication;
-- keep UI changes testable via server RPC tests + dashboard marker tests +
-  a short `pnpm factory serve` smoke.
+- every UI/API change gets a server/RPC test, dashboard marker test, and a
+  short `pnpm factory serve` smoke; check dashboard script syntax.
 
-## 4. TODO14 scope — daily-driver polish & configuration
+## 5. TODO14 scope
 
-### P1 — project settings (`project.update` + UI)
-- Add `project.update` RPC: update `name`, `repoPath`, `maxAutonomy`, `push`,
-  `artifacts.dir`, `artifacts.retentionDays`; validate values; persist via
-  `store.writeProject`.
-- Dashboard: project settings/edit form (details section on project card or
-  dedicated panel) showing current ceiling/push/artifacts config.
-- Tests: RPC update/persist/validation, UI markers.
+### P1 — configurable loop and attempt bounds
+- Add `maxIterations?: number` and `maxAttempts?: number` to `Objective`
+  schema/constructors, `task.add`, CLI objective flags, and dashboard form.
+- Wire `maxIterations` into `continuePlanLoop` from runner and CLI `run`.
+- Tests: schema/RPC/CLI/UI persistence; bounds passed to loop.
 
-### P2 — preflight RPC + project health panel
-- Add `preflight.get` RPC for a project (uses its `repoPath`, data dir,
-  artifact dir; optional binary) returning `PreflightResult`.
-- Dashboard: project health button/panel rendering ok/FAIL checks and detail.
-- Keep CLI preflight unchanged.
-- Tests: RPC result shape, bad binary/artifact escape cases, UI markers.
+### P2 — crash recovery, persistent queue, graceful stop
+- `Runner.start` recovers objectives with status `draft` or `active` (skipping
+  `awaiting`/terminal states), idempotently with the in-memory queue; stale
+  running flow runs are healed and the objective resumes from plan state.
+- Graceful `stop`/shutdown aborts current work but leaves the objective
+  resumable (`active`), not abandoned/failed; explicit `cancel` still
+  abandons. Ensure server stop waits cleanly.
+- Tests: draft/active recovery on start; restart mid-run resume; graceful stop
+  leaves active; user cancel abandons.
 
-### P3 — inline model editor
-- Replace `prompt()` editModel flow with an inline editable card/form for
-  `quality`, `priority`, `contextWindow`, `price` (JSON), and enable state;
-  validate before sending `model.update`.
-- Keep add/fetch/reorder/remove controls; show save/cancel and errors.
-- Tests: validation/RPC unchanged plus UI markers; verify dashboard script
-  syntax.
+### P3 — bounded provider cooldown recovery in planloop
+- When an LM failure cools the last/only model and no ready model exists,
+  wait (bounded, abortable) until the earliest cooldown expires and retry
+  within attempt bounds; record retry/degrade Decision evidence.
+- Make cooldown/retries configurable (option/env for tests) without changing
+  default bounded behavior; keep existing retry/context/timeout semantics.
+- Tests: single model fail-count 1 recovers after short cooldown; abort stops
+  wait; attempts/bounds exhausted fail cleanly.
 
-### P4 — dashboard deep links + connection/error banner
-- Persist project/objective/tab in URL hash (e.g. `#/project/<pid>/objective/<oid>/<tab>`)
-  and restore on load; back/forward friendly.
-- Replace transient-only errors with a persistent dismissible banner when
-  disconnected or when an RPC fails; keep toasts for success.
-- Tests: UI markers and any pure helper tests if added.
+### P4 — runner auto-retry of failed plan objectives
+- After a plan objective run fails (non-cancelled, not awaiting gate), re-queue
+  it automatically while `usedAttempts < maxAttempts` (count continue-plan-loop
+  runs or persist attempt state); record a retry Decision; bounded delay/backoff.
+- Stop retrying if user cancels/removes or attempts exhausted; preserve clear
+  failure status/decisions when exhausted.
+- Tests with fake opencode failure→success (wrapper or injected options):
+  unattended plan completes across automatic attempts without manual Retry.
 
-### P5 — verification and handoff
-- `pnpm verify`; UI smoke via `pnpm factory serve` (health/dashboard/RPCs);
-  self-host TODO14 ends `achieved` (prefer `supervise` baseline if the LM
-  provider flakes; `continue-plan-loop` otherwise).
-- Update `README.md`; create `OC_TODO15.md` only if more work is planned
-  (otherwise note daily-driver ready in README/HANDOFF).
+### P5 — project settings, preflight health, inline model editor, durable UI state
+- `project.update` RPC + dashboard project settings form (name, repoPath,
+  maxAutonomy, push, artifacts.dir/retentionDays) with validation.
+- `preflight.get` RPC + dashboard project health panel using `runPreflight`.
+- Replace model `prompt()` edit flow with inline controls for quality,
+  priority, contextWindow, price JSON, enable state; keep add/fetch/reorder.
+- Add dashboard URL hash deep links (project/objective/tab) and persistent
+  dismissible connection/RPC error banner (keep success toasts).
+- Tests: RPC validation/persist, preflight result/escaping case, UI markers,
+  dashboard script syntax.
 
-## 5. Commands worth knowing
+### P6 — transition verification and handoff
+- Add an unattended end-to-end test proving a queued plan objective completes
+  without manual steps using fake opencode (tick-plan + one transient failure +
+  fake restart/recovery as feasible).
+- `pnpm verify`; UI smoke via `pnpm factory serve`; self-host TODO14 ends
+  `achieved` (prefer `supervise` baseline if LM provider flakes; otherwise
+  `continue-plan-loop`); update `README.md` and create `OC_TODO15.md` only if
+  more work is needed.
+
+## 6. Transition done criteria
+
+A user can:
+1. start autofactory (`pnpm factory serve` or CLI), queue a plan objective once;
+2. let it run to plan completion without manual "Continue"/Retry;
+3. survive one transient provider error and one server restart mid-plan;
+4. see clear runner/queue/decision/step/health state, edit project/model
+   settings in the dashboard, and reload without losing place.
+
+If all six slices + self-host pass, autofactory is ready as the primary driver
+for plan execution; OpenCode sessions become optional for hatching new plans.
+
+## 7. Commands worth knowing
 
 ```bash
 cd /home/me/bizagent/autofactory
 pnpm verify
 pnpm factory preflight /home/me/bizagent/autofactory
 pnpm factory serve --port 8093
-pnpm factory objective autofactory todo14 "TODO14 daily-driver polish" --plan TODO14.md --probe verify
+pnpm factory objective autofactory todo14 "TODO14 unattended transition" --plan TODO14.md --probe verify
 AUTOFACTORY_MODEL=nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b \
   pnpm factory run autofactory todo14
 ```
 
-If the LM provider returns a transient function/provider error (seen once),
-cool/retry or run `pnpm factory run autofactory todo14 supervise` after the
-plan is complete; the deterministic baseline verifies green.
+## 8. Notes / future ideas (not TODO14 scope)
 
-## 6. Notes / future ideas (not TODO14 scope)
-
-- Optional: proposal creation API/UI for non-gate proposals (grants/dials/etc.).
-- Optional: richer report export/copy, objective delete/archive.
+- Proposal creation API/UI for non-gate proposals; report export/copy;
+  objective delete/archive; multi-model fallback beyond cooldown waiting.
 - Full long-term vision reference remains `factory2/TODO4.md`.

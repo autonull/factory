@@ -1,16 +1,16 @@
-# TODO14 — Daily-driver polish & configuration
+# TODO14 — Unattended plan transition + daily-driver polish
 
-Short executable plan; see `OC_TODO14.md` for briefing.
+Short executable plan; see `OC_TODO14.md` for briefing and transition criteria.
 One verified slice per commit (`pnpm verify` green, checkbox ticked).
 
-- [ ] P1 project settings: project.update RPC + dashboard edit form for name/repoPath/maxAutonomy/push/artifacts config (tests)
-- [ ] P2 preflight RPC + dashboard project health panel (tests)
-- [ ] P3 inline model editor replacing prompt() dialogs for quality/priority/contextWindow/price (tests + UI markers)
-- [ ] P4 dashboard deep links (project/objective/tab hash) + persistent connection/error banner (tests/markers)
-- [ ] P5 Verification: pnpm verify + UI smoke + self-host TODO14 achieved; update README + next handoff note
+- [ ] P1 configurable loop/attempt bounds: Objective maxIterations/maxAttempts in schema, task.add, CLI, UI, planloop wiring (tests)
+- [ ] P2 crash recovery + graceful stop: Runner recovers draft/active objectives on start; stop leaves active resumable; cancel still abandons (tests)
+- [ ] P3 provider cooldown recovery: non-ready models wait bounded/abortable then retry; configurable cooldown for tests; Decision evidence (tests)
+- [ ] P4 runner auto-retry failed plan objectives up to maxAttempts with bounded backoff/Decision; never retry cancelled/awaiting/exhausted (tests)
+- [ ] P5 project.update + preflight.get RPCs + dashboard settings/health; inline model editor; URL hash deep links + persistent error banner (tests)
+- [ ] P6 Transition verification: unattended fake-opencode e2e (plan tick + transient failure + restart recovery), UI smoke, self-host TODO14 achieved, README updates
 
 Notes:
-- Keep project.update validation strict (slug/id unchanged, maxAutonomy L0–L5,
-  push boolean, artifact dir non-escaping, retentionDays positive int).
-- Keep existing CLI preflight behavior; `preflight.get` reuses `runPreflight`.
-- Never weaken tests/acceptance; validate dashboard script syntax after edits.
+- Recovery/auto-retry must be idempotent and never duplicate a queued/current objective.
+- Keep existing tests/acceptance intact; no new dependency unless essential.
+- Dashboard edits must keep script syntax valid and marker tests updated.
