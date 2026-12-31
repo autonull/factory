@@ -196,6 +196,8 @@ describe('autofactory UI/server integration', () => {
         'id="error-banner"', 'id="error-banner-text"', 'dismissError', 'showError', 'hideConnectionError',
         'updateHash', 'applyHash', 'applyHashOnce', 'location.hash', 'history.replaceState', 'hashchange',
         'model-quality', 'model-priority', 'model-context-window', 'model-price-json', 'model-enabled',
+        'id="obj-new-title"', 'aria-label=', 'role="alert"', ':focus-visible', '@media', '.field',
+        '.badge.draft', '.badge.blocked', '.badge.abandoned', '--accent-strong', 'background:linear-gradient',
       ]) {
         expect(body).toContain(marker)
       }
@@ -217,6 +219,24 @@ describe('autofactory UI/server integration', () => {
       const match = body.match(/<script>([\s\S]*?)<\/script>/)
       expect(match).not.toBeNull()
       expect(() => new vm.Script(match![1])).not.toThrow()
+    } finally {
+      await server.stop()
+    }
+  }, 15000)
+
+  it('dashboard element ids are unique and objective title input is distinct', async () => {
+    const store = new FileStore(path.join(root, 'ui-ids'))
+    const bus = createBus(store)
+    const server = await createServer(store, bus, { port: 0 })
+    await server.start()
+    try {
+      const addr = (server.app as any).server.address() as { port: number }
+      const body = await (await fetch(`http://127.0.0.1:${addr.port}/dashboard`)).text()
+      const ids = [...body.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1])
+      const dupes = ids.filter((id, i) => ids.indexOf(id) !== i)
+      expect(dupes).toEqual([])
+      expect(body).toContain('id="obj-new-title"')
+      expect(body).toContain('id="obj-title"')
     } finally {
       await server.stop()
     }

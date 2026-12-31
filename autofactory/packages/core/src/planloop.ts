@@ -395,7 +395,7 @@ export async function continuePlanLoop(
           ),
         )
         retryNotes.push(`attempt ${attempt}: waiting ${waitMs}ms for model cooldown`)
-        const waited = await sleepAbortable(waitMs, options.signal)
+        const waited = await sleepAbortable(waitMs + 10, options.signal)
         if (!waited) {
           lmError = 'cancelled'
           break

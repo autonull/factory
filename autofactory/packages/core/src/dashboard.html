@@ -4,61 +4,147 @@
 <meta charset="utf-8">
 <title>Autofactory Dashboard</title>
 <style>
-  :root { color-scheme: dark; --bg:#111418; --card:#181d24; --line:#2a323d; --text:#e6edf3; --muted:#8b98a5; --accent:#7aa2f7; --ok:#3fb950; --bad:#f85149; --warn:#d29922; }
+  :root {
+    color-scheme: dark;
+    --bg:#0e1116; --bg-elev:#141922; --card:#161c25; --card-2:#1b2330;
+    --line:#283241; --line-soft:#1e2733;
+    --text:#e6edf3; --muted:#93a1b0;
+    --accent:#7aa2f7; --accent-strong:#5b8cf0;
+    --ok:#3fb950; --bad:#f85149; --warn:#d29922; --info:#58a6ff;
+    --radius:10px;
+  }
   * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-  header { padding:12px 18px; border-bottom:1px solid var(--line); display:flex; gap:12px; align-items:center; font-weight:700; }
-  .status { font-size:12px; font-weight:400; }
+  html { scroll-behavior:smooth; }
+  body {
+    margin:0; background:linear-gradient(180deg, #0f1319 0%, var(--bg) 280px);
+    color:var(--text);
+    font:14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  header {
+    position:sticky; top:0; z-index:20;
+    background:rgba(14,17,22,.92); backdrop-filter:blur(8px);
+    padding:11px 20px; border-bottom:1px solid var(--line);
+    display:flex; gap:12px; align-items:center; flex-wrap:wrap;
+  }
+  .brand { font-size:15px; font-weight:700; letter-spacing:.2px; }
+  .header-status { display:flex; gap:12px; align-items:center; margin-left:auto; flex-wrap:wrap; }
+  .status { font-size:12px; font-weight:600; }
   .status.online { color:var(--ok); } .status.offline { color:var(--bad); }
-  .container { max-width:1100px; margin:0 auto; padding:16px; }
-  .nav { display:flex; gap:8px; margin-bottom:14px; }
-  button, .btn { background:#222a35; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 12px; cursor:pointer; font:inherit; text-decoration:none; display:inline-block; }
-  button:hover, .btn:hover { border-color:var(--accent); }
-  button.primary { background:#1d3a66; border-color:var(--accent); }
+  .container { max-width:1180px; margin:0 auto; padding:20px; }
+  .nav { display:flex; gap:6px; margin-bottom:18px; overflow-x:auto; padding-bottom:2px; }
+  button, .btn {
+    background:var(--card-2); color:var(--text); border:1px solid var(--line);
+    border-radius:8px; padding:7px 12px; cursor:pointer; font:inherit;
+    text-decoration:none; display:inline-block; transition:border-color .15s, background .15s, color .15s;
+  }
+  button:hover, .btn:hover { border-color:var(--accent); background:#202a38; }
+  button.primary { background:#1d3a66; border-color:var(--accent-strong); }
+  button.primary:hover { background:#254b80; }
   button.danger { border-color:#7a2b2b; }
-  .nav button.active { background:#1d3a66; border-color:var(--accent); }
-  .section { margin-bottom:18px; }
-  h2 { font-size:15px; margin:10px 0 8px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-bottom:8px; }
+  button.danger:hover { border-color:var(--bad); background:#2a1717; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .nav button { border-radius:999px; padding:7px 14px; }
+  .nav button.active { background:#1d3a66; border-color:var(--accent); color:#fff; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .section { margin-bottom:22px; }
+  h2 { font-size:16px; margin:12px 0 10px; letter-spacing:.1px; }
+  h3 { font-size:14px; margin:10px 0 6px; }
+  .card {
+    background:var(--card); border:1px solid var(--line-soft); border-radius:var(--radius);
+    padding:12px 14px; margin-bottom:10px; box-shadow:0 1px 0 rgba(255,255,255,.02);
+  }
+  .card:hover { border-color:var(--line); }
   .project { cursor:pointer; }
   .muted { color:var(--muted); font-size:12px; }
-  .mono { font-family:ui-monospace, monospace; }
-  .badge { display:inline-block; padding:1px 7px; border-radius:999px; background:#26303d; font-size:11px; }
+  .mono { font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .badge {
+    display:inline-block; padding:2px 8px; border-radius:999px;
+    background:#26303d; color:#c8d3df; font-size:11px; font-weight:600; letter-spacing:.2px;
+    white-space:nowrap;
+  }
   .badge.achieved, .badge.completed, .badge.done { background:#12351f; color:var(--ok); }
   .badge.failed { background:#3a1616; color:var(--bad); }
   .badge.running, .badge.active { background:#12305a; color:var(--accent); }
-  .badge.awaiting, .badge.paused { background:#3a2f10; color:var(--warn); }
-  .obj { padding:5px 7px; margin-top:5px; border-radius:5px; background:#131820; border:1px solid transparent; display:flex; justify-content:space-between; gap:8px; align-items:center; }
-  .obj:hover { border-color:var(--line); }
-  .tabs { display:flex; gap:6px; border-bottom:1px solid var(--line); margin-bottom:8px; }
-  .tab { cursor:pointer; padding:6px 10px; border-bottom:2px solid transparent; color:var(--muted); }
-  .tab.active { color:var(--text); border-bottom-color:var(--accent); }
+  .badge.awaiting, .badge.paused, .badge.pending { background:#3a2f10; color:var(--warn); }
+  .badge.draft { background:#1d2633; color:#c9d3df; }
+  .badge.blocked { background:#3a1f0d; color:#f0a35e; }
+  .badge.abandoned, .badge.cancelled { background:#2a2028; color:#c39bd3; }
+  .badge.skipped, .badge.discarded { background:#20262e; color:var(--muted); }
+  .obj {
+    padding:7px 9px; margin-top:6px; border-radius:7px; background:#121820;
+    border:1px solid transparent; display:flex; justify-content:space-between;
+    gap:10px; align-items:center; cursor:pointer; transition:border-color .15s, background .15s;
+  }
+  .obj:hover { border-color:var(--line); background:#151d27; }
+  .tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin-bottom:10px; overflow-x:auto; }
+  .tab {
+    cursor:pointer; padding:8px 12px; border-bottom:2px solid transparent;
+    color:var(--muted); white-space:nowrap; font-weight:500;
+  }
+  .tab:hover { color:var(--text); }
+  .tab.active { color:var(--text); border-bottom-color:var(--accent); font-weight:600; }
   .tabcontent { display:none; } .tabcontent.shown { display:block; }
-  pre { white-space:pre-wrap; word-break:break-word; background:#0c0f13; border:1px solid var(--line); border-radius:6px; padding:8px; max-height:340px; overflow:auto; margin:6px 0; }
-  .activity { max-height:66vh; overflow:auto; border:1px solid var(--line); border-radius:8px; }
-  .ev { padding:5px 9px; border-bottom:1px solid #202730; font-size:12px; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(330px,1fr)); gap:8px; }
-  form { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:8px 0; }
-  input, select, textarea { background:#0d1117; color:var(--text); border:1px solid var(--line); border-radius:5px; padding:5px 8px; font:inherit; }
-  input.small { width:130px; } input.medium { width:210px; } input.wide { width:320px; }
-  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
-  #live-panel { margin-top:8px; }
-  #toast { position:fixed; right:14px; bottom:14px; display:flex; flex-direction:column; gap:6px; z-index:10; }
-  .toast { background:#2a1717; border:1px solid #7a2b2b; padding:7px 11px; border-radius:6px; font-size:12px; max-width:420px; }
-  .banner { display:flex; gap:10px; align-items:center; justify-content:space-between; background:#3a1616; border:1px solid #7a2b2b; color:#ffd7d5; padding:8px 12px; border-radius:6px; margin-bottom:12px; font-size:12px; }
-  label { display:inline-flex; gap:5px; align-items:center; }
-  .objective-head { display:flex; justify-content:space-between; gap:10px; align-items:flex-start; flex-wrap:wrap; }
+  pre {
+    white-space:pre-wrap; word-break:break-word; background:#0b0e13;
+    border:1px solid var(--line-soft); border-radius:8px; padding:10px;
+    max-height:360px; overflow:auto; margin:6px 0;
+    font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:12.5px;
+  }
+  .activity { max-height:66vh; overflow:auto; border:1px solid var(--line); border-radius:var(--radius); background:var(--card); }
+  .ev { padding:6px 10px; border-bottom:1px solid #1c2430; font-size:12px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); gap:10px; }
+  form { display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; margin:10px 0; }
+  .field { display:flex; flex-direction:column; gap:4px; min-width:0; }
+  .field > span { font-size:11px; color:var(--muted); font-weight:600; letter-spacing:.2px; }
+  input, select, textarea {
+    background:#0b0f15; color:var(--text); border:1px solid var(--line);
+    border-radius:7px; padding:7px 9px; font:inherit; min-height:34px;
+  }
+  textarea { min-height:64px; resize:vertical; }
+  input:hover, select:hover, textarea:hover { border-color:#3b4a5d; }
+  input:focus, select:focus, textarea:focus { border-color:var(--accent); outline:none; }
+  input[type="checkbox"] { min-height:0; accent-color:var(--accent); }
+  input.small { width:150px; } input.medium { width:230px; } input.wide { width:360px; max-width:100%; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .section-head { display:flex; gap:10px; align-items:baseline; justify-content:space-between; flex-wrap:wrap; }
+  #live-panel { margin-top:10px; }
+  #toast { position:fixed; right:16px; bottom:16px; display:flex; flex-direction:column; gap:6px; z-index:30; }
+  .toast { background:#12351f; border:1px solid #2d6a3a; color:#d7ffe2; padding:8px 12px; border-radius:8px; font-size:12px; max-width:420px; box-shadow:0 6px 20px rgba(0,0,0,.35); }
+  .banner { display:flex; gap:10px; align-items:center; justify-content:space-between; background:#3a1616; border:1px solid #7a2b2b; color:#ffd7d5; padding:9px 12px; border-radius:8px; margin-bottom:14px; font-size:12px; }
+  label { display:inline-flex; gap:6px; align-items:center; }
+  .objective-head { display:flex; justify-content:space-between; gap:14px; align-items:flex-start; flex-wrap:wrap; }
+  details > summary { cursor:pointer; padding:6px 0; font-weight:600; }
+  details[open] > summary { margin-bottom:4px; }
+  .empty { color:var(--muted); padding:14px; border:1px dashed var(--line); border-radius:var(--radius); text-align:center; }
+  @media (max-width: 760px) {
+    header { padding:10px 14px; }
+    .header-status { width:100%; margin-left:0; }
+    .container { padding:14px 12px; }
+    .grid { grid-template-columns:1fr; }
+    .objective-head { flex-direction:column; }
+    form { align-items:stretch; }
+    form > * { flex:1 1 220px; }
+    input.small, input.medium, input.wide, select, textarea { width:100%; max-width:100%; }
+    .field { width:100%; }
+  }
 </style>
 </head>
 <body>
-<header>Autofactory Dashboard <span class="status offline" id="status">● offline</span> <span class="muted" id="runner-status">runner: …</span></header>
-<div id="toast"></div>
+<header>
+  <span class="brand">Autofactory Dashboard</span>
+  <div class="header-status">
+    <span class="status offline" id="status" aria-live="polite">● offline</span>
+    <span class="muted mono" id="runner-status">runner: …</span>
+  </div>
+</header>
+<div id="toast" aria-live="polite"></div>
 <div class="container">
-  <div id="error-banner" class="banner" style="display:none">
+  <div id="error-banner" class="banner" role="alert" style="display:none">
     <span id="error-banner-text"></span>
     <button type="button" onclick="dismissError()">Dismiss</button>
   </div>
-  <div class="nav">
+  <div class="nav" role="navigation" aria-label="Primary">
     <button id="nav-projects" class="active">Projects</button>
     <button id="nav-inbox">Inbox</button>
     <button id="nav-activity">Activity</button>
@@ -72,10 +158,10 @@
       <details>
         <summary class="muted" style="cursor:pointer">+ Add project</summary>
         <form id="project-form">
-          <input id="proj-id" class="small" placeholder="project-id (slug)" required>
-          <input id="proj-name" class="small" placeholder="name (optional)">
-          <input id="proj-repo" class="wide" placeholder="repo path" required>
-          <select id="proj-max-autonomy">
+          <input id="proj-id" class="small" placeholder="project-id (slug)" aria-label="Project id slug" required>
+          <input id="proj-name" class="small" placeholder="name (optional)" aria-label="Project name">
+          <input id="proj-repo" class="wide" placeholder="repo path" aria-label="Repository path" required>
+          <select id="proj-max-autonomy" aria-label="Project autonomy ceiling">
             <option value="">ceiling: none</option>
             <option value="L1">ceiling: L1</option>
             <option value="L2">ceiling: L2</option>
@@ -91,9 +177,9 @@
       <h2>Project settings</h2>
       <select id="settings-project" onchange="loadProjectSettings()"></select>
       <form id="project-settings-form">
-        <input id="settings-name" class="medium" placeholder="name">
-        <input id="settings-repo" class="wide" placeholder="repo path">
-        <select id="settings-max-autonomy">
+        <input id="settings-name" class="medium" placeholder="name" aria-label="Project name">
+        <input id="settings-repo" class="wide" placeholder="repo path" aria-label="Repository path">
+        <select id="settings-max-autonomy" aria-label="Autonomy ceiling">
           <option value="">ceiling: none</option>
           <option value="L0">ceiling: L0</option>
           <option value="L1">ceiling: L1</option>
@@ -103,8 +189,8 @@
           <option value="L5">ceiling: L5</option>
         </select>
         <label class="muted"><input id="settings-push" type="checkbox"> push allowed</label>
-        <input id="settings-artifacts-dir" class="medium" placeholder="artifacts dir">
-        <input id="settings-artifacts-retention" class="small" type="number" min="1" placeholder="retention days">
+        <input id="settings-artifacts-dir" class="medium" placeholder="artifacts dir" aria-label="Artifacts directory">
+        <input id="settings-artifacts-retention" class="small" type="number" min="1" placeholder="retention days" aria-label="Artifact retention days">
         <button class="primary" type="submit">Save project</button>
       </form>
       <div class="muted">Updates project.update settings with server-side validation.</div>
@@ -112,7 +198,7 @@
     <div class="section">
       <h2>Project health</h2>
       <div class="row">
-        <select id="health-project"></select>
+        <select id="health-project" aria-label="Project to preflight"></select>
         <button id="health-check" type="button" onclick="checkHealth()">Run preflight</button>
       </div>
       <div id="health-result" class="grid"></div>
@@ -120,19 +206,19 @@
     <div class="section">
       <h2>New objective</h2>
       <form id="objective-form">
-        <select id="obj-project" required></select>
-        <input id="obj-id" class="small" placeholder="objective id (slug)" required>
-        <input id="obj-title" class="medium" placeholder="title" required>
-        <input id="obj-plan" class="small" placeholder="plan path (TODO5.md)">
-        <select id="obj-preset"><option value="">preset: none</option></select>
-        <textarea id="obj-prompt" class="wide" rows="2" placeholder="prompt (alternative to plan path)"></textarea>
-        <select id="obj-probe">
+        <select id="obj-project" required aria-label="Project"></select>
+        <input id="obj-id" class="small" placeholder="objective id (slug)" aria-label="Objective id slug" required>
+        <input id="obj-new-title" class="medium" placeholder="title" aria-label="Objective title">
+        <input id="obj-plan" class="small" placeholder="plan path (TODO5.md)" aria-label="Plan path">
+        <select id="obj-preset" aria-label="Prompt preset"><option value="">preset: none</option></select>
+        <textarea id="obj-prompt" class="wide" rows="2" placeholder="prompt (alternative to plan path)" aria-label="Prompt (alternative to plan path)"></textarea>
+        <select id="obj-probe" aria-label="Probe">
           <option value="plan.progress">plan.progress</option>
           <option value="verify">verify</option>
           <option value="typecheck">typecheck</option>
           <option value="test">test</option>
         </select>
-        <select id="obj-autonomy">
+        <select id="obj-autonomy" aria-label="Autonomy level">
           <option value="">level: L2 default</option>
           <option value="L0">level: L0</option>
           <option value="L1">level: L1</option>
@@ -141,20 +227,20 @@
           <option value="L4">level: L4</option>
           <option value="L5">level: L5</option>
         </select>
-        <select id="obj-autonomy-preset">
+        <select id="obj-autonomy-preset" aria-label="Autonomy preset">
           <option value="">autonomy: level default</option>
           <option value="interactive">autonomy: interactive</option>
           <option value="balanced">autonomy: balanced</option>
           <option value="flow">autonomy: flow</option>
           <option value="overnight">autonomy: overnight</option>
         </select>
-        <select id="obj-dispatch">
+        <select id="obj-dispatch" aria-label="Session dispatch mode">
           <option value="continue">session: continue</option>
           <option value="fresh">session: fresh</option>
           <option value="fork">session: fork</option>
         </select>
-        <input id="obj-max-iterations" class="small" type="number" min="1" placeholder="max iterations (10)">
-        <input id="obj-max-attempts" class="small" type="number" min="1" placeholder="max attempts">
+        <input id="obj-max-iterations" class="small" type="number" min="1" placeholder="max iterations (10)" aria-label="Maximum plan iterations">
+        <input id="obj-max-attempts" class="small" type="number" min="1" placeholder="max attempts" aria-label="Maximum auto-retry attempts">
         <button class="primary" type="submit">Queue objective</button>
       </form>
       <div class="muted">Plan path uses continue-plan-loop; prompt runs one LM step; otherwise the built-in verify flow.</div>
@@ -201,13 +287,13 @@
       </div>
       <div id="tab-feedback" class="tabcontent">
         <form id="feedback-form">
-          <select id="feedback-verdict">
+          <select id="feedback-verdict" aria-label="Feedback verdict">
             <option value="accept">verdict: accept</option>
             <option value="revise">verdict: revise</option>
             <option value="reject">verdict: reject</option>
           </select>
-          <input id="feedback-rating" class="small" type="number" min="1" max="5" placeholder="rating 1-5">
-          <input id="feedback-comment" class="medium" placeholder="comment">
+          <input id="feedback-rating" class="small" type="number" min="1" max="5" placeholder="rating 1-5" aria-label="Feedback rating 1 to 5">
+          <input id="feedback-comment" class="medium" placeholder="comment" aria-label="Feedback comment">
           <button class="primary" type="submit">Add feedback</button>
         </form>
         <div id="feedback-list" class="grid"></div>
@@ -218,7 +304,7 @@
   <div id="view-inbox" style="display:none">
     <h2>Inbox</h2>
     <div class="row">
-      <select id="inbox-project" onchange="loadInbox()"></select>
+      <select id="inbox-project" onchange="loadInbox()" aria-label="Inbox project"></select>
       <button onclick="loadInbox()">Refresh</button>
     </div>
     <div class="muted">Pending and decided proposals, scoped to the selected project.</div>
@@ -235,15 +321,15 @@
     <h2>Models</h2>
     <div class="muted" id="models-sub">Model queue (data/models.json)</div>
     <form id="model-form">
-      <input id="model-id" class="wide" placeholder="provider/model-id" required>
-      <input id="model-provider" class="small" placeholder="provider (optional)">
-      <input id="model-quality" class="small" type="number" min="0" max="100" placeholder="quality 0-100">
-      <input id="model-context" class="small" type="number" placeholder="context tokens">
-      <input id="model-price" class="small" placeholder='price JSON ({"input":1})'>
+      <input id="model-id" class="wide" placeholder="provider/model-id" aria-label="Model id" required>
+      <input id="model-provider" class="small" placeholder="provider (optional)" aria-label="Model provider">
+      <input id="model-quality" class="small" type="number" min="0" max="100" placeholder="quality 0-100" aria-label="Model quality 0 to 100">
+      <input id="model-context" class="small" type="number" placeholder="context tokens" aria-label="Model context window tokens">
+      <input id="model-price" class="small" placeholder='price JSON ({"input":1})' aria-label="Model price JSON">
       <button class="primary" type="submit">Add model</button>
     </form>
     <div class="row" style="margin:6px 0">
-      <input id="model-fetch-filter" class="small" placeholder="provider filter (optional)">
+      <input id="model-fetch-filter" class="small" placeholder="provider filter (optional)" aria-label="Provider filter">
       <button type="button" id="model-fetch" onclick="fetchModels()">Fetch models</button>
       <select id="model-fetch-select" onchange="document.getElementById('model-id').value=this.value"></select>
     </div>
@@ -1048,7 +1134,7 @@ document.getElementById('objective-form').onsubmit = (ev) => {
   ev.preventDefault()
   const pid = document.getElementById('obj-project').value
   const oid = document.getElementById('obj-id').value.trim()
-  const title = document.getElementById('obj-title').value.trim() || oid
+  const title = document.getElementById('obj-new-title').value.trim() || oid
   const planPath = document.getElementById('obj-plan').value.trim()
   const prompt = document.getElementById('obj-prompt').value.trim()
   const probe = document.getElementById('obj-probe').value
