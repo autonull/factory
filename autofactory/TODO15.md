@@ -5,7 +5,7 @@ One verified slice per commit (`pnpm verify` green, checkbox ticked).
 
 - [x] U1 visual foundation + accessibility: fix duplicate `obj-title` id; refined dark-theme tokens, mixed sans/mono typography, spacing, focus-visible states; labeled/aria inputs; responsive header/nav/grid; status badge styles for every status (tests)
 - [x] U2 projects workflow hierarchy: summary stats + objective search/filter; collapsible add-project/settings/health sections; new-objective action prominent above settings; selected-project sync and clearer empty/loading states (tests)
-- [ ] U3 objective detail clarity: reliable title/meta including maxIterations/maxAttempts/routing/budget; plan progress bar; live-output copy/clear/follow controls; clearer run/step/decision cards (tests)
+- [x] U3 objective detail clarity: reliable title/meta including maxIterations/maxAttempts/routing/budget; plan progress bar; live-output copy/clear/follow controls; clearer run/step/decision cards (tests)
 - [ ] U4 models + form ergonomics: labeled wide-field model add form, responsive inline model editor with save feedback; consistent labels/hints for project/health/objective forms (tests)
 - [ ] U5 verification + docs: headless desktop/mobile screenshot smoke, UI smoke, README updates, self-host TODO15 achieved
 

@@ -202,6 +202,10 @@ describe('autofactory UI/server integration', () => {
         'id="project-settings-details"', 'id="project-health-details"',
         'openProjectSettings', 'openProjectHealth', 'renderOverview',
         'onSettingsProjectChange', 'onHealthProjectChange', 'stat-value', 'class="empty"',
+        'id="obj-status-badge"', 'id="obj-plan-progress-wrap"', 'id="obj-plan-progress-fill"',
+        'id="obj-plan-progress-label"', 'id="live-follow"', 'id="live-status"', 'id="live-empty"',
+        'copyLiveOutput', 'clearLiveOutput', 'updateLivePanel', 'max iterations:', 'max attempts:',
+        'progress-fill', 'currentObjective',
       ]) {
         expect(body).toContain(marker)
       }

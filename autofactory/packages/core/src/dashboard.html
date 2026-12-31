@@ -117,6 +117,16 @@
   .project-actions { display:flex; gap:6px; flex-wrap:wrap; }
   .project-actions button { padding:4px 9px; font-size:11px; }
   .card-tools { border-top:1px solid var(--line-soft); margin-top:16px; padding-top:6px; }
+  .progress { height:7px; background:#202a37; border-radius:999px; overflow:hidden; margin-top:8px; max-width:460px; }
+  .progress-fill { height:100%; width:0%; background:linear-gradient(90deg, var(--accent), var(--ok)); transition:width .2s ease; }
+  .live-head { display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; margin-bottom:4px; }
+  .live-head button { padding:4px 9px; font-size:11px; }
+  .live-empty { color:var(--muted); font-size:12px; padding:10px; border:1px dashed var(--line); border-radius:8px; }
+  .badge.retry { background:#202b44; color:#9cb8ff; }
+  .badge.degrade { background:#3a2f10; color:var(--warn); }
+  .badge.escalate, .badge.backtrack { background:#3a1616; color:var(--bad); }
+  .badge.replan, .badge.branch { background:#2a2240; color:#c4a7ff; }
+  .obj-title-line { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
   #live-panel { margin-top:10px; }
   #toast { position:fixed; right:16px; bottom:16px; display:flex; flex-direction:column; gap:6px; z-index:30; }
   .toast { background:#12351f; border:1px solid #2d6a3a; color:#d7ffe2; padding:8px 12px; border-radius:8px; font-size:12px; max-width:420px; box-shadow:0 6px 20px rgba(0,0,0,.35); }
@@ -282,22 +292,37 @@
     <a class="btn" style="margin-bottom:10px" onclick="showProjects()">← Back to projects</a>
     <div class="objective-head">
       <div>
-        <h2 id="obj-title">Objective</h2>
+        <div class="obj-title-line">
+          <h2 id="obj-title">Objective</h2>
+          <span id="obj-status-badge" class="badge"></span>
+        </div>
         <div class="muted" id="obj-sub"></div>
+        <div id="obj-plan-progress-wrap" style="display:none">
+          <div class="progress"><div id="obj-plan-progress-fill" class="progress-fill"></div></div>
+          <div class="muted" id="obj-plan-progress-label"></div>
+        </div>
         <div class="muted" id="obj-meta"></div>
         <div class="muted mono" id="obj-policy"></div>
         <div class="muted mono" id="obj-trajectory"></div>
       </div>
       <div class="row">
         <button id="gate-resume-btn" style="display:none" onclick="resumeGate()">Approve gate</button>
-        <button onclick="retryObjective()">Retry</button>
-        <button class="danger" onclick="stopObjective()">Stop</button>
-        <button class="danger" onclick="removeObjective()">Remove</button>
+        <button onclick="retryObjective()" title="Re-queue this objective">Retry</button>
+        <button class="danger" onclick="stopObjective()" title="Abort current work and mark abandoned">Stop</button>
+        <button class="danger" onclick="removeObjective()" title="Mark this objective abandoned">Remove</button>
       </div>
     </div>
     <div id="live-panel">
-      <div class="muted">Live output</div>
-      <pre id="live-output"></pre>
+      <div class="live-head">
+        <div class="row"><strong>Live output</strong><span class="muted" id="live-status">idle</span></div>
+        <div class="row">
+          <label class="muted"><input id="live-follow" type="checkbox" checked> Follow</label>
+          <button type="button" onclick="copyLiveOutput()">Copy</button>
+          <button type="button" onclick="clearLiveOutput()">Clear</button>
+        </div>
+      </div>
+      <pre id="live-output" aria-live="polite"></pre>
+      <div id="live-empty" class="live-empty">No live output yet for this objective.</div>
     </div>
     <div class="section">
       <div class="tabs">
@@ -373,7 +398,7 @@ const WS_URL = 'ws://' + location.host + '/ws'
 let socket = null
 let rpcId = 0
 const pending = {}
-const state = { projects: [], objectivesByProject: {}, projectInfo: {}, current: null, events: [], models: [], presets: [], policy: null, trajectory: null, stepsByRun: {}, lastRuns: [], inboxPid: '', objMeta: {}, liveOutput: '' }
+const state = { projects: [], objectivesByProject: {}, projectInfo: {}, current: null, currentObjective: null, events: [], models: [], presets: [], policy: null, trajectory: null, stepsByRun: {}, lastRuns: [], inboxPid: '', objMeta: {}, liveOutput: '' }
 let currentView = 'view-projects'
 let activeTab = 'runs'
 let initialHashApplied = false
@@ -620,10 +645,13 @@ function renderDecisions() {
   const el = document.getElementById('decisions-list')
   if (!el) return
   const recent = (state.trajectory && state.trajectory.decisions && state.trajectory.decisions.recent) || []
-  if (!recent.length) { el.innerHTML = '<div class="muted">No decisions yet.</div>'; return }
+  if (!recent.length) { el.innerHTML = '<div class="empty">No decisions yet.</div>'; return }
   el.innerHTML = recent.map(d => `<div class="card">
-    <div><strong>${escapeHtml(d.type)}</strong> <span class="muted mono">${escapeHtml(d.at || '')}</span> <span class="muted">· ${escapeHtml(d.actor || '')}</span></div>
-    <div class="muted">${escapeHtml(d.reason || '')}</div>
+    <div class="row" style="justify-content:space-between">
+      <div class="row"><span class="badge ${escapeHtml(d.type)}">${escapeHtml(d.type)}</span><span class="muted">actor: ${escapeHtml(d.actor || '—')}</span></div>
+      <span class="muted mono">${escapeHtml(d.at || '')}</span>
+    </div>
+    <div style="margin-top:4px">${escapeHtml(d.reason || '')}</div>
   </div>`).join('')
 }
 
@@ -957,12 +985,27 @@ window.openObjective = function (pid, oid, tab) {
   state.trajectory = null
   state.stepsByRun = {}
   state.lastRuns = []
+  resetTabs()
+  const o = (state.objectivesByProject[pid] || []).find(x => x.id === oid) || null
+  state.currentObjective = o
+  document.getElementById('obj-title').textContent = o ? (o.title || o.id) : oid
+  const statusBadge = document.getElementById('obj-status-badge')
+  if (statusBadge) {
+    statusBadge.textContent = o ? o.status : ''
+    statusBadge.className = 'badge ' + (o ? o.status : '')
+  }
+  document.getElementById('obj-sub').textContent = 'loading objective…'
+  document.getElementById('obj-meta').textContent = ''
+  const progressWrap = document.getElementById('obj-plan-progress-wrap')
+  if (progressWrap) progressWrap.style.display = 'none'
+  const liveEl = document.getElementById('live-output')
+  if (liveEl) liveEl.textContent = ''
+  const liveStatus = document.getElementById('live-status')
+  if (liveStatus) liveStatus.textContent = 'idle'
+  updateLivePanel()
+  state.objMeta.session = o && o.sessionId
   renderPolicy()
   renderTrajectory()
-  resetTabs()
-  document.getElementById('live-output').textContent = ''
-  const o = (state.objectivesByProject[pid] || []).find(x => x.id === oid)
-  state.objMeta.session = o && o.sessionId
   showViewObjective()
   refreshCurrent()
   if (tab) showTab(tab)
@@ -978,14 +1021,39 @@ function renderObjectiveDetail(info) {
   const p = info.project
   const o = (info.objectives || []).find(x => x.id === state.current.oid)
   document.getElementById('obj-title').textContent = o ? (o.title || o.id) : state.current.oid
+  const statusBadge = document.getElementById('obj-status-badge')
+  if (statusBadge) {
+    statusBadge.textContent = o ? o.status : ''
+    statusBadge.className = 'badge ' + (o ? o.status : '')
+  }
   if (!o) { document.getElementById('obj-sub').textContent = '(objective not found)'; return }
+  state.currentObjective = o
   const probe = o.acceptance && o.acceptance[0] ? o.acceptance[0].probe : '—'
-  document.getElementById('obj-sub').innerHTML =
-    `<strong>${escapeHtml(p.id)}</strong> · ${o.prompt ? 'prompt: ' + escapeHtml(o.prompt.slice(0, 80)) : 'plan ' + escapeHtml(o.planPath || '—')} · probe ${escapeHtml(probe)} · autonomy ${escapeHtml(o.autonomy || 'L2')}${o.autonomyPreset ? '/' + escapeHtml(o.autonomyPreset) : ''} · status <span class="badge ${escapeHtml(o.status)}">${escapeHtml(o.status)}</span>`
+  const bits = [
+    `<strong>${escapeHtml(p.id)}</strong>`,
+    o.prompt ? `prompt: ${escapeHtml(String(o.prompt).slice(0, 80))}` : `plan: ${escapeHtml(o.planPath || '—')}`,
+    `probe: ${escapeHtml(probe)}`,
+    `autonomy: ${escapeHtml(o.autonomy || 'L2')}${o.autonomyPreset ? '/' + escapeHtml(o.autonomyPreset) : ''}`,
+  ]
+  if (o.maxIterations) bits.push(`max iterations: ${escapeHtml(o.maxIterations)}`)
+  if (o.maxAttempts) bits.push(`max attempts: ${escapeHtml(o.maxAttempts)}`)
+  if (o.routingMode) bits.push(`routing: ${escapeHtml(o.routingMode)}`)
+  if (o.qualityFloor !== undefined) bits.push(`quality floor: ${escapeHtml(o.qualityFloor)}`)
+  const budgetBits = []
+  if (o.budget && o.budget.maxTokens) budgetBits.push(`${o.budget.maxTokens} tokens`)
+  if (o.budget && o.budget.maxUsd) budgetBits.push(`$${o.budget.maxUsd}`)
+  if (o.budget && o.budget.maxWallclockSec) budgetBits.push(`${o.budget.maxWallclockSec}s`)
+  if (budgetBits.length) bits.push(`budget: ${escapeHtml(budgetBits.join(' / '))}`)
+  document.getElementById('obj-sub').innerHTML = bits.join(' · ')
   state.objMeta.session = o.sessionId || state.objMeta.session
   const gateBtn = document.getElementById('gate-resume-btn')
   if (gateBtn) gateBtn.style.display = o.status === 'awaiting' ? '' : 'none'
   renderObjectiveMeta()
+}
+function currentObjectiveRecord() {
+  if (!state.current) return null
+  if (state.currentObjective && state.currentObjective.id === state.current.oid) return state.currentObjective
+  return (state.objectivesByProject[state.current.pid] || []).find(x => x.id === state.current.oid) || null
 }
 function parseObjectiveMeta(content) {
   const text = content || ''
@@ -1003,12 +1071,36 @@ function parseObjectiveMeta(content) {
 }
 function renderObjectiveMeta() {
   const m = state.objMeta || {}
+  const o = currentObjectiveRecord()
+  let done = m.done
+  let total = m.total
+  if (o && o.planPath && state.current) {
+    const pp = (state.projectInfo[state.current.pid]?.planProgress || []).find(entry =>
+      entry.path === o.planPath || entry.path.endsWith('/' + o.planPath) || entry.path.split('/').pop() === o.planPath)
+    if (pp) {
+      if (typeof pp.done === 'number') done = pp.done
+      if (typeof pp.total === 'number') total = pp.total
+    }
+  }
   const parts = []
   if (m.model) parts.push(`model: ${escapeHtml(m.model)}`)
   if (m.session) parts.push(`session: ${escapeHtml(m.session)}`)
-  if (m.done !== undefined && m.total !== undefined) parts.push(`plan: ${m.done} / ${m.total}`)
+  if ((!o || !o.planPath) && done !== undefined && total !== undefined) parts.push(`plan: ${done} / ${total}`)
   if (m.next) parts.push(`next: ${escapeHtml(m.next)}`)
   document.getElementById('obj-meta').textContent = parts.join('  ·  ')
+  const wrap = document.getElementById('obj-plan-progress-wrap')
+  const fill = document.getElementById('obj-plan-progress-fill')
+  const label = document.getElementById('obj-plan-progress-label')
+  if (wrap && fill && label) {
+    if (o && o.planPath && total !== undefined && total > 0 && done !== undefined) {
+      const pct = Math.max(0, Math.min(100, Math.round((done / total) * 100)))
+      wrap.style.display = ''
+      fill.style.width = pct + '%'
+      label.textContent = `plan progress: ${done} / ${total} (${pct}%)${done >= total ? ' · complete' : ''}`
+    } else {
+      wrap.style.display = 'none'
+    }
+  }
 }
 function renderPolicy() {
   const el = document.getElementById('obj-policy')
@@ -1019,11 +1111,56 @@ function renderPolicy() {
   const dials = Object.entries(p.dials || {}).map(([k, d]) => `${k}=${d.value}`)
   el.textContent = `policy: ${p.level}${p.presetName ? ' / ' + p.presetName : ''} · grants: ${grants.join(', ') || 'none'} · dials: ${dials.join(', ') || 'none'} · gates: ${(p.gates || []).join(', ') || 'none'}`
 }
+function updateLivePanel() {
+  const pre = document.getElementById('live-output')
+  const empty = document.getElementById('live-empty')
+  const has = state.liveOutput.length > 0
+  if (pre) pre.style.display = has ? '' : 'none'
+  if (empty) empty.style.display = has ? 'none' : ''
+}
 function appendLive(text) {
   state.liveOutput = (state.liveOutput + text).slice(-200000)
   const el = document.getElementById('live-output')
+  if (!el) return
+  const follow = document.getElementById('live-follow')
+  const stick = !follow || follow.checked
+  const prevScroll = el.scrollTop
   el.textContent = state.liveOutput
-  el.scrollTop = el.scrollHeight
+  updateLivePanel()
+  const status = document.getElementById('live-status')
+  if (status) status.textContent = `streaming · ${state.liveOutput.length} chars`
+  el.scrollTop = stick ? el.scrollHeight : prevScroll
+}
+window.copyLiveOutput = () => {
+  if (!state.liveOutput) { toast('nothing to copy'); return }
+  const text = state.liveOutput
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text)
+      .then(() => toast('live output copied'))
+      .catch((err) => showError('copy failed: ' + (err && err.message ? err.message : String(err))))
+    return
+  }
+  try {
+    const ta = document.createElement('textarea')
+    ta.value = text
+    document.body.appendChild(ta)
+    ta.select()
+    const ok = document.execCommand('copy')
+    ta.remove()
+    if (ok) toast('live output copied')
+    else showError('clipboard unavailable')
+  } catch (err) {
+    showError('copy failed: ' + (err && err.message ? err.message : String(err)))
+  }
+}
+window.clearLiveOutput = () => {
+  state.liveOutput = ''
+  const el = document.getElementById('live-output')
+  if (el) el.textContent = ''
+  const status = document.getElementById('live-status')
+  if (status) status.textContent = 'cleared'
+  updateLivePanel()
+  toast('live output cleared')
 }
 window.resumeGate = () => {
   if (!state.current) return
@@ -1054,7 +1191,7 @@ function renderReport(content) {
 }
 function renderArtifacts(items) {
   const el = document.getElementById('artifacts-list')
-  if (!items.length) { el.innerHTML = '<div class="muted">No artifacts.</div>'; return }
+  if (!items.length) { el.innerHTML = '<div class="empty">No artifacts yet.</div>'; return }
   el.innerHTML = items.map(a => {
     const keep = a.keep !== false
     const meta = a.durable ? 'durable' : 'scratch'
@@ -1078,7 +1215,7 @@ function renderArtifacts(items) {
 }
 function renderFeedback(items) {
   const el = document.getElementById('feedback-list')
-  if (!items.length) { el.innerHTML = '<div class="muted">No feedback.</div>'; return }
+  if (!items.length) { el.innerHTML = '<div class="empty">No feedback yet.</div>'; return }
   el.innerHTML = items.map(f => {
     const s = f.signal || {}
     const bits = []
@@ -1102,17 +1239,23 @@ window.pruneArtifactsUI = () => {
 }
 function renderRuns(runs) {
   const el = document.getElementById('tab-runs')
-  if (!runs.length) { el.innerHTML = '<div class="muted">No runs.</div>'; return }
+  if (!runs.length) { el.innerHTML = '<div class="empty">No runs yet — queue or retry the objective to see step output.</div>'; return }
   el.innerHTML = runs.map(r => {
     const steps = state.stepsByRun[r.id]
+    const completedSteps = (steps || []).filter(s => s.status === 'completed').length
+    const stepSummary = steps === undefined
+      ? ''
+      : steps.length === 0
+        ? ' · no steps recorded'
+        : ` · ${completedSteps}/${steps.length} steps completed`
     const stepLine = steps === undefined
       ? '<div class="muted">loading steps…</div>'
       : steps.length === 0
         ? ''
-        : `<div class="row" style="margin-top:4px">${steps.map(s => `<span class="badge ${escapeHtml(s.status)}">${escapeHtml(s.stepId)}: ${escapeHtml(s.status)}</span>`).join(' ')}</div>`
+        : `<div class="row" style="margin-top:6px">${steps.map(s => `<span class="badge ${escapeHtml(s.status)}">${escapeHtml(s.stepId)}: ${escapeHtml(s.status)}</span>`).join(' ')}</div>`
     const errors = (steps || [])
       .filter(s => s.error)
-      .map(s => `<div class="muted mono">${escapeHtml(s.stepId)}: ${escapeHtml(s.error)}</div>`)
+      .map(s => `<div class="muted mono" style="color:var(--bad)">${escapeHtml(s.stepId)}: ${escapeHtml(s.error)}</div>`)
       .join('')
     const outputs = (steps || []).map(s => {
       const out = s.output && (s.output.output ?? s.output.stdout ?? (s.error ? s.output : undefined))
@@ -1121,7 +1264,10 @@ function renderRuns(runs) {
       return `<details><summary class="muted">${escapeHtml(s.stepId)} output</summary><pre>${escapeHtml(text.slice(0, 4000))}</pre></details>`
     }).join('')
     return `<div class="card">
-      <div><strong>${escapeHtml(r.id)}</strong> <span class="badge ${escapeHtml(r.status)}">${escapeHtml(r.status)}</span> <span class="muted">· ${escapeHtml(r.flowDefId || '')}</span></div>
+      <div class="row" style="justify-content:space-between">
+        <div><strong class="mono">${escapeHtml(r.id)}</strong> <span class="badge ${escapeHtml(r.status)}">${escapeHtml(r.status)}</span> <span class="muted">· ${escapeHtml(r.flowDefId || '')}</span></div>
+        <span class="muted">${stepSummary ? escapeHtml(stepSummary.replace(' · ', '')) : ''}</span>
+      </div>
       <div class="muted mono">${escapeHtml(r.startedAt || '')}${r.completedAt ? ' → ' + escapeHtml(r.completedAt) : ''} · cursor: ${escapeHtml(r.cursor || '—')}</div>
       ${stepLine}${errors}${outputs}
     </div>`
@@ -1129,7 +1275,7 @@ function renderRuns(runs) {
 }
 function renderObservations(obs) {
   const el = document.getElementById('tab-observations')
-  if (!obs.length) { el.innerHTML = '<div class="muted">No observations.</div>'; return }
+  if (!obs.length) { el.innerHTML = '<div class="empty">No observations yet.</div>'; return }
   el.innerHTML = obs.map(o => `<div class="card">
     <div><strong>${escapeHtml(o.probe)}</strong> <span class="badge">${escapeHtml(o.evidenceClass)}</span> <span class="mono muted">${escapeHtml(o.at)}</span></div>
     <pre>${escapeHtml(JSON.stringify(o.output, null, 2)).slice(0, 4000)}</pre>
