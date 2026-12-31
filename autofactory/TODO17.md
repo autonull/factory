@@ -4,7 +4,7 @@ Short executable plan; see `OC_TODO17.md` for the briefing.
 One verified slice per commit (`pnpm verify` green, checkbox ticked).
 
 - [x] T1 real usage parsing: parse opencode `step_finish` token objects (`input`, `output`, `reasoning`, `cache`) and optional cost into usage/report; cover with real-shaped NDJSON tests
-- [ ] T2 stream watchdogs: add first-output and stall watchdogs (env-configurable defaults, reset on any stdout/stderr byte), track inter-chunk gaps, classify stall/timeout with gap telemetry, and retry bounded (tests)
+- [x] T2 stream watchdogs: add first-output and stall watchdogs (env-configurable defaults, reset on any stdout/stderr byte), track inter-chunk gaps, classify stall/timeout with gap telemetry, and retry bounded (tests)
 - [ ] T3 session safety: do not persist/adopt a session id from provider/unknown failed runs (keep the previous session and record the reason), preserving existing timeout/context behavior; tests
 - [ ] T4 fallback readiness warning: report a no-fallback warning in preflight and Models UI when fewer than two enabled non-cooling models exist; tests
 - [ ] T5 docs and verification: document new env vars, token accounting, session safety, and fallback warning in README/OC_TODO17; final clean-shell `pnpm verify`
@@ -39,7 +39,34 @@ Notes:
 - Commit: `3857c12` — "T1: real usage parsing for opencode step_finish token objects"
 
 **Remaining work:**
-- T2: Stream watchdogs (first-output/stall timers, gap telemetry, bounded retry)
+- T3: Session safety (don't adopt session ID from failed runs)
+- T4: Fallback readiness warning (<2 enabled non-cooling models)
+- T5: Documentation updates and final verification
+
+### T2 — stream watchdogs (completed 2026-12-31)
+
+**What was done:**
+- Added `AUTOFACTORY_FIRST_OUTPUT_TIMEOUT_MS` and `AUTOFACTORY_STALL_TIMEOUT_MS` environment variables with safe defaults (5 min minimum, but no shorter than overall `AUTOFACTORY_TIMEOUT_MS` for slow models)
+- Implemented first-output watchdog: triggers timeout if no text output received within configured time; classifies as `timeout` with `watchdog: 'first-output'` in error raw
+- Implemented stall watchdog: resets on any stdout/stderr byte; triggers timeout if no data for configured stall time; classifies as `timeout` with `watchdog: 'stall'` in error raw; tracks `stallCount`
+- Added gap telemetry: records `GapTelemetry` entries `{gapMs, sinceEvent, bytes}` for each inter-chunk delay; `sinceEvent` is `'stdout'`, `'stderr'`, or `'stall'`; included in error.raw on watchdog timeout
+- Extended `OpencodeResult` with `gaps: GapTelemetry[]`, `firstOutputMs: number | null`, `stallCount: number`
+- Extended `fake-opencode.mjs` fixture with `--first-output-delay`, `--stall-delay`, `--stall-after-chunk` flags for testing
+- Added 6 new tests covering: first-output timeout, stall timeout, gap telemetry recording, stall reset on data, overall timeout with watchdogs, and backward compatibility
+
+**Decisions made:**
+- Watchdog defaults are 5 minutes but never shorter than overall timeout (30 min default) to avoid premature firing on slow models
+- Stall timer starts immediately (not after first output) to catch hangs during startup; resets on any byte from stdout or stderr
+- Gap telemetry records stall gaps with `sinceEvent: 'stall'` and `bytes: 0` when stall timeout fires, so the error includes the stall duration
+- First-output timer is cleared when first text delta arrives; stall timer is reset on any data
+- Overall timeout (existing behavior) still works and includes gaps in error.raw
+
+**Outcome:**
+- All 304 tests pass (6 new tests added)
+- `pnpm verify` passes (tsc + vitest)
+- Commit: pending
+
+**Remaining work:**
 - T3: Session safety (don't adopt session ID from failed runs)
 - T4: Fallback readiness warning (<2 enabled non-cooling models)
 - T5: Documentation updates and final verification

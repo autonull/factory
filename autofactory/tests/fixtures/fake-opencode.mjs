@@ -48,6 +48,9 @@ let removePlanItem = undefined
 let deleteFile = undefined
 let removeTestCase = undefined
 let stepFinish = false
+let firstOutputDelay = 0
+let stallDelay = 0
+let stallAfterChunk = 0
 const promptParts = []
 
 for (let i = 0; i < args.length; i++) {
@@ -88,6 +91,12 @@ for (let i = 0; i < args.length; i++) {
     chunks = Math.max(1, Number(args[++i]) || 3)
   } else if (a === '--step-finish') {
     stepFinish = true
+  } else if (a === '--first-output-delay') {
+    firstOutputDelay = Number(args[++i]) || 0
+  } else if (a === '--stall-delay') {
+    stallDelay = Number(args[++i]) || 0
+  } else if (a === '--stall-after-chunk') {
+    stallAfterChunk = Number(args[++i]) || 0
   } else {
     promptParts.push(a)
   }
@@ -217,6 +226,7 @@ const prompt = promptParts.join(' ')
 const now = () => Date.now()
 
 const write = (obj) => process.stdout.write(JSON.stringify(obj) + '\n')
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 if (sessionId && !/^ses/.test(sessionId)) {
   write({ type: 'error', timestamp: now(), sessionID: '', error: { type: 'unknown', message: 'Expected a string starting with "ses"' } })
@@ -229,9 +239,25 @@ if (badLine) {
   process.stdout.write('not json at all\n')
 }
 
-write({ type: 'step_start', timestamp: now(), sessionID: sid, part: { id: 'prt-fake', sessionID: sid, messageID: 'msg-fake', type: 'step-start' } })
+async function runWithDelays() {
+  write({ type: 'step_start', timestamp: now(), sessionID: sid, part: { id: 'prt-fake', sessionID: sid, messageID: 'msg-fake', type: 'step-start' } })
 
-if (!forcedFail && !hangMs) {
+  if (forcedFail || forcedContextError || hangMs) {
+    // These cases don't use delays
+    if (forcedFail) {
+      write({ type: 'error', timestamp: now(), sessionID: sid, error: { type: 'provider.quota', message: 'Add credits to continue, or switch to a free model', status: 402 } })
+      process.exit(1)
+    }
+    if (forcedContextError) {
+      write({ type: 'error', timestamp: now(), sessionID: sid, error: { type: 'context_length_exceeded', message: 'maximum context length exceeded', status: 400 } })
+      process.exit(1)
+    }
+    if (hangMs) {
+      setTimeout(() => {}, hangMs)
+      return
+    }
+  }
+
   const response = claimComplete
     ? 'Plan complete! All checkboxes are ticked. pnpm verify passes.'
     : `fake-opencode reply to: ${prompt}`
@@ -241,12 +267,24 @@ if (!forcedFail && !hangMs) {
   let totalReasoning = 0
   let totalCacheRead = 0
   let totalCacheWrite = 0
+  let chunkIndex = 0
+
+  // First output delay
+  if (firstOutputDelay > 0) {
+    await sleep(firstOutputDelay)
+  }
+
   for (let i = 0; i < response.length; i += step) {
     const chunk = response.slice(i, i + step)
     const chunkTokens = Math.max(1, Math.floor(chunk.length / 4))
     totalOutput += chunkTokens
+
+    // Stall delay after specific chunk
+    if (stallDelay > 0 && stallAfterChunk > 0 && chunkIndex === stallAfterChunk - 1) {
+      await sleep(stallDelay)
+    }
+
     if (stepFinish) {
-      // Emit text delta with object tokens (new format)
       write({
         type: 'text',
         timestamp: now(),
@@ -263,18 +301,18 @@ if (!forcedFail && !hangMs) {
         },
       })
     } else {
-      // Legacy numeric tokens
       write({ type: 'text', timestamp: now(), sessionID: sid, part: { type: 'text', text: chunk, tokens: chunkTokens } })
     }
+    chunkIndex++
   }
+
   if (stepFinish) {
-    // Emit step_finish with aggregate token object and cost
     totalInput = Math.floor(response.length / 4)
     totalReasoning = Math.floor(response.length / 8)
     totalCacheRead = Math.floor(response.length / 16)
     totalCacheWrite = Math.floor(response.length / 32)
     const totalTokens = totalInput + totalOutput + totalReasoning + totalCacheRead + totalCacheWrite
-    const costUsd = (totalTokens / 1_000_000) * 0.5 // mock $0.50 per 1M tokens
+    const costUsd = (totalTokens / 1_000_000) * 0.5
     write({
       type: 'step_finish',
       timestamp: now(),
@@ -292,21 +330,10 @@ if (!forcedFail && !hangMs) {
     })
   }
   write({ type: 'done', timestamp: now(), sessionID: sid })
-}
-
-if (forcedFail) {
-  write({ type: 'error', timestamp: now(), sessionID: sid, error: { type: 'provider.quota', message: 'Add credits to continue, or switch to a free model', status: 402 } })
-  process.exit(1)
-}
-
-if (forcedContextError) {
-  write({ type: 'error', timestamp: now(), sessionID: sid, error: { type: 'context_length_exceeded', message: 'maximum context length exceeded', status: 400 } })
-  process.exit(1)
-}
-
-if (hangMs) {
-  // never exit on purpose; the timer keeps the event loop alive
-  setTimeout(() => {}, hangMs)
-} else {
   process.exit(0)
 }
+
+runWithDelays().catch((err) => {
+  console.error('fake-opencode error:', err)
+  process.exit(1)
+})

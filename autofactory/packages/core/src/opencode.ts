@@ -45,6 +45,12 @@ export interface OpencodeError {
   raw?: unknown
 }
 
+export interface GapTelemetry {
+  gapMs: number
+  sinceEvent: string
+  bytes: number
+}
+
 export interface OpencodeResult {
   sessionID: string
   output: string
@@ -56,6 +62,9 @@ export interface OpencodeResult {
   error: OpencodeError | null
   lines: OpencodeLine[]
   parseErrors: Array<{ line: string; message: string }>
+  gaps: GapTelemetry[]
+  firstOutputMs: number | null
+  stallCount: number
 }
 
 export interface RunOpencodeOptions {
@@ -71,6 +80,8 @@ export interface RunOpencodeOptions {
   onEvent?: (line: OpencodeLine) => void
   signal?: AbortSignal
   env?: Record<string, string>
+  firstOutputTimeoutMs?: number
+  stallTimeoutMs?: number
 }
 
 const DEFAULT_BINARY = 'opencode'
@@ -78,6 +89,22 @@ const ENV_TIMEOUT_MS = Number(process.env.AUTOFACTORY_TIMEOUT_MS)
 const DEFAULT_TIMEOUT_MS =
   Number.isFinite(ENV_TIMEOUT_MS) && ENV_TIMEOUT_MS > 0 ? ENV_TIMEOUT_MS : 1_800_000
 const DEFAULT_STOP_GRACE_MS = 3_000
+
+// Watchdog env vars (no shorter than overall timeout for slow models)
+const ENV_FIRST_OUTPUT_TIMEOUT_MS = Number(process.env.AUTOFACTORY_FIRST_OUTPUT_TIMEOUT_MS)
+const DEFAULT_FIRST_OUTPUT_TIMEOUT_MS = Math.max(
+  Number.isFinite(ENV_FIRST_OUTPUT_TIMEOUT_MS) && ENV_FIRST_OUTPUT_TIMEOUT_MS > 0
+    ? ENV_FIRST_OUTPUT_TIMEOUT_MS
+    : 300_000, // 5 min default
+  DEFAULT_TIMEOUT_MS
+)
+const ENV_STALL_TIMEOUT_MS = Number(process.env.AUTOFACTORY_STALL_TIMEOUT_MS)
+const DEFAULT_STALL_TIMEOUT_MS = Math.max(
+  Number.isFinite(ENV_STALL_TIMEOUT_MS) && ENV_STALL_TIMEOUT_MS > 0
+    ? ENV_STALL_TIMEOUT_MS
+    : 300_000, // 5 min default
+  DEFAULT_TIMEOUT_MS
+)
 
 export function textOf(line: OpencodeLine): string | undefined {
   const part = line.part as Record<string, unknown> | undefined
@@ -169,6 +196,8 @@ export function runOpencode(options: RunOpencodeOptions): Promise<OpencodeResult
       onEvent,
       signal,
       env,
+      firstOutputTimeoutMs = DEFAULT_FIRST_OUTPUT_TIMEOUT_MS,
+      stallTimeoutMs = DEFAULT_STALL_TIMEOUT_MS,
     } = options
 
     const args: string[] = ['run', '--format', 'json', '--model', model]
@@ -191,25 +220,96 @@ export function runOpencode(options: RunOpencodeOptions): Promise<OpencodeResult
       error: null,
       lines: [],
       parseErrors: [],
+      gaps: [],
+      firstOutputMs: null,
+      stallCount: 0,
     }
 
     let buffer = ''
     let killedByUs = false
     let timedOut = false
     let timer: ReturnType<typeof setTimeout> | undefined
+    let firstOutputTimer: ReturnType<typeof setTimeout> | undefined
+    let stallTimer: ReturnType<typeof setTimeout> | undefined
     const start = Date.now()
+    let lastChunkTime = start
+    let firstOutputReceived = false
+
+    const recordGap = (sinceEvent: string, bytes: number): void => {
+      const now = Date.now()
+      const gapMs = now - lastChunkTime
+      if (gapMs > 0) {
+        result.gaps.push({ gapMs, sinceEvent, bytes })
+      }
+      lastChunkTime = now
+    }
+
+    const clearWatchdogs = (): void => {
+      if (firstOutputTimer) {
+        clearTimeout(firstOutputTimer)
+        firstOutputTimer = undefined
+      }
+      if (stallTimer) {
+        clearTimeout(stallTimer)
+        stallTimer = undefined
+      }
+    }
+
+    const triggerFirstOutputTimeout = (): void => {
+      timedOut = true
+      result.error = {
+        type: 'timeout',
+        message: `first output not received within ${firstOutputTimeoutMs} ms`,
+        raw: { signal: null, watchdog: 'first-output', gaps: result.gaps },
+      }
+      stop('SIGTERM')
+      setTimeout(hardStop, stopGraceMs)
+    }
+
+    const triggerStallTimeout = (): void => {
+      result.stallCount++
+      timedOut = true
+      // Record a gap for the stall period (time since last chunk)
+      const now = Date.now()
+      const stallGapMs = now - lastChunkTime
+      const stallGap: GapTelemetry = { gapMs: stallGapMs, sinceEvent: 'stall', bytes: 0 }
+      result.gaps.push(stallGap)
+      result.error = {
+        type: 'timeout',
+        message: `stall detected: no output for ${stallTimeoutMs} ms (stall #${result.stallCount})`,
+        raw: {
+          signal: null,
+          watchdog: 'stall',
+          stallCount: result.stallCount,
+          lastGap: stallGap,
+          gaps: result.gaps,
+        },
+      }
+      stop('SIGTERM')
+      setTimeout(hardStop, stopGraceMs)
+    }
+
+    const resetStallTimer = (): void => {
+      if (stallTimer) {
+        clearTimeout(stallTimer)
+      }
+      if (stallTimeoutMs > 0) {
+        stallTimer = setTimeout(triggerStallTimeout, stallTimeoutMs)
+        stallTimer.unref?.()
+      }
+    }
 
     const finish = (exitCode: number | null, signal: string | null): void => {
+      clearWatchdogs()
+      if (timer) {
+        clearTimeout(timer)
+      }
       result.exitCode = exitCode
       result.signal = signal
       result.durationMs = Date.now() - start
       if (result.error === null) {
         if (timedOut) {
-          result.error = {
-            type: 'timeout',
-            message: `opencode timed out after ${timeoutMs} ms`,
-            raw: { signal },
-          }
+          // error already set by watchdog
         } else if (killedByUs) {
           result.error = { type: 'killed', message: 'opencode was stopped', raw: { signal } }
         } else if (exitCode && exitCode !== 0) {
@@ -246,38 +346,56 @@ export function runOpencode(options: RunOpencodeOptions): Promise<OpencodeResult
 
     const stdout = child.stdout!
     const stderr = child.stderr!
-    stdout.on('data', (chunk: Buffer) => {
-      buffer += chunk.toString('utf8')
-      let idx: number
-      while ((idx = buffer.indexOf('\n')) >= 0) {
-        const line = buffer.slice(0, idx)
-        buffer = buffer.slice(idx + 1)
-        if (!line.trim()) continue
-        let parsed: OpencodeLine
-        try {
-          parsed = JSON.parse(line)
-        } catch (err) {
-          result.parseErrors.push({
-            line,
-            message: err instanceof Error ? err.message : String(err),
-          })
-          continue
+
+    const handleData = (chunk: Buffer, stream: 'stdout' | 'stderr'): void => {
+      // Any byte resets the stall timer
+      resetStallTimer()
+      recordGap(stream, chunk.length)
+
+      if (stream === 'stdout') {
+        buffer += chunk.toString('utf8')
+        let idx: number
+        while ((idx = buffer.indexOf('\n')) >= 0) {
+          const line = buffer.slice(0, idx)
+          buffer = buffer.slice(idx + 1)
+          if (!line.trim()) continue
+          let parsed: OpencodeLine
+          try {
+            parsed = JSON.parse(line)
+          } catch (err) {
+            result.parseErrors.push({
+              line,
+              message: err instanceof Error ? err.message : String(err),
+            })
+            continue
+          }
+          result.lines.push(parsed)
+          onEvent?.(parsed)
+          if (!result.sessionID && parsed.sessionID) {
+            result.sessionID = parsed.sessionID
+          }
+          const t = textOf(parsed)
+          if (t) {
+            if (!firstOutputReceived) {
+              firstOutputReceived = true
+              result.firstOutputMs = Date.now() - start
+              if (firstOutputTimer) {
+                clearTimeout(firstOutputTimer)
+                firstOutputTimer = undefined
+              }
+            }
+            result.output += t
+          }
+          result.tokens += tokensOf(parsed)
+          const c = costOf(parsed)
+          if (c !== undefined) result.usd = (result.usd ?? 0) + c
         }
-        result.lines.push(parsed)
-        onEvent?.(parsed)
-        if (!result.sessionID && parsed.sessionID) {
-          result.sessionID = parsed.sessionID
-        }
-        const t = textOf(parsed)
-        if (t) result.output += t
-        result.tokens += tokensOf(parsed)
-        const c = costOf(parsed)
-        if (c !== undefined) result.usd = (result.usd ?? 0) + c
       }
-    })
-    stderr.on('data', () => {
-      // consumed, not recorded in v1
-    })
+    }
+
+    stdout.on('data', (chunk: Buffer) => handleData(chunk, 'stdout'))
+    stderr.on('data', (chunk: Buffer) => handleData(chunk, 'stderr'))
+
     child.on('error', (err: NodeJS.ErrnoException) => {
       if (err.code === 'ENOENT') {
         result.error = {
@@ -303,7 +421,13 @@ export function runOpencode(options: RunOpencodeOptions): Promise<OpencodeResult
           onEvent?.(parsed)
           if (!result.sessionID && parsed.sessionID) result.sessionID = parsed.sessionID
           const t = textOf(parsed)
-          if (t) result.output += t
+          if (t) {
+            if (!firstOutputReceived) {
+              firstOutputReceived = true
+              result.firstOutputMs = Date.now() - start
+            }
+            result.output += t
+          }
           result.tokens += tokensOf(parsed)
           const c = costOf(parsed)
           if (c !== undefined) result.usd = (result.usd ?? 0) + c
@@ -315,14 +439,29 @@ export function runOpencode(options: RunOpencodeOptions): Promise<OpencodeResult
       finish(code ?? null, sig ?? null)
     })
 
+    // Overall timeout (existing behavior)
     if (timeoutMs > 0) {
       timer = setTimeout(() => {
         timedOut = true
+        result.error = {
+          type: 'timeout',
+          message: `opencode timed out after ${timeoutMs} ms`,
+          raw: { signal, watchdog: 'overall', gaps: result.gaps },
+        }
         stop('SIGTERM')
         setTimeout(hardStop, stopGraceMs)
       }, timeoutMs)
       timer.unref?.()
     }
+
+    // First-output watchdog
+    if (firstOutputTimeoutMs > 0) {
+      firstOutputTimer = setTimeout(triggerFirstOutputTimeout, firstOutputTimeoutMs)
+      firstOutputTimer.unref?.()
+    }
+
+    // Stall watchdog - starts after first output or immediately
+    resetStallTimer()
 
     if (signal) {
       const onAbort = (): void => {

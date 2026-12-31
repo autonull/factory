@@ -316,6 +316,9 @@ export async function continuePlanLoop(
           },
           lines: [],
           parseErrors: [],
+          gaps: [],
+          firstOutputMs: null,
+          stallCount: 0,
         }
       }
       sessionId = result.sessionID || sessionId

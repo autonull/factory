@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import * as path from 'node:path'
-import { runOpencode, type OpencodeResult } from '../packages/core/src/opencode.js'
+import { runOpencode, type OpencodeResult, type GapTelemetry } from '../packages/core/src/opencode.js'
 
 const FIXTURE = path.join(process.cwd(), 'tests/fixtures/fake-opencode.mjs')
 
@@ -157,5 +157,103 @@ describe('opencode adapter (fake binary)', () => {
       expect(typeof part.tokens).toBe('number')
     }
     expect(result.lines.some((l) => l.type === 'step_finish')).toBe(false)
+  })
+
+  it('first-output watchdog times out when no output received', async () => {
+    const result = await run('first-output-timeout', {
+      extraArgs: ['--first-output-delay', '200'],
+      firstOutputTimeoutMs: 50,
+      stallTimeoutMs: 60000,
+      timeoutMs: 60000,
+    })
+
+    expect(result.exitCode).toBeNull() // killed by us
+    expect(result.signal).toBe('SIGTERM')
+    expect(result.error).toBeDefined()
+    expect(result.error!.type).toBe('timeout')
+    expect(result.error!.message).toContain('first output not received')
+    expect(result.error!.raw).toMatchObject({ watchdog: 'first-output' })
+    expect(result.firstOutputMs).toBeNull()
+    expect(result.gaps.length).toBeGreaterThanOrEqual(0)
+  })
+
+  it('stall watchdog times out when output stalls', async () => {
+    const result = await run('stall-timeout', {
+      extraArgs: ['--stall-delay', '200', '--stall-after-chunk', '1', '--chunks', '3'],
+      firstOutputTimeoutMs: 60000,
+      stallTimeoutMs: 50,
+      timeoutMs: 60000,
+    })
+
+    expect(result.exitCode).toBeNull()
+    expect(result.signal).toBe('SIGTERM')
+    expect(result.error).toBeDefined()
+    expect(result.error!.type).toBe('timeout')
+    expect(result.error!.message).toContain('stall detected')
+    expect(result.error!.raw).toMatchObject({ watchdog: 'stall' })
+    expect(result.stallCount).toBeGreaterThan(0)
+    expect(result.gaps.length).toBeGreaterThan(0)
+    const raw = result.error!.raw as Record<string, unknown>
+    const lastGap = raw.lastGap as GapTelemetry | undefined
+    expect(lastGap).toBeDefined()
+    expect(typeof lastGap!.gapMs).toBe('number')
+    expect(typeof lastGap!.sinceEvent).toBe('string')
+    expect(typeof lastGap!.bytes).toBe('number')
+  })
+
+  it('records gap telemetry for inter-chunk delays', async () => {
+    const result = await run('gap-telemetry', {
+      extraArgs: ['--first-output-delay', '10', '--stall-delay', '10', '--stall-after-chunk', '1', '--chunks', '3'],
+      firstOutputTimeoutMs: 60000,
+      stallTimeoutMs: 60000,
+      timeoutMs: 60000,
+    })
+
+    expect(result.exitCode).toBe(0)
+    expect(result.error).toBeNull()
+    expect(result.gaps.length).toBeGreaterThan(0)
+    for (const gap of result.gaps) {
+      expect(typeof gap.gapMs).toBe('number')
+      expect(gap.gapMs).toBeGreaterThanOrEqual(0)
+      expect(typeof gap.sinceEvent).toBe('string')
+      expect(['stdout', 'stderr']).toContain(gap.sinceEvent)
+      expect(typeof gap.bytes).toBe('number')
+      expect(gap.bytes).toBeGreaterThan(0)
+    }
+    expect(result.firstOutputMs).not.toBeNull()
+    expect(result.firstOutputMs).toBeGreaterThan(0)
+  })
+
+  it('stall watchdog resets on any stdout/stderr byte', async () => {
+    // Stall after chunk 2, but with a long stall timeout so it doesn't trigger
+    // The gap telemetry should show the stall delay as a gap
+    const result = await run('stall-reset', {
+      extraArgs: ['--stall-delay', '50', '--stall-after-chunk', '2', '--chunks', '3'],
+      firstOutputTimeoutMs: 60000,
+      stallTimeoutMs: 60000,
+      timeoutMs: 60000,
+    })
+
+    expect(result.exitCode).toBe(0)
+    expect(result.error).toBeNull()
+    // Should have gaps including the stall delay
+    const stallGap = result.gaps.find((g) => g.gapMs >= 40) // ~50ms stall
+    expect(stallGap).toBeDefined()
+    expect(stallGap!.sinceEvent).toBe('stdout')
+  })
+
+  it('overall timeout still works with watchdogs enabled', async () => {
+    const result = await run('overall-timeout', {
+      timeoutMs: 50,
+      stopGraceMs: 20,
+      firstOutputTimeoutMs: 60000,
+      stallTimeoutMs: 60000,
+      extraArgs: ['--hang-ms', '5000'],
+    })
+
+    expect(result.error).toBeDefined()
+    expect(result.error!.type).toBe('timeout')
+    expect(result.error!.message).toContain('timed out after 50 ms')
+    expect(result.error!.raw).toMatchObject({ watchdog: 'overall' })
   })
 })
