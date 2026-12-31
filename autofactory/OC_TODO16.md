@@ -76,3 +76,17 @@ AUTOFACTORY_MODEL=openrouter/deepseek/deepseek-v4.1-flash-1214 \
 - No external communication or pushes.
 - No redesign of flow/planloop semantics beyond model selection/fallback and
   readiness/reporting.
+
+## 6. Outcome (2026-12-31)
+
+- S1–S3 were implemented by autofactory itself via `continue-plan-loop` on
+  objective `autofactory/todo16` using
+  `kilo/nvidia/nemotron-3.5-super-vl:free` (3 iterations, objective achieved,
+  commits `87a504a`, `0fd8659`, `dca031b`).
+- Added `tests/setup.ts` so the test suite provides a deterministic fake model
+  by default; S2's stricter model resolution otherwise failed the suite in a
+  shell without `AUTOFACTORY_MODEL` set.
+- `pnpm verify` green: 38 files / 289 tests.
+- Self-host command shape: `pnpm factory objective ... --plan TODO16.md` then
+  `AUTOFACTORY_MODEL=<model> pnpm factory run autofactory todo16` (or serve
+  and queue from the dashboard).
