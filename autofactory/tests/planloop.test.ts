@@ -336,4 +336,152 @@ describe('continuePlanLoop', () => {
       else process.env.AUTOFACTORY_MODEL = savedModel
     }
   })
+
+  it('recovers a single cooled model after bounded cooldown wait', async () => {
+    const savedModel = process.env.AUTOFACTORY_MODEL
+    delete process.env.AUTOFACTORY_MODEL
+    const dir = path.join(root, 'cooldown-recover')
+    const cRepo = path.join(dir, 'repo')
+    fs.mkdirSync(cRepo, { recursive: true })
+    fs.writeFileSync(path.join(cRepo, 'TODO.md'), '- [x] done\n', 'utf8')
+    fs.mkdirSync(path.join(dir, 'data'), { recursive: true })
+    fs.writeFileSync(
+      path.join(dir, 'data', 'models.json'),
+      JSON.stringify([
+        { id: 'solo', provider: 'p', quality: 80, enabled: true, priority: 0, schemaVersion: 2 },
+      ]),
+      'utf8',
+    )
+    const cStore = new FileStore(path.join(dir, 'data'))
+    cStore.writeProject(newProject('proj', 'Proj', cRepo))
+    const stateFile = path.join(dir, 'fail-state.json')
+    const objective = newObjective('proj', 'obj', 'Cooldown', 'Recover', {
+      planPath: 'TODO.md',
+      acceptance: [{ probe: 'plan.progress', op: 'pass', target: true }],
+    })
+    cStore.writeObjective('proj', objective)
+    try {
+      const result = await continuePlanLoop(cStore, 'proj', 'obj', objective, {
+        planPath: 'TODO.md',
+        binary: FIXTURE,
+        extraArgs: ['--fail-count', '1', '--fail-state', stateFile],
+        maxIterations: 1,
+        maxLmAttempts: 3,
+        cooldownSec: 0.05,
+      })
+      expect(result.status).toBe('achieved')
+      expect(result.attempt).toBe(2)
+      const lm = cStore.readStepRun('proj', 'obj', result.flowRunId, 'lm-1')!
+      expect(lm.status).toBe('completed')
+      expect((lm.output?.retries as string[]).some((r) => r.includes('almost'))).toBe(false)
+      expect((lm.output?.retries as string[]).some((r) => r.includes('waiting'))).toBe(true)
+      const decisions = cStore.listDecisions('proj', 'obj')
+      expect(decisions.some((d) => d.type === 'retry' && d.reason.includes('no ready model'))).toBe(true)
+      expect(decisions.some((d) => d.type === 'degrade' && d.reason.includes('cooled down'))).toBe(true)
+    } finally {
+      if (savedModel === undefined) delete process.env.AUTOFACTORY_MODEL
+      else process.env.AUTOFACTORY_MODEL = savedModel
+    }
+  })
+
+  it('aborts a cooldown wait promptly on signal', async () => {
+    const savedModel = process.env.AUTOFACTORY_MODEL
+    delete process.env.AUTOFACTORY_MODEL
+    const dir = path.join(root, 'cooldown-abort')
+    const cRepo = path.join(dir, 'repo')
+    fs.mkdirSync(cRepo, { recursive: true })
+    fs.writeFileSync(path.join(cRepo, 'TODO.md'), '- [ ] todo\n', 'utf8')
+    fs.mkdirSync(path.join(dir, 'data'), { recursive: true })
+    fs.writeFileSync(
+      path.join(dir, 'data', 'models.json'),
+      JSON.stringify([
+        { id: 'solo', provider: 'p', quality: 80, enabled: true, priority: 0, schemaVersion: 2 },
+      ]),
+      'utf8',
+    )
+    const cStore = new FileStore(path.join(dir, 'data'))
+    cStore.writeProject(newProject('proj', 'Proj', cRepo))
+    const objective = newObjective('proj', 'obj', 'CooldownAbort', 'Abort', {
+      planPath: 'TODO.md',
+      acceptance: [{ probe: 'plan.progress', op: 'pass', target: true }],
+    })
+    cStore.writeObjective('proj', objective)
+    try {
+      const controller = new AbortController()
+      const start = Date.now()
+      setTimeout(() => controller.abort(), 150)
+      const result = await continuePlanLoop(cStore, 'proj', 'obj', objective, {
+        planPath: 'TODO.md',
+        binary: FIXTURE,
+        extraArgs: ['--fail'],
+        maxIterations: 1,
+        maxLmAttempts: 3,
+        cooldownSec: 5,
+        signal: controller.signal,
+      })
+      expect(result.status).toBe('failed')
+      expect(Date.now() - start).toBeLessThan(2000)
+      const decisions = cStore.listDecisions('proj', 'obj')
+      expect(decisions.some((d) => d.type === 'retry' && d.reason.includes('no ready model'))).toBe(true)
+    } finally {
+      if (savedModel === undefined) delete process.env.AUTOFACTORY_MODEL
+      else process.env.AUTOFACTORY_MODEL = savedModel
+    }
+  })
+
+  it('fails cleanly when LM attempts or cooldown wait bounds are exhausted', async () => {
+    const savedModel = process.env.AUTOFACTORY_MODEL
+    delete process.env.AUTOFACTORY_MODEL
+    const dir = path.join(root, 'cooldown-bounds')
+    const cRepo = path.join(dir, 'repo')
+    fs.mkdirSync(cRepo, { recursive: true })
+    fs.writeFileSync(path.join(cRepo, 'TODO.md'), '- [ ] todo\n', 'utf8')
+    fs.mkdirSync(path.join(dir, 'data'), { recursive: true })
+    fs.writeFileSync(
+      path.join(dir, 'data', 'models.json'),
+      JSON.stringify([
+        { id: 'solo', provider: 'p', quality: 80, enabled: true, priority: 0, schemaVersion: 2 },
+      ]),
+      'utf8',
+    )
+    const cStore = new FileStore(path.join(dir, 'data'))
+    cStore.writeProject(newProject('proj', 'Proj', cRepo))
+    const objective = newObjective('proj', 'obj', 'CooldownBounds', 'Bounds', {
+      planPath: 'TODO.md',
+      acceptance: [{ probe: 'plan.progress', op: 'pass', target: true }],
+    })
+    cStore.writeObjective('proj', objective)
+    try {
+      const start = Date.now()
+      const result = await continuePlanLoop(cStore, 'proj', 'obj', objective, {
+        planPath: 'TODO.md',
+        binary: FIXTURE,
+        extraArgs: ['--fail'],
+        maxIterations: 1,
+        maxLmAttempts: 2,
+        cooldownSec: 0.02,
+      })
+      expect(result.status).toBe('failed')
+      expect(result.attempt).toBe(2)
+      expect(Date.now() - start).toBeLessThan(2000)
+
+      cStore.writeObjective('proj', { ...objective, id: 'obj2' })
+      const obj2 = cStore.readObjective('proj', 'obj2')!
+      const bounded = await continuePlanLoop(cStore, 'proj', 'obj2', obj2, {
+        planPath: 'TODO.md',
+        binary: FIXTURE,
+        extraArgs: ['--fail'],
+        maxIterations: 1,
+        maxLmAttempts: 3,
+        cooldownSec: 5,
+        cooldownWaitMaxMs: 50,
+      })
+      expect(bounded.status).toBe('failed')
+      const decisions = cStore.listDecisions('proj', 'obj2')
+      expect(decisions.some((d) => d.reason.includes('exceeds bound'))).toBe(true)
+    } finally {
+      if (savedModel === undefined) delete process.env.AUTOFACTORY_MODEL
+      else process.env.AUTOFACTORY_MODEL = savedModel
+    }
+  })
 })

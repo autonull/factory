@@ -60,6 +60,9 @@ export interface ContinuePlanOptions {
   signal?: AbortSignal
   binary?: string  // test override for the opencode binary
   extraArgs?: string[]  // test override (e.g. --fail-count/--fail-state)
+  maxLmAttempts?: number  // per-iteration LM attempts (default 3)
+  cooldownSec?: number  // model cooldown after failure (default 60)
+  cooldownWaitMaxMs?: number  // bound on waiting for cooldown expiry
 }
 
 export interface ContinuePlanResult {
@@ -71,6 +74,49 @@ export interface ContinuePlanResult {
 
 const DEFAULT_MAX_ITERATIONS = 10
 const DEFAULT_CONTEXT_THRESHOLD_PERCENT = 80
+const DEFAULT_MAX_LM_ATTEMPTS = 3
+const DEFAULT_COOLDOWN_SEC = 60
+const DEFAULT_COOLDOWN_WAIT_MAX_MS = 65_000
+
+function envNumber(name: string): number | undefined {
+  const raw = process.env[name]
+  if (raw === undefined || raw.trim() === '') return undefined
+  const n = Number(raw)
+  return Number.isFinite(n) ? n : undefined
+}
+
+function sleepAbortable(ms: number, signal?: AbortSignal): Promise<boolean> {
+  if (ms <= 0) return Promise.resolve(!signal?.aborted)
+  if (signal?.aborted) return Promise.resolve(false)
+  return new Promise((resolve) => {
+    const onAbort = (): void => {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', onAbort)
+      resolve(false)
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve(true)
+    }, ms)
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
+function earliestCooldownWaitMs(
+  models: Array<{ enabled?: boolean; cooldownUntil?: string }>,
+  nowMs = Date.now(),
+): number | undefined {
+  let best: number | undefined
+  for (const m of models) {
+    if (m.enabled === false) continue
+    if (!m.cooldownUntil) return 0
+    const until = new Date(m.cooldownUntil).getTime()
+    if (!Number.isFinite(until)) continue
+    const wait = Math.max(0, until - nowMs)
+    if (best === undefined || wait < best) best = wait
+  }
+  return best
+}
 
 export async function continuePlanLoop(
   store: FileStore,
@@ -85,6 +131,14 @@ export async function continuePlanLoop(
     maxIterations = DEFAULT_MAX_ITERATIONS,
     binary = process.env.AUTOFACTORY_OPENCODE_BIN,
   } = options
+  const maxLmAttempts =
+    options.maxLmAttempts ?? envNumber('AUTOFACTORY_LM_MAX_ATTEMPTS') ?? DEFAULT_MAX_LM_ATTEMPTS
+  const cooldownSec =
+    options.cooldownSec ?? envNumber('AUTOFACTORY_COOLDOWN_SEC') ?? DEFAULT_COOLDOWN_SEC
+  const cooldownWaitMaxMs =
+    options.cooldownWaitMaxMs ??
+    envNumber('AUTOFACTORY_COOLDOWN_WAIT_MAX_MS') ??
+    DEFAULT_COOLDOWN_WAIT_MAX_MS
 
   const project = store.readProject(pid)
   const repoDir = project?.repoPath ?? pid
@@ -185,7 +239,7 @@ export async function continuePlanLoop(
     }
     store.writeStepRun(pid, oid, flowRunId, lmStepRun)
 
-    const maxAttempts = 3
+    const maxAttempts = maxLmAttempts
     let currentModel = model
     let result: OpencodeResult
     let attempt = 0
@@ -305,15 +359,63 @@ export async function continuePlanLoop(
           oid,
           flowRunId,
           modelId: currentModel,
-          cooldownSec: 60,
+          cooldownSec,
           tokens: result.tokens,
         })
         retryNotes.push(`attempt ${attempt}: model ${currentModel} cooled down`)
       }
       if (attempt >= maxAttempts) break
       const allModels = loadModels(store.root)
-      const nxt = selectModel(allModels, routingOptions) ?? nextModel(allModels)
-      if (!nxt) break // no more models available
+      let nxt = selectModel(allModels, routingOptions) ?? nextModel(allModels)
+      if (!nxt) {
+        // No ready model: bounded, abortable wait for the earliest cooldown.
+        const waitMs = earliestCooldownWaitMs(allModels)
+        if (waitMs === undefined) break // no enabled models at all
+        if (waitMs > cooldownWaitMaxMs) {
+          store.appendDecision(
+            pid,
+            oid,
+            newDecision(
+              flowRunId,
+              'degrade',
+              `no ready model; cooldown wait ${waitMs}ms exceeds bound ${cooldownWaitMaxMs}ms`,
+              'agent',
+            ),
+          )
+          break
+        }
+        store.appendDecision(
+          pid,
+          oid,
+          newDecision(
+            flowRunId,
+            'retry',
+            `no ready model after cooling ${currentModel ?? 'unknown'}; waiting ${waitMs}ms for cooldown`,
+            'agent',
+          ),
+        )
+        retryNotes.push(`attempt ${attempt}: waiting ${waitMs}ms for model cooldown`)
+        const waited = await sleepAbortable(waitMs, options.signal)
+        if (!waited) {
+          lmError = 'cancelled'
+          break
+        }
+        const reloaded = loadModels(store.root)
+        nxt = selectModel(reloaded, routingOptions) ?? nextModel(reloaded)
+        if (!nxt) {
+          store.appendDecision(
+            pid,
+            oid,
+            newDecision(
+              flowRunId,
+              'degrade',
+              'no ready model after cooldown wait',
+              'agent',
+            ),
+          )
+          break
+        }
+      }
       currentModel = nxt.id
     }
 
