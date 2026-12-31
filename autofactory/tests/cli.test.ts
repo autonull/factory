@@ -232,4 +232,69 @@ describe('CLI models', () => {
     expect(res.status).toBe(1)
     expect(res.stderr).toContain('models: model not found: nope/m')
   })
+
+  it('--order <id1>,<id2>,... reorders models by priority and persists', () => {
+    const dataDir = path.join(root, 'models-order-data')
+    const repo = path.join(root, 'models-order-repo')
+    fs.mkdirSync(repo, { recursive: true })
+    const env = { AUTOFACTORY_DATA_DIR: dataDir }
+    expect(runCli(['init', repo], env).status).toBe(0)
+    fs.writeFileSync(
+      path.join(dataDir, 'models.json'),
+      JSON.stringify([
+        { id: 'p/m1', provider: 'p', quality: 90, enabled: true, priority: 0, schemaVersion: 2 },
+        { id: 'p/m2', provider: 'p', quality: 80, enabled: true, priority: 1, schemaVersion: 2 },
+        { id: 'q/m3', provider: 'q', quality: 70, enabled: true, priority: 2, schemaVersion: 2 },
+      ]),
+      'utf8',
+    )
+    const res = runCli(['models', '--order', 'q/m3,p/m1'], env)
+    expect(res.status).toBe(0)
+    expect(res.stdout).toContain('q/m3\tq\ttrue\t70\t0')
+    expect(res.stdout).toContain('p/m1\tp\ttrue\t90\t1')
+    expect(res.stdout).toContain('p/m2\tp\ttrue\t80\t2')
+    const onDisk = JSON.parse(
+      fs.readFileSync(path.join(dataDir, 'models.json'), 'utf8'),
+    ) as Array<{ id: string; priority: number }>
+    expect(onDisk.map((m) => m.id)).toEqual(['q/m3', 'p/m1', 'p/m2'])
+    expect(onDisk.find((m) => m.id === 'q/m3')?.priority).toBe(0)
+    expect(onDisk.find((m) => m.id === 'p/m1')?.priority).toBe(1)
+    expect(onDisk.find((m) => m.id === 'p/m2')?.priority).toBe(2)
+  })
+
+  it('--order combined with --sync and --enable works together', () => {
+    const dataDir = path.join(root, 'models-combined-data')
+    const repo = path.join(root, 'models-combined-repo')
+    fs.mkdirSync(repo, { recursive: true })
+    const env = { AUTOFACTORY_DATA_DIR: dataDir }
+    expect(runCli(['init', repo], env).status).toBe(0)
+    fs.writeFileSync(
+      path.join(dataDir, 'models.json'),
+      JSON.stringify([
+        { id: 'p/m1', provider: 'p', quality: 90, enabled: false, priority: 0, schemaVersion: 2 },
+      ]),
+      'utf8',
+    )
+    const binDir = path.join(root, 'models-combined-bin')
+    fs.mkdirSync(binDir, { recursive: true })
+    const stub = path.join(binDir, 'opencode')
+    fs.writeFileSync(stub, '#!/bin/sh\nprintf "p/m1\\np/m2\\nq/m3\\n"\n', 'utf8')
+    fs.chmodSync(stub, 0o755)
+    const res = runCli(
+      ['models', '--sync', '--enable', 'p/m1', '--order', 'q/m3,p/m2,p/m1'],
+      { ...env, AUTOFACTORY_OPENCODE_BIN: stub },
+    )
+    expect(res.status).toBe(0)
+    expect(res.stdout).toContain('q/m3\tq\ttrue\t80\t0')
+    expect(res.stdout).toContain('p/m2\tp\ttrue\t80\t1')
+    expect(res.stdout).toContain('p/m1\tp\ttrue\t90\t2')
+    const onDisk = JSON.parse(
+      fs.readFileSync(path.join(dataDir, 'models.json'), 'utf8'),
+    ) as Array<{ id: string; enabled: boolean; priority: number }>
+    expect(onDisk.map((m) => m.id)).toEqual(['q/m3', 'p/m2', 'p/m1'])
+    expect(onDisk.find((m) => m.id === 'p/m1')?.enabled).toBe(true)
+    expect(onDisk.find((m) => m.id === 'q/m3')?.priority).toBe(0)
+    expect(onDisk.find((m) => m.id === 'p/m2')?.priority).toBe(1)
+    expect(onDisk.find((m) => m.id === 'p/m1')?.priority).toBe(2)
+  })
 })

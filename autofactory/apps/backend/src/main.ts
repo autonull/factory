@@ -8,7 +8,7 @@ import {
 } from '../../../packages/core/src/types.js'
 import { builtinFlow, builtinPromptFlow } from '../../../packages/core/src/flows.js'
 import { runFlow } from '../../../packages/core/src/flow.js'
-import { seedModels, loadModels, saveModels, syncModels } from '../../../packages/core/src/models.js'
+import { seedModels, loadModels, saveModels, syncModels, reorderModels } from '../../../packages/core/src/models.js'
 import { getPreset, renderPreset } from '../../../packages/core/src/prompts.js'
 import { superviseObjective } from '../../../packages/core/src/supervise.js'
 import { runPreflight } from '../../../packages/core/src/preflight.js'
@@ -361,12 +361,16 @@ async function main(): Promise<void> {
     case 'models': {
       const { positionals, flags } = parseFlags(args)
       if (positionals.length > 0) {
-        console.error('usage: autofactory models [--sync] [--enable <id>]')
+        console.error('usage: autofactory models [--sync] [--enable <id>] [--order <id1>,<id2>,...]')
         process.exit(2)
       }
       const sync = flags.sync === true
       const enableId =
         typeof flags.enable === 'string' && flags.enable ? flags.enable : undefined
+      const orderIds =
+        typeof flags.order === 'string' && flags.order
+          ? flags.order.split(',').map((s) => s.trim()).filter(Boolean)
+          : undefined
       let models = loadModels(dataDir)
       if (sync) {
         models = syncModels(dataDir)
@@ -379,6 +383,9 @@ async function main(): Promise<void> {
         }
         found.enabled = true
         saveModels(dataDir, models)
+      }
+      if (orderIds) {
+        models = reorderModels(dataDir, orderIds)
       }
       console.log('id\tprovider\tenabled\tquality\tpriority')
       for (const m of models) {

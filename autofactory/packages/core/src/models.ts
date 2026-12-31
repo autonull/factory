@@ -360,6 +360,27 @@ export function modelEnabled(models: ModelProfile[], id: string): boolean {
 }
 
 /**
+ * Reorder model profiles by setting their `priority` field.
+ * Models in `order` get priority 0..N in the given order; models not in
+ * `order` keep their relative order after the ordered ones.
+ * Returns the reordered list and persists it to `data/models.json`.
+ */
+export function reorderModels(
+  dataDir: string,
+  order: string[],
+): ModelProfile[] {
+  const models = loadModels(dataDir)
+  const orderSet = new Set(order)
+  const ordered = order
+    .map((id) => models.find((m) => m.id === id))
+    .filter((m): m is ModelProfile => m !== undefined)
+  const remaining = models.filter((m) => !orderSet.has(m.id))
+  const reordered = [...ordered, ...remaining].map((m, i) => ({ ...m, priority: i }))
+  saveModels(dataDir, reordered)
+  return reordered
+}
+
+/**
  * Record an LM failure on `modelId`: cool the model down, persist models.json,
  * and append a `degrade` Decision plus a `Usage` entry to the objective log.
  */

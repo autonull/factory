@@ -19,7 +19,7 @@ pnpm factory objective <proj> <id> "<title>" [--plan TODO.md | --prompt "..." | 
 pnpm factory run <proj> <id> [flow-id]       # execute objective; flow-id supervise runs deterministic baseline (+ optional replan)
 pnpm factory status <proj> <id> [--json]
 pnpm factory preflight <repo>                # git/opencode/data dir/disk/artifact-path checks
-pnpm factory models [--sync] [--enable <id>] # inspect/sync model profiles (data/models.json)
+pnpm factory models [--sync] [--enable <id>] [--order <id1>,<id2>,...] # inspect/sync/reorder model profiles (data/models.json)
 pnpm factory cleanup [proj] [--keep-runs N] [--keep-logs N]  # bounded retention cleanup
 pnpm factory serve --port 8093               # HTTP + WebSocket dashboard
 ```
@@ -140,6 +140,16 @@ enabled/cooldown/context/budget. The mode comes from `objective.routingMode`
 or the `thrift` dial (0→quality, 1→balanced, 2→frugal). An LM failure cools
 the model and records a `Decision`/`Usage`. Model ids are full
 `provider/model` strings.
+
+### Model ordering examples
+
+```bash
+# Set priority order: #1 ultra, #2 super, then the rest
+pnpm factory models --order "nvidia/nvidia/nemotron-3-ultra-550b-a55b,kilo/nvidia/nemotron-3.5-super-vl:free"
+
+# Combine with --sync and --enable: sync from opencode, enable a model, then reorder
+pnpm factory models --sync --enable "p/m1" --order "q/m3,p/m2,p/m1"
+```
 
 ## Artifacts, reports, feedback
 

@@ -8,7 +8,7 @@ One verified slice per commit (`pnpm verify` green, checkbox ticked).
 - [x] S3 models CLI: add `pnpm factory models [--sync] [--enable <id>]` to inspect/synchronize model profiles, update README self-host commands, and cover with tests
 - [x] S4 probe env isolation: strip `AUTOFACTORY_MODEL` from spawned probe environments so `verify`/`test` probes cannot pass only because the runner selected a model; cover with tests
 - [x] S5 plan-loop handoff notes: update continue-plan full/delta prompts to require updating plan notes/progress and recording outcome/remaining work in the plan or handoff; cover with prompt tests
-- [ ] S6 models CLI ordering: add `pnpm factory models --order <id1>,<id2>,...` to set model priority order (combined with `--enable`/`--sync`), with tests and README examples
+- [x] S6 models CLI ordering: add `pnpm factory models --order <id1>,<id2>,...` to set model priority order (combined with `--enable`/`--sync`), with tests and README examples
 - [ ] S7 self-host docs: document clean-shell verification, model ordering (#1 ultra, #2 super), and probe env isolation in README/OC_TODO16; verification notes
 
 Notes:
