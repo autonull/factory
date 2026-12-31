@@ -15,7 +15,7 @@ scripts (`factory`, `factory:serve`, `factory:verify`, ...) point here;
 cd autofactory
 pnpm verify                                  # tsc --noEmit && vitest run
 pnpm factory init /path/to/repo              # register a project (seeds models.json from AUTOFACTORY_MODEL)
-pnpm factory objective <proj> <id> "<title>" [--plan TODO.md | --prompt "..." | --preset <id>] [--probe verify] [--dispatch continue|fresh|fork] [--autonomy L0..L5] [--autonomy-preset interactive|balanced|flow|overnight] [--routing-mode priority|frugal|balanced|quality] [--quality-floor 60] [--max-iterations 10] [--max-attempts 1]
+pnpm factory objective <proj> <id> "<title>" [--plan TODO.md | --prompt "..." | --preset <id>] [--probe verify] [--dispatch continue|fresh|fork] [--autonomy L0..L5] [--autonomy-preset interactive|balanced|flow|overnight] [--routing-mode priority|frugal|balanced|quality] [--quality-floor 60] [--max-iterations 10] [--max-attempts 1] [--deadline YYYY-MM-DD]
 pnpm factory run <proj> <id> [flow-id]       # execute objective; flow-id supervise runs deterministic baseline (+ optional replan)
 pnpm factory status <proj> <id> [--json]
 pnpm factory preflight <repo>                # git/opencode/data dir/disk/artifact-path checks
@@ -45,7 +45,7 @@ Environment:
 
 - **Projects** — portfolio summary stats, search/filter by project/objective
   and status (persisted in `localStorage` with Clear); keyboard shortcuts
-  (`/` search, `n` new objective, `g` then `p/i/a/m` navigate); project cards
+  (`/` search, `n` new objective, `g` then `p/t/i/a/m` navigate); project cards
   with Settings/Health shortcuts; add a project;
   queue a new objective (id, title, plan path or prompt/preset, probe,
   autonomy preset, max iterations/attempts); collapsible project settings
@@ -68,6 +68,9 @@ Environment:
   banner; success actions still use transient toasts.
 - **Layout** — responsive single-column mobile stacking, labeled accessible
   form fields, and clear dark-theme hierarchy with mono styling for data.
+- **Timeline** — upcoming objective deadlines sorted soonest first with
+  overdue/urgency and status indicators; set an optional deadline when queuing
+  an objective.
 - **Inbox** — per-project proposals and human gates; create a pending
   non-gate proposal (objective, kind, reason, before/after JSON) and accept/reject with
   reason (gate proposals resume or abandon the paused flow).

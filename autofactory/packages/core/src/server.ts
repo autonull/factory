@@ -469,6 +469,7 @@ async function dispatch(
     const planPath = typeof p.planPath === 'string' && p.planPath ? p.planPath : undefined
     const prompt = typeof p.prompt === 'string' && p.prompt ? p.prompt : undefined
     if (planPath && prompt) throw new Error('task.add: use either planPath or prompt, not both')
+    const deadline = typeof p.deadline === 'string' && p.deadline ? p.deadline : undefined
     const rawAutonomyPreset =
       typeof p.autonomyPreset === 'string' ? p.autonomyPreset : undefined
     const autonomyPreset =
@@ -526,6 +527,7 @@ async function dispatch(
       qualityFloor: typeof p.qualityFloor === 'number' ? p.qualityFloor : undefined,
       maxIterations,
       maxAttempts,
+      deadline,
     })
     store.writeObjective(pid, objective)
     runner.enqueue(pid, objective.id)
@@ -913,6 +915,7 @@ function newObjectiveLike(
     qualityFloor?: number
     maxIterations?: number
     maxAttempts?: number
+    deadline?: string
   },
 ) {
   return newObjective(pid, oid, title, statement, {
@@ -926,5 +929,6 @@ function newObjectiveLike(
     ...(input.qualityFloor !== undefined ? { qualityFloor: input.qualityFloor } : {}),
     ...(input.maxIterations !== undefined ? { maxIterations: input.maxIterations } : {}),
     ...(input.maxAttempts !== undefined ? { maxAttempts: input.maxAttempts } : {}),
+    ...(input.deadline ? { deadline: input.deadline } : {}),
   })
 }

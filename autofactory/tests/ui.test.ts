@@ -214,6 +214,8 @@ describe('autofactory UI/server integration', () => {
         'id="proposal-reason"', 'id="proposal-before"', 'id="proposal-after"',
         'submitProposal', 'populateProposalObjectiveSelect',
         'task.archive', 'task.delete', 'archiveObjective', 'deleteObjective',
+        'id="nav-timeline"', 'id="view-timeline"', 'id="timeline-list"', 'renderTimeline',
+        'id="obj-deadline"', 'deadline:', 'showTimeline',
       ]) {
         expect(body).toContain(marker)
       }

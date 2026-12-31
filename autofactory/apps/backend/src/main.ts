@@ -86,7 +86,7 @@ async function main(): Promise<void> {
       const [pid, oid, title, ...statementParts] = positionals
       if (!pid || !oid || !title) {
         console.error(
-          'usage: autofactory objective <project> <id> <title> [statement] [--plan <path> | --prompt <text>] [--probe <name>] [--autonomy-preset <name>] [--routing-mode <mode>] [--max-iterations <n>] [--max-attempts <n>]',
+          'usage: autofactory objective <project> <id> <title> [statement] [--plan <path> | --prompt <text>] [--probe <name>] [--autonomy-preset <name>] [--routing-mode <mode>] [--max-iterations <n>] [--max-attempts <n>] [--deadline <YYYY-MM-DD>]',
         )
         process.exit(2)
       }
@@ -178,6 +178,7 @@ async function main(): Promise<void> {
       }
       const maxIterations = parsePositiveInt(maxIterationsRaw, 'max-iterations')
       const maxAttempts = parsePositiveInt(maxAttemptsRaw, 'max-attempts')
+      const deadline = typeof flags.deadline === 'string' && flags.deadline ? flags.deadline : undefined
       const autonomy =
         rawAutonomy === 'L0' ||
         rawAutonomy === 'L1' ||
@@ -204,6 +205,7 @@ async function main(): Promise<void> {
         ...(qualityFloor !== undefined ? { qualityFloor } : {}),
         ...(maxIterations !== undefined ? { maxIterations } : {}),
         ...(maxAttempts !== undefined ? { maxAttempts } : {}),
+        ...(deadline ? { deadline } : {}),
       })
       store.writeObjective(pid, objective)
       console.log(

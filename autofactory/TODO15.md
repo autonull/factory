@@ -11,6 +11,7 @@ One verified slice per commit (`pnpm verify` green, checkbox ticked).
 - [x] U6 follow-up UX: report copy/download, persisted project/objective filters with clear action, and keyboard shortcuts (`/` search, `n` new objective, `g` then `p/i/a/m` navigate) with hint (tests)
 - [x] U7 proposal creation UI: `proposal.add` RPC for pending user proposals (validated kind, before/after objects) and Inbox new-proposal form with objective picker and JSON validation (tests)
 - [x] U8 objective archive/delete UI: `task.archive` (moves objective folder into project archive) and `task.delete` (requires confirm; removes objective files) RPCs with detail actions and tests
+- [x] U9 timeline/deadlines: optional objective `deadline` (CLI/dashboard/task.add), Timeline view sorted soonest first with overdue/urgency/status indicators, and `g t` shortcut (tests)
 
 Notes:
 - Keep RPC names stable; keep dashboard marker tests and script-syntax test green.

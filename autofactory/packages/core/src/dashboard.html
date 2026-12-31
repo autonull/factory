@@ -125,6 +125,7 @@
   .stat-value { font-size:22px; font-weight:700; line-height:1.25; margin-top:2px; }
   .stat-detail { font-size:11px; color:var(--muted); }
   .project-actions { display:flex; gap:6px; flex-wrap:wrap; }
+  .timeline-item { cursor:pointer; }
   .project-actions button { padding:4px 9px; font-size:11px; }
   .card-tools { border-top:1px solid var(--line-soft); margin-top:16px; padding-top:6px; }
   .progress { height:7px; background:#202a37; border-radius:999px; overflow:hidden; margin-top:8px; max-width:460px; }
@@ -170,7 +171,7 @@
     <span class="status offline" id="status" aria-live="polite">● offline</span>
     <span class="muted mono" id="runner-status">runner: …</span>
   </div>
-  <span class="shortcut-hint muted" title="Keyboard shortcuts: / search · n new objective · g then p/i/a/m navigate">/ search · n new · g p/i/a/m</span>
+  <span class="shortcut-hint muted" title="Keyboard shortcuts: / search · n new objective · g then p/t/i/a/m navigate">/ search · n new · g p/t/i/a/m</span>
 </header>
 <div id="toast" aria-live="polite"></div>
 <div class="container">
@@ -180,6 +181,7 @@
   </div>
   <div class="nav" role="navigation" aria-label="Primary">
     <button id="nav-projects" class="active">Projects</button>
+    <button id="nav-timeline">Timeline</button>
     <button id="nav-inbox">Inbox</button>
     <button id="nav-activity">Activity</button>
     <button id="nav-models">Models</button>
@@ -293,6 +295,9 @@
         </label>
         <label class="field"><span>Max attempts</span>
           <input id="obj-max-attempts" type="number" min="1" placeholder="1" aria-label="Maximum auto-retry attempts">
+        </label>
+        <label class="field"><span>Deadline (optional)</span>
+          <input id="obj-deadline" type="date" aria-label="Objective deadline">
         </label>
         <div class="form-actions"><button class="primary" type="submit">Queue objective</button></div>
       </form>
@@ -425,6 +430,12 @@
         <div id="feedback-list" class="grid"></div>
       </div>
     </div>
+  </div>
+
+  <div id="view-timeline" style="display:none">
+    <h2>Timeline</h2>
+    <div class="muted">Upcoming objective deadlines, soonest first.</div>
+    <div id="timeline-list" class="grid" style="margin-top:12px"></div>
   </div>
 
   <div id="view-inbox" style="display:none">
@@ -604,6 +615,7 @@ function handleResult(method, result, params = {}) {
     renderProjects()
     populateProjectSelect()
     if (state.inboxPid === pid) populateProposalObjectiveSelect()
+    if (currentView === 'view-timeline') renderTimeline()
     if (state.current && state.current.pid === pid) renderObjectiveDetail(result)
     return
   }
@@ -788,12 +800,13 @@ function renderDecisions() {
 
 function showView(id) {
   currentView = id
-  for (const v of ['view-projects', 'view-objective', 'view-inbox', 'view-activity', 'view-models']) {
+  for (const v of ['view-projects', 'view-objective', 'view-timeline', 'view-inbox', 'view-activity', 'view-models']) {
     document.getElementById(v).style.display = v === id ? '' : 'none'
   }
-  for (const n of ['nav-projects', 'nav-inbox', 'nav-activity', 'nav-models']) {
+  for (const n of ['nav-projects', 'nav-timeline', 'nav-inbox', 'nav-activity', 'nav-models']) {
     document.getElementById(n).classList.toggle('active',
       (id === 'view-projects' && n === 'nav-projects') ||
+      (id === 'view-timeline' && n === 'nav-timeline') ||
       (id === 'view-inbox' && n === 'nav-inbox') ||
       (id === 'view-activity' && n === 'nav-activity') ||
       (id === 'view-models' && n === 'nav-models'))
@@ -804,6 +817,7 @@ function updateHash() {
   if (currentView === 'view-objective' && state.current) {
     hash = '#/p/' + encodeURIComponent(state.current.pid) + '/o/' + encodeURIComponent(state.current.oid) + '/' + encodeURIComponent(activeTab || 'runs')
   } else if (currentView === 'view-models') hash = '#/models'
+  else if (currentView === 'view-timeline') hash = '#/timeline'
   else if (currentView === 'view-inbox') hash = '#/inbox'
   else if (currentView === 'view-activity') hash = '#/activity'
   if (location.hash !== hash) history.replaceState(null, '', hash)
@@ -812,6 +826,7 @@ function applyHash() {
   const raw = location.hash.replace(/^#/, '')
   if (!raw || raw === '/' || raw === '/projects') { showProjects(); return }
   if (raw === '/models') { showModels(); return }
+  if (raw === '/timeline') { showTimeline(); return }
   if (raw === '/inbox') { showInbox(); return }
   if (raw === '/activity') { showActivity(); return }
   const m = raw.match(/^\/p\/([^/]+)(?:\/o\/([^/]+)(?:\/([^/]+))?)?/)
@@ -831,6 +846,46 @@ function applyHashOnce() {
 window.addEventListener('hashchange', applyHash)
 function showProjects() { state.current = null; showView('view-projects'); updateHash(); renderProjects() }
 function showActivity() { showView('view-activity'); updateHash(); renderActivity() }
+function showTimeline() {
+  showView('view-timeline')
+  updateHash()
+  if (!state.projects.length) rpc('project.list')
+  for (const p of state.projects) {
+    if (!state.objectivesByProject[p.id]) rpc('project.info', { pid: p.id })
+  }
+  renderTimeline()
+}
+function renderTimeline() {
+  const el = document.getElementById('timeline-list')
+  if (!el) return
+  if (!state.projects.length) { el.innerHTML = '<div class="empty">No projects yet.</div>'; return }
+  const items = []
+  for (const p of state.projects) {
+    const objs = state.objectivesByProject[p.id] || []
+    for (const o of objs) if (o.deadline) items.push({ p, o })
+  }
+  if (!items.length) {
+    el.innerHTML = '<div class="empty">No objective deadlines yet. Set a deadline when queuing an objective.</div>'
+    return
+  }
+  items.sort((a, b) => String(a.o.deadline).localeCompare(String(b.o.deadline)))
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  el.innerHTML = items.map(({ p, o }) => {
+    const d = new Date(String(o.deadline) + 'T00:00:00')
+    const days = Number.isNaN(d.getTime()) ? null : Math.round((d - today) / 86400000)
+    const when = days === null ? '' : days < 0 ? `${Math.abs(days)}d overdue` : days === 0 ? 'today' : `in ${days}d`
+    const done = ['achieved', 'abandoned', 'failed'].includes(o.status)
+    const urgent = days !== null && days <= 3 && !done
+    return `<div class="card timeline-item" onclick="openObjective('${escapeHtml(p.id)}','${escapeHtml(o.id)}')">
+      <div class="row" style="justify-content:space-between">
+        <div><strong>${escapeHtml(o.title || o.id)}</strong> <span class="muted mono">${escapeHtml(p.id)}/${escapeHtml(o.id)}</span></div>
+        <span class="badge ${escapeHtml(o.status)}">${escapeHtml(o.status)}</span>
+      </div>
+      <div class="muted" style="margin-top:4px"><span class="badge ${urgent ? 'draft' : ''}">${escapeHtml(String(o.deadline))}${when ? ' · ' + escapeHtml(when) : ''}</span>${o.planPath ? ' · plan: ' + escapeHtml(o.planPath) : ''}</div>
+    </div>`
+  }).join('')
+}
 function showModels() { showView('view-models'); updateHash(); rpc('model.list'); renderModels() }
 function showInbox() {
   showView('view-inbox')
@@ -931,7 +986,7 @@ function showTab(name, el) {
 }
 function showViewObjective() {
   currentView = 'view-objective'
-  for (const v of ['view-projects', 'view-objective', 'view-inbox', 'view-activity', 'view-models']) {
+  for (const v of ['view-projects', 'view-objective', 'view-timeline', 'view-inbox', 'view-activity', 'view-models']) {
     document.getElementById(v).style.display = v === 'view-objective' ? '' : 'none'
   }
 }
@@ -1211,6 +1266,7 @@ function renderObjectiveDetail(info) {
   ]
   if (o.maxIterations) bits.push(`max iterations: ${escapeHtml(o.maxIterations)}`)
   if (o.maxAttempts) bits.push(`max attempts: ${escapeHtml(o.maxAttempts)}`)
+  if (o.deadline) bits.push(`deadline: ${escapeHtml(o.deadline)}`)
   if (o.routingMode) bits.push(`routing: ${escapeHtml(o.routingMode)}`)
   if (o.qualityFloor !== undefined) bits.push(`quality floor: ${escapeHtml(o.qualityFloor)}`)
   const budgetBits = []
@@ -1598,6 +1654,7 @@ window.reorderModel = (id, dir) => {
 }
 
 document.getElementById('nav-projects').onclick = showProjects
+document.getElementById('nav-timeline').onclick = showTimeline
 document.getElementById('nav-inbox').onclick = showInbox
 document.getElementById('nav-activity').onclick = showActivity
 document.getElementById('nav-models').onclick = showModels
@@ -1658,6 +1715,7 @@ document.getElementById('objective-form').onsubmit = (ev) => {
   const autonomyPreset = document.getElementById('obj-autonomy-preset').value
   const maxIterationsRaw = document.getElementById('obj-max-iterations').value.trim()
   const maxAttemptsRaw = document.getElementById('obj-max-attempts').value.trim()
+  const deadline = document.getElementById('obj-deadline').value
   if (!pid || !oid) { toast('project and objective id required'); return }
   if (planPath && prompt) { toast('use either plan path or prompt, not both'); return }
   rpc('task.add', {
@@ -1672,6 +1730,7 @@ document.getElementById('objective-form').onsubmit = (ev) => {
     ...(autonomyPreset ? { autonomyPreset } : {}),
     ...(maxIterationsRaw !== '' && Number.isFinite(Number(maxIterationsRaw)) ? { maxIterations: Number(maxIterationsRaw) } : {}),
     ...(maxAttemptsRaw !== '' && Number.isFinite(Number(maxAttemptsRaw)) ? { maxAttempts: Number(maxAttemptsRaw) } : {}),
+    ...(deadline ? { deadline } : {}),
     acceptance: [{ probe, op: 'pass', target: true }],
   })
   ev.target.reset()
@@ -1768,6 +1827,7 @@ function initDashboardControls() {
       clearTimeout(chordTimer)
       const k = ev.key.toLowerCase()
       if (k === 'p') { ev.preventDefault(); showProjects(); return }
+      if (k === 't') { ev.preventDefault(); showTimeline(); return }
       if (k === 'i') { ev.preventDefault(); showInbox(); return }
       if (k === 'a') { ev.preventDefault(); showActivity(); return }
       if (k === 'm') { ev.preventDefault(); showModels(); return }

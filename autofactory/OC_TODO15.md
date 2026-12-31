@@ -132,7 +132,11 @@ pnpm factory run autofactory todo15 supervise
 - **U8 implemented** from §8: `task.archive` moves an objective folder to the
   project `archive/` directory; `task.delete` requires `confirm: true` and
   removes the objective directory; objective detail has Archive/Delete actions.
-- **Still open (candidate TODO16 slice):** timeline/calendar view of upcoming
-  deadlines. Saved filters, report export, keyboard shortcuts,
-  proposal-creation UI, and objective archive/delete from §8 are now done.
+- **U9 implemented** from §8: optional objective `deadline` (set via CLI,
+  dashboard form, or `task.add`) and a Timeline view listing upcoming
+  deadlines soonest first with overdue/urgency and status indicators.
+- All §8 follow-up ideas are now complete (saved filters, report export,
+  keyboard shortcuts, proposal-creation UI, objective archive/delete,
+  timeline/deadlines). Further work needs a new numbered `OC_TODO*`/`TODO*`
+  plan; candidate ideas remain in §8's related cleanup/UX space.
 - `pnpm verify` green; marker tests cover the new controls and script parse.

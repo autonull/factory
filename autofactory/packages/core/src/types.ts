@@ -119,6 +119,7 @@ export const ObjectiveSchema = z.object({
   autonomyPreset: z.enum(['interactive', 'balanced', 'flow', 'overnight']).optional(),
   sessionId: z.string().optional(),
   sessionDispatch: z.enum(['continue', 'fresh', 'fork']).optional(),
+  deadline: z.string().optional(),
   created: z.string().datetime(),
   updated: z.string().datetime(),
   schemaVersion: z.literal(2),

@@ -783,11 +783,14 @@ describe('createServer', () => {
 
       socket.send(JSON.stringify({ id: 10, method: 'task.add', params: {
         pid: 'p1', oid: 'prompt-obj', title: 'Prompt', prompt: 'hello world',
+        deadline: '2026-12-31',
         acceptance: [{ probe: 'verify', op: 'pass', target: true }],
       } }))
       const r10 = await waitForRpc(socket, 10)
-      expect((r10.result as { prompt?: string }).prompt).toBe('hello world')
+      expect((r10.result as { prompt?: string; deadline?: string }).prompt).toBe('hello world')
+      expect((r10.result as { deadline?: string }).deadline).toBe('2026-12-31')
       expect(store.readObjective('p1', 'prompt-obj')?.prompt).toBe('hello world')
+      expect(store.readObjective('p1', 'prompt-obj')?.deadline).toBe('2026-12-31')
 
       socket.send(JSON.stringify({ id: 11, method: 'task.add', params: {
         pid: 'p1', oid: 'both', title: 'Both', planPath: 'TODO.md', prompt: 'hi',
