@@ -112,3 +112,57 @@ Follow-up runtime preference for the next self-host run:
 - #2: `kilo/nvidia/nemotron-3.5-super-vl:free` (current nemotron super)
 Use model-priority selection (no `AUTOFACTORY_MODEL` override) so S2 fallback
 can move from #1 to #2 if #1 cools or becomes unusable.
+
+## 8. Verification notes (S4–S7 complete)
+
+### S4: Probe environment isolation
+- **Problem**: Spawned probes (`verify`, `test`, etc.) inherited `AUTOFACTORY_MODEL`
+  from the runner, so they could pass only because the runner had selected a
+  model, not because the code under test actually worked.
+- **Fix**: `spawnProbe` in `packages/core/src/probes.ts` now deletes
+  `AUTOFACTORY_MODEL` from the child process environment.
+- **Test**: `tests/probes.test.ts` — `strips AUTOFACTORY_MODEL from spawned probe
+  environment` verifies the env var is not seen by the probe command.
+
+### S5: Plan-loop handoff notes
+- **Problem**: The continue-plan loop ticked checkboxes and committed, but did
+  not record progress/outcome/remaining work in the plan, making fresh-session
+  continuation fragile.
+- **Fix**: Both `CONTINUE_PLAN` and `CONTINUE_PLAN_DELTA` templates in
+  `packages/core/src/prompts.ts` now include a "HANDOFF NOTES (required)"
+  section requiring the LM to update the plan with:
+  - Progress notes (what was done, what changed, decisions)
+  - Outcome (achieved/issues)
+  - Remaining work (what still needs doing for subsequent slices)
+- **Tests**: `tests/prompts.test.ts` — 5 new tests verify both templates and
+  their rendered output contain the required fields.
+
+### S6: Models CLI ordering
+- **Problem**: Model priority was set by manually editing `data/models.json`.
+- **Fix**: Added `--order <id1>,<id2>,...` flag to `pnpm factory models`,
+  implemented via `reorderModels` in `packages/core/src/models.ts`. Works
+  combined with `--sync` and `--enable`.
+- **Tests**: `tests/cli.test.ts` — 2 tests for `--order` alone and combined.
+- **Docs**: `README.md` includes examples:
+  ```bash
+  pnpm factory models --order "nvidia/nvidia/nemotron-3-ultra-550b-a55b,kilo/nvidia/nemotron-3.5-super-vl:free"
+  pnpm factory models --sync --enable "p/m1" --order "q/m3,p/m2,p/m1"
+  ```
+
+### S7: Self-host docs (this section)
+- **Clean-shell verification**: Run `pnpm verify` in a shell without
+  `AUTOFACTORY_MODEL` set. The test suite provides a deterministic fake model
+  via `tests/setup.ts`. Probes run in isolated environments (S4).
+- **Model ordering**: Use `pnpm factory models --order` to set priority #1
+  (ultra) and #2 (super) so S2 fallback can route around cooling/unavailable
+  models without `AUTOFACTORY_MODEL` override.
+- **Self-host command shape** (no env override):
+  ```bash
+  cd /home/me/bizagent/autofactory
+  pnpm factory models --order "nvidia/nvidia/nemotron-3-ultra-550b-a55b,kilo/nvidia/nemotron-3.5-super-vl:free"
+  pnpm factory objective autofactory todo16 "TODO16 self-host reliability" \
+    --plan TODO16.md --probe verify --max-iterations 6
+  pnpm factory run autofactory todo16
+  ```
+  Or serve + dashboard queue.
+- **Verification**: `pnpm verify` green (38 files / 296 tests after S4–S6).

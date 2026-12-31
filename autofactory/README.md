@@ -226,6 +226,36 @@ autofactory/
   data/                      runtime state (ignored; projects, events, models.json)
 ```
 
+## Self-host verification (S4–S7)
+
+**Clean-shell verification**: Run `pnpm verify` in a shell **without**
+`AUTOFACTORY_MODEL` set. The test suite provides a deterministic fake model
+via `tests/setup.ts`. Probes run in isolated environments (S4 strips
+`AUTOFACTORY_MODEL` from spawned probe children).
+
+**Model ordering**: Set priority #1 (ultra) and #2 (super) so S2 fallback can
+route around cooling/unavailable models without `AUTOFACTORY_MODEL` override:
+
+```bash
+pnpm factory models --order "nvidia/nvidia/nemotron-3-ultra-550b-a55b,kilo/nvidia/nemotron-3.5-super-vl:free"
+```
+
+**Self-host command shape** (no env override):
+
+```bash
+cd /home/me/bizagent/autofactory
+pnpm factory models --order "nvidia/nvidia/nemotron-3-ultra-550b-a55b,kilo/nvidia/nemotron-3.5-super-vl:free"
+pnpm factory objective autofactory todo16 "TODO16 self-host reliability" \
+  --plan TODO16.md --probe verify --max-iterations 6
+pnpm factory run autofactory todo16
+```
+
+Or `pnpm factory serve` and queue from the dashboard Models view.
+
+**Verification**: `pnpm verify` green (38 files / 296 tests after S4–S6).
+
+---
+
 ## Plans
 
 `TODO5.md` (factory2 parity + metamodel), `TODO6.md` (loop hardening),
