@@ -6,7 +6,7 @@ One verified slice per commit (`pnpm verify` green, checkbox ticked).
 - [x] L1 per-project runner lanes: independent per-project queues with at most one active objective per project; different projects run concurrently while same-project objectives stay serial; per-lane status/cancel/stop/recovery; keep legacy runner APIs compatible (tests)
 - [x] L2 model concurrency slots: optional model `maxConcurrency` (default 1), shared process-wide slot pool keyed by data root, slot-aware routing/fallback and fair waiting when saturated, release on success/error/abort, decisions/telemetry for saturation waits (tests)
 - [x] L3 dashboard and model visibility: `runner.status` exposes per-project lanes while retaining legacy `current`/`queue`; dashboard shows per-lane active/queued state and Models shows concurrency limits; UI/status tests
-- [ ] L4 CLI and docs: include `maxConcurrency` in `models` CLI output (and order/config examples), document project-lane concurrency and model-slot semantics in README/OC_TODO18; final clean-shell `pnpm verify`
+- [x] L4 CLI and docs: include `maxConcurrency` in `models` CLI output (and order/config examples), document project-lane concurrency and model-slot semantics in README/OC_TODO18; final clean-shell `pnpm verify`
 
 Notes:
 - Additive changes only; keep RPC names/params stable; no new dependencies.
@@ -102,3 +102,29 @@ Notes:
 **Outcome:** Slice achieved. All 318 tests pass, `pnpm verify` green.
 
 **Remaining work:** L4 (CLI/docs).
+
+### L4 ✅ (committed)
+**What was done:**
+- Updated `pnpm factory models` CLI to print `maxConcurrency` column
+- Added `--max-concurrency <id>:<n>` flag to set concurrency per model
+- Updated README.md with comprehensive concurrency model documentation:
+  - Per-project lanes (L1) semantics
+  - Model concurrency slots (L2) mechanics
+  - Effective parallelism bounds
+  - Configuration examples for `data/models.json`
+  - CLI usage examples
+- Updated OC_TODO18.md with outcome/verification summary
+
+**Changes:**
+- `apps/backend/src/main.ts` — models CLI output and `--max-concurrency` flag
+- `README.md` — concurrency model documentation
+- `OC_TODO18.md` — outcome/verification
+
+**Decisions:**
+- Default `maxConcurrency: 1` shown in CLI output for backward compatibility
+- `--max-concurrency` accepts comma-separated `<id>:<n>` pairs
+- Documentation covers both L1 (project lanes) and L2 (model slots) semantics
+
+**Outcome:** Slice achieved. All 318 tests pass, `pnpm verify` green (clean shell, no `AUTOFACTORY_MODEL`).
+
+**Remaining work:** All slices complete.

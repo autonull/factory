@@ -19,7 +19,7 @@ pnpm factory objective <proj> <id> "<title>" [--plan TODO.md | --prompt "..." | 
 pnpm factory run <proj> <id> [flow-id]       # execute objective; flow-id supervise runs deterministic baseline (+ optional replan)
 pnpm factory status <proj> <id> [--json]
 pnpm factory preflight <repo>                # git/opencode/data dir/disk/artifact-path checks
-pnpm factory models [--sync] [--enable <id>] [--order <id1>,<id2>,...] # inspect/sync/reorder model profiles (data/models.json)
+pnpm factory models [--sync] [--enable <id>] [--order <id1>,<id2>,...] [--max-concurrency <id>:<n>] # inspect/sync/reorder model profiles (data/models.json); set maxConcurrency
 pnpm factory cleanup [proj] [--keep-runs N] [--keep-logs N]  # bounded retention cleanup
 pnpm factory serve --port 8093               # HTTP + WebSocket dashboard
 ```
@@ -199,9 +199,36 @@ the model and records a `Decision`/`Usage`. Model ids are full
 # Set priority order: #1 ultra, #2 super, then the rest
 pnpm factory models --order "nvidia/nvidia/nemotron-3-ultra-550b-a55b,kilo/nvidia/nemotron-3.5-super-vl:free"
 
+# Set maxConcurrency for a model (default 1)
+pnpm factory models --max-concurrency "provider/model:2"
+
 # Combine with --sync and --enable: sync from opencode, enable a model, then reorder
 pnpm factory models --sync --enable "p/m1" --order "q/m3,p/m2,p/m1"
 ```
+
+### Concurrency model (TODO18 L1–L2)
+
+**Per-project lanes (L1):** Each project has its own independent queue (lane). A project runs at most one objective at a time; different projects run concurrently. The legacy global `current`/`queue` view is preserved for compatibility; the new `runner.status.lanes` array exposes per-project state.
+
+**Model concurrency slots (L2):** Each model profile has an optional `maxConcurrency` (default 1, positive integer). A shared process-wide slot pool keyed by data root tracks available capacity. When an LM step starts:
+
+1. Acquire a slot for the chosen model (or fall back to next enabled, non-cooling model with a free slot).
+2. If all usable models are saturated, wait in FIFO order until a slot frees (abortable; bounded by `cooldownWaitMaxMs`).
+3. Release the slot on success, error, abort, or timeout (always in `finally`).
+4. Record a `Decision` when waiting > 100 ms for a slot or falling back due to saturation.
+
+**Effective parallelism:** Total concurrent LM executions across all projects is bounded by the sum of `maxConcurrency` of enabled, non-cooling models. With default `maxConcurrency: 1` on two models, two projects can run LM steps in parallel; a third waits. Same-project objectives remain serial.
+
+**Configuration example** (`data/models.json`):
+
+```json
+[
+  { "id": "nvidia/nvidia/nemotron-3-ultra-550b-a55b", "provider": "nvidia", "quality": 95, "enabled": true, "priority": 0, "maxConcurrency": 2, "schemaVersion": 2 },
+  { "id": "kilo/nvidia/nemotron-3.5-super-vl:free", "provider": "kilo", "quality": 80, "enabled": true, "priority": 1, "maxConcurrency": 1, "schemaVersion": 2 }
+]
+```
+
+This gives 3 total slots: two on the ultra model, one on super. Up to three LM steps across different projects can execute simultaneously.
 
 ## Artifacts, reports, feedback
 

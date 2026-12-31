@@ -100,3 +100,15 @@ pnpm factory run autofactory todo18
 - No cross-process distributed slot coordination (single server/CLI process).
 - No new dependencies; additive schema/RPC changes only.
 - No external communication/pushes; stay inside `autofactory/`.
+
+## 6. Outcome / Verification
+
+**L1 per-project runner lanes:** ✅ Complete. `runner.ts` uses `Map<pid, {queue, current}>`; legacy APIs preserved; tests pass.
+
+**L2 model concurrency slots:** ✅ Complete. `maxConcurrency` in `ModelProfileSchema`; slot pool in `models.ts`; integrated in `planloop.ts` and `flow.ts`; decisions recorded for saturation waits.
+
+**L3 dashboard and model visibility:** ✅ Complete. `runner.status` returns `lanes`; `model.slotStatus` RPC; dashboard shows per-lane state and model `maxConcurrency`/slot usage.
+
+**L4 CLI and docs:** ✅ Complete. `pnpm factory models` prints `maxConcurrency` column; `--max-concurrency <id>:<n>` flag; README documents concurrency semantics and config examples.
+
+**Final verification:** `pnpm verify` green (clean shell, no `AUTOFACTORY_MODEL`).
