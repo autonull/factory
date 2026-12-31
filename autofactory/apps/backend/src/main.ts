@@ -86,7 +86,7 @@ async function main(): Promise<void> {
       const [pid, oid, title, ...statementParts] = positionals
       if (!pid || !oid || !title) {
         console.error(
-          'usage: autofactory objective <project> <id> <title> [statement] [--plan <path> | --prompt <text>] [--probe <name>] [--autonomy-preset <name>] [--routing-mode <mode>]',
+          'usage: autofactory objective <project> <id> <title> [statement] [--plan <path> | --prompt <text>] [--probe <name>] [--autonomy-preset <name>] [--routing-mode <mode>] [--max-iterations <n>] [--max-attempts <n>]',
         )
         process.exit(2)
       }
@@ -163,6 +163,21 @@ async function main(): Promise<void> {
           ? Number(flags['quality-floor'])
           : undefined
       const rawAutonomy = typeof flags.autonomy === 'string' ? flags.autonomy : undefined
+      const maxIterationsRaw =
+        typeof flags['max-iterations'] === 'string' ? flags['max-iterations'] : undefined
+      const maxAttemptsRaw =
+        typeof flags['max-attempts'] === 'string' ? flags['max-attempts'] : undefined
+      const parsePositiveInt = (raw: string | undefined, name: string): number | undefined => {
+        if (raw === undefined) return undefined
+        const value = Number(raw)
+        if (!Number.isInteger(value) || value <= 0) {
+          console.error(`objective: invalid ${name}: ${raw}`)
+          process.exit(2)
+        }
+        return value
+      }
+      const maxIterations = parsePositiveInt(maxIterationsRaw, 'max-iterations')
+      const maxAttempts = parsePositiveInt(maxAttemptsRaw, 'max-attempts')
       const autonomy =
         rawAutonomy === 'L0' ||
         rawAutonomy === 'L1' ||
@@ -187,6 +202,8 @@ async function main(): Promise<void> {
         ...(autonomyPreset ? { autonomyPreset } : {}),
         ...(routingMode ? { routingMode } : {}),
         ...(qualityFloor !== undefined ? { qualityFloor } : {}),
+        ...(maxIterations !== undefined ? { maxIterations } : {}),
+        ...(maxAttempts !== undefined ? { maxAttempts } : {}),
       })
       store.writeObjective(pid, objective)
       console.log(
@@ -244,7 +261,7 @@ async function main(): Promise<void> {
         const result = await continuePlanLoop(store, pid, oid, objective, {
           planPath: objective.planPath,
           probe,
-          maxIterations: 10,
+          maxIterations: objective.maxIterations ?? 10,
         })
         runId = result.flowRunId
         status = result.status
@@ -403,7 +420,7 @@ async function main(): Promise<void> {
       console.log('autofactory (factory3) — control metamodel backend')
       console.log('')
       console.log(
-        'usage: autofactory init <repo-path> | objective <project> <id> <title> [statement] [--plan <path> | --prompt <text> | --preset <id>] [--probe <name>] [--autonomy L0..L5] [--autonomy-preset <name>] [--routing-mode <mode>] | run <project> <objective> [verify|prompt|supervise] | status <project> <objective> [--json] | list | preflight [repo] | cleanup [project] [objective] | serve [--port <port>]',
+        'usage: autofactory init <repo-path> | objective <project> <id> <title> [statement] [--plan <path> | --prompt <text> | --preset <id>] [--probe <name>] [--autonomy L0..L5] [--autonomy-preset <name>] [--routing-mode <mode>] [--max-iterations <n>] [--max-attempts <n>] | run <project> <objective> [verify|prompt|supervise] | status <project> <objective> [--json] | list | preflight [repo] | cleanup [project] [objective] | serve [--port <port>]',
       )
       process.exit(0)
     }

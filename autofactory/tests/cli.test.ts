@@ -68,7 +68,8 @@ describe('CLI objective prompt', () => {
     expect(runCli(['init', repo], env).status).toBe(0)
     const res = runCli(
       ['objective', 'autonomy-repo', 'a1', 'Auto', '--plan', 'TODO.md',
-        '--autonomy', 'L4', '--autonomy-preset', 'overnight', '--routing-mode', 'frugal', '--quality-floor', '70'],
+        '--autonomy', 'L4', '--autonomy-preset', 'overnight', '--routing-mode', 'frugal', '--quality-floor', '70',
+        '--max-iterations', '5', '--max-attempts', '2'],
       env,
     )
     expect(res.status).toBe(0)
@@ -77,6 +78,15 @@ describe('CLI objective prompt', () => {
     expect(objective?.autonomyPreset).toBe('overnight')
     expect(objective?.routingMode).toBe('frugal')
     expect(objective?.qualityFloor).toBe(70)
+    expect(objective?.maxIterations).toBe(5)
+    expect(objective?.maxAttempts).toBe(2)
+
+    const badBounds = runCli(
+      ['objective', 'autonomy-repo', 'a4', 'Bad', '--max-iterations', '0'],
+      env,
+    )
+    expect(badBounds.status).toBe(2)
+    expect(badBounds.stderr).toContain('invalid max-iterations')
 
     const bad = runCli(
       ['objective', 'autonomy-repo', 'a2', 'Bad', '--autonomy-preset', 'nope'],

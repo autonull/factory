@@ -154,7 +154,7 @@ export class Runner {
         const result = await continuePlanLoop(this.store, pid, oid, objective, {
           planPath: objective.planPath,
           probe,
-          maxIterations: 10,
+          maxIterations: objective.maxIterations ?? 10,
           signal: controller.signal,
         })
         resultStatus = result.status

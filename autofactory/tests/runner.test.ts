@@ -123,6 +123,42 @@ describe('Runner', () => {
     expect(proposals[0].status).toBe('pending')
   })
 
+  it('passes objective maxIterations bound to continue-plan-loop', async () => {
+    const store = new FileStore(path.join(root, 'runner-bounds'))
+    const repo = path.join(root, 'runner-bounds-repo')
+    fs.mkdirSync(repo, { recursive: true })
+    fs.writeFileSync(path.join(repo, 'TODO.md'), '- [ ] todo\n', 'utf8')
+    store.writeProject(newProject('proj', 'Proj', repo))
+    store.writeObjective('proj', newObjective('proj', 'plan-obj', 'Plan', 'Do plan', {
+      planPath: 'TODO.md',
+      maxIterations: 2,
+      acceptance: [{ probe: 'plan.progress', op: 'pass', target: true }],
+    }))
+    const oldBin = process.env.AUTOFACTORY_OPENCODE_BIN
+    const oldModel = process.env.AUTOFACTORY_MODEL
+    process.env.AUTOFACTORY_OPENCODE_BIN = path.join(process.cwd(), 'tests/fixtures/fake-opencode.mjs')
+    process.env.AUTOFACTORY_MODEL = 'fake/m'
+    try {
+      const runner = new Runner(store)
+      const started = runner.start()
+      runner.enqueue('proj', 'plan-obj')
+      await sleep(1200)
+      runner.stop()
+      await started
+      const updated = store.readObjective('proj', 'plan-obj')!
+      expect(updated.status).toBe('failed')
+      const runs = store.listFlowRuns('proj', 'plan-obj')
+      const steps = store.listStepRuns('proj', 'plan-obj', runs[0].id).map((s) => s.stepId)
+      expect(steps).toContain('lm-2')
+      expect(steps).not.toContain('lm-3')
+    } finally {
+      if (oldBin === undefined) delete process.env.AUTOFACTORY_OPENCODE_BIN
+      else process.env.AUTOFACTORY_OPENCODE_BIN = oldBin
+      if (oldModel === undefined) delete process.env.AUTOFACTORY_MODEL
+      else process.env.AUTOFACTORY_MODEL = oldModel
+    }
+  })
+
   it('reports empty queue and not running initially', () => {
     const store = new FileStore(path.join(root, 'runner3'))
     const runner = new Runner(store)

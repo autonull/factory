@@ -219,14 +219,17 @@ describe('createServer', () => {
       socket.send(JSON.stringify({ id: 30, method: 'task.add', params: {
         pid: 'p1', oid: 'auto-obj', title: 'Auto', planPath: 'TODO.md',
         autonomy: 'L4', autonomyPreset: 'interactive', routingMode: 'quality', qualityFloor: 60,
+        maxIterations: 4, maxAttempts: 3,
         acceptance: [{ probe: 'plan.progress', op: 'pass', target: true }],
       } }))
       const r30 = await waitForRpc(socket, 30)
-      const created = r30.result as { autonomy?: string; autonomyPreset?: string; routingMode?: string; qualityFloor?: number }
+      const created = r30.result as { autonomy?: string; autonomyPreset?: string; routingMode?: string; qualityFloor?: number; maxIterations?: number; maxAttempts?: number }
       expect(created.autonomy).toBe('L4')
       expect(created.autonomyPreset).toBe('interactive')
       expect(created.routingMode).toBe('quality')
       expect(created.qualityFloor).toBe(60)
+      expect(created.maxIterations).toBe(4)
+      expect(created.maxAttempts).toBe(3)
 
       socket.send(JSON.stringify({ id: 31, method: 'policy.effective', params: { pid: 'p1', oid: 'auto-obj' } }))
       const r31 = await waitForRpc(socket, 31)
@@ -246,6 +249,18 @@ describe('createServer', () => {
       } }))
       const r32 = await waitForRpc(socket, 32)
       expect(r32.error).toBeDefined()
+
+      socket.send(JSON.stringify({ id: 33, method: 'task.add', params: {
+        pid: 'p1', oid: 'bad-bounds', title: 'Bad', maxIterations: 0,
+      } }))
+      const r33 = await waitForRpc(socket, 33)
+      expect(r33.error).toBeDefined()
+
+      socket.send(JSON.stringify({ id: 34, method: 'task.add', params: {
+        pid: 'p1', oid: 'bad-attempts', title: 'Bad', maxAttempts: 1.5,
+      } }))
+      const r34 = await waitForRpc(socket, 34)
+      expect(r34.error).toBeDefined()
       socket.close()
     } finally {
       await server.stop()

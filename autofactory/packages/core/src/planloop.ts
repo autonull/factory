@@ -83,7 +83,7 @@ export async function continuePlanLoop(
     planPath,
     probe = PLAN_PROGRESS,
     maxIterations = DEFAULT_MAX_ITERATIONS,
-    binary,
+    binary = process.env.AUTOFACTORY_OPENCODE_BIN,
   } = options
 
   const project = store.readProject(pid)

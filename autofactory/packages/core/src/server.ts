@@ -385,6 +385,16 @@ async function dispatch(
     if (rawAutonomy && !autonomy) {
       throw new Error(`invalid autonomy level: ${rawAutonomy}`)
     }
+    const parsePositiveInt = (raw: unknown, name: string): number | undefined => {
+      if (raw === undefined || raw === null || raw === '') return undefined
+      const value = typeof raw === 'number' ? raw : Number(raw)
+      if (!Number.isInteger(value) || value <= 0) {
+        throw new Error(`invalid ${name}: ${String(raw)}`)
+      }
+      return value
+    }
+    const maxIterations = parsePositiveInt(p.maxIterations, 'maxIterations')
+    const maxAttempts = parsePositiveInt(p.maxAttempts, 'maxAttempts')
     const objective = newObjectiveLike(pid, oid, title, statement, {
       planPath,
       prompt,
@@ -394,6 +404,8 @@ async function dispatch(
       autonomy,
       routingMode,
       qualityFloor: typeof p.qualityFloor === 'number' ? p.qualityFloor : undefined,
+      maxIterations,
+      maxAttempts,
     })
     store.writeObjective(pid, objective)
     runner.enqueue(pid, objective.id)
@@ -743,6 +755,8 @@ function newObjectiveLike(
     autonomy?: 'L0' | 'L1' | 'L2' | 'L3' | 'L4' | 'L5'
     routingMode?: 'priority' | 'frugal' | 'balanced' | 'quality'
     qualityFloor?: number
+    maxIterations?: number
+    maxAttempts?: number
   },
 ) {
   return newObjective(pid, oid, title, statement, {
@@ -754,5 +768,7 @@ function newObjectiveLike(
     ...(input.autonomy ? { autonomy: input.autonomy } : {}),
     ...(input.routingMode ? { routingMode: input.routingMode } : {}),
     ...(input.qualityFloor !== undefined ? { qualityFloor: input.qualityFloor } : {}),
+    ...(input.maxIterations !== undefined ? { maxIterations: input.maxIterations } : {}),
+    ...(input.maxAttempts !== undefined ? { maxAttempts: input.maxAttempts } : {}),
   })
 }

@@ -3,7 +3,7 @@
 Short executable plan; see `OC_TODO14.md` for briefing and transition criteria.
 One verified slice per commit (`pnpm verify` green, checkbox ticked).
 
-- [ ] P1 configurable loop/attempt bounds: Objective maxIterations/maxAttempts in schema, task.add, CLI, UI, planloop wiring (tests)
+- [x] P1 configurable loop/attempt bounds: Objective maxIterations/maxAttempts in schema, task.add, CLI, UI, planloop wiring (tests)
 - [ ] P2 crash recovery + graceful stop: Runner recovers draft/active objectives on start; stop leaves active resumable; cancel still abandons (tests)
 - [ ] P3 provider cooldown recovery: non-ready models wait bounded/abortable then retry; configurable cooldown for tests; Decision evidence (tests)
 - [ ] P4 runner auto-retry failed plan objectives up to maxAttempts with bounded backoff/Decision; never retry cancelled/awaiting/exhausted (tests)

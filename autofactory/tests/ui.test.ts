@@ -186,6 +186,7 @@ describe('autofactory UI/server integration', () => {
         'step.list', 'trajectory.get', 'id="obj-trajectory"', 'id="obj-autonomy"', 'id="proj-max-autonomy"',
         'project.add', 'task.add', 'task.retry', 'task.stop', 'model.add', 'model.setEnabled', 'lm.delta',
         'id="model-fetch"', 'model.fetch', 'model.update', 'model.reorder', 'editModel', 'reorderModel',
+        'id="obj-max-iterations"', 'id="obj-max-attempts"', 'maxIterations', 'maxAttempts',
       ]) {
         expect(body).toContain(marker)
       }

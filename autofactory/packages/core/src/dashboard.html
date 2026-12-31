@@ -117,6 +117,8 @@
           <option value="fresh">session: fresh</option>
           <option value="fork">session: fork</option>
         </select>
+        <input id="obj-max-iterations" class="small" type="number" min="1" placeholder="max iterations (10)">
+        <input id="obj-max-attempts" class="small" type="number" min="1" placeholder="max attempts">
         <button class="primary" type="submit">Queue objective</button>
       </form>
       <div class="muted">Plan path uses continue-plan-loop; prompt runs one LM step; otherwise the built-in verify flow.</div>
@@ -845,6 +847,8 @@ document.getElementById('objective-form').onsubmit = (ev) => {
   const dispatch = document.getElementById('obj-dispatch').value
   const autonomy = document.getElementById('obj-autonomy').value
   const autonomyPreset = document.getElementById('obj-autonomy-preset').value
+  const maxIterationsRaw = document.getElementById('obj-max-iterations').value.trim()
+  const maxAttemptsRaw = document.getElementById('obj-max-attempts').value.trim()
   if (!pid || !oid) { toast('project and objective id required'); return }
   if (planPath && prompt) { toast('use either plan path or prompt, not both'); return }
   rpc('task.add', {
@@ -857,6 +861,8 @@ document.getElementById('objective-form').onsubmit = (ev) => {
     ...(dispatch ? { sessionDispatch: dispatch } : {}),
     ...(autonomy ? { autonomy } : {}),
     ...(autonomyPreset ? { autonomyPreset } : {}),
+    ...(maxIterationsRaw !== '' && Number.isFinite(Number(maxIterationsRaw)) ? { maxIterations: Number(maxIterationsRaw) } : {}),
+    ...(maxAttemptsRaw !== '' && Number.isFinite(Number(maxAttemptsRaw)) ? { maxAttempts: Number(maxAttemptsRaw) } : {}),
     acceptance: [{ probe, op: 'pass', target: true }],
   })
   ev.target.reset()
