@@ -713,7 +713,7 @@ export function earliestCooldownWaitMs(
   return best
 }
 
-/** Release a model slot, with optional decision recording for telemetry. */
+/** Release a model slot. Decision recording for meaningful waits is handled by callers. */
 export function releaseModelSlot(
   dataRoot: string,
   modelId: string,
@@ -733,20 +733,8 @@ export function releaseModelSlot(
   if (isKnownModel) {
     releaseSlot(dataRoot, modelId)
   }
-  
-  // Record telemetry decision if we waited for a slot
-  if (waitMs > 0 && store && pid && oid && flowRunId) {
-    store.appendDecision(
-      pid,
-      oid,
-      newDecision(
-        flowRunId,
-        'retry',
-        `model slot wait: acquired slot for ${modelId} after ${waitMs}ms`,
-        'agent',
-      ),
-    )
-  }
+  // No decision recorded here; callers (planloop.ts, flow.ts) record
+  // saturation/fallback waits > 100ms with richer context.
 }
 
 /** Get slot pool status for debugging/monitoring. */
