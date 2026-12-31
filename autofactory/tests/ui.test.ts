@@ -198,6 +198,10 @@ describe('autofactory UI/server integration', () => {
         'model-quality', 'model-priority', 'model-context-window', 'model-price-json', 'model-enabled',
         'id="obj-new-title"', 'aria-label=', 'role="alert"', ':focus-visible', '@media', '.field',
         '.badge.draft', '.badge.blocked', '.badge.abandoned', '--accent-strong', 'background:linear-gradient',
+        'id="overview-stats"', 'id="objective-filter"', 'id="objective-status-filter"',
+        'id="project-settings-details"', 'id="project-health-details"',
+        'openProjectSettings', 'openProjectHealth', 'renderOverview',
+        'onSettingsProjectChange', 'onHealthProjectChange', 'stat-value', 'class="empty"',
       ]) {
         expect(body).toContain(marker)
       }

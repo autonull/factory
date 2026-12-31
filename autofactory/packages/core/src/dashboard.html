@@ -107,7 +107,16 @@
   input[type="checkbox"] { min-height:0; accent-color:var(--accent); }
   input.small { width:150px; } input.medium { width:230px; } input.wide { width:360px; max-width:100%; }
   .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
-  .section-head { display:flex; gap:10px; align-items:baseline; justify-content:space-between; flex-wrap:wrap; }
+  .section-head { display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+  .section-head h2 { margin:8px 0; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:18px; }
+  .stat { background:var(--card); border:1px solid var(--line-soft); border-radius:var(--radius); padding:10px 12px; }
+  .stat-label { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; font-weight:700; }
+  .stat-value { font-size:22px; font-weight:700; line-height:1.25; margin-top:2px; }
+  .stat-detail { font-size:11px; color:var(--muted); }
+  .project-actions { display:flex; gap:6px; flex-wrap:wrap; }
+  .project-actions button { padding:4px 9px; font-size:11px; }
+  .card-tools { border-top:1px solid var(--line-soft); margin-top:16px; padding-top:6px; }
   #live-panel { margin-top:10px; }
   #toast { position:fixed; right:16px; bottom:16px; display:flex; flex-direction:column; gap:6px; z-index:30; }
   .toast { background:#12351f; border:1px solid #2d6a3a; color:#d7ffe2; padding:8px 12px; border-radius:8px; font-size:12px; max-width:420px; box-shadow:0 6px 20px rgba(0,0,0,.35); }
@@ -152,11 +161,27 @@
   </div>
 
   <div id="view-projects">
+    <div id="overview-stats" class="stats" aria-label="Portfolio summary"></div>
     <div class="section">
-      <h2>Projects</h2>
+      <div class="section-head">
+        <h2>Projects</h2>
+        <div class="row">
+          <input id="objective-filter" class="medium" placeholder="Search projects or objectives…" aria-label="Filter projects and objectives" oninput="renderProjects()">
+          <select id="objective-status-filter" aria-label="Filter objectives by status" onchange="renderProjects()">
+            <option value="">All statuses</option>
+            <option value="draft">draft</option>
+            <option value="active">active</option>
+            <option value="awaiting">awaiting</option>
+            <option value="blocked">blocked</option>
+            <option value="achieved">achieved</option>
+            <option value="failed">failed</option>
+            <option value="abandoned">abandoned</option>
+          </select>
+        </div>
+      </div>
       <div id="projects-list"></div>
       <details>
-        <summary class="muted" style="cursor:pointer">+ Add project</summary>
+        <summary>+ Add project</summary>
         <form id="project-form">
           <input id="proj-id" class="small" placeholder="project-id (slug)" aria-label="Project id slug" required>
           <input id="proj-name" class="small" placeholder="name (optional)" aria-label="Project name">
@@ -172,36 +197,6 @@
           <button class="primary" type="submit">Add project</button>
         </form>
       </details>
-    </div>
-    <div class="section">
-      <h2>Project settings</h2>
-      <select id="settings-project" onchange="loadProjectSettings()"></select>
-      <form id="project-settings-form">
-        <input id="settings-name" class="medium" placeholder="name" aria-label="Project name">
-        <input id="settings-repo" class="wide" placeholder="repo path" aria-label="Repository path">
-        <select id="settings-max-autonomy" aria-label="Autonomy ceiling">
-          <option value="">ceiling: none</option>
-          <option value="L0">ceiling: L0</option>
-          <option value="L1">ceiling: L1</option>
-          <option value="L2">ceiling: L2</option>
-          <option value="L3">ceiling: L3</option>
-          <option value="L4">ceiling: L4</option>
-          <option value="L5">ceiling: L5</option>
-        </select>
-        <label class="muted"><input id="settings-push" type="checkbox"> push allowed</label>
-        <input id="settings-artifacts-dir" class="medium" placeholder="artifacts dir" aria-label="Artifacts directory">
-        <input id="settings-artifacts-retention" class="small" type="number" min="1" placeholder="retention days" aria-label="Artifact retention days">
-        <button class="primary" type="submit">Save project</button>
-      </form>
-      <div class="muted">Updates project.update settings with server-side validation.</div>
-    </div>
-    <div class="section">
-      <h2>Project health</h2>
-      <div class="row">
-        <select id="health-project" aria-label="Project to preflight"></select>
-        <button id="health-check" type="button" onclick="checkHealth()">Run preflight</button>
-      </div>
-      <div id="health-result" class="grid"></div>
     </div>
     <div class="section">
       <h2>New objective</h2>
@@ -244,6 +239,42 @@
         <button class="primary" type="submit">Queue objective</button>
       </form>
       <div class="muted">Plan path uses continue-plan-loop; prompt runs one LM step; otherwise the built-in verify flow.</div>
+    </div>
+    <div class="section card-tools">
+      <div class="section-head">
+        <h2>Project tools</h2>
+        <span class="muted">Settings and preflight for the selected project</span>
+      </div>
+      <details id="project-settings-details">
+        <summary>Project settings</summary>
+        <select id="settings-project" onchange="onSettingsProjectChange()" aria-label="Project to edit"></select>
+        <form id="project-settings-form">
+          <input id="settings-name" class="medium" placeholder="name" aria-label="Project name">
+          <input id="settings-repo" class="wide" placeholder="repo path" aria-label="Repository path">
+          <select id="settings-max-autonomy" aria-label="Autonomy ceiling">
+            <option value="">ceiling: none</option>
+            <option value="L0">ceiling: L0</option>
+            <option value="L1">ceiling: L1</option>
+            <option value="L2">ceiling: L2</option>
+            <option value="L3">ceiling: L3</option>
+            <option value="L4">ceiling: L4</option>
+            <option value="L5">ceiling: L5</option>
+          </select>
+          <label class="muted"><input id="settings-push" type="checkbox"> push allowed</label>
+          <input id="settings-artifacts-dir" class="medium" placeholder="artifacts dir" aria-label="Artifacts directory">
+          <input id="settings-artifacts-retention" class="small" type="number" min="1" placeholder="retention days" aria-label="Artifact retention days">
+          <button class="primary" type="submit">Save project</button>
+        </form>
+        <div class="muted">Updates project.update settings with server-side validation.</div>
+      </details>
+      <details id="project-health-details">
+        <summary>Project health</summary>
+        <div class="row">
+          <select id="health-project" onchange="onHealthProjectChange()" aria-label="Project to preflight"></select>
+          <button id="health-check" type="button" onclick="checkHealth()">Run preflight</button>
+        </div>
+        <div id="health-result" class="grid"></div>
+      </details>
     </div>
   </div>
 
@@ -657,7 +688,7 @@ function loadInbox() {
 }
 function renderInbox(items) {
   const el = document.getElementById('inbox-list')
-  if (!items.length) { el.innerHTML = '<div class="muted">No proposals.</div>'; return }
+  if (!items.length) { el.innerHTML = '<div class="empty">No proposals.</div>'; return }
   el.innerHTML = items.map(p => {
     const pending = p.status === 'pending'
     const isGate = !!(p.before && p.before.gate)
@@ -733,6 +764,8 @@ function populateSettingsSelect() {
   sel.innerHTML = state.projects.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.id)}</option>`).join('')
   if (cur && state.projects.some(p => p.id === cur)) sel.value = cur
   else if (sel.options.length) sel.value = sel.options[0].value
+  const healthSel = document.getElementById('health-project')
+  if (healthSel && (!healthSel.value || !state.projects.some(p => p.id === healthSel.value)) && sel.value) healthSel.value = sel.value
   if (!settingsInitialized && sel.value) {
     settingsInitialized = true
     loadProjectSettings()
@@ -741,9 +774,11 @@ function populateSettingsSelect() {
 function populateHealthSelect() {
   const sel = document.getElementById('health-project')
   if (!sel) return
-  const cur = sel.value
+  const settingsSel = document.getElementById('settings-project')
+  const cur = sel.value || (settingsSel && settingsSel.value) || ''
   sel.innerHTML = state.projects.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.id)}</option>`).join('')
   if (cur && state.projects.some(p => p.id === cur)) sel.value = cur
+  else if (sel.options.length) sel.value = sel.options[0].value
 }
 function loadProjectSettings(projectArg) {
   const pid = projectArg ? projectArg.id : document.getElementById('settings-project').value
@@ -780,32 +815,139 @@ function renderHealth(result) {
 }
 window.loadProjectSettings = loadProjectSettings
 window.checkHealth = checkHealth
+window.onSettingsProjectChange = () => {
+  const pid = document.getElementById('settings-project').value
+  const healthSel = document.getElementById('health-project')
+  if (healthSel && pid) healthSel.value = pid
+  loadProjectSettings()
+}
+window.onHealthProjectChange = () => {
+  const pid = document.getElementById('health-project').value
+  const settingsSel = document.getElementById('settings-project')
+  if (settingsSel && pid) {
+    settingsSel.value = pid
+    loadProjectSettings()
+  }
+}
+window.openProjectSettings = (pid) => {
+  const sel = document.getElementById('settings-project')
+  if (sel) sel.value = pid
+  const healthSel = document.getElementById('health-project')
+  if (healthSel) healthSel.value = pid
+  loadProjectSettings()
+  const details = document.getElementById('project-settings-details')
+  if (details) {
+    details.open = true
+    details.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }
+}
+window.openProjectHealth = (pid) => {
+  const sel = document.getElementById('health-project')
+  if (sel) sel.value = pid
+  const settingsSel = document.getElementById('settings-project')
+  if (settingsSel) settingsSel.value = pid
+  loadProjectSettings()
+  const details = document.getElementById('project-health-details')
+  if (details) {
+    details.open = true
+    details.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }
+  checkHealth()
+}
+function renderOverview() {
+  const el = document.getElementById('overview-stats')
+  if (!el) return
+  let loaded = 0
+  let total = 0
+  let open = 0
+  let awaiting = 0
+  let failed = 0
+  let achieved = 0
+  for (const p of state.projects) {
+    const objs = state.objectivesByProject[p.id]
+    if (!objs) continue
+    loaded++
+    total += objs.length
+    for (const o of objs) {
+      if (o.status === 'awaiting') awaiting++
+      if (o.status === 'failed' || o.status === 'blocked') failed++
+      if (o.status === 'achieved') achieved++
+      if (o.status === 'active' || o.status === 'draft' || o.status === 'awaiting') open++
+    }
+  }
+  const allLoaded = loaded === state.projects.length
+  const totalText = allLoaded ? String(total) : loaded ? `${total}+` : '…'
+  const cards = [
+    ['Projects', String(state.projects.length), `${loaded}/${state.projects.length} loaded`],
+    ['Objectives', totalText, `${achieved} achieved`],
+    ['In flight', allLoaded ? String(open) : '…', `${awaiting} awaiting gate`],
+    ['Needs attention', allLoaded ? String(failed) : '…', `${failed} failed or blocked`],
+  ]
+  el.innerHTML = cards.map(([label, value, detail]) => `<div class="stat">
+    <div class="stat-label">${escapeHtml(label)}</div>
+    <div class="stat-value">${escapeHtml(value)}</div>
+    <div class="stat-detail">${escapeHtml(detail)}</div>
+  </div>`).join('')
+}
 function renderProjects() {
   const el = document.getElementById('projects-list')
-  if (!state.projects.length) { el.innerHTML = '<div class="card muted">No projects yet. Add one above.</div>'; return }
-  el.innerHTML = state.projects.map(p => {
+  renderOverview()
+  if (!state.projects.length) {
+    el.innerHTML = '<div class="empty">No projects yet. Use <strong>+ Add project</strong> below to register a repository.</div>'
+    return
+  }
+  const filterEl = document.getElementById('objective-filter')
+  const statusEl = document.getElementById('objective-status-filter')
+  const q = filterEl ? filterEl.value.trim().toLowerCase() : ''
+  const statusFilter = statusEl ? statusEl.value : ''
+  const filtering = q !== '' || statusFilter !== ''
+  const rank = s => s === 'awaiting' ? 0 : s === 'failed' ? 1 : s === 'active' ? 2 : s === 'draft' ? 3 : s === 'achieved' ? 4 : 5
+  const cards = []
+  for (const p of state.projects) {
     const objs = state.objectivesByProject[p.id]
-    const rank = s => s === 'awaiting' ? 0 : s === 'failed' ? 1 : s === 'active' ? 2 : s === 'draft' ? 3 : s === 'achieved' ? 4 : 5
-    const sortedObjs = objs === undefined ? undefined : objs.slice().sort((a, b) =>
-      rank(a.status) - rank(b.status) || String(b.updated || '').localeCompare(String(a.updated || '')))
+    const projectMatches = !q || [p.id, p.name, p.repoPath].some(v => String(v || '').toLowerCase().includes(q))
+    let sortedObjs
+    if (objs !== undefined) {
+      const filtered = objs.filter(o => {
+        if (statusFilter && o.status !== statusFilter) return false
+        if (!q) return true
+        if (projectMatches) return true
+        return [o.id, o.title, o.planPath].some(v => String(v || '').toLowerCase().includes(q))
+      })
+      if (filtering && filtered.length === 0 && (statusFilter || !projectMatches)) continue
+      sortedObjs = filtered.slice().sort((a, b) =>
+        rank(a.status) - rank(b.status) || String(b.updated || '').localeCompare(String(a.updated || '')))
+    } else if (filtering && !projectMatches) {
+      continue
+    }
     const list = sortedObjs === undefined
       ? '<div class="muted">loading objectives…</div>'
       : sortedObjs.map(o => `<div class="obj" onclick="openObjective('${escapeHtml(p.id)}','${escapeHtml(o.id)}')">
-          <span>${escapeHtml(o.title || o.id)} <span class="muted">· ${escapeHtml(o.id)}</span></span>
-          <span class="badge ${escapeHtml(o.status)}">${escapeHtml(o.status)}</span></div>`).join('') || '<div class="muted">No objectives yet.</div>'
+          <span>${escapeHtml(o.title || o.id)} <span class="muted">· ${escapeHtml(o.id)}${o.updated ? ' · ' + escapeHtml(String(o.updated).slice(0, 10)) : ''}</span></span>
+          <span class="badge ${escapeHtml(o.status)}">${escapeHtml(o.status)}</span></div>`).join('') ||
+        `<div class="muted">${filtering && objs.length > 0 ? 'No objectives match this filter.' : 'No objectives yet — queue one above.'}</div>`
     const info = state.projectInfo[p.id]
     const meta = info
       ? `branch ${escapeHtml(info.git?.branch || '—')}${info.git?.dirty ? ' · dirty' : ''}${info.todoFiles?.length ? ' · TODO: ' + escapeHtml(info.todoFiles.map(f => f.split('/').pop()).join(', ')) : ''}`
       : ''
-    return `<div class="card">
+    cards.push(`<div class="card">
       <div class="row" style="justify-content:space-between">
-        <div><strong>${escapeHtml(p.id)}</strong> <span class="muted">${escapeHtml(p.repoPath)}</span></div>
-        <span class="badge">${objs ? objs.length : '…'} objectives</span>
+        <div><strong>${escapeHtml(p.id)}</strong> <span class="muted mono">${escapeHtml(p.repoPath)}</span></div>
+        <div class="row">
+          <span class="badge">${objs ? objs.length : '…'} objectives</span>
+          <div class="project-actions">
+            <button type="button" onclick="openProjectSettings('${escapeHtml(p.id)}')">Settings</button>
+            <button type="button" onclick="openProjectHealth('${escapeHtml(p.id)}')">Health</button>
+          </div>
+        </div>
       </div>
       ${meta ? `<div class="muted mono">${meta}</div>` : ''}
       ${list}
-    </div>`
-  }).join('')
+    </div>`)
+  }
+  el.innerHTML = cards.length
+    ? cards.join('')
+    : '<div class="empty">No projects or objectives match the current filter.</div>'
 }
 window.openObjective = function (pid, oid, tab) {
   state.current = { pid, oid }
@@ -995,7 +1137,7 @@ function renderObservations(obs) {
 }
 function renderActivity() {
   const el = document.getElementById('activity-list')
-  if (!state.events.length) { el.innerHTML = '<div class="muted">No activity yet.</div>'; return }
+  if (!state.events.length) { el.innerHTML = '<div class="empty">No activity yet.</div>'; return }
   el.innerHTML = state.events.slice(0, 200).map(e => {
     const bits = [e.kind]
     if (e.project) bits.push('project=' + e.project)
@@ -1009,7 +1151,7 @@ function renderActivity() {
 }
 function renderModels() {
   const el = document.getElementById('models-list')
-  if (!state.models.length) { el.innerHTML = '<div class="card muted">No models. Add one above.</div>'; return }
+  if (!state.models.length) { el.innerHTML = '<div class="empty">No models configured. Add one above or fetch from opencode.</div>'; return }
   el.innerHTML = state.models.map(m => {
     const enabled = m.enabled !== false
     const price = m.price && typeof m.price === 'object' ? JSON.stringify(m.price) : '—'
