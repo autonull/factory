@@ -94,6 +94,8 @@ export {
   modelEnabled,
   recordModelFailure,
   type RecordModelFailureOptions,
+  resolveUsableModel,
+  type ResolvedUsableModel,
 } from './models.js'
 export {
   CONTINUE_PLAN,

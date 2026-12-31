@@ -29,6 +29,7 @@ import {
   resolveModel,
   nextModel,
   recordModelFailure,
+  resolveUsableModel,
   selectModel,
   resolveRoutingMode,
 } from './models.js'
@@ -161,7 +162,9 @@ export async function continuePlanLoop(
   }
   store.writeFlowRun(pid, oid, flowRun)
 
-  // model resolution: explicit env > thrift routing mode (objective override or dial)
+  // model resolution: explicit/env choice when usable, else the next enabled
+  // non-cooling model; fall back (recording a decision) when the selected model
+  // is disabled, cooling or missing; fail cleanly when nothing is usable.
   const envModel = process.env.AUTOFACTORY_MODEL
   const models = loadModels(store.root)
   const routingMode = resolveRoutingMode(policy, objective.routingMode)
@@ -169,10 +172,36 @@ export async function continuePlanLoop(
     mode: routingMode,
     qualityFloor: objective.qualityFloor,
   }
-  const model =
-    envModel && envModel.length > 0
-      ? envModel
-      : selectModel(models, routingOptions)?.id ?? resolveModel(models)
+  let model: string | undefined
+  if (envModel && envModel.length > 0) {
+    const resolved = resolveUsableModel(models, envModel)
+    if (resolved) {
+      model = resolved.modelId
+      if (resolved.fallback) {
+        store.appendDecision(
+          pid,
+          oid,
+          newDecision(
+            flowRunId,
+            'degrade',
+            `model fallback: ${resolved.reason ?? 'unusable'}; using ${resolved.modelId}`,
+            'agent',
+          ),
+        )
+      }
+    } else {
+      throw new Error(
+        `no usable model: AUTOFACTORY_MODEL=${envModel} is disabled, cooling or missing; set AUTOFACTORY_MODEL to an enabled profile or add/enable one in data/models.json`,
+      )
+    }
+  } else {
+    model = selectModel(models, routingOptions)?.id ?? resolveModel(models)
+    if (!model) {
+      throw new Error(
+        'no usable model: no enabled, non-cooling profile in data/models.json; set AUTOFACTORY_MODEL or add/enable one',
+      )
+    }
+  }
 
   // D3: capture guard baseline before the loop
   const baseline = captureGuardBaseline(repoDir, planAbs)

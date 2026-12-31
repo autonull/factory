@@ -145,6 +145,123 @@ describe('continuePlanLoop', () => {
     else process.env.AUTOFACTORY_MODEL = savedModel
   })
 
+  it('falls back to the next enabled model when AUTOFACTORY_MODEL is disabled, recording a decision', async () => {
+    const savedModel = process.env.AUTOFACTORY_MODEL
+    process.env.AUTOFACTORY_MODEL = 'm1'
+    const dir = path.join(root, 'fallback-disabled')
+    const cRepo = path.join(dir, 'repo')
+    fs.mkdirSync(cRepo, { recursive: true })
+    fs.writeFileSync(path.join(cRepo, 'TODO.md'), '- [x] done\n', 'utf8')
+    fs.mkdirSync(path.join(dir, 'data'), { recursive: true })
+    fs.writeFileSync(
+      path.join(dir, 'data', 'models.json'),
+      JSON.stringify([
+        { id: 'm1', provider: 'p', quality: 90, enabled: false, schemaVersion: 2 },
+        { id: 'm2', provider: 'p', quality: 50, enabled: true, schemaVersion: 2 },
+      ]),
+      'utf8',
+    )
+    const cStore = new FileStore(path.join(dir, 'data'))
+    cStore.writeProject(newProject('proj', 'Proj', cRepo))
+    const objective = newObjective('proj', 'obj', 'FallbackDisabled', 'fb', {
+      planPath: 'TODO.md',
+      acceptance: [{ probe: 'plan.progress', op: 'pass' as const, target: true }],
+    })
+    cStore.writeObjective('proj', objective)
+    try {
+      const result = await continuePlanLoop(cStore, 'proj', 'obj', objective, {
+        planPath: 'TODO.md',
+        binary: FIXTURE,
+        maxIterations: 1,
+      })
+      expect(result.status).toBe('achieved')
+      const lm = cStore.readStepRun('proj', 'obj', result.flowRunId, 'lm-1')!
+      expect(lm.status).toBe('completed')
+      const decisions = cStore.listDecisions('proj', 'obj')
+      expect(decisions.some((d) => d.type === 'degrade' && d.reason.includes('m1') && d.reason.includes('m2'))).toBe(true)
+    } finally {
+      if (savedModel === undefined) delete process.env.AUTOFACTORY_MODEL
+      else process.env.AUTOFACTORY_MODEL = savedModel
+    }
+  })
+
+  it('falls back to the next enabled model when AUTOFACTORY_MODEL is cooling, recording a decision', async () => {
+    const savedModel = process.env.AUTOFACTORY_MODEL
+    process.env.AUTOFACTORY_MODEL = 'm1'
+    const dir = path.join(root, 'fallback-cooling')
+    const cRepo = path.join(dir, 'repo')
+    fs.mkdirSync(cRepo, { recursive: true })
+    fs.writeFileSync(path.join(cRepo, 'TODO.md'), '- [x] done\n', 'utf8')
+    fs.mkdirSync(path.join(dir, 'data'), { recursive: true })
+    fs.writeFileSync(
+      path.join(dir, 'data', 'models.json'),
+      JSON.stringify([
+        {
+          id: 'm1', provider: 'p', quality: 90, enabled: true, schemaVersion: 2,
+          cooldownUntil: new Date(Date.now() + 60_000).toISOString(),
+        },
+        { id: 'm2', provider: 'p', quality: 50, enabled: true, schemaVersion: 2 },
+      ]),
+      'utf8',
+    )
+    const cStore = new FileStore(path.join(dir, 'data'))
+    cStore.writeProject(newProject('proj', 'Proj', cRepo))
+    const objective = newObjective('proj', 'obj', 'FallbackCooling', 'fb', {
+      planPath: 'TODO.md',
+      acceptance: [{ probe: 'plan.progress', op: 'pass' as const, target: true }],
+    })
+    cStore.writeObjective('proj', objective)
+    try {
+      const result = await continuePlanLoop(cStore, 'proj', 'obj', objective, {
+        planPath: 'TODO.md',
+        binary: FIXTURE,
+        maxIterations: 1,
+      })
+      expect(result.status).toBe('achieved')
+      const decisions = cStore.listDecisions('proj', 'obj')
+      expect(decisions.some((d) => d.type === 'degrade' && d.reason.includes('cooling') && d.reason.includes('m2'))).toBe(true)
+    } finally {
+      if (savedModel === undefined) delete process.env.AUTOFACTORY_MODEL
+      else process.env.AUTOFACTORY_MODEL = savedModel
+    }
+  })
+
+  it('throws a clean actionable error when no usable model exists', async () => {
+    const savedModel = process.env.AUTOFACTORY_MODEL
+    delete process.env.AUTOFACTORY_MODEL
+    const dir = path.join(root, 'no-model')
+    const cRepo = path.join(dir, 'repo')
+    fs.mkdirSync(cRepo, { recursive: true })
+    fs.writeFileSync(path.join(cRepo, 'TODO.md'), '- [x] done\n', 'utf8')
+    fs.mkdirSync(path.join(dir, 'data'), { recursive: true })
+    fs.writeFileSync(
+      path.join(dir, 'data', 'models.json'),
+      JSON.stringify([
+        { id: 'm1', provider: 'p', quality: 90, enabled: false, schemaVersion: 2 },
+      ]),
+      'utf8',
+    )
+    const cStore = new FileStore(path.join(dir, 'data'))
+    cStore.writeProject(newProject('proj', 'Proj', cRepo))
+    const objective = newObjective('proj', 'obj', 'NoModel', 'fb', {
+      planPath: 'TODO.md',
+      acceptance: [{ probe: 'plan.progress', op: 'pass' as const, target: true }],
+    })
+    cStore.writeObjective('proj', objective)
+    try {
+      await expect(
+        continuePlanLoop(cStore, 'proj', 'obj', objective, {
+          planPath: 'TODO.md',
+          binary: FIXTURE,
+          maxIterations: 1,
+        }),
+      ).rejects.toThrow(/no usable model/)
+    } finally {
+      if (savedModel === undefined) delete process.env.AUTOFACTORY_MODEL
+      else process.env.AUTOFACTORY_MODEL = savedModel
+    }
+  })
+
   it('includes feedback context in the continue-plan prompt', async () => {
     const dir = path.join(root, 'feedback-prompt')
     const feedbackRepo = path.join(dir, 'repo')

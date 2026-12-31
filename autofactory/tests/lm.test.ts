@@ -95,6 +95,32 @@ describe('lm step handler', () => {
     }
   })
 
+  it('falls back to the next enabled model when the requested model is disabled, recording a decision', async () => {
+    const dir = path.join(root, 'flow-fallback')
+    const cRepo = path.join(dir, 'repo')
+    fs.mkdirSync(cRepo, { recursive: true })
+    fs.mkdirSync(path.join(dir, 'data'), { recursive: true })
+    fs.writeFileSync(
+      path.join(dir, 'data', 'models.json'),
+      JSON.stringify([
+        { id: 'm1', provider: 'p', quality: 90, enabled: false, schemaVersion: 2 },
+        { id: 'm2', provider: 'p', quality: 50, enabled: true, schemaVersion: 2 },
+      ]),
+      'utf8',
+    )
+    const cStore = new FileStore(path.join(dir, 'data'))
+    cStore.writeProject(newProject('proj', 'Proj', cRepo))
+    cStore.writeObjective('proj', newObjective('proj', 'obj', 'Obj', 'Do it'))
+    const run = await runFlow(cStore, 'proj', 'obj', flowDef([
+      lmStep('lm-1', { binary: FIXTURE, model: 'm1' }),
+    ]))
+    expect(run.status).toBe('completed')
+    const sr = cStore.readStepRun('proj', 'obj', run.id, 'lm-1')!
+    expect(sr.status).toBe('completed')
+    const decisions = cStore.listDecisions('proj', 'obj')
+    expect(decisions.some((d) => d.type === 'degrade' && d.reason.includes('m1') && d.reason.includes('m2'))).toBe(true)
+  })
+
   it('records a provider error when the fake binary fails', async () => {
     const run = await runLm([lmStep('lm-fail', { binary: FIXTURE, model: 'fake/m', extraArgs: ['--fail'] })])
     expect(run.status).toBe('failed')

@@ -12,6 +12,7 @@ import {
   newStepRun,
   newUsage,
   newProposal,
+  newDecision,
   now,
 } from './types.js'
 import {
@@ -20,7 +21,7 @@ import {
   authorize,
 } from './policy.js'
 import { runOpencode, textOf, type OpencodeResult } from './opencode.js'
-import { loadModels, resolveModel } from './models.js'
+import { loadModels, resolveUsableModel } from './models.js'
 import { clampAutonomy } from './contracts.js'
 import { gitChangedFiles } from './git.js'
 
@@ -334,14 +335,32 @@ const handlers: Record<
       cwd = project?.repoPath ?? pid
     }
 
-    // model resolution: explicit > AUTOFACTORY_MODEL > first enabled in models.json
+    // model resolution: explicit > AUTOFACTORY_MODEL > first enabled non-cooling;
+    // fall back (recording a decision) when the selected model is disabled,
+    // cooling or missing; fail cleanly when nothing is usable.
     const envModel = process.env.AUTOFACTORY_MODEL
     const models = loadModels(store.root)
-    const model = config.model ?? resolveModel(models, envModel)
-    if (!model) {
+    const preferred = config.model ?? envModel
+    const resolved = resolveUsableModel(models, preferred)
+    let model: string | undefined
+    if (resolved) {
+      model = resolved.modelId
+      if (resolved.fallback) {
+        store.appendDecision(
+          pid,
+          oid,
+          newDecision(
+            flowRun.id,
+            'degrade',
+            `model fallback: ${resolved.reason ?? 'unusable'}; using ${resolved.modelId}`,
+            'agent',
+          ),
+        )
+      }
+    } else {
       throw new FlowError(
         step.id,
-        `lm step ${step.id}: no model available (set AUTOFACTORY_MODEL or add an enabled profile to data/models.json)`,
+        `lm step ${step.id}: no model available (set AUTOFACTORY_MODEL or add/enable an enabled, non-cooling profile in data/models.json)`,
       )
     }
 

@@ -164,6 +164,49 @@ export function resolveModel(
   return models.find((m) => m.enabled !== false)?.id
 }
 
+/** Result of `resolveUsableModel`: the model id to use plus whether we fell back. */
+export interface ResolvedUsableModel {
+  modelId: string
+  fallback: boolean
+  reason?: string
+}
+
+/**
+ * Resolve a usable model: the preferred (explicit/env) choice is used when it
+ * is enabled and not cooling; if it is present in the catalogue but disabled
+ * or cooling, fall back to the next enabled, non-cooling profile. An explicit
+ * choice absent from the catalogue is still respected (opencode may serve it).
+ * Returns undefined only when no usable model exists, so the caller can fail
+ * cleanly with an actionable error.
+ */
+export function resolveUsableModel(
+  models: ModelProfile[],
+  preferred?: string,
+  nowMs = Date.now(),
+): ResolvedUsableModel | undefined {
+  if (preferred && preferred.length > 0) {
+    const chosen = models.find((m) => m.id === preferred)
+    if (chosen) {
+      if (chosen.enabled === false) {
+        const fb = nextModel(models)
+        if (fb) return { modelId: fb.id, fallback: true, reason: `model ${preferred} is disabled` }
+        return undefined
+      }
+      if (isCooling(chosen, nowMs)) {
+        const fb = nextModel(models)
+        if (fb) return { modelId: fb.id, fallback: true, reason: `model ${preferred} is cooling` }
+        return undefined
+      }
+      return { modelId: preferred, fallback: false }
+    }
+    // preferred not in the local catalogue: respect the explicit choice.
+    return { modelId: preferred, fallback: false }
+  }
+  const fb = nextModel(models)
+  if (fb) return { modelId: fb.id, fallback: false }
+  return undefined
+}
+
 /** Router: first enabled model whose cooldown (if any) has expired. */
 export function nextModel(models: ModelProfile[]): ModelProfile | undefined {
   const nowMs = Date.now()

@@ -10,6 +10,7 @@ import {
   seedModels,
   syncModels,
   resolveModel,
+  resolveUsableModel,
   nextModel,
   isCooling,
   applyCooldown,
@@ -373,6 +374,55 @@ describe('syncModels', () => {
 
   it('throws when the opencode binary is missing', () => {
     expect(() => syncModels(path.join(root, 'sync-no-bin'), { binary: '/nonexistent/opencode' })).toThrow()
+  })
+})
+
+describe('resolveUsableModel', () => {
+  const enabled: ModelProfile = { id: 'p/ok', provider: 'p', quality: 80, enabled: true, schemaVersion: 2 }
+  const disabled: ModelProfile = { id: 'p/off', provider: 'p', quality: 80, enabled: false, schemaVersion: 2 }
+  const cooling: ModelProfile = {
+    id: 'p/cold',
+    provider: 'p',
+    quality: 80,
+    enabled: true,
+    cooldownUntil: new Date(Date.now() + 60_000).toISOString(),
+    schemaVersion: 2,
+  }
+
+  it('uses the preferred model when it is enabled and not cooling', () => {
+    expect(resolveUsableModel([enabled, disabled], 'p/ok')?.modelId).toBe('p/ok')
+    expect(resolveUsableModel([enabled, disabled], 'p/ok')?.fallback).toBe(false)
+  })
+
+  it('falls back to the next enabled non-cooling model when the preferred is disabled', () => {
+    const r = resolveUsableModel([disabled, enabled], 'p/off')
+    expect(r?.modelId).toBe('p/ok')
+    expect(r?.fallback).toBe(true)
+    expect(r?.reason).toContain('disabled')
+  })
+
+  it('falls back to the next enabled non-cooling model when the preferred is cooling', () => {
+    const r = resolveUsableModel([cooling, enabled], 'p/cold')
+    expect(r?.modelId).toBe('p/ok')
+    expect(r?.fallback).toBe(true)
+    expect(r?.reason).toContain('cooling')
+  })
+
+  it('respects an explicit choice absent from the catalogue', () => {
+    expect(resolveUsableModel([enabled], 'p/absent')?.modelId).toBe('p/absent')
+    expect(resolveUsableModel([enabled], 'p/absent')?.fallback).toBe(false)
+  })
+
+  it('falls back when no preferred is given and picks the first enabled non-cooling', () => {
+    expect(resolveUsableModel([disabled, enabled, cooling])?.modelId).toBe('p/ok')
+    expect(resolveUsableModel([disabled, enabled, cooling])?.fallback).toBe(false)
+  })
+
+  it('returns undefined when no usable model exists', () => {
+    expect(resolveUsableModel([disabled])).toBeUndefined()
+    expect(resolveUsableModel([cooling])).toBeUndefined()
+    expect(resolveUsableModel([])).toBeUndefined()
+    expect(resolveUsableModel([disabled], 'p/off')).toBeUndefined()
   })
 })
 
