@@ -97,3 +97,36 @@ pnpm factory run autofactory todo17
 - No new frontend framework/dependency; vanilla dashboard only.
 - No changes to flow/planloop semantics beyond specified reliability behavior.
 - No external communication/pushes; stay inside `autofactory/`.
+
+## 8. Outcome (2026-12-31)
+
+All five slices completed and verified:
+
+- **T1 real usage parsing** (`opencode.ts`, `planloop.ts`, `flow.ts`, tests):
+  - `tokensOf()` handles object `{input, output, reasoning, cache:{read,write}}`
+  - `costOf()` extracts optional `part.cost` into `OpencodeResult.usd`
+  - Usage entries include `usd`; reported in `report.md`
+  - 3 new tests for object tokens, cost, and legacy compatibility
+
+- **T2 stream watchdogs** (`opencode.ts`, `planloop.ts`, tests):
+  - `AUTOFACTORY_FIRST_OUTPUT_TIMEOUT_MS` (default 300s, ≥ overall timeout)
+  - `AUTOFACTORY_STALL_TIMEOUT_MS` (default 300s, ≥ overall timeout, resets on any byte)
+  - Gap telemetry `GapTelemetry[]` recorded per inter-chunk delay
+  - Watchdog timeouts classified with `raw.watchdog` = `'first-output'` | `'stall'`
+  - 6 new tests covering first-output timeout, stall timeout, gaps, reset, overall timeout
+
+- **T3 session safety** (`planloop.ts`, tests):
+  - Provider/unknown/not-found/parse/killed errors reject the failed run's session ID
+  - Previous session preserved; `Decision` recorded with "rejected session ..."
+  - Timeout adopts session for retry; context clears for fresh dispatch
+  - 4 new tests for rejection, adoption, and fresh dispatch
+
+- **T4 fallback readiness** (`preflight.ts`, `dashboard.html`, tests):
+  - Warning when <2 enabled non-cooling models (`⚠️ only N ... no fallback available`)
+  - Preflight passes (`ok: true`); warning in both preflight output and Models UI
+  - 3 new tests for 1 model (warn), 2+ models (no warn), cooling (warn)
+
+- **T5 docs and verification**:
+  - README updated with new env vars, token accounting, watchdogs, session safety, fallback warning
+  - OC_TODO17 outcome documented
+  - Clean-shell `pnpm verify` green: 38 files / 311 tests

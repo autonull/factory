@@ -7,7 +7,7 @@ One verified slice per commit (`pnpm verify` green, checkbox ticked).
 - [x] T2 stream watchdogs: add first-output and stall watchdogs (env-configurable defaults, reset on any stdout/stderr byte), track inter-chunk gaps, classify stall/timeout with gap telemetry, and retry bounded (tests)
 - [x] T3 session safety: do not persist/adopt a session id from provider/unknown failed runs (keep the previous session and record the reason), preserving existing timeout/context behavior; tests
 - [x] T4 fallback readiness warning: report a no-fallback warning in preflight and Models UI when fewer than two enabled non-cooling models exist; tests
-- [ ] T5 docs and verification: document new env vars, token accounting, session safety, and fallback warning in README/OC_TODO17; final clean-shell `pnpm verify`
+- [x] T5 docs and verification: document new env vars, token accounting, session safety, and fallback warning in README/OC_TODO17; final clean-shell `pnpm verify`
 
 Notes:
 - Additive changes only; keep RPC names/params stable; no new dependencies.
@@ -112,7 +112,47 @@ Notes:
 **Outcome:**
 - All 311 tests pass (3 new tests added)
 - `pnpm verify` passes (tsc + vitest)
-- Commit: pending
+- Commit: 3f16996 — "T4: fallback readiness warning for single-model configurations"
 
 **Remaining work:**
-- T5: Documentation updates and final verification
+- None (all slices complete)
+
+### T5 — docs and verification (completed 2026-12-31)
+
+**What was done:**
+- Updated `README.md` Environment section with new env vars:
+  - `AUTOFACTORY_FIRST_OUTPUT_TIMEOUT_MS` (default 300s, ≥ overall timeout)
+  - `AUTOFACTORY_STALL_TIMEOUT_MS` (default 300s, ≥ overall timeout, resets on any byte)
+- Added "Observability & Resilience (TODO17)" section to README covering:
+  - Token accounting (object tokens, cost → Usage.usd, report.md)
+  - Stream watchdogs (first-output, stall, gap telemetry, retry behavior)
+  - Session safety (rejection on provider/unknown/not-found/parse/killed; adoption on timeout; fresh dispatch on context)
+  - Fallback readiness warning (preflight + Models UI, informational only)
+- Updated `OC_TODO17.md` with complete outcome summary for all 5 slices
+- Final clean-shell `pnpm verify` passes
+
+**Decisions made:**
+- Documentation added to existing README sections rather than creating new files
+- Watchdog defaults set to 300s but never shorter than overall timeout for slow models
+- Fallback warning is informational (`ok: true`) to avoid blocking runs
+
+**Outcome:**
+- All 311 tests pass (no new tests for T5 — documentation only)
+- `pnpm verify` passes (tsc + vitest)
+- Commit: pending
+
+---
+
+## Summary
+
+All 5 slices of TODO17 completed and verified:
+
+| Slice | Description | Tests Added | Commit |
+|-------|-------------|-------------|--------|
+| T1 | Real usage parsing (object tokens + cost) | 3 | 3857c12 |
+| T2 | Stream watchdogs (first-output, stall, gaps) | 6 | 70d725c |
+| T3 | Session safety (reject failed run sessions) | 4 | 24238f1 |
+| T4 | Fallback readiness warning (<2 enabled non-cooling) | 3 | 3f16996 |
+| T5 | Documentation updates (README, OC_TODO17) | 0 | pending |
+
+**Total:** 16 new tests, all 311 tests passing, `pnpm verify` green.

@@ -31,6 +31,12 @@ Environment:
   by the LM adapter when set (else first enabled `data/models.json` profile).
 - `AUTOFACTORY_TIMEOUT_MS` — LM child timeout (default 1 800 000 ms; a timeout
   is retried once on the same session without cooling the model).
+- `AUTOFACTORY_FIRST_OUTPUT_TIMEOUT_MS` — first-output watchdog timeout (default
+  300 000 ms, never less than `AUTOFACTORY_TIMEOUT_MS`; triggers timeout with
+  `watchdog: 'first-output'` if no text output received).
+- `AUTOFACTORY_STALL_TIMEOUT_MS` — stall watchdog timeout (default 300 000 ms,
+  never less than `AUTOFACTORY_TIMEOUT_MS`; resets on any stdout/stderr byte;
+  triggers timeout with `watchdog: 'stall'` on prolonged silence).
 - `AUTOFACTORY_PORT` — server port (default 8093, loopback only).
 - `AUTOFACTORY_OPENCODE_BIN` — opencode binary override (used when a flow step
   does not set `config.binary`; tests use the fake fixture).
@@ -81,8 +87,54 @@ Environment:
 - **Models** — list `data/models.json` (provider, cooldown), fetch ids from
   `opencode models`, add with labeled fields, inline edit
   quality/priority/context/price/enabled with save feedback, reorder, toggle,
-  remove.
+  remove. Shows a fallback readiness warning (`⚠️ only N enabled non-cooling model(s); no fallback available`) when fewer than two enabled non-cooling models exist.
 - **Activity** — live event stream (all events appended to `events.jsonl`).
+
+## Observability & Resilience (TODO17)
+
+### Token Accounting
+
+Real `opencode run --format json` emits `step_finish.part.tokens` as an object
+`{input, output, reasoning, cache:{read,write}}` plus optional `part.cost`.
+Autofactory now parses both object and legacy numeric token shapes, sums all
+fields into `Usage.tokens`, and passes `cost` through to `Usage.usd`. The
+`OpencodeResult` includes `usd: number | undefined`. Usage entries recorded
+by `planloop.ts` and `flow.ts` include the `usd` field for accurate cost
+reporting in `report.md`.
+
+### Stream Watchdogs
+
+Two watchdogs complement the overall `AUTOFACTORY_TIMEOUT_MS`:
+
+- **First-output watchdog** (`AUTOFACTORY_FIRST_OUTPUT_TIMEOUT_MS`, default
+  300 s, never shorter than overall timeout): fires if no text output is
+  received within the configured time. Classified as `timeout` with
+  `raw.watchdog = 'first-output'`.
+- **Stall watchdog** (`AUTOFACTORY_STALL_TIMEOUT_MS`, default 300 s, never
+  shorter than overall timeout): resets on any stdout/stderr byte; fires on
+  prolonged silence. Classified as `timeout` with `raw.watchdog = 'stall'`;
+  tracks `stallCount`. Both watchdogs record gap telemetry
+  (`GapTelemetry: {gapMs, sinceEvent, bytes}`) for each inter-chunk delay,
+  included in `error.raw.gaps` on timeout.
+
+Watchdog timeouts retry once on the same session (same as overall timeout
+behavior).
+
+### Session Safety
+
+Session IDs from failed runs are **not adopted** when the error type is
+`provider`, `unknown`, `not-found`, `parse`, or `killed`. The previous
+session ID is preserved and a `Decision` (type `retry`, reason includes
+"rejected session ...") is recorded. Timeout errors (`timeout`) adopt the
+session ID for retry (existing behavior); context-limit errors (`context`)
+clear the session for fresh dispatch (existing behavior).
+
+### Fallback Readiness Warning
+
+`preflight` and the Models UI now report a warning when fewer than two
+enabled non-cooling models exist (`⚠️ only N enabled non-cooling model(s);
+no fallback available`). The preflight check still passes (`ok: true`) —
+it is informational only.
 
 WebSocket RPC at `/ws` (JSON `{id, method, params}`): `snapshot.get`,
 `project.list`, `project.add`, `project.update`, `project.info`,
