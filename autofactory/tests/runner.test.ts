@@ -294,6 +294,137 @@ describe('Runner', () => {
     }
   })
 
+  it('auto-retries a failed plan objective across attempts until achieved', async () => {
+    const store = new FileStore(path.join(root, 'runner-autoretry'))
+    const repo = path.join(root, 'runner-autoretry-repo')
+    fs.mkdirSync(repo, { recursive: true })
+    const planAbs = path.join(repo, 'TODO.md')
+    fs.writeFileSync(planAbs, '- [ ] todo\n', 'utf8')
+    const stateFile = path.join(root, 'runner-autoretry-state.json')
+    const retryBin = path.join(root, 'retry-opencode.sh')
+    fs.writeFileSync(
+      retryBin,
+      `#!/bin/sh\nexec node "${path.join(process.cwd(), 'tests/fixtures/fake-opencode.mjs')}" "$@" --tick-plan "${planAbs}" --fail-count 1 --fail-state "${stateFile}"\n`,
+      'utf8',
+    )
+    fs.chmodSync(retryBin, 0o755)
+    store.writeProject(newProject('proj', 'Proj', repo))
+    store.writeObjective('proj', newObjective('proj', 'retry-obj', 'Retry', 'Do plan', {
+      planPath: 'TODO.md',
+      status: 'active',
+      maxAttempts: 2,
+      acceptance: [{ probe: 'plan.progress', op: 'pass', target: true }],
+    }))
+    const oldBin = process.env.AUTOFACTORY_OPENCODE_BIN
+    const oldModel = process.env.AUTOFACTORY_MODEL
+    process.env.AUTOFACTORY_OPENCODE_BIN = retryBin
+    process.env.AUTOFACTORY_MODEL = 'fake/m'
+    try {
+      const runner = new Runner(store, { retryDelayMs: 10 })
+      const started = runner.start()
+      await sleep(1500)
+      runner.stop()
+      await started
+      expect(store.readObjective('proj', 'retry-obj')?.status).toBe('achieved')
+      const runs = store.listFlowRuns('proj', 'retry-obj')
+        .filter((r) => r.flowDefId === 'continue-plan-loop')
+      expect(runs.length).toBe(2)
+      const decisions = store.listDecisions('proj', 'retry-obj')
+      expect(decisions.some((d) => d.type === 'retry' && d.reason.includes('auto-retry queued'))).toBe(true)
+    } finally {
+      if (oldBin === undefined) delete process.env.AUTOFACTORY_OPENCODE_BIN
+      else process.env.AUTOFACTORY_OPENCODE_BIN = oldBin
+      if (oldModel === undefined) delete process.env.AUTOFACTORY_MODEL
+      else process.env.AUTOFACTORY_MODEL = oldModel
+    }
+  })
+
+  it('stops auto-retrying when attempts are exhausted and records the failure', async () => {
+    const store = new FileStore(path.join(root, 'runner-exhausted'))
+    const repo = path.join(root, 'runner-exhausted-repo')
+    fs.mkdirSync(repo, { recursive: true })
+    fs.writeFileSync(path.join(repo, 'TODO.md'), '- [ ] todo\n', 'utf8')
+    const failBin = path.join(root, 'fail-opencode.sh')
+    fs.writeFileSync(
+      failBin,
+      `#!/bin/sh\nexec node "${path.join(process.cwd(), 'tests/fixtures/fake-opencode.mjs')}" "$@" --fail\n`,
+      'utf8',
+    )
+    fs.chmodSync(failBin, 0o755)
+    store.writeProject(newProject('proj', 'Proj', repo))
+    store.writeObjective('proj', newObjective('proj', 'exhaust-obj', 'Exhaust', 'Do plan', {
+      planPath: 'TODO.md',
+      status: 'active',
+      maxAttempts: 2,
+      acceptance: [{ probe: 'plan.progress', op: 'pass', target: true }],
+    }))
+    const oldBin = process.env.AUTOFACTORY_OPENCODE_BIN
+    const oldModel = process.env.AUTOFACTORY_MODEL
+    process.env.AUTOFACTORY_OPENCODE_BIN = failBin
+    process.env.AUTOFACTORY_MODEL = 'fake/m'
+    try {
+      const runner = new Runner(store, { retryDelayMs: 10 })
+      const started = runner.start()
+      await sleep(1500)
+      runner.stop()
+      await started
+      expect(store.readObjective('proj', 'exhaust-obj')?.status).toBe('failed')
+      const runs = store.listFlowRuns('proj', 'exhaust-obj')
+        .filter((r) => r.flowDefId === 'continue-plan-loop')
+      expect(runs.length).toBe(2)
+      const decisions = store.listDecisions('proj', 'exhaust-obj')
+      expect(decisions.some((d) => d.reason.includes('attempts exhausted'))).toBe(true)
+    } finally {
+      if (oldBin === undefined) delete process.env.AUTOFACTORY_OPENCODE_BIN
+      else process.env.AUTOFACTORY_OPENCODE_BIN = oldBin
+      if (oldModel === undefined) delete process.env.AUTOFACTORY_MODEL
+      else process.env.AUTOFACTORY_MODEL = oldModel
+    }
+  })
+
+  it('user cancel stops a pending auto-retry', async () => {
+    const store = new FileStore(path.join(root, 'runner-cancel-retry'))
+    const repo = path.join(root, 'runner-cancel-retry-repo')
+    fs.mkdirSync(repo, { recursive: true })
+    fs.writeFileSync(path.join(repo, 'TODO.md'), '- [ ] todo\n', 'utf8')
+    const failBin = path.join(root, 'fail-opencode-cancel.sh')
+    fs.writeFileSync(
+      failBin,
+      `#!/bin/sh\nexec node "${path.join(process.cwd(), 'tests/fixtures/fake-opencode.mjs')}" "$@" --fail\n`,
+      'utf8',
+    )
+    fs.chmodSync(failBin, 0o755)
+    store.writeProject(newProject('proj', 'Proj', repo))
+    store.writeObjective('proj', newObjective('proj', 'cancel-retry', 'CancelRetry', 'Do plan', {
+      planPath: 'TODO.md',
+      status: 'active',
+      maxAttempts: 5,
+      acceptance: [{ probe: 'plan.progress', op: 'pass', target: true }],
+    }))
+    const oldBin = process.env.AUTOFACTORY_OPENCODE_BIN
+    const oldModel = process.env.AUTOFACTORY_MODEL
+    process.env.AUTOFACTORY_OPENCODE_BIN = failBin
+    process.env.AUTOFACTORY_MODEL = 'fake/m'
+    try {
+      const runner = new Runner(store, { retryDelayMs: 600 })
+      const started = runner.start()
+      await sleep(200)
+      runner.cancel('proj', 'cancel-retry')
+      await sleep(800)
+      runner.stop()
+      await started
+      expect(store.readObjective('proj', 'cancel-retry')?.status).toBe('abandoned')
+      const runs = store.listFlowRuns('proj', 'cancel-retry')
+        .filter((r) => r.flowDefId === 'continue-plan-loop')
+      expect(runs.length).toBe(1)
+    } finally {
+      if (oldBin === undefined) delete process.env.AUTOFACTORY_OPENCODE_BIN
+      else process.env.AUTOFACTORY_OPENCODE_BIN = oldBin
+      if (oldModel === undefined) delete process.env.AUTOFACTORY_MODEL
+      else process.env.AUTOFACTORY_MODEL = oldModel
+    }
+  })
+
   it('reports empty queue and not running initially', () => {
     const store = new FileStore(path.join(root, 'runner3'))
     const runner = new Runner(store)

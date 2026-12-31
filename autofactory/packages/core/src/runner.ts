@@ -13,10 +13,11 @@ import { FileStore } from './store.js'
 import { continuePlanLoop } from './planloop.js'
 import { runFlow } from './flow.js'
 import { builtinFlow, builtinPromptFlow } from './flows.js'
-import { newObjective, now, type FlowDef, type Objective } from './types.js'
+import { newDecision, newObjective, now, type FlowDef, type Objective } from './types.js'
 export interface RunnerOptions {
   pollIntervalMs?: number
   flowDefs?: Record<string, FlowDef>
+  retryDelayMs?: number
 }
 export interface QueuedObjective {
   pid: string
@@ -28,8 +29,10 @@ export class Runner {
   private readonly store: FileStore
   private readonly pollIntervalMs: number
   private readonly flowDefs: Record<string, FlowDef>
+  private readonly retryDelayMs: number
   private readonly queue: QueuedObjective[] = []
   private readonly controllers = new Map<string, AbortController>()
+  private readonly retryTimers = new Set<ReturnType<typeof setTimeout>>()
   private readonly cancelled = new Set<string>()
   private readonly stopWaiters: Array<() => void> = []
   private stopped = false
@@ -39,6 +42,10 @@ export class Runner {
     this.store = store
     this.pollIntervalMs = options.pollIntervalMs ?? 500
     this.flowDefs = options.flowDefs ?? {}
+    const envDelay = Number(process.env.AUTOFACTORY_RETRY_DELAY_MS)
+    this.retryDelayMs =
+      options.retryDelayMs ??
+      (Number.isFinite(envDelay) && envDelay >= 0 ? envDelay : 1000)
   }
   enqueue(pid: string, oid: string): void {
     const key = keyOf(pid, oid)
@@ -74,6 +81,8 @@ export class Runner {
   }
   stop(): void {
     this.stopped = true
+    for (const timer of this.retryTimers) clearTimeout(timer)
+    this.retryTimers.clear()
     for (const controller of this.controllers.values()) controller.abort()
   }
   async waitForStop(): Promise<void> {
@@ -201,17 +210,61 @@ export class Runner {
     if (wasCancelled) {
       this.markAbandoned(pid, oid)
     } else {
+      let nextStatus: Objective['status'] = resultStatus
+      if (resultStatus === 'failed' && !this.stopped && objective.planPath) {
+        const usedAttempts = this.store
+          .listFlowRuns(pid, oid)
+          .filter((r) => r.flowDefId === 'continue-plan-loop').length
+        const maxAttempts = objective.maxAttempts ?? 1
+        if (usedAttempts < maxAttempts) {
+          nextStatus = 'active'
+          this.store.appendDecision(
+            pid,
+            oid,
+            newDecision(
+              undefined,
+              'retry',
+              `plan objective failed on attempt ${usedAttempts}/${maxAttempts}; auto-retry queued after bounded delay`,
+              'agent',
+            ),
+          )
+          this.scheduleRetry(pid, oid, usedAttempts)
+        } else if (maxAttempts > 1) {
+          this.store.appendDecision(
+            pid,
+            oid,
+            newDecision(
+              undefined,
+              'escalate',
+              `plan objective failed; auto-retry attempts exhausted (${usedAttempts}/${maxAttempts})`,
+              'agent',
+            ),
+          )
+        }
+      }
+      // Graceful stop leaves in-flight work resumable; only explicit
+      // cancel (handled above) abandons.
+      if (this.stopped && nextStatus === 'failed') nextStatus = 'active'
       const updated = this.store.readObjective(pid, oid)
       if (updated) {
-        // Graceful stop leaves in-flight work resumable; only explicit
-        // cancel (handled above) abandons.
-        updated.status =
-          this.stopped && resultStatus === 'failed' ? 'active' : resultStatus
+        updated.status = nextStatus
         updated.updated = now()
         this.store.writeObjective(pid, updated)
       }
     }
     this.current = null
+  }
+  private scheduleRetry(pid: string, oid: string, usedAttempts: number): void {
+    const key = keyOf(pid, oid)
+    const delay = Math.min(this.retryDelayMs * Math.max(1, usedAttempts), 60_000)
+    const timer = setTimeout(() => {
+      this.retryTimers.delete(timer)
+      if (this.stopped || this.cancelled.has(key)) return
+      const latest = this.store.readObjective(pid, oid)
+      if (!latest || latest.status !== 'active') return
+      this.enqueue(pid, oid)
+    }, delay)
+    this.retryTimers.add(timer)
   }
   private markAbandoned(pid: string, oid: string): void {
     const objective = this.store.readObjective(pid, oid)
