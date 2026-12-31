@@ -148,3 +148,88 @@ describe('CLI objective prompt', () => {
     expect(objective?.status).toBe('achieved')
   }, 30000)
 })
+
+describe('CLI models', () => {
+  it('lists model profiles from data/models.json', () => {
+    const dataDir = path.join(root, 'models-list-data')
+    const repo = path.join(root, 'models-list-repo')
+    fs.mkdirSync(repo, { recursive: true })
+    const env = { AUTOFACTORY_DATA_DIR: dataDir }
+    expect(runCli(['init', repo], env).status).toBe(0)
+    fs.writeFileSync(
+      path.join(dataDir, 'models.json'),
+      JSON.stringify([
+        { id: 'p/m1', provider: 'p', quality: 90, enabled: true, priority: 0, schemaVersion: 2 },
+        { id: 'p/m2', provider: 'p', quality: 50, enabled: false, priority: 1, schemaVersion: 2 },
+      ]),
+      'utf8',
+    )
+    const res = runCli(['models'], env)
+    expect(res.status).toBe(0)
+    expect(res.stdout).toContain('id\tprovider\tenabled\tquality\tpriority')
+    expect(res.stdout).toContain('p/m1\tp\ttrue\t90\t0')
+    expect(res.stdout).toContain('p/m2\tp\tfalse\t50\t1')
+  })
+
+  it('--sync imports missing models from opencode models and preserves existing', () => {
+    const dataDir = path.join(root, 'models-sync-data')
+    const repo = path.join(root, 'models-sync-repo')
+    fs.mkdirSync(repo, { recursive: true })
+    const env = { AUTOFACTORY_DATA_DIR: dataDir }
+    expect(runCli(['init', repo], env).status).toBe(0)
+    fs.writeFileSync(
+      path.join(dataDir, 'models.json'),
+      JSON.stringify([
+        { id: 'p/m1', provider: 'p', quality: 90, enabled: true, priority: 0, schemaVersion: 2 },
+      ]),
+      'utf8',
+    )
+    const binDir = path.join(root, 'models-sync-bin')
+    fs.mkdirSync(binDir, { recursive: true })
+    const stub = path.join(binDir, 'opencode')
+    fs.writeFileSync(stub, '#!/bin/sh\nprintf "p/m1\\np/m2\\nq/m3\\n"\n', 'utf8')
+    fs.chmodSync(stub, 0o755)
+    const res = runCli(['models', '--sync'], { ...env, AUTOFACTORY_OPENCODE_BIN: stub })
+    expect(res.status).toBe(0)
+    expect(res.stdout).toContain('p/m1\tp\ttrue\t90\t0')
+    expect(res.stdout).toContain('p/m2\tp\ttrue\t80\t1')
+    expect(res.stdout).toContain('q/m3\tq\ttrue\t80\t2')
+    const onDisk = JSON.parse(
+      fs.readFileSync(path.join(dataDir, 'models.json'), 'utf8'),
+    ) as Array<{ id: string }>
+    expect(onDisk.map((m) => m.id)).toEqual(['p/m1', 'p/m2', 'q/m3'])
+  })
+
+  it('--enable <id> enables a disabled model and persists', () => {
+    const dataDir = path.join(root, 'models-enable-data')
+    const repo = path.join(root, 'models-enable-repo')
+    fs.mkdirSync(repo, { recursive: true })
+    const env = { AUTOFACTORY_DATA_DIR: dataDir }
+    expect(runCli(['init', repo], env).status).toBe(0)
+    fs.writeFileSync(
+      path.join(dataDir, 'models.json'),
+      JSON.stringify([
+        { id: 'p/m1', provider: 'p', quality: 90, enabled: false, priority: 0, schemaVersion: 2 },
+      ]),
+      'utf8',
+    )
+    const res = runCli(['models', '--enable', 'p/m1'], env)
+    expect(res.status).toBe(0)
+    expect(res.stdout).toContain('p/m1\tp\ttrue\t90\t0')
+    const onDisk = JSON.parse(
+      fs.readFileSync(path.join(dataDir, 'models.json'), 'utf8'),
+    ) as Array<{ enabled: boolean }>
+    expect(onDisk[0].enabled).toBe(true)
+  })
+
+  it('--enable <id> errors for a missing model id', () => {
+    const dataDir = path.join(root, 'models-enable-missing-data')
+    const repo = path.join(root, 'models-enable-missing-repo')
+    fs.mkdirSync(repo, { recursive: true })
+    const env = { AUTOFACTORY_DATA_DIR: dataDir }
+    expect(runCli(['init', repo], env).status).toBe(0)
+    const res = runCli(['models', '--enable', 'nope/m'], env)
+    expect(res.status).toBe(1)
+    expect(res.stderr).toContain('models: model not found: nope/m')
+  })
+})

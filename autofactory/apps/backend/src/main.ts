@@ -8,7 +8,7 @@ import {
 } from '../../../packages/core/src/types.js'
 import { builtinFlow, builtinPromptFlow } from '../../../packages/core/src/flows.js'
 import { runFlow } from '../../../packages/core/src/flow.js'
-import { seedModels } from '../../../packages/core/src/models.js'
+import { seedModels, loadModels, saveModels, syncModels } from '../../../packages/core/src/models.js'
 import { getPreset, renderPreset } from '../../../packages/core/src/prompts.js'
 import { superviseObjective } from '../../../packages/core/src/supervise.js'
 import { runPreflight } from '../../../packages/core/src/preflight.js'
@@ -358,6 +358,38 @@ async function main(): Promise<void> {
       if (!result.ok) process.exit(1)
       break
     }
+    case 'models': {
+      const { positionals, flags } = parseFlags(args)
+      if (positionals.length > 0) {
+        console.error('usage: autofactory models [--sync] [--enable <id>]')
+        process.exit(2)
+      }
+      const sync = flags.sync === true
+      const enableId =
+        typeof flags.enable === 'string' && flags.enable ? flags.enable : undefined
+      let models = loadModels(dataDir)
+      if (sync) {
+        models = syncModels(dataDir)
+      }
+      if (enableId) {
+        const found = models.find((m) => m.id === enableId)
+        if (!found) {
+          console.error(`models: model not found: ${enableId}`)
+          process.exit(1)
+        }
+        found.enabled = true
+        saveModels(dataDir, models)
+      }
+      console.log('id\tprovider\tenabled\tquality\tpriority')
+      for (const m of models) {
+        console.log(
+          `${m.id}\t${m.provider}\t${m.enabled !== false}\t${m.quality ?? ''}\t${
+            m.priority ?? ''
+          }`,
+        )
+      }
+      break
+    }
     case 'cleanup': {
       const { positionals, flags } = parseFlags(args)
       const pid = positionals[0]
@@ -422,7 +454,7 @@ async function main(): Promise<void> {
       console.log('autofactory (factory3) — control metamodel backend')
       console.log('')
       console.log(
-        'usage: autofactory init <repo-path> | objective <project> <id> <title> [statement] [--plan <path> | --prompt <text> | --preset <id>] [--probe <name>] [--autonomy L0..L5] [--autonomy-preset <name>] [--routing-mode <mode>] [--max-iterations <n>] [--max-attempts <n>] | run <project> <objective> [verify|prompt|supervise] | status <project> <objective> [--json] | list | preflight [repo] | cleanup [project] [objective] | serve [--port <port>]',
+        'usage: autofactory init <repo-path> | objective <project> <id> <title> [statement] [--plan <path> | --prompt <text> | --preset <id>] [--probe <name>] [--autonomy L0..L5] [--autonomy-preset <name>] [--routing-mode <mode>] [--max-iterations <n>] [--max-attempts <n>] | run <project> <objective> [verify|prompt|supervise] | status <project> <objective> [--json] | list | preflight [repo] | models [--sync] [--enable <id>] | cleanup [project] [objective] | serve [--port <port>]',
       )
       process.exit(0)
     }

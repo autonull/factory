@@ -19,6 +19,7 @@ pnpm factory objective <proj> <id> "<title>" [--plan TODO.md | --prompt "..." | 
 pnpm factory run <proj> <id> [flow-id]       # execute objective; flow-id supervise runs deterministic baseline (+ optional replan)
 pnpm factory status <proj> <id> [--json]
 pnpm factory preflight <repo>                # git/opencode/data dir/disk/artifact-path checks
+pnpm factory models [--sync] [--enable <id>] # inspect/sync model profiles (data/models.json)
 pnpm factory cleanup [proj] [--keep-runs N] [--keep-logs N]  # bounded retention cleanup
 pnpm factory serve --port 8093               # HTTP + WebSocket dashboard
 ```
