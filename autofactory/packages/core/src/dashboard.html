@@ -372,6 +372,8 @@
         <button onclick="retryObjective()" title="Re-queue this objective">Retry</button>
         <button class="danger" onclick="stopObjective()" title="Abort current work and mark abandoned">Stop</button>
         <button class="danger" onclick="removeObjective()" title="Mark this objective abandoned">Remove</button>
+        <button onclick="archiveObjective()" title="Move this objective's folder to the project archive">Archive</button>
+        <button class="danger" onclick="deleteObjective()" title="Permanently delete this objective and its files">Delete</button>
       </div>
     </div>
     <div id="live-panel">
@@ -609,6 +611,12 @@ function handleResult(method, result, params = {}) {
     toast('queued objective ' + (result && result.id ? result.id : ''))
     rpc('project.list'); rpc('runner.status')
     if (result && result.projectId && result.id) openObjective(result.projectId, result.id)
+    return
+  }
+  if (method === 'task.archive' || method === 'task.delete') {
+    toast(method === 'task.archive' ? 'objective archived' : 'objective deleted')
+    rpc('project.list')
+    rpc('runner.status')
     return
   }
   if (method === 'task.retry' || method === 'task.stop' || method === 'task.remove') {
@@ -1344,6 +1352,18 @@ function removeObjective() {
   if (!state.current) return
   if (!confirm('Mark this objective abandoned?')) return
   rpc('task.remove', { pid: state.current.pid, oid: state.current.oid })
+  showProjects()
+}
+function archiveObjective() {
+  if (!state.current) return
+  if (!confirm('Archive this objective? Its folder moves to data/projects/<project>/archive/')) return
+  rpc('task.archive', { pid: state.current.pid, oid: state.current.oid })
+  showProjects()
+}
+function deleteObjective() {
+  if (!state.current) return
+  if (!confirm('Permanently delete this objective and all its runs, proposals, and reports? This cannot be undone.')) return
+  rpc('task.delete', { pid: state.current.pid, oid: state.current.oid, confirm: true })
   showProjects()
 }
 function renderReport(content) {

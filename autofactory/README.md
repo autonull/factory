@@ -56,7 +56,9 @@ Environment:
   autonomy, bounds, routing, quality floor, budget), status badge and plan
   progress bar; session/model metadata, effective policy, trajectory summary
   (attempts/usage/decisions), live LM output stream with follow/copy/clear
-  controls, **Approve gate / Retry / Stop / Remove** controls, Runs (with step
+  controls, **Approve gate / Retry / Stop / Remove / Archive / Delete** controls
+  (archive moves the objective folder under the project archive; delete
+  requires explicit confirmation), Runs (with step
   statuses/errors/counts) / Observations / Report (copy / download `.md`) /
   Decisions / Artifacts / Feedback tabs. URL hash deep links preserve project/objective/tab on reload.
 - **Runner** — header shows live current objective and queue; projects sort
@@ -78,7 +80,7 @@ Environment:
 WebSocket RPC at `/ws` (JSON `{id, method, params}`): `snapshot.get`,
 `project.list`, `project.add`, `project.update`, `project.info`,
 `preflight.get`, `task.add`, `task.retry`,
-`task.stop`, `task.remove`, `run.list`, `observation.list`, `report.read`,
+`task.stop`, `task.remove`, `task.archive`, `task.delete`, `run.list`, `observation.list`, `report.read`,
 `event.list`, `prompt.presets`, `policy.effective`, `gate.resume`,
 `proposal.list`, `proposal.add`, `proposal.accept`, `proposal.reject`, `artifact.list`,
 `artifact.add`, `artifact.curate`, `artifact.prune`, `feedback.list`,

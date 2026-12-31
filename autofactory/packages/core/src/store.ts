@@ -162,6 +162,36 @@ export class FileStore {
       .map((oid) => this.readObjective(pid, oid)!)
   }
 
+  archiveObjective(pid: string, oid: string): string {
+    const src = this.objectiveDir(pid, oid)
+    if (!fs.existsSync(src)) throw new Error(`objective not found: ${pid}/${oid}`)
+    const archiveBase = path.join(this.projectDir(pid), 'archive')
+    fs.mkdirSync(archiveBase, { recursive: true })
+    let dest = path.join(archiveBase, oid)
+    if (fs.existsSync(dest)) dest = path.join(archiveBase, `${oid}-${Date.now()}`)
+    fs.renameSync(src, dest)
+    this.appendEvent({
+      kind: 'objective.archive',
+      project: pid,
+      objective: oid,
+      path: dest,
+      at: new Date().toISOString(),
+    })
+    return dest
+  }
+
+  deleteObjective(pid: string, oid: string): void {
+    const dir = this.objectiveDir(pid, oid)
+    if (!fs.existsSync(dir)) throw new Error(`objective not found: ${pid}/${oid}`)
+    fs.rmSync(dir, { recursive: true, force: true })
+    this.appendEvent({
+      kind: 'objective.delete',
+      project: pid,
+      objective: oid,
+      at: new Date().toISOString(),
+    })
+  }
+
   /* ---------- flow runs ---------- */
   writeFlowRun(pid: string, oid: string, run: FlowRun): void {
     this.writeJson(this.flowRunPath(pid, oid, run.id), run)

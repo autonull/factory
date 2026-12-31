@@ -535,6 +535,43 @@ describe('createServer', () => {
     }
   })
 
+  it('task.archive moves an objective directory and task.delete removes it with confirmation', async () => {
+    const store = new FileStore(path.join(root, 's11c'))
+    store.writeProject(newProject('p1', 'P1', path.join(root, 's11c-repo')))
+    store.writeObjective('p1', newObjective('p1', 'o1', 'O1', 'one'))
+    store.writeObjective('p1', newObjective('p1', 'o2', 'O2', 'two'))
+    const bus = createBus(store)
+    const server = await createServer(store, bus, { port: 0 })
+    await server.start()
+    try {
+      const addr = (server.app as any).server.address() as { port: number }
+      const socket = new WebSocket(`ws://127.0.0.1:${addr.port}/ws`)
+      await new Promise((resolve) => socket.once('open', resolve))
+
+      socket.send(JSON.stringify({ id: 58, method: 'task.archive', params: { pid: 'p1', oid: 'o1' } }))
+      const r58 = await waitForRpc(socket, 58)
+      const archived = r58.result as { ok: boolean; objectiveId: string; archivedPath: string }
+      expect(archived.ok).toBe(true)
+      expect(fs.existsSync(archived.archivedPath)).toBe(true)
+      expect(store.readObjective('p1', 'o1')).toBeUndefined()
+      expect(store.listObjectives('p1').map((o) => o.id)).toEqual(['o2'])
+
+      socket.send(JSON.stringify({ id: 59, method: 'task.delete', params: { pid: 'p1', oid: 'o2' } }))
+      const r59 = await waitForRpc(socket, 59)
+      expect(r59.error).toBeDefined()
+      expect(store.readObjective('p1', 'o2')).toBeDefined()
+
+      socket.send(JSON.stringify({ id: 60, method: 'task.delete', params: { pid: 'p1', oid: 'o2', confirm: true } }))
+      const r60 = await waitForRpc(socket, 60)
+      expect((r60.result as { ok: boolean }).ok).toBe(true)
+      expect(store.readObjective('p1', 'o2')).toBeUndefined()
+      expect(fs.existsSync(store.objectiveDir('p1', 'o2'))).toBe(false)
+      socket.close()
+    } finally {
+      await server.stop()
+    }
+  })
+
   it('project ceilings clamp effective policy and agent weakening proposals are rejected', async () => {
     const store = new FileStore(path.join(root, 's12'))
     const repo = path.join(root, 's12-repo')

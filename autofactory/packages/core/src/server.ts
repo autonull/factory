@@ -551,6 +551,23 @@ async function dispatch(
     store.writeObjective(pid, objective)
     return { ok: true, objectiveId: oid }
   }
+  if (method === 'task.archive') {
+    const pid = String(p.pid || '')
+    const oid = String(p.oid || '')
+    requireObjective(store, pid, oid)
+    runner.cancel(pid, oid)
+    const archivedPath = store.archiveObjective(pid, oid)
+    return { ok: true, objectiveId: oid, archivedPath }
+  }
+  if (method === 'task.delete') {
+    const pid = String(p.pid || '')
+    const oid = String(p.oid || '')
+    requireObjective(store, pid, oid)
+    if (p.confirm !== true) throw new Error('task.delete requires confirm: true')
+    runner.cancel(pid, oid)
+    store.deleteObjective(pid, oid)
+    return { ok: true, objectiveId: oid }
+  }
   if (method === 'run.list') {
     const pid = String(p.pid || '')
     const oid = String(p.oid || '')

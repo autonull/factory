@@ -213,6 +213,7 @@ describe('autofactory UI/server integration', () => {
         'proposal.add', 'id="proposal-form"', 'id="proposal-objective"', 'id="proposal-kind"',
         'id="proposal-reason"', 'id="proposal-before"', 'id="proposal-after"',
         'submitProposal', 'populateProposalObjectiveSelect',
+        'task.archive', 'task.delete', 'archiveObjective', 'deleteObjective',
       ]) {
         expect(body).toContain(marker)
       }

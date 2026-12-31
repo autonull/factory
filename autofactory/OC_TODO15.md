@@ -129,7 +129,10 @@ pnpm factory run autofactory todo15 supervise
 - **U7 implemented** from §8: `proposal.add` RPC (pending user proposals with
   validated kind and optional before/after objects) plus an Inbox
   new-proposal form with objective picker and JSON validation.
-- **Still open (candidate TODO16 slices):** objective archive/delete UI and
-  timeline/calendar view of upcoming deadlines. Saved filters, report export,
-  keyboard shortcuts, and proposal-creation UI from §8 are now done.
+- **U8 implemented** from §8: `task.archive` moves an objective folder to the
+  project `archive/` directory; `task.delete` requires `confirm: true` and
+  removes the objective directory; objective detail has Archive/Delete actions.
+- **Still open (candidate TODO16 slice):** timeline/calendar view of upcoming
+  deadlines. Saved filters, report export, keyboard shortcuts,
+  proposal-creation UI, and objective archive/delete from §8 are now done.
 - `pnpm verify` green; marker tests cover the new controls and script parse.
