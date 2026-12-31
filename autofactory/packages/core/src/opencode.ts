@@ -90,21 +90,19 @@ const DEFAULT_TIMEOUT_MS =
   Number.isFinite(ENV_TIMEOUT_MS) && ENV_TIMEOUT_MS > 0 ? ENV_TIMEOUT_MS : 1_800_000
 const DEFAULT_STOP_GRACE_MS = 3_000
 
-// Watchdog env vars (no shorter than overall timeout for slow models)
+// Watchdog env vars (fire well before overall timeout)
 const ENV_FIRST_OUTPUT_TIMEOUT_MS = Number(process.env.AUTOFACTORY_FIRST_OUTPUT_TIMEOUT_MS)
-const DEFAULT_FIRST_OUTPUT_TIMEOUT_MS = Math.max(
+const DEFAULT_FIRST_OUTPUT_TIMEOUT_MS =
   Number.isFinite(ENV_FIRST_OUTPUT_TIMEOUT_MS) && ENV_FIRST_OUTPUT_TIMEOUT_MS > 0
     ? ENV_FIRST_OUTPUT_TIMEOUT_MS
-    : 300_000, // 5 min default
-  DEFAULT_TIMEOUT_MS
-)
+    : 120_000 // 2 min default
 const ENV_STALL_TIMEOUT_MS = Number(process.env.AUTOFACTORY_STALL_TIMEOUT_MS)
-const DEFAULT_STALL_TIMEOUT_MS = Math.max(
+const DEFAULT_STALL_TIMEOUT_MS =
   Number.isFinite(ENV_STALL_TIMEOUT_MS) && ENV_STALL_TIMEOUT_MS > 0
     ? ENV_STALL_TIMEOUT_MS
-    : 300_000, // 5 min default
-  DEFAULT_TIMEOUT_MS
-)
+    : 900_000 // 15 min default
+
+export { DEFAULT_FIRST_OUTPUT_TIMEOUT_MS, DEFAULT_STALL_TIMEOUT_MS, DEFAULT_TIMEOUT_MS }
 
 export function textOf(line: OpencodeLine): string | undefined {
   const part = line.part as Record<string, unknown> | undefined

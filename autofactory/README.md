@@ -32,11 +32,11 @@ Environment:
 - `AUTOFACTORY_TIMEOUT_MS` — LM child timeout (default 1 800 000 ms; a timeout
   is retried once on the same session without cooling the model).
 - `AUTOFACTORY_FIRST_OUTPUT_TIMEOUT_MS` — first-output watchdog timeout (default
-  300 000 ms, never less than `AUTOFACTORY_TIMEOUT_MS`; triggers timeout with
-  `watchdog: 'first-output'` if no text output received).
-- `AUTOFACTORY_STALL_TIMEOUT_MS` — stall watchdog timeout (default 300 000 ms,
-  never less than `AUTOFACTORY_TIMEOUT_MS`; resets on any stdout/stderr byte;
-  triggers timeout with `watchdog: 'stall'` on prolonged silence).
+  120 000 ms; triggers timeout with `watchdog: 'first-output'` if no text output
+  received).
+- `AUTOFACTORY_STALL_TIMEOUT_MS` — stall watchdog timeout (default 900 000 ms;
+  resets on any stdout/stderr byte; triggers timeout with `watchdog: 'stall'`
+  on prolonged silence).
 - `AUTOFACTORY_PORT` — server port (default 8093, loopback only).
 - `AUTOFACTORY_OPENCODE_BIN` — opencode binary override (used when a flow step
   does not set `config.binary`; tests use the fake fixture).
@@ -104,18 +104,17 @@ reporting in `report.md`.
 
 ### Stream Watchdogs
 
-Two watchdogs complement the overall `AUTOFACTORY_TIMEOUT_MS`:
+Two watchdogs complement the overall `AUTOFACTORY_TIMEOUT_MS` and fire well
+before it by default:
 
 - **First-output watchdog** (`AUTOFACTORY_FIRST_OUTPUT_TIMEOUT_MS`, default
-  300 s, never shorter than overall timeout): fires if no text output is
-  received within the configured time. Classified as `timeout` with
-  `raw.watchdog = 'first-output'`.
-- **Stall watchdog** (`AUTOFACTORY_STALL_TIMEOUT_MS`, default 300 s, never
-  shorter than overall timeout): resets on any stdout/stderr byte; fires on
-  prolonged silence. Classified as `timeout` with `raw.watchdog = 'stall'`;
-  tracks `stallCount`. Both watchdogs record gap telemetry
-  (`GapTelemetry: {gapMs, sinceEvent, bytes}`) for each inter-chunk delay,
-  included in `error.raw.gaps` on timeout.
+  120 s): fires if no text output is received within the configured time.
+  Classified as `timeout` with `raw.watchdog = 'first-output'`.
+- **Stall watchdog** (`AUTOFACTORY_STALL_TIMEOUT_MS`, default 900 s): resets
+  on any stdout/stderr byte; fires on prolonged silence. Classified as
+  `timeout` with `raw.watchdog = 'stall'`; tracks `stallCount`. Both
+  watchdogs record gap telemetry (`GapTelemetry: {gapMs, sinceEvent, bytes}`)
+  for each inter-chunk delay, included in `error.raw.gaps` on timeout.
 
 Watchdog timeouts retry once on the same session (same as overall timeout
 behavior).

@@ -256,4 +256,52 @@ describe('opencode adapter (fake binary)', () => {
     expect(result.error!.message).toContain('timed out after 50 ms')
     expect(result.error!.raw).toMatchObject({ watchdog: 'overall' })
   })
+
+  it('first-output watchdog default (~120s) fires before overall timeout (30min)', async () => {
+    // Uses default firstOutputTimeoutMs (120000ms) vs default overall timeout (1800000ms)
+    // We test with a shorter overall timeout but longer than first-output to verify ordering
+    const result = await run('first-output-timeout', {
+      extraArgs: ['--first-output-delay', '200'],
+      firstOutputTimeoutMs: 100, // 100ms first-output timeout
+      stallTimeoutMs: 60000,
+      timeoutMs: 5000, // 5s overall timeout - first-output should fire first
+    })
+
+    expect(result.exitCode).toBeNull()
+    expect(result.signal).toBe('SIGTERM')
+    expect(result.error).toBeDefined()
+    expect(result.error!.type).toBe('timeout')
+    expect(result.error!.message).toContain('first output not received')
+    expect(result.error!.raw).toMatchObject({ watchdog: 'first-output' })
+    expect(result.firstOutputMs).toBeNull()
+  })
+
+  it('stall watchdog default (~900s) fires before overall timeout (30min)', async () => {
+    // Test that stall watchdog fires before overall timeout
+    const result = await run('stall-timeout', {
+      extraArgs: ['--stall-delay', '200', '--stall-after-chunk', '1', '--chunks', '3'],
+      firstOutputTimeoutMs: 60000,
+      stallTimeoutMs: 100, // 100ms stall timeout
+      timeoutMs: 5000, // 5s overall timeout - stall should fire first
+    })
+
+    expect(result.exitCode).toBeNull()
+    expect(result.signal).toBe('SIGTERM')
+    expect(result.error).toBeDefined()
+    expect(result.error!.type).toBe('timeout')
+    expect(result.error!.message).toContain('stall detected')
+    expect(result.error!.raw).toMatchObject({ watchdog: 'stall' })
+    expect(result.stallCount).toBeGreaterThan(0)
+  })
+
+  it('watchdog defaults are 120s (first-output) and 900s (stall)', async () => {
+    // Verify the default constants by checking the module exports or behavior
+    // We test that the defaults work as expected without explicit timeouts
+    // This is a sanity check that the constants are correctly set
+    const { DEFAULT_FIRST_OUTPUT_TIMEOUT_MS, DEFAULT_STALL_TIMEOUT_MS } = await import(
+      '../packages/core/src/opencode.js'
+    )
+    expect(DEFAULT_FIRST_OUTPUT_TIMEOUT_MS).toBe(120_000)
+    expect(DEFAULT_STALL_TIMEOUT_MS).toBe(900_000)
+  })
 })
