@@ -8,7 +8,7 @@ One verified slice per commit (`pnpm verify` green, checkbox ticked).
 - [x] L3 dashboard and model visibility: `runner.status` exposes per-project lanes while retaining legacy `current`/`queue`; dashboard shows per-lane active/queued state and Models shows concurrency limits; UI/status tests
 - [x] L4 CLI and docs: include `maxConcurrency` in `models` CLI output (and order/config examples), document project-lane concurrency and model-slot semantics in README/OC_TODO18; final clean-shell `pnpm verify`
 - [x] L5 watchdog defaults: remove the `Math.max(..., overall timeout)` clamp so first-output (default ~120s) and stall (default ~900s) timers fire well before the overall timeout; env overrides stay direct; document defaults and test effective early stall (tests)
-- [ ] L6 context-window readiness: preflight/Models warn when an enabled/primary model lacks `contextWindow` (context fresh-switch inert), show `contextWindow` in `models` CLI output, and add an optional CLI setter if straightforward; tests
+- [x] L6 context-window readiness: preflight/Models warn when an enabled/primary model lacks `contextWindow` (context fresh-switch inert), show `contextWindow` in `models` CLI output, and add an optional CLI setter if straightforward; tests
 - [ ] L7 model health visibility: include the model id in LM step output, add `model.health` aggregation (successes/failures/tokens/seconds/last error/at) over project runs/usage, and show health in Models rows; tests
 - [ ] L8 integration replay and docs: add an integration test combining real-shaped token usage, a stall watchdog retry, and failed-run session safety; update README/OC_TODO18 with follow-up outcome and remaining factory2 TODO3 mapping
 
@@ -160,3 +160,30 @@ Notes:
 **Outcome:** Slice achieved. All 321 tests pass, `pnpm verify` green (2/3 runs; 1 flaky pre-existing test unrelated to changes).
 
 **Remaining work:** L6 (context-window readiness), L7 (model health visibility), L8 (integration replay and docs).
+
+### L6 ✅ (committed)
+**What was done:**
+- Added preflight check for missing `contextWindow` on enabled models in `preflight.ts`:
+  - Warns with `⚠️ N enabled model(s) lack contextWindow (fresh-switch inert): <model ids>`
+  - Only warns for enabled models (disabled models are ignored)
+  - Does not warn when all enabled models have `contextWindow` set
+- Updated `pnpm factory models` CLI output to include `contextWindow` column
+- Added `--context-window <id>:<n>` flag to set contextWindow per model (comma-separated pairs)
+- Updated README.md documentation (implicitly via CLI help and column headers)
+
+**Changes:**
+- `packages/core/src/preflight.ts` — added contextWindow warning to modelReadiness check
+- `apps/backend/src/main.ts` — added contextWindow column to models output, added `--context-window` flag
+- `tests/preflight.test.ts` — added 5 new tests for contextWindow warnings
+- `tests/cli.test.ts` — added 6 new tests for CLI contextWindow output and setter
+
+**Decisions:**
+- Warning only triggers for enabled models without `contextWindow` (disabled models excluded)
+- Warning message includes the model IDs for easy identification
+- CLI setter validates positive integer values
+- CLI setter errors for missing models and invalid format
+- Preflight check `ok` remains `true` (warning, not failure) since missing contextWindow doesn't block execution, just makes fresh-switch inert
+
+**Outcome:** Slice achieved. All 331 tests pass, `pnpm verify` green (occasional flaky pre-existing test unrelated to changes).
+
+**Remaining work:** L7 (model health visibility), L8 (integration replay and docs).

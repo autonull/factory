@@ -124,6 +124,12 @@ export function runPreflight(options: PreflightOptions = {}): PreflightResult {
     if (nonCoolingEnabled < 2) {
       modelReadinessDetail += ` ⚠️ only ${nonCoolingEnabled} enabled non-cooling model(s); no fallback available`
     }
+    // Check for missing contextWindow on enabled models (fresh-switch inert)
+    const missingContextWindow = models.filter((m) => m.enabled !== false && !m.contextWindow)
+    if (missingContextWindow.length > 0) {
+      const names = missingContextWindow.map((m) => m.id).join(', ')
+      modelReadinessDetail += ` ⚠️ ${missingContextWindow.length} enabled model(s) lack contextWindow (fresh-switch inert): ${names}`
+    }
     checks.push({
       name: 'modelReadiness',
       ok: modelReadinessOk,

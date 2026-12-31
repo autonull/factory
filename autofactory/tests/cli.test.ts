@@ -297,4 +297,117 @@ describe('CLI models', () => {
     expect(onDisk.find((m) => m.id === 'p/m2')?.priority).toBe(1)
     expect(onDisk.find((m) => m.id === 'p/m1')?.priority).toBe(2)
   })
+
+  it('lists contextWindow column in models output', () => {
+    const dataDir = path.join(root, 'models-cw-list-data')
+    const repo = path.join(root, 'models-cw-list-repo')
+    fs.mkdirSync(repo, { recursive: true })
+    const env = { AUTOFACTORY_DATA_DIR: dataDir }
+    expect(runCli(['init', repo], env).status).toBe(0)
+    fs.writeFileSync(
+      path.join(dataDir, 'models.json'),
+      JSON.stringify([
+        { id: 'p/m1', provider: 'p', quality: 90, enabled: true, priority: 0, contextWindow: 128000, schemaVersion: 2 },
+        { id: 'p/m2', provider: 'p', quality: 50, enabled: false, priority: 1, schemaVersion: 2 },
+      ]),
+      'utf8',
+    )
+    const res = runCli(['models'], env)
+    expect(res.status).toBe(0)
+    expect(res.stdout).toContain('id\tprovider\tenabled\tquality\tpriority\tmaxConcurrency\tcontextWindow')
+    expect(res.stdout).toContain('p/m1\tp\ttrue\t90\t0\t1\t128000')
+    expect(res.stdout).toContain('p/m2\tp\tfalse\t50\t1\t1\t')
+  })
+
+  it('--context-window <id>:<n> sets contextWindow and persists', () => {
+    const dataDir = path.join(root, 'models-cw-set-data')
+    const repo = path.join(root, 'models-cw-set-repo')
+    fs.mkdirSync(repo, { recursive: true })
+    const env = { AUTOFACTORY_DATA_DIR: dataDir }
+    expect(runCli(['init', repo], env).status).toBe(0)
+    fs.writeFileSync(
+      path.join(dataDir, 'models.json'),
+      JSON.stringify([
+        { id: 'p/m1', provider: 'p', quality: 90, enabled: true, priority: 0, schemaVersion: 2 },
+      ]),
+      'utf8',
+    )
+    const res = runCli(['models', '--context-window', 'p/m1:200000'], env)
+    expect(res.status).toBe(0)
+    expect(res.stdout).toContain('p/m1\tp\ttrue\t90\t0\t1\t200000')
+    const onDisk = JSON.parse(
+      fs.readFileSync(path.join(dataDir, 'models.json'), 'utf8'),
+    ) as Array<{ contextWindow?: number }>
+    expect(onDisk[0].contextWindow).toBe(200000)
+  })
+
+  it('--context-window <id>:<n> errors for invalid format', () => {
+    const dataDir = path.join(root, 'models-cw-invalid-data')
+    const repo = path.join(root, 'models-cw-invalid-repo')
+    fs.mkdirSync(repo, { recursive: true })
+    const env = { AUTOFACTORY_DATA_DIR: dataDir }
+    expect(runCli(['init', repo], env).status).toBe(0)
+    fs.writeFileSync(
+      path.join(dataDir, 'models.json'),
+      JSON.stringify([
+        { id: 'p/m1', provider: 'p', quality: 90, enabled: true, priority: 0, schemaVersion: 2 },
+      ]),
+      'utf8',
+    )
+    const res = runCli(['models', '--context-window', 'invalid'], env)
+    expect(res.status).toBe(1)
+    expect(res.stderr).toContain('invalid --context-window format')
+  })
+
+  it('--context-window <id>:<n> errors for missing model', () => {
+    const dataDir = path.join(root, 'models-cw-missing-data')
+    const repo = path.join(root, 'models-cw-missing-repo')
+    fs.mkdirSync(repo, { recursive: true })
+    const env = { AUTOFACTORY_DATA_DIR: dataDir }
+    expect(runCli(['init', repo], env).status).toBe(0)
+    const res = runCli(['models', '--context-window', 'nope/m:100000'], env)
+    expect(res.status).toBe(1)
+    expect(res.stderr).toContain('models: model not found: nope/m')
+  })
+
+  it('--context-window <id>:<n> errors for non-positive integer', () => {
+    const dataDir = path.join(root, 'models-cw-badnum-data')
+    const repo = path.join(root, 'models-cw-badnum-repo')
+    fs.mkdirSync(repo, { recursive: true })
+    const env = { AUTOFACTORY_DATA_DIR: dataDir }
+    expect(runCli(['init', repo], env).status).toBe(0)
+    fs.writeFileSync(
+      path.join(dataDir, 'models.json'),
+      JSON.stringify([
+        { id: 'p/m1', provider: 'p', quality: 90, enabled: true, priority: 0, schemaVersion: 2 },
+      ]),
+      'utf8',
+    )
+    const res = runCli(['models', '--context-window', 'p/m1:0'], env)
+    expect(res.status).toBe(1)
+    expect(res.stderr).toContain('contextWindow must be a positive integer')
+  })
+
+  it('--context-window works combined with --max-concurrency', () => {
+    const dataDir = path.join(root, 'models-cw-combined-data')
+    const repo = path.join(root, 'models-cw-combined-repo')
+    fs.mkdirSync(repo, { recursive: true })
+    const env = { AUTOFACTORY_DATA_DIR: dataDir }
+    expect(runCli(['init', repo], env).status).toBe(0)
+    fs.writeFileSync(
+      path.join(dataDir, 'models.json'),
+      JSON.stringify([
+        { id: 'p/m1', provider: 'p', quality: 90, enabled: true, priority: 0, schemaVersion: 2 },
+      ]),
+      'utf8',
+    )
+    const res = runCli(['models', '--max-concurrency', 'p/m1:3', '--context-window', 'p/m1:256000'], env)
+    expect(res.status).toBe(0)
+    expect(res.stdout).toContain('p/m1\tp\ttrue\t90\t0\t3\t256000')
+    const onDisk = JSON.parse(
+      fs.readFileSync(path.join(dataDir, 'models.json'), 'utf8'),
+    ) as Array<{ maxConcurrency?: number; contextWindow?: number }>
+    expect(onDisk[0].maxConcurrency).toBe(3)
+    expect(onDisk[0].contextWindow).toBe(256000)
+  })
 })

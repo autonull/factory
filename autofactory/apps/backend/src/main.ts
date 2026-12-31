@@ -361,7 +361,7 @@ async function main(): Promise<void> {
     case 'models': {
       const { positionals, flags } = parseFlags(args)
       if (positionals.length > 0) {
-        console.error('usage: autofactory models [--sync] [--enable <id>] [--order <id1>,<id2>,...] [--max-concurrency <id>:<n>]')
+        console.error('usage: autofactory models [--sync] [--enable <id>] [--order <id1>,<id2>,...] [--max-concurrency <id>:<n>] [--context-window <id>:<n>]')
         process.exit(2)
       }
       const sync = flags.sync === true
@@ -374,6 +374,10 @@ async function main(): Promise<void> {
       const maxConcurrencyIds =
         typeof flags['max-concurrency'] === 'string' && flags['max-concurrency']
           ? flags['max-concurrency'].split(',').map((s) => s.trim()).filter(Boolean)
+          : undefined
+      const contextWindowIds =
+        typeof flags['context-window'] === 'string' && flags['context-window']
+          ? flags['context-window'].split(',').map((s) => s.trim()).filter(Boolean)
           : undefined
       let models = loadModels(dataDir)
       if (sync) {
@@ -412,12 +416,33 @@ async function main(): Promise<void> {
         }
         saveModels(dataDir, models)
       }
-      console.log('id\tprovider\tenabled\tquality\tpriority\tmaxConcurrency')
+      if (contextWindowIds) {
+        for (const pair of contextWindowIds) {
+          const [id, nStr] = pair.split(':')
+          if (!id || !nStr) {
+            console.error(`models: invalid --context-window format, expected <id>:<n>, got "${pair}"`)
+            process.exit(1)
+          }
+          const n = Number(nStr)
+          if (!Number.isFinite(n) || n <= 0 || !Number.isInteger(n)) {
+            console.error(`models: contextWindow must be a positive integer, got "${nStr}"`)
+            process.exit(1)
+          }
+          const found = models.find((m) => m.id === id)
+          if (!found) {
+            console.error(`models: model not found: ${id}`)
+            process.exit(1)
+          }
+          found.contextWindow = n
+        }
+        saveModels(dataDir, models)
+      }
+      console.log('id\tprovider\tenabled\tquality\tpriority\tmaxConcurrency\tcontextWindow')
       for (const m of models) {
         console.log(
           `${m.id}\t${m.provider}\t${m.enabled !== false}\t${m.quality ?? ''}\t${
             m.priority ?? ''
-          }\t${m.maxConcurrency ?? 1}`,
+          }\t${m.maxConcurrency ?? 1}\t${m.contextWindow ?? ''}`,
         )
       }
       break

@@ -113,6 +113,8 @@ pnpm factory run autofactory todo18
 
 **L5 watchdog defaults:** ✅ Complete. Removed `Math.max(..., overall timeout)` clamp; first-output default 120s, stall default 900s; env overrides direct; tests for early stall detection.
 
+**L6 context-window readiness:** ✅ Complete. Preflight warns when enabled models lack `contextWindow` (fresh-switch inert); CLI shows `contextWindow` column; `--context-window <id>:<n>` setter added; tests cover both.
+
 **Final verification:** `pnpm verify` green (clean shell, no `AUTOFACTORY_MODEL`).
 
 ## 7. Lessons and additional work (follow-up, 2026-12-31)
@@ -126,10 +128,10 @@ What the TODO18 run taught us:
    overall timeout, so stalls are not detected early unless env overrides are
    set. Fix defaults to ~120s first-output and ~900s stall, independent of the
    overall timeout (factory2 TODO3 Phase 1a/1d guidance).~~ **FIXED in L5.**
-2. **Token accounting now works but context switching is still inert without
+2. ~~**Token accounting now works but context switching is still inert without
    `contextWindow`.** TODO18 confirms real runs record ~37M tokens, but model
    profiles have no `contextWindow`, so the 30% fresh-switch check never fires.
-   Surface missing context windows in preflight/Models and CLI.
+   Surface missing context windows in preflight/Models and CLI.~~ **FIXED in L6.**
 3. **Model health is not visible.** With model fallback and concurrency slots,
    operators need per-model success/failure counts, last error, tokens, and
    time. LM step output currently omits the model id, so aggregate health from
@@ -140,7 +142,7 @@ What the TODO18 run taught us:
 
 Remaining `factory2/TODO3.md` ideas mapping:
 - Phase 1a/1d (patience defaults, watchdog fairness) → **L5** ✅ Done.
-- Phase 2.4 (fresh-switch/context-window accuracy) → **L6**.
+- Phase 2.4 (fresh-switch/context-window accuracy) → **L6** ✅ Done.
 - Phase 2.5 (model health in Models rows) → **L7**.
 - Phase 5.1/5.2 (unit/integration replay) → **L8**.
 - Phase 0.2 controlled provider comparison and Phase 1c `opencode serve` mode

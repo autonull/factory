@@ -160,10 +160,10 @@ describe('runPreflight', () => {
     const repo = makeRepo('fallback-repo-2')
     const dataDir = path.join(root, 'fallback-data-2')
     fs.mkdirSync(dataDir, { recursive: true })
-    // 2 enabled non-cooling models
+    // 2 enabled non-cooling models, both with contextWindow
     fs.writeFileSync(path.join(dataDir, 'models.json'), JSON.stringify([
-      { id: 'a/m1', provider: 'a', quality: 90, enabled: true, schemaVersion: 2 },
-      { id: 'a/m2', provider: 'a', quality: 50, enabled: true, schemaVersion: 2 },
+      { id: 'a/m1', provider: 'a', quality: 90, enabled: true, contextWindow: 128000, schemaVersion: 2 },
+      { id: 'a/m2', provider: 'a', quality: 50, enabled: true, contextWindow: 200000, schemaVersion: 2 },
     ]), 'utf8')
     const result = runPreflight({
       repoPath: repo,
@@ -203,5 +203,99 @@ describe('runPreflight', () => {
     expect(modelCheck.detail).toContain('1 enabled')
     expect(modelCheck.detail).toContain('1 cooling')
     expect(modelCheck.detail).toContain('⚠️ only 0 enabled non-cooling model(s); no fallback available')
+  })
+
+  it('warns when enabled models lack contextWindow (fresh-switch inert)', () => {
+    const repo = makeRepo('context-window-repo')
+    const dataDir = path.join(root, 'context-window-data')
+    fs.mkdirSync(dataDir, { recursive: true })
+    // 2 enabled models, one missing contextWindow
+    fs.writeFileSync(path.join(dataDir, 'models.json'), JSON.stringify([
+      { id: 'a/m1', provider: 'a', quality: 90, enabled: true, contextWindow: 128000, schemaVersion: 2 },
+      { id: 'a/m2', provider: 'a', quality: 50, enabled: true, schemaVersion: 2 },
+    ]), 'utf8')
+    const result = runPreflight({
+      repoPath: repo,
+      dataDir,
+      binary: makeStub('ok-bin'),
+      artifactDir: 'artifacts',
+    })
+    const modelCheck = result.checks.find((c) => c.name === 'modelReadiness')!
+    expect(modelCheck.ok).toBe(true)
+    expect(modelCheck.detail).toContain('2 configured')
+    expect(modelCheck.detail).toContain('2 enabled')
+    expect(modelCheck.detail).toContain('⚠️ 1 enabled model(s) lack contextWindow (fresh-switch inert)')
+    expect(modelCheck.detail).toContain('a/m2')
+  })
+
+  it('warns when multiple enabled models lack contextWindow', () => {
+    const repo = makeRepo('context-window-repo-2')
+    const dataDir = path.join(root, 'context-window-data-2')
+    fs.mkdirSync(dataDir, { recursive: true })
+    // 3 enabled models, all missing contextWindow
+    fs.writeFileSync(path.join(dataDir, 'models.json'), JSON.stringify([
+      { id: 'a/m1', provider: 'a', quality: 90, enabled: true, schemaVersion: 2 },
+      { id: 'a/m2', provider: 'a', quality: 50, enabled: true, schemaVersion: 2 },
+      { id: 'a/m3', provider: 'a', quality: 70, enabled: true, schemaVersion: 2 },
+    ]), 'utf8')
+    const result = runPreflight({
+      repoPath: repo,
+      dataDir,
+      binary: makeStub('ok-bin'),
+      artifactDir: 'artifacts',
+    })
+    const modelCheck = result.checks.find((c) => c.name === 'modelReadiness')!
+    expect(modelCheck.ok).toBe(true)
+    expect(modelCheck.detail).toContain('3 configured')
+    expect(modelCheck.detail).toContain('3 enabled')
+    expect(modelCheck.detail).toContain('⚠️ 3 enabled model(s) lack contextWindow (fresh-switch inert)')
+    expect(modelCheck.detail).toContain('a/m1')
+    expect(modelCheck.detail).toContain('a/m2')
+    expect(modelCheck.detail).toContain('a/m3')
+  })
+
+  it('does not warn when all enabled models have contextWindow', () => {
+    const repo = makeRepo('context-window-repo-3')
+    const dataDir = path.join(root, 'context-window-data-3')
+    fs.mkdirSync(dataDir, { recursive: true })
+    // 2 enabled models, both with contextWindow
+    fs.writeFileSync(path.join(dataDir, 'models.json'), JSON.stringify([
+      { id: 'a/m1', provider: 'a', quality: 90, enabled: true, contextWindow: 128000, schemaVersion: 2 },
+      { id: 'a/m2', provider: 'a', quality: 50, enabled: true, contextWindow: 200000, schemaVersion: 2 },
+    ]), 'utf8')
+    const result = runPreflight({
+      repoPath: repo,
+      dataDir,
+      binary: makeStub('ok-bin'),
+      artifactDir: 'artifacts',
+    })
+    const modelCheck = result.checks.find((c) => c.name === 'modelReadiness')!
+    expect(modelCheck.ok).toBe(true)
+    expect(modelCheck.detail).toContain('2 configured')
+    expect(modelCheck.detail).toContain('2 enabled')
+    expect(modelCheck.detail).not.toContain('⚠️')
+    expect(modelCheck.detail).not.toContain('fresh-switch')
+  })
+
+  it('does not warn for disabled models lacking contextWindow', () => {
+    const repo = makeRepo('context-window-repo-4')
+    const dataDir = path.join(root, 'context-window-data-4')
+    fs.mkdirSync(dataDir, { recursive: true })
+    // 1 enabled with contextWindow, 1 disabled without
+    fs.writeFileSync(path.join(dataDir, 'models.json'), JSON.stringify([
+      { id: 'a/m1', provider: 'a', quality: 90, enabled: true, contextWindow: 128000, schemaVersion: 2 },
+      { id: 'a/m2', provider: 'a', quality: 50, enabled: false, schemaVersion: 2 },
+    ]), 'utf8')
+    const result = runPreflight({
+      repoPath: repo,
+      dataDir,
+      binary: makeStub('ok-bin'),
+      artifactDir: 'artifacts',
+    })
+    const modelCheck = result.checks.find((c) => c.name === 'modelReadiness')!
+    expect(modelCheck.ok).toBe(true)
+    expect(modelCheck.detail).toContain('2 configured')
+    expect(modelCheck.detail).toContain('1 enabled')
+    expect(modelCheck.detail).not.toContain('fresh-switch')
   })
 })
