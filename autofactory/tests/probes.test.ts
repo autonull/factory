@@ -160,4 +160,22 @@ describe('runProbe', () => {
     expect(out.observation.output.total).toBe(0)
     expect(out.observation.output.complete).toBe(false)
   })
+
+  it('strips AUTOFACTORY_MODEL from spawned probe environment', () => {
+    // Set the env var in the parent process
+    process.env.AUTOFACTORY_MODEL = 'test/some-model'
+    const dir = path.join(root, 'env-strip')
+    fs.mkdirSync(dir, { recursive: true })
+    // Run a probe that prints the env var value
+    const out = runProbe(
+      'env-check',
+      { command: ['node', '-e', 'console.log(process.env.AUTOFACTORY_MODEL || "NOT_SET")'] },
+      dir,
+    )
+    // Clean up
+    delete process.env.AUTOFACTORY_MODEL
+    // The probe should NOT see AUTOFACTORY_MODEL
+    expect(out.passed).toBe(true)
+    expect(out.result.stdout.trim()).toBe('NOT_SET')
+  })
 })

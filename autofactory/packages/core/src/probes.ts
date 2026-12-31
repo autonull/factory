@@ -46,10 +46,15 @@ export interface ProbeOutcome {
 function spawnProbe(config: ProbeConfig, cwd: string): ProbeResult {
   const [bin, ...args] = config.command
   const start = Date.now()
+  // Strip AUTOFACTORY_MODEL so probes cannot pass only because the runner
+  // selected a model; probes must run in a clean environment.
+  const env = { ...process.env }
+  delete env.AUTOFACTORY_MODEL
   const result = cp.spawnSync(bin, args, {
     cwd: config.cwd ?? cwd,
     encoding: 'utf8',
     maxBuffer: config.maxBufferBytes ?? 10_000_000,
+    env,
   })
   return {
     exitCode: result.status ?? null,
