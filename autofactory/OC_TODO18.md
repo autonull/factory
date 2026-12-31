@@ -112,3 +112,36 @@ pnpm factory run autofactory todo18
 **L4 CLI and docs:** ✅ Complete. `pnpm factory models` prints `maxConcurrency` column; `--max-concurrency <id>:<n>` flag; README documents concurrency semantics and config examples.
 
 **Final verification:** `pnpm verify` green (clean shell, no `AUTOFACTORY_MODEL`).
+
+## 7. Lessons and additional work (follow-up, 2026-12-31)
+
+What the TODO18 run taught us:
+
+1. **Watchdog defaults are currently inert.** In `opencode.ts`,
+   `DEFAULT_FIRST_OUTPUT_TIMEOUT_MS` and `DEFAULT_STALL_TIMEOUT_MS` use
+   `Math.max(configured-or-default, DEFAULT_TIMEOUT_MS)`. With the default
+   30-minute overall timeout, both default to 30 minutes — identical to the
+   overall timeout, so stalls are not detected early unless env overrides are
+   set. Fix defaults to ~120s first-output and ~900s stall, independent of the
+   overall timeout (factory2 TODO3 Phase 1a/1d guidance).
+2. **Token accounting now works but context switching is still inert without
+   `contextWindow`.** TODO18 confirms real runs record ~37M tokens, but model
+   profiles have no `contextWindow`, so the 30% fresh-switch check never fires.
+   Surface missing context windows in preflight/Models and CLI.
+3. **Model health is not visible.** With model fallback and concurrency slots,
+   operators need per-model success/failure counts, last error, tokens, and
+   time. LM step output currently omits the model id, so aggregate health from
+   runs/usage and show it in Models.
+4. **Integration coverage for the combined resilience path is thin.** We have
+   unit tests for T1–T3, but not one replay test combining token usage, stall
+   watchdog retry, and session safety.
+
+Remaining `factory2/TODO3.md` ideas mapping:
+- Phase 1a/1d (patience defaults, watchdog fairness) → **L5**.
+- Phase 2.4 (fresh-switch/context-window accuracy) → **L6**.
+- Phase 2.5 (model health in Models rows) → **L7**.
+- Phase 5.1/5.2 (unit/integration replay) → **L8**.
+- Phase 0.2 controlled provider comparison and Phase 1c `opencode serve` mode
+  remain deferred (network/manual and evidence-gated). Phase 2.2 add-model
+  validation remains a candidate if typos become a problem; dashboard CSS and
+  factory2 scheduler/sqlite logic remain out of scope for autofactory.

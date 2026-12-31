@@ -7,6 +7,10 @@ One verified slice per commit (`pnpm verify` green, checkbox ticked).
 - [x] L2 model concurrency slots: optional model `maxConcurrency` (default 1), shared process-wide slot pool keyed by data root, slot-aware routing/fallback and fair waiting when saturated, release on success/error/abort, decisions/telemetry for saturation waits (tests)
 - [x] L3 dashboard and model visibility: `runner.status` exposes per-project lanes while retaining legacy `current`/`queue`; dashboard shows per-lane active/queued state and Models shows concurrency limits; UI/status tests
 - [x] L4 CLI and docs: include `maxConcurrency` in `models` CLI output (and order/config examples), document project-lane concurrency and model-slot semantics in README/OC_TODO18; final clean-shell `pnpm verify`
+- [ ] L5 watchdog defaults: remove the `Math.max(..., overall timeout)` clamp so first-output (default ~120s) and stall (default ~900s) timers fire well before the overall timeout; env overrides stay direct; document defaults and test effective early stall (tests)
+- [ ] L6 context-window readiness: preflight/Models warn when an enabled/primary model lacks `contextWindow` (context fresh-switch inert), show `contextWindow` in `models` CLI output, and add an optional CLI setter if straightforward; tests
+- [ ] L7 model health visibility: include the model id in LM step output, add `model.health` aggregation (successes/failures/tokens/seconds/last error/at) over project runs/usage, and show health in Models rows; tests
+- [ ] L8 integration replay and docs: add an integration test combining real-shaped token usage, a stall watchdog retry, and failed-run session safety; update README/OC_TODO18 with follow-up outcome and remaining factory2 TODO3 mapping
 
 Notes:
 - Additive changes only; keep RPC names/params stable; no new dependencies.
