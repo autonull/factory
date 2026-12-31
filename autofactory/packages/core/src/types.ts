@@ -398,6 +398,7 @@ export const ModelProfileSchema = z.object({
   priority: z.number().optional(),
   contextWindow: z.number().optional(),
   cooldownUntil: z.string().datetime().optional(),
+  maxConcurrency: z.number().int().positive().default(1),
   schemaVersion: z.literal(2),
 })
 export type ModelProfile = z.infer<typeof ModelProfileSchema>

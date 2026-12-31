@@ -21,7 +21,7 @@ import {
   authorize,
 } from './policy.js'
 import { runOpencode, textOf, type OpencodeResult } from './opencode.js'
-import { loadModels, resolveUsableModel } from './models.js'
+import { loadModels, resolveUsableModel, acquireModelSlot, releaseModelSlot } from './models.js'
 import { clampAutonomy } from './contracts.js'
 import { gitChangedFiles } from './git.js'
 
@@ -393,6 +393,59 @@ const handlers: Record<
     fs.mkdirSync(logDir, { recursive: true })
     const logPath = path.join(logDir, `${step.id}.log`)
 
+    // Acquire model slot (with fallback and fair waiting)
+    const slotAcquireStart = Date.now()
+    const modelsForSlot = loadModels(store.root)
+    let slotModelId: string
+    try {
+      slotModelId = await acquireModelSlot(store.root, model, modelsForSlot, {
+        pid,
+        oid,
+        flowRunId: stepRun.flowRunId,
+      })
+    } catch (err) {
+      throw new FlowError(
+        step.id,
+        `lm step ${step.id}: failed to acquire model slot: ${err instanceof Error ? err.message : String(err)}`,
+      )
+    }
+    const slotWaitMs = Date.now() - slotAcquireStart
+    if (slotWaitMs > 100 && slotModelId !== model) {
+      store.appendDecision(
+        pid,
+        oid,
+        newDecision(
+          stepRun.flowRunId,
+          'retry',
+          `model ${model} saturated; waited ${slotWaitMs}ms, fell back to ${slotModelId}`,
+          'agent',
+        ),
+      )
+      model = slotModelId
+    } else if (slotWaitMs > 100) {
+      store.appendDecision(
+        pid,
+        oid,
+        newDecision(
+          stepRun.flowRunId,
+          'retry',
+          `model ${model} saturated; waited ${slotWaitMs}ms for slot`,
+          'agent',
+        ),
+      )
+    }
+
+    const releaseSlot = (success: boolean) => {
+      releaseModelSlot(store.root, model, {
+        store,
+        pid,
+        oid,
+        flowRunId: stepRun.flowRunId,
+        success,
+        waitMs: slotWaitMs,
+      })
+    }
+
     let result: OpencodeResult
     try {
       result = await runOpencode({
@@ -419,14 +472,16 @@ const handlers: Record<
           })
         },
       })
-    sessionId = result.sessionID || sessionId
-    // M5.2: record usage from part.tokens and wallclock duration.
-    store.appendUsage(pid, oid, newUsage(flowRun.id, model, {
-      tokens: result.tokens,
-      usd: result.usd,
-      seconds: result.durationMs,
-    }))
+      sessionId = result.sessionID || sessionId
+      // M5.2: record usage from part.tokens and wallclock duration.
+      store.appendUsage(pid, oid, newUsage(flowRun.id, model, {
+        tokens: result.tokens,
+        usd: result.usd,
+        seconds: result.durationMs,
+      }))
+      releaseSlot(true)
     } catch (err) {
+      releaseSlot(false)
       throw new FlowError(
         step.id,
         `lm step ${step.id} crashed: ${err instanceof Error ? err.message : String(err)}`,

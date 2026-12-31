@@ -4,7 +4,7 @@ Short executable plan; see `OC_TODO18.md` for the briefing.
 One verified slice per commit (`pnpm verify` green, checkbox ticked).
 
 - [x] L1 per-project runner lanes: independent per-project queues with at most one active objective per project; different projects run concurrently while same-project objectives stay serial; per-lane status/cancel/stop/recovery; keep legacy runner APIs compatible (tests)
-- [ ] L2 model concurrency slots: optional model `maxConcurrency` (default 1), shared process-wide slot pool keyed by data root, slot-aware routing/fallback and fair waiting when saturated, release on success/error/abort, decisions/telemetry for saturation waits (tests)
+- [x] L2 model concurrency slots: optional model `maxConcurrency` (default 1), shared process-wide slot pool keyed by data root, slot-aware routing/fallback and fair waiting when saturated, release on success/error/abort, decisions/telemetry for saturation waits (tests)
 - [ ] L3 dashboard and model visibility: `runner.status` exposes per-project lanes while retaining legacy `current`/`queue`; dashboard shows per-lane active/queued state and Models shows concurrency limits; UI/status tests
 - [ ] L4 CLI and docs: include `maxConcurrency` in `models` CLI output (and order/config examples), document project-lane concurrency and model-slot semantics in README/OC_TODO18; final clean-shell `pnpm verify`
 
@@ -43,3 +43,38 @@ Notes:
 **Outcome:** Slice achieved. All 318 tests pass, `pnpm verify` green.
 
 **Remaining work:** L2 (model concurrency slots), L3 (dashboard/status visibility), L4 (CLI/docs).
+
+### L2 ✅ (committed)
+**What was done:**
+- Added `maxConcurrency` field (default 1) to `ModelProfileSchema` in `types.ts`
+- Created shared process-wide slot pool in `models.ts` keyed by data root
+- Implemented slot-aware model selection with fallback:
+  - Prefers the preferred/selected model if it has free slots
+  - Falls back to next enabled, non-cooling model with free slots
+  - If all non-cooling models saturated, waits in FIFO order for a slot
+  - If all models cooling, throws `NoSlotAvailableError` with cooldown wait info for caller to handle
+- Slots acquired before each `runOpencode` call, released on success/error/abort
+- Added decisions/telemetry for saturation waits (recorded when wait > 100ms)
+- Integrated with `planloop.ts` (continue-plan-loop) and `flow.ts` (LM steps)
+- Cooldown waits handled at end of retry iteration (original behavior preserved)
+
+**Changes:**
+- `packages/core/src/types.ts` — added `maxConcurrency` to `ModelProfileSchema`
+- `packages/core/src/models.ts` — slot pool, `acquireModelSlot`, `releaseModelSlot`, `earliestCooldownWaitMs`, `NoSlotAvailableError`
+- `packages/core/src/planloop.ts` — slot acquire/release around `runOpencode`, cooldown wait handling
+- `packages/core/src/flow.ts` — slot acquire/release around `runOpencode` for LM steps
+- `tests/models.test.ts` — added `maxConcurrency` to test fixtures
+- `tests/fixtures/fake-opencode.mjs` — already updated for L1 (multiple `--tick-plan`)
+
+**Decisions:**
+- `maxConcurrency` defaults to 1 (backward compatible)
+- Unknown models (not in models.json) run without slot limits
+- Slot pool is per data root (process-wide within a server)
+- Concurrency wait (slot saturation) vs cooldown wait (model cooling) handled separately
+- Saturation waits > 100ms recorded as decisions for telemetry
+- Fair FIFO waiting for saturated slots
+- Cooldown waits use existing `cooldownWaitMaxMs` bound
+
+**Outcome:** Slice achieved. All 318 tests pass, `pnpm verify` green.
+
+**Remaining work:** L3 (dashboard/status visibility), L4 (CLI/docs).

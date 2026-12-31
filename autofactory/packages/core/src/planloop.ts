@@ -32,6 +32,10 @@ import {
   resolveUsableModel,
   selectModel,
   resolveRoutingMode,
+  acquireModelSlot,
+  releaseModelSlot,
+  NoSlotAvailableError,
+  earliestCooldownWaitMs,
 } from './models.js'
 import {
   compileControlModel,
@@ -103,22 +107,6 @@ function sleepAbortable(ms: number, signal?: AbortSignal): Promise<boolean> {
     }, ms)
     signal?.addEventListener('abort', onAbort, { once: true })
   })
-}
-
-function earliestCooldownWaitMs(
-  models: Array<{ enabled?: boolean; cooldownUntil?: string }>,
-  nowMs = Date.now(),
-): number | undefined {
-  let best: number | undefined
-  for (const m of models) {
-    if (m.enabled === false) continue
-    if (!m.cooldownUntil) return 0
-    const until = new Date(m.cooldownUntil).getTime()
-    if (!Number.isFinite(until)) continue
-    const wait = Math.max(0, until - nowMs)
-    if (best === undefined || wait < best) best = wait
-  }
-  return best
 }
 
 export async function continuePlanLoop(
@@ -272,11 +260,184 @@ export async function continuePlanLoop(
 
     const maxAttempts = maxLmAttempts
     let currentModel = model
-    let result: OpencodeResult
+    let result: OpencodeResult = {
+      sessionID: '',
+      output: '',
+      tokens: 0,
+      usd: undefined,
+      durationMs: 0,
+      exitCode: -1,
+      signal: null,
+      error: { type: 'unknown', message: 'not started' },
+      lines: [],
+      parseErrors: [],
+      gaps: [],
+      firstOutputMs: null,
+      stallCount: 0,
+    }
     let attempt = 0
     const retryNotes: string[] = []
     for (;;) {
       attempt++
+
+      // Acquire slot for currentModel (concurrency only, no cooldown wait)
+      // Retry on cooldown wait until we get a slot or exhaust bounds
+      let slotModelId = currentModel
+      let slotWaitMs = 0
+      let slotAcquired = false
+      while (!slotAcquired) {
+        const slotAcquireStart = Date.now()
+        const modelsForSlot = loadModels(store.root)
+        try {
+          slotModelId = await acquireModelSlot(store.root, currentModel, modelsForSlot, {
+            signal: options.signal,
+            maxWaitMs: cooldownWaitMaxMs,
+            pid,
+            oid,
+            flowRunId,
+          })
+          slotAcquired = true
+          slotWaitMs = Date.now() - slotAcquireStart
+        } catch (err) {
+          if (err instanceof NoSlotAvailableError) {
+            // All non-cooling models have no free slots, or all models cooling
+            const coolingWaitMs = err.coolingWaitMs
+            if (coolingWaitMs !== undefined && coolingWaitMs > 0) {
+              if (coolingWaitMs > cooldownWaitMaxMs) {
+                store.appendDecision(
+                  pid,
+                  oid,
+                  newDecision(
+                    flowRunId,
+                    'degrade',
+                    `no ready model; cooldown wait ${coolingWaitMs}ms exceeds bound ${cooldownWaitMaxMs}ms`,
+                    'agent',
+                  ),
+                )
+                slotModelId = currentModel // for releaseSlotForModel
+                slotWaitMs = Date.now() - slotAcquireStart
+                slotAcquired = true // to exit while loop, then break outer
+                break
+              }
+              store.appendDecision(
+                pid,
+                oid,
+                newDecision(
+                  flowRunId,
+                  'retry',
+                  `no ready model; waiting ${coolingWaitMs}ms for model cooldown`,
+                  'agent',
+                ),
+              )
+              retryNotes.push(`attempt ${attempt}: waiting ${coolingWaitMs}ms for model cooldown`)
+              const waited = await sleepAbortable(coolingWaitMs + 10, options.signal)
+              if (!waited) {
+                lmError = 'cancelled'
+                slotModelId = currentModel
+                slotWaitMs = Date.now() - slotAcquireStart
+                slotAcquired = true
+                break
+              }
+              const reloaded = loadModels(store.root)
+              const nxt = selectModel(reloaded, routingOptions) ?? nextModel(reloaded)
+              if (!nxt) {
+                store.appendDecision(
+                  pid,
+                  oid,
+                  newDecision(
+                    flowRunId,
+                    'degrade',
+                    'no ready model after cooldown wait',
+                    'agent',
+                  ),
+                )
+                slotModelId = currentModel
+                slotWaitMs = Date.now() - slotAcquireStart
+                slotAcquired = true
+                break
+              }
+              currentModel = nxt.id
+              // Retry slot acquisition for the new model (same attempt)
+              continue
+            } else {
+              // No enabled models at all
+              slotModelId = currentModel
+              slotWaitMs = Date.now() - slotAcquireStart
+              slotAcquired = true
+              break
+            }
+          } else {
+            // Slot acquisition failed (timeout or abort)
+            lmError = err instanceof Error ? err.message : String(err)
+            result = {
+              sessionID: sessionId ?? '',
+              output: '',
+              tokens: 0,
+              usd: undefined,
+              durationMs: 0,
+              exitCode: -1,
+              signal: null,
+              error: {
+                type: 'timeout',
+                message: lmError,
+              },
+              lines: [],
+              parseErrors: [],
+              gaps: [],
+              firstOutputMs: null,
+              stallCount: 0,
+            }
+            slotModelId = currentModel
+            slotWaitMs = Date.now() - slotAcquireStart
+            slotAcquired = true
+            break
+          }
+        }
+      }
+      // If we broke out of while due to error, break outer loop too
+      if (lmError === 'cancelled' || (result && result.error?.type === 'timeout')) {
+        break
+      }
+
+      if (slotWaitMs > 100 && slotModelId !== currentModel) {
+        // Record decision for saturation wait with fallback
+        store.appendDecision(
+          pid,
+          oid,
+          newDecision(
+            flowRunId,
+            'retry',
+            `model ${currentModel} saturated; waited ${slotWaitMs}ms, fell back to ${slotModelId}`,
+            'agent',
+          ),
+        )
+        currentModel = slotModelId
+      } else if (slotWaitMs > 100) {
+        // Record decision for saturation wait on same model
+        store.appendDecision(
+          pid,
+          oid,
+          newDecision(
+            flowRunId,
+            'retry',
+            `model ${currentModel} saturated; waited ${slotWaitMs}ms for slot`,
+            'agent',
+          ),
+        )
+      }
+
+      // Release slot on exit (success, error, or abort)
+      const releaseSlotForModel = (modelId: string, success: boolean) => {
+        releaseModelSlot(store.root, modelId, {
+          store,
+          pid,
+          oid,
+          flowRunId,
+          success,
+          waitMs: slotWaitMs,
+        })
+      }
+
       try {
         result = await runOpencode({
           model: currentModel ?? 'none',
@@ -335,6 +496,7 @@ export async function continuePlanLoop(
 
       if (options.signal?.aborted) {
         lmError = 'cancelled'
+        releaseSlotForModel(currentModel, false)
         break
       }
       if (!result.error) {
@@ -351,6 +513,7 @@ export async function continuePlanLoop(
             // best effort
           }
         }
+        releaseSlotForModel(currentModel, true)
         break // success
       }
 
@@ -369,6 +532,7 @@ export async function continuePlanLoop(
             'agent',
           ),
         )
+        releaseSlotForModel(currentModel, false)
         if (attempt >= 2) break // only one retry for context errors
         continue // retry same model with fresh session
       }
@@ -399,6 +563,7 @@ export async function continuePlanLoop(
             'agent',
           ),
         )
+        releaseSlotForModel(currentModel, false)
         if (attempt >= 2) break
         continue
       }
@@ -435,6 +600,7 @@ export async function continuePlanLoop(
         })
         retryNotes.push(`attempt ${attempt}: model ${currentModel} cooled down`)
       }
+      releaseSlotForModel(currentModel, false)
       if (attempt >= maxAttempts) break
       const allModels = loadModels(store.root)
       let nxt = selectModel(allModels, routingOptions) ?? nextModel(allModels)

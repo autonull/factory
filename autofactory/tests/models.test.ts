@@ -26,9 +26,9 @@ import { type ModelProfile } from '../packages/core/src/types.js'
 
 const root = fs.mkdtempSync(path.join(tmpdir(), 'af-models-'))
 
-const m1: ModelProfile = { id: 'm1', provider: 'p', quality: 90, enabled: true, schemaVersion: 2 }
-const m2: ModelProfile = { id: 'm2', provider: 'p', quality: 50, enabled: true, schemaVersion: 2 }
-const m3: ModelProfile = { id: 'm3', provider: 'p', quality: 10, enabled: false, schemaVersion: 2 }
+const m1: ModelProfile = { id: 'm1', provider: 'p', quality: 90, enabled: true, maxConcurrency: 1, schemaVersion: 2 }
+const m2: ModelProfile = { id: 'm2', provider: 'p', quality: 50, enabled: true, maxConcurrency: 1, schemaVersion: 2 }
+const m3: ModelProfile = { id: 'm3', provider: 'p', quality: 10, enabled: false, maxConcurrency: 1, schemaVersion: 2 }
 
 describe('loadModels', () => {
   it('returns [] for a missing data dir', () => {
@@ -41,8 +41,8 @@ describe('loadModels', () => {
     fs.writeFileSync(
       path.join(dir, 'models.json'),
       JSON.stringify([
-        { id: 'm1', provider: 'p', quality: 90, enabled: true, priority: 1, schemaVersion: 2 },
-        { id: 'm2', provider: 'p', quality: 50, enabled: false, priority: 2, schemaVersion: 2 },
+        { id: 'm1', provider: 'p', quality: 90, enabled: true, priority: 1, maxConcurrency: 1, schemaVersion: 2 },
+        { id: 'm2', provider: 'p', quality: 50, enabled: false, priority: 2, maxConcurrency: 1, schemaVersion: 2 },
       ]),
       'utf8',
     )
@@ -68,6 +68,7 @@ describe('loadModels', () => {
         provider: 'nvidia',
         quality: 80,
         enabled: true,
+        maxConcurrency: 1,
         schemaVersion: 2,
       },
     ])
@@ -121,6 +122,7 @@ const cooling: ModelProfile = {
   provider: 'p',
   quality: 90,
   enabled: true,
+  maxConcurrency: 1,
   cooldownUntil: new Date(Date.now() + 60_000).toISOString(),
   schemaVersion: 2,
 }
@@ -129,6 +131,7 @@ const recovered: ModelProfile = {
   provider: 'p',
   quality: 90,
   enabled: true,
+  maxConcurrency: 1,
   cooldownUntil: new Date(Date.now() - 60_000).toISOString(),
   schemaVersion: 2,
 }
@@ -242,15 +245,15 @@ function newObjectiveTest(pid: string, oid: string) {
 describe('selectModel routing modes', () => {
   const expensive: ModelProfile = {
     id: 'expensive', provider: 'p', quality: 90,
-    price: { input: 12, output: 12 }, priority: 0, enabled: true, schemaVersion: 2,
+    price: { input: 12, output: 12 }, priority: 0, enabled: true, maxConcurrency: 1, schemaVersion: 2,
   }
   const mid: ModelProfile = {
     id: 'mid', provider: 'p', quality: 80,
-    price: { input: 1, output: 1 }, priority: 1, enabled: true, schemaVersion: 2,
+    price: { input: 1, output: 1 }, priority: 1, enabled: true, maxConcurrency: 1, schemaVersion: 2,
   }
   const cheap: ModelProfile = {
     id: 'cheap', provider: 'p', quality: 30,
-    price: { input: 0.5, output: 0.5 }, priority: 2, enabled: true, schemaVersion: 2,
+    price: { input: 0.5, output: 0.5 }, priority: 2, enabled: true, maxConcurrency: 1, schemaVersion: 2,
   }
   const models = [expensive, mid, cheap]
 
@@ -378,13 +381,14 @@ describe('syncModels', () => {
 })
 
 describe('resolveUsableModel', () => {
-  const enabled: ModelProfile = { id: 'p/ok', provider: 'p', quality: 80, enabled: true, schemaVersion: 2 }
-  const disabled: ModelProfile = { id: 'p/off', provider: 'p', quality: 80, enabled: false, schemaVersion: 2 }
+  const enabled: ModelProfile = { id: 'p/ok', provider: 'p', quality: 80, enabled: true, maxConcurrency: 1, schemaVersion: 2 }
+  const disabled: ModelProfile = { id: 'p/off', provider: 'p', quality: 80, enabled: false, maxConcurrency: 1, schemaVersion: 2 }
   const cooling: ModelProfile = {
     id: 'p/cold',
     provider: 'p',
     quality: 80,
     enabled: true,
+    maxConcurrency: 1,
     cooldownUntil: new Date(Date.now() + 60_000).toISOString(),
     schemaVersion: 2,
   }
