@@ -133,4 +133,75 @@ describe('runPreflight', () => {
     expect(result.checks.find((c) => c.name === 'artifactPathGuard')?.ok).toBe(false)
     expect(result.ok).toBe(false)
   })
+
+  it('warns when fewer than 2 enabled non-cooling models exist (fallback warning)', () => {
+    const repo = makeRepo('fallback-repo')
+    const dataDir = path.join(root, 'fallback-data')
+    fs.mkdirSync(dataDir, { recursive: true })
+    // Only 1 enabled non-cooling model
+    fs.writeFileSync(path.join(dataDir, 'models.json'), JSON.stringify([
+      { id: 'a/m1', provider: 'a', quality: 90, enabled: true, schemaVersion: 2 },
+      { id: 'a/m2', provider: 'a', quality: 50, enabled: false, schemaVersion: 2 },
+    ]), 'utf8')
+    const result = runPreflight({
+      repoPath: repo,
+      dataDir,
+      binary: makeStub('ok-bin'),
+      artifactDir: 'artifacts',
+    })
+    const modelCheck = result.checks.find((c) => c.name === 'modelReadiness')!
+    expect(modelCheck.ok).toBe(true)
+    expect(modelCheck.detail).toContain('2 configured')
+    expect(modelCheck.detail).toContain('1 enabled')
+    expect(modelCheck.detail).toContain('⚠️ only 1 enabled non-cooling model(s); no fallback available')
+  })
+
+  it('does not warn when 2 or more enabled non-cooling models exist', () => {
+    const repo = makeRepo('fallback-repo-2')
+    const dataDir = path.join(root, 'fallback-data-2')
+    fs.mkdirSync(dataDir, { recursive: true })
+    // 2 enabled non-cooling models
+    fs.writeFileSync(path.join(dataDir, 'models.json'), JSON.stringify([
+      { id: 'a/m1', provider: 'a', quality: 90, enabled: true, schemaVersion: 2 },
+      { id: 'a/m2', provider: 'a', quality: 50, enabled: true, schemaVersion: 2 },
+    ]), 'utf8')
+    const result = runPreflight({
+      repoPath: repo,
+      dataDir,
+      binary: makeStub('ok-bin'),
+      artifactDir: 'artifacts',
+    })
+    const modelCheck = result.checks.find((c) => c.name === 'modelReadiness')!
+    expect(modelCheck.ok).toBe(true)
+    expect(modelCheck.detail).toContain('2 configured')
+    expect(modelCheck.detail).toContain('2 enabled')
+    expect(modelCheck.detail).not.toContain('⚠️')
+    expect(modelCheck.detail).not.toContain('no fallback')
+  })
+
+  it('warns when 1 enabled but cooling model exists', () => {
+    const repo = makeRepo('fallback-repo-3')
+    const dataDir = path.join(root, 'fallback-data-3')
+    fs.mkdirSync(dataDir, { recursive: true })
+    // 1 enabled but cooling, so 0 non-cooling enabled
+    fs.writeFileSync(path.join(dataDir, 'models.json'), JSON.stringify([
+      {
+        id: 'a/m1', provider: 'a', quality: 90, enabled: true,
+        cooldownUntil: new Date(Date.now() + 60_000).toISOString(),
+        schemaVersion: 2,
+      },
+    ]), 'utf8')
+    const result = runPreflight({
+      repoPath: repo,
+      dataDir,
+      binary: makeStub('ok-bin'),
+      artifactDir: 'artifacts',
+    })
+    const modelCheck = result.checks.find((c) => c.name === 'modelReadiness')!
+    expect(modelCheck.ok).toBe(true)
+    expect(modelCheck.detail).toContain('1 configured')
+    expect(modelCheck.detail).toContain('1 enabled')
+    expect(modelCheck.detail).toContain('1 cooling')
+    expect(modelCheck.detail).toContain('⚠️ only 0 enabled non-cooling model(s); no fallback available')
+  })
 })

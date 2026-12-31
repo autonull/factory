@@ -117,11 +117,17 @@ export function runPreflight(options: PreflightOptions = {}): PreflightResult {
     const models = loadModels(options.dataDir)
     const enabledCount = models.filter((m) => m.enabled !== false).length
     const coolingCount = models.filter((m) => isCooling(m)).length
+    const nonCoolingEnabled = models.filter((m) => m.enabled !== false && !isCooling(m)).length
     const nextAvailable = nextModel(models)?.id ?? 'none'
+    const modelReadinessOk = true
+    let modelReadinessDetail = `models: ${models.length} configured, ${enabledCount} enabled, ${coolingCount} cooling, next available: ${nextAvailable}`
+    if (nonCoolingEnabled < 2) {
+      modelReadinessDetail += ` ⚠️ only ${nonCoolingEnabled} enabled non-cooling model(s); no fallback available`
+    }
     checks.push({
       name: 'modelReadiness',
-      ok: true,
-      detail: `models: ${models.length} configured, ${enabledCount} enabled, ${coolingCount} cooling, next available: ${nextAvailable}`,
+      ok: modelReadinessOk,
+      detail: modelReadinessDetail,
     })
   }
 

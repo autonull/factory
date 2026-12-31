@@ -1739,8 +1739,13 @@ function renderModels() {
   }
   const enabled = state.models.filter((m) => m.enabled !== false).length
   const cooling = state.models.filter((m) => m.cooldownUntil && new Date(m.cooldownUntil) > new Date()).length
+  const nonCoolingEnabled = state.models.filter((m) => m.enabled !== false && (!m.cooldownUntil || new Date(m.cooldownUntil) <= new Date())).length
   const next = state.models.find((m) => m.enabled !== false && (!m.cooldownUntil || new Date(m.cooldownUntil) <= new Date()))?.id ?? 'none'
-  if (sub) sub.textContent = `Model queue (data/models.json) · ${enabled}/${state.models.length} enabled${cooling ? ' · ' + cooling + ' cooling' : ''} · next available: ${next}`
+  let subText = `Model queue (data/models.json) · ${enabled}/${state.models.length} enabled${cooling ? ' · ' + cooling + ' cooling' : ''} · next available: ${next}`
+  if (nonCoolingEnabled < 2) {
+    subText += ` ⚠️ only ${nonCoolingEnabled} enabled non-cooling model(s); no fallback available`
+  }
+  if (sub) sub.textContent = subText
   el.innerHTML = state.models.map(m => {
     const enabled = m.enabled !== false
     const cooling = m.cooldownUntil && new Date(m.cooldownUntil) > new Date()

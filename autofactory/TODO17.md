@@ -6,7 +6,7 @@ One verified slice per commit (`pnpm verify` green, checkbox ticked).
 - [x] T1 real usage parsing: parse opencode `step_finish` token objects (`input`, `output`, `reasoning`, `cache`) and optional cost into usage/report; cover with real-shaped NDJSON tests
 - [x] T2 stream watchdogs: add first-output and stall watchdogs (env-configurable defaults, reset on any stdout/stderr byte), track inter-chunk gaps, classify stall/timeout with gap telemetry, and retry bounded (tests)
 - [x] T3 session safety: do not persist/adopt a session id from provider/unknown failed runs (keep the previous session and record the reason), preserving existing timeout/context behavior; tests
-- [ ] T4 fallback readiness warning: report a no-fallback warning in preflight and Models UI when fewer than two enabled non-cooling models exist; tests
+- [x] T4 fallback readiness warning: report a no-fallback warning in preflight and Models UI when fewer than two enabled non-cooling models exist; tests
 - [ ] T5 docs and verification: document new env vars, token accounting, session safety, and fallback warning in README/OC_TODO17; final clean-shell `pnpm verify`
 
 Notes:
@@ -90,8 +90,29 @@ Notes:
 **Outcome:**
 - All 308 tests pass (4 new tests added)
 - `pnpm verify` passes (tsc + vitest)
+- Commit: 24238f1 — "T3: session safety — don't adopt session ID from failed runs"
+
+**Remaining work:**
+- T5: Documentation updates and final verification
+
+### T4 — fallback readiness warning (completed 2026-12-31)
+
+**What was done:**
+- Modified `preflight.ts` to count enabled non-cooling models and add a warning (`⚠️ only N enabled non-cooling model(s); no fallback available`) to the `modelReadiness` check detail when fewer than 2 exist
+- The preflight check still passes (`ok: true`) — it's a warning, not a failure, to avoid blocking runs
+- Modified `dashboard.html` (`renderModels`) to show the same warning in the Models UI subtitle
+- Added 3 new tests in `preflight.test.ts` covering: 1 enabled non-cooling model (warning), 2+ enabled non-cooling models (no warning), 1 enabled but cooling model (warning for 0 non-cooling)
+
+**Decisions made:**
+- Warning is informational only — does not fail preflight (`ok: true`)
+- Counts enabled models where `enabled !== false` AND not cooling (`!isCooling()`)
+- Warning appears in both preflight output and Models UI dashboard
+- Threshold is 2 enabled non-cooling models (need at least one fallback)
+
+**Outcome:**
+- All 311 tests pass (3 new tests added)
+- `pnpm verify` passes (tsc + vitest)
 - Commit: pending
 
 **Remaining work:**
-- T4: Fallback readiness warning (<2 enabled non-cooling models)
 - T5: Documentation updates and final verification
