@@ -216,6 +216,10 @@ describe('autofactory UI/server integration', () => {
         'task.archive', 'task.delete', 'archiveObjective', 'deleteObjective',
         'id="nav-timeline"', 'id="view-timeline"', 'id="timeline-list"', 'renderTimeline',
         'id="obj-deadline"', 'deadline:', 'showTimeline',
+        'id="timeline-search"', 'id="timeline-type-filter"', 'id="timeline-project-filter"',
+        'id="timeline-range-filter"', 'id="timeline-summary"', 'id="timeline-refresh"',
+        'refreshTimeline', 'timelineEventCategory', 'timelineEventText', 'timeline-date',
+        'populateTimelineProjectFilter', 'view-timeline',
       ]) {
         expect(body).toContain(marker)
       }

@@ -125,7 +125,9 @@
   .stat-value { font-size:22px; font-weight:700; line-height:1.25; margin-top:2px; }
   .stat-detail { font-size:11px; color:var(--muted); }
   .project-actions { display:flex; gap:6px; flex-wrap:wrap; }
+  #timeline-list { grid-template-columns:1fr; }
   .timeline-item { cursor:pointer; }
+  .timeline-date { font-size:11px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.6px; padding-top:4px; }
   .project-actions button { padding:4px 9px; font-size:11px; }
   .card-tools { border-top:1px solid var(--line-soft); margin-top:16px; padding-top:6px; }
   .progress { height:7px; background:#202a37; border-radius:999px; overflow:hidden; margin-top:8px; max-width:460px; }
@@ -434,7 +436,42 @@
 
   <div id="view-timeline" style="display:none">
     <h2>Timeline</h2>
-    <div class="muted">Upcoming objective deadlines, soonest first.</div>
+    <div class="muted">Upcoming objective deadlines and recent activity across all projects.</div>
+    <div class="row" style="margin:12px 0; align-items:flex-end">
+      <label class="field medium"><span>Search</span>
+        <input id="timeline-search" placeholder="Search timeline…" aria-label="Search timeline" oninput="renderTimeline()">
+      </label>
+      <label class="field small"><span>Type</span>
+        <select id="timeline-type-filter" aria-label="Filter timeline by type" onchange="renderTimeline()">
+          <option value="">All types</option>
+          <option value="deadline">deadlines</option>
+          <option value="objective">objectives</option>
+          <option value="run">runs/steps</option>
+          <option value="proposal">proposals</option>
+          <option value="artifact">artifacts</option>
+          <option value="feedback">feedback</option>
+          <option value="observation">observations</option>
+          <option value="decision">decisions</option>
+          <option value="usage">usage</option>
+          <option value="project">projects</option>
+          <option value="other">other</option>
+        </select>
+      </label>
+      <label class="field small"><span>Project</span>
+        <select id="timeline-project-filter" aria-label="Filter timeline by project" onchange="renderTimeline()"></select>
+      </label>
+      <label class="field small"><span>Range</span>
+        <select id="timeline-range-filter" aria-label="Filter timeline by time range" onchange="renderTimeline()">
+          <option value="all">All time</option>
+          <option value="upcoming">Upcoming deadlines</option>
+          <option value="24h">Last 24h</option>
+          <option value="7d">Last 7 days</option>
+          <option value="30d">Last 30 days</option>
+        </select>
+      </label>
+      <button type="button" id="timeline-refresh" onclick="refreshTimeline()">Refresh</button>
+    </div>
+    <div id="timeline-summary" class="muted"></div>
     <div id="timeline-list" class="grid" style="margin-top:12px"></div>
   </div>
 
@@ -655,7 +692,12 @@ function handleResult(method, result, params = {}) {
     return
   }
   if (method === 'proposal.list') { renderInbox(result || []); return }
-  if (method === 'event.list') { state.events = result || []; renderActivity(); return }
+  if (method === 'event.list') {
+    state.events = result || []
+    renderActivity()
+    if (currentView === 'view-timeline') renderTimeline()
+    return
+  }
   if (method === 'prompt.presets') { state.presets = result || []; populatePresetSelect(); return }
   if (method === 'policy.effective') { state.policy = result; renderPolicy(); return }
   if (method === 'model.fetch') {
@@ -725,6 +767,7 @@ function handleEvent(event) {
   state.events.unshift(event)
   if (state.events.length > 500) state.events.length = 500
   if (document.getElementById('view-activity').style.display !== 'none') renderActivity()
+  if (currentView === 'view-timeline') renderTimeline()
   const isDelta = event.kind === 'lm.delta'
   if (!isDelta) scheduleProjectsRefresh()
   if (!state.current) return
@@ -853,38 +896,150 @@ function showTimeline() {
   for (const p of state.projects) {
     if (!state.objectivesByProject[p.id]) rpc('project.info', { pid: p.id })
   }
+  populateTimelineProjectFilter()
+  refreshTimeline()
+}
+function refreshTimeline() {
+  rpc('event.list', { n: 500 })
   renderTimeline()
+}
+function populateTimelineProjectFilter() {
+  const sel = document.getElementById('timeline-project-filter')
+  if (!sel) return
+  const cur = sel.value
+  sel.innerHTML = '<option value="">All projects</option>' +
+    state.projects.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.id)}</option>`).join('')
+  if (cur && state.projects.some(p => p.id === cur)) sel.value = cur
+}
+function timelineEventCategory(e) {
+  const k = String((e && e.kind) || '')
+  if (k.startsWith('flow-run') || k.startsWith('flow.') || k.startsWith('step.') || k.startsWith('runner.') || k.startsWith('run.')) return 'run'
+  if (k.startsWith('proposal')) return 'proposal'
+  if (k.startsWith('artifact')) return 'artifact'
+  if (k === 'feedback') return 'feedback'
+  if (k === 'observation') return 'observation'
+  if (k === 'decision') return 'decision'
+  if (k === 'usage') return 'usage'
+  if (k.startsWith('objective')) return 'objective'
+  if (k.startsWith('project')) return 'project'
+  return 'other'
+}
+function timelineEventText(e) {
+  const bits = [String(e.kind || 'event')]
+  if (e.project) bits.push('project=' + e.project)
+  if (e.objective) bits.push('objective=' + e.objective)
+  if (e.flowRun) bits.push('run=' + e.flowRun)
+  if (e.step) bits.push('step=' + e.step)
+  if (e.probe) bits.push('probe=' + e.probe)
+  if (e.type) bits.push('type=' + e.type)
+  if (e.status) bits.push('status=' + e.status)
+  if (e.model) bits.push('model=' + e.model)
+  if (e.path) bits.push(e.path)
+  if (e.text) bits.push(JSON.stringify(String(e.text).slice(0, 80)))
+  return bits.join(' ')
 }
 function renderTimeline() {
   const el = document.getElementById('timeline-list')
   if (!el) return
-  if (!state.projects.length) { el.innerHTML = '<div class="empty">No projects yet.</div>'; return }
+  populateTimelineProjectFilter()
+  const summaryEl = document.getElementById('timeline-summary')
+  if (!state.projects.length) {
+    el.innerHTML = '<div class="empty">No projects yet.</div>'
+    if (summaryEl) summaryEl.textContent = ''
+    return
+  }
+  const q = (document.getElementById('timeline-search')?.value || '').trim().toLowerCase()
+  const typeFilter = document.getElementById('timeline-type-filter')?.value || ''
+  const pidFilter = document.getElementById('timeline-project-filter')?.value || ''
+  const range = document.getElementById('timeline-range-filter')?.value || 'all'
+  const now = Date.now()
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const todayStart = today.getTime()
+  const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
   const items = []
   for (const p of state.projects) {
     const objs = state.objectivesByProject[p.id] || []
-    for (const o of objs) if (o.deadline) items.push({ p, o })
+    for (const o of objs) {
+      if (!o.deadline) continue
+      const deadline = String(o.deadline)
+      const d = new Date(deadline + 'T00:00:00')
+      const ts = d.getTime()
+      const days = Number.isNaN(ts) ? null : Math.round((d - today) / 86400000)
+      const when = days === null ? '' : days < 0 ? `${Math.abs(days)}d overdue` : days === 0 ? 'today' : `in ${days}d`
+      items.push({
+        category: 'deadline',
+        kind: 'deadline',
+        pid: p.id,
+        oid: o.id,
+        at: deadline,
+        date: deadline,
+        ts: Number.isNaN(ts) ? now : ts,
+        deadline,
+        days,
+        when,
+        search: [o.title, o.id, p.id, o.planPath, deadline, o.status].map(v => String(v || '')).join(' ').toLowerCase(),
+        html: `<div class="card timeline-item" onclick="openObjective('${escapeHtml(p.id)}','${escapeHtml(o.id)}')">
+          <div class="row" style="justify-content:space-between">
+            <div><strong>${escapeHtml(o.title || o.id)}</strong> <span class="muted mono">${escapeHtml(p.id)}/${escapeHtml(o.id)}</span></div>
+            <span class="badge ${escapeHtml(o.status)}">${escapeHtml(o.status)}</span>
+          </div>
+          <div class="muted" style="margin-top:4px"><span class="badge ${days !== null && days <= 3 && !['achieved', 'abandoned', 'failed'].includes(o.status) ? 'draft' : ''}">deadline ${escapeHtml(deadline)}${when ? ' · ' + escapeHtml(when) : ''}</span>${o.planPath ? ' · plan: ' + escapeHtml(o.planPath) : ''}</div>
+        </div>`,
+      })
+    }
   }
-  if (!items.length) {
-    el.innerHTML = '<div class="empty">No objective deadlines yet. Set a deadline when queuing an objective.</div>'
+  for (const e of state.events) {
+    if (e.kind === 'lm.delta') continue
+    const at = String(e.at || '')
+    const ts = new Date(at).getTime()
+    const category = timelineEventCategory(e)
+    const text = timelineEventText(e)
+    items.push({
+      category,
+      kind: String(e.kind || 'event'),
+      pid: e.project || '',
+      oid: e.objective || '',
+      at,
+      date: at.slice(0, 10),
+      ts: Number.isNaN(ts) ? 0 : ts,
+      search: `${category} ${text} ${e.path || ''}`.toLowerCase(),
+      html: `<div class="card timeline-item" ${e.project && e.objective ? `onclick="openObjective('${escapeHtml(e.project)}','${escapeHtml(e.objective)}')"` : ''}>
+        <div class="row" style="justify-content:space-between">
+          <div><span class="badge ${escapeHtml(category)}">${escapeHtml(category)}</span> <span class="mono">${escapeHtml(text)}</span></div>
+          <span class="muted mono">${escapeHtml(at.length > 19 ? at.slice(11, 19) : at)}</span>
+        </div>
+      </div>`,
+    })
+  }
+  const matches = items.filter(item => {
+    if (typeFilter && item.category !== typeFilter) return false
+    if (pidFilter && item.pid !== pidFilter) return false
+    if (q && !item.search.includes(q)) return false
+    if (range === 'upcoming') return item.category === 'deadline' && item.deadline >= todayStr
+    if (range === '24h') return item.ts >= now - 86400000
+    if (range === '7d') return item.ts >= now - 7 * 86400000
+    if (range === '30d') return item.ts >= now - 30 * 86400000
+    return true
+  })
+  const deadlineCount = matches.filter(i => i.category === 'deadline').length
+  if (summaryEl) summaryEl.textContent = `Showing ${matches.length} of ${items.length} timeline items (${deadlineCount} deadlines, ${matches.length - deadlineCount} events)`
+  if (!matches.length) {
+    el.innerHTML = '<div class="empty">No timeline items match the current filters.</div>'
     return
   }
-  items.sort((a, b) => String(a.o.deadline).localeCompare(String(b.o.deadline)))
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  el.innerHTML = items.map(({ p, o }) => {
-    const d = new Date(String(o.deadline) + 'T00:00:00')
-    const days = Number.isNaN(d.getTime()) ? null : Math.round((d - today) / 86400000)
-    const when = days === null ? '' : days < 0 ? `${Math.abs(days)}d overdue` : days === 0 ? 'today' : `in ${days}d`
-    const done = ['achieved', 'abandoned', 'failed'].includes(o.status)
-    const urgent = days !== null && days <= 3 && !done
-    return `<div class="card timeline-item" onclick="openObjective('${escapeHtml(p.id)}','${escapeHtml(o.id)}')">
-      <div class="row" style="justify-content:space-between">
-        <div><strong>${escapeHtml(o.title || o.id)}</strong> <span class="muted mono">${escapeHtml(p.id)}/${escapeHtml(o.id)}</span></div>
-        <span class="badge ${escapeHtml(o.status)}">${escapeHtml(o.status)}</span>
-      </div>
-      <div class="muted" style="margin-top:4px"><span class="badge ${urgent ? 'draft' : ''}">${escapeHtml(String(o.deadline))}${when ? ' · ' + escapeHtml(when) : ''}</span>${o.planPath ? ' · plan: ' + escapeHtml(o.planPath) : ''}</div>
-    </div>`
-  }).join('')
+  matches.sort((a, b) => b.ts - a.ts)
+  const html = []
+  let lastDate = ''
+  for (const item of matches) {
+    const date = item.date || 'unknown'
+    if (date !== lastDate) {
+      html.push(`<div class="timeline-date">${escapeHtml(date)}</div>`)
+      lastDate = date
+    }
+    html.push(item.html)
+  }
+  el.innerHTML = html.join('')
 }
 function showModels() { showView('view-models'); updateHash(); rpc('model.list'); renderModels() }
 function showInbox() {

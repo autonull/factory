@@ -68,9 +68,12 @@ Environment:
   banner; success actions still use transient toasts.
 - **Layout** — responsive single-column mobile stacking, labeled accessible
   form fields, and clear dark-theme hierarchy with mono styling for data.
-- **Timeline** — upcoming objective deadlines sorted soonest first with
-  overdue/urgency and status indicators; set an optional deadline when queuing
-  an objective.
+- **Timeline** — unified timeline of objective deadlines and recent events
+  across all projects, grouped by date; filters for search, type (deadline,
+  objective, run/step, proposal, artifact, feedback, observation, decision,
+  usage, project, other), project, and time range (upcoming, 24h, 7d, 30d);
+  deadline items show overdue/urgency and status indicators. Set an optional
+  deadline when queuing an objective.
 - **Inbox** — per-project proposals and human gates; create a pending
   non-gate proposal (objective, kind, reason, before/after JSON) and accept/reject with
   reason (gate proposals resume or abandon the paused flow).

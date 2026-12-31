@@ -135,8 +135,13 @@ pnpm factory run autofactory todo15 supervise
 - **U9 implemented** from §8: optional objective `deadline` (set via CLI,
   dashboard form, or `task.add`) and a Timeline view listing upcoming
   deadlines soonest first with overdue/urgency and status indicators.
+- **U10 implemented** (follow-up enhancement): Timeline now generalizes to
+  objective deadlines plus all non-delta events (objective/run/step/proposal/
+  artifact/feedback/observation/decision/usage/project/other), grouped by date
+  with search, type, project, and time-range filters plus refresh.
 - All §8 follow-up ideas are now complete (saved filters, report export,
   keyboard shortcuts, proposal-creation UI, objective archive/delete,
-  timeline/deadlines). Further work needs a new numbered `OC_TODO*`/`TODO*`
-  plan; candidate ideas remain in §8's related cleanup/UX space.
+  timeline/deadlines, generalized event timeline). Further work needs a new
+  numbered `OC_TODO*`/`TODO*` plan; candidate ideas remain in §8's related
+  cleanup/UX space.
 - `pnpm verify` green; marker tests cover the new controls and script parse.

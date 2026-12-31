@@ -12,6 +12,7 @@ One verified slice per commit (`pnpm verify` green, checkbox ticked).
 - [x] U7 proposal creation UI: `proposal.add` RPC for pending user proposals (validated kind, before/after objects) and Inbox new-proposal form with objective picker and JSON validation (tests)
 - [x] U8 objective archive/delete UI: `task.archive` (moves objective folder into project archive) and `task.delete` (requires confirm; removes objective files) RPCs with detail actions and tests
 - [x] U9 timeline/deadlines: optional objective `deadline` (CLI/dashboard/task.add), Timeline view sorted soonest first with overdue/urgency/status indicators, and `g t` shortcut (tests)
+- [x] U10 generalized timeline: combine deadlines with all non-delta events, grouped by date, with search/type/project/time-range filters and refresh (tests)
 
 Notes:
 - Keep RPC names stable; keep dashboard marker tests and script-syntax test green.
