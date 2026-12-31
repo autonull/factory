@@ -9,6 +9,7 @@ inside the repo; video artifacts never durable).
 import * as cp from 'node:child_process'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
+import { isCooling, loadModels, nextModel } from './models.js'
 
 export interface PreflightCheck {
   name: string
@@ -113,6 +114,15 @@ export function runPreflight(options: PreflightOptions = {}): PreflightResult {
       diskDetail = err instanceof Error ? err.message : String(err)
     }
     checks.push({ name: 'diskSpace', ok: diskOk, detail: diskDetail })
+    const models = loadModels(options.dataDir)
+    const enabledCount = models.filter((m) => m.enabled !== false).length
+    const coolingCount = models.filter((m) => isCooling(m)).length
+    const nextAvailable = nextModel(models)?.id ?? 'none'
+    checks.push({
+      name: 'modelReadiness',
+      ok: true,
+      detail: `models: ${models.length} configured, ${enabledCount} enabled, ${coolingCount} cooling, next available: ${nextAvailable}`,
+    })
   }
 
   if (options.artifactDir && options.repoPath) {

@@ -8,6 +8,7 @@ import {
   loadModels,
   saveModels,
   seedModels,
+  syncModels,
   resolveModel,
   nextModel,
   isCooling,
@@ -314,6 +315,64 @@ describe('fetchOpencodeModels', () => {
 
   it('throws for a missing binary', () => {
     expect(() => fetchOpencodeModels({ binary: '/nonexistent/opencode' })).toThrow()
+  })
+})
+
+describe('syncModels', () => {
+  function stubOpencode(dir: string, output: string): string {
+    const bin = path.join(dir, 'stub-opencode')
+    fs.writeFileSync(bin, `#!/bin/sh\nprintf "${output}\n"`, 'utf8')
+    fs.chmodSync(bin, 0o755)
+    return bin
+  }
+
+  it('imports missing models, preserves existing entries, and persists models.json', () => {
+    const dir = path.join(root, 'sync-import')
+    fs.mkdirSync(dir, { recursive: true })
+    saveModels(dir, [m1])
+    const bin = stubOpencode(dir, 'm1\np/m2\nq/m3')
+    const merged = syncModels(dir, { binary: bin })
+    expect(merged.map((m) => m.id)).toEqual(['m1', 'p/m2', 'q/m3'])
+    const m1After = merged.find((m) => m.id === 'm1')!
+    expect(m1After.quality).toBe(90)
+    expect(m1After.enabled).toBe(true)
+    const onDisk = loadModels(dir)
+    expect(onDisk.map((m) => m.id)).toEqual(['m1', 'p/m2', 'q/m3'])
+    const imported = onDisk.find((m) => m.id === 'p/m2')!
+    expect(imported.provider).toBe('p')
+    expect(imported.enabled).toBe(true)
+    expect(imported.priority).toBe(1)
+    expect(imported.schemaVersion).toBe(2)
+  })
+
+  it('does not rewrite models.json when nothing is new', () => {
+    const dir = path.join(root, 'sync-nonew')
+    fs.mkdirSync(dir, { recursive: true })
+    saveModels(dir, [m1, m2])
+    const bin = stubOpencode(dir, 'm1\nm2')
+    const before = fs.readFileSync(path.join(dir, 'models.json'), 'utf8')
+    syncModels(dir, { binary: bin })
+    expect(fs.readFileSync(path.join(dir, 'models.json'), 'utf8')).toBe(before)
+  })
+
+  it('enable: false imports disabled; enable: true imports enabled', () => {
+    const dir = path.join(root, 'sync-disable')
+    fs.mkdirSync(dir, { recursive: true })
+    saveModels(dir, [])
+    const bin = stubOpencode(dir, 'p/m2')
+    const imported = syncModels(dir, { binary: bin, enable: false })
+    expect(imported.find((m) => m.id === 'p/m2')?.enabled).toBe(false)
+
+    const dir2 = path.join(root, 'sync-enable')
+    fs.mkdirSync(dir2, { recursive: true })
+    saveModels(dir2, [])
+    const bin2 = stubOpencode(dir2, 'p/m2')
+    const enabled = syncModels(dir2, { binary: bin2, enable: true })
+    expect(enabled.find((m) => m.id === 'p/m2')?.enabled).toBe(true)
+  })
+
+  it('throws when the opencode binary is missing', () => {
+    expect(() => syncModels(path.join(root, 'sync-no-bin'), { binary: '/nonexistent/opencode' })).toThrow()
   })
 })
 

@@ -48,9 +48,62 @@ describe('runPreflight', () => {
       artifactDir: 'artifacts',
     })
     expect(result.checks.map((c) => c.name)).toEqual([
-      'git', 'gitRepo', 'opencode', 'dataDirWritable', 'diskSpace', 'artifactPathGuard',
+      'git', 'gitRepo', 'opencode', 'dataDirWritable', 'diskSpace', 'modelReadiness', 'artifactPathGuard',
     ])
     expect(result.ok).toBe(true)
+  })
+
+  it('reports model readiness: configured, enabled, cooling and next available model', () => {
+    const repo = makeRepo('health-repo')
+    const dataDir = path.join(root, 'health-data')
+    fs.mkdirSync(dataDir, { recursive: true })
+    fs.writeFileSync(path.join(dataDir, 'models.json'), JSON.stringify([
+      { id: 'a/m1', provider: 'a', quality: 90, enabled: true, schemaVersion: 2 },
+      { id: 'a/m2', provider: 'a', quality: 50, enabled: false, schemaVersion: 2 },
+      {
+        id: 'cold',
+        provider: 'c',
+        quality: 90,
+        enabled: true,
+        cooldownUntil: new Date(Date.now() + 60_000).toISOString(),
+        schemaVersion: 2,
+      },
+    ]), 'utf8')
+    const result = runPreflight({
+      repoPath: repo,
+      dataDir,
+      binary: makeStub('ok-bin'),
+      artifactDir: 'artifacts',
+    })
+    const modelCheck = result.checks.find((c) => c.name === 'modelReadiness')!
+    expect(modelCheck.ok).toBe(true)
+    expect(modelCheck.detail).toContain('3 configured')
+    expect(modelCheck.detail).toContain('2 enabled')
+    expect(modelCheck.detail).toContain('1 cooling')
+    expect(modelCheck.detail).toContain('next available: a/m1')
+  })
+
+  it('reports no next available model when all models are disabled or cooling', () => {
+    const repo = makeRepo('health-repo-2')
+    const dataDir = path.join(root, 'health-data-2')
+    fs.mkdirSync(dataDir, { recursive: true })
+    fs.writeFileSync(path.join(dataDir, 'models.json'), JSON.stringify([
+      {
+        id: 'cold',
+        provider: 'c',
+        quality: 90,
+        enabled: true,
+        cooldownUntil: new Date(Date.now() + 60_000).toISOString(),
+        schemaVersion: 2,
+      },
+    ]), 'utf8')
+    const result = runPreflight({ repoPath: repo, dataDir, binary: makeStub('ok-bin') })
+    const modelCheck = result.checks.find((c) => c.name === 'modelReadiness')!
+    expect(modelCheck.ok).toBe(true)
+    expect(modelCheck.detail).toContain('1 configured')
+    expect(modelCheck.detail).toContain('1 enabled')
+    expect(modelCheck.detail).toContain('1 cooling')
+    expect(modelCheck.detail).toContain('next available: none')
   })
 
   it('fails for a missing opencode binary', () => {

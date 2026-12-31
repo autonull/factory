@@ -23,7 +23,7 @@ import { cleanupAll, cleanupObjective, cleanupProject } from './retention.js'
 import { findTodoPlans, parsePlanProgress } from './plan.js'
 import { gitState } from './git.js'
 import { PROMPT_PRESETS } from './prompts.js'
-import { fetchOpencodeModels } from './models.js'
+import { fetchOpencodeModels, syncModels } from './models.js'
 import { compileControlModel, snapshotPolicy } from './policy.js'
 import { runPreflight } from './preflight.js'
 
@@ -625,6 +625,12 @@ async function dispatch(
     return fetchOpencodeModels({
       provider: typeof p.provider === 'string' && p.provider ? p.provider : undefined,
       binary: typeof p.binary === 'string' && p.binary ? p.binary : undefined,
+    })
+  }
+  if (method === 'model.sync') {
+    return syncModels(store.root, {
+      binary: typeof p.binary === 'string' && p.binary ? p.binary : undefined,
+      enable: typeof p.enable === 'boolean' ? p.enable : undefined,
     })
   }
   if (method === 'model.update') {

@@ -544,6 +544,7 @@
         <input id="model-fetch-filter" placeholder="optional" aria-label="Provider filter">
       </label>
       <button type="button" id="model-fetch" onclick="fetchModels()">Fetch models</button>
+      <button type="button" id="model-sync" onclick="syncModelsFromOpencode()">Sync from opencode</button>
       <label class="field medium"><span>Fetched model</span>
         <select id="model-fetch-select" onchange="document.getElementById('model-id').value=this.value"></select>
       </label>
@@ -716,6 +717,7 @@ function handleResult(method, result, params = {}) {
       'model.add': 'model added',
       'model.setEnabled': 'model updated',
       'model.remove': 'model removed',
+      'model.sync': 'models synced',
       'model.reorder': 'models reordered',
     }
     if (modelMessages[method]) toast(modelMessages[method])
@@ -1729,7 +1731,16 @@ function renderActivity() {
 }
 function renderModels() {
   const el = document.getElementById('models-list')
-  if (!state.models.length) { el.innerHTML = '<div class="empty">No models configured. Add one above or fetch from opencode.</div>'; return }
+  const sub = document.getElementById('models-sub')
+  if (!state.models.length) {
+    el.innerHTML = '<div class="empty">No models configured. Add one above or fetch from opencode.</div>'
+    if (sub) sub.textContent = 'Model queue (data/models.json)'
+    return
+  }
+  const enabled = state.models.filter((m) => m.enabled !== false).length
+  const cooling = state.models.filter((m) => m.cooldownUntil && new Date(m.cooldownUntil) > new Date()).length
+  const next = state.models.find((m) => m.enabled !== false && (!m.cooldownUntil || new Date(m.cooldownUntil) <= new Date()))?.id ?? 'none'
+  if (sub) sub.textContent = `Model queue (data/models.json) · ${enabled}/${state.models.length} enabled${cooling ? ' · ' + cooling + ' cooling' : ''} · next available: ${next}`
   el.innerHTML = state.models.map(m => {
     const enabled = m.enabled !== false
     const cooling = m.cooldownUntil && new Date(m.cooldownUntil) > new Date()
@@ -1770,6 +1781,10 @@ window.fetchModels = () => {
   const provider = document.getElementById('model-fetch-filter').value.trim()
   toast('fetching models…')
   rpc('model.fetch', provider ? { provider } : {})
+}
+window.syncModelsFromOpencode = () => {
+  toast('syncing models from opencode…')
+  rpc('model.sync', { enable: true })
 }
 window.editModel = (btn) => {
   const card = btn && btn.closest ? btn.closest('.model-card') : null

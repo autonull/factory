@@ -220,6 +220,87 @@ describe('createServer', () => {
     }
   })
 
+  it('model.sync imports missing models from opencode and returns the merged list', async () => {
+    const storeDir = path.join(root, 's10')
+    fs.mkdirSync(storeDir, { recursive: true })
+    fs.writeFileSync(
+      path.join(storeDir, 'models.json'),
+      JSON.stringify([
+        { id: 'p/m1', provider: 'p', quality: 90, priority: 0, enabled: true, schemaVersion: 2 },
+      ]),
+      'utf8',
+    )
+    const binDir = path.join(root, 's10-bin')
+    fs.mkdirSync(binDir, { recursive: true })
+    const stub = path.join(binDir, 'opencode')
+    fs.writeFileSync(stub, '#!/bin/sh\nprintf "p/m1\\np/m2\\nq/m3\\n"\n', 'utf8')
+    fs.chmodSync(stub, 0o755)
+    const oldPath = process.env.PATH
+    process.env.PATH = binDir + path.delimiter + (oldPath || '')
+    const store = new FileStore(storeDir)
+    const bus = createBus(store)
+    const server = await createServer(store, bus, { port: 0 })
+    await server.start()
+    try {
+      const addr = (server.app as any).server.address() as { port: number }
+      const socket = new WebSocket(`ws://127.0.0.1:${addr.port}/ws`)
+      await new Promise((resolve) => socket.once('open', resolve))
+
+      socket.send(JSON.stringify({ id: 30, method: 'model.sync', params: {} }))
+      const r30 = await waitForRpc(socket, 30)
+      const synced = r30.result as Array<{ id: string; provider: string; enabled: boolean; priority: number; quality?: number }>
+      expect(synced.map((m) => m.id)).toEqual(['p/m1', 'p/m2', 'q/m3'])
+      expect(synced.find((m) => m.id === 'p/m1')!.quality).toBe(90) // existing entry preserved
+      expect(synced.find((m) => m.id === 'p/m2')!.enabled).toBe(true) // imported enabled by default
+
+      socket.send(JSON.stringify({ id: 31, method: 'model.sync', params: { enable: false } }))
+      const r31 = await waitForRpc(socket, 31)
+      const syncedAgain = r31.result as Array<{ id: string; enabled: boolean }>
+      expect(syncedAgain.find((m) => m.id === 'p/m2')!.enabled).toBe(true) // existing entry preserved
+
+      const onDisk = JSON.parse(fs.readFileSync(path.join(storeDir, 'models.json'), 'utf8')) as Array<{ id: string }>
+      expect(onDisk.map((m) => m.id)).toEqual(['p/m1', 'p/m2', 'q/m3'])
+
+      socket.close()
+    } finally {
+      process.env.PATH = oldPath
+      await server.stop()
+    }
+  })
+
+  it('model.sync with enable: false imports missing models as disabled', async () => {
+    const storeDir = path.join(root, 's11')
+    fs.mkdirSync(storeDir, { recursive: true })
+    fs.writeFileSync(path.join(storeDir, 'models.json'), '[]', 'utf8')
+    const binDir = path.join(root, 's11-bin')
+    fs.mkdirSync(binDir, { recursive: true })
+    const stub = path.join(binDir, 'opencode')
+    fs.writeFileSync(stub, '#!/bin/sh\nprintf "q/m4\\n"\n', 'utf8')
+    fs.chmodSync(stub, 0o755)
+    const oldPath = process.env.PATH
+    process.env.PATH = binDir + path.delimiter + (oldPath || '')
+    const store = new FileStore(storeDir)
+    const bus = createBus(store)
+    const server = await createServer(store, bus, { port: 0 })
+    await server.start()
+    try {
+      const addr = (server.app as any).server.address() as { port: number }
+      const socket = new WebSocket(`ws://127.0.0.1:${addr.port}/ws`)
+      await new Promise((resolve) => socket.once('open', resolve))
+
+      socket.send(JSON.stringify({ id: 32, method: 'model.sync', params: { enable: false } }))
+      const r32 = await waitForRpc(socket, 32)
+      const synced = r32.result as Array<{ id: string; enabled: boolean }>
+      expect(synced.map((m) => m.id)).toEqual(['q/m4'])
+      expect(synced.find((m) => m.id === 'q/m4')!.enabled).toBe(false)
+
+      socket.close()
+    } finally {
+      process.env.PATH = oldPath
+      await server.stop()
+    }
+  })
+
   it('task.add persists autonomyPreset and policy.effective returns compiled dials/gates', async () => {
     const store = new FileStore(path.join(root, 's9'))
     store.writeProject({

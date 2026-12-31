@@ -86,6 +86,48 @@ export function saveModels(dataDir: string, models: ModelProfile[]): void {
 }
 
 /**
+ * Options for `syncModels`.
+ */
+export interface SyncModelsOptions {
+  binary?: string
+  /** When true (default) imported profiles are enabled; pass false to import disabled for review. */
+  enable?: boolean
+}
+
+/**
+ * Import `provider/model` ids from `opencode models` into `data/models.json`,
+ * preserving existing entries (never overwriting or re-prioritizing them).
+ * Returns the merged list and persists it only when new profiles were added.
+ */
+export function syncModels(
+  dataDir: string,
+  options: SyncModelsOptions = {},
+): ModelProfile[] {
+  const ids = fetchOpencodeModels({ binary: options.binary })
+  const existing = loadModels(dataDir)
+  const byId = new Map(existing.map((m) => [m.id, m]))
+  const merged = [...existing]
+  let priority = existing.length
+  let added = 0
+  for (const id of ids) {
+    if (byId.has(id)) continue
+    const profile: ModelProfile = {
+      id,
+      provider: id.split('/')[0] || 'unknown',
+      quality: 80,
+      enabled: options.enable !== false,
+      priority: priority++,
+      schemaVersion: 2,
+    }
+    byId.set(id, profile)
+    merged.push(profile)
+    added++
+  }
+  if (added > 0) saveModels(dataDir, merged)
+  return merged
+}
+
+/**
  * Seed models.json on first init from env identifiers (AUTOFACTORY_MODEL /
  * FACTORY_FALLBACK_MODELS). Existing models.json is never overwritten.
  */

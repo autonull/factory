@@ -92,7 +92,7 @@ WebSocket RPC at `/ws` (JSON `{id, method, params}`): `snapshot.get`,
 `artifact.add`, `artifact.curate`, `artifact.prune`, `feedback.list`,
 `feedback.add`, `trajectory.get`, `runner.status`, `step.list`, `cleanup.run`,
 `model.list`, `model.add`, `model.setEnabled`, `model.remove`, `model.fetch`,
-`model.update`, `model.reorder`.
+`model.sync`, `model.update`, `model.reorder`.
 
 ## Flow engine
 
