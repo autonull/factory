@@ -64,6 +64,7 @@ export class Runner {
     if (idx >= 0) this.queue.splice(idx, 1)
     const controller = this.controllers.get(key)
     if (controller) controller.abort()
+    this.markAbandoned(pid, oid)
     this.store.appendEvent({
       kind: 'objective.cancelled',
       project: pid,
@@ -73,7 +74,6 @@ export class Runner {
   }
   stop(): void {
     this.stopped = true
-    if (this.current) this.cancelled.add(keyOf(this.current.pid, this.current.oid))
     for (const controller of this.controllers.values()) controller.abort()
   }
   async waitForStop(): Promise<void> {
@@ -104,11 +104,31 @@ export class Runner {
     }
     return healed
   }
+  /**
+   * Recover unfinished objectives from disk into the in-memory queue.
+   * Only draft/active objectives are runnable; awaiting gates and terminal
+   * states are skipped. Idempotent with the queue and current objective.
+   */
+  recover(): number {
+    let recovered = 0
+    for (const project of this.store.listProjects()) {
+      for (const objective of this.store.listObjectives(project.id)) {
+        if (objective.status !== 'draft' && objective.status !== 'active') continue
+        const key = keyOf(project.id, objective.id)
+        if (this.current && keyOf(this.current.pid, this.current.oid) === key) continue
+        if (this.queue.some((q) => keyOf(q.pid, q.oid) === key)) continue
+        this.enqueue(project.id, objective.id)
+        recovered++
+      }
+    }
+    return recovered
+  }
   async start(): Promise<void> {
     if (this.running) return
     this.running = true
     this.stopped = false
     await this.heal()
+    this.recover()
     try {
       while (!this.stopped) {
         const next = this.queue.shift()
@@ -183,7 +203,10 @@ export class Runner {
     } else {
       const updated = this.store.readObjective(pid, oid)
       if (updated) {
-        updated.status = resultStatus
+        // Graceful stop leaves in-flight work resumable; only explicit
+        // cancel (handled above) abandons.
+        updated.status =
+          this.stopped && resultStatus === 'failed' ? 'active' : resultStatus
         updated.updated = now()
         this.store.writeObjective(pid, updated)
       }

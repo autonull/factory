@@ -648,7 +648,7 @@ describe('createServer', () => {
   it('trajectory.get returns the aggregated objective summary', async () => {
     const store = new FileStore(path.join(root, 's15'))
     store.writeProject(newProject('p1', 'P1', path.join(root, 's15-repo')))
-    store.writeObjective('p1', newObjective('p1', 'o1', 'O1', 'one'))
+    store.writeObjective('p1', newObjective('p1', 'o1', 'O1', 'one', { status: 'achieved' }))
     const bus = createBus(store)
     const server = await createServer(store, bus, { port: 0 })
     await server.start()

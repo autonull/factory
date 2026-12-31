@@ -159,6 +159,141 @@ describe('Runner', () => {
     }
   })
 
+  it('recovers draft/active objectives and skips awaiting/terminal states', () => {
+    const store = new FileStore(path.join(root, 'runner-recover'))
+    store.writeProject(newProject('proj', 'Proj', path.join(root, 'runner-recover')))
+    store.writeObjective('proj', newObjective('proj', 'draft-obj', 'Draft', 'd', { status: 'draft' }))
+    store.writeObjective('proj', newObjective('proj', 'active-obj', 'Active', 'a', { status: 'active' }))
+    store.writeObjective('proj', newObjective('proj', 'awaiting-obj', 'Awaiting', 'w', { status: 'awaiting' }))
+    store.writeObjective('proj', newObjective('proj', 'achieved-obj', 'Ach', 'x', { status: 'achieved' }))
+    store.writeObjective('proj', newObjective('proj', 'abandoned-obj', 'Ab', 'y', { status: 'abandoned' }))
+    store.writeObjective('proj', newObjective('proj', 'failed-obj', 'F', 'z', { status: 'failed' }))
+
+    const runner = new Runner(store)
+    expect(runner.recover()).toBe(2)
+    expect(runner.getQueue().map((q) => q.oid).sort()).toEqual(['active-obj', 'draft-obj'])
+    // idempotent with the in-memory queue
+    expect(runner.recover()).toBe(0)
+    expect(runner.getQueue()).toHaveLength(2)
+  })
+
+  it('resumes an active plan objective after restart and heals the stale flow run', async () => {
+    const store = new FileStore(path.join(root, 'runner-restart'))
+    const repo = path.join(root, 'runner-restart-repo')
+    fs.mkdirSync(repo, { recursive: true })
+    fs.writeFileSync(path.join(repo, 'TODO.md'), '- [x] done\n', 'utf8')
+    store.writeProject(newProject('proj', 'Proj', repo))
+    store.writeObjective('proj', newObjective('proj', 'resume-obj', 'Resume', 'Do plan', {
+      planPath: 'TODO.md',
+      status: 'active',
+      acceptance: [{ probe: 'plan.progress', op: 'pass', target: true }],
+    }))
+    store.writeFlowRun('proj', 'resume-obj', {
+      ...newFlowRun('resume-obj', 'continue-plan-loop', 'run-stale'),
+      status: 'running',
+      startedAt: new Date().toISOString(),
+    })
+    const oldBin = process.env.AUTOFACTORY_OPENCODE_BIN
+    const oldModel = process.env.AUTOFACTORY_MODEL
+    process.env.AUTOFACTORY_OPENCODE_BIN = path.join(process.cwd(), 'tests/fixtures/fake-opencode.mjs')
+    process.env.AUTOFACTORY_MODEL = 'fake/m'
+    try {
+      const runner = new Runner(store)
+      const started = runner.start()
+      await sleep(900)
+      runner.stop()
+      await started
+
+      expect(store.readFlowRun('proj', 'resume-obj', 'run-stale')?.status).toBe('abandoned')
+      expect(store.readObjective('proj', 'resume-obj')?.status).toBe('achieved')
+      const runs = store.listFlowRuns('proj', 'resume-obj')
+      expect(runs.some((r) => r.status === 'completed')).toBe(true)
+    } finally {
+      if (oldBin === undefined) delete process.env.AUTOFACTORY_OPENCODE_BIN
+      else process.env.AUTOFACTORY_OPENCODE_BIN = oldBin
+      if (oldModel === undefined) delete process.env.AUTOFACTORY_MODEL
+      else process.env.AUTOFACTORY_MODEL = oldModel
+    }
+  })
+
+  it('graceful stop leaves the in-flight objective active and resumable', async () => {
+    const store = new FileStore(path.join(root, 'runner-graceful'))
+    const repo = path.join(root, 'runner-graceful-repo')
+    fs.mkdirSync(repo, { recursive: true })
+    fs.writeFileSync(path.join(repo, 'TODO.md'), '- [ ] todo\n', 'utf8')
+    const hangBin = path.join(root, 'hang-opencode.sh')
+    fs.writeFileSync(
+      hangBin,
+      `#!/bin/sh\nexec node "${path.join(process.cwd(), 'tests/fixtures/fake-opencode.mjs')}" "$@" --hang-ms 5000\n`,
+      'utf8',
+    )
+    fs.chmodSync(hangBin, 0o755)
+    store.writeProject(newProject('proj', 'Proj', repo))
+    store.writeObjective('proj', newObjective('proj', 'slow-obj', 'Slow', 'Do plan', {
+      planPath: 'TODO.md',
+      status: 'active',
+      maxIterations: 1,
+      acceptance: [{ probe: 'plan.progress', op: 'pass', target: true }],
+    }))
+    const oldBin = process.env.AUTOFACTORY_OPENCODE_BIN
+    const oldModel = process.env.AUTOFACTORY_MODEL
+    process.env.AUTOFACTORY_OPENCODE_BIN = hangBin
+    process.env.AUTOFACTORY_MODEL = 'fake/m'
+    try {
+      const runner = new Runner(store)
+      const started = runner.start()
+      await sleep(300)
+      runner.stop()
+      await started
+      expect(store.readObjective('proj', 'slow-obj')?.status).toBe('active')
+    } finally {
+      if (oldBin === undefined) delete process.env.AUTOFACTORY_OPENCODE_BIN
+      else process.env.AUTOFACTORY_OPENCODE_BIN = oldBin
+      if (oldModel === undefined) delete process.env.AUTOFACTORY_MODEL
+      else process.env.AUTOFACTORY_MODEL = oldModel
+    }
+  })
+
+  it('explicit cancel still abandons the objective', async () => {
+    const store = new FileStore(path.join(root, 'runner-cancel'))
+    const repo = path.join(root, 'runner-cancel-repo')
+    fs.mkdirSync(repo, { recursive: true })
+    fs.writeFileSync(path.join(repo, 'TODO.md'), '- [ ] todo\n', 'utf8')
+    const hangBin = path.join(root, 'hang-opencode-cancel.sh')
+    fs.writeFileSync(
+      hangBin,
+      `#!/bin/sh\nexec node "${path.join(process.cwd(), 'tests/fixtures/fake-opencode.mjs')}" "$@" --hang-ms 5000\n`,
+      'utf8',
+    )
+    fs.chmodSync(hangBin, 0o755)
+    store.writeProject(newProject('proj', 'Proj', repo))
+    store.writeObjective('proj', newObjective('proj', 'cancel-obj', 'Cancel', 'Do plan', {
+      planPath: 'TODO.md',
+      status: 'active',
+      maxIterations: 1,
+      acceptance: [{ probe: 'plan.progress', op: 'pass', target: true }],
+    }))
+    const oldBin = process.env.AUTOFACTORY_OPENCODE_BIN
+    const oldModel = process.env.AUTOFACTORY_MODEL
+    process.env.AUTOFACTORY_OPENCODE_BIN = hangBin
+    process.env.AUTOFACTORY_MODEL = 'fake/m'
+    try {
+      const runner = new Runner(store)
+      const started = runner.start()
+      await sleep(300)
+      runner.cancel('proj', 'cancel-obj')
+      await sleep(200)
+      runner.stop()
+      await started
+      expect(store.readObjective('proj', 'cancel-obj')?.status).toBe('abandoned')
+    } finally {
+      if (oldBin === undefined) delete process.env.AUTOFACTORY_OPENCODE_BIN
+      else process.env.AUTOFACTORY_OPENCODE_BIN = oldBin
+      if (oldModel === undefined) delete process.env.AUTOFACTORY_MODEL
+      else process.env.AUTOFACTORY_MODEL = oldModel
+    }
+  })
+
   it('reports empty queue and not running initially', () => {
     const store = new FileStore(path.join(root, 'runner3'))
     const runner = new Runner(store)
