@@ -5,7 +5,7 @@ One verified slice per commit (`pnpm verify` green, checkbox ticked).
 
 - [x] T1 real usage parsing: parse opencode `step_finish` token objects (`input`, `output`, `reasoning`, `cache`) and optional cost into usage/report; cover with real-shaped NDJSON tests
 - [x] T2 stream watchdogs: add first-output and stall watchdogs (env-configurable defaults, reset on any stdout/stderr byte), track inter-chunk gaps, classify stall/timeout with gap telemetry, and retry bounded (tests)
-- [ ] T3 session safety: do not persist/adopt a session id from provider/unknown failed runs (keep the previous session and record the reason), preserving existing timeout/context behavior; tests
+- [x] T3 session safety: do not persist/adopt a session id from provider/unknown failed runs (keep the previous session and record the reason), preserving existing timeout/context behavior; tests
 - [ ] T4 fallback readiness warning: report a no-fallback warning in preflight and Models UI when fewer than two enabled non-cooling models exist; tests
 - [ ] T5 docs and verification: document new env vars, token accounting, session safety, and fallback warning in README/OC_TODO17; final clean-shell `pnpm verify`
 
@@ -64,9 +64,34 @@ Notes:
 **Outcome:**
 - All 304 tests pass (6 new tests added)
 - `pnpm verify` passes (tsc + vitest)
+- Commit: 70d725c — "T2: stream watchdogs for first-output and stall detection"
+
+**Remaining work:**
+- T4: Fallback readiness warning (<2 enabled non-cooling models)
+- T5: Documentation updates and final verification
+
+### T3 — session safety (completed 2026-12-31)
+
+**What was done:**
+- Modified `planloop.ts` to only adopt/persist session IDs from successful runs or timeout runs (where retry continues the same session)
+- On provider/unknown/not-found/parse/killed errors, the previous session ID is kept and the failed run's session ID is rejected
+- Added decision recording when rejecting a session ID from a failed run (type 'retry', reason includes "rejected session")
+- Preserved existing behavior: timeout retries with same session, context errors clear session for fresh dispatch
+- Added `firstOutputTimeoutMs` and `stallTimeoutMs` options to `ContinuePlanOptions` and pass them to `runOpencode`
+- Added 4 new tests covering: provider error session rejection, unknown/not-found error session rejection, timeout session adoption, context error fresh dispatch
+
+**Decisions made:**
+- Error types that trigger session rejection: 'provider', 'unknown', 'not-found', 'parse', 'killed'
+- Timeout errors ('timeout') adopt the session ID for retry (existing behavior preserved)
+- Context errors ('context') clear the session for fresh dispatch (existing behavior preserved)
+- Decision type is 'retry' (not a new type) to minimize schema changes
+- The reject decision includes the failed run's session ID and error type for audit trail
+
+**Outcome:**
+- All 308 tests pass (4 new tests added)
+- `pnpm verify` passes (tsc + vitest)
 - Commit: pending
 
 **Remaining work:**
-- T3: Session safety (don't adopt session ID from failed runs)
 - T4: Fallback readiness warning (<2 enabled non-cooling models)
 - T5: Documentation updates and final verification

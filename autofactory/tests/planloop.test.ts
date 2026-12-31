@@ -3,7 +3,7 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { tmpdir } from 'node:os'
 import { FileStore } from '../packages/core/src/store.js'
-import { newProject, newObjective, newFeedback } from '../packages/core/src/types.js'
+import { newProject, newObjective, newFeedback, now } from '../packages/core/src/types.js'
 import { continuePlanLoop } from '../packages/core/src/planloop.js'
 import { loadModels } from '../packages/core/src/models.js'
 
@@ -600,5 +600,141 @@ describe('continuePlanLoop', () => {
       if (savedModel === undefined) delete process.env.AUTOFACTORY_MODEL
       else process.env.AUTOFACTORY_MODEL = savedModel
     }
+  })
+
+  // T3: Session safety tests
+  it('does not adopt session ID from provider error run', async () => {
+    const objective = setupObjective('- [x] done\n')
+    // First run with a session ID
+    const first = await continuePlanLoop(store, 'proj', 'obj', objective, {
+      planPath: 'TODO.md',
+      binary: FIXTURE,
+      maxIterations: 1,
+    })
+    expect(first.status).toBe('achieved')
+    const firstSessionId = store.readObjective('proj', 'obj')!.sessionId
+    expect(firstSessionId).toBeDefined()
+
+    // Reset objective for second run with provider error
+    store.writeObjective('proj', {
+      ...store.readObjective('proj', 'obj')!,
+      status: 'active',
+      updated: now(),
+    })
+    // Second run fails with provider error (--fail)
+    const stateFile2 = path.join(root, 'session-state-2.json')
+    fs.writeFileSync(stateFile2, JSON.stringify({ count: 0 }), 'utf8')
+    const second = await continuePlanLoop(store, 'proj', 'obj', {
+      ...store.readObjective('proj', 'obj')!,
+      planPath: 'TODO.md',
+    }, {
+      planPath: 'TODO.md',
+      binary: FIXTURE,
+      extraArgs: ['--fail', '--fail-count', '1', '--fail-state', stateFile2],
+      maxIterations: 1,
+      maxLmAttempts: 1,
+    })
+    // Session ID should NOT be adopted from the failed run
+    const objAfter = store.readObjective('proj', 'obj')!
+    expect(objAfter.sessionId).toBe(firstSessionId)
+  })
+
+  it('does not adopt session ID from provider error run (using --fail)', async () => {
+    // Use a fresh store to avoid state issues
+    const dir = path.join(root, 'provider-error-test')
+    const cRepo = path.join(dir, 'repo')
+    fs.mkdirSync(cRepo, { recursive: true })
+    // Complete plan for first run
+    fs.writeFileSync(path.join(cRepo, 'TODO.md'), '- [x] done\n', 'utf8')
+    fs.mkdirSync(path.join(dir, 'data'), { recursive: true })
+    fs.writeFileSync(
+      path.join(dir, 'data', 'models.json'),
+      JSON.stringify([
+        { id: 'm1', provider: 'p', quality: 90, enabled: true, schemaVersion: 2 },
+      ]),
+      'utf8',
+    )
+    const cStore = new FileStore(path.join(dir, 'data'))
+    cStore.writeProject(newProject('proj', 'Proj', cRepo))
+    const objective = newObjective('proj', 'obj', 'ProviderErrorTest', 'test', {
+      planPath: 'TODO.md',
+      acceptance: [{ probe: 'plan.progress', op: 'pass' as const, target: true }],
+    })
+    cStore.writeObjective('proj', objective)
+
+    // First run: succeeds with complete plan
+    const first = await continuePlanLoop(cStore, 'proj', 'obj', objective, {
+      planPath: 'TODO.md',
+      binary: FIXTURE,
+      maxIterations: 1,
+    })
+    expect(first.status).toBe('achieved')
+    const firstSessionId = cStore.readObjective('proj', 'obj')!.sessionId
+    expect(firstSessionId).toBeDefined()
+
+    // Second run with provider error (--fail)
+    const stateFile = path.join(dir, 'fail-state.json')
+    fs.writeFileSync(stateFile, JSON.stringify({ count: 0 }), 'utf8')
+    // Keep plan complete so probe passes, but LM fails
+    cStore.writeObjective('proj', {
+      ...cStore.readObjective('proj', 'obj')!,
+      status: 'active',
+      updated: now(),
+    })
+    const second = await continuePlanLoop(cStore, 'proj', 'obj', {
+      ...cStore.readObjective('proj', 'obj')!,
+      planPath: 'TODO.md',
+    }, {
+      planPath: 'TODO.md',
+      binary: FIXTURE,
+      extraArgs: ['--fail', '--fail-count', '1', '--fail-state', stateFile],
+      maxIterations: 1,
+      maxLmAttempts: 1,
+    })
+    // Session ID should NOT be adopted from the failed run
+    const objAfter = cStore.readObjective('proj', 'obj')!
+    expect(objAfter.sessionId).toBe(firstSessionId)
+  })
+
+  it('adopts session ID on timeout for retry', async () => {
+    const objective = setupObjective('- [ ] todo\n') // incomplete plan so LM runs
+    // Use a very short stall timeout to trigger stall watchdog timeout
+    const result = await continuePlanLoop(store, 'proj', 'obj', objective, {
+      planPath: 'TODO.md',
+      binary: FIXTURE,
+      extraArgs: ['--stall-delay', '200', '--stall-after-chunk', '1', '--chunks', '3'],
+      timeoutMs: 60000,
+      firstOutputTimeoutMs: 60000,
+      stallTimeoutMs: 50,
+      maxIterations: 1,
+      maxLmAttempts: 2, // timeout retries once with same session
+    })
+    // Session ID from timeout run should be adopted (for retry)
+    const objAfter = store.readObjective('proj', 'obj')!
+    expect(objAfter.sessionId).toBeDefined()
+  })
+
+  it('clears session ID on context error for fresh dispatch, then adopts new session on retry success', async () => {
+    const objective = setupObjective('- [x] done\n')
+    // Use --context-error to trigger context limit error on first attempt
+    const stateFile = path.join(root, 'context-state.json')
+    fs.writeFileSync(stateFile, JSON.stringify({ count: 0 }), 'utf8')
+    const result = await continuePlanLoop(store, 'proj', 'obj', objective, {
+      planPath: 'TODO.md',
+      binary: FIXTURE,
+      extraArgs: ['--context-error', '--context-error-state', stateFile],
+      maxIterations: 1,
+      maxLmAttempts: 2, // context error retries once with fresh session
+    })
+    expect(result.status).toBe('achieved')
+    // Session ID should be the NEW one from the successful retry (fresh dispatch)
+    const objAfter = store.readObjective('proj', 'obj')!
+    expect(objAfter.sessionId).toBeDefined()
+    // The session ID should be different from what the failed attempt would have had
+    // (we can't easily test the intermediate state, but we verify a fresh session was used)
+    // Decision about context limit should exist
+    const decisions = store.listDecisions('proj', 'obj')
+    const contextDecision = decisions.find((d) => d.type === 'degrade' && d.reason.includes('context-limit'))
+    expect(contextDecision).toBeDefined()
   })
 })

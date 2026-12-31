@@ -64,6 +64,8 @@ export interface ContinuePlanOptions {
   maxLmAttempts?: number  // per-iteration LM attempts (default 3)
   cooldownSec?: number  // model cooldown after failure (default 60)
   cooldownWaitMaxMs?: number  // bound on waiting for cooldown expiry
+  firstOutputTimeoutMs?: number
+  stallTimeoutMs?: number
 }
 
 export interface ContinuePlanResult {
@@ -286,6 +288,8 @@ export async function continuePlanLoop(
           extraArgs: options.extraArgs,
           timeoutMs: options.timeoutMs,
           signal: options.signal,
+          firstOutputTimeoutMs: options.firstOutputTimeoutMs,
+          stallTimeoutMs: options.stallTimeoutMs,
           onEvent: (line) => {
             const text = textOf(line)
             store.appendEvent({
@@ -321,7 +325,6 @@ export async function continuePlanLoop(
           stallCount: 0,
         }
       }
-      sessionId = result.sessionID || sessionId
       firstCall = false
       lastLmResult = result
       store.appendUsage(pid, oid, newUsage(flowRunId, currentModel ?? 'none', {
@@ -330,24 +333,26 @@ export async function continuePlanLoop(
         seconds: result.durationMs,
       }))
 
-      // persist session id on the objective (best effort)
-      if (result.sessionID) {
-        try {
-          store.writeObjective(pid, {
-            ...objective,
-            sessionId: result.sessionID,
-            updated: now(),
-          })
-        } catch {
-          // best effort
-        }
-      }
-
       if (options.signal?.aborted) {
         lmError = 'cancelled'
         break
       }
-      if (!result.error) break // success
+      if (!result.error) {
+        // Success: adopt and persist the session ID
+        sessionId = result.sessionID || sessionId
+        if (result.sessionID) {
+          try {
+            store.writeObjective(pid, {
+              ...objective,
+              sessionId: result.sessionID,
+              updated: now(),
+            })
+          } catch {
+            // best effort
+          }
+        }
+        break // success
+      }
 
       lmError = result.error.message
 
@@ -369,8 +374,21 @@ export async function continuePlanLoop(
       }
 
       // Timeout: retry same model + session once (the LM may resume its work);
-      // do not cool the model for a slow run.
+      // do not cool the model for a slow run. Adopt the session ID from the timeout
+      // run so the retry can continue the same session.
       if (result.error.type === 'timeout') {
+        sessionId = result.sessionID || sessionId
+        if (result.sessionID) {
+          try {
+            store.writeObjective(pid, {
+              ...objective,
+              sessionId: result.sessionID,
+              updated: now(),
+            })
+          } catch {
+            // best effort
+          }
+        }
         store.appendDecision(
           pid,
           oid,
@@ -385,7 +403,26 @@ export async function continuePlanLoop(
         continue
       }
 
-      // Non-context failure: cool model, try next model
+      // Provider/unknown/not-found/parse/killed failures: do NOT adopt the session ID
+      // from the failed run. Keep the previous session and record the reason.
+      // Still cool the model and try the next one.
+      const failedErrorTypes = ['provider', 'unknown', 'not-found', 'parse', 'killed'] as const
+      if (failedErrorTypes.includes(result.error.type as any)) {
+        if (result.sessionID && result.sessionID !== sessionId) {
+          store.appendDecision(
+            pid,
+            oid,
+            newDecision(
+              flowRunId,
+              'retry',
+              `rejected session ${result.sessionID} from failed run (${result.error.type}): ${lmError}`,
+              'agent',
+            ),
+          )
+        }
+        // Keep previous sessionId; do not persist the failed run's session ID
+      }
+      // Cool the model and try next (for both failedErrorTypes and any other error type)
       if (currentModel) {
         recordModelFailure({
           store,
