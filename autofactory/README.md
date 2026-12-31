@@ -43,27 +43,33 @@ Environment:
 
 `pnpm factory serve` → `http://127.0.0.1:8093`:
 
-- **Projects** — list projects and their objectives; add a project; queue a new
-  objective (id, title, plan path or prompt/preset, probe, autonomy preset,
-  max iterations/attempts); project settings (name, repoPath, ceiling, push,
-  artifacts dir/retention); project health via preflight. The runner executes
-  objectives FIFO and recovers unfinished draft/active objectives on restart.
-- **Objective detail** — status, plan/probe/autonomy, session/model/plan
-  metadata, effective policy, trajectory summary (attempts/usage/decisions),
-  live LM output stream, **Approve gate / Retry / Stop / Remove** controls,
-  Runs (with step statuses/errors) / Observations / Report / Decisions /
-  Artifacts / Feedback tabs. URL hash deep links preserve project/objective/tab
-  on reload.
+- **Projects** — portfolio summary stats, search/filter by project/objective
+  and status; project cards with Settings/Health shortcuts; add a project;
+  queue a new objective (id, title, plan path or prompt/preset, probe,
+  autonomy preset, max iterations/attempts); collapsible project settings
+  (name, repoPath, ceiling, push, artifacts dir/retention) and project health
+  (preflight). The runner executes objectives FIFO and recovers unfinished
+  draft/active objectives on restart.
+- **Objective detail** — structured heading/meta (plan/prompt, probe,
+  autonomy, bounds, routing, quality floor, budget), status badge and plan
+  progress bar; session/model metadata, effective policy, trajectory summary
+  (attempts/usage/decisions), live LM output stream with follow/copy/clear
+  controls, **Approve gate / Retry / Stop / Remove** controls, Runs (with step
+  statuses/errors/counts) / Observations / Report / Decisions / Artifacts /
+  Feedback tabs. URL hash deep links preserve project/objective/tab on reload.
 - **Runner** — header shows live current objective and queue; projects sort
   awaiting/failed objectives first; graceful stop keeps the active objective
   resumable; failed plan objectives auto-retry within `maxAttempts`.
 - **Errors** — connection/RPC failures appear in a persistent dismissible
   banner; success actions still use transient toasts.
+- **Layout** — responsive single-column mobile stacking, labeled accessible
+  form fields, and clear dark-theme hierarchy with mono styling for data.
 - **Inbox** — per-project proposals and human gates; accept/reject with
   reason (gate proposals resume or abandon the paused flow).
-- **Models** — list `data/models.json` (provider, priority, quality, price,
-  cooldown), fetch ids from `opencode models`, add, inline edit
-  quality/priority/context/price/enabled, reorder, toggle, remove.
+- **Models** — list `data/models.json` (provider, cooldown), fetch ids from
+  `opencode models`, add with labeled fields, inline edit
+  quality/priority/context/price/enabled with save feedback, reorder, toggle,
+  remove.
 - **Activity** — live event stream (all events appended to `events.jsonl`).
 
 WebSocket RPC at `/ws` (JSON `{id, method, params}`): `snapshot.get`,
@@ -208,11 +214,11 @@ all checkboxes ticked and verified. Self-host runs (`complete-todo7`,
 `complete-todo8`, `complete-todo9`, `complete-todo10`) reached `achieved`.
 `TODO11.md` (artifacts/reports/feedback), `TODO12.md` (trajectory/supervise),
 `TODO13.md` (hardening & archive), `TODO14.md` (unattended plan transition +
-daily-driver polish) are complete; the full roadmap TODO5–TODO14 is ticked
-and verified. Self-host runs (`complete-todo7` ... `complete-todo13`, plus
-`todo14`) reached `achieved`. `HANDOFF.md` snapshots the TODO13 milestone;
-numbered `OC_TODO*.md` handoffs carry later rounds. `factory2/TODO4.md` is the
-full-vision reference.
+daily-driver polish), `TODO15.md` (UI/UX audit and polish) are complete; the
+full roadmap TODO5–TODO15 is ticked and verified. Self-host runs
+(`complete-todo7` ... `complete-todo13`, `todo14`, `todo15`) reached `achieved`.
+`HANDOFF.md` snapshots the TODO13 milestone; numbered `OC_TODO*.md` handoffs
+carry later rounds. `factory2/TODO4.md` is the full-vision reference.
 
 ## Naming
 

@@ -103,3 +103,19 @@ pnpm factory run autofactory todo15 supervise
 - No new frontend framework or dependency.
 - No new RPC surface unless needed by an existing UX gap; keep TODO14 behavior.
 - No redesign of flow/planloop semantics.
+
+## 8. Follow-up ideas (not TODO15)
+
+- Objective archive/delete and proposal-creation UI for non-gate proposals.
+- Report copy/export, saved filters, keyboard shortcuts for queue/navigation,
+  and a timeline/calendar view of upcoming deadlines.
+
+## 9. Outcome (2026-12-31)
+
+- U1–U4 implemented and verified (`pnpm verify`: 38 files / 265 tests).
+- Headless Chromium 159 desktop/mobile screenshots reviewed for projects,
+  objective, models, and mobile layout; duplicate-id bug fixed; labels,
+  hierarchy, responsive stacking, progress bar, live-output controls, and
+  inline model editor substantially improved.
+- `pnpm factory serve` smoke passed (`/health` 200, `/dashboard` 200).
+- Self-host `autofactory/todo15` reached `achieved` via `supervise` baseline.
