@@ -95,8 +95,17 @@
   .ev { padding:6px 10px; border-bottom:1px solid #1c2430; font-size:12px; }
   .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); gap:10px; }
   form { display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; margin:10px 0; }
-  .field { display:flex; flex-direction:column; gap:4px; min-width:0; }
+  .field { display:flex; flex-direction:column; gap:4px; min-width:0; align-items:stretch; }
   .field > span { font-size:11px; color:var(--muted); font-weight:600; letter-spacing:.2px; }
+  .field.small { width:150px; } .field.medium { width:230px; } .field.wide { width:360px; max-width:100%; }
+  .field.grow { flex:1 1 300px; }
+  .field input, .field select, .field textarea { width:100%; }
+  .form-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; align-items:end; width:100%; }
+  .form-grid .span-2 { grid-column:span 2; }
+  .check-field { display:flex; gap:6px; align-items:center; font-size:12px; color:var(--muted); padding:8px 0; }
+  .model-edit-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(105px,1fr)); gap:8px; align-items:end; margin-top:8px; padding-top:8px; border-top:1px solid var(--line-soft); }
+  .form-actions { display:flex; gap:8px; align-items:center; padding-bottom:0; }
+  #models-list { grid-template-columns:repeat(auto-fill,minmax(360px,1fr)); }
   input, select, textarea {
     background:#0b0f15; color:var(--text); border:1px solid var(--line);
     border-radius:7px; padding:7px 9px; font:inherit; min-height:34px;
@@ -145,7 +154,10 @@
     form { align-items:stretch; }
     form > * { flex:1 1 220px; }
     input.small, input.medium, input.wide, select, textarea { width:100%; max-width:100%; }
-    .field { width:100%; }
+    .field, .field.small, .field.medium, .field.wide { width:100%; }
+    .form-grid { grid-template-columns:1fr; }
+    .form-grid .span-2 { grid-column:span 1; }
+    .model-edit-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
   }
 </style>
 </head>
@@ -192,61 +204,93 @@
       <div id="projects-list"></div>
       <details>
         <summary>+ Add project</summary>
-        <form id="project-form">
-          <input id="proj-id" class="small" placeholder="project-id (slug)" aria-label="Project id slug" required>
-          <input id="proj-name" class="small" placeholder="name (optional)" aria-label="Project name">
-          <input id="proj-repo" class="wide" placeholder="repo path" aria-label="Repository path" required>
-          <select id="proj-max-autonomy" aria-label="Project autonomy ceiling">
-            <option value="">ceiling: none</option>
-            <option value="L1">ceiling: L1</option>
-            <option value="L2">ceiling: L2</option>
-            <option value="L3">ceiling: L3</option>
-            <option value="L4">ceiling: L4</option>
-            <option value="L5">ceiling: L5</option>
-          </select>
-          <button class="primary" type="submit">Add project</button>
+        <form id="project-form" class="form-grid">
+          <label class="field"><span>Project id (slug)</span>
+            <input id="proj-id" placeholder="e.g. auth-lib" aria-label="Project id slug" required>
+          </label>
+          <label class="field"><span>Display name</span>
+            <input id="proj-name" placeholder="optional" aria-label="Project name">
+          </label>
+          <label class="field span-2"><span>Repository path</span>
+            <input id="proj-repo" placeholder="/path/to/repo" aria-label="Repository path" required>
+          </label>
+          <label class="field"><span>Autonomy ceiling</span>
+            <select id="proj-max-autonomy" aria-label="Project autonomy ceiling">
+              <option value="">none</option>
+              <option value="L1">L1</option>
+              <option value="L2">L2</option>
+              <option value="L3">L3</option>
+              <option value="L4">L4</option>
+              <option value="L5">L5</option>
+            </select>
+          </label>
+          <div class="form-actions"><button class="primary" type="submit">Add project</button></div>
         </form>
       </details>
     </div>
     <div class="section">
       <h2>New objective</h2>
-      <form id="objective-form">
-        <select id="obj-project" required aria-label="Project"></select>
-        <input id="obj-id" class="small" placeholder="objective id (slug)" aria-label="Objective id slug" required>
-        <input id="obj-new-title" class="medium" placeholder="title" aria-label="Objective title">
-        <input id="obj-plan" class="small" placeholder="plan path (TODO5.md)" aria-label="Plan path">
-        <select id="obj-preset" aria-label="Prompt preset"><option value="">preset: none</option></select>
-        <textarea id="obj-prompt" class="wide" rows="2" placeholder="prompt (alternative to plan path)" aria-label="Prompt (alternative to plan path)"></textarea>
-        <select id="obj-probe" aria-label="Probe">
-          <option value="plan.progress">plan.progress</option>
-          <option value="verify">verify</option>
-          <option value="typecheck">typecheck</option>
-          <option value="test">test</option>
-        </select>
-        <select id="obj-autonomy" aria-label="Autonomy level">
-          <option value="">level: L2 default</option>
-          <option value="L0">level: L0</option>
-          <option value="L1">level: L1</option>
-          <option value="L2">level: L2</option>
-          <option value="L3">level: L3</option>
-          <option value="L4">level: L4</option>
-          <option value="L5">level: L5</option>
-        </select>
-        <select id="obj-autonomy-preset" aria-label="Autonomy preset">
-          <option value="">autonomy: level default</option>
-          <option value="interactive">autonomy: interactive</option>
-          <option value="balanced">autonomy: balanced</option>
-          <option value="flow">autonomy: flow</option>
-          <option value="overnight">autonomy: overnight</option>
-        </select>
-        <select id="obj-dispatch" aria-label="Session dispatch mode">
-          <option value="continue">session: continue</option>
-          <option value="fresh">session: fresh</option>
-          <option value="fork">session: fork</option>
-        </select>
-        <input id="obj-max-iterations" class="small" type="number" min="1" placeholder="max iterations (10)" aria-label="Maximum plan iterations">
-        <input id="obj-max-attempts" class="small" type="number" min="1" placeholder="max attempts" aria-label="Maximum auto-retry attempts">
-        <button class="primary" type="submit">Queue objective</button>
+      <form id="objective-form" class="form-grid">
+        <label class="field"><span>Project</span>
+          <select id="obj-project" required aria-label="Project"></select>
+        </label>
+        <label class="field"><span>Objective id (slug)</span>
+          <input id="obj-id" placeholder="e.g. fix-auth" aria-label="Objective id slug" required>
+        </label>
+        <label class="field span-2"><span>Title</span>
+          <input id="obj-new-title" placeholder="Short objective title" aria-label="Objective title">
+        </label>
+        <label class="field"><span>Plan path</span>
+          <input id="obj-plan" placeholder="TODO.md" aria-label="Plan path">
+        </label>
+        <label class="field"><span>Prompt preset</span>
+          <select id="obj-preset" aria-label="Prompt preset"><option value="">none</option></select>
+        </label>
+        <label class="field span-2"><span>Prompt (alternative to plan path)</span>
+          <textarea id="obj-prompt" rows="2" placeholder="Describe the task for a one-step LM objective" aria-label="Prompt (alternative to plan path)"></textarea>
+        </label>
+        <label class="field"><span>Probe</span>
+          <select id="obj-probe" aria-label="Probe">
+            <option value="plan.progress">plan.progress</option>
+            <option value="verify">verify</option>
+            <option value="typecheck">typecheck</option>
+            <option value="test">test</option>
+          </select>
+        </label>
+        <label class="field"><span>Autonomy level</span>
+          <select id="obj-autonomy" aria-label="Autonomy level">
+            <option value="">L2 default</option>
+            <option value="L0">L0</option>
+            <option value="L1">L1</option>
+            <option value="L2">L2</option>
+            <option value="L3">L3</option>
+            <option value="L4">L4</option>
+            <option value="L5">L5</option>
+          </select>
+        </label>
+        <label class="field"><span>Autonomy preset</span>
+          <select id="obj-autonomy-preset" aria-label="Autonomy preset">
+            <option value="">level default</option>
+            <option value="interactive">interactive</option>
+            <option value="balanced">balanced</option>
+            <option value="flow">flow</option>
+            <option value="overnight">overnight</option>
+          </select>
+        </label>
+        <label class="field"><span>Session dispatch</span>
+          <select id="obj-dispatch" aria-label="Session dispatch mode">
+            <option value="continue">continue</option>
+            <option value="fresh">fresh</option>
+            <option value="fork">fork</option>
+          </select>
+        </label>
+        <label class="field"><span>Max iterations</span>
+          <input id="obj-max-iterations" type="number" min="1" placeholder="10" aria-label="Maximum plan iterations">
+        </label>
+        <label class="field"><span>Max attempts</span>
+          <input id="obj-max-attempts" type="number" min="1" placeholder="1" aria-label="Maximum auto-retry attempts">
+        </label>
+        <div class="form-actions"><button class="primary" type="submit">Queue objective</button></div>
       </form>
       <div class="muted">Plan path uses continue-plan-loop; prompt runs one LM step; otherwise the built-in verify flow.</div>
     </div>
@@ -257,33 +301,47 @@
       </div>
       <details id="project-settings-details">
         <summary>Project settings</summary>
-        <select id="settings-project" onchange="onSettingsProjectChange()" aria-label="Project to edit"></select>
-        <form id="project-settings-form">
-          <input id="settings-name" class="medium" placeholder="name" aria-label="Project name">
-          <input id="settings-repo" class="wide" placeholder="repo path" aria-label="Repository path">
-          <select id="settings-max-autonomy" aria-label="Autonomy ceiling">
-            <option value="">ceiling: none</option>
-            <option value="L0">ceiling: L0</option>
-            <option value="L1">ceiling: L1</option>
-            <option value="L2">ceiling: L2</option>
-            <option value="L3">ceiling: L3</option>
-            <option value="L4">ceiling: L4</option>
-            <option value="L5">ceiling: L5</option>
-          </select>
-          <label class="muted"><input id="settings-push" type="checkbox"> push allowed</label>
-          <input id="settings-artifacts-dir" class="medium" placeholder="artifacts dir" aria-label="Artifacts directory">
-          <input id="settings-artifacts-retention" class="small" type="number" min="1" placeholder="retention days" aria-label="Artifact retention days">
-          <button class="primary" type="submit">Save project</button>
+        <label class="field small" style="margin-bottom:8px"><span>Project</span>
+          <select id="settings-project" onchange="onSettingsProjectChange()" aria-label="Project to edit"></select>
+        </label>
+        <form id="project-settings-form" class="form-grid">
+          <label class="field"><span>Display name</span>
+            <input id="settings-name" placeholder="name" aria-label="Project name">
+          </label>
+          <label class="field span-2"><span>Repository path</span>
+            <input id="settings-repo" placeholder="/path/to/repo" aria-label="Repository path">
+          </label>
+          <label class="field"><span>Autonomy ceiling</span>
+            <select id="settings-max-autonomy" aria-label="Autonomy ceiling">
+              <option value="">none</option>
+              <option value="L0">L0</option>
+              <option value="L1">L1</option>
+              <option value="L2">L2</option>
+              <option value="L3">L3</option>
+              <option value="L4">L4</option>
+              <option value="L5">L5</option>
+            </select>
+          </label>
+          <label class="field"><span>Artifacts dir</span>
+            <input id="settings-artifacts-dir" placeholder="artifacts" aria-label="Artifacts directory">
+          </label>
+          <label class="field"><span>Retention days</span>
+            <input id="settings-artifacts-retention" type="number" min="1" placeholder="30" aria-label="Artifact retention days">
+          </label>
+          <label class="check-field"><input id="settings-push" type="checkbox"> Push allowed</label>
+          <div class="form-actions"><button class="primary" type="submit">Save project</button></div>
         </form>
         <div class="muted">Updates project.update settings with server-side validation.</div>
       </details>
       <details id="project-health-details">
         <summary>Project health</summary>
-        <div class="row">
-          <select id="health-project" onchange="onHealthProjectChange()" aria-label="Project to preflight"></select>
+        <div class="row" style="align-items:flex-end">
+          <label class="field small"><span>Project</span>
+            <select id="health-project" onchange="onHealthProjectChange()" aria-label="Project to preflight"></select>
+          </label>
           <button id="health-check" type="button" onclick="checkHealth()">Run preflight</button>
         </div>
-        <div id="health-result" class="grid"></div>
+        <div id="health-result" class="grid" style="margin-top:10px"></div>
       </details>
     </div>
   </div>
@@ -376,18 +434,32 @@
     <a class="btn" style="margin-bottom:10px" onclick="showProjects()">← Back to projects</a>
     <h2>Models</h2>
     <div class="muted" id="models-sub">Model queue (data/models.json)</div>
-    <form id="model-form">
-      <input id="model-id" class="wide" placeholder="provider/model-id" aria-label="Model id" required>
-      <input id="model-provider" class="small" placeholder="provider (optional)" aria-label="Model provider">
-      <input id="model-quality" class="small" type="number" min="0" max="100" placeholder="quality 0-100" aria-label="Model quality 0 to 100">
-      <input id="model-context" class="small" type="number" placeholder="context tokens" aria-label="Model context window tokens">
-      <input id="model-price" class="small" placeholder='price JSON ({"input":1})' aria-label="Model price JSON">
-      <button class="primary" type="submit">Add model</button>
+    <form id="model-form" class="form-grid">
+      <label class="field span-2"><span>Model id (provider/model)</span>
+        <input id="model-id" placeholder="provider/model-id" aria-label="Model id" required>
+      </label>
+      <label class="field"><span>Provider</span>
+        <input id="model-provider" placeholder="optional" aria-label="Model provider">
+      </label>
+      <label class="field"><span>Quality (0-100)</span>
+        <input id="model-quality" type="number" min="0" max="100" placeholder="50" aria-label="Model quality 0 to 100">
+      </label>
+      <label class="field"><span>Context window</span>
+        <input id="model-context" type="number" placeholder="128000" aria-label="Model context window tokens">
+      </label>
+      <label class="field span-2"><span>Price JSON</span>
+        <input id="model-price" placeholder='{"input":1}' aria-label="Model price JSON">
+      </label>
+      <div class="form-actions"><button class="primary" type="submit">Add model</button></div>
     </form>
-    <div class="row" style="margin:6px 0">
-      <input id="model-fetch-filter" class="small" placeholder="provider filter (optional)" aria-label="Provider filter">
+    <div class="row" style="margin:10px 0; align-items:flex-end">
+      <label class="field medium"><span>Provider filter</span>
+        <input id="model-fetch-filter" placeholder="optional" aria-label="Provider filter">
+      </label>
       <button type="button" id="model-fetch" onclick="fetchModels()">Fetch models</button>
-      <select id="model-fetch-select" onchange="document.getElementById('model-id').value=this.value"></select>
+      <label class="field medium"><span>Fetched model</span>
+        <select id="model-fetch-select" onchange="document.getElementById('model-id').value=this.value"></select>
+      </label>
     </div>
     <div id="models-list" class="grid"></div>
   </div>
@@ -534,6 +606,14 @@ function handleResult(method, result, params = {}) {
   if (method.startsWith('model.')) {
     if (Array.isArray(result)) state.models = result
     else if (result === null) state.models = []
+    const modelMessages = {
+      'model.update': 'model saved',
+      'model.add': 'model added',
+      'model.setEnabled': 'model updated',
+      'model.remove': 'model removed',
+      'model.reorder': 'models reordered',
+    }
+    if (modelMessages[method]) toast(modelMessages[method])
     renderModels()
     return
   }
@@ -1300,27 +1380,33 @@ function renderModels() {
   if (!state.models.length) { el.innerHTML = '<div class="empty">No models configured. Add one above or fetch from opencode.</div>'; return }
   el.innerHTML = state.models.map(m => {
     const enabled = m.enabled !== false
-    const price = m.price && typeof m.price === 'object' ? JSON.stringify(m.price) : '—'
     const cooling = m.cooldownUntil && new Date(m.cooldownUntil) > new Date()
     return `<div class="card model-card" data-id="${escapeHtml(m.id)}">
       <div class="row" style="justify-content:space-between">
-        <strong>${escapeHtml(m.id)}</strong>
+        <strong class="mono">${escapeHtml(m.id)}</strong>
         <span class="badge ${enabled ? 'active' : ''}">${enabled ? 'enabled' : 'disabled'}</span>
       </div>
-      <div class="muted">provider: ${escapeHtml(m.provider || '')} · priority: ${m.priority ?? '—'} · quality: ${m.quality ?? '—'}${m.contextWindow ? ' · context: ' + m.contextWindow : ''}</div>
-      <div class="muted mono">price: ${escapeHtml(price)} · cooldown: ${cooling ? escapeHtml(m.cooldownUntil) : '—'}</div>
-      <div class="row" style="margin-top:6px">
-        <input class="model-quality small" type="number" min="0" max="100" placeholder="quality" value="${escapeHtml(m.quality ?? '')}">
-        <input class="model-priority small" type="number" placeholder="priority" value="${escapeHtml(m.priority ?? '')}">
-        <input class="model-context-window small" type="number" placeholder="context tokens" value="${escapeHtml(m.contextWindow ?? '')}">
-        <input class="model-price-json medium" placeholder='price JSON' value="${escapeHtml(m.price ? JSON.stringify(m.price) : '')}">
-        <label class="muted"><input class="model-enabled" type="checkbox" ${enabled ? 'checked' : ''}> enabled</label>
-        <button onclick="editModel(this)">Save</button>
+      <div class="muted">provider: ${escapeHtml(m.provider || '')} · cooldown: ${cooling ? escapeHtml(m.cooldownUntil) : '—'}</div>
+      <div class="model-edit-grid">
+        <label class="field"><span>Quality</span>
+          <input class="model-quality" type="number" min="0" max="100" placeholder="50" value="${escapeHtml(m.quality ?? '')}">
+        </label>
+        <label class="field"><span>Priority</span>
+          <input class="model-priority" type="number" placeholder="0" value="${escapeHtml(m.priority ?? '')}">
+        </label>
+        <label class="field"><span>Context window</span>
+          <input class="model-context-window" type="number" placeholder="none" value="${escapeHtml(m.contextWindow ?? '')}">
+        </label>
+        <label class="field"><span>Price JSON</span>
+          <input class="model-price-json" placeholder="none" value="${escapeHtml(m.price ? JSON.stringify(m.price) : '')}">
+        </label>
+        <label class="check-field"><input class="model-enabled" type="checkbox" ${enabled ? 'checked' : ''}> Enabled</label>
+        <div class="form-actions"><button onclick="editModel(this)">Save</button></div>
       </div>
-      <div class="row" style="margin-top:6px">
+      <div class="row" style="margin-top:8px">
         <button onclick="toggleModel('${escapeHtml(m.id)}', ${enabled ? 'false' : 'true'})">${enabled ? 'Disable' : 'Enable'}</button>
-        <button onclick="reorderModel('${escapeHtml(m.id)}', -1)">↑</button>
-        <button onclick="reorderModel('${escapeHtml(m.id)}', 1)">↓</button>
+        <button onclick="reorderModel('${escapeHtml(m.id)}', -1)" title="Move up">↑</button>
+        <button onclick="reorderModel('${escapeHtml(m.id)}', 1)" title="Move down">↓</button>
         <button class="danger" onclick="removeModel('${escapeHtml(m.id)}')">Remove</button>
       </div>
     </div>`

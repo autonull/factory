@@ -205,7 +205,8 @@ describe('autofactory UI/server integration', () => {
         'id="obj-status-badge"', 'id="obj-plan-progress-wrap"', 'id="obj-plan-progress-fill"',
         'id="obj-plan-progress-label"', 'id="live-follow"', 'id="live-status"', 'id="live-empty"',
         'copyLiveOutput', 'clearLiveOutput', 'updateLivePanel', 'max iterations:', 'max attempts:',
-        'progress-fill', 'currentObjective',
+        'progress-fill', 'currentObjective', 'class="form-grid"', 'class="model-edit-grid"',
+        'class="check-field"', "'model.update': 'model saved'", 'Provider filter', 'Fetched model',
       ]) {
         expect(body).toContain(marker)
       }
