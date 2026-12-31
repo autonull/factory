@@ -156,3 +156,26 @@ AUTOFACTORY_MODEL=nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b \
 - Proposal creation API/UI for non-gate proposals; report export/copy;
   objective delete/archive; multi-model fallback beyond cooldown waiting.
 - Full long-term vision reference remains `factory2/TODO4.md`.
+
+## 9. Final instruction — repeat the transition audit
+
+After completing TODO14 (or before declaring autofactory "ready"), do **not**
+stop at the last checkbox. Explicitly ask again:
+
+> **"What else needs to be done for our smooth, error-free transition into
+> autofactory — so plans complete unattended without an OpenCode operator
+> repeatedly saying 'Continue'?"**
+
+Repeat the same process used to create this file:
+
+1. Walk the real end-to-end workflow as a user would (queue a plan → let the
+   runner drive iterations → transient LM/provider failure → server restart
+   → gate/approval → failure/retry → completion/commit).
+2. Look for any remaining manual babysitting step, silent stall, lost state,
+   confusing UI path, unsafe/irreversible action without a clear decision
+   trail, or unverified assumption.
+3. Fix obvious blockers in small verified slices (or add the next short
+   numbered plan `TODO15.md` + `OC_TODO15.md` if substantial work remains).
+4. Keep using numbered `OC_TODO*.md` handoffs rather than `HANDOFF.md`.
+5. Only declare the transition complete when the transition done criteria in
+   §6 are backed by tests and an unattended end-to-end run.
